@@ -1,0 +1,116 @@
+// D3D11 flip-model presenter.
+//
+// Two GPU paths, decided once at the first frame:
+//   1) NV12 shader views (zero-copy, only legal when the decode texture has a single slice)
+//   2) ID3D11VideoProcessor (NV12 array-slice -> BGRA on the video engine, still no CPU touch)
+//
+// Measured fact behind path 2: a D3D11VA pool is one array texture, and D3D11 rejects an
+// SRV whose plane slice index exceeds the array size (0x80070057 for 2*slice+plane), so
+// per-plane sampling of an array NV12 texture is simply not expressible in D3D11.
+//
+// Also: FLIP_DISCARD + FRAME_LATENCY_WAITABLE_OBJECT(1) so Present(0,0) never blocks on vblank
+// and never tears; ResizeBuffers failures are handled by rebuilding the whole swapchain.
+#pragma once
+
+#include <d3d11.h>
+#include <dxgi1_6.h>
+#include <string>
+#include <windows.h>
+
+namespace sml {
+
+class Gpu;
+
+struct ColorParams {
+    float yScale = 255.0f / 219.0f;
+    float yBias = 16.0f / 255.0f;
+    float cScale = 255.0f / 224.0f;
+    float cBias = 128.0f / 255.0f;
+    float rv = 1.5748f;
+    float gu = 0.1873f;
+    float gv = 0.4681f;
+    float bu = 1.7908f;
+    bool bt709 = true;
+    bool fullRange = false;
+    const char* name = "bt709 limited";
+
+    static ColorParams FromFrame(int avColorspace, int avColorRange, int height);
+};
+
+class Renderer {
+public:
+    ~Renderer() { Shutdown(); }
+
+    bool Init(Gpu* gpu, HWND hwnd, std::string* err);
+    void Shutdown();
+
+    bool SyncToClientArea(bool* skipped, std::string* err);
+
+    bool Render(ID3D11Texture2D* tex, int arraySlice, int videoW, int videoH,
+                const ColorParams& cp, std::string* err);
+
+    HRESULT Present();
+    void WaitForFrameSlot(unsigned timeoutMs);
+    void RecreateSwapChain(std::string* err);
+
+    unsigned clientW() const { return bufW_; }
+    unsigned clientH() const { return bufH_; }
+    const std::string& srvModeName() const { return srvModeName_; }
+
+    // Debug only: read the last converted BGRA frame back to CPU and write a BMP.
+    // Ground truth for "is the picture correct", independent of desktop screen capture.
+    bool DumpConvBmp(const char* path, std::string* err);
+
+private:
+    bool CreateSwapChain(std::string* err);
+    void DestroySwapChain();
+    bool CreatePipeline(std::string* err);
+    bool CreateRTV(std::string* err);
+    void ReleaseRTV();
+    bool MakeSRV(ID3D11Texture2D* tex, int plane, int slice, int mode, ID3D11ShaderResourceView** out);
+
+    bool EnsureVideoProcessor(int vw, int vh, std::string* err);
+    void DestroyVideoProcessor();
+    bool ConvertToBgra(ID3D11Texture2D* tex, int slice, int vw, int vh, const ColorParams& cp,
+                       ID3D11ShaderResourceView** out, std::string* err);
+    void DrawQuad(ID3D11ShaderResourceView* srv0, ID3D11ShaderResourceView* srv1,
+                  bool bgraPath, int videoW, int videoH, const ColorParams& cp,
+                  float uvMaxX, float uvMaxY);
+
+    Gpu* gpu_ = nullptr;
+    HWND hwnd_ = nullptr;
+
+    IDXGISwapChain1* swap_ = nullptr;
+    IDXGISwapChain2* swap2_ = nullptr;
+    HANDLE waitable_ = nullptr;
+    ID3D11RenderTargetView* rtv_ = nullptr;
+    unsigned bufW_ = 0;
+    unsigned bufH_ = 0;
+
+    ID3D11VertexShader* vs_ = nullptr;
+    ID3D11PixelShader* psYuv_ = nullptr;
+    ID3D11PixelShader* psBgra_ = nullptr;
+    ID3D11SamplerState* samp_ = nullptr;
+    ID3D11Buffer* cb_ = nullptr;
+
+    // direct NV12 sampling (single-slice textures only)
+    int srvMode_ = -1;
+    std::string srvModeName_ = "unknown";
+
+    // video processor conversion path
+    bool useVideoProcessor_ = false;
+    ID3D11VideoDevice* videoDev_ = nullptr;
+    ID3D11VideoContext* videoCtx_ = nullptr;
+    ID3D11VideoProcessorEnumerator* vpEnum_ = nullptr;
+    ID3D11VideoProcessor* vp_ = nullptr;
+    ID3D11Texture2D* convTex_[2] = {nullptr, nullptr};
+    ID3D11VideoProcessorOutputView* convOut_[2] = {nullptr, nullptr};
+    ID3D11ShaderResourceView* convSrv_[2] = {nullptr, nullptr};
+    int convW_ = 0;
+    int convH_ = 0;
+    int convIdx_ = 0;
+    int lastConvIdx_ = -1;
+    bool vpLogged_ = false;
+};
+
+}  // namespace sml
