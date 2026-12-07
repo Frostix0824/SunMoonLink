@@ -2,18 +2,20 @@
 
 /**
  * SunMoonLink 主进程入口。
- * 职责：窗口生命周期、系统级能力（后续的 IPC 通道也注册在这里）。
- * 注意：T01 只负责骨架，不要在这里写串流 / 解码 / 网络逻辑。
+ * 职责：窗口生命周期、系统级能力、配置落盘、窗口控制 IPC。
+ * 注意：T03 只负责把界面搬进渲染层，这里不要写串流 / 解码 / 网络逻辑。
  */
 
 const path = require('node:path');
 const fs = require('node:fs');
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
+const { createConfigStore } = require('./config');
 
 const APP_TITLE = 'SunMoonLink';
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.ico');
 
 let mainWindow = null;
+let configStore = null;
 
 function createMainWindow() {
   mainWindow = new BrowserWindow({
@@ -25,6 +27,7 @@ function createMainWindow() {
     icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
     backgroundColor: '#0e1014',
     show: false,
+    frame: false, // 无边框：标题栏由页面自己画，拖动与按钮走 IPC
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -41,6 +44,20 @@ function createMainWindow() {
     mainWindow = null;
   });
 
+  // 最大化状态变化 → 通知渲染层换图标
+  const pushMaxState = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('win:maximized', mainWindow.isMaximized());
+  };
+  mainWindow.on('maximize', pushMaxState);
+  mainWindow.on('unmaximize', pushMaxState);
+  mainWindow.on('restore', pushMaxState);
+
+  // 关窗前把没落盘的配置刷下去
+  mainWindow.on('close', () => {
+    if (configStore) configStore.flush();
+  });
+
   // 渲染层里 a[target=_blank] / window.open 一律交给系统浏览器
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) shell.openExternal(url);
@@ -48,6 +65,55 @@ function createMainWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, '..', 'app', 'index.html'));
+}
+
+/** 主进程与渲染层之间的 IPC 注册（统一 "域:动作" 命名） */
+function registerIpc() {
+  ipcMain.handle('app:info', () => ({
+    name: app.getName(),
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    platform: process.platform,
+    arch: process.arch,
+    packaged: app.isPackaged
+  }));
+
+  /* ---------- 窗口控制 ---------- */
+  const win = () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null);
+
+  ipcMain.handle('win:minimize', () => {
+    const w = win();
+    if (w) w.minimize();
+  });
+
+  ipcMain.handle('win:toggle-maximize', () => {
+    const w = win();
+    if (!w) return false;
+    if (w.isMaximized()) w.unmaximize();
+    else w.maximize();
+    return w.isMaximized();
+  });
+
+  ipcMain.handle('win:close', () => {
+    const w = win();
+    if (w) w.close();
+  });
+
+  ipcMain.handle('win:is-maximized', () => {
+    const w = win();
+    return !!(w && w.isMaximized());
+  });
+
+  /* ---------- 配置读写 ---------- */
+  // 同步通道：渲染层要在首次渲染前拿到设置，避免先闪一下默认外观
+  ipcMain.on('config:get-sync', (event) => {
+    event.returnValue = configStore.get();
+  });
+  ipcMain.handle('config:get', () => configStore.get());
+  ipcMain.handle('config:set', (_event, patch) => configStore.set(patch));
+  ipcMain.handle('config:reset', () => configStore.reset());
 }
 
 // 单实例：重复启动时聚焦已有窗口
@@ -62,6 +128,9 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    configStore = createConfigStore(app.getPath('userData'));
+    registerIpc();
+    Menu.setApplicationMenu(null); // 无边框窗口不需要系统菜单
     createMainWindow();
 
     app.on('activate', () => {
@@ -69,22 +138,11 @@ if (!app.requestSingleInstanceLock()) {
     });
   });
 
+  app.on('before-quit', () => {
+    if (configStore) configStore.flush();
+  });
+
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
 }
-
-/**
- * 唯一的 IPC 通道：给渲染层返回只读的环境信息。
- * 后续新增通道时，统一用 "域:动作" 命名，并在 preload 里显式暴露。
- */
-ipcMain.handle('app:info', () => ({
-  name: app.getName(),
-  version: app.getVersion(),
-  electron: process.versions.electron,
-  chrome: process.versions.chrome,
-  node: process.versions.node,
-  platform: process.platform,
-  arch: process.arch,
-  packaged: app.isPackaged
-}));
