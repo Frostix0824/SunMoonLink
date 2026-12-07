@@ -7,9 +7,11 @@
  */
 
 const path = require('node:path');
+const fs = require('node:fs');
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 
 const APP_TITLE = 'SunMoonLink';
+const APP_ICON = path.join(__dirname, '..', 'build', 'icon.ico');
 
 let mainWindow = null;
 
@@ -20,6 +22,7 @@ function createMainWindow() {
     minWidth: 960,
     minHeight: 600,
     title: APP_TITLE,
+    icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
     backgroundColor: '#0e1014',
     show: false,
     autoHideMenuBar: true,
