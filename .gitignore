@@ -1,0 +1,41 @@
+# 依赖
+node_modules/
+.pnpm-store/
+
+# 构建产物与安装包
+dist/
+dist-electron/
+out/
+release/
+
+# Electron 缓存
+.electron/
+.electron-builder/
+*.tsbuildinfo
+
+# 日志
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# 本地环境 / 密钥
+.env
+.env.*
+!.env.example
+
+# 编辑器与系统文件
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.user
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# C 内核（后续阶段）的本地构建目录
+core/build/
+core/out/
+*.obj
+*.pdb

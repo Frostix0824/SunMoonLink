@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;" />
+  <title>SunMoonLink</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand">
+      <span class="logo">☾</span>
+      <span class="brand-name">SunMoonLink</span>
+    </div>
+    <span class="badge">T01 骨架</span>
+  </header>
+
+  <main class="stage">
+    <h1>占位页面</h1>
+    <p class="hint">构建链已打通，真正的界面会在 T03 阶段从原型迁入 <code>app/</code>。</p>
+
+    <dl class="env" id="env">
+      <dt>应用版本</dt><dd data-k="version">读取中…</dd>
+      <dt>Electron</dt><dd data-k="electron">—</dd>
+      <dt>Chromium</dt><dd data-k="chrome">—</dd>
+      <dt>Node</dt><dd data-k="node">—</dd>
+      <dt>平台</dt><dd data-k="platform">—</dd>
+      <dt>打包态</dt><dd data-k="packaged">—</dd>
+    </dl>
+  </main>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

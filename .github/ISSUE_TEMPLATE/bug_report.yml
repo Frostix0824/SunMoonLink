@@ -1,0 +1,66 @@
+name: Bug 报告
+description: 报告可复现的问题（崩溃、黑屏、花屏、高延迟、安装失败等）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请尽量把复现路径写清楚，能附带日志的话定位会快很多。
+  - type: textarea
+    id: what
+    attributes:
+      label: 现象
+      description: 发生了什么？和你的预期有什么不同？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 SunMoonLink
+        2. 点击 ...
+        3. 观察到 ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SunMoonLink 版本
+      description: 设置页或安装包文件名里的版本号
+      placeholder: 0.9.0
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 问题出现的环节
+      options:
+        - 启动 / 安装
+        - 设备发现与配对
+        - 串流画面
+        - 音频
+        - 输入（手柄 / 键鼠）
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境
+      description: 客户端与被控端都要写
+      value: |
+        客户端：Windows 11 / GPU 型号 / 显卡驱动版本
+        被控端：Sunshine 版本 / GPU 型号
+        网络：有线 or 无线 / 路由器型号 / 是否同网段
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: 粘贴相关日志片段（注意先去掉 IP、账号等隐私信息）
+      render: shell
+    validations:
+      required: false
