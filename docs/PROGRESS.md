@@ -67,7 +67,7 @@ SunMoonLink/
 | 占位页正常渲染、preload 取到版本信息 | ✅ |
 | `npm run dist` 产出安装包 | ✅ `SunMoonLink Setup 0.9.0.exe` 115.9 MB |
 | 静默安装 → 启动 → 卸载 | ✅ 安装退出码 0，启动出窗，卸载干净 |
-| 首次提交推送 GitHub | 待推送（本机未配置 git 身份 / 凭据） |
+| 首次提交推送 GitHub | ✅ 已推到 `github.com/Frostix0824/SunMoonLink` 的 `main`（提交 `66ab8d8`） |
 
 ## 已知问题
 
