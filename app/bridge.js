@@ -1,0 +1,154 @@
+'use strict';
+
+/**
+ * T03 渲染层桥接。
+ * 原型脚本（内联）负责界面与交互，本文件只做两件事：
+ *   1. 启动时把 userData/config.json 里的设置套回原型的状态对象 S；
+ *   2. 把用户在界面上的每一次改动写回 config.json，并提供窗口按钮 IPC。
+ *
+ * 加载顺序很关键：本文件在 <head> 里、原型脚本之前加载，
+ * 所以能在原型第一次 render() 之前完成设置恢复（不会先闪一下默认外观）。
+ */
+
+(function () {
+  const api = window.sunmoon || null;
+  const state = {
+    config: null,     // 启动时同步读到的配置
+    armed: false,     // 首次渲染完成后才允许写盘
+    lastJSON: ''      // 上次写盘的快照，避免无意义重复写
+  };
+
+  const clampNum = (v, min, max) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return null;
+    return Math.min(max, Math.max(min, n));
+  };
+
+  /* ===================== 1. 启动时同步读配置 ===================== */
+  function readConfigSync() {
+    if (!api || !api.config) return null;
+    try {
+      return api.config.getSync();
+    } catch (err) {
+      console.error('[SunMoonLink] 读取配置失败', err);
+      return null;
+    }
+  }
+  state.config = readConfigSync();
+
+  /* ===================== 2. 首次渲染前套用设置 ===================== */
+  window.smlApplyConfig = function smlApplyConfig() {
+    const c = state.config;
+    if (!c || typeof c !== 'object') return;
+
+    if (c.opts && typeof c.opts === 'object') Object.assign(S.opts, c.opts);
+    if (c.tg && typeof c.tg === 'object') Object.assign(S.tg, c.tg);
+    if (c.rd && typeof c.rd === 'object') Object.assign(S.rd, c.rd);
+    if (Array.isArray(c.codec) && c.codec.length === 3) S.codec = c.codec.slice();
+    if (typeof c.accent === 'string') S.accent = c.accent;
+    if (typeof c.accentCustom === 'string') S.accentCustom = c.accentCustom;
+    if (typeof c.selfPerm === 'string') S.selfPerm = c.selfPerm;
+    if (typeof c.pwd === 'string') S.pwd = c.pwd;
+    if (Array.isArray(c.fwdDev)) S.fwdDev = c.fwdDev.slice();
+    if (c.bk && typeof c.bk === 'object') Object.assign(S.bk, c.bk);
+
+    if (c.ui && typeof c.ui === 'object') {
+      if (typeof SET_DEFS === 'object' && SET_DEFS[c.ui.set]) S.set = c.ui.set;
+      if (['all', 'online', 'offline'].includes(c.ui.filter)) S.filter = c.ui.filter;
+    }
+
+    // 数值兜底：配置文件被手改坏了也不至于把界面撑变形
+    const fix = (obj, key, min, max) => {
+      if (!obj || !(key in obj)) return;
+      const v = clampNum(obj[key], min, max);
+      obj[key] = v === null ? min : v;
+    };
+    fix(S.opts, 'scale', 100, 200);
+    fix(S.opts, 'sbtnAlpha', 10, 100);
+    fix(S.opts, 'mouseSpeed', 10, 200);
+    fix(S.opts, 'micGain', -20, 20);
+    fix(S.opts, 'deadzone', 0, 100);
+    fix(S.opts, 'fwdBps', 0, 100);
+    fix(S.opts, 'tlimit', 0, 100);
+    fix(S.rd, 'statWinOp', 20, 100);
+    fix(S.rd, 'statFullOp', 20, 100);
+    fix(S.rd, 'winAlpha', 0, 100);
+    fix(S.rd, 'vol', 0, 100);
+
+    state.lastJSON = JSON.stringify(snapshot());
+  };
+
+  /* ===================== 3. 写盘 ===================== */
+  function snapshot() {
+    return {
+      version: 1,
+      opts: S.opts,
+      tg: S.tg,
+      rd: S.rd,
+      codec: S.codec,
+      accent: S.accent,
+      accentCustom: S.accentCustom,
+      selfPerm: S.selfPerm,
+      pwd: S.pwd,
+      fwdDev: S.fwdDev,
+      bk: S.bk,
+      ui: { set: S.set, filter: S.filter }
+    };
+  }
+
+  function save(force) {
+    if (!api || !api.config || !state.armed) return;
+    let json;
+    try {
+      json = JSON.stringify(snapshot());
+    } catch (err) {
+      return;
+    }
+    if (!force && json === state.lastJSON) return;
+    state.lastJSON = json;
+    api.config.set(JSON.parse(json)).catch((err) => {
+      console.error('[SunMoonLink] 保存设置失败', err);
+    });
+  }
+
+  /* ===================== 4. 窗口按钮 ===================== */
+  function syncMaxIcon(maximized) {
+    document.body.classList.toggle('is-max', !!maximized);
+    const btn = document.getElementById('btnMax');
+    if (btn) btn.title = maximized ? '向下还原' : '最大化';
+  }
+
+  function wireWindow() {
+    if (!api || !api.win) return;
+    api.win.isMaximized().then(syncMaxIcon).catch(() => {});
+    if (typeof api.win.onMaximizeChange === 'function') api.win.onMaximizeChange(syncMaxIcon);
+  }
+
+  function onClick(event) {
+    const el = event.target.closest('[data-act]');
+    if (el) {
+      const act = el.dataset.act;
+      if (act === 'win-min' || act === 'win-max' || act === 'win-close') {
+        if (!api || !api.win) return;
+        if (act === 'win-min') api.win.minimize();
+        else if (act === 'win-max') api.win.toggleMaximize().then(syncMaxIcon).catch(() => {});
+        else api.win.close();
+        return; // 窗口按钮不涉及设置，跳过写盘
+      }
+    }
+    save();
+  }
+
+  /* ===================== 5. 挂事件 ===================== */
+  // 必须在原型脚本把它的委托监听注册完之后再注册（同一元素上后注册的后执行），
+  // 否则读到的还是改动前的状态，所以放在 DOMContentLoaded 里。
+  document.addEventListener('DOMContentLoaded', function () {
+    state.armed = true;
+    wireWindow();
+    document.addEventListener('click', onClick);
+    document.addEventListener('input', function () { save(); });
+    document.addEventListener('change', function () { save(); });
+    document.addEventListener('pointerup', function () { save(); });
+    window.addEventListener('pagehide', function () { save(true); });
+  });
+})();
