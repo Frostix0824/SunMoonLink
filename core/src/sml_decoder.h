@@ -36,7 +36,7 @@ public:
     // Phase C (network mode): no demuxer. The caller pushes complete Annex-B access units
     // (SPS/PPS/IDR/slice concatenated) and pulls decoded frames. Same D3D11VA pool as file mode,
     // so the renderer path is identical.
-    bool OpenStream(Gpu* gpu, int hintW, int hintH, std::string* err);
+    bool OpenStream(Gpu* gpu, int hintW, int hintH, AVCodecID codecId, std::string* err);
     bool FeedPacket(const uint8_t* data, int len, bool keyframe, std::string* err);
     AVFrame* PullFrame(std::string* err, double* decodeMs);
     int codecWidth() const { return codec_ ? codec_->width : 0; }

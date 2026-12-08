@@ -87,6 +87,8 @@ static std::atomic<int> g_qPeak{0};    // peak since the last stats line
 static std::atomic<long long> g_spsSeen{0};  // units that carried an SPS NAL (diagnostic)
 static bool g_sawIdr = false;  // protected by g_vmu
 static std::vector<unsigned char> g_sps, g_pps;
+// AV1 走 OBU：没有 NAL SPS/PPS，别用 H.264 的解析器去猜（DrSetup 里按协商结果置位）。
+static std::atomic<bool> g_av1Stream{false};
 static bool g_paramsPending = false;  // params changed in a unit we could not queue
 static std::string g_dumpBackDir;     // --dump-back: read back the presented frame every 60 frames
 static long long g_probeCount = 0;    // ProbeAuSize calls (SPS/PPS change only), guarded by g_vmu
@@ -130,10 +132,15 @@ static std::string ErrText(const HttpResponse& r) {
 static std::string FormatName(int fmt) {
     switch (fmt) {
         case VIDEO_FORMAT_H264: return "H.264";
+        case VIDEO_FORMAT_H264_HIGH8_444: return "H.264 4:4:4";
         case VIDEO_FORMAT_H265: return "HEVC";
         case VIDEO_FORMAT_H265_MAIN10: return "HEVC Main10";
+        case VIDEO_FORMAT_H265_REXT8_444: return "HEVC 4:4:4";
+        case VIDEO_FORMAT_H265_REXT10_444: return "HEVC 4:4:4 10bit";
         case VIDEO_FORMAT_AV1_MAIN8: return "AV1";
         case VIDEO_FORMAT_AV1_MAIN10: return "AV1 Main10";
+        case VIDEO_FORMAT_AV1_HIGH8_444: return "AV1 4:4:4";
+        case VIDEO_FORMAT_AV1_HIGH10_444: return "AV1 4:4:4 10bit";
         default: return "unknown";
     }
 }
@@ -370,7 +377,32 @@ static void OnLogMessage(const char* format, ...) {
     va_end(args);
 }
 
+// 协商出来的视频格式（DrSetup 里记下），解码器的 AVCodecID 由它决定：H.264/HEVC/AV1 三选一。
+static std::atomic<int> g_negVideoFormat{0};
+
+static AVCodecID CodecIdFromFormat(int fmt) {
+    switch (fmt) {
+        case VIDEO_FORMAT_H265:
+        case VIDEO_FORMAT_H265_MAIN10:
+        case VIDEO_FORMAT_H265_REXT8_444:
+        case VIDEO_FORMAT_H265_REXT10_444:
+            return AV_CODEC_ID_HEVC;
+        case VIDEO_FORMAT_AV1_MAIN8:
+        case VIDEO_FORMAT_AV1_MAIN10:
+        case VIDEO_FORMAT_AV1_HIGH8_444:
+        case VIDEO_FORMAT_AV1_HIGH10_444:
+            return AV_CODEC_ID_AV1;
+        case VIDEO_FORMAT_H264:
+        case VIDEO_FORMAT_H264_HIGH8_444:
+            return AV_CODEC_ID_H264;
+        default:
+            return AV_CODEC_ID_H264;
+    }
+}
+
 static int DrSetup(int videoFormat, int width, int height, int redrawRate, void* /*ctx*/, int /*flags*/) {
+    g_negVideoFormat = videoFormat;
+    g_av1Stream = CodecIdFromFormat(videoFormat) == AV_CODEC_ID_AV1;
     std::printf("\n协商结果: %dx%d %dfps %s 请求 %d kbps（主机侧视频上限 %d kbps）\n", width, height,
                 redrawRate, FormatName(videoFormat).c_str(), g_bitrate, g_videoCapKbps);
     std::fflush(stdout);
@@ -426,8 +458,13 @@ static void ScanParamSets(const std::vector<unsigned char>& au, std::vector<unsi
 // replay path (--replay), so both go through the same SPS/PPS comparison and rebuild bookkeeping.
 static int SubmitAu(const std::vector<unsigned char>& au, bool key) {
     std::vector<unsigned char> sps, pps;
-    ScanParamSets(au, &sps, &pps);
-    if (!sps.empty()) g_spsSeen++;
+    // AV1 没有 NAL 参数集：序列头（sequence header OBU）就在访问单元里，FFmpeg 自己会解析。
+    // 拿 H.264 的 NAL 类型去扫 AV1 字节会把普通 OBU 误判成"新 SPS"，每帧都重建解码器
+    // （实测 20 秒只解出 4 帧）。
+    if (!g_av1Stream) {
+        ScanParamSets(au, &sps, &pps);
+        if (!sps.empty()) g_spsSeen++;
+    }
 
     VideoUnit u;
     u.key = key;
@@ -670,7 +707,8 @@ static void ReplayFile(const std::string& path, int fps) {
 // Decodes the queued access units and presents them through the shared overlay mount (T04
 // Renderer + EmbedHost). Runs on the main thread so the message pump, decode and present are
 // all on one thread. There is no standalone-window path any more, by design.
-static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::EmbedHost* embed) {
+static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::EmbedHost* embed,
+                      AVCodecID codecId = AV_CODEC_ID_H264) {
     // Per-monitor DPI awareness: otherwise Windows scales our window and the client area
     // mismatch makes the presenter resize on every frame.
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -694,7 +732,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             std::printf("  渲染器初始化失败: %s\n", err.c_str());
             break;
         }
-        if (!dec.OpenStream(&gpu, width, height, &err)) {
+        if (!dec.OpenStream(&gpu, width, height, codecId, &err)) {
             std::printf("  解码器初始化失败: %s\n", err.c_str());
             break;
         }
@@ -829,7 +867,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 std::fflush(stdout);
                 dec.Close();
                 std::string rerr;
-                if (!dec.OpenStream(&gpu, curW, curH, &rerr)) {
+                if (!dec.OpenStream(&gpu, curW, curH, codecId, &rerr)) {
                     std::printf("  重建解码器失败: %s\n", rerr.c_str());
                     break;
                 }
@@ -957,7 +995,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 std::fflush(stdout);
                 dec.Close();
                 std::string rerr;
-                if (!dec.OpenStream(&gpu, curW, curH, &rerr)) {
+                if (!dec.OpenStream(&gpu, curW, curH, codecId, &rerr)) {
                     std::printf("  重建解码器失败: %s\n", rerr.c_str());
                     break;
                 }
@@ -1527,7 +1565,7 @@ static BitratePlan PlanBitrate(int requestedKbps, bool asVideo) {
 
 static bool StartStream(const ServerInfo& si, const std::string& host, const std::string& uid,
                         const Identity& id, int requestedAppId, int width, int height, int fps,
-                        int controlBitrate, int runSeconds, int webPort, const WebAuth& web,
+                        int videoFormats, int controlBitrate, int runSeconds, int webPort, const WebAuth& web,
                         HWND hostWindow, sml::EmbedHost* embed,
                         int forcedPacketSize = 0, bool mtuProbe = true) {
     int appId = requestedAppId;
@@ -1560,7 +1598,32 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
     cfg.packetSize = plan.packetSize;
     cfg.streamingRemotely = STREAM_CFG_LOCAL;   // EasyTier keeps 10.126.126.x on-link
     cfg.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
-    cfg.supportedVideoFormats = VIDEO_FORMAT_H264;   // T05 scope: H.264 only
+
+    // 主机在 /serverinfo 的 ServerCodecModeSupport 里没报的编码家族，先降级再连：否则库要到
+    // RTSP 阶段才丢一句 "No mutually supported video codec found"，整个连接直接失败（实测 C 机
+    // 是 AMD 的 h264_amf/hevc_amf，没有 AV1，请求 --codec av1 就是这么挂的）。
+    // 只检查"家族"是否存在；4:4:4 不看这几个 bit，因为主机即使能编 444 也未必在 codecModes 里报。
+    {
+        const int HOST_H264 = 0x1, HOST_HEVC = 0x100 | 0x200, HOST_AV1 = 0x1000 | 0x2000;
+        const int FAM_AV1 = VIDEO_FORMAT_AV1_MAIN8 | VIDEO_FORMAT_AV1_MAIN10 |
+                            VIDEO_FORMAT_AV1_HIGH8_444 | VIDEO_FORMAT_AV1_HIGH10_444;
+        const int FAM_HEVC = VIDEO_FORMAT_H265 | VIDEO_FORMAT_H265_MAIN10 |
+                             VIDEO_FORMAT_H265_REXT8_444 | VIDEO_FORMAT_H265_REXT10_444;
+        const bool want444 = (videoFormats & (VIDEO_FORMAT_H264_HIGH8_444 |
+                                              VIDEO_FORMAT_H265_REXT8_444 |
+                                              VIDEO_FORMAT_AV1_HIGH8_444)) != 0;
+        if ((videoFormats & FAM_AV1) && !(si.codecModes & HOST_AV1)) {
+            std::printf("  [自动降级] 主机没报 AV1（codecModes=0x%x）：改用 HEVC %s\n", si.codecModes,
+                        want444 ? "4:4:4" : "4:2:0");
+            videoFormats = want444 ? VIDEO_FORMAT_H265_REXT8_444 : VIDEO_FORMAT_H265;
+        }
+        if ((videoFormats & FAM_HEVC) && !(si.codecModes & HOST_HEVC)) {
+            std::printf("  [自动降级] 主机没报 HEVC（codecModes=0x%x）：改用 H.264 4:2:0\n",
+                        si.codecModes);
+            videoFormats = VIDEO_FORMAT_H264;
+        }
+    }
+    cfg.supportedVideoFormats = videoFormats;   // T06 任务 4：由 --codec/--color 决定，见下
     cfg.encryptionFlags = ENCFLG_ALL;
 
     // Never leave the remote-input key zeroed: the handshake would "succeed" and then quietly
@@ -1668,7 +1731,7 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
     // Single presentation path: the picture is mounted into the host window. If it cannot be
     // mounted we stop instead of silently counting frames — no second mode exists.
     g_quit = false;
-    const bool ranWindow = VideoLoop(width, height, runSeconds, hostWindow, embed);
+    const bool ranWindow = VideoLoop(width, height, runSeconds, hostWindow, embed, CodecIdFromFormat(g_negVideoFormat.load()));
     if (!ranWindow) {
         g_videoOut = false;
         std::printf("  画面挂载失败，停止串流\n");
@@ -1779,6 +1842,32 @@ static bool LoadClientIdentity(const std::string& deviceName, std::string* uidOu
     return true;
 }
 
+// T06 任务 4：把 --codec / --color 翻成视频格式掩码。
+// moonlight-common 的 chooseVideoFormat() 只做"客户端支持哪些位、主机支持哪些位"的交集，
+// 所以"指定编码"就是只把对应那一位交给它；auto 则给满候选，让它按主机 SDP 自己挑（AV1 > HEVC > H.264）。
+static int BuildVideoFormatMask(const std::string& codec, int colorBits) {
+    const bool want444 = (colorBits == 444);
+    if (codec == "av1") {
+        // AV1 的 4:4:4（High profile）在消费级编码器上基本不存在：RTX 4060 会报
+        // "gpu doesn't support YUV444 encode"。与其让主机静默失败，客户端先降到 HEVC 4:4:4。
+        if (want444) {
+            std::printf("  [自动降级] --codec av1 --color 444：AV1 编码器不支持 4:4:4"
+                        "（RTX 4060 会报 gpu doesn't support YUV444 encode），改用 HEVC 4:4:4\n");
+            return VIDEO_FORMAT_H265_REXT8_444;
+        }
+        return VIDEO_FORMAT_AV1_MAIN8;
+    }
+    if (codec == "hevc") return want444 ? VIDEO_FORMAT_H265_REXT8_444 : VIDEO_FORMAT_H265;
+    if (codec == "h264") return want444 ? VIDEO_FORMAT_H264_HIGH8_444 : VIDEO_FORMAT_H264;
+    if (codec == "auto") {
+        if (want444) {
+            return VIDEO_FORMAT_AV1_HIGH8_444 | VIDEO_FORMAT_H265_REXT8_444 | VIDEO_FORMAT_H264_HIGH8_444;
+        }
+        return VIDEO_FORMAT_AV1_MAIN8 | VIDEO_FORMAT_H265 | VIDEO_FORMAT_H264;
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCtrlHandler(CtrlHandler, TRUE);
@@ -1806,6 +1895,8 @@ int main(int argc, char** argv) {
     int slotX = 0, slotY = 0, slotW = 0, slotH = 0;
     bool haveSlot = false;
     bool bitrateAsVideo = false;  // --bitrate-video: 把 --bitrate 当视频码率，客户端反算控制值
+    std::string codec = "auto";   // --codec auto|av1|hevc|h264
+    int colorBits = 420;          // --color 420|444
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -1817,6 +1908,8 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--fps")) fps = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--bitrate")) bitrate = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--bitrate-video")) bitrateAsVideo = true;
+        else if (!std::strcmp(a, "--codec")) codec = next();
+        else if (!std::strcmp(a, "--color")) colorBits = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--appid")) appId = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--seconds")) seconds = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--pair-timeout")) pairWaitSec = std::atoi(next().c_str());
@@ -1848,12 +1941,13 @@ int main(int argc, char** argv) {
         }
         else if (!std::strcmp(a, "--help") || !std::strcmp(a, "-h")) {
             std::printf("usage: smcore.exe --host <ip> [--pin 1234] [--width 1920] [--height 1080]\n"
-                        "                 [--fps 60] [--bitrate 20000] [--appid N] [--seconds 180]\n"
+                        "                 [--fps 60] [--bitrate 20000] [--bitrate-video] [--appid N] [--seconds 180]\n"
                         "                 [--pair-timeout 120] [--device-name NAME]\n"
                         "                 [--web user:pass] [--web-port 47990] [--state <sunshine_state.json>]\n"
                         "                 [--packet-size N] [--no-mtu-probe] [--child-of 0xHWND] [--slot-rect x,y,w,h]\n"
                         "                 [--selftest] [--cancel] [--replay file.264] [--dump-back dir]\n"
                         "                 [--bitrate-video]\n"
+                        "                 [--codec auto|av1|hevc|h264] [--color 420|444]\n"
                         "  --web  用主机网页 API 自动提交 PIN（设备名由本程序决定，主机不会记成 \"1\"）\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
                         "  --packet-size 手动指定视频包大小（默认按路径 MTU 自动算，隧道上不能回退到 1392）\n"
@@ -1973,6 +2067,12 @@ int main(int argc, char** argv) {
     g_bitrate = bitrate;
     g_videoCapKbps = bplan.videoKbps;
 
+    const int videoFormats = BuildVideoFormatMask(codec, colorBits);
+    if (!videoFormats) {
+        std::printf("  --codec 只认 auto|av1|hevc|h264，收到 \"%s\"\n", codec.c_str());
+        return 1;
+    }
+
     std::printf("smcore T05-B  host=%s pin=%s  %dx%d@%d %d kbps H.264\n", host.c_str(), pin.c_str(),
                 width, height, fps, bitrate);
     std::printf("  码率口径     : %s\n", bitrateAsVideo ? "视频码率（客户端反算控制值）"
@@ -2089,7 +2189,7 @@ int main(int argc, char** argv) {
             }
 
             if (!si.appVersion.empty()) {
-                if (StartStream(si, host, uid, identity, appId, width, height, fps, bplan.controlKbps,
+                if (StartStream(si, host, uid, identity, appId, width, height, fps, videoFormats, bplan.controlKbps,
                                 seconds, webPort, web, hostWindow, &embed, packetSize, mtuProbe)) return 0;
             } else {
                 std::printf("  serverinfo 里没有 appversion，无法协商协议版本\n");
