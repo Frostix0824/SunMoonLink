@@ -31,13 +31,30 @@ bool Aes128EcbDecrypt(const unsigned char key[16], const Bytes& in, Bytes* out);
 bool RandomBytes(Bytes* out, size_t n);
 std::string RandomHex(size_t n);
 
-// Self-signed client certificate (CN=NVIDIA GameStream Client) + RSA key, persisted as PEM.
-// Same identity is reused on every run, so the host keeps seeing one client (requirement #9).
+// PEM text with a single "\n" line ending and no trailing blank lines: the form Sunshine stores
+// internally, so fingerprints computed from it match regardless of the local file's CRLF.
+std::string NormalizePem(const std::string& pem);
+// SHA-256 over NormalizePem().
+bool CertSha256(const std::string& certPem, Bytes* digest);
+// DER length of a PEM certificate (0 when it cannot be parsed). Used to explain length
+// differences between our file and the host's stored copy (only line endings, normally).
+int CertDerLength(const std::string& certPem);
+// "AA:BB:.." uppercase, 32 bytes.
+std::string Fingerprint(const Bytes& digest);
+// Subject CN of a PEM certificate ("" when it cannot be parsed).
+std::string CommonNameOf(const std::string& certPem);
+
+// Self-signed client certificate + RSA key, persisted as PEM. One identity per install, reused on
+// every run: the host matches paired clients by certificate, so regenerating it silently unpairs.
 class Identity {
 public:
-    bool LoadOrCreate(const std::string& dir, std::string* err);
+    // Loads client.crt/client.key when present and their CN matches `commonName`; otherwise
+    // generates a fresh pair once and writes it to the same paths.
+    bool LoadOrCreate(const std::string& dir, const std::string& commonName, std::string* err);
     const std::string& CertPem() const { return certPem_; }
     const std::string& KeyPem() const { return keyPem_; }
+    const std::string& CertPath() const { return certPath_; }
+    const std::string& KeyPath() const { return keyPath_; }
     bool SignSha256(const Bytes& data, Bytes* sig, std::string* err) const;
 
     // ASN.1 signature bytes of a certificate (what NVIDIA's MITM check compares).
@@ -45,12 +62,13 @@ public:
     static bool VerifySha256(const std::string& certPem, const Bytes& data, const Bytes& sig);
 
 private:
-    bool Generate();
-    bool Load(const std::string& path, std::string* err);
+    bool Generate(const std::string& commonName);
     bool InitPk(std::string* err);
 
     std::string certPem_;
     std::string keyPem_;
+    std::string certPath_;
+    std::string keyPath_;
     mbedtls_pk_context pk_{};
     bool pkReady_ = false;
 };

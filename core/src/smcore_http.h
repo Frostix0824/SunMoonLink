@@ -25,4 +25,12 @@ HttpResponse HttpGetTls(const std::string& host, int port, const std::string& pa
                         const std::string& clientCertPem, const std::string& clientKeyPem,
                         int timeoutMs);
 
+// Same TLS client with arbitrary method/body/extra headers (the host's web API at 47990 needs
+// HTTP Basic auth and JSON bodies). `clientCertPem` may be empty for the web UI endpoints.
+HttpResponse HttpTlsRequest(const std::string& host, int port, const std::string& path,
+                            const std::string& clientCertPem, const std::string& clientKeyPem,
+                            int timeoutMs, const std::string& method = "GET",
+                            const std::string& body = std::string(),
+                            const std::string& extraHeaders = std::string());
+
 }  // namespace sml

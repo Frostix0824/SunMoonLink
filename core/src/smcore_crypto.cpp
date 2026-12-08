@@ -164,6 +164,85 @@ std::string RandomHex(size_t n) {
     return HexEncode(b);
 }
 
+// ---------------------------------------------------------------- cert helpers
+
+std::string NormalizePem(const std::string& pem) {
+    std::string out;
+    out.reserve(pem.size() + 2);
+    for (char c : pem) {
+        if (c == '\r') continue;
+        out.push_back(c);
+    }
+    size_t b = 0;
+    while (b < out.size() && (out[b] == '\n' || out[b] == ' ' || out[b] == '\t')) ++b;
+    if (b) out.erase(0, b);
+    while (!out.empty() && (out.back() == '\n' || out.back() == ' ' || out.back() == '\t')) out.pop_back();
+    out.push_back('\n');
+    return out;
+}
+
+// Standard X.509 fingerprint: SHA-256 over the DER bytes, NOT over the PEM text. Hashing the
+// text made two copies of the same certificate look different whenever line endings or the
+// canonical PEM happened to differ (the host stores LF, we write CRLF) — which is exactly the
+// "cert doesn't match" false alarm this used to print.
+bool CertSha256(const std::string& certPem, Bytes* digest) {
+    if (certPem.empty()) return false;
+    mbedtls_x509_crt crt;
+    mbedtls_x509_crt_init(&crt);
+    const int rc = mbedtls_x509_crt_parse(
+        &crt, reinterpret_cast<const unsigned char*>(certPem.c_str()), certPem.size() + 1);
+    bool ok = false;
+    if (rc == 0 && crt.raw.len > 0) {
+        ok = Sha256(Bytes(crt.raw.p, crt.raw.p + crt.raw.len), digest);
+    }
+    mbedtls_x509_crt_free(&crt);
+    return ok;
+}
+
+int CertDerLength(const std::string& certPem) {
+    if (certPem.empty()) return 0;
+    mbedtls_x509_crt crt;
+    mbedtls_x509_crt_init(&crt);
+    const int rc = mbedtls_x509_crt_parse(
+        &crt, reinterpret_cast<const unsigned char*>(certPem.c_str()), certPem.size() + 1);
+    const int len = (rc == 0) ? static_cast<int>(crt.raw.len) : 0;
+    mbedtls_x509_crt_free(&crt);
+    return len;
+}
+
+std::string Fingerprint(const Bytes& digest) {
+    std::string s;
+    s.reserve(digest.size() * 3);
+    for (size_t i = 0; i < digest.size(); ++i) {
+        if (i) s.push_back(':');
+        char buf[4];
+        std::snprintf(buf, sizeof(buf), "%02X", digest[i]);
+        s.append(buf, 2);
+    }
+    return s;
+}
+
+std::string CommonNameOf(const std::string& certPem) {
+    if (certPem.empty()) return std::string();
+    mbedtls_x509_crt crt;
+    mbedtls_x509_crt_init(&crt);
+    if (mbedtls_x509_crt_parse(&crt, reinterpret_cast<const unsigned char*>(certPem.c_str()),
+                               certPem.size() + 1) != 0) {
+        mbedtls_x509_crt_free(&crt);
+        return std::string();
+    }
+    char dn[256] = {0};
+    int len = mbedtls_x509_dn_gets(dn, sizeof(dn), &crt.subject);
+    mbedtls_x509_crt_free(&crt);
+    if (len <= 0) return std::string();
+    std::string s(dn);
+    size_t p = s.find("CN=");
+    if (p == std::string::npos) return std::string();
+    p += 3;
+    size_t e = s.find(',', p);
+    return s.substr(p, e == std::string::npos ? std::string::npos : e - p);
+}
+
 // ---------------------------------------------------------------- Identity
 
 bool Identity::InitPk(std::string* err) {
@@ -185,7 +264,7 @@ bool Identity::InitPk(std::string* err) {
     return true;
 }
 
-bool Identity::Generate() {
+bool Identity::Generate(const std::string& commonName) {
     if (!EnsureRng()) return false;
 
     mbedtls_pk_context pk;
@@ -202,9 +281,11 @@ bool Identity::Generate() {
     mbedtls_x509write_crt_set_subject_key(&crt, &pk);
     mbedtls_x509write_crt_set_issuer_key(&crt, &pk);
 
-    const char* name = "CN=NVIDIA GameStream Client";
-    if (mbedtls_x509write_crt_set_subject_name(&crt, name) != 0 ||
-        mbedtls_x509write_crt_set_issuer_name(&crt, name) != 0) {
+    // Unique CN per install: the host lists devices by name, and a shared fixed CN makes several
+    // installs look like the same client in Sunshine's paired-device table.
+    const std::string dn = "CN=" + commonName;
+    if (mbedtls_x509write_crt_set_subject_name(&crt, dn.c_str()) != 0 ||
+        mbedtls_x509write_crt_set_issuer_name(&crt, dn.c_str()) != 0) {
         mbedtls_x509write_crt_free(&crt);
         mbedtls_pk_free(&pk);
         return false;
@@ -269,39 +350,56 @@ bool Identity::Generate() {
     return !certPem_.empty() && !keyPem_.empty();
 }
 
-bool Identity::LoadOrCreate(const std::string& dir, std::string* err) {
+bool Identity::LoadOrCreate(const std::string& dir, const std::string& commonName, std::string* err) {
 #ifdef _WIN32
     _mkdir(dir.c_str());
 #else
     ::mkdir(dir.c_str(), 0700);
 #endif
-    const std::string certPath = dir + "\\client.crt";
-    const std::string keyPath = dir + "\\client.key";
+    certPath_ = dir + "\\client.crt";
+    keyPath_ = dir + "\\client.key";
 
     std::string certText, keyText;
-    const bool haveCert = ReadTextFile(certPath, &certText);
-    const bool haveKey = ReadTextFile(keyPath, &keyText);
+    const bool haveCert = ReadTextFile(certPath_, &certText);
+    const bool haveKey = ReadTextFile(keyPath_, &keyText);
 
     if (haveCert && haveKey && certText.find("CERTIFICATE") != std::string::npos &&
         keyText.find("PRIVATE KEY") != std::string::npos) {
-        certPem_ = certText;
-        keyPem_ = keyText;
-        std::printf("  identity     : loaded %s\n", certPath.c_str());
-        return InitPk(err);
+        const std::string cn = CommonNameOf(certText);
+        if (cn == commonName) {
+            certPem_ = certText;
+            keyPem_ = keyText;
+            std::printf("  identity     : 复用已有证书 %s（CN=%s）\n", certPath_.c_str(), cn.c_str());
+            return InitPk(err);
+        }
+        // A different CN means a different identity, and swapping it would silently unpair us
+        // (the host matches clients by this exact certificate). Refuse instead of regenerating.
+        *err = "已有证书 CN=" + (cn.empty() ? std::string("(读不出)") : cn) +
+               " 与本次期望的 " + commonName +
+               " 不一致。换身份请手动删除 client.crt / client.key（删除后需要重新配对）";
+        return false;
     }
+    std::printf("  identity     : 首次运行，生成客户端证书（RSA 2048，CN=%s）\n", commonName.c_str());
 
-    std::printf("  identity     : generating new self-signed client certificate (RSA 2048)...\n");
     certPem_.clear();
     keyPem_.clear();
-    if (!Generate()) {
+    if (!Generate(commonName)) {
         *err = "certificate generation failed";
         return false;
     }
-    FILE* fc = std::fopen(certPath.c_str(), "wb");
+    // Write first, then keep using exactly the string that went to disk: any later step must
+    // present this certificate, never a fresh one.
+    FILE* fc = std::fopen(certPath_.c_str(), "wb");
     if (fc) { std::fwrite(certPem_.data(), 1, certPem_.size(), fc); std::fclose(fc); }
-    FILE* fk = std::fopen(keyPath.c_str(), "wb");
+    FILE* fk = std::fopen(keyPath_.c_str(), "wb");
     if (fk) { std::fwrite(keyPem_.data(), 1, keyPem_.size(), fk); std::fclose(fk); }
-    std::printf("  identity     : wrote %s\n", certPath.c_str());
+
+    std::string reread;
+    if (ReadTextFile(certPath_, &reread) && NormalizePem(reread) != NormalizePem(certPem_)) {
+        *err = "certificate on disk does not match the in-memory one";
+        return false;
+    }
+    std::printf("  identity     : 已写入 %s（后续所有请求都用这一把）\n", certPath_.c_str());
     return InitPk(err);
 }
 
