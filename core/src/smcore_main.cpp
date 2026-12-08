@@ -18,6 +18,7 @@
 #include "sml_decoder.h"
 #include "sml_embed.h"
 #include "sml_gpu.h"
+#include "sml_input.h"
 #include "sml_renderer.h"
 
 // Declared by hand instead of including sml_log.h: that header brings sml::NowMs(), which is
@@ -570,6 +571,19 @@ static LRESULT CALLBACK PictureWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
         case WM_CLOSE:  // host window closed / process shutting down
             g_quit = true;
             return 0;
+        case WM_NCHITTEST: {
+            // 诊断 + 兜底：这个 popup 只负责显示，任何位置都不许截走鼠标。
+            // WS_EX_TRANSPARENT 已经让它穿透，这里再显式返回 HTTRANSPARENT，并把这个窗口的真实
+            // 扩展样式打出来（T07 排查"点击穿透给了网页下面的元素"时要用）。
+            static int hits = 0;
+            if (hits < 5) {
+                hits++;
+                std::printf("  overlay HITTEST: exstyle=0x%08lX -> HTTRANSPARENT\n",
+                            (unsigned long)GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
+                std::fflush(stdout);
+            }
+            return HTTRANSPARENT;
+        }
         case WM_ERASEBKGND:
             return 1;  // we own every pixel
         case WM_KEYDOWN:
@@ -586,8 +600,11 @@ static LRESULT CALLBACK PictureWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 
 // stdin commands from the Electron main process, one per line (ASCII):
 //   rect <x> <y> <w> <h>   slot inside the host client area, physical pixels
+//   lock / unlock          enter / leave relative (captured) mode -- 任务 5 的"点卡片"会发这里
 //   quit                   stop and tear down (host gets /cancel)
 // EOF means the parent is gone -> same as quit.
+static std::atomic<sml::InputPump*> g_inputPump{nullptr};
+
 static void IpcReader(sml::EmbedHost* embed) {
     std::string line;
     int lx = -1, ly = -1, lw = -1, lh = -1;
@@ -609,6 +626,18 @@ static void IpcReader(sml::EmbedHost* embed) {
                 } else {
                     ++repeat;
                 }
+            }
+        } else if (line.rfind("lock", 0) == 0) {
+            if (sml::InputPump* p = g_inputPump.load()) {
+                p->SetLocked(true);
+                std::printf("  ipc lock -> 进入相对模式（裁剪光标 + 隐藏本地光标）\n");
+                std::fflush(stdout);
+            }
+        } else if (line.rfind("unlock", 0) == 0) {
+            if (sml::InputPump* p = g_inputPump.load()) {
+                p->ReleaseLock();
+                std::printf("  ipc unlock -> 退出相对模式\n");
+                std::fflush(stdout);
             }
         } else if (line.rfind("quit", 0) == 0) {
             std::printf("  ipc quit -> 收尾\n");
@@ -749,7 +778,26 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
 
     std::printf("  画面输出就绪: %dx%d | 解码 %s | 渲染 %s | 挂载方式 overlay(child-of)\n", width,
                 height, dec.codecName().c_str(), renderer.srvModeName().c_str());
-    std::printf("  按 Q 或 Esc 退出（会走 LiStopConnection + /cancel，主机释放应用）\n");
+
+    // T07 任务 1：绝对模式输入。位置走 GetCursorPos（物理像素），按键/滚轮走 Raw Input，
+    // 全部在独立线程里，绝不和这里的解码/呈现共用循环。
+    InputPump input;
+    {
+        // 对照实验开关：SML_NO_INPUT=1 时完全不启动输入线程，用来判断故障是否由输入线程引入。
+        char noin[8] = {0};
+        const bool skipInput = GetEnvironmentVariableA("SML_NO_INPUT", noin, sizeof(noin)) > 0 && noin[0] == '1';
+        std::string ierr;
+        if (skipInput) {
+            std::printf("  输入线程已禁用（SML_NO_INPUT=1，对照实验）\n");
+        } else if (input.Start(hwnd, host, &renderer, &g_connected, &ierr)) {
+            g_inputPump.store(&input);   // 供 stdin 的 lock / unlock 使用（任务 5 接线也走这里）
+            std::printf("  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）\n"
+                        "  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定\n");
+        } else {
+            std::printf("  输入线程启动失败: %s（画面照常，暂时不能操作主机）\n", ierr.c_str());
+        }
+    }
+    std::printf("  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁\n");
     std::fflush(stdout);
 
     const auto t0 = std::chrono::steady_clock::now();
@@ -771,14 +819,32 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         }
         if (g_quit) break;
 
-        // Q / Esc: the picture window is click-through and never takes focus, so a key never
-        // lands there. Poll the keyboard state instead; it works whatever has focus.
-        if ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) || (GetAsyncKeyState('Q') & 0x8000)) {
-            std::printf("  收到 Q/Esc -> 收尾\n");
+        // 热键：Esc = 退出输入锁定（串流继续）；Ctrl+Alt+Shift+Q = 停流 + 解锁。
+    // 画面窗口是穿透的、永远拿不到焦点，所以只能轮询键盘状态，这样不管谁在前台都有效。
+    {
+        static bool comboPrev = false;
+        const bool combo = (GetAsyncKeyState(VK_CONTROL) & 0x8000) &&
+                           (GetAsyncKeyState(VK_MENU) & 0x8000) &&
+                           (GetAsyncKeyState(VK_SHIFT) & 0x8000) &&
+                           (GetAsyncKeyState('Q') & 0x8000);
+        if (combo && !comboPrev) {
+            std::printf("  收到 Ctrl+Alt+Shift+Q -> 停流并解锁\n");
             std::fflush(stdout);
             g_quit = true;
             break;
         }
+        comboPrev = combo;
+
+        static bool escPrev = false;
+        const bool esc = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+        if (esc && !escPrev) {
+            const bool wasLocked = input.ReleaseLock();
+            std::printf("  收到 Esc -> 退出锁定（%s），串流继续\n",
+                        wasLocked ? "原本锁定" : "本来就没锁");
+            std::fflush(stdout);
+        }
+        escPrev = esc;
+    }
 
         // Glue the picture onto the host's slot (drag / resize / DPI / minimize all show up here).
         sml::EmbedHost::Placement place;
@@ -1042,6 +1108,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 }
             }
             std::fflush(stdout);
+            input.LogStats();
             g_qPeak.store(g_qDepth.load());  // peak resets to the level we start the next window at
             lastFrames = f;
             lastPres = g_framesPresented.load();
@@ -1053,6 +1120,9 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     }
     (void)lastPres;
 
+    // 先停输入，再拆渲染：输入线程每 tick 都会读渲染器发布的画幅映射。
+    input.Stop();
+    g_inputPump.store(nullptr);
     dec.Close();
     {
         std::lock_guard<std::mutex> g(g_vmu);
@@ -1894,6 +1964,17 @@ static int BuildVideoFormatMask(const std::string& codec, int colorBits, bool wa
 }
 
 int main(int argc, char** argv) {
+    // 裁剪守护：由 EnterLock 拉起的独立小进程，父进程（真的 smcore）一消失就放开 ClipCursor。
+    // 必须在这里拦，因为守护进程只有 pid 和矩形，没有 --host，走不到正常流程。
+    if (argc >= 7 && !std::strcmp(argv[1], "--clip-guard")) {
+        RECT r{};
+        r.left = std::atoi(argv[3]);
+        r.top = std::atoi(argv[4]);
+        r.right = std::atoi(argv[5]);
+        r.bottom = std::atoi(argv[6]);
+        return sml::RunClipGuard((unsigned)std::strtoul(argv[2], nullptr, 10), r);
+    }
+
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCtrlHandler(CtrlHandler, TRUE);
     g_hashFrames = std::getenv("SML_HASH_FRAMES") != nullptr;
@@ -1902,11 +1983,12 @@ int main(int argc, char** argv) {
     std::string pin = "1234";
     int width = 1920, height = 1080, fps = 60, bitrate = 20000;
     int appId = -1;
-    const int secondsDefault = 180;
+    const int secondsDefault = 0;   // 0 = 不限时。只有基准/测试才显式传 --seconds
     int seconds = secondsDefault;
     int pairWaitSec = 120;   // how long the PIN approval may take before we give up
     bool selftest = false;
     bool cancelMode = false;
+    bool releaseMode = false;   // --release：只让主机放掉应用，不动配对记录
     bool webTest = false;
     WebAuth web;
     int webPort = 47990;
@@ -1942,6 +2024,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--pair-timeout")) pairWaitSec = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--selftest")) selftest = true;
         else if (!std::strcmp(a, "--cancel")) cancelMode = true;
+        else if (!std::strcmp(a, "--release")) releaseMode = true;   // 只放应用，不解除配对
         else if (!std::strcmp(a, "--web-test")) webTest = true;
         else if (!std::strcmp(a, "--device-name")) deviceName = next();
         else if (!std::strcmp(a, "--web-port")) webPort = std::atoi(next().c_str());
@@ -1968,7 +2051,7 @@ int main(int argc, char** argv) {
         }
         else if (!std::strcmp(a, "--help") || !std::strcmp(a, "-h")) {
             std::printf("usage: smcore.exe --host <ip> [--pin 1234] [--width 1920] [--height 1080]\n"
-                        "                 [--fps 60] [--bitrate 20000] [--bitrate-video] [--appid N] [--seconds 180]\n"
+                        "                 [--fps 60] [--bitrate 20000] [--bitrate-video] [--appid N] [--seconds 0]\n"
                         "                 [--pair-timeout 120] [--device-name NAME]\n"
                         "                 [--web user:pass] [--web-port 47990] [--state <sunshine_state.json>]\n"
                         "                 [--packet-size N] [--no-mtu-probe] [--child-of 0xHWND] [--slot-rect x,y,w,h]\n"
@@ -1983,6 +2066,8 @@ int main(int argc, char** argv) {
                         "  --bitrate-video 把 --bitrate 当「视频码率」，客户端按 Sunshine 的扣减规则\n"
                         "            反算控制值（--bitrate 20000 → 发 26265 → 主机 Streaming bitrate 20000000）\n"
                         "  --child-of 画面挂进宿主窗口，这是唯一的呈现路径；槽位初值用 --slot-rect，\n"
+                        "            之后由 stdin 的 rect x y w h 跟随。停流用 Ctrl+Alt+Shift+Q\n"
+                        "  --seconds 串流最长秒数，默认 0 = 不限时；基准/测试想限时才显式传\n"
                         "            之后由 stdin 的 rect x y w h 跟随。Q/Esc 直接退出并走 /cancel\n");
             return 0;
         }
@@ -2008,6 +2093,26 @@ int main(int argc, char** argv) {
 
     // --cancel / --selftest are host-only chores: no picture, no window. They must be decided
     // before the --child-of gate, otherwise releasing a stuck host needs an Electron window.
+    if (releaseMode) {
+        // --release：只让主机放掉正在跑的应用。/cancel 那条路会把本机从主机上解除配对，
+        // 验收脚本只想清 BUSY 时用它，别用 --cancel。
+        std::string uid;
+        Identity identity;
+        if (!LoadClientIdentity(deviceName, &uid, &identity)) return 1;
+        ServerInfo si = FetchServerInfo(host, uid, identity.CertPem(), identity.KeyPem());
+        if (si.xml.empty()) {
+            std::printf("连不上 %s 的 HTTP API (47989)\n", host.c_str());
+            return 1;
+        }
+        const std::string state = XmlTag(
+            HttpGetPlain(host, 47989, "/serverinfo?uniqueid=" + uid + "&uuid=" + RandomHex(16), 8000).body,
+            "state");
+        std::printf("释放前状态: %s\n", state.c_str());
+        bool ok = QuitApp(host, si.httpsPort, uid, identity, true, webPort, &web);
+        std::printf("结果: %s\n", ok ? "主机已释放应用（配对保留）" : "主机返回失败（可能没有在跑的应用）");
+        return ok ? 0 : 3;
+    }
+
     if (cancelMode) {
         std::string uid;
         Identity identity;
