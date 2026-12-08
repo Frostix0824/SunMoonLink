@@ -61,6 +61,9 @@ static const long long kTerminateMs = 15000;  // 终止：补松 + 提示重连
 // 画面暂停期间输入泵不发任何包，也不补松：抖 3 秒就把用户按着的 W 松掉，人物停下比画面
 // 卡一下更糟。实测主机对 3/5/8/10/20/40 秒的中断都能自己接回来，所以 15 秒终止足够宽。
 static std::atomic<bool> g_paused{false};
+// 任务 B 悬停接管：网页层判断光标在不在画面矩形里（CSS 值它自己比，坐标不给我们），
+// 只把布尔值经 IPC 递过来；位置依旧由 C++ 用 GetCursorPos 取物理像素。
+static std::atomic<bool> g_hover{false};
 // Repeat-frame accounting. When the capture source has nothing new, Sunshine re-sends the previous
 // encoded packet verbatim (only the timestamp moves), so consecutive units are byte-identical.
 // Requesting a frame rate above the source refresh rate therefore yields a duplicate ratio near
@@ -654,6 +657,11 @@ static void IpcReader(sml::EmbedHost* embed) {
                 std::printf("  ipc unlock -> 退出相对模式\n");
                 std::fflush(stdout);
             }
+        } else if (line.rfind("hover", 0) == 0) {
+            const bool on = line.find('1') != std::string::npos;
+            g_hover = on;
+            std::printf("  ipc hover -> %s\n", on ? "在画面里（悬停接管）" : "离开画面");
+            std::fflush(stdout);
         } else if (line.rfind("quit", 0) == 0) {
             std::printf("  ipc quit -> 收尾\n");
             std::fflush(stdout);
@@ -807,6 +815,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         } else if (input.Start(hwnd, host, &renderer, &g_connected, &ierr)) {
             g_inputPump.store(&input);   // 供 stdin 的 lock / unlock 使用（任务 5 接线也走这里）
             input.SetPaused(&g_paused);  // 画面暂停期间停发但不补松
+            input.SetHover(&g_hover);    // 悬停接管：没有焦点也能动光标
             std::printf("  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）\n"
                         "  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定\n");
         } else {

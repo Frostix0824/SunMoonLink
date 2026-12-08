@@ -96,6 +96,8 @@ public:
     bool Locked() const { return locked_.load(); }
     // 画面暂停（收帧超时 2 秒）：停发，但绝不补松。恢复后原样接着发，按键状态不动。
     void SetPaused(const std::atomic<bool>* p) { paused_ = p; }
+    // 任务 B 悬停接管：网页层用 CSS 矩形判断光标在不在画面里，把布尔值经 IPC 递进来。
+    void SetHover(const std::atomic<bool>* h) { hover_ = h; }
 
 private:
     static LRESULT CALLBACK SinkProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
@@ -112,6 +114,8 @@ private:
     void ReleaseAllKeys(const char* why);
 
     bool Active() const;
+    // 悬停接管：光标在画面里、overlay 可见、没暂停、没锁定 —— 这时即使宿主没有焦点也发位置。
+    bool HoverOnly() const;
     bool Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const;
     void SendPosition(const FrameMap& map, int fx, int fy, bool force);
 
@@ -121,6 +125,7 @@ private:
     Renderer* renderer_ = nullptr;
     const std::atomic<bool>* connected_ = nullptr;
     const std::atomic<bool>* paused_ = nullptr;  // 画面暂停期间不发任何包
+    const std::atomic<bool>* hover_ = nullptr;   // 网页层：光标在不在画面矩形里
 
     HANDLE wake_ = nullptr;
     HANDLE ready_ = nullptr;
