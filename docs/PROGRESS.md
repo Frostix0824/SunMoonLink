@@ -216,3 +216,64 @@ SunMoonLink/
 ## 下一步
 
 阶段 B：握手 + PIN 配对，日志打印协商结果（分辨率 / 帧率 / 码率 / 视频格式），这一步仍然不出画面。
+
+---
+
+# T05 阶段 B 进度：协议握手 + PIN 配对（命令行）
+
+**状态：完成**（2026-12-08）｜目标 `smcore.exe --host 10.126.126.22 --pin 1234`
+
+本阶段只做"连上 + 协商 + 稳住"，**不出画面**（解码在阶段 C），也不接 Electron、不播音频、不做键鼠注入。
+
+## 关键事实：配对不在 moonlight-common-c 里
+
+`moonlight-common-c` 只有 `LiStartConnection / LiStopConnection / LiSend*`，**没有任何配对 API**。配对、`/serverinfo`、`/applist`、`/launch`、`/cancel` 全部是客户端自己的 HTTP 工作（对照 moonlight-qt 的 `app/backend/nvhttp.cpp` + `nvpairingmanager.cpp`，并逐段核对了 Sunshine 服务端 `src/nvhttp.cpp`）。
+
+## 新增文件
+
+| 文件 | 作用 |
+| --- | --- |
+| `core/src/smcore_crypto.h/.cpp` | SHA-256、AES-128-ECB、随机数、客户端身份（RSA-2048 自签、PEM 落盘、签名/验签、取证书 ASN.1 签名） |
+| `core/src/smcore_http.h/.cpp` | 明文 HTTP GET（47989）+ mbedTLS HTTPS GET（47984，带客户端证书，`VERIFY_NONE`） |
+| `core/src/smcore_main.cpp` | 重写：`/serverinfo` → 5 步配对 → `/applist` → `/launch` → `LiStartConnection` → 停流 + `/cancel` |
+
+## 协议流程（实测跑通）
+
+1. 明文 `GET /serverinfo`（47989）拿 `appversion / GfeVersion / HttpsPort / ServerCodecModeSupport / state`。
+2. `PairStatus` 只在 **HTTPS** 端点有意义（Sunshine 明文端口硬编码为 0），所以另发一次带客户端证书的 HTTPS `/serverinfo` 读它。
+3. 配对 5 步全走 47989：`getservercert` → `clientchallenge` → `serverchallengeresp` → `clientpairingsecret` → HTTPS `pairchallenge`。
+4. HTTPS `/applist` 选 `Desktop`（auto-detach 类应用），`/launch?...&mode=1920x1080x60&rikey=<hex>&rikeyid=<n>` + `LiGetLaunchUrlQueryParameters()`，取 `sessionUrl0`。
+5. `LiStartConnection`；Ctrl+C / 到点后 `LiStopConnection` → HTTPS `/cancel` → 主机 `state` 回到 `SUNSHINE_SERVER_FREE`。
+
+## 四个坑（都踩过，记下来）
+
+1. **`getservercert` 会被主机挂住直到网页授权**。Sunshine 在 `pin_stdin=off`（Web UI 模式）时把 HTTP response 一直挂着不回，等有人在 PIN 页批准。用 15 秒超时会得到"empty response"，误判为断线。现在等 120 秒（`--pair-timeout` 可调），并每 15 秒打一行心跳。
+2. **待授权会话会锁 5 分钟**（`PAIRING_SESSION_TIMEOUT`）。客户端中途被杀会留下 pending 会话，之后的新 `getservercert` 返回 `409 A pairing session with this uniqueid already exists`。这版遇到 409 会明说"去网页 PIN 页取消那条请求"。
+3. **mbedTLS 3.6 的通用 cipher 接口不认 ECB**：`mbedtls_cipher_setkey(..., MBEDTLS_DECRYPT)` 对 ECB 型返回错误，AES 解密输出 0 字节 → `challengeresponse 解析失败`。改用 `mbedtls_aes_setkey_enc/dec` + `mbedtls_aes_crypt_ecb` 直接按块加解密。`--selftest` 是离线的 AES/SHA 自检，不联网。
+4. **PIN 校验用的是"主机"证书签名，不是客户端的**：Sunshine 在 `clientchallenge` 里算的是 `SHA256(客户端challenge ‖ 主机证书 ASN.1 签名 ‖ serverSecret)`；客户端证书签名只用在回传的 `serverchallengeresp` 里。搞反会一直报"PIN 不匹配"。
+5. **`LiStopConnection` 不会让主机释放应用**：之后 `/launch` 返回 `400 An app is already running on this host`。moonlight-qt 收尾会调 HTTPS `/cancel`，我们照做；另外加了 `--cancel` 单命令，用来清掉上次被强杀留下的 BUSY。
+
+## 验收记录（本机实测，2026-12-08）
+
+| 验收项 | 结果 |
+| --- | --- |
+| 配对 | ✅ 5 步全通过，主机 `devices` 由 1 变 2（原有 Moonlight 记录保留） |
+| 协商结果 | ✅ 日志 `协商结果: 1920x1080 60fps H.264 20000 kbps`，sunshine 端 `codecModes=0x301`（本阶段只请求 H.264） |
+| 建连 | ✅ 11 个 stage 全 OK，`连接已建立，等待视频流 ...`，`Received first video packet after 100 ms` |
+| 连续 3 分钟 | ✅ 185 秒收 4,942 帧，无 `connectionTerminated`；中途一次 354 帧 `Network dropped` 属链路波动，FEC 恢复后继续 |
+| 干净退出 | ✅ `LiStopConnection` → 各流 `done` → `/cancel` → `cancel=1` → 主机 `state=SUNSHINE_SERVER_FREE` |
+| 免配对 | ✅ 客户端证书 + uniqueid 落盘 `%LOCALAPPDATA%\SunMoonLink\client.crt/.key/.client.uid`，第二次启动直接 `已配对: 是` 走 `/launch`，不需要再输 PIN |
+| 依赖表 | ✅ 仍是系统 DLL + `MSVCP140/VCRUNTIME140`，无任何 crypto/mbedtls/moonlight DLL |
+
+## 用法
+
+```
+smcore.exe --host 10.126.126.22 --pin 1234                     # 正常串流（默认 1920x1080@60 20000kbps H.264）
+smcore.exe --host 10.126.126.22 --cancel                       # 主机还挂着上一个应用时，强制释放
+smcore.exe --selftest                                          # 离线自检 AES / SHA256
+可选：--seconds N（跑 N 秒后自动收尾，0=一直跑）、--pair-timeout N、--appid N、--width/--height/--fps/--bitrate
+```
+
+## 下一步
+
+阶段 C：把 `DrSubmitDecodeUnit` 拿到的码流喂给 `core/src/sml_decoder`（FFmpeg D3D11VA），画到独立窗口，处理流内动态变化的 SPS/PPS。

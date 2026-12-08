@@ -81,9 +81,13 @@ endif()
 
 # T05-A: link check binary for the protocol layer. Deliberately does NOT link sml_core yet,
 # so its import table must contain nothing but Windows DLLs (no crypto / moonlight DLLs).
-add_executable(smcore src/smcore_main.cpp)
-target_link_libraries(smcore PRIVATE moonlight-common-c)
-# smcore touches moonlight's internal crypto header (PSA), so it needs the mbedTLS headers.
+add_executable(smcore
+    src/smcore_main.cpp
+    src/smcore_crypto.cpp
+    src/smcore_http.cpp
+)
+target_link_libraries(smcore PRIVATE moonlight-common-c mbedtls mbedx509 ws2_32)
+# smcore talks to mbedTLS directly (cert generation + TLS client), so it needs the headers.
 target_include_directories(smcore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mbedtls/include)
 if(MSVC)
     target_compile_options(smcore PRIVATE /utf-8 /W3 /permissive-)
