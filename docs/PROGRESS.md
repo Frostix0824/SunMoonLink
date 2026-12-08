@@ -167,3 +167,52 @@ SunMoonLink/
 ## 下一步
 
 阶段 B：把渲染模块做成 `smlrender.exe --child-of <HWND>` 或 DLL，嵌进 Electron 的一块区域，由主进程传 `BrowserWindow.getNativeWindowHandle()`。
+
+---
+
+# T05 阶段 A：协议层静态接入（moonlight-common-c + mbedTLS）
+
+**状态：完成**（2026-12-08）｜只做依赖接入，**没有任何网络代码**
+
+## 目标与本阶段边界
+
+把 `moonlight-common-c` 与它的加密后端 `mbedTLS` 一起编进现有 CMake，产物 `smcore.exe` 静态自包含——依赖表里不能出现任何第三方 DLL。握手、配对、解码都不在本阶段。
+
+## 选型：mbedTLS 而不是 OpenSSL
+
+| | mbedTLS（已采用） | OpenSSL（否决） |
+| --- | --- | --- |
+| 引入方式 | 源码 + submodule，编成 `mbedcrypto.lib` 静态链入 | 装系统级 Win64 开发包，运行时带 `libcrypto-3-x64.dll` |
+| 系统污染 | 无 | 有（约 100 MB + PATH） |
+| 分发 | exe 自包含 | 打包必须记得拷 DLL，否则换机起不来 |
+| 许可 | Apache-2.0 / GPL-2.0-or-later 双许可，取 Apache-2.0，与 GPL-3.0 兼容 | Apache-2.0，同样兼容 |
+
+版本：`mbedtls-3.6.8`（LTS）。版本索引见 `docs/THIRD_PARTY.md`。
+
+> 本版 moonlight 的加密后端宏实际是 `USE_PSA_CRYPTO`，`USE_MBEDTLS` 只是向后兼容的别名（它自己在 `PlatformCrypto.h` 里转定义）。`psa_crypto_init()` 由上游在 `PlatformCrypto.c` 内部按需调用，外部不用额外初始化。
+
+## 关键改动（`core/CMakeLists.txt`）
+
+1. `set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)`——上游默认 `ON`（编出 `moonlight-common-c.dll`），必须在 `add_subdirectory` **之前**关掉，否则静态链的初衷直接作废。
+2. mbedTLS：`ENABLE_TESTING=OFF`、`ENABLE_PROGRAMS=OFF`、`USE_SHARED_MBEDTLS_LIBRARY=OFF`、`USE_STATIC_MBEDTLS_LIBRARY=ON`、`MBEDTLS_FATAL_WARNINGS=OFF`，再 `add_subdirectory(... EXCLUDE_FROM_ALL)`。
+3. `USE_MBEDTLS=ON` 后 `add_subdirectory(third_party/moonlight-common-c EXCLUDE_FROM_ALL)`。上游逻辑是 `find_package(MbedTLS QUIET)` 失败就 link 目标 `mbedcrypto`，子项目引入后目标名天然对上，不用手写库路径。
+4. 上游自带 `/W3 /WX`。**不改上游文件**，在我们这边追加 `target_compile_options(moonlight-common-c PRIVATE /WX-)`（`enet` 同样处理）——MSVC 认命令行上后出现的开关。
+5. 新增目标 `smcore`（`src/smcore_main.cpp`），本阶段只链 `moonlight-common-c`，**故意不链 `sml_core`**，这样依赖表里连 FFmpeg DLL 都不会出现，验收结论最干净。
+
+## 验收记录（本机实测）
+
+| 验收项 | 结果 |
+| --- | --- |
+| 配置 + 编译 | ✅ `mbedcrypto.lib` 1,723 KB、`moonlight-common-c.lib` 545 KB、`enet.lib`，`smcore.exe` 435,712 字节 |
+| 运行 | ✅ 打印 host/pin、4 个协议入口地址、16 字节随机数，退出码 0 |
+| **依赖表** | ✅ 仅 `WS2_32 / WINMM / bcrypt / KERNEL32 / VCRUNTIME140 / api-ms-win-crt-*`，**没有** `libcrypto-3-x64.dll`、`mbedcrypto.dll`、`moonlight-common-c.dll` |
+| 加密真的进来了 | ✅ exe 内可检出 `Initializing PSA crypto failed` 字符串，且 `PltGenerateRandomData` 实测输出随机字节——不是"库被链接器丢掉所以没有 DLL"的假通过 |
+
+## 两个坑（写在这里免得下次重踩）
+
+1. 只写 `&LiStartConnection` 放进一个**没被使用**的 `static const` 数组里，`/O2` 会把整个数组删掉，静态库根本没被拉进来，exe 停在 160 KB——这时的"没有加密 DLL"是假象。必须真的用到（取地址打印），体积才会涨到 435 KB。
+2. `LiInitializeStreamConfiguration()` 只是把结构体清零，**没有默认值**：实测打印 `0x0 0fps 0 kbps`。分辨率/帧率/码率要我们自己填（下一步填 1920×1080 / 60 / 20000）。
+
+## 下一步
+
+阶段 B：握手 + PIN 配对，日志打印协商结果（分辨率 / 帧率 / 码率 / 视频格式），这一步仍然不出画面。
