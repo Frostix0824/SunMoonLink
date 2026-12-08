@@ -2390,10 +2390,19 @@ async function videoMount(){
 }
 
 async function videoUnmount(){
+  // T07 排查：卸载本身会把整条串流停掉，所以必须留下"谁卸的、当时什么视图状态"。
+  const diag = {
+    why: 'videoUnmount',
+    view: (typeof S !== 'undefined' ? S.view : '?'),
+    remote: (typeof S !== 'undefined' ? !!S.remote : '?'),
+    hasSlot: !!document.getElementById('videoSlot'),
+    stack: (new Error().stack || '').split('\n').slice(1, 6).join(' <- ')
+  };
+  console.warn('[unmount]', JSON.stringify(diag));
   VIDEO.mounted = false;
   VIDEO.last = null;
   if(VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; }
-  if(window.sunmoon && window.sunmoon.renderer) await window.sunmoon.renderer.unmount();
+  if(window.sunmoon && window.sunmoon.renderer) await window.sunmoon.renderer.unmount(diag);
   videoSetState('未挂载');
   const slot = document.getElementById('videoSlot');
   if(slot) slot.style.background = '#000';
@@ -2408,7 +2417,12 @@ function render(){
   const map = { host:viewHost, settings:viewSettings };
   document.getElementById('main').innerHTML = (map[S.view] || viewHost)();
   // 页面重建后测试位可能已经不在了：挂着的原生窗口要跟着卸掉，避免盖在别的地方
-  if(VIDEO.mounted && !document.getElementById('videoSlot')) videoUnmount();
+  if(VIDEO.mounted && !document.getElementById('videoSlot')){
+    // 这里是最容易"静默断流"的地方：任何一次 render 找不到测试位就会卸掉原生窗口。
+    console.warn('[unmount-trigger] render 找不到 #videoSlot',
+      JSON.stringify({ view: S.view, remote: !!S.remote }));
+    videoUnmount();
+  }
   document.querySelectorAll('.rail-item').forEach(el=>{
     el.classList.toggle('on', el.dataset.view === S.view);
   });
@@ -3627,6 +3641,14 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onAutomo
  * 所以这里对不上就必须说出来，不能让用户以为选了 4K 就是 4K。 */
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus){
   window.sunmoon.renderer.onStatus((st)=>{
+    // 收帧心跳判出来的断开：V0.1 不重连，只把话说清楚，让用户自己重新挂载。
+    if(st && st.connected === false){
+      videoSetState('连接中断 · 请重新连接');
+      const s = document.getElementById('videoStats');
+      if(s) s.textContent = '连续 ' + (st.stallSec ? st.stallSec + ' 秒' : '2 秒以上') +
+        '没收到画面，已停止操作。关掉这个标签页重新连接即可（V0.1 不自动重连）';
+      return;
+    }
     const el = document.getElementById('videoStats');
     if(!el) return;
     let text = videoStatsText(st);
