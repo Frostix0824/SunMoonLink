@@ -253,20 +253,6 @@ SunMoonLink/
 4. **PIN 校验用的是"主机"证书签名，不是客户端的**：Sunshine 在 `clientchallenge` 里算的是 `SHA256(客户端challenge ‖ 主机证书 ASN.1 签名 ‖ serverSecret)`；客户端证书签名只用在回传的 `serverchallengeresp` 里。搞反会一直报"PIN 不匹配"。
 5. **`LiStopConnection` 不会让主机释放应用**：之后 `/launch` 返回 `400 An app is already running on this host`。moonlight-qt 收尾会调 HTTPS `/cancel`，我们照做；另外加了 `--cancel` 单命令，用来清掉上次被强杀留下的 BUSY。
 
-## 验收记录（本机实测，2026-12-08）
-
-| 验收项 | 结果 |
-| --- | --- |
-| 配对 | ✅ 5 步全通过，主机只留 1 条登记记录 `SunMoonLink-FROSTIX`（enabled=true） |
-| 协商结果 | ✅ 日志 `协商结果: 1920x1080 60fps H.264 20000 kbps`，sunshine 端 `codecModes=0x301`（本阶段只请求 H.264） |
-| 建连 | ✅ 11 个 stage 全 OK，`连接已建立，等待视频流 ...`，`Received first video packet after 100 ms` |
-| 连续 3 分钟 | ✅ 185 秒收 4,942 帧，无 `connectionTerminated`；中途一次 354 帧 `Network dropped` 属链路波动，FEC 恢复后继续 |
-| 干净退出 | ✅ `LiStopConnection` → 各流 `done` → `/cancel` → `cancel=1` → 主机 `state=SUNSHINE_SERVER_FREE` |
-| 免配对 | ✅ 配对一次后连续两次启动都是 `已配对: 是`，不需要再输 PIN |
-| 真实 Ctrl+C | ✅ 独立进程组 + `CTRL_BREAK_EVENT` 实测（`ctrlbreak2.exe`）：打印"收到中断信号，正在停止"，退出码 0，主机回 FREE；之后再启动仍是 `已配对: 是` |
-| 证书一致 | ✅ 本机 `8B:AF:2D:…:9E:40` == 主机 state 里那条记录的 `8B:AF:2D:…:9E:40`（DER 726 B） |
-| 依赖表 | ✅ 仍是系统 DLL + `MSVCP140/VCRUNTIME140`，无任何 crypto/mbedtls/moonlight DLL |
-
 ## 配对可靠性修正（第二版，之前"每次都要重配"的真因）
 
 | 问题 | 怎么修的 |
@@ -292,16 +278,63 @@ SunMoonLink/
 | 证书一致 | ✅ 本机 `8B:AF:2D:…:9E:40` 与主机 state 里那条记录的指纹相同（DER 726 B） |
 | 依赖表 | ✅ 仍是系统 DLL + `MSVCP140/VCRUNTIME140`，无任何 crypto/mbedtls/moonlight DLL |
 
+## 阶段 B 收尾：客户端只收到 22 fps？（2026-12-08）
+
+现象：主机日志完全正常（`Desktop resolution [1920x1080]`、`Display refresh rate [60Hz]`、`Creating encoder [h264_amf]`、`Requested frame rate [60fps]`、`Streaming bitrate is 14988000`），客户端每秒只收 22 帧，同机 Moonlight 是 59.6 fps。怀疑点：A→C 的 EasyTier 隧道 MTU 1352，而 `smcore_main.cpp` 写死 `cfg.packetSize = 1392`。
+
+改动：
+
+- `packetSize` 不再写死。新增 `ProbePathMtu()`（ICMP DF 二分探测，`IcmpSendEcho` + `icmpapi.h`/`iphlpapi.lib`）→ `packetSize = min(1392, 路径MTU - 40)`，clamp 到 `[1024, 1392]`；探测失败退回 `接口MTU - 80`，再不行用 1200。`--packet-size N` 可覆盖，`--no-mtu-probe` 关闭探测。
+- 每 5 秒一行统计：`[ 60s] 收到 N 帧 / 共 X 字节 / 平均每帧 Y 字节 / Z fps`（窗口模式多印解码/显示/渲染耗时），不再每帧打印。
+
+实测（C = AMD RX5700 + HDMI 假负载，A = RTX4060，EasyTier 隧道）：
+
+| 场景 | 结果 |
+| --- | --- |
+| `ping -f -l N` 探测 | 总 IP 1348 B 通、1357 B 起超时 → 路径 MTU ≈ 1352，代码给 `packetSize=1312` |
+| 1312，960x540 噪声内容，60 秒 | ✅ 3607 帧 / 88,715,162 字节 / 平均每帧 24608 字节 / **60.2 fps**，全程无掉帧 |
+| 1392（旧值）同负载 | ❌ 20 s 掉到 41.2 fps、25 s 掉到 18.8 fps（20–25 s 少约 300 帧），30 s 后恢复；61 s 共 3304 帧 |
+| 静态桌面 30 秒（两种 packetSize） | 都是 30.8–31.2 fps —— 受主机 `Minimum FPS target set to ~30fps` 限制，与 MTU 无关 |
+| 隧道吞吐实测 | C 起 TCP 服务器，A 读 10 s → 25.4 MB ≈ **21.2 Mbps**；全屏噪声 69 KB/帧 × 60 ≈ 33 Mbps 必然丢帧 |
+
+结论（和最初判断有偏差，如实记）：**没能复现 22 fps**。31 fps 的真因是主机桌面静止（Sunshine 按 `framerate/2` 补重复帧）；全屏噪声那档是负载超过隧道 21 Mbps 吞吐。真正能被 MTU 解释的是 1392 的分片丢帧（20–25 s 掉帧可复现），改成 1312 后同一负载 60 秒零抖动。探测值会在 1352 / 1261 之间漂移（偏保守，可用）。
+
+## 阶段 C：出画面（2026-12-08）
+
+做了什么：
+
+- `sml_decoder` 加流式接口：`OpenStream(Gpu*, hintW, hintH)` / `FeedPacket(data,len,key)` / `PullFrame()` / `codecWidth()/codecHeight()`，抽出公共 `OpenCodec` / `CheckFirstFrame`，`Close()` 重置流状态。D3D11VA 仍是零拷贝 NV12 array texture。
+- `DrSubmitDecodeUnit` 真正用码流：把 LENTRY 的 Annex-B 片段拼成一个 AU 入队；捡出 `BUFFER_TYPE_SPS/PPS` 缓存并按字节比对，变了就 `paramsChanged`；没有 IDR 之前先返回 `DR_NEED_IDR` 而不是喂无用 P 帧。
+- 独立原生窗口 `SunMoonLink - 画面预览`（`WS_OVERLAPPEDWINDOW`，`PER_MONITOR_AWARE_V2`），复用 T04 的 `sml_renderer`（没有重写 DXGI）；Q / Esc / 关窗都走同一条收尾：`LiStopConnection` → `/cancel` → 再查一次 `/serverinfo` 打印 `主机状态: SUNSHINE_SERVER_FREE`。
+
+两个关键坑（都实际卡过）：
+
+1. **「收到 60 fps 但 解码 0 / 显示 0」**：视频队列上限只有 3 个单元，而开窗那几百毫秒里已经进来 6 个单元 —— 第一个 IDR 被挤掉，之后全是 P 帧，解码器只会回 `EAGAIN`，表面看"在收帧但不出画面"。修法：上限放宽到 24（够吸收开窗期的突发），溢出时如果丢的是关键帧就把 `g_sawIdr` 清掉重新向主机要 IDR。
+2. **`AV_CODEC_FLAG_LOW_DELAY` 设在 `avcodec_open2` 之后等于没设**。照 moonlight-qt `completeInitialization` 的做法，把 `LOW_DELAY`、`OUTPUT_CORRUPT`、`FLAG2_SHOW_ALL`、`pkt_timebase = 1/90000`、`extra_hw_frames = 8` 全部挪到 open 之前。
+
+验收（`run_c4.log` / `run_key.log` / `run_10min.log`）：
+
+| 验收项 | 实测 |
+| --- | --- |
+| ① 60 秒 ≥ 55 fps | ✅ `[ 60s] 收到 3606 帧 / 解码 3606 / 显示 3606 / 平均每帧 24616 字节 / 60.0 fps / 渲染 0.19 ms`，全程 60.0 fps |
+| ② 退出后主机 FREE、再启动仍已配对 | ✅ Esc 退出：`/cancel 第 1 次 -> status=200 cancel=1`、`主机状态: SUNSHINE_SERVER_FREE`；紧接着启动 `已配对 : 是` |
+| ③ 连跑 10 分钟不崩不花屏 | ✅ 120 条统计行，最低 59.8 / 最高 61.4 / 平均 60.01 fps，36013 帧，`解码 == 显示` 每行都相等，0 条错误 / 0 次 `Network dropped` / 0 次等 IDR；截图无花屏 |
+| ④ 主机拖窗口 / 动态画面跟得上 | ✅ 主机侧计划任务把窗口来回拖动 30 s，客户端截图看到窗口位置跟着变，同期仍是 60.0 fps、渲染 0.3 ms；两帧截图 69% 采样像素在变（画面在动不是冻住） |
+| ⑤ 日志不得有每帧同步 IO | ✅ 600 秒日志共 203 行，其中 42 行是 `ml:` 库日志、120 条是 5 秒统计行，没有每帧一行 |
+
 ## 用法
 
 ```
 smcore.exe --host 10.126.126.22 --pin 1234                     # 正常串流（默认 1920x1080@60 20000kbps H.264）
+smcore.exe --host 10.126.126.22 --pin 1234 --window            # 解码并画到独立窗口，Q/Esc 退出
 smcore.exe --host 10.126.126.22 --cancel                       # 主机还挂着上一个应用时，强制释放
 smcore.exe --selftest                                          # 离线自检 AES / SHA256
 可选：--seconds N（跑 N 秒后自动收尾，0=一直跑）、--pair-timeout N、--appid N、--width/--height/--fps/--bitrate、
+      --packet-size N（手动指定视频包大小）、--no-mtu-probe（不探测路径 MTU）、
       --web 账号:密码（自动提交 PIN）、--log 文件（自己写日志，便于在真实控制台里按 Ctrl+C 测试）
 ```
 
 ## 下一步
 
-阶段 C：把 `DrSubmitDecodeUnit` 拿到的码流喂给 `core/src/sml_decoder`（FFmpeg D3D11VA），画到独立窗口，处理流内动态变化的 SPS/PPS。
+阶段 D：控制流（键鼠注入）、音频、动态码率、AV1 / HEVC 编码协商；窗口内快捷键（全屏、缩放）与多显示器。
+

@@ -1,11 +1,22 @@
 // T05-B: real handshake against Sunshine — HTTP(S) API + NVIDIA PIN pairing, then
 // LiStartConnection. No video decoding yet: frames are counted and dropped, so this stage
 // proves "negotiated + connected + stable", nothing more.
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
+#include <iphlpapi.h>
+#include <icmpapi.h>
+#pragma comment(lib, "iphlpapi.lib")
+#pragma comment(lib, "ws2_32.lib")
 
 #include "Limelight.h"
 #include "smcore_crypto.h"
 #include "smcore_http.h"
+
+// Phase C: real decode + present, reusing the T04 modules (Gpu/Renderer/Decoder).
+#include "sml_decoder.h"
+#include "sml_gpu.h"
+#include "sml_renderer.h"
 
 #include <atomic>
 #include <chrono>
@@ -13,7 +24,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -27,8 +40,27 @@ static long long NowMs() {
 }
 static std::atomic<bool> g_quit{false};
 static std::atomic<long long> g_videoFrames{0};
+static std::atomic<long long> g_videoBytes{0};
 static std::atomic<bool> g_connected{false};
 static int g_bitrate = 0;
+
+// ---- phase C: video out (decode + native window) ----
+struct VideoUnit {
+    std::vector<unsigned char> data;  // one Annex-B access unit (SPS/PPS/IDR/slice)
+    bool key = false;                 // IDR
+    bool paramsChanged = false;       // SPS/PPS differ from the last ones we decoded
+};
+static std::mutex g_vmu;
+static std::deque<VideoUnit> g_vq;
+static const int kMaxQueuedUnits = 24;  // absorbs the burst that lands while the window opens
+static std::atomic<bool> g_videoOut{false};
+static std::atomic<long long> g_framesDecoded{0};
+static std::atomic<long long> g_framesPresented{0};
+static std::atomic<long long> g_unitsDropped{0};
+static std::atomic<long long> g_paramsRebuilds{0};
+static std::atomic<long long> g_decodeErrs{0};
+static bool g_sawIdr = false;  // protected by g_vmu
+static std::vector<unsigned char> g_sps, g_pps;
 
 static BOOL WINAPI CtrlHandler(DWORD type) {
     if (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT || type == CTRL_CLOSE_EVENT) {
@@ -317,10 +349,332 @@ static void DrStart(void) {}
 static void DrStop(void) {}
 static void DrCleanup(void) {}
 
-// Frames are counted and released, not decoded (decoding lands in stage C).
-static int DrSubmit(PDECODE_UNIT /*du*/) {
+// Phase C: the stream is copied into a small queue here (moonlight owns the buffers and frees
+// them as soon as we return) and decoded/presented on the window thread. No IO in this path.
+static int DrSubmit(PDECODE_UNIT du) {
+    if (!du) return DR_OK;
     g_videoFrames++;
+    g_videoBytes += du->fullLength;
+    if (!g_videoOut.load(std::memory_order_relaxed)) return DR_OK;
+
+    const bool key = (du->frameType & FRAME_TYPE_IDR) != 0;
+
+    VideoUnit u;
+    u.key = key;
+    unsigned char sps[512];
+    unsigned char pps[512];
+    size_t spsLen = 0, ppsLen = 0;
+    for (PLENTRY e = du->bufferList; e; e = e->next) {
+        if (!e->data || e->length <= 0) continue;
+        const unsigned char* p = (const unsigned char*)e->data;
+        u.data.insert(u.data.end(), p, p + e->length);
+        if (e->bufferType == BUFFER_TYPE_SPS && e->length < (int)sizeof(sps)) {
+            std::memcpy(sps, p, (size_t)e->length);
+            spsLen = (size_t)e->length;
+        } else if (e->bufferType == BUFFER_TYPE_PPS && e->length < (int)sizeof(pps)) {
+            std::memcpy(pps, p, (size_t)e->length);
+            ppsLen = (size_t)e->length;
+        }
+    }
+
+    {
+        std::lock_guard<std::mutex> g(g_vmu);
+        // Cache parameter sets even when the unit itself is not an IDR: Sunshine may ship them
+        // as their own buffer-only units right before the first frame, and dropping those leaves
+        // the decoder without SPS/PPS (that is the "Invalid data" failure).
+        if (spsLen && (g_sps.size() != spsLen || std::memcmp(g_sps.data(), sps, spsLen) != 0)) {
+            g_sps.assign(sps, sps + spsLen);
+            u.paramsChanged = true;
+        }
+        if (ppsLen && (g_pps.size() != ppsLen || std::memcmp(g_pps.data(), pps, ppsLen) != 0)) {
+            g_pps.assign(pps, pps + ppsLen);
+            u.paramsChanged = true;
+        }
+        if (key) g_sawIdr = true;
+        // Until we have an IDR we cannot decode anything: ask the host for one instead of
+        // feeding useless P frames.
+        if (!g_sawIdr && !key) return DR_NEED_IDR;
+        if (u.data.empty() || (u.data.size() == spsLen + ppsLen)) return DR_OK;  // params only
+        if ((int)g_vq.size() >= kMaxQueuedUnits) {
+            if (g_vq.front().key) g_sawIdr = false;  // dropped an IDR: re-request a fresh one
+            g_vq.pop_front();
+            g_unitsDropped++;
+        }
+        g_vq.push_back(std::move(u));
+    }
     return DR_OK;
+}
+
+static LRESULT CALLBACK VideoWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+        case WM_KEYDOWN:
+            // Q / Esc: stop the stream the same way Ctrl+C does (clean teardown, host gets /cancel)
+            if (wp == 'Q' || wp == 'q' || wp == VK_ESCAPE) {
+                g_quit = true;
+                return 0;
+            }
+            break;
+        case WM_CLOSE:
+            g_quit = true;
+            return 0;
+        case WM_DESTROY:
+            PostQuitMessage(0);
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;  // we own every pixel
+        default:
+            break;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+static HWND CreateVideoWindow(int vw, int vh) {
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = VideoWndProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"SunMoonLinkVideoOut";
+    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+    wc.style = CS_HREDRAW | CS_VREDRAW;
+    if (!RegisterClassExW(&wc)) {
+        std::printf("  注册窗口类失败: %lu\n", GetLastError());
+        return nullptr;
+    }
+    const int cw = vw > 0 ? vw : 1280;
+    const int ch = vh > 0 ? vh : 720;
+    RECT r{0, 0, cw, ch};
+    AdjustWindowRectEx(&r, WS_OVERLAPPEDWINDOW, FALSE, 0);
+    const int w = r.right - r.left;
+    const int h = r.bottom - r.top;
+    const int x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;
+    const int y = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"SunMoonLink - 画面预览", WS_OVERLAPPEDWINDOW,
+                                x, y, w, h, nullptr, nullptr, wc.hInstance, nullptr);
+    if (!hwnd) {
+        std::printf("  建窗口失败: %lu\n", GetLastError());
+        return nullptr;
+    }
+    ShowWindow(hwnd, SW_SHOW);
+    UpdateWindow(hwnd);
+    return hwnd;
+}
+
+// Decodes the queued access units and presents them into the native window. Runs on the main
+// (window) thread so the message pump, decode and present are all on one thread.
+static bool VideoLoop(int width, int height, int runSeconds) {
+    // Per-monitor DPI awareness: otherwise Windows scales the window and the client area
+    // mismatch makes the presenter resize on every frame.
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+    HWND hwnd = CreateVideoWindow(width, height);
+    if (!hwnd) return false;
+
+    std::string err;
+    Gpu gpu;
+    Renderer renderer;
+    Decoder dec;
+    bool ok = false;
+    do {
+        if (!gpu.Create(Gpu::MonitorForWindow(hwnd), L"", &err)) {
+            std::printf("  D3D11 设备创建失败: %s\n", err.c_str());
+            break;
+        }
+        if (!renderer.Init(&gpu, hwnd, &err)) {
+            std::printf("  渲染器初始化失败: %s\n", err.c_str());
+            break;
+        }
+        if (!dec.OpenStream(&gpu, width, height, &err)) {
+            std::printf("  解码器初始化失败: %s\n", err.c_str());
+            break;
+        }
+        ok = true;
+    } while (false);
+
+    if (!ok) {
+        dec.Close();
+        renderer.Shutdown();
+        gpu.Destroy();
+        DestroyWindow(hwnd);
+        UnregisterClassW(L"SunMoonLinkVideoOut", GetModuleHandleW(nullptr));
+        return false;
+    }
+
+    std::printf("  画面输出就绪: %dx%d | 解码 %s | 渲染 %s\n", width, height,
+                dec.codecName().c_str(), renderer.srvModeName().c_str());
+    std::printf("  按 Q 或 Esc 退出（会走 LiStopConnection + /cancel，主机释放应用）\n");
+    std::fflush(stdout);
+
+    const auto t0 = std::chrono::steady_clock::now();
+    long long lastFrames = 0;
+    long long lastPres = 0;
+    int lastSec = 0;
+    int lastDecErrLog = 0;
+    double presSum = 0.0;
+    long long presCount = 0;
+    int curW = width;
+    int curH = height;
+    bool paramsRebuildPending = false;
+
+    while (!g_quit) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) g_quit = true;
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        if (g_quit) break;
+
+        VideoUnit u;
+        bool have = false;
+        {
+            std::lock_guard<std::mutex> g(g_vmu);
+            if (!g_vq.empty()) {
+                u = std::move(g_vq.front());
+                g_vq.pop_front();
+                have = true;
+            }
+        }
+        if (!have) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        } else {
+            if (u.paramsChanged) {
+                // New SPS/PPS in-band: the old decoder keeps the old parameter sets and would
+                // smear the picture, so rebuild it. Rare (profile/resolution change), never per
+                // frame — the bytes are compared, not the presence.
+                dec.Close();
+                std::string rerr;
+                if (!dec.OpenStream(&gpu, curW, curH, &rerr)) {
+                    std::printf("  重建解码器失败: %s\n", rerr.c_str());
+                    break;
+                }
+                g_paramsRebuilds++;
+                paramsRebuildPending = true;
+            }
+            std::string ferr;
+            // Always hand the decoder the parameter sets: the host may send them only once, in a
+            // unit of their own, while the frame that needs them follows separately.
+            std::vector<unsigned char> feed;
+            {
+                std::lock_guard<std::mutex> g(g_vmu);
+                feed.reserve(g_sps.size() + g_pps.size() + u.data.size());
+                feed.insert(feed.end(), g_sps.begin(), g_sps.end());
+                feed.insert(feed.end(), g_pps.begin(), g_pps.end());
+            }
+            feed.insert(feed.end(), u.data.begin(), u.data.end());
+            if (!dec.FeedPacket(feed.data(), (int)feed.size(), u.key, &ferr)) {
+                g_decodeErrs++;
+                // A rejected access unit means the decoder state is out of sync: ask for a new IDR
+                // rather than feeding the broken chain forever.
+                {
+                    std::lock_guard<std::mutex> g(g_vmu);
+                    g_sawIdr = false;
+                }
+                if (lastDecErrLog < 3) {
+                    std::printf("  送包失败: %s\n", ferr.c_str());
+                    std::fflush(stdout);
+                    ++lastDecErrLog;
+                }
+            }
+            // Drain everything this AU produced; keep only the newest (a stall must not queue up).
+            AVFrame* keep = nullptr;
+            double dms = 0.0;
+            while (AVFrame* f = dec.PullFrame(&ferr, &dms)) {
+                if (keep) Decoder::ReleaseFrame(keep);
+                keep = f;
+                g_framesDecoded++;
+            }
+            if (!ferr.empty()) {
+                g_decodeErrs++;
+                {
+                    std::lock_guard<std::mutex> g(g_vmu);
+                    g_sawIdr = false;  // same reasoning as above: resync on a key frame
+                }
+                if (lastDecErrLog < 3) {
+                    std::printf("  解码错误: %s\n", ferr.c_str());
+                    std::fflush(stdout);
+                    ++lastDecErrLog;
+                }
+            }
+
+            // The rebuilt decoder had to be opened with the old size (we cannot parse the SPS
+            // here); now that the codec has seen it, adopt the real dimensions if they moved.
+            if (paramsRebuildPending && dec.codecWidth() > 0 &&
+                (dec.codecWidth() != curW || dec.codecHeight() != curH)) {
+                curW = dec.codecWidth();
+                curH = dec.codecHeight();
+                if (keep) {
+                    Decoder::ReleaseFrame(keep);
+                    keep = nullptr;
+                }
+                dec.Close();
+                std::string rerr;
+                if (!dec.OpenStream(&gpu, curW, curH, &rerr)) {
+                    std::printf("  重建解码器失败: %s\n", rerr.c_str());
+                    break;
+                }
+                g_paramsRebuilds++;
+            }
+            paramsRebuildPending = false;
+
+            if (keep) {
+                ID3D11Texture2D* tex = (ID3D11Texture2D*)keep->data[0];
+                const int slice = (int)(intptr_t)keep->data[1];
+                bool skipped = false;
+                std::string rerr;
+                if (tex && renderer.SyncToClientArea(&skipped, &rerr) && !skipped) {
+                    const ColorParams cp =
+                        ColorParams::FromFrame(keep->colorspace, keep->color_range, keep->height);
+                    renderer.WaitForFrameSlot(15);
+                    const double tPres = NowMs();
+                    if (renderer.Render(tex, slice, keep->width, keep->height, cp, &rerr)) {
+                        const HRESULT hr = renderer.Present();
+                        if (hr == S_OK || hr == DXGI_STATUS_OCCLUDED) {
+                            g_framesPresented++;
+                            presSum += NowMs() - tPres;
+                            presCount++;
+                        }
+                    } else if (lastDecErrLog < 3) {
+                        std::printf("  渲染失败: %s\n", rerr.c_str());
+                        std::fflush(stdout);
+                        ++lastDecErrLog;
+                    }
+                }
+                Decoder::ReleaseFrame(keep);
+            }
+        }
+
+        const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
+                                 std::chrono::steady_clock::now() - t0).count();
+        if (elapsed >= lastSec + 5) {
+            const long long f = g_videoFrames.load();
+            std::printf("  [%3llds] 收到 %lld 帧 / 解码 %lld / 显示 %lld / 平均每帧 %lld 字节 / "
+                        "%.1f fps / 渲染 %.2f ms%s\n",
+                        (long long)elapsed, f, g_framesDecoded.load(), g_framesPresented.load(),
+                        f > 0 ? g_videoBytes.load() / f : 0, (f - lastFrames) / 5.0,
+                        presCount > 0 ? presSum / (double)presCount : 0.0,
+                        g_connected ? "" : "  <已断开>");
+            std::fflush(stdout);
+            lastFrames = f;
+            lastPres = g_framesPresented.load();
+            presSum = 0.0;
+            presCount = 0;
+            lastSec = (int)elapsed;
+        }
+        if (runSeconds > 0 && elapsed >= runSeconds) break;
+    }
+    (void)lastPres;
+
+    dec.Close();
+    {
+        std::lock_guard<std::mutex> g(g_vmu);
+        g_vq.clear();
+    }
+    renderer.Shutdown();
+    gpu.Destroy();
+    DestroyWindow(hwnd);
+    UnregisterClassW(L"SunMoonLinkVideoOut", GetModuleHandleW(nullptr));
+    return true;
 }
 
 static int ArInit(int /*audioConfiguration*/, const POPUS_MULTISTREAM_CONFIGURATION /*opusConfig*/,
@@ -631,6 +985,105 @@ static std::vector<AppEntry> FetchAppList(const std::string& host, int httpsPort
 
 // ------------------------------------------------------------------ streaming
 
+// Path MTU, not the nominal one. A->C rides an EasyTier tunnel: its adapter advertises 1352
+// bytes, but anything above ~1329 is silently black-holed (no ICMP ever comes back, the datagram
+// just disappears). With the 1392-byte default, every video packet is 1392 + 12 RTP + 8 UDP +
+// 20 IP = 1432 bytes, so the IP layer fragments every one of them and one lost fragment kills
+// the whole frame -> ~22 fps while the host keeps encoding at 60.
+//
+// The probe is ICMP echo with the DF bit set: a reply means the whole datagram made it, a
+// timeout means "too big for this path (or ICMP blocked)". Binary search over total IP size,
+// then the video packet gets MTU - 40 (the same 40 bytes of headers).
+static bool IcmpFitsDf(IPAddr dst, unsigned payload) {
+    HANDLE icmp = IcmpCreateFile();
+    if (icmp == INVALID_HANDLE_VALUE) return false;
+    IP_OPTION_INFORMATION opt{};
+    opt.Ttl = 128;
+    opt.Flags = IP_FLAG_DF;
+    std::vector<unsigned char> data(payload > 0 ? payload : 1, 0x5A);
+    std::vector<unsigned char> reply(sizeof(ICMP_ECHO_REPLY) + 8 + payload + 64);
+    DWORD n = IcmpSendEcho(icmp, dst, data.data(), static_cast<WORD>(payload), &opt, reply.data(),
+                           static_cast<DWORD>(reply.size()), 400);
+    IcmpCloseHandle(icmp);
+    return n > 0;
+}
+
+// Total IP datagram size (header included) that survives the path, 0 when it cannot be measured.
+static unsigned ProbePathMtu(const std::string& host, bool* measured) {
+    *measured = false;
+    IPAddr dst = inet_addr(host.c_str());
+    if (dst == INADDR_NONE) return 0;
+    if (!IcmpFitsDf(dst, 1024 - 28)) return 0;   // even the floor fails: ICMP blocked / host down
+    unsigned lo = 1024, hi = 1500;               // lo fits, hi is assumed not to
+    for (int guard = 0; guard < 12 && lo + 1 < hi; ++guard) {
+        const unsigned mid = (lo + hi) / 2;
+        if (IcmpFitsDf(dst, mid - 28)) lo = mid;
+        else hi = mid;
+    }
+    *measured = true;
+    return lo;
+}
+
+// What the interface that actually routes to the host reports (EasyTier says 1352 here).
+static unsigned RouteInterfaceMtu(const std::string& host) {
+    struct sockaddr_in sa {};
+    sa.sin_family = AF_INET;
+    sa.sin_addr.s_addr = inet_addr(host.c_str());
+    unsigned long bestIf = 0;
+    if (GetBestInterface(sa.sin_addr.s_addr, &bestIf) != NO_ERROR) return 0;
+    MIB_IF_ROW2 row{};
+    row.InterfaceIndex = bestIf;
+    if (GetIfEntry2(&row) != NO_ERROR) return 0;
+    return static_cast<unsigned>(row.Mtu);
+}
+
+struct PacketSizePlan {
+    int packetSize = 1200;
+    unsigned pathMtu = 0;       // 0 = not measured
+    unsigned ifMtu = 0;
+};
+
+static PacketSizePlan PlanPacketSize(const std::string& host, int forced, bool probe) {
+    PacketSizePlan p;
+    if (forced > 0) {
+        p.packetSize = forced;
+        std::printf("  MTU 探测     : 跳过（--packet-size %d 手动指定）\n", forced);
+        std::fflush(stdout);
+        return p;
+    }
+    WSADATA wsa{};
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+    p.ifMtu = RouteInterfaceMtu(host);
+    if (!probe) {
+        std::printf("  MTU 探测     : 跳过（--no-mtu-probe），packetSize=1200（兜底值）\n");
+        std::fflush(stdout);
+        return p;
+    }
+    bool measured = false;
+    p.pathMtu = ProbePathMtu(host, &measured);
+    if (measured && p.pathMtu >= 1024) {
+        // Same 40-byte header budget the customer-facing default (1392) was derived from.
+        p.packetSize = static_cast<int>(p.pathMtu) - 40;
+        if (p.packetSize > 1392) p.packetSize = 1392;
+        if (p.packetSize < 1024) p.packetSize = 1024;
+        std::printf("  MTU 探测     : 接口 MTU=%u，实测路径 MTU=%u（ICMP+DF）-> packetSize=%d"
+                    "（总包 %d 字节）\n",
+                    p.ifMtu, p.pathMtu, p.packetSize, p.packetSize + 40);
+    } else if (p.ifMtu >= 1100) {
+        // No ICMP verdict (host firewall or a black hole that swallows everything): trust the
+        // tunnel interface but still stay under it, and never go back to the fragmented default.
+        const unsigned cap = p.ifMtu - 80;   // 40 headers + 40 tunnel-line uncertainty
+        p.packetSize = static_cast<int>(cap > 1392 ? 1392 : cap);
+        std::printf("  MTU 探测     : ICMP 无回应，退回接口 MTU=%u -> packetSize=%d（保守 80 字节余量）\n",
+                    p.ifMtu, p.packetSize);
+    } else {
+        p.packetSize = 1200;
+        std::printf("  MTU 探测     : 测不到（接口 MTU=%u），用兜底 packetSize=1200\n", p.ifMtu);
+    }
+    std::fflush(stdout);
+    return p;
+}
+
 // Sunshine keeps "an app is running" until someone tells it to stop; LiStopConnection alone
 // leaves the host busy (and every later /launch then fails with 400). Moonlight-qt calls
 // HTTPS /cancel for exactly this, so we do the same.
@@ -672,7 +1125,9 @@ static bool QuitApp(const std::string& host, int httpsPort, const std::string& u
 
 static bool StartStream(const ServerInfo& si, const std::string& host, const std::string& uid,
                         const Identity& id, int requestedAppId, int width, int height, int fps,
-                        int bitrate, int runSeconds, int webPort, const WebAuth& web) {
+                        int bitrate, int runSeconds, int webPort, const WebAuth& web,
+                        int forcedPacketSize = 0, bool mtuProbe = true,
+                        bool showWindow = false) {
     int appId = requestedAppId;
     if (appId < 0) {
         auto apps = FetchAppList(host, si.httpsPort, uid, id);
@@ -699,7 +1154,8 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
     cfg.height = height;
     cfg.fps = fps;
     cfg.bitrate = bitrate;
-    cfg.packetSize = 1392;
+    const PacketSizePlan plan = PlanPacketSize(host, forcedPacketSize, mtuProbe);
+    cfg.packetSize = plan.packetSize;
     cfg.streamingRemotely = STREAM_CFG_LOCAL;   // EasyTier keeps 10.126.126.x on-link
     cfg.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
     cfg.supportedVideoFormats = VIDEO_FORMAT_H264;   // T05 scope: H.264 only
@@ -791,29 +1247,59 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
 
     std::printf("  发起 LiStartConnection ...\n");
     std::fflush(stdout);
+    // Arm the decode queue before connecting: the first IDR must not be missed.
+    {
+        std::lock_guard<std::mutex> g(g_vmu);
+        g_sawIdr = false;
+        g_sps.clear();
+        g_pps.clear();
+        g_vq.clear();
+    }
+    g_videoOut = showWindow;
     int err = LiStartConnection(&info, &cfg, &cl, &dr, &ar, nullptr, 0, nullptr, 0);
     if (err != 0) {
+        g_videoOut = false;
         std::printf("\nLiStartConnection 失败: %d\n", err);
         LiStopConnection();
         return false;
     }
 
-    const auto t0 = std::chrono::steady_clock::now();
-    long long lastFrames = 0;
-    int lastSec = 0;
-    while (!g_quit) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(200));
-        const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
-                                 std::chrono::steady_clock::now() - t0).count();
-        if (elapsed >= lastSec + 5) {
-            const long long f = g_videoFrames.load();
-            std::printf("  [%3llds] 收到 %lld 帧 (%.1f fps)%s\n", static_cast<long long>(elapsed), f,
-                        (f - lastFrames) / 5.0, g_connected ? "" : "  <已断开>");
-            std::fflush(stdout);
-            lastFrames = f;
-            lastSec = static_cast<int>(elapsed);
+    bool ranWindow = false;
+    if (showWindow) {
+        ranWindow = VideoLoop(width, height, runSeconds);
+        if (!ranWindow) {
+            g_videoOut = false;
+            std::lock_guard<std::mutex> g(g_vmu);
+            g_vq.clear();
+            std::printf("  画面窗口没起来，退回只计数模式（下面仍然统计帧率）\n");
         }
-        if (runSeconds > 0 && elapsed >= runSeconds) break;
+    }
+
+    if (!ranWindow) {
+        const auto t0 = std::chrono::steady_clock::now();
+        long long lastFrames = 0;
+        int lastSec = 0;
+        while (!g_quit) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
+                                     std::chrono::steady_clock::now() - t0).count();
+            if (elapsed >= lastSec + 5) {
+                const long long f = g_videoFrames.load();
+                const long long b = g_videoBytes.load();
+                std::printf("  [%3llds] 收到 %lld 帧 / 共 %lld 字节 / 平均每帧 %lld 字节 / %.1f fps%s\n",
+                            static_cast<long long>(elapsed), f, b, f > 0 ? b / f : 0,
+                            (f - lastFrames) / 5.0, g_connected ? "" : "  <已断开>");
+                std::fflush(stdout);
+                lastFrames = f;
+                lastSec = static_cast<int>(elapsed);
+            }
+            if (runSeconds > 0 && elapsed >= runSeconds) break;
+        }
+    }
+    g_videoOut = false;
+    {
+        std::lock_guard<std::mutex> g(g_vmu);
+        g_vq.clear();
     }
 
     std::printf("\n停止连接 (LiStopConnection) ...\n");
@@ -825,6 +1311,11 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
         std::printf("  警告：主机没能释放应用，下一次 /launch 可能回 400。用 --cancel 再清一次\n");
     }
     std::printf("已停止，共收到 %lld 帧\n", g_videoFrames.load());
+    // Prove the host actually went back to FREE instead of assuming it.
+    const std::string hostState = XmlTag(
+        HttpGetPlain(host, 47989, "/serverinfo?uniqueid=" + uid + "&uuid=" + RandomHex(16), 8000).body,
+        "state");
+    std::printf("主机状态: %s\n", hostState.empty() ? "(读不到)" : hostState.c_str());
     return g_videoFrames.load() > 0;
 }
 
@@ -899,6 +1390,9 @@ int main(int argc, char** argv) {
     std::string statePath;
     std::string logPath;
     std::string deviceName = DeviceName();
+    int packetSize = 0;        // 0 = probe the path MTU
+    bool mtuProbe = true;
+    bool showWindow = false;   // --window: decode + present into a native window (phase C)
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -919,6 +1413,9 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--web-port")) webPort = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--state")) statePath = next();
         else if (!std::strcmp(a, "--log")) logPath = next();
+        else if (!std::strcmp(a, "--packet-size")) packetSize = std::atoi(next().c_str());
+        else if (!std::strcmp(a, "--no-mtu-probe")) mtuProbe = false;
+        else if (!std::strcmp(a, "--window")) showWindow = true;
         else if (!std::strcmp(a, "--web")) {
             const std::string v = next();
             const size_t c = v.find(':');
@@ -932,9 +1429,11 @@ int main(int argc, char** argv) {
                         "                 [--fps 60] [--bitrate 20000] [--appid N] [--seconds 180]\n"
                         "                 [--pair-timeout 120] [--device-name NAME]\n"
                         "                 [--web user:pass] [--web-port 47990] [--state <sunshine_state.json>]\n"
-                        "                 [--selftest] [--cancel]\n"
+                        "                 [--packet-size N] [--no-mtu-probe] [--window] [--selftest] [--cancel]\n"
                         "  --web  用主机网页 API 自动提交 PIN（设备名由本程序决定，主机不会记成 \"1\"）\n"
-                        "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n");
+                        "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
+                        "  --packet-size 手动指定视频包大小（默认按路径 MTU 自动算，隧道上不能回退到 1392）\n"
+                        "  --window 解码并画到独立原生窗口（Q/Esc 退出，退出走 /cancel 释放主机）\n");
             return 0;
         }
     }
@@ -1119,7 +1618,7 @@ int main(int argc, char** argv) {
 
             if (!si.appVersion.empty()) {
                 if (StartStream(si, host, uid, identity, appId, width, height, fps, bitrate, seconds,
-                                webPort, web)) return 0;
+                                webPort, web, packetSize, mtuProbe, showWindow)) return 0;
             } else {
                 std::printf("  serverinfo 里没有 appversion，无法协商协议版本\n");
             }
