@@ -89,6 +89,9 @@ public:
     // Esc: leave input lock, keep the stream. Releases everything we pressed so nothing stays
     // stuck on the host. Returns true if we were locked (so the caller can say so in the log).
     bool ReleaseLock();
+    // 断流/进程要退了：把"我按下过"的键和鼠标按钮全部补一个松。只递标志，由 input 线程执行，
+    // 因为 keyDown_/down_ 只在那个线程里读写。streambreak 用来区分日志原因。
+    void RequestReleaseAll(bool streambreak);
     void SetLocked(bool on) { locked_.store(on); }
     bool Locked() const { return locked_.load(); }
 
@@ -123,6 +126,7 @@ private:
     std::atomic<bool> startOk_{false};
     std::atomic<bool> locked_{false};  // 任务 4 的"点击画面进入锁定"；Esc 清它，但不碰串流
     std::atomic<bool> flushReq_{false};  // render 线程要我们松开全部按键（Esc 退出锁定）
+    std::atomic<int> flushWhy_{0};       // 0=Esc 退出锁定，1=断流：只影响补松时打的日志原因
 
     mutable std::mutex stMu_;
     Stats st_;

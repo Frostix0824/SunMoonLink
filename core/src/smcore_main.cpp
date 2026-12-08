@@ -347,6 +347,9 @@ static bool UnpairByName(const std::string& host, int webPort, const WebAuth& au
 
 // ------------------------------------------------------------------ callbacks
 
+// 输入泵指针：断流回调要把"按下的键"补松，必须在回调之前就可见。
+static std::atomic<sml::InputPump*> g_inputPump{nullptr};
+
 static void OnStageStarting(int stage) {
     std::printf("  [stage] %-20s ...\n", LiGetStageName(stage));
     std::fflush(stdout);
@@ -368,6 +371,10 @@ static void OnConnectionTerminated(int errorCode) {
     g_connected = false;
     std::printf("\n连接断开 (code %d)\n", errorCode);
     std::fflush(stdout);
+    // 断流补全抬起：按住键的这段时间客户端一个包都不发，主机就会一直按着那个键。
+    // 这里只递标志，由 input 线程把按下的键和鼠标按钮各补一个 UP（控制通道若已死，包也送不出去，
+    // 但没法做得更好；通道还活着就能救回来）。
+    if (sml::InputPump* p = g_inputPump.load()) p->RequestReleaseAll(true);
 }
 static void OnLogMessage(const char* format, ...) {
     va_list args;
@@ -603,8 +610,6 @@ static LRESULT CALLBACK PictureWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 //   lock / unlock          enter / leave relative (captured) mode -- 任务 5 的"点卡片"会发这里
 //   quit                   stop and tear down (host gets /cancel)
 // EOF means the parent is gone -> same as quit.
-static std::atomic<sml::InputPump*> g_inputPump{nullptr};
-
 static void IpcReader(sml::EmbedHost* embed) {
     std::string line;
     int lx = -1, ly = -1, lw = -1, lh = -1;
