@@ -1618,6 +1618,30 @@ static bool CheckStateJson(const std::string& path, const std::string& certPem, 
     return any;
 }
 
+// Loads (or creates) this client's identity and prints the fingerprint block. Both the normal
+// stream path and --cancel need it, and --cancel must work with no host window at all.
+static bool LoadClientIdentity(const std::string& deviceName, std::string* uidOut, Identity* idOut) {
+    const std::string dir = LocalAppDataDir();
+    // The uniqueid must exist before the certificate: its common name embeds it, which is what
+    // keeps this install distinguishable from every other SunMoonLink client on the host.
+    const std::string uid = UniqueId(dir);
+    std::string err;
+    if (!idOut->LoadOrCreate(dir, "SunMoonLink-" + uid, &err)) {
+        std::printf("客户端身份初始化失败: %s\n", err.c_str());
+        return false;
+    }
+    Bytes certDigest;
+    CertSha256(idOut->CertPem(), &certDigest);
+    std::printf("  uniqueid     : %s\n", uid.c_str());
+    std::printf("  设备名       : %s\n", deviceName.c_str());
+    std::printf("  证书 CN      : %s\n", CommonNameOf(idOut->CertPem()).c_str());
+    std::printf("  证书指纹     : %s（DER SHA-256，%d B）\n", Fingerprint(certDigest).c_str(),
+                CertDerLength(idOut->CertPem()));
+    std::printf("  身份文件     : %s\n\n", idOut->CertPath().c_str());
+    *uidOut = uid;
+    return true;
+}
+
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCtrlHandler(CtrlHandler, TRUE);
@@ -1716,6 +1740,26 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // --cancel / --selftest are host-only chores: no picture, no window. They must be decided
+    // before the --child-of gate, otherwise releasing a stuck host needs an Electron window.
+    if (cancelMode) {
+        std::string uid;
+        Identity identity;
+        if (!LoadClientIdentity(deviceName, &uid, &identity)) return 1;
+        ServerInfo si = FetchServerInfo(host, uid, identity.CertPem(), identity.KeyPem());
+        if (si.xml.empty()) {
+            std::printf("连不上 %s 的 HTTP API (47989)\n", host.c_str());
+            return 1;
+        }
+        const std::string state = XmlTag(
+            HttpGetPlain(host, 47989, "/serverinfo?uniqueid=" + uid + "&uuid=" + RandomHex(16), 8000).body,
+            "state");
+        std::printf("清理前状态: %s\n", state.c_str());
+        bool ok = QuitApp(host, si.httpsPort, uid, identity, true, webPort, &web);
+        std::printf("结果: %s\n", ok ? "主机已释放应用" : "主机返回失败（可能没有在跑的应用）");
+        return ok ? 0 : 3;
+    }
+
     // The picture has exactly one home: a slot inside a host window (Electron). No fallback.
     HWND hostWindow = nullptr;
     if (!childOfHex.empty()) {
@@ -1783,41 +1827,12 @@ int main(int argc, char** argv) {
     std::printf("smcore T05-B  host=%s pin=%s  %dx%d@%d %d kbps H.264\n", host.c_str(), pin.c_str(),
                 width, height, fps, bitrate);
 
-    const std::string dir = LocalAppDataDir();
-    // The uniqueid must exist before the certificate: its common name embeds it, which is what
-    // keeps this install distinguishable from every other SunMoonLink client on the host.
-    const std::string uid = UniqueId(dir);
-    const std::string identityCn = "SunMoonLink-" + uid;
-
-    std::string err;
+    std::string uid;
     Identity identity;
-    if (!identity.LoadOrCreate(dir, identityCn, &err)) {
-        std::printf("客户端身份初始化失败: %s\n", err.c_str());
-        return 1;
-    }
+    if (!LoadClientIdentity(deviceName, &uid, &identity)) return 1;
     Bytes certDigest;
     CertSha256(identity.CertPem(), &certDigest);
-    std::printf("  uniqueid     : %s\n", uid.c_str());
-    std::printf("  设备名       : %s\n", deviceName.c_str());
-    std::printf("  证书 CN      : %s\n", CommonNameOf(identity.CertPem()).c_str());
-    std::printf("  证书指纹     : %s（DER SHA-256，%d B）\n", Fingerprint(certDigest).c_str(),
-                CertDerLength(identity.CertPem()));
-    std::printf("  身份文件     : %s\n\n", identity.CertPath().c_str());
 
-    if (cancelMode) {
-        ServerInfo si = FetchServerInfo(host, uid, identity.CertPem(), identity.KeyPem());
-        if (si.xml.empty()) {
-            std::printf("连不上 %s 的 HTTP API (47989)\n", host.c_str());
-            return 1;
-        }
-        const std::string state = XmlTag(
-            HttpGetPlain(host, 47989, "/serverinfo?uniqueid=" + uid + "&uuid=" + RandomHex(16), 8000).body,
-            "state");
-        std::printf("清理前状态: %s\n", state.c_str());
-        bool ok = QuitApp(host, si.httpsPort, uid, identity, true, webPort, &web);
-        std::printf("结果: %s\n", ok ? "主机已释放应用" : "主机返回失败（可能没有在跑的应用）");
-        return ok ? 0 : 3;
-    }
 
     for (int attempt = 1;; ++attempt) {
         std::printf("=== 第 %d 次尝试 ===\n", attempt);

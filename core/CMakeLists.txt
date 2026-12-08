@@ -93,7 +93,9 @@ if(MSVC)
     target_compile_options(smcore PRIVATE /utf-8 /W3 /permissive-)
 endif()
 
-# Phase B: same pipeline, but the window is a WS_CHILD of a host window (Electron embed).
+# DEV-ONLY (仅开发用): T04 phase-B file-playback harness. It mounts into a host window via the
+# same sml::EmbedHost as smcore, and is NOT part of the installer, so it is not a second
+# presentation path — the app only ever spawns smcore.exe.
 add_executable(smlrender src/smlrender_main.cpp)
 target_link_libraries(smlrender PRIVATE sml_core dwmapi.lib)
 if(MSVC)
