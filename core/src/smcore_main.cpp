@@ -708,7 +708,7 @@ static void ReplayFile(const std::string& path, int fps) {
 // Renderer + EmbedHost). Runs on the main thread so the message pump, decode and present are
 // all on one thread. There is no standalone-window path any more, by design.
 static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::EmbedHost* embed,
-                      AVCodecID codecId = AV_CODEC_ID_H264) {
+                      AVCodecID codecId = AV_CODEC_ID_H264, bool tenBit = false) {
     // Per-monitor DPI awareness: otherwise Windows scales our window and the client area
     // mismatch makes the presenter resize on every frame.
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -732,7 +732,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             std::printf("  渲染器初始化失败: %s\n", err.c_str());
             break;
         }
-        if (!dec.OpenStream(&gpu, width, height, codecId, &err)) {
+        if (!dec.OpenStream(&gpu, width, height, codecId, tenBit, &err)) {
             std::printf("  解码器初始化失败: %s\n", err.c_str());
             break;
         }
@@ -867,7 +867,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 std::fflush(stdout);
                 dec.Close();
                 std::string rerr;
-                if (!dec.OpenStream(&gpu, curW, curH, codecId, &rerr)) {
+                if (!dec.OpenStream(&gpu, curW, curH, codecId, tenBit, &rerr)) {
                     std::printf("  重建解码器失败: %s\n", rerr.c_str());
                     break;
                 }
@@ -995,7 +995,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 std::fflush(stdout);
                 dec.Close();
                 std::string rerr;
-                if (!dec.OpenStream(&gpu, curW, curH, codecId, &rerr)) {
+                if (!dec.OpenStream(&gpu, curW, curH, codecId, tenBit, &rerr)) {
                     std::printf("  重建解码器失败: %s\n", rerr.c_str());
                     break;
                 }
@@ -1604,18 +1604,26 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
     // 是 AMD 的 h264_amf/hevc_amf，没有 AV1，请求 --codec av1 就是这么挂的）。
     // 只检查"家族"是否存在；4:4:4 不看这几个 bit，因为主机即使能编 444 也未必在 codecModes 里报。
     {
-        const int HOST_H264 = 0x1, HOST_HEVC = 0x100 | 0x200, HOST_AV1 = 0x1000 | 0x2000;
+        const int HOST_H264 = 0x1, HOST_HEVC = 0x100 | 0x200;
+        // Sunshine 的 SCM_AV1 位不在 moonlight 那套 0x1000 上：实测 A 机（能出 AV1）是 0x1f0301，
+        // C 机（只有 AMF h264/hevc）是 0x301，差别就在 0x10000/0x20000 这两档。两套都认。
+        const int HOST_AV1 = 0x1000 | 0x2000 | 0x10000 | 0x20000;
         const int FAM_AV1 = VIDEO_FORMAT_AV1_MAIN8 | VIDEO_FORMAT_AV1_MAIN10 |
                             VIDEO_FORMAT_AV1_HIGH8_444 | VIDEO_FORMAT_AV1_HIGH10_444;
         const int FAM_HEVC = VIDEO_FORMAT_H265 | VIDEO_FORMAT_H265_MAIN10 |
                              VIDEO_FORMAT_H265_REXT8_444 | VIDEO_FORMAT_H265_REXT10_444;
         const bool want444 = (videoFormats & (VIDEO_FORMAT_H264_HIGH8_444 |
                                               VIDEO_FORMAT_H265_REXT8_444 |
-                                              VIDEO_FORMAT_AV1_HIGH8_444)) != 0;
+                                              VIDEO_FORMAT_H265_REXT10_444 |
+                                              VIDEO_FORMAT_AV1_HIGH8_444 |
+                                              VIDEO_FORMAT_AV1_HIGH10_444)) != 0;
+        const bool wantHdr = (videoFormats & VIDEO_FORMAT_MASK_10BIT) != 0;
         if ((videoFormats & FAM_AV1) && !(si.codecModes & HOST_AV1)) {
             std::printf("  [自动降级] 主机没报 AV1（codecModes=0x%x）：改用 HEVC %s\n", si.codecModes,
-                        want444 ? "4:4:4" : "4:2:0");
-            videoFormats = want444 ? VIDEO_FORMAT_H265_REXT8_444 : VIDEO_FORMAT_H265;
+                        want444 ? (wantHdr ? "4:4:4 10-bit" : "4:4:4")
+                                : (wantHdr ? "Main10" : "4:2:0"));
+            videoFormats = want444 ? (wantHdr ? VIDEO_FORMAT_H265_REXT10_444 : VIDEO_FORMAT_H265_REXT8_444)
+                                   : (wantHdr ? VIDEO_FORMAT_H265_MAIN10 : VIDEO_FORMAT_H265);
         }
         if ((videoFormats & FAM_HEVC) && !(si.codecModes & HOST_HEVC)) {
             std::printf("  [自动降级] 主机没报 HEVC（codecModes=0x%x）：改用 H.264 4:2:0\n",
@@ -1731,7 +1739,9 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
     // Single presentation path: the picture is mounted into the host window. If it cannot be
     // mounted we stop instead of silently counting frames — no second mode exists.
     g_quit = false;
-    const bool ranWindow = VideoLoop(width, height, runSeconds, hostWindow, embed, CodecIdFromFormat(g_negVideoFormat.load()));
+    const bool ranWindow = VideoLoop(width, height, runSeconds, hostWindow, embed,
+                       CodecIdFromFormat(g_negVideoFormat.load()),
+                       (g_negVideoFormat.load() & VIDEO_FORMAT_MASK_10BIT) != 0);
     if (!ranWindow) {
         g_videoOut = false;
         std::printf("  画面挂载失败，停止串流\n");
@@ -1845,25 +1855,40 @@ static bool LoadClientIdentity(const std::string& deviceName, std::string* uidOu
 // T06 任务 4：把 --codec / --color 翻成视频格式掩码。
 // moonlight-common 的 chooseVideoFormat() 只做"客户端支持哪些位、主机支持哪些位"的交集，
 // 所以"指定编码"就是只把对应那一位交给它；auto 则给满候选，让它按主机 SDP 自己挑（AV1 > HEVC > H.264）。
-static int BuildVideoFormatMask(const std::string& codec, int colorBits) {
+static int BuildVideoFormatMask(const std::string& codec, int colorBits, bool wantHdr) {
     const bool want444 = (colorBits == 444);
     if (codec == "av1") {
         // AV1 的 4:4:4（High profile）在消费级编码器上基本不存在：RTX 4060 会报
         // "gpu doesn't support YUV444 encode"。与其让主机静默失败，客户端先降到 HEVC 4:4:4。
         if (want444) {
             std::printf("  [自动降级] --codec av1 --color 444：AV1 编码器不支持 4:4:4"
-                        "（RTX 4060 会报 gpu doesn't support YUV444 encode），改用 HEVC 4:4:4\n");
-            return VIDEO_FORMAT_H265_REXT8_444;
+                        "（RTX 4060 会报 gpu doesn't support YUV444 encode），改用 HEVC %s\n",
+                        wantHdr ? "4:4:4 10-bit" : "4:4:4");
+            return wantHdr ? VIDEO_FORMAT_H265_REXT10_444 : VIDEO_FORMAT_H265_REXT8_444;
         }
-        return VIDEO_FORMAT_AV1_MAIN8;
+        return wantHdr ? VIDEO_FORMAT_AV1_MAIN10 : VIDEO_FORMAT_AV1_MAIN8;
     }
-    if (codec == "hevc") return want444 ? VIDEO_FORMAT_H265_REXT8_444 : VIDEO_FORMAT_H265;
-    if (codec == "h264") return want444 ? VIDEO_FORMAT_H264_HIGH8_444 : VIDEO_FORMAT_H264;
+    if (codec == "hevc") {
+        if (want444) return wantHdr ? VIDEO_FORMAT_H265_REXT10_444 : VIDEO_FORMAT_H265_REXT8_444;
+        return wantHdr ? VIDEO_FORMAT_H265_MAIN10 : VIDEO_FORMAT_H265;
+    }
+    if (codec == "h264") {
+        // H.264 没有 10-bit 档（High 10 主机没有编码器，Sunshine 只出 h264_8bit/444），
+        // 要 HDR 就只能换 HEVC。
+        if (wantHdr) {
+            std::printf("  [自动降级] --hdr on 需要 10-bit，H.264 没有这一档，改用 HEVC Main10\n");
+            return want444 ? VIDEO_FORMAT_H265_REXT10_444 : VIDEO_FORMAT_H265_MAIN10;
+        }
+        return want444 ? VIDEO_FORMAT_H264_HIGH8_444 : VIDEO_FORMAT_H264;
+    }
     if (codec == "auto") {
         if (want444) {
-            return VIDEO_FORMAT_AV1_HIGH8_444 | VIDEO_FORMAT_H265_REXT8_444 | VIDEO_FORMAT_H264_HIGH8_444;
+            return wantHdr ? (VIDEO_FORMAT_AV1_HIGH10_444 | VIDEO_FORMAT_H265_REXT10_444)
+                           : (VIDEO_FORMAT_AV1_HIGH8_444 | VIDEO_FORMAT_H265_REXT8_444 |
+                              VIDEO_FORMAT_H264_HIGH8_444);
         }
-        return VIDEO_FORMAT_AV1_MAIN8 | VIDEO_FORMAT_H265 | VIDEO_FORMAT_H264;
+        return wantHdr ? (VIDEO_FORMAT_AV1_MAIN10 | VIDEO_FORMAT_H265_MAIN10)
+                       : (VIDEO_FORMAT_AV1_MAIN8 | VIDEO_FORMAT_H265 | VIDEO_FORMAT_H264);
     }
     return 0;
 }
@@ -1896,6 +1921,7 @@ int main(int argc, char** argv) {
     bool haveSlot = false;
     bool bitrateAsVideo = false;  // --bitrate-video: 把 --bitrate 当视频码率，客户端反算控制值
     std::string codec = "auto";   // --codec auto|av1|hevc|h264
+    bool wantHdr = false;         // --hdr on|off：开就只在 10-bit 档里挑
     int colorBits = 420;          // --color 420|444
 
     for (int i = 1; i < argc; ++i) {
@@ -1910,6 +1936,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--bitrate-video")) bitrateAsVideo = true;
         else if (!std::strcmp(a, "--codec")) codec = next();
         else if (!std::strcmp(a, "--color")) colorBits = std::atoi(next().c_str());
+        else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
         else if (!std::strcmp(a, "--appid")) appId = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--seconds")) seconds = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--pair-timeout")) pairWaitSec = std::atoi(next().c_str());
@@ -2067,7 +2094,7 @@ int main(int argc, char** argv) {
     g_bitrate = bitrate;
     g_videoCapKbps = bplan.videoKbps;
 
-    const int videoFormats = BuildVideoFormatMask(codec, colorBits);
+    const int videoFormats = BuildVideoFormatMask(codec, colorBits, wantHdr);
     if (!videoFormats) {
         std::printf("  --codec 只认 auto|av1|hevc|h264，收到 \"%s\"\n", codec.c_str());
         return 1;
