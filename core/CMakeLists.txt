@@ -12,6 +12,30 @@ endif()
 
 set(FFMPEG_ROOT "C:/dev/ffmpeg" CACHE PATH "FFmpeg (shared, GPL) root directory")
 
+# --- T05: protocol layer (moonlight-common-c + mbedTLS, both vendored as git submodules) ---
+# Everything here is STATIC on purpose: smcore.exe must be self-contained. If BUILD_SHARED_LIBS
+# leaks in as ON, moonlight-common-c builds a .dll and the whole point is lost.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+
+# mbedTLS 3.6.x LTS, library only. moonlight-common-c talks to it through the PSA API.
+set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(USE_SHARED_MBEDTLS_LIBRARY OFF CACHE BOOL "" FORCE)
+set(USE_STATIC_MBEDTLS_LIBRARY ON CACHE BOOL "" FORCE)
+set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
+add_subdirectory(third_party/mbedtls EXCLUDE_FROM_ALL)
+
+set(USE_MBEDTLS ON CACHE BOOL "" FORCE)
+add_subdirectory(third_party/moonlight-common-c EXCLUDE_FROM_ALL)
+# Upstream builds with /W3 /WX (C89 sources, warning-as-error). We never patch vendored code:
+# MSVC honours the *last* warning flag on the command line, so /WX- turns the error back off.
+if(MSVC)
+    target_compile_options(moonlight-common-c PRIVATE /WX-)
+    if(TARGET enet)
+        target_compile_options(enet PRIVATE /WX-)
+    endif()
+endif()
+
 add_library(sml_core STATIC
     src/sml_log.cpp
     src/sml_gpu.cpp
@@ -53,6 +77,16 @@ add_executable(smplayer src/main.cpp)
 target_link_libraries(smplayer PRIVATE sml_core)
 if(MSVC)
     target_compile_options(smplayer PRIVATE /utf-8 /W3 /permissive-)
+endif()
+
+# T05-A: link check binary for the protocol layer. Deliberately does NOT link sml_core yet,
+# so its import table must contain nothing but Windows DLLs (no crypto / moonlight DLLs).
+add_executable(smcore src/smcore_main.cpp)
+target_link_libraries(smcore PRIVATE moonlight-common-c)
+# smcore touches moonlight's internal crypto header (PSA), so it needs the mbedTLS headers.
+target_include_directories(smcore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mbedtls/include)
+if(MSVC)
+    target_compile_options(smcore PRIVATE /utf-8 /W3 /permissive-)
 endif()
 
 # Phase B: same pipeline, but the window is a WS_CHILD of a host window (Electron embed).
