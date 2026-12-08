@@ -36,6 +36,34 @@ void Decoder::ReleaseFrame(AVFrame* f) {
     av_frame_free(&f);
 }
 
+// Software decode of one access unit, only to learn its picture size. Rare (SPS/PPS change).
+bool Decoder::ProbeAuSize(const uint8_t* data, int len, int* outW, int* outH) {
+    if (outW) *outW = 0;
+    if (outH) *outH = 0;
+    if (!data || len <= 0) return false;
+    const AVCodec* dec = avcodec_find_decoder(AV_CODEC_ID_H264);
+    if (!dec) return false;
+    AVCodecContext* ctx = avcodec_alloc_context3(dec);
+    if (!ctx) return false;
+    bool ok = false;
+    AVFrame* frame = av_frame_alloc();
+    AVPacket* pkt = av_packet_alloc();
+    if (frame && pkt && avcodec_open2(ctx, dec, nullptr) >= 0 &&
+        av_new_packet(pkt, len) >= 0) {
+        std::memcpy(pkt->data, data, (size_t)len);
+        if (avcodec_send_packet(ctx, pkt) >= 0 &&
+            avcodec_receive_frame(ctx, frame) >= 0 && frame->width > 0 && frame->height > 0) {
+            if (outW) *outW = frame->width;
+            if (outH) *outH = frame->height;
+            ok = true;
+        }
+    }
+    av_packet_free(&pkt);
+    av_frame_free(&frame);
+    avcodec_free_context(&ctx);
+    return ok;
+}
+
 double Decoder::PtsSeconds(const AVFrame* f) const {
     if (!f || !fmt_ || vs_ < 0) return 0.0;
     int64_t ts = f->best_effort_timestamp;

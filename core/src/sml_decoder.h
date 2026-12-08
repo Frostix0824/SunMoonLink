@@ -60,6 +60,12 @@ public:
     static void ReleaseFrame(AVFrame* f);
     static std::string AvErr(int err);
 
+    // Probe the real picture size of an Annex-B access unit (SPS/PPS + first slice) using a
+    // throwaway software decoder. Needed when the stream changes SPS mid-flight: the hw decoder
+    // must be reopened at the new size *before* the switch-point IDR is fed, otherwise that IDR
+    // is decoded into a wrong-size pool, gets dropped, and the following GOP has no reference.
+    static bool ProbeAuSize(const uint8_t* data, int len, int* outW, int* outH);
+
 private:
     static AVPixelFormat GetFormat(AVCodecContext* ctx, const AVPixelFormat* fmts);
     bool OpenCodec(Gpu* gpu, int codecId, std::string* err);

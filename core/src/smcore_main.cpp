@@ -59,8 +59,13 @@ static std::atomic<long long> g_framesPresented{0};
 static std::atomic<long long> g_unitsDropped{0};
 static std::atomic<long long> g_paramsRebuilds{0};
 static std::atomic<long long> g_decodeErrs{0};
+static std::atomic<int> g_qDepth{0};   // current queue depth, published by DrSubmit
+static std::atomic<int> g_qPeak{0};    // peak since the last stats line
+static std::atomic<long long> g_spsSeen{0};  // units that carried an SPS NAL (diagnostic)
 static bool g_sawIdr = false;  // protected by g_vmu
 static std::vector<unsigned char> g_sps, g_pps;
+static bool g_paramsPending = false;  // params changed in a unit we could not queue
+static std::string g_dumpBackDir;     // --dump-back: read back the presented frame every 60 frames
 
 static BOOL WINAPI CtrlHandler(DWORD type) {
     if (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT || type == CTRL_CLOSE_EVENT) {
@@ -351,6 +356,107 @@ static void DrCleanup(void) {}
 
 // Phase C: the stream is copied into a small queue here (moonlight owns the buffers and frees
 // them as soon as we return) and decoded/presented on the window thread. No IO in this path.
+// Walks an Annex-B access unit and copies out the SPS/PPS NAL units (start code included).
+// bufferType alone is not enough: a parameter set that shares a buffer with slice data is
+// tagged PICDATA by the depacketizer, and Sunshine does ship in-band SPS/PPS when it rebuilds
+// the encoder (resolution change). Scanning the bytes covers both packing styles.
+static void ScanParamSets(const std::vector<unsigned char>& au, std::vector<unsigned char>* sps,
+                          std::vector<unsigned char>* pps) {
+    const size_t n = au.size();
+    size_t i = 0;
+    while (i + 3 < n) {
+        size_t sc = 0;
+        if (au[i] == 0 && au[i + 1] == 0 && au[i + 2] == 1) {
+            sc = 3;
+        } else if (i + 4 <= n && au[i] == 0 && au[i + 1] == 0 && au[i + 2] == 0 && au[i + 3] == 1) {
+            sc = 4;
+        }
+        if (!sc) {
+            ++i;
+            continue;
+        }
+        const size_t start = i;
+        const size_t hdr = i + sc;
+        const int type = au[hdr] & 0x1F;
+        i = hdr + 1;
+        size_t end = n;
+        while (i + 3 <= n) {
+            if (au[i] == 0 && au[i + 1] == 0 &&
+                (au[i + 2] == 1 || (i + 4 <= n && au[i + 2] == 0 && au[i + 3] == 1))) {
+                end = i;
+                break;
+            }
+            ++i;
+        }
+        if (type == 7) {
+            sps->assign(au.begin() + start, au.begin() + end);
+        } else if (type == 8) {
+            pps->assign(au.begin() + start, au.begin() + end);
+        }
+    }
+}
+
+// One access unit into the decode queue. Shared by the live path (DrSubmit) and the offline
+// replay path (--replay), so both go through the same SPS/PPS comparison and rebuild bookkeeping.
+static int SubmitAu(const std::vector<unsigned char>& au, bool key) {
+    std::vector<unsigned char> sps, pps;
+    ScanParamSets(au, &sps, &pps);
+    if (!sps.empty()) g_spsSeen++;
+
+    VideoUnit u;
+    u.key = key;
+    u.data = au;
+
+    {
+        std::lock_guard<std::mutex> g(g_vmu);
+        // Cache parameter sets even when the unit itself is not an IDR: Sunshine may ship them
+        // as their own buffer-only units right before the first frame, and dropping those leaves
+        // the decoder without SPS/PPS (that is the "Invalid data" failure).
+        if (!sps.empty() && (g_sps.size() != sps.size() ||
+                             std::memcmp(g_sps.data(), sps.data(), sps.size()) != 0)) {
+            g_sps = sps;
+            u.paramsChanged = true;
+            if (std::getenv("SML_DEBUG_SPS")) {
+                std::printf("  [sps] %zu B:", sps.size());
+                for (size_t k = 0; k < sps.size(); ++k) std::printf(" %02X", sps[k]);
+                std::printf("\n");
+                std::fflush(stdout);
+            }
+        }
+        if (!pps.empty() && (g_pps.size() != pps.size() ||
+                             std::memcmp(g_pps.data(), pps.data(), pps.size()) != 0)) {
+            g_pps = pps;
+            u.paramsChanged = true;
+        }
+        if (key) g_sawIdr = true;
+        // Until we have an IDR we cannot decode anything: ask the host for one instead of
+        // feeding useless P frames.
+        if (!g_sawIdr && !key) {
+            if (u.paramsChanged) g_paramsPending = true;  // remember the rebuild for the next unit
+            return DR_NEED_IDR;
+        }
+        if (u.data.empty() || (u.data.size() == sps.size() + pps.size())) {
+            if (u.paramsChanged) g_paramsPending = true;
+            return DR_OK;  // params only
+        }
+        if ((int)g_vq.size() >= kMaxQueuedUnits) {
+            if (g_vq.front().key) g_sawIdr = false;  // dropped an IDR: re-request a fresh one
+            g_vq.pop_front();
+            g_unitsDropped++;
+        }
+        g_vq.push_back(std::move(u));
+        // Publish depth for the 5 s stats line: a steady-state depth that keeps climbing means
+        // we are falling behind and latency is accumulating.
+        const int depth = (int)g_vq.size();
+        g_qDepth.store(depth);
+        int peak = g_qPeak.load();
+        while (depth > peak && !g_qPeak.compare_exchange_weak(peak, depth)) {
+        }
+    }
+    return DR_OK;
+}
+
+
 static int DrSubmit(PDECODE_UNIT du) {
     if (!du) return DR_OK;
     g_videoFrames++;
@@ -359,50 +465,13 @@ static int DrSubmit(PDECODE_UNIT du) {
 
     const bool key = (du->frameType & FRAME_TYPE_IDR) != 0;
 
-    VideoUnit u;
-    u.key = key;
-    unsigned char sps[512];
-    unsigned char pps[512];
-    size_t spsLen = 0, ppsLen = 0;
+    std::vector<unsigned char> au;
     for (PLENTRY e = du->bufferList; e; e = e->next) {
         if (!e->data || e->length <= 0) continue;
         const unsigned char* p = (const unsigned char*)e->data;
-        u.data.insert(u.data.end(), p, p + e->length);
-        if (e->bufferType == BUFFER_TYPE_SPS && e->length < (int)sizeof(sps)) {
-            std::memcpy(sps, p, (size_t)e->length);
-            spsLen = (size_t)e->length;
-        } else if (e->bufferType == BUFFER_TYPE_PPS && e->length < (int)sizeof(pps)) {
-            std::memcpy(pps, p, (size_t)e->length);
-            ppsLen = (size_t)e->length;
-        }
+        au.insert(au.end(), p, p + e->length);
     }
-
-    {
-        std::lock_guard<std::mutex> g(g_vmu);
-        // Cache parameter sets even when the unit itself is not an IDR: Sunshine may ship them
-        // as their own buffer-only units right before the first frame, and dropping those leaves
-        // the decoder without SPS/PPS (that is the "Invalid data" failure).
-        if (spsLen && (g_sps.size() != spsLen || std::memcmp(g_sps.data(), sps, spsLen) != 0)) {
-            g_sps.assign(sps, sps + spsLen);
-            u.paramsChanged = true;
-        }
-        if (ppsLen && (g_pps.size() != ppsLen || std::memcmp(g_pps.data(), pps, ppsLen) != 0)) {
-            g_pps.assign(pps, pps + ppsLen);
-            u.paramsChanged = true;
-        }
-        if (key) g_sawIdr = true;
-        // Until we have an IDR we cannot decode anything: ask the host for one instead of
-        // feeding useless P frames.
-        if (!g_sawIdr && !key) return DR_NEED_IDR;
-        if (u.data.empty() || (u.data.size() == spsLen + ppsLen)) return DR_OK;  // params only
-        if ((int)g_vq.size() >= kMaxQueuedUnits) {
-            if (g_vq.front().key) g_sawIdr = false;  // dropped an IDR: re-request a fresh one
-            g_vq.pop_front();
-            g_unitsDropped++;
-        }
-        g_vq.push_back(std::move(u));
-    }
-    return DR_OK;
+    return SubmitAu(au, key);
 }
 
 static LRESULT CALLBACK VideoWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -460,6 +529,87 @@ static HWND CreateVideoWindow(int vw, int vh) {
     return hwnd;
 }
 
+// Offline replay driver (--replay): walks a raw Annex-B file, cuts it into access units at every
+// SPS NAL (x264's repeat-headers packing puts SPS/PPS/SEI/IDR together) and pushes them into the
+// same queue the live path uses, paced at the negotiated frame rate.
+static void ReplayFile(const std::string& path, int fps) {
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) {
+        std::printf("  打不开 %s\n", path.c_str());
+        return;
+    }
+    std::vector<unsigned char> buf;
+    unsigned char tmp[65536];
+    size_t n;
+    while ((n = std::fread(tmp, 1, sizeof(tmp), f)) > 0) buf.insert(buf.end(), tmp, tmp + n);
+    std::fclose(f);
+
+    // Split into access units: an SPS/AUD that follows slice data opens the next AU. An AUD that
+    // opens with the parameter sets (no slice yet) stays in the same AU, otherwise we would feed
+    // the decoder a delimiter-only packet.
+    std::vector<std::vector<unsigned char>> aus;
+    std::vector<unsigned char> cur;
+    bool hasVcl = false;
+    size_t i = 0;
+    while (i + 3 < buf.size()) {
+        const bool sc3 = buf[i] == 0 && buf[i + 1] == 0 && buf[i + 2] == 1;
+        const bool sc4 = i + 4 <= buf.size() && buf[i] == 0 && buf[i + 1] == 0 && buf[i + 2] == 0 &&
+                         buf[i + 3] == 1;
+        if (!sc3 && !sc4) {
+            ++i;
+            continue;
+        }
+        const int type = buf[i + (sc3 ? 3 : 4)] & 0x1F;
+        if ((type == 7 || type == 9) && !cur.empty() && hasVcl) {
+            aus.push_back(cur);
+            cur.clear();
+            hasVcl = false;
+        }
+        // find the end of this NAL (next start code)
+        size_t j = i + (sc3 ? 3 : 4) + 1;
+        while (j + 3 <= buf.size()) {
+            if (buf[j] == 0 && buf[j + 1] == 0 &&
+                (buf[j + 2] == 1 || (j + 4 <= buf.size() && buf[j + 2] == 0 && buf[j + 3] == 1))) {
+                break;
+            }
+            ++j;
+        }
+        if (type == 1 || type == 5) hasVcl = true;
+        cur.insert(cur.end(), buf.begin() + i, buf.begin() + j);
+        i = j;
+    }
+    if (!cur.empty()) aus.push_back(cur);
+
+    std::printf("  replay: %zu 个访问单元, %zu 字节, 按 %d fps 喂入\n", aus.size(), buf.size(), fps);
+    std::fflush(stdout);
+
+    const auto t0 = std::chrono::steady_clock::now();
+    for (size_t k = 0; k < aus.size() && !g_quit; ++k) {
+        bool key = false;
+        {
+            size_t p = 0;
+            while (p + 3 < aus[k].size()) {
+                const bool s3 = aus[k][p] == 0 && aus[k][p + 1] == 0 && aus[k][p + 2] == 1;
+                const bool s4 = p + 4 <= aus[k].size() && aus[k][p] == 0 && aus[k][p + 1] == 0 &&
+                                aus[k][p + 2] == 0 && aus[k][p + 3] == 1;
+                if (s3 || s4) {
+                    if (((aus[k][p + (s3 ? 3 : 4)]) & 0x1F) == 5) key = true;
+                    p += s3 ? 3 : 4;
+                } else {
+                    ++p;
+                }
+            }
+        }
+        g_videoFrames++;
+        g_videoBytes += (long long)aus[k].size();
+        SubmitAu(aus[k], key);
+        const auto due = t0 + std::chrono::microseconds((long long)(k + 1) * 1000000LL / fps);
+        std::this_thread::sleep_until(due);
+    }
+    std::printf("  replay: 已喂完 %zu 个单元\n", aus.size());
+    std::fflush(stdout);
+}
+
 // Decodes the queued access units and presents them into the native window. Runs on the main
 // (window) thread so the message pump, decode and present are all on one thread.
 static bool VideoLoop(int width, int height, int runSeconds) {
@@ -514,7 +664,6 @@ static bool VideoLoop(int width, int height, int runSeconds) {
     long long presCount = 0;
     int curW = width;
     int curH = height;
-    bool paramsRebuildPending = false;
 
     while (!g_quit) {
         MSG msg;
@@ -534,14 +683,53 @@ static bool VideoLoop(int width, int height, int runSeconds) {
                 g_vq.pop_front();
                 have = true;
             }
+            g_qDepth.store((int)g_vq.size());
         }
         if (!have) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         } else {
-            if (u.paramsChanged) {
+            std::string ferr;
+            // Always hand the decoder the parameter sets: the host may send them only once, in a
+            // unit of their own, while the frame that needs them follows separately.
+            std::vector<unsigned char> feed;
+            bool paramsPending = false;
+            size_t spsBytes = 0, ppsBytes = 0;
+            {
+                std::lock_guard<std::mutex> g(g_vmu);
+                // A parameter set that arrived in a unit we could not queue (no IDR yet) still
+                // needs a rebuild, otherwise the decoder keeps the old SPS and the picture smears.
+                paramsPending = g_paramsPending;
+                g_paramsPending = false;
+                spsBytes = g_sps.size();
+                ppsBytes = g_pps.size();
+                feed.reserve(spsBytes + ppsBytes + u.data.size());
+                feed.insert(feed.end(), g_sps.begin(), g_sps.end());
+                feed.insert(feed.end(), g_pps.begin(), g_pps.end());
+            }
+            feed.insert(feed.end(), u.data.begin(), u.data.end());
+            if (u.paramsChanged || paramsPending) {
                 // New SPS/PPS in-band: the old decoder keeps the old parameter sets and would
                 // smear the picture, so rebuild it. Rare (profile/resolution change), never per
                 // frame — the bytes are compared, not the presence.
+                //
+                // The size has to be right *before* the switch-point IDR is fed: decoding that IDR
+                // into a wrong-size pool means throwing it away, and then the whole GOP after the
+                // switch has no reference frame (that is the visible smear). So probe the size of
+                // the AU we are about to feed with a throwaway software decoder.
+                int nw = 0, nh = 0;
+                const bool sized = Decoder::ProbeAuSize(feed.data(), (int)feed.size(), &nw, &nh);
+                if (sized && nw > 0 && nh > 0 && (nw != curW || nh != curH)) {
+                    std::printf("  [重建] 第 %lld 次：流内 SPS/PPS 变化，分辨率跟随 %dx%d -> %dx%d"
+                                "（SPS %zu B / PPS %zu B）\n",
+                                g_paramsRebuilds.load() + 1, curW, curH, nw, nh, spsBytes, ppsBytes);
+                    curW = nw;
+                    curH = nh;
+                } else {
+                    std::printf("  [重建] 第 %lld 次：流内 SPS/PPS 变化，按当前 %dx%d 重开解码器"
+                                "（SPS %zu B / PPS %zu B）\n",
+                                g_paramsRebuilds.load() + 1, curW, curH, spsBytes, ppsBytes);
+                }
+                std::fflush(stdout);
                 dec.Close();
                 std::string rerr;
                 if (!dec.OpenStream(&gpu, curW, curH, &rerr)) {
@@ -549,19 +737,7 @@ static bool VideoLoop(int width, int height, int runSeconds) {
                     break;
                 }
                 g_paramsRebuilds++;
-                paramsRebuildPending = true;
             }
-            std::string ferr;
-            // Always hand the decoder the parameter sets: the host may send them only once, in a
-            // unit of their own, while the frame that needs them follows separately.
-            std::vector<unsigned char> feed;
-            {
-                std::lock_guard<std::mutex> g(g_vmu);
-                feed.reserve(g_sps.size() + g_pps.size() + u.data.size());
-                feed.insert(feed.end(), g_sps.begin(), g_sps.end());
-                feed.insert(feed.end(), g_pps.begin(), g_pps.end());
-            }
-            feed.insert(feed.end(), u.data.begin(), u.data.end());
             if (!dec.FeedPacket(feed.data(), (int)feed.size(), u.key, &ferr)) {
                 g_decodeErrs++;
                 // A rejected access unit means the decoder state is out of sync: ask for a new IDR
@@ -597,25 +773,15 @@ static bool VideoLoop(int width, int height, int runSeconds) {
                 }
             }
 
-            // The rebuilt decoder had to be opened with the old size (we cannot parse the SPS
-            // here); now that the codec has seen it, adopt the real dimensions if they moved.
-            if (paramsRebuildPending && dec.codecWidth() > 0 &&
-                (dec.codecWidth() != curW || dec.codecHeight() != curH)) {
-                curW = dec.codecWidth();
-                curH = dec.codecHeight();
-                if (keep) {
-                    Decoder::ReleaseFrame(keep);
-                    keep = nullptr;
-                }
-                dec.Close();
-                std::string rerr;
-                if (!dec.OpenStream(&gpu, curW, curH, &rerr)) {
-                    std::printf("  重建解码器失败: %s\n", rerr.c_str());
-                    break;
-                }
-                g_paramsRebuilds++;
+            // Safety net for a parameter-set change we did not see coming: adopt the frame's own
+            // size, present it (nothing is thrown away), then rebuild before the next unit and ask
+            // the host for a fresh IDR so the new decoder has a reference frame to start from.
+            bool sizeFollowNext = false;
+            if (keep && (keep->width != curW || keep->height != curH)) {
+                curW = keep->width;
+                curH = keep->height;
+                sizeFollowNext = true;
             }
-            paramsRebuildPending = false;
 
             if (keep) {
                 ID3D11Texture2D* tex = (ID3D11Texture2D*)keep->data[0];
@@ -633,6 +799,18 @@ static bool VideoLoop(int width, int height, int runSeconds) {
                             g_framesPresented++;
                             presSum += NowMs() - tPres;
                             presCount++;
+                            // Debug aid for the SPS-change test: read back what actually went to
+                            // the screen, every 60 presented frames (no IO in the normal path).
+                            const long long presented = g_framesPresented.load();
+                            if (!g_dumpBackDir.empty() &&
+                                (presented <= 2 || (presented >= 118 && presented <= 128) ||
+                                 (presented >= 238 && presented <= 248) || presented == 359)) {
+                                char p[MAX_PATH];
+                                std::snprintf(p, sizeof(p), "%s\\back_%03lld.bmp", g_dumpBackDir.c_str(),
+                                              presented);
+                                std::string derr;
+                                renderer.DumpBackBmp(p, &derr);
+                            }
                         }
                     } else if (lastDecErrLog < 3) {
                         std::printf("  渲染失败: %s\n", rerr.c_str());
@@ -642,6 +820,23 @@ static bool VideoLoop(int width, int height, int runSeconds) {
                 }
                 Decoder::ReleaseFrame(keep);
             }
+
+            if (sizeFollowNext) {
+                std::printf("  [重建] 帧尺寸变化 -> %dx%d（第 %lld 次，下一单元生效，并请求新 IDR）\n",
+                            curW, curH, g_paramsRebuilds.load() + 1);
+                std::fflush(stdout);
+                dec.Close();
+                std::string rerr;
+                if (!dec.OpenStream(&gpu, curW, curH, &rerr)) {
+                    std::printf("  重建解码器失败: %s\n", rerr.c_str());
+                    break;
+                }
+                g_paramsRebuilds++;
+                {
+                    std::lock_guard<std::mutex> g(g_vmu);
+                    g_sawIdr = false;
+                }
+            }
         }
 
         const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
@@ -649,12 +844,14 @@ static bool VideoLoop(int width, int height, int runSeconds) {
         if (elapsed >= lastSec + 5) {
             const long long f = g_videoFrames.load();
             std::printf("  [%3llds] 收到 %lld 帧 / 解码 %lld / 显示 %lld / 平均每帧 %lld 字节 / "
-                        "%.1f fps / 渲染 %.2f ms%s\n",
+                        "%.1f fps / 渲染 %.2f ms / 队列 %d (峰值 %d) / 帧 %dx%d / SPS 到达 %lld%s\n",
                         (long long)elapsed, f, g_framesDecoded.load(), g_framesPresented.load(),
                         f > 0 ? g_videoBytes.load() / f : 0, (f - lastFrames) / 5.0,
-                        presCount > 0 ? presSum / (double)presCount : 0.0,
+                        presCount > 0 ? presSum / (double)presCount : 0.0, g_qDepth.load(),
+                        g_qPeak.load(), curW, curH, g_spsSeen.load(),
                         g_connected ? "" : "  <已断开>");
             std::fflush(stdout);
+            g_qPeak.store(g_qDepth.load());  // peak resets to the level we start the next window at
             lastFrames = f;
             lastPres = g_framesPresented.load();
             presSum = 0.0;
@@ -1393,6 +1590,7 @@ int main(int argc, char** argv) {
     int packetSize = 0;        // 0 = probe the path MTU
     bool mtuProbe = true;
     bool showWindow = false;   // --window: decode + present into a native window (phase C)
+    std::string replayPath;    // --replay <file>: offline Annex-B replay, no host needed
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -1416,6 +1614,8 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--packet-size")) packetSize = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--no-mtu-probe")) mtuProbe = false;
         else if (!std::strcmp(a, "--window")) showWindow = true;
+        else if (!std::strcmp(a, "--replay")) replayPath = next();
+        else if (!std::strcmp(a, "--dump-back")) g_dumpBackDir = next();
         else if (!std::strcmp(a, "--web")) {
             const std::string v = next();
             const size_t c = v.find(':');
@@ -1451,7 +1651,7 @@ int main(int argc, char** argv) {
         return ok ? 0 : 1;
     }
 
-    if (host.empty()) {
+    if (host.empty() && replayPath.empty()) {
         std::printf("缺少 --host\n");
         return 1;
     }
@@ -1463,6 +1663,22 @@ int main(int argc, char** argv) {
         if (!lf) {
             std::fprintf(stderr, "打不开日志文件 %s\n", logPath.c_str());
         }
+    }
+
+    // Offline replay: no host, no moonlight. Feeds a raw Annex-B file through the same queue and
+    // window/decode path, so an in-stream SPS/PPS change (resolution switch) can be exercised on a
+    // host that always re-encodes at the negotiated size.
+    if (!replayPath.empty()) {
+        std::printf("smcore replay  %s  %dx%d@%d\n", replayPath.c_str(), width, height, fps);
+        g_videoOut = true;
+        std::thread feeder([&] { ReplayFile(replayPath, fps); });
+        const bool r = VideoLoop(width, height, seconds);
+        g_quit = true;
+        feeder.join();
+        std::printf("replay 结束: 收到 %lld 帧 / 显示 %lld / 解码错误 %lld / 重建 %lld 次\n",
+                    g_videoFrames.load(), g_framesPresented.load(), g_decodeErrs.load(),
+                    g_paramsRebuilds.load());
+        return r ? 0 : 1;
     }
 
     if (webTest) {
