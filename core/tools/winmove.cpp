@@ -36,18 +36,47 @@ static HWND FindByTitle(const wchar_t* title) {
     return found;
 }
 
+static HWND FindByProcess(unsigned pid) {
+    HWND best = nullptr;
+    long long bestArea = -1;
+    struct Ctx {
+        unsigned pid;
+        HWND* out;
+        long long* area;
+    } ctx{pid, &best, &bestArea};
+    EnumWindows(
+        [](HWND h, LPARAM p) -> BOOL {
+            auto* c = (Ctx*)p;
+            DWORD owner = 0;
+            GetWindowThreadProcessId(h, &owner);
+            if (owner != c->pid || !IsWindowVisible(h)) return TRUE;
+            RECT r{};
+            GetWindowRect(h, &r);
+            long long area = (long long)(r.right - r.left) * (r.bottom - r.top);
+            if (area > *c->area) {
+                *c->area = area;
+                *c->out = h;
+            }
+            return TRUE;
+        },
+        (LPARAM)&ctx);
+    return best;
+}
+
 int main(int argc, char** argv) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
     HWND hwnd = nullptr;
     std::wstring title;
     long long rawHwnd = 0;
+    unsigned pid = 0;
     int x = 0, y = 0, w = 0, h = 0;
     bool haveRect = false, query = false;
 
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--hwnd" && i + 1 < argc) rawHwnd = _strtoui64(argv[++i], nullptr, 16);
+        else if (a == "--pid" && i + 1 < argc) pid = (unsigned)atoi(argv[++i]);
         else if (a == "--find" && i + 1 < argc) {
             std::string s = argv[++i];
             title.assign(s.begin(), s.end());
@@ -61,6 +90,7 @@ int main(int argc, char** argv) {
     }
 
     if (rawHwnd) hwnd = (HWND)(uintptr_t)rawHwnd;
+    else if (pid) hwnd = FindByProcess(pid);
     else if (!title.empty()) hwnd = FindByTitle(title.c_str());
     if (!hwnd || !IsWindow(hwnd)) {
         printf("window not found\n");

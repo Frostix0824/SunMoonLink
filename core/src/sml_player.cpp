@@ -580,10 +580,18 @@ bool Player::UpdateEmbedGeometry() {
         w = slotW_;
         h = slotH_;
     }
+    // 1:1 by contract: the page already hands us PHYSICAL pixels (its CSS rect scaled by
+    // devicePixelRatio), and the host only supplies the client-area screen origin. We must
+    // NOT apply any DPI factor of our own here -- multiplying again is exactly what pushed
+    // the picture outside the window at 125% / 150%.
+    const int pageX = sx, pageY = sy, pageW = w, pageH = h;
     if (sx < 0) sx = 0;
     if (sy < 0) sy = 0;
-    if (w > cw - sx) w = cw - sx;
-    if (h > ch - sy) h = ch - sy;
+    if (sx > cw - 1) sx = cw - 1;
+    if (sy > ch - 1) sy = ch - 1;
+    bool clamped = false;
+    if (w > cw - sx) { w = cw - sx; clamped = true; }
+    if (h > ch - sy) { h = ch - sy; clamped = true; }
     if (w < 1) w = 1;
     if (h < 1) h = 1;
 
@@ -602,6 +610,21 @@ bool Player::UpdateEmbedGeometry() {
         appliedY_ = putY;
         appliedW_ = w;
         appliedH_ = h;
+    }
+
+    // Self check, every 2 s, three rects side by side so a mismatch can be localised at once:
+    //   page   -> what the page asked for (physical px, relative to the host client area)
+    //   client -> the host client area in screen px (our only reference point)
+    //   ours   -> what our own window really is on screen
+    const double checkMs = NowMs();
+    if (checkMs - lastRectCheckMs_ >= 2000.0) {
+        lastRectCheckMs_ = checkMs;
+        RECT wr{};
+        GetWindowRect(hwnd_, &wr);
+        LOGI("rectcheck page=(%d,%d %dx%d) client=(%ld,%ld %dx%d) ours=(%ld,%ld %dx%d) expect=(%d,%d) %s",
+             pageX, pageY, pageW, pageH, (long)org.x, (long)org.y, cw, ch, (long)wr.left,
+             (long)wr.top, (int)(wr.right - wr.left), (int)(wr.bottom - wr.top), putX, putY,
+             clamped ? "CLAMPED" : "ok");
     }
     return false;
 }

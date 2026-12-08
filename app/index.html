@@ -2263,7 +2263,7 @@ function renderFT(){
  * 画面不是 Chromium 画的：主进程起 smlrender.exe，把 HWND 挂成 Electron 窗口的
  * WS_CHILD 子窗口。这里只负责算 slot 的物理像素矩形并盯着它变。
  */
-const VIDEO = { mounted: false, last: null, raf: 0 };
+const VIDEO = { mounted: false, last: null, raf: 0, sentAt: 0 };
 
 function videoSlotRect(){
   const el = document.getElementById('videoSlot');
@@ -2273,6 +2273,20 @@ function videoSlotRect(){
   return {
     x: Math.round(r.left * dpr), y: Math.round(r.top * dpr),
     w: Math.max(1, Math.round(r.width * dpr)), h: Math.max(1, Math.round(r.height * dpr))
+  };
+}
+
+/* 给测试脚本用的实时回显：CSS 矩形 + dpr + 页面尺寸，和送到渲染端的物理矩形同源，
+ * 这样脚本能判断到底是页面算错还是渲染端算错 */
+function videoProbe(rect){
+  if(!rect) return null;
+  const el = document.getElementById('videoSlot');
+  const r = el ? el.getBoundingClientRect() : null;
+  return {
+    rect: rect,
+    css: r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null,
+    dpr: window.devicePixelRatio || 1,
+    inner: { w: window.innerWidth, h: window.innerHeight }
   };
 }
 
@@ -2286,9 +2300,13 @@ function videoFollow(){
   const r = videoSlotRect();
   if(r){
     const L = VIDEO.last;
-    if(!L || L.x !== r.x || L.y !== r.y || L.w !== r.w || L.h !== r.h){
-      VIDEO.last = r;
-      if(window.sunmoon && window.sunmoon.renderer) window.sunmoon.renderer.setRect(r);
+    const now = performance.now();
+    const changed = !L || L.x !== r.x || L.y !== r.y || L.w !== r.w || L.h !== r.h;
+    // 变化立刻发；没变化也每 100ms 发一次心跳，测试脚本才能拿到“当前”矩形而不是历史值
+    if(changed || now - VIDEO.sentAt >= 100){
+      if(changed) VIDEO.last = r;
+      VIDEO.sentAt = now;
+      if(window.sunmoon && window.sunmoon.renderer) window.sunmoon.renderer.setRect(videoProbe(r));
     }
   }
   VIDEO.raf = requestAnimationFrame(videoFollow);

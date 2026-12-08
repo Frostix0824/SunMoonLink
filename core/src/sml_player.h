@@ -155,6 +155,7 @@ private:
     bool slotSet_ = false;
     int appliedX_ = -99999, appliedY_ = -99999, appliedW_ = -1, appliedH_ = -1;
     unsigned lastHostDpi_ = 0;
+    double lastRectCheckMs_ = -1000.0;  // 2 s self check: page rect / client rect / our rect
     HMONITOR lastHostMon_ = nullptr;
     bool hostGone_ = false;
     bool hiddenWithHost_ = false;

@@ -25,7 +25,10 @@ let configStore = null;
  */
 const RENDERER_EXE = path.join(__dirname, '..', 'core', 'build', 'Release', 'smlrender.exe');
 const RENDERER_STREAM = path.join(__dirname, '..', 'core', 'build', 'testdata', 'test.h264');
+// 验收脚本用的实时回显文件（页面每 100ms 覆盖写一次，带毫秒时间戳）
+const RENDER_PROBE_FILE = path.join(__dirname, '..', 'core', 'build', 'testdata', 'slot-rect.json');
 let renderProc = null;
+let renderHostHwnd = null;
 
 const writeRenderLog = (line) => console.log(`[render] ${line}`);
 
@@ -170,6 +173,7 @@ function registerIpc() {
 
     stopRenderer('remount');
     const hwnd = hwndToHex(w.getNativeWindowHandle());
+    renderHostHwnd = hwnd;
     const slot = opts.slot || { x: 0, y: 0, w: 320, h: 180 };
 
     renderProc = spawn(
@@ -195,9 +199,23 @@ function registerIpc() {
     return { ok: true, hwnd, pid: renderProc.pid };
   });
 
-  ipcMain.handle('render:rect', (_event, slot) => {
+  ipcMain.handle('render:rect', (_event, payload) => {
     if (!renderProc || !renderProc.stdin || !renderProc.stdin.writable) return { ok: false };
+    // 渲染层每 100ms 发一次心跳：要么是 {x,y,w,h}，要么带调试信息的 {rect, css, dpr, inner}
+    const slot = payload && payload.rect ? payload.rect : payload;
+    if (!slot) return { ok: false };
     renderProc.stdin.write(renderRectLine(slot));
+    if (payload && payload.rect) {
+      // 实时回显给验收脚本：带时间戳，脚本只认 100ms 内的那条
+      try {
+        fs.writeFileSync(
+          RENDER_PROBE_FILE,
+          JSON.stringify({ t: Date.now(), ...payload, hwnd: renderHostHwnd })
+        );
+      } catch (err) {
+        writeRenderLog(`probe write failed: ${err.message}`);
+      }
+    }
     return { ok: true };
   });
 
