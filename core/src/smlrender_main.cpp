@@ -76,13 +76,23 @@ static void Usage() {
 // Reads "rect ..." / "quit" commands; EOF means the Electron parent is gone.
 static void StdinReader(HWND hwnd) {
     std::string line;
+    // The page sends a 100 ms heartbeat, so log only actual changes: otherwise the log
+    // collects 10 identical "ipc rect" lines per second and drowns everything else.
+    int lastX = -1, lastY = -1, lastW = -1, lastH = -1;
+    long long repeat = 0;
     while (std::getline(std::cin, line)) {
         if (line.empty()) continue;
         if (line.rfind("rect", 0) == 0) {
             int x = 0, y = 0, w = 0, h = 0;
             if (sscanf_s(line.c_str(), "rect %d %d %d %d", &x, &y, &w, &h) == 4 && g_player) {
                 g_player->SetSlotRect(x, y, w, h);
-                LOGI("ipc rect -> %d,%d %dx%d", x, y, w, h);
+                if (x != lastX || y != lastY || w != lastW || h != lastH) {
+                    LOGI("ipc rect -> %d,%d %dx%d (after %lld unchanged heartbeats)", x, y, w, h, repeat);
+                    lastX = x; lastY = y; lastW = w; lastH = h;
+                    repeat = 0;
+                } else {
+                    ++repeat;
+                }
             }
         } else if (line.rfind("quit", 0) == 0) {
             LOGI("ipc quit -> closing");

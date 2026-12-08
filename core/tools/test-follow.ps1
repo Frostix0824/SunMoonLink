@@ -1,126 +1,134 @@
-# T04 phase B acceptance: does the render overlay track the Electron window?
-# Modes: drag / max / min / cross / all  (default all)
-param([string]$Mode = "all")
+# T04 phase B acceptance: does the render overlay track the Electron window exactly?
+#
+# IMPORTANT: this script never measures window geometry itself.
+#   powershell.exe / pwsh.exe are DPI-unaware on this box, so SetProcessDpiAwarenessContext
+#   returns False inside them and every coordinate they read is virtualized at 125%/150%.
+#   All geometry therefore comes from winmove.exe, which declares PER_MONITOR_AWARE_V2.
+# The page rectangle comes from core\build\testdata\slot-rect.json, which the page rewrites
+# every 100 ms (timestamped), so we compare against "now" instead of a stale log line.
 
-Add-Type @'
-using System; using System.Collections.Generic; using System.Runtime.InteropServices;
-public static class Tf {
-  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
-  public delegate bool Cb(IntPtr h, IntPtr p);
-  [DllImport("user32.dll")] public static extern bool EnumWindows(Cb cb, IntPtr p);
-  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
-  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out R r);
-  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref P p);
-  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint f);
-  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
-  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
-  [StructLayout(LayoutKind.Sequential)] public struct R { public int L,T,Rt,B; }
-  [StructLayout(LayoutKind.Sequential)] public struct P { public int X,Y; }
-  public static IntPtr FindRender(uint pid) {
-    IntPtr res = IntPtr.Zero;
-    EnumWindows(delegate(IntPtr h, IntPtr p) {
-      uint q; GetWindowThreadProcessId(h, out q);
-      if (q == pid && IsWindowVisible(h)) { R rc; GetWindowRect(h, out rc); if (rc.Rt - rc.L >= 64) res = h; }
-      return true; }, IntPtr.Zero);
-    return res;
-  }
-}
-'@
+param(
+    [ValidateSet("drag", "max", "cross", "all")]
+    [string]$Mode = "all",
+    [int]$Steps = 30
+)
 
-# Make this test process per-monitor-v2 aware, otherwise Windows virtualizes its coordinates and
-# a window we ask to be 1100 px wide becomes 2453 px on the 150% monitor.
-$aware = [Tf]::SetProcessDpiAwarenessContext([IntPtr](-4))  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
-Write-Output ("test harness dpi aware: " + $aware)
+$wn = "D:\dev\SunMoonLink\core\build\Release\winmove.exe"
+$probeFile = "D:\dev\SunMoonLink\core\build\testdata\slot-rect.json"
+$logsDir = "D:\dev\SunMoonLink\core\build\Release\logs"
+$maxErr = 0
 
-$hostProc = Get-Process electron | Where-Object { $_.MainWindowTitle -eq 'SunMoonLink' } | Select-Object -First 1
+if (-not (Test-Path $wn)) { Write-Output "FAIL: winmove.exe missing"; exit 1 }
+
+$hostProc = Get-Process electron -ErrorAction SilentlyContinue |
+            Where-Object { $_.MainWindowTitle -eq 'SunMoonLink' } | Select-Object -First 1
 $rendProc = Get-Process smlrender -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $hostProc) { Write-Output "FAIL: Electron window not found (start the app with SML_RENDER_AUTOMOUNT=1)"; exit 1 }
+if (-not $hostProc) { Write-Output "FAIL: Electron window not found (start it with SML_RENDER_AUTOMOUNT=1)"; exit 1 }
 if (-not $rendProc) { Write-Output "FAIL: smlrender.exe not running (nothing mounted)"; exit 1 }
 
-$hostH = [IntPtr]$hostProc.MainWindowHandle
-$rendH = [Tf]::FindRender([uint32]$rendProc.Id)
-Write-Output ("host=0x{0:X} render=0x{1:X}" -f [int64]$hostH, [int64]$rendH)
-
-function HostClientOrigin {
-  $p = New-Object Tf+P
-  [Tf]::ClientToScreen($hostH, [ref]$p) | Out-Null
-  return $p
+function Query([string[]]$argv) {
+    $line = (& $wn @argv) | Out-String
+    if ($line -match "window=(-?\d+),(-?\d+) (\d+)x(\d+) client=(\d+)x(\d+) clientOrigin=(-?\d+),(-?\d+) dpi=(\d+)") {
+        return [pscustomobject]@{
+            hwndX = [int]$Matches[1]; hwndY = [int]$Matches[2]
+            winW = [int]$Matches[3]; winH = [int]$Matches[4]
+            cliW = [int]$Matches[5]; cliH = [int]$Matches[6]
+            orgX = [int]$Matches[7]; orgY = [int]$Matches[8]; dpi = [int]$Matches[9]
+        }
+    }
+    return $null
 }
-function RR($h) { $r = New-Object Tf+R; [Tf]::GetWindowRect($h, [ref]$r) | Out-Null; return $r }
 
-# The slot offset is fixed (rendered rect minus host client origin at the time we start).
-$o0 = HostClientOrigin
-$r0 = RR $rendH
-$slotX = $r0.L - $o0.X
-$slotY = $r0.T - $o0.Y
-$slotW = $r0.Rt - $r0.L
-$slotH = $r0.B - $r0.T
-Write-Output ("baseline: host client origin=({0},{1}) render=({2},{3}) {4}x{5} -> slot offset=({6},{7})" -f $o0.X,$o0.Y,$r0.L,$r0.T,$slotW,$slotH,$slotX,$slotY)
+function HostInfo  { Query @('--find', 'SunMoonLink', '--query') }
+function RenderInfo { Query @('--pid', "$($rendProc.Id)", '--query') }
 
-$maxErr = 0
-function LastPageRect {
-  # The page's own getBoundingClientRect (physical px) as the renderer logged it.
-  $lg = Get-ChildItem (Join-Path $PSScriptRoot "..\build\Release\logs") -Filter "smlrender_*.log" |
-        Sort-Object LastWriteTime | Select-Object -Last 1
-  if (-not $lg) { return $null }
-  $line = Select-String -Path $lg.FullName -Pattern "ipc rect -> " | Select-Object -Last 1
-  if (-not $line) { return $null }
-  if ($line.Line -match "ipc rect -> (\d+),(\d+) (\d+)x(\d+)") {
-    return [pscustomobject]@{ x = [int]$Matches[1]; y = [int]$Matches[2]; w = [int]$Matches[3]; h = [int]$Matches[4] }
-  }
-  return $null
+# Fresh page rect: only accept a heartbeat younger than 100 ms.
+function PageRect {
+    for ($i = 0; $i -lt 20; $i++) {
+        if (Test-Path $probeFile) {
+            try {
+                $j = Get-Content $probeFile -Raw | ConvertFrom-Json
+                $age = [int64]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) - [int64]$j.t
+                if ($age -le 100) {
+                    return [pscustomobject]@{
+                        x = [int]$j.rect.x; y = [int]$j.rect.y; w = [int]$j.rect.w; h = [int]$j.rect.h
+                        dpr = [double]$j.dpr; cssW = [double]$j.css.w; cssH = [double]$j.css.h
+                        age = $age
+                    }
+                }
+            } catch { }
+        }
+        Start-Sleep -Milliseconds 20
+    }
+    return $null
 }
 
 function Sample([string]$label) {
-  $o = HostClientOrigin
-  $r = RR $rendH
-  $page = LastPageRect
-  $tag = ""
-  if ($page) {
-    $ex = $o.X + $page.x; $ey = $o.Y + $page.y
-    $dxp = $r.L - $ex; $dyp = $r.T - $ey
-    $dw = ($r.Rt - $r.L) - $page.w; $dh = ($r.B - $r.T) - $page.h
-    $e = [Math]::Max([Math]::Max([Math]::Abs($dxp), [Math]::Abs($dyp)), [Math]::Max([Math]::Abs($dw), [Math]::Abs($dh)))
+    $h = HostInfo; $r = RenderInfo; $p = PageRect
+    if (-not $h -or -not $r) { Write-Output ("{0,-16} FAIL: cannot query windows" -f $label); return }
+    if (-not $p) {
+        Write-Output ("{0,-16} page rect STALE (>100ms) -- check the page heartbeat" -f $label)
+        return
+    }
+    $ex = $h.orgX + $p.x; $ey = $h.orgY + $p.y
+    # 渲染端会把矩形 clamp 在客户区内（画面不许超出 Electron 窗口），所以期望值也按同样的规则算
+    $px = [int]$p.x; $py = [int]$p.y; $pw = [int]$p.w; $ph = [int]$p.h
+    $ew = $pw
+    if ($ew -gt ($h.cliW - $px)) { $ew = $h.cliW - $px }
+    if ($ew -lt 1) { $ew = 1 }
+    $eh = $ph
+    if ($eh -gt ($h.cliH - $py)) { $eh = $h.cliH - $py }
+    if ($eh -lt 1) { $eh = 1 }
+    $dx = $r.hwndX - $ex; $dy = $r.hwndY - $ey
+    $dw = $r.winW - $ew; $dh = $r.winH - $eh
+    $e = [Math]::Max([Math]::Max([Math]::Abs($dx), [Math]::Abs($dy)), [Math]::Max([Math]::Abs($dw), [Math]::Abs($dh)))
     if ($e -gt $script:maxErr) { $script:maxErr = $e }
-    $tag = ("pageRect=({0},{1}) {2}x{3} | errVsPage=({4},{5},{6},{7})" -f $page.x,$page.y,$page.w,$page.h,$dxp,$dyp,$dw,$dh)
-  }
-  $vis = [Tf]::IsWindowVisible($rendH)
-  $dpi = [Tf]::GetDpiForWindow($hostH)
-  Write-Output ("{0,-16} clientOrigin=({1},{2}) render=({3},{4}) {5}x{6} vis={7} dpi={8} {9}" -f `
-    $label,$o.X,$o.Y,$r.L,$r.T,($r.Rt-$r.L),($r.B-$r.T),$vis,$dpi,$tag)
+    $inside = ($p.x + $p.w -le $h.cliW) -and ($p.y + $p.h -le $h.cliH)
+    $cssMatch = ([Math]::Round($p.cssW * $p.dpr) -eq $p.w) -and ([Math]::Round($p.cssH * $p.dpr) -eq $p.h)
+    Write-Output ("{0,-16} page=({1},{2} {3}x{4}) client=({5},{6} {7}x{8}) ours=({9},{10} {11}x{12}) err=({13},{14},{15},{16}) expectedClamped={17} dpi={18} dpr={19} cssFit={20} pageFitsClient={21}" -f `
+        $label, $p.x, $p.y, $p.w, $p.h, $h.orgX, $h.orgY, $h.cliW, $h.cliH, $r.hwndX, $r.hwndY, $r.winW, $r.winH, `
+        $dx, $dy, $dw, $dh, (-not $inside), $h.dpi, $p.dpr, $cssMatch, $inside)
 }
 
+Write-Output ("host pid={0} render pid={1}" -f $hostProc.Id, $rendProc.Id)
+Write-Output "baseline:"
+Sample "baseline"
+
 if ($Mode -eq "all" -or $Mode -eq "drag") {
-  $hr = RR $hostH
-  $w = $hr.Rt - $hr.L; $h = $hr.B - $hr.T
-  # 30 steps of 8 px, 25 ms apart: a normal drag is 60-ish px per 100 ms.
-  for ($i = 1; $i -le 30; $i++) {
-    [Tf]::SetWindowPos($hostH, [IntPtr]::Zero, $hr.L - 8 * $i, $hr.T - 4 * $i, $w, $h, 0x0014) | Out-Null
-    Start-Sleep -Milliseconds 25
-  }
-  Start-Sleep -Milliseconds 300
-  Sample "dragged"
+    $h = HostInfo
+    for ($i = 1; $i -le $Steps; $i++) {
+        & $wn --find SunMoonLink --rect ("{0},{1},{2},{3}" -f ($h.hwndX - 8 * $i), ($h.hwndY - 4 * $i), $h.winW, $h.winH) > $null
+        Start-Sleep -Milliseconds 25
+        if ($i % 5 -eq 0) { Sample ("drag step {0}" -f $i) }
+    }
+    Start-Sleep -Milliseconds 200
+    Sample "dragged"
 }
 
 if ($Mode -eq "all" -or $Mode -eq "max") {
-  [Tf]::ShowWindow($hostH, 3) | Out-Null; Start-Sleep -Milliseconds 700; Sample "maximized"
-  [Tf]::ShowWindow($hostH, 9) | Out-Null; Start-Sleep -Milliseconds 700; Sample "restored"
-  [Tf]::ShowWindow($hostH, 6) | Out-Null; Start-Sleep -Milliseconds 700
-  Write-Output ("minimized: render visible=" + [Tf]::IsWindowVisible($rendH) + " (expect False)")
-  [Tf]::ShowWindow($hostH, 9) | Out-Null; Start-Sleep -Milliseconds 700; Sample "after-minimize"
+    Add-Type -Namespace Tf -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+'@ -ErrorAction SilentlyContinue
+    $hh = [IntPtr]$hostProc.MainWindowHandle
+    [Tf.Win]::ShowWindow($hh, 3) | Out-Null; Start-Sleep -Milliseconds 900; Sample "maximized"
+    [Tf.Win]::ShowWindow($hh, 9) | Out-Null; Start-Sleep -Milliseconds 900; Sample "restored"
+    [Tf.Win]::ShowWindow($hh, 6) | Out-Null; Start-Sleep -Milliseconds 900
+    $rn = RenderInfo
+    Write-Output ("minimized: render window query -> " + ($(if ($rn) { "still returned (unexpected)" } else { "hidden/no visible window (expected)" })))
+    [Tf.Win]::ShowWindow($hh, 9) | Out-Null; Start-Sleep -Milliseconds 900; Sample "after-minimize"
 }
 
 if ($Mode -eq "all" -or $Mode -eq "cross") {
-  # DISPLAY2 is the 150% scaled virtual screen: (-2560,0)-(0,1600)
-  [Tf]::SetWindowPos($hostH, [IntPtr]::Zero, -2400, 200, 1100, 700, 0x0014) | Out-Null
-  Start-Sleep -Milliseconds 900
-  Sample "display2-150pct"
-  [Tf]::SetWindowPos($hostH, [IntPtr]::Zero, 400, 150, 1100, 700, 0x0014) | Out-Null
-  Start-Sleep -Milliseconds 900
-  Sample "back-to-100pct"
+    # DISPLAY2 starts at x=-2560; ask for a size that fits inside it.
+    $h = HostInfo
+    & $wn --find SunMoonLink --rect "-2450,150,1000,700" > $null
+    Start-Sleep -Milliseconds 1200
+    Sample "display2"
+    & $wn --find SunMoonLink --rect "400,150,1180,760" > $null
+    Start-Sleep -Milliseconds 1200
+    Sample "back-to-display1"
 }
 
-Write-Output ("max |position error| = {0} px (acceptance: <=1)" -f $maxErr)
+Write-Output ("max |error| = {0} px (acceptance: <= 1)" -f $maxErr)
+Write-Output "NOTE: 'err' = our window - (client origin + page rect); 'cssFit' = page rect equals css x dpr"
