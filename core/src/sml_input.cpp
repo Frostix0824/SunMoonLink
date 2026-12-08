@@ -234,8 +234,16 @@ void InputPump::Stop() {
 // 这里只负责把按键状态收干净，别让主机那边挂着一个没松开的左键。
 bool InputPump::ReleaseLock() {
     const bool was = locked_.exchange(false);
+    flushWhy_.store(0);
     flushReq_ = true;   // 由 input 线程执行，跨线程只递标志
     return was;
+}
+
+// 断流路径：鼠标按住 + 键盘按住都要松。断网时这些包未必到得了主机（控制通道可能已经死了），
+// 但只要还活着就救回来；送不出去也不会比"什么都不发"更糟。
+void InputPump::RequestReleaseAll(bool streambreak) {
+    if (streambreak) flushWhy_.store(1);
+    flushReq_ = true;
 }
 
 // 裁剪守护：ClipCursor 是桌面级的，谁设的谁该放开；进程被硬杀就没人放了（实测光标会一直
@@ -474,7 +482,7 @@ void InputPump::Tick() {
             down_[b.slot] = false;
             LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button);
         }
-        ReleaseAllKeys("Esc 解锁");
+        ReleaseAllKeys(flushWhy_.exchange(0) == 1 ? "断流" : "Esc 解锁");
         std::lock_guard<std::mutex> g(stMu_);
         st_.stuckFixes++;
     }
