@@ -431,3 +431,96 @@ smcore.exe --selftest                                               # 离线自�
 
 阶段 D：控制流（键鼠注入）、音频、动态码率、AV1 / HEVC 编码协商；窗口内快捷键（全屏、缩放）与多显示器。
 
+
+# T06 任务 1：破码率之谜（请求 20 000，Sunshine 只兑现 14 988）
+
+**一句话结论：不是我们没传对，是 Sunshine 把客户端发的码率当成「整条流的总预算」，先扣掉 FEC 余量、再扣音频、再扣固定开销，剩下的才给视频编码器。** 我们发 20 000，它算完给 14 988。设计如此，改不了它的算法（除非改它的 conf），但可以把「我们想要的视频码率」反算成要发的值。
+
+## 它是怎么记账的
+
+`src/rtsp.cpp` 收到 ANNOUNCE 后（1219–1243 行），拿 `x-ml-video.configuredBitrateKbps` 当总预算，依次扣三笔：
+
+```
+视频上限 = configuredBitrate × (1 − fec%) − 音频 − 500
+
+  fec%  = config::stream.fec_percentage，默认 20（src/config.cpp 814–825 行）
+  音频  = (HIGH_QUALITY ? 256 : 96) × 声道数；2 声道 + Host 头不是 0.0.0.0 → 512 kbps
+  500   = 固定开销（扣减上限各为总预算的 20% 和 10%）
+```
+
+代进 20 000：`20000 × 0.8 = 16000 → −512 = 15488 → −500 = 14988`，与主机日志 `Final adjusted video encoding bitrate is 14988 Kbps` 逐位吻合。
+
+反过来，**想要视频 N kbps，要发 `(N + 512 + 500) × 1.25`**：想要 20 000 → 发 26 265，主机算完正好 20 000（实测 `Streaming bitrate is 20000000`）。
+
+## 一条容易误判的线索
+
+ANNOUNCE 里 `x-nv-video[0].initialBitrateKbps` / `initialPeakBitrateKbps` / `x-nv-vqos[0].bw.minimumBitrateKbps` / `maximumBitrateKbps` 全是 16000，看着像「我们只填了 16 M」。其实这是 moonlight-common-c 自己的规则（`src/SdpGenerator.c` 346 行 `adjustedBitrate = bitrate * 0.80`，为 FEC 预留余量），而 Sunshine 只要 `x-ml-video.configuredBitrateKbps != 0` 就完全不看那四个字段（`rtsp.cpp` 1219 行起的分支）。T02 时 Moonlight 发出来的也是同一套 16000，不是我们的 bug。
+
+## 证据
+
+真实 ANNOUNCE 落盘（请求 20 000，`core/build/annex20000.txt`，用临时补丁在 `SdpGenerator.c` 里 dump 出来的，已还原）：
+
+```
+a=x-nv-video[0].initialBitrateKbps:16000
+a=x-nv-vqos[0].bw.minimumBitrateKbps:16000
+a=x-ml-video.configuredBitrateKbps:20000      <-- Sunshine 只认这一行
+a=x-nv-audio.surround.numChannels:2
+```
+
+主机侧日志（C 机 `sunshine.log`，`min_log_level = debug` 抓的）：
+
+```
+19:48:33.958 Debug: Client configured bitrate is 20000 Kbps
+19:48:33.958 Debug: Final adjusted video encoding bitrate is 14988 Kbps
+19:48:34.114 Info: Streaming bitrate is 14988000
+```
+
+## 实测（C 作主机 / A 作客户端，1920×1080@60 H.264-AMF，EasyTier 隧道）
+
+| 我们发 | 主机算出的视频上限 | 客户端实测（网卡收） | 画面内容 |
+| --- | --- | --- | --- |
+| 20 000 | 14 988 | 8.93 Mbps | 静态桌面 |
+| 30 000 | 22 988 | 13.54 Mbps | 静态桌面 |
+| 26 265 | 20 000 | 11.78 Mbps | 静态桌面 |
+| 20 000 | 14 988 | **17.02 Mbps** | 全屏高熵噪声 |
+| 20 000 + `--bitrate-video`（实发 26 265） | 20 000 | **19.55 Mbps** | 全屏高熵噪声 |
+
+两点必须说清：
+
+1. **实测带宽由画面内容决定，不等于码率上限。** 静态桌面上 20 000 口径只跑出 8.9 Mbps（每帧 27 KB × 31 fps），把上限抬到 22 988 才涨到 13.5 Mbps。想验证「上限真的能跑满」必须换重载画面——这就是最后两行的由来：同一台机、同一秒级时间窗，只是主机上开了个全屏噪声页（`C:\t06-noise.html`，Edge kiosk 全屏）。
+2. **重载 + 20 000 口径时实测 17.02 Mbps ≈ 14 988 × 1.2（FEC）= 17 986 的理论线上量**，说明天花板确实卡在 14 988，编码器想吃也吃不到。
+3. **重载 + 视频口径能到 19.55 Mbps，但开始掉帧**（45 s 收 1 881 / 解 1 841，丢 40；队列峰值 17）。原因是 20 Mbps 视频 + 20% FEC 约 24 Mbps，超过这条 EasyTier 隧道当时的 21 Mbps 承载。这不是码率算法的问题，是链路带宽不够。
+
+## 代码改动（`core/src/smcore_main.cpp`）
+
+1. 54 行附近：新增 `g_videoCapKbps`（按 Sunshine 记账算出的主机侧视频上限）。
+2. 1391–1443 行：新增 `kSunFecPercent/kSunAudioKbps/kSunOverheadKbps`、`SunshineVideoKbps()`（复刻三步扣减，含两处封顶）、`BitratePlan`/`PlanBitrate()`（视频口径下从 `(N+512+500)×1.25` 起做 ±1 微调，最多 64 次，保证反算精确）。
+3. 1446 / 1474 / 1480 行：`StartStream` 形参 `bitrate` → `controlBitrate`，`g_bitrate` 赋值挪回 `main`。
+4. 361–362 行：`DrSetup` 的协商行加打主机侧视频上限。
+5. 1771–1775、1887–1899、2007 行：新增 `--bitrate-video` 开关；启动时打印三行口径说明（走哪条、发什么值、主机侧预期多少）；`--help` 补两条说明。
+
+行为：
+
+```
+--bitrate 20000                 # 默认：Moonlight 老口径，20 000 是整条流总预算 -> 视频 14 988
+--bitrate 20000 --bitrate-video # 新口径：20 000 是「我要的视频码率」-> 实发 26 265 -> 视频 20 000
+```
+
+默认仍保持总预算口径（跟 Moonlight 一致，不改变既有行为），补偿是 opt-in——**要不要把默认改成视频口径，等拍板**（涉及 UI 上那个数字的含义，任务 6 接线时一起定）。
+
+## 没做到 / 无法验证
+
+- **C 机桌面内容不足以跑满上限**，所以「静态桌面下实测 19 Mbps」这条路本来就走不通；用全屏噪声页才把上限压出来，但那是合成负载，不代表真实游戏/办公画面。
+- **视频口径跑满 20 Mbps 时掉帧**（见上），当前隧道带宽不够；要验证「不掉帧地跑满 20 Mbps」，得换更大的链路或降 FEC。
+- **A 机（NVIDIA/NVENC）没参与这轮**：A 尚未与本客户端配对，码率记账逻辑与编码器无关，这轮只用 C（AMF）取证。
+- 主机日志的 `Client configured bitrate is ...` / `Final adjusted ...` 两行只在 `min_log_level = debug` 下才有；取完证已把 A、C 两台 conf 还原并重启服务。
+
+## 复现方式
+
+```
+# 客户端（A 机）
+pwsh -File D:\dev\SunMoonLink\core\build\t06-run.ps1 -Bitrate 20000 -Seconds 45 -Log <日志> [-Video]
+# 主机（C 机）临时开 debug
+#   sunshine.conf 追加 min_log_level = debug -> Restart-Service SunshineService -Force
+# 重载画面：Edge --kiosk --new-window file:///C:/t06-noise.html
+```
