@@ -39,7 +39,9 @@ contextBridge.exposeInMainWorld('sunmoon', {
   renderer: {
     mount: (opts) => ipcRenderer.invoke('render:mount', opts),
     setRect: (slot) => ipcRenderer.invoke('render:rect', slot),
-    unmount: () => ipcRenderer.invoke('render:unmount'),
+    unmount: (info) => ipcRenderer.invoke('render:unmount', info),
+    // 断线后手动重连：主进程先让主机放掉旧会话（--release），再按上次参数重挂
+    reconnect: () => ipcRenderer.invoke('render:reconnect'),
     // 自动化测试用：主进程带 SML_RENDER_AUTOMOUNT=1 启动时会发这个（平时不发）
     onAutomount: (cb) => {
       const handler = () => cb();

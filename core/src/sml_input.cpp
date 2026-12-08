@@ -497,6 +497,10 @@ void InputPump::Tick() {
         return;
     }
 
+    // 画面暂停：停发，但一个键都不补松。链路抖几秒就把用户按着的 W 松掉，人物停下比画面
+    // 卡一下更糟；恢复后从这里原样接着发，host 侧按键状态一直保持着。
+    if (paused_ && paused_->load()) return;
+
     // 相对模式：只发累积的 raw delta，绝不发绝对位置。
     if (lockApplied_.load()) {
         if (accX_ != 0 || accY_ != 0) {
@@ -537,6 +541,7 @@ void InputPump::Tick() {
 }
 
 void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
+    if (paused_ && paused_->load()) return;  // 画面暂停：不收也不发，按住的状态原样保留
     const bool active = Active();
     // 锁定期间不判位置：光标本来就被夹在卡片里，而且这一刻绝对坐标路径是关掉的，
     // 还去拿 GetCursorPos 判"在不在画面内"只会把按键莫名其妙地丢掉。
@@ -625,6 +630,9 @@ void InputPump::OnKey(const RAWKEYBOARD& kb) {
     const bool up = (kb.Flags & RI_KEY_BREAK) != 0;
     const bool ext = ((kb.Flags & RI_KEY_E0) != 0) || IsExtendedVk(NormalizeVk(rawVk));
     const int vk = NormalizeVk(rawVk);
+
+    // 画面暂停：不收也不发，也不记账。暂停期间按下的键不记账，恢复后才不会补一个"没按过"的 DOWN。
+    if (paused_ && paused_->load()) return;
 
     if (!Active()) {
         // 没焦点：一个字节都不往外发。这时收到的按下也不记账，否则抬起时会对主机发一个

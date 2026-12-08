@@ -72,12 +72,25 @@ function parseStreamStatus(text) {
   }
   const pool = text.match(/hw frame pool:\s*\d+x(\d+)\s*(\S+?),\s*\d+/);
   if (pool) out.pool = pool[2];
-  // 收帧心跳：smcore 连续 2 秒没收到画面就判定断开，并打一行「连接中断」。
-  // V0.1 不重连，所以这里只把状态推给界面，让用户自己重新挂载。
-  if (/连接中断/.test(text)) {
-    out.connected = false;
-    const m = text.match(/连接中断：连续\s*([\d.]+)\s*秒没有收到画面/);
-    if (m) out.stallSec = Number(m[1]);
+  // 收帧心跳三态，取最后一次出现的那条（日志是追加的，旧行不能盖住新状态）：
+  //   画面暂停（2 秒没帧，输入停发但不补松）/ 画面恢复 / 连接中断（15 秒，补松 + 需重连）
+  const mark = { term: text.lastIndexOf('连接中断'), pause: text.lastIndexOf('画面暂停'), resume: text.lastIndexOf('画面恢复') };
+  const lastKey = Object.keys(mark).reduce((a, b) => (mark[b] > mark[a] ? b : a), 'term');
+  if (mark[lastKey] >= 0) {
+    const line = text.slice(mark[lastKey]).split('\n')[0];
+    const sec = line.match(/([\d.]+)\s*秒/);
+    if (lastKey === 'term') {
+      out.connected = false;
+      out.paused = false;
+      if (sec) out.stallSec = Number(sec[1]);
+    } else if (lastKey === 'pause') {
+      out.connected = true;
+      out.paused = true;
+      if (sec) out.pausedSec = Number(sec[1]);
+    } else {
+      out.connected = true;
+      out.paused = false;
+    }
   } else if (nego) {
     out.connected = true;
   }
@@ -116,6 +129,36 @@ const renderRectLine = (slot) =>
 
 /** 关掉渲染子进程：先发 quit（管道 EOF 也会让它自己退），1.5 秒还不走就强杀。 */
 let renderExit = Promise.resolve(); // resolves once the running smcore has really exited
+let lastMountOpts = null;          // 重连时按上一次的参数重挂
+
+/** 让主机把上一次的会话放掉（smcore --release），否则下一次挂载会撞 BUSY。 */
+function releaseHost(host, timeoutMs = 10000) {
+  return new Promise((resolve) => {
+    if (!host || !fs.existsSync(STREAM_EXE)) return resolve(false);
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      resolve(ok);
+    };
+    let p;
+    try {
+      p = spawn(STREAM_EXE, ['--host', host, '--release'], { stdio: 'ignore', windowsHide: true });
+    } catch {
+      return resolve(false);
+    }
+    p.on('error', () => finish(false));
+    p.on('exit', (code) => finish(code === 0));
+    setTimeout(() => {
+      try {
+        p.kill();
+      } catch {
+        /* 已经退了 */
+      }
+      finish(false);
+    }, timeoutMs);
+  });
+}
 
 function stopRenderer(reason, graceMs = 6000) {
   const p = renderProc;
@@ -250,6 +293,22 @@ function registerIpc() {
 
   /* ---------- T05 阶段 C：串流画面挂进卡片 ---------- */
   ipcMain.handle('render:mount', async (_event, opts = {}) => {
+    lastMountOpts = opts;
+    return doMount(opts);
+  });
+
+  /** 重连：先把旧会话从主机上放掉（--release），再挂载。直接连会撞「主机上还有应用没结束」。 */
+  ipcMain.handle('render:reconnect', async () => {
+    const opts = lastMountOpts || {};
+    const host = opts.host || process.env.SML_STREAM_HOST || '';
+    await stopRenderer('reconnect');
+    const freed = await releaseHost(host);
+    writeRenderLog(`reconnect: release(${host}) = ${freed}`);
+    if (!lastMountOpts) return { ok: false, error: '没有上一次的挂载参数' };
+    return doMount(lastMountOpts);
+  });
+
+  async function doMount(opts = {}) {
     const w = win();
     if (!w) return { ok: false, error: 'main window is gone' };
     if (!fs.existsSync(STREAM_EXE)) {
@@ -316,7 +375,7 @@ function registerIpc() {
     writeRenderLog(`mount hwnd=${hwnd} slot=${JSON.stringify(slot)} pid=${renderProc.pid}`);
     writeRenderLog(`args=${args.join(' ')}`);
     return { ok: true, hwnd, pid: renderProc.pid };
-  });
+  }
 
   ipcMain.handle('render:rect', (_event, payload) => {
     if (!renderProc || !renderProc.stdin || !renderProc.stdin.writable) return { ok: false };

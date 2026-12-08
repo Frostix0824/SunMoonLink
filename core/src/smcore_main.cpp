@@ -56,7 +56,11 @@ static std::atomic<bool> g_connected{false};
 // "连续一段时间没有新解码单元"就是链路死了，不用等 TCP 超时（那个要十几秒到几十秒，
 // 用户看到的是画面定格却什么都点不动）。只看收帧，不看发送失败——发送失败发现得太晚。
 static std::atomic<long long> g_lastFrameMs{-1};
-static const long long kStallMs = 2000;
+static const long long kStallMs = 2000;       // 暂停：停发输入，但不补松
+static const long long kTerminateMs = 15000;  // 终止：补松 + 提示重连
+// 画面暂停期间输入泵不发任何包，也不补松：抖 3 秒就把用户按着的 W 松掉，人物停下比画面
+// 卡一下更糟。实测主机对 3/5/8/10/20/40 秒的中断都能自己接回来，所以 15 秒终止足够宽。
+static std::atomic<bool> g_paused{false};
 // Repeat-frame accounting. When the capture source has nothing new, Sunshine re-sends the previous
 // encoded packet verbatim (only the timestamp moves), so consecutive units are byte-identical.
 // Requesting a frame rate above the source refresh rate therefore yields a duplicate ratio near
@@ -802,6 +806,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             std::printf("  输入线程已禁用（SML_NO_INPUT=1，对照实验）\n");
         } else if (input.Start(hwnd, host, &renderer, &g_connected, &ierr)) {
             g_inputPump.store(&input);   // 供 stdin 的 lock / unlock 使用（任务 5 接线也走这里）
+            input.SetPaused(&g_paused);  // 画面暂停期间停发但不补松
             std::printf("  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）\n"
                         "  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定\n");
         } else {
@@ -857,28 +862,45 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         escPrev = esc;
     }
 
-        // 收帧超时心跳：每 500ms 看一眼，连续 2 秒没有新帧就判定断开。
-        // 判定后只做三件事：本地状态清零补松、告诉界面「连接中断」、停止发送。
-        // 不重连、不重试（V0.1 没有重连），恢复后必须由用户重新挂载。
+        // 收帧超时心跳：每 500ms 看一眼。
+        //   2 秒没帧 -> 暂停（停发输入，绝不补松：抖几秒就松掉用户按着的 W，人物停下比卡一下更糟）
+        //   接着好起来 -> 恢复（接着说，按键状态原样保留）
+        //   连续 15 秒没帧 -> 终止（补松 + 提示重新连接；V0.1 不重连）
         {
             static auto hbNext = std::chrono::steady_clock::now();
+            static bool paused = false;
             static bool declared = false;
+            static long long gapMax = 0;
             const auto hbNow = std::chrono::steady_clock::now();
             if (!declared && hbNow >= hbNext) {
                 hbNext = hbNow + std::chrono::milliseconds(500);
                 const long long last = g_lastFrameMs.load();
                 // 至少收到 30 帧才启用判断：握手后头几秒是"先给一张、等 IDR"的稀疏期，
-                // 实测开局 5 秒只有 12 帧（2.4 fps），那时候判 2 秒没帧就是误报——
-                // 误报的代价是整场都把输入停掉，比漏报更糟。
+                // 实测开局 5 秒只有 12 帧（2.4 fps），那时候判 2 秒没帧就是误报。
                 if (last >= 0 && g_videoFrames.load() >= 30) {
                     const long long gap = NowMs() - last;
-                    if (gap >= kStallMs) {
+                    if (gap > gapMax) gapMax = gap;
+                    if (!paused && gap >= kStallMs) {
+                        paused = true;
+                        g_paused = true;   // 输入泵直接看这个：不发、不补松
+                        std::printf("\n画面暂停：连续 %.1f 秒没有收到画面（输入已暂停，按住的键不动）\n",
+                                    (double)gap / 1000.0);
+                        std::fflush(stdout);
+                    } else if (paused && gap >= kTerminateMs) {
                         declared = true;
-                        std::printf("\n连接中断：连续 %.1f 秒没有收到画面（已停止发送，请重新连接）\n",
+                        std::printf("\n连接中断：连续 %.1f 秒没有收到画面（已松开全部按键，请重新连接）\n",
                                     (double)gap / 1000.0);
                         std::fflush(stdout);
                         g_connected = false;   // 输入泵的 Active() 直接看这个：立刻停发
+                        g_paused = false;
                         if (sml::InputPump* p = g_inputPump.load()) p->RequestReleaseAll(true);
+                    } else if (paused && gap < kStallMs) {
+                        paused = false;
+                        g_paused = false;
+                        std::printf("\n画面恢复：停顿 %.1f 秒后重新收到画面，继续发送\n",
+                                    (double)gapMax / 1000.0);
+                        std::fflush(stdout);
+                        gapMax = 0;
                     }
                 }
             }
