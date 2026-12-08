@@ -30,5 +30,21 @@ contextBridge.exposeInMainWorld('sunmoon', {
     get: () => ipcRenderer.invoke('config:get'),
     set: (data) => ipcRenderer.invoke('config:set', data),
     reset: () => ipcRenderer.invoke('config:reset')
+  },
+
+  /**
+   * T04 阶段 B：原生渲染画面（独立子进程，不是 Chromium 的视频层）
+   * slot 用窗口客户区物理像素，主进程原样转发给 smlrender.exe。
+   */
+  renderer: {
+    mount: (opts) => ipcRenderer.invoke('render:mount', opts),
+    setRect: (slot) => ipcRenderer.invoke('render:rect', slot),
+    unmount: () => ipcRenderer.invoke('render:unmount'),
+    // 自动化测试用：主进程带 SML_RENDER_AUTOMOUNT=1 启动时会发这个（平时不发）
+    onAutomount: (cb) => {
+      const handler = () => cb();
+      ipcRenderer.on('render:automount', handler);
+      return () => ipcRenderer.removeListener('render:automount', handler);
+    }
   }
 });

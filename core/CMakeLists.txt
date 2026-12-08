@@ -55,10 +55,35 @@ if(MSVC)
     target_compile_options(smplayer PRIVATE /utf-8 /W3 /permissive-)
 endif()
 
+# Phase B: same pipeline, but the window is a WS_CHILD of a host window (Electron embed).
+add_executable(smlrender src/smlrender_main.cpp)
+target_link_libraries(smlrender PRIVATE sml_core dwmapi.lib)
+if(MSVC)
+    target_compile_options(smlrender PRIVATE /utf-8 /W3 /permissive-)
+endif()
+
+# Phase B self-check tool: what is really on the composited desktop (desktop duplication,
+# because GDI screen capture returns black for flip-model / overlay surfaces).
+add_executable(dumpscreen tools/dumpscreen.cpp)
+target_compile_definitions(dumpscreen PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_include_directories(dumpscreen PRIVATE ${FFMPEG_ROOT}/include)
+target_link_libraries(dumpscreen PRIVATE d3d11.lib dxgi.lib user32.lib)
+if(MSVC)
+    target_compile_options(dumpscreen PRIVATE /utf-8 /W3 /permissive-)
+endif()
+
+# DPI-aware window mover for the follow tests (PowerShell would virtualize the coordinates).
+add_executable(winmove tools/winmove.cpp)
+target_compile_definitions(winmove PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(winmove PRIVATE user32.lib)
+
 # Keep FFmpeg runtime DLLs next to the exe so it runs without touching PATH.
 file(GLOB FFMPEG_DLLS "${FFMPEG_ROOT}/bin/*.dll")
 if(FFMPEG_DLLS)
     add_custom_command(TARGET smplayer POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_DLLS} $<TARGET_FILE_DIR:smplayer>
         COMMENT "Copying FFmpeg runtime DLLs next to smplayer.exe")
+    add_custom_command(TARGET smlrender POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_DLLS} $<TARGET_FILE_DIR:smlrender>
+        COMMENT "Copying FFmpeg runtime DLLs next to smlrender.exe")
 endif()

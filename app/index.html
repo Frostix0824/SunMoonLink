@@ -1436,6 +1436,18 @@ function viewHost(){
   </div>
 
   <div class="mbody ${showScreens?'':'locked'}">
+    <div class="panel" style="margin-top:8px;padding:12px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <h3 style="margin:0;font-size:14px">原生渲染画面 · 测试位</h3>
+        <span class="sub-hint" id="videoState" style="margin:0">未挂载</span>
+        <span style="flex:1"></span>
+        <button data-act="mountvideo" style="padding:6px 12px;border-radius:8px;border:1px solid #2b3a52;background:#16233a;color:#cfe4ff;cursor:pointer;font:inherit">
+          挂载测试画面
+        </button>
+      </div>
+      <div id="videoSlot" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;border:1px solid #26303f"></div>
+    </div>
+
     <div class="fold ${S.fold.modes?'open':''}" data-f="modes">
       <div class="fold-h">
         <h3>显示方式</h3>
@@ -2247,9 +2259,77 @@ function renderFT(){
 }
 
 /* ===================== 渲染 ===================== */
+/* ===================== T04 阶段 B：原生渲染画面挂载 =====================
+ * 画面不是 Chromium 画的：主进程起 smlrender.exe，把 HWND 挂成 Electron 窗口的
+ * WS_CHILD 子窗口。这里只负责算 slot 的物理像素矩形并盯着它变。
+ */
+const VIDEO = { mounted: false, last: null, raf: 0 };
+
+function videoSlotRect(){
+  const el = document.getElementById('videoSlot');
+  if(!el) return null;
+  const r = el.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  return {
+    x: Math.round(r.left * dpr), y: Math.round(r.top * dpr),
+    w: Math.max(1, Math.round(r.width * dpr)), h: Math.max(1, Math.round(r.height * dpr))
+  };
+}
+
+function videoSetState(text){
+  const el = document.getElementById('videoState');
+  if(el) el.textContent = text;
+}
+
+function videoFollow(){
+  if(!VIDEO.mounted) return;
+  const r = videoSlotRect();
+  if(r){
+    const L = VIDEO.last;
+    if(!L || L.x !== r.x || L.y !== r.y || L.w !== r.w || L.h !== r.h){
+      VIDEO.last = r;
+      if(window.sunmoon && window.sunmoon.renderer) window.sunmoon.renderer.setRect(r);
+    }
+  }
+  VIDEO.raf = requestAnimationFrame(videoFollow);
+}
+
+async function videoMount(){
+  if(!window.sunmoon || !window.sunmoon.renderer){ toast('当前环境没有原生渲染桥'); return; }
+  const rect = videoSlotRect();
+  if(!rect){ toast('找不到画面区域'); return; }
+  const res = await window.sunmoon.renderer.mount({ slot: rect });
+  if(!res || !res.ok){
+    videoSetState('挂载失败');
+    toast('挂载失败：' + ((res && res.error) || '未知错误'));
+    return;
+  }
+  VIDEO.mounted = true;
+  VIDEO.last = rect;
+  videoSetState('已挂载 · ' + rect.w + '×' + rect.h + ' · hwnd ' + res.hwnd);
+  VIDEO.raf = requestAnimationFrame(videoFollow);
+}
+
+async function videoUnmount(){
+  VIDEO.mounted = false;
+  VIDEO.last = null;
+  if(VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; }
+  if(window.sunmoon && window.sunmoon.renderer) await window.sunmoon.renderer.unmount();
+  videoSetState('未挂载');
+  const slot = document.getElementById('videoSlot');
+  if(slot) slot.style.background = '#000';
+}
+
+async function videoToggle(){
+  if(VIDEO.mounted) await videoUnmount();
+  else await videoMount();
+}
+
 function render(){
   const map = { host:viewHost, settings:viewSettings };
   document.getElementById('main').innerHTML = (map[S.view] || viewHost)();
+  // 页面重建后测试位可能已经不在了：挂着的原生窗口要跟着卸掉，避免盖在别的地方
+  if(VIDEO.mounted && !document.getElementById('videoSlot')) videoUnmount();
   document.querySelectorAll('.rail-item').forEach(el=>{
     el.classList.toggle('on', el.dataset.view === S.view);
   });
@@ -2920,6 +3000,8 @@ document.addEventListener('click', e=>{
   if(!el) return;
   const act = el.dataset.act;
 
+  if(act==='mountvideo'){ videoToggle(); return; }
+
   if(act==='rmenu'){ const m = el.dataset.m; S.menu = (S.menu === m ? null : m); renderMenu(); return; }
 
   if(act==='rballmenu'){ S.ballMenu = !S.ballMenu; renderRBall(); ballAwake(); if(!S.ballMenu) schedulePeek(); return; }
@@ -3455,6 +3537,10 @@ function toast(msg){
 /* T03：合并 userData/config.json 中已保存的设置后再首次渲染 */
 if (typeof smlApplyConfig === 'function') smlApplyConfig();
 render();
-</script>
+
+/* 自动化验证：主进程带 SML_RENDER_AUTOMOUNT=1 时替我们点一次挂载，平时不会触发 */
+if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onAutomount){
+  window.sunmoon.renderer.onAutomount(()=>{ if(!VIDEO.mounted) videoMount(); });
+}</script>
 </body>
 </html>

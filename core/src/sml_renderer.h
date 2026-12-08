@@ -61,7 +61,12 @@ public:
     // Ground truth for "is the picture correct", independent of desktop screen capture.
     bool DumpConvBmp(const char* path, std::string* err);
 
+    // Debug only: read back what is actually IN the swapchain back buffer (what Present would
+    // show). Distinguishes "the draw produced black" from "the window/composition drops it".
+    bool DumpBackBmp(const char* path, std::string* err);
+
 private:
+    bool DumpTexBmp(ID3D11Texture2D* src, const char* label, const char* path, std::string* err);
     bool CreateSwapChain(std::string* err);
     void DestroySwapChain();
     bool CreatePipeline(std::string* err);
