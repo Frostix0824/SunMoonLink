@@ -366,6 +366,21 @@ bool InputPump::Active() const {
     return hostPid != 0 && hostPid == fgPid;
 }
 
+bool InputPump::HoverOnly() const {
+    if (!renderer_) return false;
+    if (paused_ && paused_->load()) return false;
+    if (lockApplied_.load()) return false;         // 锁定期间走相对模式，绝对位置一律不发
+    // 判据用镜头矩形（物理像素，和 ClipCursor 用的是同一个矩形），不看窗口句柄：
+    // 网页层的 pointermove 在窗口没有焦点时会被 rAF 节流吞掉（实测一直是 0），
+    // 而 WindowFromPoint 拿到的句柄和 overlay_ 不是同一层，两种都靠不住。
+    FrameMap m;
+    if (!renderer_->GetFrameMap(&m) || !m.valid()) return false;
+    POINT p{};
+    if (!GetCursorPos(&p)) return false;
+    if (!ScreenToClient(overlay_, &p)) return false;   // 和 Target 用同一套换算，m.rx 是 overlay 客户区坐标
+    return p.x >= m.rx && p.x < m.rx + m.rw && p.y >= m.ry && p.y < m.ry + m.rh;
+}
+
 bool InputPump::Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const {
     if (!renderer_) return false;
     FrameMap m;
@@ -487,7 +502,7 @@ void InputPump::Tick() {
         st_.stuckFixes++;
     }
 
-    if (!Active()) {
+    if (!Active() && !HoverOnly()) {
         // 失焦必须补松键盘：远端不能留着"某个键按着"的状态（人物会朝一个方向跑不停）。
         // 松开后的 UP 不等 Active()，这条路径先走。
         ReleaseAllKeys("失焦");
@@ -495,6 +510,11 @@ void InputPump::Tick() {
         // otherwise the host keeps a button down. Releases are handled before this point (they do
         // not need Active()), so just forget the drag edge here.
         return;
+    }
+    if (!Active()) {
+        // 悬停接管（任务 B）：窗口没有焦点，但网页层说光标还在画面里 —— 只发位置，不发按键。
+        // 键盘永远只跟焦点走，这是 Windows 的规则；鼠标位置在卡片上"移进去就能动"。
+        ReleaseAllKeys("失焦");
     }
 
     // 画面暂停：停发，但一个键都不补松。链路抖几秒就把用户按着的 W 松掉，人物停下比画面
@@ -815,13 +835,18 @@ void InputPump::LogStats() {
     prevMoves_ = s.movesSent;
 
     const double scale = (s.frameW > 1) ? 65535.0 / (double)(s.frameW - 1) : 0.0;
+    POINT hp{};
+    GetCursorPos(&hp);
     LOGI("[输入] 绝对模式 | 采样 %.0f/s | 位置 %.0f/s | 最大间隔 采样 %.1fms / 发送 %.1fms | "
          "落点 %d,%d -> 归一化 %d,%d (帧 %dx%d 矩形 %d,%d %dx%d, x%.4f) | 黑边/界外丢弃 %lld | "
          "按键 %lld / 滚轮 %lld | 错误 %lld | 原始 down %lld / up %lld / 补释放 %lld | "
-         "拒:前台 %lld / 界外 %lld | 键盘 %lld",
+         "拒:前台 %lld / 界外 %lld | 键盘 %lld | 门 激活=%d 接管=%d 可见=%d 暂停=%d 光标=%d,%d",
          s.tickHz, s.moveHz, s.maxTickGapMs, s.maxSendGapMs, s.lastFx, s.lastFy, s.lastNormX,
          s.lastNormY, s.frameW, s.frameH, s.rx, s.ry, s.rw, s.rh, scale, s.outside, s.clicks,
-         s.wheel, s.errors, s.rawDowns, s.rawUps, s.stuckFixes, s.inactive, s.outside, s.keys);
+         s.wheel, s.errors, s.rawDowns, s.rawUps, s.stuckFixes, s.inactive, s.outside, s.keys,
+         Active() ? 1 : 0, HoverOnly() ? 1 : 0,
+         (overlay_ && IsWindowVisible(overlay_)) ? 1 : 0,
+         (paused_ ? (paused_->load() ? 1 : 0) : -1), hp.x, hp.y);
 
     // 任务 A：键盘。转发次数是按下+抬起合计；"重复丢弃"证明自动重复是主机在产生，不是我们造的。
     LOGI("[输入] 键盘 | 转发 %lld 次 | 按住 %d | 重复丢弃 %lld | 补松 %lld | "

@@ -7,6 +7,7 @@
 // Usage: winmove.exe --hwnd 0x000A1234 --rect x,y,w,h     (all physical, desktop coords)
 //        winmove.exe --find SunMoonLink --rect x,y,w,h    (find by exact window title)
 //        winmove.exe --find SunMoonLink --query           (print the window rect)
+//        winmove.exe --clip                               (print GetClipCursor, physical px)
 
 #include <windows.h>
 
@@ -63,6 +64,20 @@ static HWND FindByProcess(unsigned pid) {
     return best;
 }
 
+// GetClipCursor reports in the DPI space of the caller. PowerShell is DPI-unaware, so on a 150%
+// monitor its numbers are scaled; this process declares PER_MONITOR_AWARE_V2 first, so printing
+// the clip here gives physical pixels that can be compared with --query output.
+static int PrintClip() {
+    RECT cr{};
+    if (!GetClipCursor(&cr)) {
+        printf("GetClipCursor failed: %lu\n", GetLastError());
+        return 1;
+    }
+    printf("clip=%d,%d %dx%d\n", (int)cr.left, (int)cr.top, (int)(cr.right - cr.left),
+           (int)(cr.bottom - cr.top));
+    return 0;
+}
+
 int main(int argc, char** argv) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
@@ -71,7 +86,7 @@ int main(int argc, char** argv) {
     long long rawHwnd = 0;
     unsigned pid = 0;
     int x = 0, y = 0, w = 0, h = 0;
-    bool haveRect = false, query = false;
+    bool haveRect = false, query = false, clip = false;
 
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -83,11 +98,14 @@ int main(int argc, char** argv) {
         } else if (a == "--rect" && i + 1 < argc) {
             haveRect = sscanf_s(argv[++i], "%d,%d,%d,%d", &x, &y, &w, &h) == 4;
         } else if (a == "--query") query = true;
+        else if (a == "--clip") clip = true;
         else {
             printf("unknown argument %s\n", a.c_str());
             return 1;
         }
     }
+
+    if (clip) return PrintClip();
 
     if (rawHwnd) hwnd = (HWND)(uintptr_t)rawHwnd;
     else if (pid) hwnd = FindByProcess(pid);

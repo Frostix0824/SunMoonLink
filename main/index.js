@@ -397,6 +397,12 @@ function registerIpc() {
     return { ok: true };
   });
 
+  ipcMain.on('render:hover', (_event, on) => {
+    // 任务 B：网页层判断光标在不在画面矩形里，只递一个布尔值；坐标仍由 C++ 用 GetCursorPos 取。
+    if (!renderProc || !renderProc.stdin || !renderProc.stdin.writable) return;
+    renderProc.stdin.write(on ? 'hover 1\n' : 'hover 0\n');
+  });
+
   ipcMain.handle('render:unmount', (_event, info) => {
     // T07: 卸载等于断流，把触发点和视图状态落到文件里（主进程 console 平时没人收）。
     try {

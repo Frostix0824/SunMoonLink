@@ -83,6 +83,7 @@ add_executable(smcore
     src/smcore_main.cpp
     src/smcore_crypto.cpp
     src/smcore_http.cpp
+    src/sml_input.cpp
 )
 target_link_libraries(smcore PRIVATE moonlight-common-c mbedtls mbedx509 ws2_32)
 # Phase C: smcore now decodes and presents, so it links the T04 graph modules.

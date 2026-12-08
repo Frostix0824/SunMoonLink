@@ -1450,7 +1450,7 @@ function viewHost(){
           重新连接
         </button>
       </div>
-      <div id="videoSlot" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;border:1px solid #26303f"></div>
+      <div id="videoSlot" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;border:2px solid #26303f"></div>
       <div id="videoStats" class="sub-hint" style="margin:8px 0 0">预算 — / 实际视频码率 — / 实测 — / 帧 —</div>
     </div>
 
@@ -2404,12 +2404,52 @@ async function videoUnmount(){
   console.warn('[unmount]', JSON.stringify(diag));
   VIDEO.mounted = false;
   VIDEO.last = null;
+  hoverSet(false);
   if(VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; }
   if(window.sunmoon && window.sunmoon.renderer) await window.sunmoon.renderer.unmount(diag);
   videoSetState('未挂载');
   const slot = document.getElementById('videoSlot');
   if(slot) slot.style.background = '#000';
 }
+
+/* 任务 B 悬停接管：网页层只判断"光标在不在画面矩形里"，把布尔值递下去；
+ * 坐标永远由 C++ 用 GetCursorPos 取物理像素，网页层的 CSS 值不参与换算。
+ * 描边就是状态提示：能操作时亮，只能看时暗，不新增控件、不加文字行。 */
+const HOVER = { on:false, raf:0, ev:null };
+function hoverPaint(){
+  const slot = document.getElementById('videoSlot');
+  if(!slot) return;
+  const focused = document.hasFocus();
+  slot.style.border = HOVER.on
+    ? '2px solid ' + (focused ? '#4c9aff' : '#35618f')
+    : '2px solid #26303f';
+  slot.style.boxShadow = HOVER.on ? '0 0 0 3px rgba(76,154,255,.18)' : 'none';
+}
+function hoverSet(on){
+  if(on === HOVER.on) return;
+  HOVER.on = on;
+  if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.setHover){
+    window.sunmoon.renderer.setHover(on);
+  }
+  hoverPaint();
+}
+function hoverTick(){
+  HOVER.raf = 0;
+  const slot = document.getElementById('videoSlot');
+  const ev = HOVER.ev;
+  if(!slot || !VIDEO.mounted || !ev){ hoverSet(false); return; }
+  const b = slot.getBoundingClientRect();
+  hoverSet(b.width > 0 && ev.clientX >= b.left && ev.clientX <= b.right &&
+          ev.clientY >= b.top && ev.clientY <= b.bottom);
+}
+document.addEventListener('pointermove', (e)=>{
+  HOVER.ev = e;
+  if(!HOVER.raf) HOVER.raf = requestAnimationFrame(hoverTick);
+}, {passive:true});
+document.addEventListener('pointerleave', ()=>{ HOVER.ev = null; hoverSet(false); });
+document.addEventListener('mouseleave', ()=>{ HOVER.ev = null; hoverSet(false); });
+window.addEventListener('blur', hoverPaint);
+window.addEventListener('focus', hoverPaint);
 
 async function videoToggle(){
   if(VIDEO.mounted) await videoUnmount();

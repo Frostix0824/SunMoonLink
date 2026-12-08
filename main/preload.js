@@ -39,6 +39,8 @@ contextBridge.exposeInMainWorld('sunmoon', {
   renderer: {
     mount: (opts) => ipcRenderer.invoke('render:mount', opts),
     setRect: (slot) => ipcRenderer.invoke('render:rect', slot),
+    // 任务 B 悬停接管：网页层只报"光标在不在画面矩形里"这一个布尔值
+    setHover: (on) => ipcRenderer.send('render:hover', !!on),
     unmount: (info) => ipcRenderer.invoke('render:unmount', info),
     // 断线后手动重连：主进程先让主机放掉旧会话（--release），再按上次参数重挂
     reconnect: () => ipcRenderer.invoke('render:reconnect'),
