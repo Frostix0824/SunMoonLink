@@ -74,11 +74,8 @@ target_link_libraries(sml_core PUBLIC
     gdi32.lib
 )
 
-add_executable(smplayer src/main.cpp)
-target_link_libraries(smplayer PRIVATE sml_core)
-if(MSVC)
-    target_compile_options(smplayer PRIVATE /utf-8 /W3 /permissive-)
-endif()
+# Standalone-window demo (smplayer) removed in T05-C: the picture is only ever mounted into a
+# host window now, so a second presentation path would just rot.
 
 # T05-A: link check binary for the protocol layer. Deliberately does NOT link sml_core yet,
 # so its import table must contain nothing but Windows DLLs (no crypto / moonlight DLLs).
@@ -121,9 +118,6 @@ target_link_libraries(winmove PRIVATE user32.lib)
 # Keep FFmpeg runtime DLLs next to the exe so it runs without touching PATH.
 file(GLOB FFMPEG_DLLS "${FFMPEG_ROOT}/bin/*.dll")
 if(FFMPEG_DLLS)
-    add_custom_command(TARGET smplayer POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_DLLS} $<TARGET_FILE_DIR:smplayer>
-        COMMENT "Copying FFmpeg runtime DLLs next to smplayer.exe")
     add_custom_command(TARGET smlrender POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_DLLS} $<TARGET_FILE_DIR:smlrender>
         COMMENT "Copying FFmpeg runtime DLLs next to smlrender.exe")

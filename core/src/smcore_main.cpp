@@ -1639,7 +1639,6 @@ int main(int argc, char** argv) {
     std::string deviceName = DeviceName();
     int packetSize = 0;        // 0 = probe the path MTU
     bool mtuProbe = true;
-    bool showWindow = false;   // removed: presentation is always the overlay mount
     std::string replayPath;    // --replay <file>: offline Annex-B replay, no host needed
     std::string childOfHex;    // --child-of <hex>: host window to mount the picture into
     int slotX = 0, slotY = 0, slotW = 0, slotH = 0;

@@ -135,7 +135,8 @@ SunMoonLink/
 | `core/src/sml_decoder.*` | FFmpeg 硬解封装，解码线程与帧队列 |
 | `core/src/sml_renderer.*` | 交换链、客户区同步、NV12 呈现路径 |
 | `core/src/sml_player.*` | 时钟与时间轴、丢帧策略、统计日志 |
-| `core/src/main.cpp` | 窗口与入口 |
+| `core/src/sml_embed.*` | 挂载宿主：槽位矩形 1:1 落位、最小化隐藏、rectcheck 自检 |
+| `core/src/main.cpp` | ~~窗口与入口~~ T05-C 已删（独立窗口 smplayer 一并移除，只留挂进宿主的一条路） |
 | `core/tools/stress-window.ps1` | 窗口操作压力测试（改尺寸/最大化/最小化/跨屏/DPI/连续缩放） |
 
 ## 修掉的坑：最小化后暴丢 132 帧
