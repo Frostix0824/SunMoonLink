@@ -94,6 +94,8 @@ public:
     void RequestReleaseAll(bool streambreak);
     void SetLocked(bool on) { locked_.store(on); }
     bool Locked() const { return locked_.load(); }
+    // 画面暂停（收帧超时 2 秒）：停发，但绝不补松。恢复后原样接着发，按键状态不动。
+    void SetPaused(const std::atomic<bool>* p) { paused_ = p; }
 
 private:
     static LRESULT CALLBACK SinkProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
@@ -118,6 +120,7 @@ private:
     HWND sink_ = nullptr;             // hidden raw-input target, created on the input thread
     Renderer* renderer_ = nullptr;
     const std::atomic<bool>* connected_ = nullptr;
+    const std::atomic<bool>* paused_ = nullptr;  // 画面暂停期间不发任何包
 
     HANDLE wake_ = nullptr;
     HANDLE ready_ = nullptr;

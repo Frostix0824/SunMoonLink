@@ -1446,6 +1446,9 @@ function viewHost(){
         <button data-act="mountvideo" style="padding:6px 12px;border-radius:8px;border:1px solid #2b3a52;background:#16233a;color:#cfe4ff;cursor:pointer;font:inherit">
           挂载测试画面
         </button>
+        <button id="videoReconnect" data-act="reconnectvideo" style="display:none;padding:6px 12px;border-radius:8px;border:1px solid #6b3a2b;background:#2a1712;color:#ffd7c4;cursor:pointer;font:inherit">
+          重新连接
+        </button>
       </div>
       <div id="videoSlot" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;border:1px solid #26303f"></div>
       <div id="videoStats" class="sub-hint" style="margin:8px 0 0">预算 — / 实际视频码率 — / 实测 — / 帧 —</div>
@@ -2413,6 +2416,28 @@ async function videoToggle(){
   else await videoMount();
 }
 
+/* 断线后手动重连：主进程先把旧会话从主机放掉（--release），再按上次参数重挂。
+ * 不能直接重挂——主机那边还记着上一次的应用，会回「主机上还有应用没结束」。 */
+async function videoReconnect(){
+  if(!window.sunmoon || !window.sunmoon.renderer || !window.sunmoon.renderer.reconnect){
+    toast('当前环境没有重连桥'); return;
+  }
+  videoSetState('正在重新连接…');
+  const st = document.getElementById('videoStats');
+  if(st) st.textContent = '正在释放主机上的旧会话，然后重新挂载…';
+  const res = await window.sunmoon.renderer.reconnect();
+  if(!res || !res.ok){
+    videoSetState('重连失败');
+    if(st) st.textContent = '重连失败：' + ((res && res.error) || '未知错误') + '，可以再点一次重新连接';
+    return;
+  }
+  VIDEO.mounted = true;
+  VIDEO.last = videoSlotRect();
+  videoSetState('已挂载 · 重连成功 · hwnd ' + res.hwnd);
+  if(st) st.textContent = videoStatsText(null) || '等主机协商…';
+  if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);
+}
+
 function render(){
   const map = { host:viewHost, settings:viewSettings };
   document.getElementById('main').innerHTML = (map[S.view] || viewHost)();
@@ -3095,6 +3120,8 @@ document.addEventListener('click', e=>{
 
   if(act==='mountvideo'){ videoToggle(); return; }
 
+  if(act==='reconnectvideo'){ videoReconnect(); return; }
+
   if(act==='rmenu'){ const m = el.dataset.m; S.menu = (S.menu === m ? null : m); renderMenu(); return; }
 
   if(act==='rballmenu'){ S.ballMenu = !S.ballMenu; renderRBall(); ballAwake(); if(!S.ballMenu) schedulePeek(); return; }
@@ -3641,13 +3668,30 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onAutomo
  * 所以这里对不上就必须说出来，不能让用户以为选了 4K 就是 4K。 */
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus){
   window.sunmoon.renderer.onStatus((st)=>{
-    // 收帧心跳判出来的断开：V0.1 不重连，只把话说清楚，让用户自己重新挂载。
+    const btn = document.getElementById('videoReconnect');
+    const stats = document.getElementById('videoStats');
+    // 暂停：链路抖动，画面还没回来。输入已停发但没补松（按住的键保持按着），先别说"断开"。
+    if(st && st.paused){
+      VIDEO.pausedShown = true;
+      videoSetState('画面暂停 · 等待恢复');
+      if(stats) stats.textContent = '连续 ' + (st.pausedSec ? st.pausedSec + ' 秒' : '2 秒以上') +
+        '没收到画面，输入已暂停（按住的键保持不动）。链路恢复会自动继续；超过 15 秒会判定中断。';
+      if(btn) btn.style.display = 'none';
+      return;
+    }
+    // 终止：15 秒还没帧，已经补松 + 停发，只能手动重连。V0.1 不自动重连。
     if(st && st.connected === false){
       videoSetState('连接中断 · 请重新连接');
-      const s = document.getElementById('videoStats');
-      if(s) s.textContent = '连续 ' + (st.stallSec ? st.stallSec + ' 秒' : '2 秒以上') +
-        '没收到画面，已停止操作。关掉这个标签页重新连接即可（V0.1 不自动重连）';
+      if(stats) stats.textContent = '连续 ' + (st.stallSec ? st.stallSec + ' 秒' : '15 秒以上') +
+        '没收到画面，已松开全部按键并停止操作。点右上角「重新连接」，或关掉这个标签页重来。';
+      if(btn) btn.style.display = '';
       return;
+    }
+    if(btn) btn.style.display = 'none';
+    if(VIDEO.pausedShown){
+      VIDEO.pausedShown = false;
+      const r = VIDEO.last;
+      if(r) videoSetState('已挂载 · ' + r.w + '×' + r.h + ' · 画面已恢复');
     }
     const el = document.getElementById('videoStats');
     if(!el) return;
