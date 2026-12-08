@@ -38,6 +38,48 @@ std::string BuildRequest(const std::string& host, int port, const std::string& p
 }
 
 // Splits an HTTP/1.x response into status code and body (handles chunked + content-length).
+// True once the raw buffer holds a complete HTTP message. The host keeps the pairing connection
+// open while it waits for our next step, so "wait for EOF" would deadlock: we must stop as soon
+// as Content-Length / chunked says the message is done.
+bool ResponseComplete(const std::string& raw) {
+    const size_t hdrEnd = raw.find("\r\n\r\n");
+    if (hdrEnd == std::string::npos) return false;
+
+    const std::string headers = raw.substr(0, hdrEnd);
+    const std::string body = raw.substr(hdrEnd + 4);
+
+    size_t sp = headers.find(' ');
+    if (sp == std::string::npos) return false;
+    const int status = std::atoi(headers.c_str() + sp + 1);
+    if (status == 204 || status == 304) return true;
+
+    std::string lower = headers;
+    for (auto& c : lower) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
+
+    if (lower.find("transfer-encoding: chunked") != std::string::npos) {
+        // The terminating zero-length chunk is "\r\n0\r\n\r\n" (possibly with a trailer).
+        const size_t last = body.rfind("\r\n0\r\n");
+        if (last == std::string::npos) return false;
+        const size_t after = last + 5;
+        return body.compare(after, 2, "\r\n") == 0 || body.size() == after;
+    }
+
+    const size_t cl = lower.find("content-length:");
+    if (cl != std::string::npos) {
+        const long long want = std::atoll(lower.c_str() + cl + 15);
+        return static_cast<long long>(body.size()) >= want;
+    }
+
+    // Sunshine/Apollo replies to the pairing requests without Content-Length and keeps the
+    // connection open, but every one of those bodies is a complete <root>...</root> document.
+    std::string trimmed = body;
+    while (!trimmed.empty() && (trimmed.back() == '\r' || trimmed.back() == '\n' || trimmed.back() == ' ')) {
+        trimmed.pop_back();
+    }
+    if (trimmed.size() >= 7 && trimmed.compare(trimmed.size() - 7, 7, "</root>") == 0) return true;
+    return false;
+}
+
 HttpResponse ParseResponse(const std::string& raw) {
     HttpResponse r;
     const size_t hdrEnd = raw.find("\r\n\r\n");
@@ -130,7 +172,16 @@ HttpResponse HttpGetPlain(const std::string& host, int port, const std::string& 
         int n = ::recv(s, buf, sizeof(buf), 0);
         if (n > 0) {
             raw.append(buf, static_cast<size_t>(n));
+            if (std::getenv("SML_TRACE")) {
+                const int ms = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                    std::chrono::steady_clock::now() - t0).count());
+                std::printf("  [trace] recv %d B at +%dms (total %zu, complete=%d, root=%d)\n", n, ms,
+                            raw.size(), ResponseComplete(raw) ? 1 : 0,
+                            raw.find("</root>") != std::string::npos ? 1 : 0);
+                std::fflush(stdout);
+            }
             if (raw.size() > 4 * 1024 * 1024) break;
+            if (ResponseComplete(raw)) break;
             continue;
         }
         if (n == 0) break;   // host closed the connection: the response is complete
@@ -156,6 +207,13 @@ HttpResponse HttpGetPlain(const std::string& host, int port, const std::string& 
 HttpResponse HttpGetTls(const std::string& host, int port, const std::string& path,
                         const std::string& clientCertPem, const std::string& clientKeyPem,
                         int timeoutMs) {
+    return HttpTlsRequest(host, port, path, clientCertPem, clientKeyPem, timeoutMs);
+}
+
+HttpResponse HttpTlsRequest(const std::string& host, int port, const std::string& path,
+                            const std::string& clientCertPem, const std::string& clientKeyPem,
+                            int timeoutMs, const std::string& method, const std::string& body,
+                            const std::string& extraHeaders) {
     EnsureWsa();
     HttpResponse result;
 
@@ -222,7 +280,18 @@ HttpResponse HttpGetTls(const std::string& host, int port, const std::string& pa
     }
 
     if (rc == 0) {
-        const std::string req = BuildRequest(host, port, path);
+        std::string req;
+        req.append(method).append(" ").append(path).append(" HTTP/1.1\r\n");
+        req.append("Host: ").append(host).append(":").append(std::to_string(port)).append("\r\n");
+        req.append("User-Agent: SunMoonLink/smcore\r\n");
+        req.append("Accept: */*\r\n");
+        req.append(extraHeaders);
+        if (!body.empty() && extraHeaders.find("Content-Type") == std::string::npos) {
+            req.append("Content-Type: application/json\r\n");
+        }
+        if (!body.empty()) req.append("Content-Length: ").append(std::to_string(body.size())).append("\r\n");
+        req.append("Connection: close\r\n\r\n");
+        req.append(body);
         size_t sent = 0;
         while (sent < req.size()) {
             int w = mbedtls_ssl_write(&ssl, reinterpret_cast<const unsigned char*>(req.c_str()) + sent,
@@ -250,6 +319,7 @@ HttpResponse HttpGetTls(const std::string& host, int port, const std::string& pa
                     break;
                 }
                 if (raw.size() > 4 * 1024 * 1024) break;
+                if (ResponseComplete(raw)) break;
             }
         }
 

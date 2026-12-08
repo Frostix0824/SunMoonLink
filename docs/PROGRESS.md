@@ -257,12 +257,39 @@ SunMoonLink/
 
 | 验收项 | 结果 |
 | --- | --- |
-| 配对 | ✅ 5 步全通过，主机 `devices` 由 1 变 2（原有 Moonlight 记录保留） |
+| 配对 | ✅ 5 步全通过，主机只留 1 条登记记录 `SunMoonLink-FROSTIX`（enabled=true） |
 | 协商结果 | ✅ 日志 `协商结果: 1920x1080 60fps H.264 20000 kbps`，sunshine 端 `codecModes=0x301`（本阶段只请求 H.264） |
 | 建连 | ✅ 11 个 stage 全 OK，`连接已建立，等待视频流 ...`，`Received first video packet after 100 ms` |
 | 连续 3 分钟 | ✅ 185 秒收 4,942 帧，无 `connectionTerminated`；中途一次 354 帧 `Network dropped` 属链路波动，FEC 恢复后继续 |
 | 干净退出 | ✅ `LiStopConnection` → 各流 `done` → `/cancel` → `cancel=1` → 主机 `state=SUNSHINE_SERVER_FREE` |
-| 免配对 | ✅ 客户端证书 + uniqueid 落盘 `%LOCALAPPDATA%\SunMoonLink\client.crt/.key/.client.uid`，第二次启动直接 `已配对: 是` 走 `/launch`，不需要再输 PIN |
+| 免配对 | ✅ 配对一次后连续两次启动都是 `已配对: 是`，不需要再输 PIN |
+| 真实 Ctrl+C | ✅ 独立进程组 + `CTRL_BREAK_EVENT` 实测（`ctrlbreak2.exe`）：打印"收到中断信号，正在停止"，退出码 0，主机回 FREE；之后再启动仍是 `已配对: 是` |
+| 证书一致 | ✅ 本机 `8B:AF:2D:…:9E:40` == 主机 state 里那条记录的 `8B:AF:2D:…:9E:40`（DER 726 B） |
+| 依赖表 | ✅ 仍是系统 DLL + `MSVCP140/VCRUNTIME140`，无任何 crypto/mbedtls/moonlight DLL |
+
+## 配对可靠性修正（第二版，之前"每次都要重配"的真因）
+
+| 问题 | 怎么修的 |
+| --- | --- |
+| 第 5 步 `pairchallenge` 返回 HTTP 200、body 88 B，按 body 判断会误判失败 | 只看状态码 200；随后用 HTTPS `/serverinfo` 复核 `PairStatus=1`，**两项都过才打印"配对完成"**。复核改成 6 次 × 1 秒轮询（主机刚登记那一刻可能还没生效） |
+| 日志里"证书指纹"和主机 state 里那条对不上（1029/1038 vs 1046/1056） | **不是证书不同，是我们在算 PEM 文本哈希**：主机存的是 LF 换行、我们写的是 CRLF，长度差 18 字节。改成标准 X.509 指纹（DER SHA-256，726 B），两边一致 `8B:AF:2D:…:9E:40` |
+| 每次启动都"未配对"，主机堆同名记录 | 证书生成一次就复用（`client.crt/client.key`，CN=`SunMoonLink-<uniqueid>`），配对请求、`/serverinfo`、`/launch` 全用同一把；**CN 不符时直接报错退出，不再静默重新生成**（静默重生成 = 静默解绑） |
+| 主机记录里设备名是 "1" | 设备名固定 `SunMoonLink-<主机名>`，配 PIN 时一起传给 `/api/pin` 的 `name` 字段 |
+| 失败时留下半截会话 / 半截登记 | 失败路径先 `DELETE /api/pin` 取消 pending 会话；第 4 步之后（主机已存了我们证书）再 `GET /api/clients/list` + `POST /api/clients/unpair` 把刚登记的记录摘掉 |
+| 停流后 `/cancel` 偶发 `empty TLS response`，主机残留 BUSY | `/cancel` 重试 3 次（每次间隔 1.2 秒），仍失败就用网页 API `POST /api/apps/close` 兜底 |
+
+## 验收记录（本机实测，2026-12-08）
+
+| 验收项 | 结果 |
+| --- | --- |
+| 配对 | ✅ 5 步全通过；主机只留 1 条记录 `SunMoonLink-FROSTIX`（enabled=true），重复的同名记录已清空 |
+| 协商结果 | ✅ 日志 `协商结果: 1920x1080 60fps H.264 20000 kbps`，sunshine 端 `codecModes=0x301`（本阶段只请求 H.264） |
+| 建连 | ✅ 11 个 stage 全 OK，`连接已建立，等待视频流 ...`，`Received first video packet after 100 ms` |
+| 连续 3 分钟 | ✅ 185 秒收 4,942 帧，无 `connectionTerminated`；中途一次 354 帧 `Network dropped` 属链路波动，FEC 恢复后继续 |
+| 干净退出 | ✅ `LiStopConnection` → 各流 `done` → `/cancel` → `cancel=1` → 主机 `state=SUNSHINE_SERVER_FREE` |
+| 免配对 | ✅ 配对一次后连续两次启动都是 `已配对: 是`，不需要再输 PIN |
+| 真实 Ctrl+C | ✅ 独立进程组 + `CTRL_BREAK_EVENT` 实测（`ctrlbreak2.exe`）：打印"收到中断信号，正在停止"，退出码 0，主机回 FREE；之后再启动仍是 `已配对: 是` |
+| 证书一致 | ✅ 本机 `8B:AF:2D:…:9E:40` 与主机 state 里那条记录的指纹相同（DER 726 B） |
 | 依赖表 | ✅ 仍是系统 DLL + `MSVCP140/VCRUNTIME140`，无任何 crypto/mbedtls/moonlight DLL |
 
 ## 用法
@@ -271,7 +298,8 @@ SunMoonLink/
 smcore.exe --host 10.126.126.22 --pin 1234                     # 正常串流（默认 1920x1080@60 20000kbps H.264）
 smcore.exe --host 10.126.126.22 --cancel                       # 主机还挂着上一个应用时，强制释放
 smcore.exe --selftest                                          # 离线自检 AES / SHA256
-可选：--seconds N（跑 N 秒后自动收尾，0=一直跑）、--pair-timeout N、--appid N、--width/--height/--fps/--bitrate
+可选：--seconds N（跑 N 秒后自动收尾，0=一直跑）、--pair-timeout N、--appid N、--width/--height/--fps/--bitrate、
+      --web 账号:密码（自动提交 PIN）、--log 文件（自己写日志，便于在真实控制台里按 Ctrl+C 测试）
 ```
 
 ## 下一步
