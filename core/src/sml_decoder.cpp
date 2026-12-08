@@ -146,7 +146,11 @@ bool Decoder::OpenCodec(Gpu* gpu, int codecId, std::string* err) {
     gpuDevice_ = gpu->dev();
     gpuContext_ = gpu->ctx();
 
-    const AVCodec* dec = avcodec_find_decoder((AVCodecID)codecId);
+    // libdav1d 是 FFmpeg 给 AV1 的默认首选，但它只有软件解码；支持 d3d11va 的是原生 "av1"
+    // 解码器（Ada 及以后有 AV1 硬件解码单元）。所以 AV1 先按名字点名，再退回通用查找。
+    const AVCodec* dec = nullptr;
+    if ((AVCodecID)codecId == AV_CODEC_ID_AV1) dec = avcodec_find_decoder_by_name("av1");
+    if (!dec) dec = avcodec_find_decoder((AVCodecID)codecId);
     if (!dec) {
         *err = std::string("no decoder for codec id ") + std::to_string(codecId) +
                " in this FFmpeg build";
@@ -195,7 +199,7 @@ bool Decoder::OpenCodec(Gpu* gpu, int codecId, std::string* err) {
     return true;
 }
 
-bool Decoder::OpenStream(Gpu* gpu, int hintW, int hintH, std::string* err) {
+bool Decoder::OpenStream(Gpu* gpu, int hintW, int hintH, AVCodecID codecId, std::string* err) {
     Close();
     *err = "";
     g_logLevel = getenv("SML_FFDEBUG") ? AV_LOG_DEBUG : AV_LOG_WARNING;
@@ -208,16 +212,17 @@ bool Decoder::OpenStream(Gpu* gpu, int hintW, int hintH, std::string* err) {
     }
     w_ = hintW;
     h_ = hintH;
-    // H.264 codes in 16x16 macroblocks: 1080p is 1088 rows on the wire.
+    // H.264 codes in 16x16 macroblocks: 1080p is 1088 rows on the wire. HEVC/AV1 use CTBs but the
+    // decoder derives the real size from the SPS anyway; the 16-aligned hint only sizes the pool.
     codedW_ = (hintW + 15) & ~15;
     codedH_ = (hintH + 15) & ~15;
     streamMode_ = true;
 
-    if (!OpenCodec(gpu, AV_CODEC_ID_H264, err)) return false;
+    if (!OpenCodec(gpu, codecId, err)) return false;
 
     fps_ = 60.0;
-    LOGI("stream mode: h264 %dx%d (pool %dx%d), %s", w_, h_, codedW_, codedH_,
-         hwName_.c_str());
+    LOGI("stream mode: %s %dx%d (pool %dx%d), %s", avcodec_get_name(codecId), w_, h_, codedW_,
+         codedH_, hwName_.c_str());
     return true;
 }
 
