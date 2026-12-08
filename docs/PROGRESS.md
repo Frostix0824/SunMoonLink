@@ -488,7 +488,7 @@ a=x-nv-audio.surround.numChannels:2
 两点必须说清：
 
 1. **实测带宽由画面内容决定，不等于码率上限。** 静态桌面上 20 000 口径只跑出 8.9 Mbps（每帧 27 KB × 31 fps），把上限抬到 22 988 才涨到 13.5 Mbps。想验证「上限真的能跑满」必须换重载画面——这就是最后两行的由来：同一台机、同一秒级时间窗，只是主机上开了个全屏噪声页（`C:\t06-noise.html`，Edge kiosk 全屏）。
-2. **重载 + 20 000 口径时实测 17.02 Mbps ≈ 14 988 × 1.2（FEC）= 17 986 的理论线上量**，说明天花板确实卡在 14 988，编码器想吃也吃不到。
+2. **重载 + 20 000 口径时实测 17.02 Mbps，和「14 988 × 1.2(FEC) ≈ 17 990」是同量级**（差约 1 Mbps，5% 出头）。**这个 1.2 只是粗略的开销系数，不是精确换算**——20% FEC 不等于线上字节数恰好 +20%（分片、包头、重传都会有出入），所以这一行只能说明「天花板卡在 14 988 附近、没有余量」，不能当作精确对账用。
 3. **重载 + 视频口径能到 19.55 Mbps，但开始掉帧**（45 s 收 1 881 / 解 1 841，丢 40；队列峰值 17）。原因是 20 Mbps 视频 + 20% FEC 约 24 Mbps，超过这条 EasyTier 隧道当时的 21 Mbps 承载。这不是码率算法的问题，是链路带宽不够。
 
 ## 代码改动（`core/src/smcore_main.cpp`）
@@ -506,7 +506,11 @@ a=x-nv-audio.surround.numChannels:2
 --bitrate 20000 --bitrate-video # 新口径：20 000 是「我要的视频码率」-> 实发 26 265 -> 视频 20 000
 ```
 
-默认仍保持总预算口径（跟 Moonlight 一致，不改变既有行为），补偿是 opt-in——**要不要把默认改成视频口径，等拍板**（涉及 UI 上那个数字的含义，任务 6 接线时一起定）。
+默认仍保持总预算口径（跟 Moonlight 一致，不改变既有行为），补偿是 opt-in。
+
+**口径拍板（2026-12-08，用户定）**：默认**不**改语义，`--bitrate` 永远是 Moonlight 老口径（总预算）；`--bitrate-video` 只作高级/压测开关，不进默认路径。
+
+**UI 义务（任务 6 做）**：界面上必须同时显示两个数——「预算」（总带宽，用户设的）和「实际视频码率」（主机侧真正给编码器的，即 `g_videoCapKbps`），不能让用户看着 20 000 以为视频有 20 000。
 
 ## 没做到 / 无法验证
 
@@ -524,3 +528,22 @@ pwsh -File D:\dev\SunMoonLink\core\build\t06-run.ps1 -Bitrate 20000 -Seconds 45 
 #   sunshine.conf 追加 min_log_level = debug -> Restart-Service SunshineService -Force
 # 重载画面：Edge --kiosk --new-window file:///C:/t06-noise.html
 ```
+
+## 附：改 fec_percentage 反证记账公式（2026-12-08，5 分钟小实验）
+
+只动一个变量：C 机 `sunshine.conf` 加 `fec_percentage = 5`（原本用默认值 20），重启服务，客户端仍发 20 000 预算。
+
+预测 `20000 × 0.95 = 19000 → −512 → 18488 → −500 = 17988`，主机日志：
+
+```
+20:08:01.671 Info: config: 'fec_percentage' = 5
+20:08:20.260 Debug: Client configured bitrate is 20000 Kbps
+20:08:20.260 Debug: Final adjusted video encoding bitrate is 17988 Kbps
+20:08:20.413 Info: Streaming bitrate is 17988000
+```
+
+**17988，一分不差。** 同一份公式在 fec=20 时给出 14 988、fec=5 时给出 17 988，两个点都命中，记账规则可以定论了。
+
+顺带是一条**白捡的调优项**：FEC 从 20% 降到 5%，同一条 20 000 预算下视频上限从 14 988 涨到 17 988（+3 000 kbps），线上总开销也从约 120% 降到约 105%。代价是抗丢包能力下降，弱网/跨公网要谨慎，局域网 P2P 直连可以放心用。
+
+实验完已把 C 机 conf 还原（现在仍是 `locale = zh` + `sunshine_name = C-AMD-5700` 两行），服务已重启，日志回到 info 档。
