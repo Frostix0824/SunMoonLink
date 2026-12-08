@@ -64,6 +64,7 @@ static void Usage() {
         "  --verbose          also write a line per frame into the main log\n"
         "  --no-fit           do not resize the window to the video size\n"
         "  --dump <path.bmp>  debug: save the converted frame as a BMP (proves the picture)\n"
+        "  --dump-back <path.bmp>  debug: save the swapchain back buffer (what Present shows)\n"
         "  --dump-at <n>      which presented frame to dump (default 60)\n");
 }
 
@@ -91,6 +92,7 @@ int main(int argc, char** argv) {
         else if (a == "--verbose") cfg.verboseFrames = true;
         else if (a == "--no-fit") cfg.fitWindowToVideo = false;
         else if (a == "--dump") cfg.dumpPath = next("--dump");
+        else if (a == "--dump-back") cfg.dumpBackPath = next("--dump-back");
         else if (a == "--dump-at") cfg.dumpAtFrame = _atoi64(next("--dump-at").c_str());
         else if (a == "--adapter") {
             std::string s = next("--adapter");

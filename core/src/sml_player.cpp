@@ -291,6 +291,11 @@ bool Player::Tick() {
         return false;
     }
 
+    if (cfg_.childMode || cfg_.overlayMode) {
+        if (UpdateEmbedGeometry()) return true;
+        if (quit_) return true;
+    }
+
     // Minimized first: the client area is 0x0 here, so the swapchain sync would bail out
     // early and the timeline would never be frozen -> a multi-second catch-up burst on restore.
     if (IsIconic(hwnd_)) {
@@ -395,6 +400,26 @@ void Player::PresentFrame(const QueuedFrame& qf) {
         Fatal("render: " + err);
         return;
     }
+
+    // Dump BEFORE Present: after Present the back buffer index flips and buffer 0 holds the
+    // previous frame, so a post-Present dump would not show what this frame presented.
+    if ((presented_ + 1) == (unsigned long long)cfg_.dumpAtFrame &&
+        (!cfg_.dumpPath.empty() || !cfg_.dumpBackPath.empty())) {
+        std::string derr;
+        if (!cfg_.dumpPath.empty()) {
+            if (renderer_.DumpConvBmp(cfg_.dumpPath.c_str(), &derr))
+                LOGI("debug dump written: %s", cfg_.dumpPath.c_str());
+            else
+                LOGE("debug dump failed: %s", derr.c_str());
+        }
+        if (!cfg_.dumpBackPath.empty()) {
+            if (renderer_.DumpBackBmp(cfg_.dumpBackPath.c_str(), &derr))
+                LOGI("debug back-buffer dump written: %s", cfg_.dumpBackPath.c_str());
+            else
+                LOGE("debug back-buffer dump failed: %s", derr.c_str());
+        }
+    }
+
     HRESULT hr = renderer_.Present();
     const double presMs = NowMs() - t0;
 
@@ -406,14 +431,6 @@ void Player::PresentFrame(const QueuedFrame& qf) {
     }
     cvSpace_.notify_all();
     DeferRelease(qf.f);
-
-    if (!cfg_.dumpPath.empty() && presented_ == cfg_.dumpAtFrame) {
-        std::string derr;
-        if (renderer_.DumpConvBmp(cfg_.dumpPath.c_str(), &derr))
-            LOGI("debug dump written: %s", cfg_.dumpPath.c_str());
-        else
-            LOGE("debug dump failed: %s", derr.c_str());
-    }
 
     lastPresMs_ = presMs;
     statPresSum_ += presMs;
@@ -485,6 +502,108 @@ void Player::RebuildNow() {
         LOGW("new adapter does not own the window's monitor; disabling auto adapter switching");
     }
     LOGI("device rebuilt ok on \"%s\"", gpu_.adapterName().c_str());
+}
+
+void Player::SetSlotRect(int x, int y, int w, int h) {
+    std::lock_guard<std::mutex> g(slotMu_);
+    slotX_ = x;
+    slotY_ = y;
+    slotW_ = w;
+    slotH_ = h;
+    slotSet_ = true;
+}
+
+// Embed geometry: keep our window exactly on top of the host's slot rect, re-read every frame.
+// Two modes:
+//   overlayMode -> our window is a borderless OWNED top-level window, so we position it in
+//                  SCREEN pixels (host client origin + slot offset). This is what works over
+//                  Electron, whose top-level window has no redirection surface for children.
+//   childMode   -> our window is a WS_CHILD, positions are host-client pixels.
+bool Player::UpdateEmbedGeometry() {
+    if (!cfg_.hostParent || !IsWindow(cfg_.hostParent)) {
+        if (!hostGone_) {
+            hostGone_ = true;
+            LOGE("host window 0x%llX no longer exists -> shutting down",
+                 (unsigned long long)(uintptr_t)cfg_.hostParent);
+            PostMessageW(hwnd_, WM_CLOSE, 0, 0);
+        }
+        return true;
+    }
+
+    RECT pc{};
+    GetClientRect(cfg_.hostParent, &pc);
+    const int cw = (int)(pc.right - pc.left);
+    const int ch = (int)(pc.bottom - pc.top);
+    const bool hostHidden = IsIconic(cfg_.hostParent) || cw <= 0 || ch <= 0;
+
+    if (hostHidden) {
+        // Host minimized: freeze the timeline and, in overlay mode, disappear with it.
+        timelineOriginMs_ = NowMs() - (double)nextIdx_ * frameMs();
+        if (cfg_.overlayMode && !hiddenWithHost_) {
+            hiddenWithHost_ = true;
+            ShowWindow(hwnd_, SW_HIDE);
+            LOGI("host minimized -> overlay hidden");
+        }
+        Sleep(10);
+        return true;
+    }
+    if (cfg_.overlayMode && hiddenWithHost_) {
+        hiddenWithHost_ = false;
+        ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
+        LOGI("host restored -> overlay shown");
+    }
+
+    // Client origin in absolute screen pixels: needed for monitor/adapter checks, the log,
+    // and the whole overlay placement.
+    POINT org{0, 0};
+    MapWindowPoints(cfg_.hostParent, nullptr, &org, 1);
+    HMONITOR mon = MonitorFromPoint(org, MONITOR_DEFAULTTONEAREST);
+    if (mon != lastHostMon_) {
+        lastHostMon_ = mon;
+        LOGI("host client origin now at screen (%ld,%ld), monitor 0x%p -> re-check adapter",
+             (long)org.x, (long)org.y, (void*)mon);
+        moveDirty_ = true;
+    }
+
+    const unsigned dpi = GetDpiForWindow(cfg_.hostParent);
+    if (dpi != lastHostDpi_) {
+        lastHostDpi_ = dpi;
+        LOGI("host dpi=%u (scale %u%%)", dpi, dpi * 100u / 96u);
+    }
+
+    int sx = 0, sy = 0, w = 0, h = 0;
+    {
+        std::lock_guard<std::mutex> g(slotMu_);
+        if (!slotSet_) return false;  // no target rect yet: stay where we are
+        sx = slotX_;
+        sy = slotY_;
+        w = slotW_;
+        h = slotH_;
+    }
+    if (sx < 0) sx = 0;
+    if (sy < 0) sy = 0;
+    if (w > cw - sx) w = cw - sx;
+    if (h > ch - sy) h = ch - sy;
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
+
+    const int putX = cfg_.overlayMode ? (int)org.x + sx : sx;
+    const int putY = cfg_.overlayMode ? (int)org.y + sy : sy;
+
+    if (putX != appliedX_ || putY != appliedY_ || w != appliedW_ || h != appliedH_) {
+        // SWP_NOZORDER on purpose: move/resize only. Raising it every frame would lift the
+        // picture above unrelated apps; the window's owner already keeps it above the host.
+        SetWindowPos(hwnd_, nullptr, putX, putY, w, h,
+                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS | SWP_NOSENDCHANGING);
+        LOGI("%s placed: %d,%d %dx%d (host client %dx%d at screen %ld,%ld, dpi %u)",
+             cfg_.overlayMode ? "overlay" : "child", putX, putY, w, h, cw, ch, (long)org.x,
+             (long)org.y, dpi);
+        appliedX_ = putX;
+        appliedY_ = putY;
+        appliedW_ = w;
+        appliedH_ = h;
+    }
+    return false;
 }
 
 void Player::CheckAdapterMove() {

@@ -534,7 +534,30 @@ bool Renderer::DumpConvBmp(const char* path, std::string* err) {
         *err = "nothing to dump (video processor path is not active)";
         return false;
     }
-    ID3D11Texture2D* src = convTex_[lastConvIdx_];
+    return DumpTexBmp(convTex_[lastConvIdx_], "conv", path, err);
+}
+
+bool Renderer::DumpBackBmp(const char* path, std::string* err) {
+    err->clear();
+    if (!swap_) {
+        *err = "no swapchain";
+        return false;
+    }
+    ID3D11Texture2D* bb = nullptr;
+    HRESULT hr = swap_->GetBuffer(0, IID_PPV_ARGS(&bb));
+    if (FAILED(hr) || !bb) {
+        *err = "GetBuffer(0) for dump failed: " + HrText(hr);
+        return false;
+    }
+    // Unbind so the copy is not a write hazard against a resource still bound as a target.
+    gpu_->ctx()->OMSetRenderTargets(0, nullptr, nullptr);
+    const bool ok = DumpTexBmp(bb, "backbuffer", path, err);
+    bb->Release();
+    return ok;
+}
+
+bool Renderer::DumpTexBmp(ID3D11Texture2D* src, const char* label, const char* path,
+                          std::string* err) {
     D3D11_TEXTURE2D_DESC td{};
     src->GetDesc(&td);
 
@@ -575,7 +598,7 @@ bool Renderer::DumpConvBmp(const char* path, std::string* err) {
             if (lum > mx) mx = lum;
         }
     }
-    LOGI("dump %dx%d: luma mean=%.1f min=%d max=%d samples=%llu", w, h,
+    LOGI("dump[%s] %dx%d: luma mean=%.1f min=%d max=%d samples=%llu", label, w, h,
          nonzero ? (double)sum / (double)nonzero : 0.0, mn, mx, nonzero);
 
     // 32-bit BGRA BMP, top-down (negative height)
@@ -676,6 +699,9 @@ void Renderer::DrawQuad(ID3D11ShaderResourceView* srv0, ID3D11ShaderResourceView
     ctx->OMSetRenderTargets(1, &rtv_, nullptr);
     ctx->VSSetShader(vs_, nullptr, 0);
     ctx->PSSetShader(bgraPath ? psBgra_ : psYuv_, nullptr, 0);
+    // The parameters drive the vertex shader too (rect + screen size). Binding them only to the
+    // pixel stage left screenPx at 0 in the VS, so every vertex became NaN and nothing drew.
+    ctx->VSSetConstantBuffers(0, 1, &cb_);
     ctx->PSSetConstantBuffers(0, 1, &cb_);
     if (bgraPath) {
         ctx->PSSetShaderResources(2, 1, &srv0);

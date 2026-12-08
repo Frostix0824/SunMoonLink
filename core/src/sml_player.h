@@ -31,6 +31,18 @@ struct PlayerConfig {
     // debug: dump the converted BGRA frame to a BMP after this many presented frames
     std::string dumpPath;
     long long dumpAtFrame = 60;
+    // debug: dump the swapchain back buffer at the same frame (what Present actually shows)
+    std::string dumpBackPath;
+
+    // phase B: embed into a host window (Electron).
+    //   childMode   -> WS_CHILD (does NOT work over a Chromium window: the Electron top-level
+    //                  is WS_EX_NOREDIRECTIONBITMAP + DirectComposition, so native children
+    //                  have no surface to draw into and are covered. Kept for reference.)
+    //   overlayMode -> borderless owned top-level window pinned to the slot's screen rect
+    //                  (the working path; see UpdateEmbedGeometry)
+    bool childMode = false;
+    bool overlayMode = false;
+    HWND hostParent = nullptr;
 };
 
 class Player {
@@ -46,6 +58,10 @@ public:
     void OnResize() { resizeDirty_ = true; }
     void OnPositionChange() { moveDirty_ = true; }
     void RequestQuit() { quit_ = true; }
+
+    // Child mode: where we should sit inside the host window's client area (physical px).
+    // Safe to call from any thread (the Electron IPC thread calls it).
+    void SetSlotRect(int x, int y, int w, int h);
 
 private:
     struct QueuedFrame {
@@ -67,6 +83,7 @@ private:
     void WaitForEvent(double ms);
     void RebuildNow();
     void CheckAdapterMove();
+    bool UpdateEmbedGeometry();  // child/overlay mode: true when this tick should be skipped
     bool FitWindowToVideo(int vw, int vh);
     void LogStats(bool force);
     void UpdateTitle();
@@ -131,6 +148,16 @@ private:
     LUID lastAdapterLuid_{};
     double lastAdapterCheckMs_ = 0.0;
     double lastSwapRebuildMs_ = -1000.0;
+
+    // child mode state
+    std::mutex slotMu_;
+    int slotX_ = 0, slotY_ = 0, slotW_ = 0, slotH_ = 0;
+    bool slotSet_ = false;
+    int appliedX_ = -99999, appliedY_ = -99999, appliedW_ = -1, appliedH_ = -1;
+    unsigned lastHostDpi_ = 0;
+    HMONITOR lastHostMon_ = nullptr;
+    bool hostGone_ = false;
+    bool hiddenWithHost_ = false;
 
     FILE* framesCsv_ = nullptr;
 };
