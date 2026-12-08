@@ -51,7 +51,8 @@ static std::atomic<bool> g_quit{false};
 static std::atomic<long long> g_videoFrames{0};
 static std::atomic<long long> g_videoBytes{0};
 static std::atomic<bool> g_connected{false};
-static int g_bitrate = 0;
+static int g_bitrate = 0;        // 用户要的码率（原样，用于显示）
+static int g_videoCapKbps = 0;   // 按 Sunshine 的记账规则算出来的主机侧视频上限
 
 // ---- phase C: video out (decode + native window) ----
 struct VideoUnit {
@@ -357,8 +358,8 @@ static void OnLogMessage(const char* format, ...) {
 }
 
 static int DrSetup(int videoFormat, int width, int height, int redrawRate, void* /*ctx*/, int /*flags*/) {
-    std::printf("\n协商结果: %dx%d %dfps %s %d kbps\n", width, height, redrawRate,
-                FormatName(videoFormat).c_str(), g_bitrate);
+    std::printf("\n协商结果: %dx%d %dfps %s 请求 %d kbps（主机侧视频上限 %d kbps）\n", width, height,
+                redrawRate, FormatName(videoFormat).c_str(), g_bitrate, g_videoCapKbps);
     std::fflush(stdout);
     return 0;
 }
@@ -1387,9 +1388,62 @@ static bool QuitApp(const std::string& host, int httpsPort, const std::string& u
     return false;
 }
 
+// ---- T06-1：Sunshine 的码率记账 ----
+// Sunshine 把客户端发的 x-ml-video.configuredBitrateKbps 当成**整条流的总预算**，在
+// rtsp.cpp 的 ANNOUNCE 处理里依次扣三笔，剩下的数字才交给编码器（video.cpp 的
+// "Streaming bitrate is N"）：
+//   1) 除以 100/(100 - fec_percentage)：默认 fec_percentage=20，等于只剩 80%；
+//   2) 减音频：HIGH_QUALITY ? 256 : 96 乘以声道数（我们立体声 + Host 头不是 0.0.0.0
+//      → Sunshine 判为高质量，512 kbps）；
+//   3) 再减 500 kbps 的 A/V 包头与控制流开销。
+// 所以「要 20000」在主机侧只有 20000×0.8−512−500 = 14988。
+// 注意：ANNOUNCE 里那三行 16000（initial/minimum/maximumBitrateKbps）是
+// moonlight-common-c 自己按 0.8× 预留 FEC 余量写进去的（SdpGenerator.c:346），
+// Sunshine 只要 configuredBitrateKbps 非 0 就不看它们，不是「我们没填被默认值盖掉」。
+static const int kSunFecPercent = 20;     // Sunshine 默认 fec_percentage
+static const int kSunAudioKbps = 512;     // 2ch × 256（高质量）
+static const int kSunOverheadKbps = 500;  // 包头 + 控制流
+
+// 复刻 rtsp.cpp 的三步扣减（含两处上限：音频最多扣 20%、开销最多扣 10%）
+static int SunshineVideoKbps(int controlKbps) {
+    if (controlKbps <= 0) return 0;
+    std::int64_t b = controlKbps;
+    if (kSunFecPercent <= 80) {
+        b = (std::int64_t) (b / (100.0f / (100 - kSunFecPercent)));
+    }
+    b -= std::min<std::int64_t>(kSunAudioKbps, b / 5);
+    b -= std::min<std::int64_t>(kSunOverheadKbps, b / 10);
+    return (int) b;
+}
+
+struct BitratePlan {
+    int controlKbps;  // 真正塞进 cfg.bitrate 的值
+    int videoKbps;    // 主机侧预期视频码率上限
+};
+
+// asVideo=true：把用户给的数字当「视频码率」，反算控制值，让主机恰好停在用户要的数上。
+static BitratePlan PlanBitrate(int requestedKbps, bool asVideo) {
+    BitratePlan p{};
+    if (!asVideo) {
+        p.controlKbps = requestedKbps;
+        p.videoKbps = SunshineVideoKbps(requestedKbps);
+        return p;
+    }
+    // 初值：把三笔扣减加回去再除以 FEC 比例，然后二分/微调几个 kbps 命中整数截断
+    int c = (int) ((requestedKbps + kSunAudioKbps + kSunOverheadKbps) * 100.0 / (100 - kSunFecPercent));
+    for (int i = 0; i < 64 && c > 0; ++i) {
+        const int v = SunshineVideoKbps(c);
+        if (v == requestedKbps) break;
+        c += (v < requestedKbps) ? 1 : -1;
+    }
+    p.controlKbps = c;
+    p.videoKbps = SunshineVideoKbps(c);
+    return p;
+}
+
 static bool StartStream(const ServerInfo& si, const std::string& host, const std::string& uid,
                         const Identity& id, int requestedAppId, int width, int height, int fps,
-                        int bitrate, int runSeconds, int webPort, const WebAuth& web,
+                        int controlBitrate, int runSeconds, int webPort, const WebAuth& web,
                         HWND hostWindow, sml::EmbedHost* embed,
                         int forcedPacketSize = 0, bool mtuProbe = true) {
     int appId = requestedAppId;
@@ -1417,14 +1471,13 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
     cfg.width = width;
     cfg.height = height;
     cfg.fps = fps;
-    cfg.bitrate = bitrate;
+    cfg.bitrate = controlBitrate;
     const PacketSizePlan plan = PlanPacketSize(host, forcedPacketSize, mtuProbe);
     cfg.packetSize = plan.packetSize;
     cfg.streamingRemotely = STREAM_CFG_LOCAL;   // EasyTier keeps 10.126.126.x on-link
     cfg.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
     cfg.supportedVideoFormats = VIDEO_FORMAT_H264;   // T05 scope: H.264 only
     cfg.encryptionFlags = ENCFLG_ALL;
-    g_bitrate = bitrate;
 
     // Never leave the remote-input key zeroed: the handshake would "succeed" and then quietly
     // fail validation (black picture / check failures).
@@ -1667,6 +1720,7 @@ int main(int argc, char** argv) {
     std::string childOfHex;    // --child-of <hex>: host window to mount the picture into
     int slotX = 0, slotY = 0, slotW = 0, slotH = 0;
     bool haveSlot = false;
+    bool bitrateAsVideo = false;  // --bitrate-video: 把 --bitrate 当视频码率，客户端反算控制值
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -1677,6 +1731,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--height")) height = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--fps")) fps = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--bitrate")) bitrate = std::atoi(next().c_str());
+        else if (!std::strcmp(a, "--bitrate-video")) bitrateAsVideo = true;
         else if (!std::strcmp(a, "--appid")) appId = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--seconds")) seconds = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--pair-timeout")) pairWaitSec = std::atoi(next().c_str());
@@ -1713,9 +1768,14 @@ int main(int argc, char** argv) {
                         "                 [--web user:pass] [--web-port 47990] [--state <sunshine_state.json>]\n"
                         "                 [--packet-size N] [--no-mtu-probe] [--child-of 0xHWND] [--slot-rect x,y,w,h]\n"
                         "                 [--selftest] [--cancel] [--replay file.264] [--dump-back dir]\n"
+                        "                 [--bitrate-video]\n"
                         "  --web  用主机网页 API 自动提交 PIN（设备名由本程序决定，主机不会记成 \"1\"）\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
                         "  --packet-size 手动指定视频包大小（默认按路径 MTU 自动算，隧道上不能回退到 1392）\n"
+                        "  --bitrate 码率，含义看下一个开关：默认是「整条流的总预算」（Sunshine 会扣掉\n"
+                        "            FEC 20% + 音频 512 + 开销 500，20000 只剩 14988）\n"
+                        "  --bitrate-video 把 --bitrate 当「视频码率」，客户端按 Sunshine 的扣减规则\n"
+                        "            反算控制值（--bitrate 20000 → 发 26265 → 主机 Streaming bitrate 20000000）\n"
                         "  --child-of 画面挂进宿主窗口，这是唯一的呈现路径；槽位初值用 --slot-rect，\n"
                         "            之后由 stdin 的 rect x y w h 跟随。Q/Esc 直接退出并走 /cancel\n");
             return 0;
@@ -1824,8 +1884,19 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    const BitratePlan bplan = PlanBitrate(bitrate, bitrateAsVideo);
+    g_bitrate = bitrate;
+    g_videoCapKbps = bplan.videoKbps;
+
     std::printf("smcore T05-B  host=%s pin=%s  %dx%d@%d %d kbps H.264\n", host.c_str(), pin.c_str(),
                 width, height, fps, bitrate);
+    std::printf("  码率口径     : %s\n", bitrateAsVideo ? "视频码率（客户端反算控制值）"
+                                                       : "总带宽预算（Moonlight 口径）");
+    std::printf("  发往主机的值 : x-ml-video.configuredBitrateKbps=%d（ANNOUNCE 里那几行 "
+                "16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）\n", bplan.controlKbps);
+    std::printf("  主机侧预期   : 视频 %d%%，-音频 %d，-开销 %d -> 上限 %d kbps\n",
+                100 - kSunFecPercent, kSunAudioKbps, kSunOverheadKbps, bplan.videoKbps);
+    std::fflush(stdout);
 
     std::string uid;
     Identity identity;
@@ -1933,8 +2004,8 @@ int main(int argc, char** argv) {
             }
 
             if (!si.appVersion.empty()) {
-                if (StartStream(si, host, uid, identity, appId, width, height, fps, bitrate, seconds,
-                                webPort, web, hostWindow, &embed, packetSize, mtuProbe)) return 0;
+                if (StartStream(si, host, uid, identity, appId, width, height, fps, bplan.controlKbps,
+                                seconds, webPort, web, hostWindow, &embed, packetSize, mtuProbe)) return 0;
             } else {
                 std::printf("  serverinfo 里没有 appversion，无法协商协议版本\n");
             }
