@@ -312,6 +312,7 @@ void Renderer::DestroyVideoProcessor() {
     }
     if (vp_) { vp_->Release(); vp_ = nullptr; }
     if (vpEnum_) { vpEnum_->Release(); vpEnum_ = nullptr; }
+    if (hashStaging_) { hashStaging_->Release(); hashStaging_ = nullptr; }
     convW_ = convH_ = 0;
     convIdx_ = 0;
 }
@@ -531,6 +532,54 @@ bool Renderer::ConvertToBgra(ID3D11Texture2D* tex, int slice, int vw, int vh,
     convIdx_ = (convIdx_ + 1) & 1;
     lastConvIdx_ = idx;
     *out = convSrv_[idx];
+    return true;
+}
+
+bool Renderer::SampleConv(uint8_t out[64]) {
+    if (!useVideoProcessor_ || lastConvIdx_ < 0 || !convTex_[lastConvIdx_]) return false;
+
+    D3D11_TEXTURE2D_DESC td{};
+    convTex_[lastConvIdx_]->GetDesc(&td);
+    if (!hashStaging_) {
+        D3D11_TEXTURE2D_DESC sd = td;
+        sd.Usage = D3D11_USAGE_STAGING;
+        sd.BindFlags = 0;
+        sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        sd.MiscFlags = 0;
+        sd.ArraySize = 1;
+        sd.MipLevels = 1;
+        if (FAILED(gpu_->dev()->CreateTexture2D(&sd, nullptr, &hashStaging_))) {
+            hashStaging_ = nullptr;
+            return false;
+        }
+    }
+    gpu_->ctx()->CopyResource(hashStaging_, convTex_[lastConvIdx_]);
+    D3D11_MAPPED_SUBRESOURCE ms{};
+    if (FAILED(gpu_->ctx()->Map(hashStaging_, 0, D3D11_MAP_READ, 0, &ms))) return false;
+
+    // 8x8 grid of block means: 16 samples per axis per block, so ~1024 reads per block at most and
+    // the answer does not move when the encoder re-quantizes the same picture.
+    const unsigned char* base = (const unsigned char*)ms.pData;
+    for (int by = 0; by < 8; ++by) {
+        for (int bx = 0; bx < 8; ++bx) {
+            const unsigned y0 = (unsigned)td.Height * by / 8, y1 = (unsigned)td.Height * (by + 1) / 8;
+            const unsigned x0 = (unsigned)td.Width * bx / 8;
+            const unsigned x1 = (unsigned)td.Width * (bx + 1) / 8;
+            const unsigned stepY = std::max(1u, (y1 - y0) / 16), stepX = std::max(1u, (x1 - x0) / 16);
+            unsigned long long sum = 0;
+            unsigned n = 0;
+            for (unsigned y = y0; y < y1; y += stepY) {
+                const unsigned char* row = base + (size_t)y * ms.RowPitch;
+                for (unsigned x = x0; x < x1; x += stepX) {
+                    const unsigned char* px = row + (size_t)x * 4;   // BGRA
+                    sum += (unsigned)(px[2] * 77 + px[1] * 150 + px[0] * 29) >> 8;   // luma
+                    ++n;
+                }
+            }
+            out[by * 8 + bx] = n ? (uint8_t)(sum / n) : 0;
+        }
+    }
+    gpu_->ctx()->Unmap(hashStaging_, 0);
     return true;
 }
 
