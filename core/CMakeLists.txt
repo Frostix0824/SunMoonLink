@@ -87,6 +87,8 @@ add_executable(smcore
     src/smcore_http.cpp
 )
 target_link_libraries(smcore PRIVATE moonlight-common-c mbedtls mbedx509 ws2_32)
+# Phase C: smcore now decodes and presents, so it links the T04 graph modules.
+target_link_libraries(smcore PRIVATE sml_core dwmapi.lib)
 # smcore talks to mbedTLS directly (cert generation + TLS client), so it needs the headers.
 target_include_directories(smcore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mbedtls/include)
 if(MSVC)
@@ -124,4 +126,7 @@ if(FFMPEG_DLLS)
     add_custom_command(TARGET smlrender POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_DLLS} $<TARGET_FILE_DIR:smlrender>
         COMMENT "Copying FFmpeg runtime DLLs next to smlrender.exe")
+    add_custom_command(TARGET smcore POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_DLLS} $<TARGET_FILE_DIR:smcore>
+        COMMENT "Copying FFmpeg runtime DLLs next to smcore.exe")
 endif()

@@ -114,6 +114,167 @@ bool Decoder::CreateFramesContext(int w, int h, std::string* err) {
     return true;
 }
 
+bool Decoder::OpenCodec(Gpu* gpu, int codecId, std::string* err) {
+    gpuDevice_ = gpu->dev();
+    gpuContext_ = gpu->ctx();
+
+    const AVCodec* dec = avcodec_find_decoder((AVCodecID)codecId);
+    if (!dec) {
+        *err = std::string("no decoder for codec id ") + std::to_string(codecId) +
+               " in this FFmpeg build";
+        LOGE("%s", err->c_str());
+        return false;
+    }
+    codec_ = avcodec_alloc_context3(dec);
+    if (!codec_) {
+        *err = "avcodec_alloc_context3 failed";
+        return false;
+    }
+    codec_->thread_count = 1;  // hardware decode path is single threaded by design
+    codec_->thread_type = 0;
+
+    if (!CreateHwDevice(err)) return false;
+    if (!CreateFramesContext(codedW_, codedH_, err)) return false;
+    codec_->hw_device_ctx = av_buffer_ref(devRef_);
+    codec_->hw_frames_ctx = av_buffer_ref(framesRef_);
+    codec_->get_format = &Decoder::GetFormat;
+    // Low delay + keep going on corrupt input (same as moonlight-qt). These must be set
+    // before avcodec_open2, otherwise the decoder never sees them.
+    codec_->flags |= AV_CODEC_FLAG_LOW_DELAY;
+    codec_->flags |= AV_CODEC_FLAG_OUTPUT_CORRUPT;
+    codec_->flags2 |= AV_CODEC_FLAG2_SHOW_ALL;
+    codec_->pkt_timebase.num = 1;
+    codec_->pkt_timebase.den = 90000;
+    codec_->extra_hw_frames = 8;
+
+    int ret = avcodec_open2(codec_, dec, nullptr);
+    if (ret < 0) {
+        *err = "avcodec_open2: " + AvErr(ret);
+        LOGE("%s", err->c_str());
+        return false;
+    }
+    codecName_ = std::string(dec->name ? dec->name : "?") +
+                 (dec->long_name ? std::string(" (") + dec->long_name + ")" : "");
+    hwName_ = "d3d11va (NV12, zero-copy)";
+
+    frame_ = av_frame_alloc();
+    pkt_ = av_packet_alloc();
+    lastSent_ = av_packet_alloc();
+    if (!frame_ || !pkt_ || !lastSent_) {
+        *err = "allocation failed";
+        return false;
+    }
+    return true;
+}
+
+bool Decoder::OpenStream(Gpu* gpu, int hintW, int hintH, std::string* err) {
+    Close();
+    *err = "";
+    g_logLevel = getenv("SML_FFDEBUG") ? AV_LOG_DEBUG : AV_LOG_WARNING;
+    av_log_set_level(g_logLevel);
+    av_log_set_callback(FfmpegLogCb);
+
+    if (hintW <= 0 || hintH <= 0) {
+        *err = "stream mode needs a non-zero size hint";
+        return false;
+    }
+    w_ = hintW;
+    h_ = hintH;
+    // H.264 codes in 16x16 macroblocks: 1080p is 1088 rows on the wire.
+    codedW_ = (hintW + 15) & ~15;
+    codedH_ = (hintH + 15) & ~15;
+    streamMode_ = true;
+
+    if (!OpenCodec(gpu, AV_CODEC_ID_H264, err)) return false;
+
+    fps_ = 60.0;
+    LOGI("stream mode: h264 %dx%d (pool %dx%d), %s", w_, h_, codedW_, codedH_,
+         hwName_.c_str());
+    return true;
+}
+
+bool Decoder::FeedPacket(const uint8_t* data, int len, bool keyframe, std::string* err) {
+    *err = "";
+    if (!codec_ || !pkt_) {
+        *err = "decoder not open";
+        return false;
+    }
+    if (!data || len <= 0) {
+        *err = "empty access unit";
+        return false;
+    }
+    av_packet_unref(pkt_);
+    if (av_new_packet(pkt_, len) < 0) {
+        *err = "av_new_packet failed";
+        return false;
+    }
+    std::memcpy(pkt_->data, data, (size_t)len);
+    if (keyframe) pkt_->flags |= AV_PKT_FLAG_KEY;
+    pkt_->pts = AV_NOPTS_VALUE;
+    pkt_->dts = AV_NOPTS_VALUE;
+    const int ret = avcodec_send_packet(codec_, pkt_);
+    av_packet_unref(pkt_);
+    if (ret < 0 && ret != AVERROR(EAGAIN)) {
+        *err = "avcodec_send_packet: " + AvErr(ret);
+        return false;
+    }
+    return true;
+}
+
+AVFrame* Decoder::PullFrame(std::string* err, double* decodeMs) {
+    *err = "";
+    *decodeMs = 0.0;
+    if (!codec_) {
+        *err = "decoder not open";
+        return nullptr;
+    }
+    const double t0 = NowMs();
+    int ret = avcodec_receive_frame(codec_, frame_);
+    if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
+        return nullptr;  // needs more input; not an error
+    }
+    if (ret < 0) {
+        ++failStreak_;
+        *err = "avcodec_receive_frame: " + AvErr(ret);
+        return nullptr;
+    }
+    ++framesDecoded_;
+    failStreak_ = 0;
+    *decodeMs = NowMs() - t0;
+    if (!CheckFirstFrame(err)) return nullptr;
+
+    AVFrame* out = av_frame_alloc();
+    if (!out) {
+        *err = "av_frame_alloc failed";
+        return nullptr;
+    }
+    av_frame_move_ref(out, frame_);
+    return out;
+}
+
+bool Decoder::CheckFirstFrame(std::string* err) {
+    if (checkedFirstFrame_) return true;
+    checkedFirstFrame_ = true;
+    if (frame_->format != AV_PIX_FMT_D3D11) {
+        const char* pf = av_get_pix_fmt_name((AVPixelFormat)frame_->format);
+        *err = std::string("first frame decoded as ") + (pf ? pf : "?") +
+               ", not d3d11: hardware decode is NOT engaged (refusing to fake it "
+               "with software decode)";
+        LOGE("%s", err->c_str());
+        return false;
+    }
+    LOGI("hardware decode ENGAGED: pix_fmt=%s, frame %dx%d",
+         av_get_pix_fmt_name((AVPixelFormat)frame_->format), frame_->width, frame_->height);
+    if (frame_->hw_frames_ctx) {
+        AVHWFramesContext* fc = (AVHWFramesContext*)frame_->hw_frames_ctx->data;
+        const char* sw = av_get_pix_fmt_name(fc->sw_format);
+        LOGI("hw frames context: %dx%d, sw_format=%s, %s our pool", fc->width, fc->height,
+             sw ? sw : "?",
+             (framesRef_ && fc == (AVHWFramesContext*)framesRef_->data) ? "IS" : "is NOT");
+    }
+    return true;
+}
+
 bool Decoder::Open(const std::string& path, Gpu* gpu, int fpsOverride, std::string* err) {
     Close();
     *err = "";
@@ -235,6 +396,8 @@ void Decoder::Close() {
     vs_ = -1;
     w_ = h_ = 0;
     eof_ = eofSent_ = false;
+    checkedFirstFrame_ = false;
+    streamMode_ = false;
     failStreak_ = 0;
     framesDecoded_ = 0;
     reconfigures_ = 0;

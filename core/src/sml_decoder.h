@@ -33,6 +33,15 @@ public:
     bool Open(const std::string& path, Gpu* gpu, int fpsOverride, std::string* err);
     void Close();
 
+    // Phase C (network mode): no demuxer. The caller pushes complete Annex-B access units
+    // (SPS/PPS/IDR/slice concatenated) and pulls decoded frames. Same D3D11VA pool as file mode,
+    // so the renderer path is identical.
+    bool OpenStream(Gpu* gpu, int hintW, int hintH, std::string* err);
+    bool FeedPacket(const uint8_t* data, int len, bool keyframe, std::string* err);
+    AVFrame* PullFrame(std::string* err, double* decodeMs);
+    int codecWidth() const { return codec_ ? codec_->width : 0; }
+    int codecHeight() const { return codec_ ? codec_->height : 0; }
+
     // Returns a frame the caller owns (free with ReleaseFrame). nullptr + empty err means EOF.
     AVFrame* Next(std::string* err, double* decodeMs);
 
@@ -53,6 +62,8 @@ public:
 
 private:
     static AVPixelFormat GetFormat(AVCodecContext* ctx, const AVPixelFormat* fmts);
+    bool OpenCodec(Gpu* gpu, int codecId, std::string* err);
+    bool CheckFirstFrame(std::string* err);
     bool CreateHwDevice(std::string* err);
     bool CreateFramesContext(int w, int h, std::string* err);
     bool Reconfigure(int w, int h, std::string* err);
@@ -72,6 +83,7 @@ private:
     int codedW_ = 0;
     int codedH_ = 0;
     int poolSize_ = 0;
+    bool streamMode_ = false;
     double fps_ = 60.0;
     bool eof_ = false;
     bool eofSent_ = false;
