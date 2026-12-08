@@ -1,0 +1,823 @@
+#include "sml_input.h"
+
+#include <cmath>
+#include <cstdio>
+
+#include "Limelight.h"
+#include "sml_log.h"
+
+namespace sml {
+
+namespace {
+
+const wchar_t* kSinkClass = L"SunMoonLinkInputSink";
+
+// Raw input is event driven: WM_INPUT wakes the loop the moment a button moves, so the only reason
+// to wake up on a timer is to sample the cursor position. 8 ms is 125 Hz -- far below one video
+// frame at 60 fps, so no visible lag, and it keeps the thread off the CPU instead of polling at
+// 900 Hz.
+const DWORD kSampleMs = 8;
+
+// Position updates are capped at ~330/s. The host only ever shows a cursor one frame later, so
+// anything faster just adds ordered-reliable traffic on the control channel; buttons bypass this.
+const double kMinSendIntervalMs = 3.0;
+
+struct ButtonMap {
+    unsigned short down;
+    unsigned short up;
+    int slot;   // index into down_[]
+    int button; // BUTTON_* from Limelight.h
+};
+
+const ButtonMap kButtons[5] = {
+    {RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_LEFT_BUTTON_UP, 0, BUTTON_LEFT},
+    {RI_MOUSE_RIGHT_BUTTON_DOWN, RI_MOUSE_RIGHT_BUTTON_UP, 1, BUTTON_RIGHT},
+    {RI_MOUSE_MIDDLE_BUTTON_DOWN, RI_MOUSE_MIDDLE_BUTTON_UP, 2, BUTTON_MIDDLE},
+    {RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_4_UP, 3, BUTTON_X1},
+    {RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_BUTTON_5_UP, 4, BUTTON_X2},
+};
+
+// 隐藏本地光标：ShowCursor(FALSE) 在这里不管用 —— 实测计数器压到 -2，CURSOR_SHOWING 照样是 true，
+// 因为指针压在一个不属于我们的窗口上（overlay 是 NOACTIVATE|TRANSPARENT，永远不是指针下的窗口）。
+// 所以锁定期间把这些系统光标全换成 1x1 全透明的，解锁再用 SPI_SETCURSORS 从注册表还原。
+void BlankSystemCursors() {
+    const int W = 32, H = 32;
+    BYTE andMask[W * H / 8];
+    BYTE xorMask[W * H / 8];
+    std::memset(andMask, 0xFF, sizeof(andMask));  // AND=1 / XOR=0 -> 完全透明
+    std::memset(xorMask, 0x00, sizeof(xorMask));
+    HCURSOR blank = CreateCursor(GetModuleHandleW(nullptr), 0, 0, W, H, andMask, xorMask);
+    if (!blank) {
+        LOGE("input: CreateCursor failed: %lu", GetLastError());
+        return;
+    }
+    // OCR_* 常量要 _WIN32_WINNT >= 0x0500 才有声明，这里用它们的固定值（user32 里从 1995 年就没变过）
+    const DWORD ids[] = {32512 /*NORMAL*/, 32513 /*IBEAM*/, 32514 /*WAIT*/, 32515 /*CROSS*/,
+                         32516 /*UP*/,     32642 /*SIZENWSE*/, 32643 /*SIZENESW*/,
+                         32644 /*SIZEWE*/, 32645 /*SIZENS*/, 32646 /*SIZEALL*/,
+                         32648 /*NO*/,     32649 /*HAND*/, 32650 /*APPSTARTING*/};
+    int n = 0;
+    for (DWORD id : ids) {
+        HCURSOR copy = (HCURSOR)CopyImage(blank, IMAGE_CURSOR, 0, 0, 0);
+        if (copy && SetSystemCursor(copy, id)) n++;  // SetSystemCursor 会销毁传入的 handle
+    }
+    DestroyCursor(blank);
+    LOGI("input: 本地光标已隐藏（替换 %d 个系统光标为透明）", n);
+}
+
+void RestoreSystemCursors() {
+    // 从注册表把系统光标还原（用户自定义主题也能还原成他自己的）
+    if (!SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0)) {
+        LOGE("input: SPI_SETCURSORS failed: %lu", GetLastError());
+    } else {
+        LOGI("input: 本地光标已恢复");
+    }
+}
+
+// 修饰键归一化：raw input 给的是左右分开的 VK，协议里只认 VK_SHIFT / VK_CONTROL / VK_MENU / VK_LWIN。
+// 左右 Alt / Ctrl 的区别靠 MODIFIER_EXTENDED（E0）表达，不是靠 VK。
+int NormalizeVk(int vk) {
+    switch (vk) {
+        case VK_LSHIFT:
+        case VK_RSHIFT:
+            return VK_SHIFT;
+        case VK_LCONTROL:
+        case VK_RCONTROL:
+            return VK_CONTROL;
+        case VK_LMENU:
+        case VK_RMENU:
+            return VK_MENU;
+        case VK_RWIN:
+            return VK_LWIN;
+        default:
+            return vk;
+    }
+}
+
+// E0 标志是权威来源（raw input 对右 Ctrl / 右 Alt / 小键盘回车都会置位），但有些键盘/驱动
+// 不报 E0，所以再按 VK 兜一层：这些键物理上只有扩展码那一种，漏了方向键就会变成数字。
+bool IsExtendedVk(int vk) {
+    switch (vk) {
+        case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END:
+        case VK_PRIOR:  case VK_NEXT:   case VK_LEFT: case VK_UP:
+        case VK_RIGHT:  case VK_DOWN:   case VK_NUMLOCK: case VK_DIVIDE:
+        case VK_APPS:
+            return true;
+        default:
+            return false;
+    }
+}
+
+}  // namespace
+
+unsigned char InputPump::ModifierMask() const {
+    unsigned char m = 0;
+    if (keyDown_[VK_SHIFT]) m |= MODIFIER_SHIFT;
+    if (keyDown_[VK_CONTROL]) m |= MODIFIER_CTRL;
+    if (keyDown_[VK_MENU]) m |= MODIFIER_ALT;
+    if (keyDown_[VK_LWIN]) m |= MODIFIER_META;
+    return m;
+}
+
+void InputPump::SendKey(int vk, bool down, bool ext) {
+    unsigned char mods = ModifierMask();
+    if (ext) mods |= MODIFIER_EXTENDED;
+    const int rc = LiSendKeyboardEvent((short)vk, down ? KEY_ACTION_DOWN : KEY_ACTION_UP, (char)mods);
+    std::lock_guard<std::mutex> g(stMu_);
+    if (rc < 0) {
+        st_.errors++;
+        return;
+    }
+    st_.keys++;
+    st_.lastVk = vk;
+    st_.lastMods = mods & ~MODIFIER_EXTENDED;
+    st_.lastExt = (mods & MODIFIER_EXTENDED) ? 1 : 0;
+    const double now = NowMs();
+    const double gap = now - lastKeyMs_;
+    if (lastKeyMs_ > 0.0 && gap > st_.keyMaxGapMs) st_.keyMaxGapMs = gap;
+    lastKeyMs_ = now;
+}
+
+// 把"我说按下了"的键全部松开。失焦、停流、Esc 都走这里 —— 远端不能留着某个键按着，
+// 那会表现为人物一直朝一个方向跑、或者整段输入变成大写。
+void InputPump::ReleaseAllKeys(const char* why) {
+    int n = 0;
+    // 先松普通键，再松修饰键（否则中间的抬起会带上"shift 已经不在"的掩码）
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int vk = 0; vk < 256; ++vk) {
+            if (!keyDown_[vk]) continue;
+            const bool isMod = (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN);
+            if ((pass == 0) == isMod) continue;
+            keyDown_[vk] = false;
+            SendKey(vk, /*down=*/false, IsExtendedVk(vk));
+            n++;
+        }
+    }
+    if (n > 0) {
+        std::lock_guard<std::mutex> g(stMu_);
+        st_.keyUpForced += n;
+        st_.keysHeld = 0;
+        LOGI("input: 补松 %d 个键（%s）", n, why ? why : "");
+    }
+}
+
+InputPump::~InputPump() { Stop(); }
+
+bool InputPump::Start(HWND overlay, HWND hostRoot, Renderer* renderer,
+                      const std::atomic<bool>* connected, std::string* err) {
+    if (!overlay || !IsWindow(overlay)) {
+        if (err) *err = "overlay window is not valid";
+        return false;
+    }
+    overlay_ = overlay;
+    host_ = hostRoot;
+    renderer_ = renderer;
+    connected_ = connected;
+
+    wake_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    ready_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!wake_ || !ready_) {
+        if (err) *err = "CreateEvent failed";
+        Stop();
+        return false;
+    }
+    stop_ = false;
+    startOk_ = false;
+    thread_ = std::thread([this] { Run(); });
+
+    // Report setup failures (window class, raw input registration) to the caller instead of
+    // discovering them later as "the mouse just does nothing".
+    const DWORD w = WaitForSingleObject(ready_, 3000);
+    const bool ok = (w == WAIT_OBJECT_0) && startOk_.load();
+    if (ready_) {
+        CloseHandle(ready_);
+        ready_ = nullptr;
+    }
+    if (!ok) {
+        if (err) *err = "input thread failed to initialise (raw input sink)";
+        Stop();
+        return false;
+    }
+    return true;
+}
+
+void InputPump::Stop() {
+    if (!thread_.joinable()) {
+        if (wake_) {
+            CloseHandle(wake_);
+            wake_ = nullptr;
+        }
+        return;
+    }
+    stop_ = true;
+    // 断线/停流也要走同一条释放路径：裁剪放开、本地光标恢复、余量丢掉。
+    // input 线程正常退出时也会做，这里兜底，避免线程卡住时把用户桌面锁在一个隐形小窗口里。
+    if (lockApplied_.load() || locked_.load()) {
+        locked_.store(false);
+        ClipCursor(nullptr);
+        SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+        SetCursorPos(savedPos_.x, savedPos_.y);
+        accX_ = 0;
+        accY_ = 0;
+        lockApplied_.store(false);
+        LOGI("input: Stop() 兜底解锁，裁剪已放开");
+    }
+    if (wake_) SetEvent(wake_);
+    thread_.join();
+    if (wake_) {
+        CloseHandle(wake_);
+        wake_ = nullptr;
+    }
+}
+
+// Esc：退出锁定，串流照旧。真正的"停流"只认 Ctrl+Alt+Shift+Q（见 smcore_main）。
+// 这里只负责把按键状态收干净，别让主机那边挂着一个没松开的左键。
+bool InputPump::ReleaseLock() {
+    const bool was = locked_.exchange(false);
+    flushReq_ = true;   // 由 input 线程执行，跨线程只递标志
+    return was;
+}
+
+// 裁剪守护：ClipCursor 是桌面级的，谁设的谁该放开；进程被硬杀就没人放了（实测光标会一直
+// 夹在卡片矩形里）。这里起一个独立小进程盯着父 pid，父一走就把裁剪清掉。
+void SpawnClipGuard(const RECT& card) {
+    wchar_t exe[MAX_PATH * 2] = {0};
+    if (!GetModuleFileNameW(nullptr, exe, MAX_PATH * 2)) return;
+    wchar_t cmd[MAX_PATH * 2 + 128];
+    swprintf(cmd, sizeof(cmd) / sizeof(cmd[0]),
+             L"\"%ls\" --clip-guard %lu %ld %ld %ld %ld", exe,
+             (unsigned long)GetCurrentProcessId(), (long)card.left, (long)card.top,
+             (long)card.right, (long)card.bottom);
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    // bInheritHandles = FALSE：别把 stdin/stdout 管道带给守护进程，否则宿主读不到 EOF。
+    if (CreateProcessW(nullptr, cmd, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr,
+                       &si, &pi)) {
+        LOGI("input: 裁剪守护已启动 pid=%lu", pi.dwProcessId);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    } else {
+        LOGI("input: 裁剪守护启动失败 %lu", GetLastError());
+    }
+}
+
+int RunClipGuard(unsigned parentPid, const RECT& card) {
+    HANDLE parent = OpenProcess(SYNCHRONIZE, FALSE, parentPid);
+    if (!parent) return 1;
+    for (;;) {
+        const DWORD w = WaitForSingleObject(parent, 400);
+        if (w == WAIT_OBJECT_0) {
+            RECT cur{};
+            if (GetClipCursor(&cur) && cur.left == card.left && cur.top == card.top &&
+                cur.right == card.right && cur.bottom == card.bottom) {
+                ClipCursor(nullptr);   // 父进程没来得及放开就走了：替它放
+            }
+            CloseHandle(parent);
+            return 0;
+        }
+        if (w == WAIT_FAILED) {
+            CloseHandle(parent);
+            return 1;
+        }
+        RECT cur{};
+        // 正常人已经自己放开或换了矩形，就别再插手
+        if (GetClipCursor(&cur) && (cur.left != card.left || cur.top != card.top ||
+                                    cur.right != card.right || cur.bottom != card.bottom)) {
+            CloseHandle(parent);
+            return 0;
+        }
+    }
+}
+
+// 进入相对模式：把本地光标夹在卡片矩形里、藏起来、送回中心。增量跟裁剪无关（raw input
+// 给的是设备位移），所以光标顶到边上继续推，delta 照样往外发。
+void InputPump::EnterLock() {
+    GetCursorPos(&savedPos_);
+    accX_ = 0;
+    accY_ = 0;
+
+    RECT card{};
+    if (!overlay_ || !GetWindowRect(overlay_, &card)) {
+        card.left = 0;
+        card.top = 0;
+        card.right = GetSystemMetrics(SM_CXSCREEN);
+        card.bottom = GetSystemMetrics(SM_CYSCREEN);
+    }
+    // 卡片太小时别夹成一条缝（比如刚挂载还没布局）
+    if (card.right - card.left < 8 || card.bottom - card.top < 8) {
+        const int cx = (card.left + card.right) / 2, cy = (card.top + card.bottom) / 2;
+        card.left = cx - 8; card.right = cx + 8;
+        card.top = cy - 8; card.bottom = cy + 8;
+    }
+    ClipCursor(&card);
+    SpawnClipGuard(card);
+    SetCursorPos((card.left + card.right) / 2, (card.top + card.bottom) / 2);
+    BlankSystemCursors();
+
+    LOGI("input: 进入锁定 裁剪=%ld,%ld %ldx%ld 光标回中=%ld,%ld", card.left, card.top,
+         card.right - card.left, card.bottom - card.top, (card.left + card.right) / 2,
+         (card.top + card.bottom) / 2);
+}
+
+// 退出相对模式：放裁剪、恢复光标、还回原位置、丢掉没发出去的余量（否则光标会突然跳一下）。
+void InputPump::ExitLock(const char* why) {
+    const int dropped = (accX_ != 0 || accY_ != 0) ? (abs(accX_) + abs(accY_)) : 0;
+    accX_ = 0;
+    accY_ = 0;
+
+    ClipCursor(nullptr);
+    RestoreSystemCursors();
+    SetCursorPos(savedPos_.x, savedPos_.y);
+
+    {
+        std::lock_guard<std::mutex> g(stMu_);
+        st_.relDropped += dropped;
+    }
+    LOGI("input: 退出锁定（%s）丢弃余量 %d px", why ? why : "", dropped);
+}
+
+InputPump::Stats InputPump::Snapshot() const {
+    std::lock_guard<std::mutex> g(stMu_);
+    return st_;
+}
+
+bool InputPump::Active() const {
+    if (!overlay_ || !host_) return false;
+    if (connected_ && !connected_->load()) return false;
+    if (!IsWindowVisible(overlay_)) return false;  // host minimised / overlay hidden
+    const HWND fg = GetForegroundWindow();
+    if (!fg) return false;
+    // The overlay never activates (WS_EX_NOACTIVATE), so the foreground window is expected to be
+    // the Electron window whose slot we cover. Compare by *process*, not by root window: clicking
+    // the page can move focus to a child/other window of the same app, and comparing roots turned
+    // that into "user walked away", which silently dropped the second click of every double click.
+    DWORD hostPid = 0, fgPid = 0;
+    GetWindowThreadProcessId(host_, &hostPid);
+    GetWindowThreadProcessId(fg, &fgPid);
+    return hostPid != 0 && hostPid == fgPid;
+}
+
+bool InputPump::Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const {
+    if (!renderer_) return false;
+    FrameMap m;
+    if (!renderer_->GetFrameMap(&m) || !m.valid()) return false;
+
+    POINT p{};
+    if (!GetCursorPos(&p)) return false;
+    if (!ScreenToClient(overlay_, &p)) return false;
+
+    int cx = p.x - m.rx;
+    int cy = p.y - m.ry;
+    const bool inside = (cx >= 0 && cy >= 0 && cx < m.rw && cy < m.rh);
+    if (!inside) {
+        // A click in a black bar must do nothing at all. Clamping it to the edge is exactly the
+        // bug this task exists to kill, so outside means "no target" unless the caller is
+        // finishing a drag (a held button keeps tracking, clamped, the way a captured mouse does).
+        if (!allowOutside) return false;
+        cx = cx < 0 ? 0 : (cx >= m.rw ? m.rw - 1 : cx);
+        cy = cy < 0 ? 0 : (cy >= m.rh ? m.rh - 1 : cy);
+    }
+
+    // Client pixel centre -> frame pixel. Inverting the draw mapping properly means the "-0.5":
+    // frame pixel f is drawn at c = (f + 0.5) * rw / frameW - 0.5, so going back must undo both
+    // the half-pixel and the truncation, otherwise every row picks up a constant offset.
+    double x = ((double)cx + 0.5) * (double)m.frameW / (double)m.rw - 0.5;
+    double y = ((double)cy + 0.5) * (double)m.frameH / (double)m.rh - 0.5;
+    int ix = (int)std::lround(x);
+    int iy = (int)std::lround(y);
+    if (ix < 0) ix = 0;
+    if (iy < 0) iy = 0;
+    if (ix > m.frameW - 1) ix = m.frameW - 1;
+    if (iy > m.frameH - 1) iy = m.frameH - 1;
+
+    if (map) *map = m;
+    if (fx) *fx = ix;
+    if (fy) *fy = iy;
+    return true;
+}
+
+void InputPump::SendPosition(const FrameMap& m, int fx, int fy, bool force) {
+    const double now = NowMs();
+    if (!force) {
+        if (fx == lastFx_ && fy == lastFy_) return;
+        if (lastSendMs_ > 0.0 && now - lastSendMs_ < kMinSendIntervalMs) return;
+    }
+    // x/y are in the frame's own pixel grid and frameW/frameH are the reference plane, so the
+    // library does the 0-65535 normalisation for us (and applies its own edge workaround).
+    const int rc = LiSendMousePositionEvent((short)fx, (short)fy, (short)m.frameW, (short)m.frameH);
+    {
+        std::lock_guard<std::mutex> g(stMu_);
+        st_.frameW = m.frameW;
+        st_.frameH = m.frameH;
+        st_.rx = m.rx;
+        st_.ry = m.ry;
+        st_.rw = m.rw;
+        st_.rh = m.rh;
+        if (rc == 0) {
+            st_.movesSent++;
+            st_.lastFx = fx;
+            st_.lastFy = fy;
+            // what physically goes on the wire, for the report
+            st_.lastNormX = (int)((long long)fx * 65535 / (m.frameW > 1 ? m.frameW - 1 : 1));
+            st_.lastNormY = (int)((long long)fy * 65535 / (m.frameH > 1 ? m.frameH - 1 : 1));
+            const double gap = now - lastSendMs_;
+            if (lastSendMs_ > 0.0 && gap > st_.maxSendGapMs) st_.maxSendGapMs = gap;
+            lastSendMs_ = now;
+            lastFx_ = fx;
+            lastFy_ = fy;
+        } else {
+            st_.errors++;
+        }
+    }
+}
+
+void InputPump::Tick() {
+    const double now = NowMs();
+    {
+        std::lock_guard<std::mutex> g(stMu_);
+        st_.ticks++;
+        if (lastTickMs_ > 0.0) {
+            const double gap = now - lastTickMs_;
+            if (gap > st_.maxTickGapMs) st_.maxTickGapMs = gap;
+        }
+    }
+    lastTickMs_ = now;
+
+    // 绝对/相对互斥：只有这一个开关。锁定一进来，下面的绝对位置路径立刻不再执行，
+    // 否则每 tick 都会把主机光标拉回卡片中心，表现为原地抖。
+    {
+        const bool want = locked_.load();
+        if (want != lockApplied_.load()) {
+            if (want) {
+                EnterLock();
+            } else {
+                ExitLock("解锁");
+            }
+            lockApplied_.store(want);
+        }
+        // 失焦（Alt+Tab）也算退出锁定：走同一条释放路径，裁剪必须放开。
+        if (lockApplied_.load() && !Active()) {
+            ExitLock("前台切换");
+            lockApplied_.store(false);
+            locked_.store(false);
+        }
+        std::lock_guard<std::mutex> g(stMu_);
+        st_.locked = lockApplied_.load();
+    }
+
+    // Esc 退出锁定：把"我说按下了"的东西全部松开，免得主机那边一直按着。
+    // 这是 render 线程请求、input 线程执行，所以只走一个原子标志，不跨线程动 down_。
+    if (flushReq_.exchange(false)) {
+        for (const ButtonMap& b : kButtons) {
+            if (!down_[b.slot]) continue;
+            down_[b.slot] = false;
+            LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button);
+        }
+        ReleaseAllKeys("Esc 解锁");
+        std::lock_guard<std::mutex> g(stMu_);
+        st_.stuckFixes++;
+    }
+
+    if (!Active()) {
+        // 失焦必须补松键盘：远端不能留着"某个键按着"的状态（人物会朝一个方向跑不停）。
+        // 松开后的 UP 不等 Active()，这条路径先走。
+        ReleaseAllKeys("失焦");
+        // Losing focus must also drop the "I sent a press" state only after its release went out,
+        // otherwise the host keeps a button down. Releases are handled before this point (they do
+        // not need Active()), so just forget the drag edge here.
+        return;
+    }
+
+    // 相对模式：只发累积的 raw delta，绝不发绝对位置。
+    if (lockApplied_.load()) {
+        if (accX_ != 0 || accY_ != 0) {
+            const int dx = accX_, dy = accY_;
+            accX_ = 0;
+            accY_ = 0;
+            if (LiSendMouseMoveEvent((short)dx, (short)dy) < 0) {
+                std::lock_guard<std::mutex> g(stMu_);
+                st_.errors++;
+            } else {
+                std::lock_guard<std::mutex> g(stMu_);
+                st_.relSends++;
+                st_.relDx += dx;
+                st_.relDy += dy;
+                const long long one = (long long)(abs(dx) > abs(dy) ? abs(dx) : abs(dy));
+                if (one > st_.relMaxBatch) st_.relMaxBatch = one;
+            }
+            lastSendMs_ = now;
+        }
+        return;
+    }
+
+    bool dragging = false;
+    for (bool d : down_) dragging = dragging || d;
+
+    FrameMap m;
+    int fx = 0, fy = 0;
+    if (!Target(&m, &fx, &fy, dragging)) {
+        if (!wasOutside_) {
+            wasOutside_ = true;
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.outside++;
+        }
+        return;
+    }
+    wasOutside_ = false;
+    SendPosition(m, fx, fy, /*force=*/false);
+}
+
+void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
+    const bool active = Active();
+    // 锁定期间不判位置：光标本来就被夹在卡片里，而且这一刻绝对坐标路径是关掉的，
+    // 还去拿 GetCursorPos 判"在不在画面内"只会把按键莫名其妙地丢掉。
+    const bool locked = lockApplied_.load();
+    FrameMap m;
+    int fx = 0, fy = 0;
+    const bool inPicture = locked ? active : (active && Target(&m, &fx, &fy, /*allowOutside=*/false));
+    const double nowMs = NowMs();
+
+    // Presses: picture area only. A press in a black bar is dropped and never clamped.
+    //
+    // One packet can carry DOWN|UP|DOWN for the same button (a fast double click), and Windows
+    // does not necessarily hand each transition over in its own WM_INPUT. So every flag is handled
+    // on its own -- no else-if -- and a DOWN that arrives while we still think the button is held
+    // first gets the release it never saw. Dropping that DOWN is exactly how a double click turns
+    // into a single click.
+    for (const ButtonMap& b : kButtons) {
+        if (!(flags & b.down)) continue;
+        {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.rawDowns++;
+        }
+        if (!inPicture) {
+            std::lock_guard<std::mutex> g(stMu_);
+            if (active) st_.outside++;
+            else st_.inactive++;
+            continue;
+        }
+        if (down_[b.slot]) {
+            // Stale "held" state: the matching UP never reached us (or arrived out of order).
+            // Close it out so this press is a real press, otherwise the host sees one click.
+            LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button);
+            down_[b.slot] = false;
+            {
+                std::lock_guard<std::mutex> g(stMu_);
+                st_.stuckFixes++;
+            }
+        }
+        if (!locked && (fx != lastFx_ || fy != lastFy_)) SendPosition(m, fx, fy, /*force=*/true);
+        if (LiSendMouseButtonEvent(BUTTON_ACTION_PRESS, b.button) < 0) {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.errors++;
+            continue;
+        }
+        down_[b.slot] = true;
+        lastPressMs_[b.slot] = nowMs;
+        std::lock_guard<std::mutex> g(stMu_);
+        st_.clicks++;
+    }
+
+    // Releases: always delivered for a press we sent, even after the cursor left the picture.
+    // Skipping them would leave the host with a stuck button, which is worse than a stray click.
+    for (const ButtonMap& b : kButtons) {
+        if (!(flags & b.up)) continue;
+        {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.rawUps++;
+        }
+        if (!down_[b.slot]) continue;
+        FrameMap m2;
+        int rx = 0, ry = 0;
+        if (!locked && Target(&m2, &rx, &ry, /*allowOutside=*/true)) SendPosition(m2, rx, ry, /*force=*/true);
+        if (LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button) < 0) {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.errors++;
+        }
+        down_[b.slot] = false;
+    }
+
+    if ((flags & RI_MOUSE_WHEEL) && wheelDelta != 0 && inPicture) {
+        if (LiSendHighResScrollEvent(wheelDelta) < 0) {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.errors++;
+        } else {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.wheel++;
+        }
+    }
+}
+
+void InputPump::OnKey(const RAWKEYBOARD& kb) {
+    // 任务 A：一个键都不拦截，全部转发（Win / Alt+Tab / Alt+F4 / Esc 都照发）。
+    // 只有一条闸门：窗口有焦点才发（键盘输入永远只给焦点窗口，这是 Windows 的规则）。
+    const int rawVk = kb.VKey;
+    if (rawVk == 0 || rawVk == 0xFF) return;  // 0xFF 是驱动用来报"缓冲区溢出"的假键
+    const bool up = (kb.Flags & RI_KEY_BREAK) != 0;
+    const bool ext = ((kb.Flags & RI_KEY_E0) != 0) || IsExtendedVk(NormalizeVk(rawVk));
+    const int vk = NormalizeVk(rawVk);
+
+    if (!Active()) {
+        // 没焦点：一个字节都不往外发。这时收到的按下也不记账，否则抬起时会对主机发一个
+        // "我们从来没按过"的 UP，某些游戏会当成一次真实输入。
+        if (!up) {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.inactive++;
+        }
+        return;
+    }
+
+    if (up) {
+        if (!keyDown_[vk]) return;
+        keyDown_[vk] = false;
+        SendKey(vk, /*down=*/false, ext);
+        std::lock_guard<std::mutex> g(stMu_);
+        if (st_.keysHeld > 0) st_.keysHeld--;
+        return;
+    }
+
+    if (keyDown_[vk]) {
+        // 自动重复交给主机：客户端按住就一直按着，让主机系统自己产生 repeat。
+        // （raw input 会把 repeat 也当 MAKE 送过来，这里只计数、不转发。）
+        std::lock_guard<std::mutex> g(stMu_);
+        st_.keyRepeats++;
+        return;
+    }
+    keyDown_[vk] = true;
+    SendKey(vk, /*down=*/true, ext);
+    std::lock_guard<std::mutex> g(stMu_);
+    st_.keysHeld++;
+}
+
+void InputPump::OnRawInput(LPARAM lp) {
+    RAWINPUT ri{};
+    UINT size = sizeof(ri);
+    if (GetRawInputData((HRAWINPUT)lp, RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) == (UINT)-1) {
+        return;
+    }
+    if (ri.header.dwType == RIM_TYPEKEYBOARD) {
+        OnKey(ri.data.keyboard);
+        return;
+    }
+    if (ri.header.dwType != RIM_TYPEMOUSE) return;
+    const RAWMOUSE& m = ri.data.mouse;
+
+    // 相对模式：增量只认 raw input 的 lLastX/lLastY。绝不拿 GetCursorPos 前后相减 ——
+    // 光标被裁剪到卡片边上以后差值归零，边缘继续推就成了"推不动"。
+    // 这里只累加，发送在 Tick 里一帧一次，避免高回报率鼠标把发送队列塞满。
+    if (lockApplied_.load() && !(m.usFlags & MOUSE_MOVE_ABSOLUTE)) {
+        accX_ += m.lLastX;
+        accY_ += m.lLastY;
+    }
+
+    if (m.usButtonFlags == 0) return;  // pure motion: 绝对模式的位置靠 GetCursorPos
+    OnButtons(m.usButtonFlags, (short)m.usButtonData);
+}
+
+LRESULT CALLBACK InputPump::SinkProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_NCCREATE) {
+        auto* cs = (CREATESTRUCTW*)lp;
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
+        return TRUE;
+    }
+    InputPump* self = (InputPump*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    if (msg == WM_INPUT) {
+        if (self) self->OnRawInput(lp);
+        // DefWindowProc frees the raw input buffer; skipping it leaks for every event.
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void InputPump::Run() {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = SinkProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = kSinkClass;
+    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        LOGE("input: RegisterClassExW failed: %lu", GetLastError());
+        if (ready_) SetEvent(ready_);
+        return;
+    }
+    // Invisible, never activated, no taskbar entry, zero size: it exists only to be the raw input
+    // target, so nothing it does can show up in the picture or steal a click.
+    sink_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kSinkClass,
+                            L"SunMoonLink input sink", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
+                            wc.hInstance, this);
+    if (!sink_) {
+        LOGE("input: CreateWindowExW failed: %lu", GetLastError());
+        if (ready_) SetEvent(ready_);
+        return;
+    }
+
+    RAWINPUTDEVICE rid[2]{};
+    rid[0].usUsagePage = 0x01;  // generic desktop
+    rid[0].usUsage = 0x02;      // mouse
+    rid[0].dwFlags = RIDEV_INPUTSINK;  // also while we are not the foreground window; Active() gates
+    rid[0].hwndTarget = sink_;
+    // T07 verification hook only: the Win key, so "按 Win 弹开始菜单" can be proven end to end.
+    // Every other key is ignored for now (task 4 owns the real keyboard mapping).
+    rid[1].usUsagePage = 0x01;
+    rid[1].usUsage = 0x06;  // keyboard
+    rid[1].dwFlags = RIDEV_INPUTSINK;
+    rid[1].hwndTarget = sink_;
+    if (!RegisterRawInputDevices(rid, 2, sizeof(RAWINPUTDEVICE))) {
+        LOGE("input: RegisterRawInputDevices failed: %lu", GetLastError());
+        DestroyWindow(sink_);
+        sink_ = nullptr;
+        if (ready_) SetEvent(ready_);
+        return;
+    }
+    // 把注册参数原样打出来：RIDEV_INPUTSINK 是不是真的生效，别只靠"现在能用"。
+    // INPUTSINK = 不是前台也能收到；没有它就只在窗口有焦点时才有 WM_INPUT。
+    for (int i = 0; i < 2; ++i) {
+        LOGI("input: raw#%d usUsagePage=0x%04X usUsage=0x%04X dwFlags=0x%08lX%s hwndTarget=0x%p", i,
+             rid[i].usUsagePage, rid[i].usUsage, (unsigned long)rid[i].dwFlags,
+             (rid[i].dwFlags & RIDEV_INPUTSINK) ? " (RIDEV_INPUTSINK)" : "", (void*)rid[i].hwndTarget);
+    }
+
+    lastTickMs_ = NowMs();
+    startOk_ = true;
+    if (ready_) SetEvent(ready_);
+
+    MSG msg;
+    while (!stop_.load()) {
+        // Wake on raw input at once; otherwise wake once per sample period to read the cursor.
+        const DWORD w = MsgWaitForMultipleObjectsEx(1, &wake_, kSampleMs, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (w == WAIT_OBJECT_0) break;  // wake_ signalled -> Stop()
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                stop_ = true;
+                break;
+            }
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        if (stop_.load()) break;
+        const double now = NowMs();
+        if (now - lastTickMs_ >= (double)kSampleMs) Tick();
+    }
+
+    // Undo the registration and destroy the window on the thread that created it.
+    if (lockApplied_.load() || locked_.load()) {
+        ExitLock("线程退出");
+        lockApplied_.store(false);
+        locked_.store(false);
+    }
+    rid[0].dwFlags = RIDEV_REMOVE;
+    rid[0].hwndTarget = nullptr;
+    rid[1].dwFlags = RIDEV_REMOVE;
+    rid[1].hwndTarget = nullptr;
+    RegisterRawInputDevices(rid, 2, sizeof(RAWINPUTDEVICE));
+    if (sink_) {
+        DestroyWindow(sink_);
+        sink_ = nullptr;
+    }
+    // Release anything still held so the host is not left with a stuck button.
+    for (const ButtonMap& b : kButtons) {
+        if (down_[b.slot]) {
+            LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button);
+            down_[b.slot] = false;
+        }
+    }
+    // 同一个理由，键盘也要松开：断流/退出时远端不能留着一个按下的键。
+    ReleaseAllKeys("线程退出");
+}
+
+void InputPump::LogStats() {
+    Stats s = Snapshot();
+    const double now = NowMs();
+    const double dt = (prevMs_ > 0.0 && now > prevMs_) ? (now - prevMs_) / 1000.0 : 5.0;
+    s.tickHz = (double)(s.ticks - prevTicks_) / dt;
+    s.moveHz = (double)(s.movesSent - prevMoves_) / dt;
+    prevMs_ = now;
+    prevTicks_ = s.ticks;
+    prevMoves_ = s.movesSent;
+
+    const double scale = (s.frameW > 1) ? 65535.0 / (double)(s.frameW - 1) : 0.0;
+    LOGI("[输入] 绝对模式 | 采样 %.0f/s | 位置 %.0f/s | 最大间隔 采样 %.1fms / 发送 %.1fms | "
+         "落点 %d,%d -> 归一化 %d,%d (帧 %dx%d 矩形 %d,%d %dx%d, x%.4f) | 黑边/界外丢弃 %lld | "
+         "按键 %lld / 滚轮 %lld | 错误 %lld | 原始 down %lld / up %lld / 补释放 %lld | "
+         "拒:前台 %lld / 界外 %lld | 键盘 %lld",
+         s.tickHz, s.moveHz, s.maxTickGapMs, s.maxSendGapMs, s.lastFx, s.lastFy, s.lastNormX,
+         s.lastNormY, s.frameW, s.frameH, s.rx, s.ry, s.rw, s.rh, scale, s.outside, s.clicks,
+         s.wheel, s.errors, s.rawDowns, s.rawUps, s.stuckFixes, s.inactive, s.outside, s.keys);
+
+    // 任务 A：键盘。转发次数是按下+抬起合计；"重复丢弃"证明自动重复是主机在产生，不是我们造的。
+    LOGI("[输入] 键盘 | 转发 %lld 次 | 按住 %d | 重复丢弃 %lld | 补松 %lld | "
+         "最后 VK 0x%02X mods=0x%02X%s | 最大间隔 %.1fms",
+         s.keys, s.keysHeld, s.keyRepeats, s.keyUpForced, s.lastVk, s.lastMods,
+         s.lastExt ? " (扩展)" : "", s.keyMaxGapMs);
+
+    if (s.locked || s.relSends > 0) {
+        LOGI("[输入] 相对模式 锁定=%s | 包 %lld | 累计 %lld,%lld px | 单包最大 %lld px | "
+             "丢弃余量 %lld px",
+             s.locked ? "是" : "否", s.relSends, s.relDx, s.relDy, s.relMaxBatch, s.relDropped);
+    }
+}
+
+}  // namespace sml

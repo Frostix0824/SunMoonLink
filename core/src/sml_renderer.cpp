@@ -701,6 +701,12 @@ bool Renderer::DumpTexBmp(ID3D11Texture2D* src, const char* label, const char* p
     return true;
 }
 
+bool Renderer::GetFrameMap(FrameMap* out) const {
+    std::lock_guard<std::mutex> g(mapMu_);
+    if (out) *out = map_;
+    return map_.valid();
+}
+
 void Renderer::DrawQuad(ID3D11ShaderResourceView* srv0, ID3D11ShaderResourceView* srv1,
                         bool bgraPath, int videoW, int videoH, const ColorParams& cp,
                         float uvMaxX, float uvMaxY) {
@@ -722,11 +728,23 @@ void Renderer::DrawQuad(ID3D11ShaderResourceView* srv0, ID3D11ShaderResourceView
 
     // 画幅映射：几何算错（拉伸/裁切）时这行是唯一可直接对账的证据，变化时才打。
     {
-        static float last[4] = {-1.f, -1.f, -1.f, -1.f};
-        if (rx != last[0] || ry != last[1] || rw != last[2] || rh != last[3]) {
+        static float last[6] = {-1.f, -1.f, -1.f, -1.f, -1.f, -1.f};
+        if (rx != last[0] || ry != last[1] || rw != last[2] || rh != last[3] ||
+            (float)videoW != last[4] || (float)videoH != last[5]) {
             last[0] = rx; last[1] = ry; last[2] = rw; last[3] = rh;
+            last[4] = (float)videoW; last[5] = (float)videoH;
             LOGI("画幅映射: 缓冲 %ux%u 视频 %dx%d -> 矩形 %.0f,%.0f %.0fx%.0f（等比系数 %.4f）",
                  bufW_, bufH_, videoW, videoH, rx, ry, rw, rh, s);
+            // T07: 同一份几何交给输入线程反算（黑边判定 + 归一化），不再有第二套坐标数学。
+            std::lock_guard<std::mutex> g(mapMu_);
+            map_.bufW = (int)bufW_;
+            map_.bufH = (int)bufH_;
+            map_.frameW = videoW;
+            map_.frameH = videoH;
+            map_.rx = (int)rx;
+            map_.ry = (int)ry;
+            map_.rw = (int)rw;
+            map_.rh = (int)rh;
         }
     }
 

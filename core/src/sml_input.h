@@ -1,0 +1,150 @@
+// T07 task 1: absolute (desktop) mouse input for the picture window.
+//
+// Why not WM_MOUSEMOVE / WM_LBUTTONDOWN: the overlay popup is WS_EX_TRANSPARENT + WS_EX_NOACTIVATE
+// on purpose (T05-C). Making it a normal window would eat the clicks the page needs, and the page
+// underneath the picture is still live UI. So the two halves are collected differently:
+//
+//   position : GetCursorPos each tick. The process is per-monitor DPI aware, so this is already
+//              physics pixels; ScreenToClient on the overlay gives the client rect the renderer
+//              drew into. No devicePixelRatio anywhere on this path.
+//   buttons  : Raw Input with RIDEV_INPUTSINK into a hidden window owned by this thread. Raw input
+//              is a copy, not a grab: the page keeps receiving everything it used to.
+//
+// Both run on one dedicated thread (1 ms wait on a message loop, no busy spin), which is the T07
+// iron rule: input never shares a loop with decode/present, or the cursor starts drifting.
+#pragma once
+
+#include <windows.h>
+
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include "sml_renderer.h"  // FrameMap
+
+namespace sml {
+
+// ClipCursor 是桌面级设置，实测被强杀的进程不会把它放开（光标会永久夹在卡片里）。
+// 所以进锁时顺带起一个独立的小守护进程：父进程一消失就 ClipCursor(NULL)。
+// RunClipGuard 是守护进程那一侧（smcore.exe --clip-guard <pid> <l> <t> <r> <b>）。
+void SpawnClipGuard(const RECT& card);
+int RunClipGuard(unsigned parentPid, const RECT& card);
+
+class InputPump {
+public:
+    struct Stats {
+        long long ticks = 0;
+        long long movesSent = 0;
+        long long clicks = 0;
+        long long wheel = 0;
+        long long outside = 0;   // cursor entered a black bar / left the picture (rejected, not clamped)
+        long long inactive = 0;  // rejected because our window was not the foreground app
+        long long keys = 0;      // keyboard events forwarded (down + up)
+        // 任务 A：键盘
+        long long keyRepeats = 0;  // raw-input auto-repeat dropped (the host makes its own repeat)
+        long long keyUpForced = 0; // releases we had to synthesise (focus loss / stop / Esc)
+        int keysHeld = 0;          // keys currently held on the host, by our accounting
+        int lastVk = 0;            // last forwarded key, after normalisation
+        int lastMods = 0;          // modifier mask that went with it
+        int lastExt = 0;           // MODIFIER_EXTENDED set on that event
+        double keyMaxGapMs = 0.0;  // worst gap between two forwarded key events (60 s test)
+        // 任务 2（相对模式）
+        long long relSends = 0;    // 发出去的相对包数
+        long long relDx = 0;       // 累计发出的 delta（诊断"边缘继续推还在走"）
+        long long relDy = 0;
+        long long relDropped = 0;  // 退出锁定时丢弃的未发送余量（像素）
+        long long relMaxBatch = 0; // 单次最大 delta，验证没有"一次性甩一大坨"
+        bool locked = false;       // 当前是否处于相对模式
+        long long errors = 0;    // LiSend* refused (input stream not up yet, queue full, ...)
+        // Raw diagnostics: prove whether a press actually reached us, and whether our own
+        // "already down" flag ever got in the way (that is what turns a double click into one click).
+        long long rawDowns = 0;  // DOWN flags seen in raw input
+        long long rawUps = 0;    // UP flags seen
+        long long stuckFixes = 0;  // DOWN arrived while we still thought it was held -> forced release first
+        int lastFx = -1, lastFy = -1;
+        int lastNormX = -1, lastNormY = -1;  // what LiSendMousePositionEvent ends up sending
+        int frameW = 0, frameH = 0;
+        int rx = 0, ry = 0, rw = 0, rh = 0;
+        double tickHz = 0.0;
+        double moveHz = 0.0;
+        double maxTickGapMs = 0.0;
+        double maxSendGapMs = 0.0;
+    };
+
+    ~InputPump();
+
+    // overlay  : the picture popup (position reference, also the "is it still visible" check)
+    // hostRoot : the Electron window; input is only sent while it is the foreground window
+    // renderer : source of the frame rect / frame size (see Renderer::GetFrameMap)
+    // connected: stream state, so a dropped stream stops sending instead of clicking into nothing
+    bool Start(HWND overlay, HWND hostRoot, Renderer* renderer,
+               const std::atomic<bool>* connected, std::string* err);
+    void Stop();
+
+    Stats Snapshot() const;
+    // One line every 5 s from the render loop (rates + worst gaps + current landing point).
+    void LogStats();
+
+    // Esc: leave input lock, keep the stream. Releases everything we pressed so nothing stays
+    // stuck on the host. Returns true if we were locked (so the caller can say so in the log).
+    bool ReleaseLock();
+    void SetLocked(bool on) { locked_.store(on); }
+    bool Locked() const { return locked_.load(); }
+
+private:
+    static LRESULT CALLBACK SinkProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+    void Run();
+    void Tick();
+    void OnRawInput(LPARAM lp);
+    void OnButtons(unsigned short flags, short wheelDelta);
+    void OnKey(const RAWKEYBOARD& kb);
+    void EnterLock();
+    void ExitLock(const char* why);
+    // 任务 A：键盘状态（全部只在 input 线程读写）
+    unsigned char ModifierMask() const;
+    void SendKey(int vk, bool down, bool ext);
+    void ReleaseAllKeys(const char* why);
+
+    bool Active() const;
+    bool Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const;
+    void SendPosition(const FrameMap& map, int fx, int fy, bool force);
+
+    HWND overlay_ = nullptr;
+    HWND host_ = nullptr;
+    HWND sink_ = nullptr;             // hidden raw-input target, created on the input thread
+    Renderer* renderer_ = nullptr;
+    const std::atomic<bool>* connected_ = nullptr;
+
+    HANDLE wake_ = nullptr;
+    HANDLE ready_ = nullptr;
+    std::thread thread_;
+    std::atomic<bool> stop_{false};
+    std::atomic<bool> startOk_{false};
+    std::atomic<bool> locked_{false};  // 任务 4 的"点击画面进入锁定"；Esc 清它，但不碰串流
+    std::atomic<bool> flushReq_{false};  // render 线程要我们松开全部按键（Esc 退出锁定）
+
+    mutable std::mutex stMu_;
+    Stats st_;
+
+    // input thread only
+    int lastFx_ = -1, lastFy_ = -1;
+    double lastTickMs_ = 0.0;
+    double lastSendMs_ = 0.0;
+    bool wasOutside_ = false;
+    bool down_[5] = {false, false, false, false, false};  // L R M X1 X2 we actually pressed
+    double lastPressMs_[5] = {0, 0, 0, 0, 0};            // when that press went out
+    // 任务 A：键盘。按归一化后的 VK 索引（L/R 修饰键合一），只由 input 线程读写。
+    bool keyDown_[256] = {false};
+    double lastKeyMs_ = 0.0;
+    // 任务 2：相对模式（锁定期间）状态，全部由 input 线程读写
+    std::atomic<bool> lockApplied_{false};   // 线程侧认定的锁定状态（和 locked_ 比对出迁移）
+    int accX_ = 0, accY_ = 0;                // 累积的 raw delta，等下一次 Tick 发走
+    POINT savedPos_{0, 0};                   // 锁定前光标位置，解锁时还回去
+
+    // LogStats bookkeeping (render thread only)
+    long long prevTicks_ = 0, prevMoves_ = 0;
+    double prevMs_ = 0.0;
+};
+
+}  // namespace sml

@@ -15,11 +15,24 @@
 #include <d3d11.h>
 #include <dxgi1_6.h>
 #include <string>
+#include <mutex>
 #include <windows.h>
 
 namespace sml {
 
 class Gpu;
+
+// Where the video actually landed inside our client area, plus the size of the picture itself.
+// This is the same arithmetic the "画幅映射" log line prints, published so input can invert it:
+//   frame = (client - rect.origin) / rect.size * frameSize
+// The black bars are simply the area of the buffer outside the rect, which is why an input path
+// that clamps instead of rejecting makes clicks count on the host from empty space.
+struct FrameMap {
+    int bufW = 0, bufH = 0;      // our client area (what the swapchain was built for)
+    int frameW = 0, frameH = 0;  // decoded video size
+    int rx = 0, ry = 0, rw = 0, rh = 0;  // video rect inside the buffer, physics px
+    bool valid() const { return rw > 0 && rh > 0 && frameW > 0 && frameH > 0; }
+};
 
 struct ColorParams {
     float yScale = 255.0f / 219.0f;
@@ -56,6 +69,11 @@ public:
     unsigned clientW() const { return bufW_; }
     unsigned clientH() const { return bufH_; }
     const std::string& srvModeName() const { return srvModeName_; }
+
+    // Thread-safe: the input thread reads this once per tick while the render thread rewrites it
+    // on every geometry change. A whole FrameMap is published at once on purpose — half an update
+    // (new rect, old frame size) would aim the mouse at the wrong pixel.
+    bool GetFrameMap(FrameMap* out) const;
 
     // Debug only: read the last converted BGRA frame back to CPU and write a BMP.
     // Ground truth for "is the picture correct", independent of desktop screen capture.
@@ -123,6 +141,10 @@ private:
     int lastConvIdx_ = -1;
     ID3D11Texture2D* hashStaging_ = nullptr;   // lazily created readback target for SampleConv
     bool vpLogged_ = false;
+
+    // published geometry for the input thread (see GetFrameMap)
+    mutable std::mutex mapMu_;
+    FrameMap map_;
 };
 
 }  // namespace sml
