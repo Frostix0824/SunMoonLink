@@ -622,6 +622,8 @@ html[data-theme=dark] .gk.on{background:var(--brand);border-color:var(--brand);c
 .chip2{height:26px;padding:0 10px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.045);color:#cfd6e2;font-size:11.5px;display:inline-flex;align-items:center;white-space:nowrap}
 .chip2:hover{background:rgba(255,255,255,.11);color:#fff}
 .chip2.on{background:var(--brand-glow-2);border-color:var(--brand);color:#fff}
+ .chip2.dis{opacity:.42;cursor:not-allowed;border-style:dashed}
+ .chip2.dis:hover{background:rgba(255,255,255,.045);color:#cfd6e2}
 .rsel{height:27px;min-width:126px;max-width:200px;border-radius:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e9edf5;font-size:11.5px;padding:0 6px;outline:none}
 .rsel option{background:#1a1f2a;color:#e9edf5}
 .rhint{font-size:10.5px;color:#77808f;padding:0 0 4px 82px;line-height:1.55}
@@ -1160,7 +1162,7 @@ const ACCENTS = [
 ];
 
 const DEF_TG = {
-  autoBitrate:true, dynamicRes:true, hdr:true, vrr:true, c444:false,
+  autoBitrate:true, dynamicRes:true, hdr:false, vrr:true, c444:false,
   confirm:true, privacy:false, lan:true,
   boot:true, tray:true, nosleep:true, audioOn:true, mic:false, volSync:true, udp:true, reconnect:true,
   winKey:true, sticky:false, wheelAccel:true, lockPointer:false, rumble:true, sbtnShow:true, sbtnAuto:true,
@@ -1547,6 +1549,13 @@ function askFwd(){
   m.classList.add('show');
 }
 
+/* 4:2:2 / 4:4:4 暂不支持（T06 任务 4/6 的结论）：
+   客户端 D3D11VA 零拷贝池只吃 NV12/P010，4:4:4 要 AYUV → 解不出画面（黑屏）；
+   4:2:2 主机会静默当 4:2:0 编，形同没选。所以界面标灰，但 --color 444 的命令行路径保留。 */
+const CHROMA_UNSUP = { '4:2:2':'暂不支持', '4:4:4':'暂不支持' };
+const chromaText = (o) => CHROMA_UNSUP[o] ? o + '（暂不支持）' : o;
+const chromaCur = () => { const c = opt('chroma','4:2:0'); return CHROMA_UNSUP[c] ? '4:2:0' : c; };
+
 const SET_DEFS = {
   video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', body:()=>`
     ${row('分辨率','跟随被控端时以对方桌面为准', `<select class="sel" data-opt="res">${['跟随被控端','跟随控制端','720P','1080P','2K','4K','自定义'].map(o=>`<option${opt('res','跟随被控端')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
@@ -1554,7 +1563,7 @@ const SET_DEFS = {
     ${row('码率','自动按网络浮动，也可固定一个值', `<select class="sel" data-opt="bps">${['自动','2 Mbps','8 Mbps','20 Mbps','50 Mbps','自定义'].map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
     ${row('可变刷新率 VRR','画面与刷新同步，减少画面撕裂', sw('vrr',S.tg.vrr))}
-    ${row('色彩采样','4:4:4 色彩最准、文字更锐利，4:2:0 最省带宽', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${opt('chroma','4:2:0')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
+    ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
     ${row('编码显卡','多显卡机器指定由谁编码', `<select class="sel" data-opt="gpu"><option>自动（推荐）</option><option>NVIDIA GeForce RTX 4060 Laptop</option><option>AMD RX 7900 XTX</option><option>Intel UHD 核显</option><option>软件编码（CPU）</option></select>`)}
     <div class="row" style="min-height:34px"><div class="rt"><span class="t">解码器优先级</span><span class="d">自上而下依次尝试，不支持时自动降级</span></div></div>
     ${S.codec.map((c,i)=>`
@@ -1809,9 +1818,14 @@ function rSw(label,key,on,hint){
     + `<button class="rsw ${on?'on':''}" data-act="rtog" data-k="${key}"><i></i></button></div></div>`
     + (hint ? `<div class="rhint">${hint}</div>` : '');
 }
-function rChips(label,list,cur,key){
+function rChips(label,list,cur,key,unsup){
+  unsup = unsup || {};
   return `<div class="rr"><span class="rl">${label}</span><div class="rc">`
-    + list.map(o=>`<button class="chip2 ${cur===o?'on':''}" data-act="ropt" data-k="${key}" data-v="${o}">${o}</button>`).join('')
+    + list.map(o=>{
+        const dis = !!unsup[o];
+        return `<button class="chip2 ${cur===o?'on':''}${dis?' dis':''}" data-act="ropt" data-k="${key}" data-v="${o}"`
+          + (dis ? ` disabled title="${unsup[o]}"` : '') + `>${chromaText(o)}</button>`;
+      }).join('')
     + `</div></div>`;
 }
 function rSel(label,key,list,def){
@@ -1902,7 +1916,8 @@ const RMENUS = {
     ${rSel('码率','bps',['自动','8 Mbps','20 Mbps','50 Mbps'],'自动')}
     ${rSw('HDR','hdr',S.tg.hdr)}
     ${rSw('可变刷新率','vrr',S.tg.vrr)}
-    ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],opt('chroma','4:2:0'),'chroma')}
+    ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
+    <div class="rhint">4:2:2 / 4:4:4 暂不支持：本机硬解只能出 4:2:0，444 解不出画面、422 会被主机静默当 420。</div>
     ${rSel('编码显卡','gpu',['自动（推荐）','NVIDIA RTX 4060','AMD RX 7900 XTX','Intel 核显','软件编码（CPU）'],'自动（推荐）')}
     ${rSel('解码器','dec',['自动','AV1 硬解','H.265 硬解','H.264 硬解','软件解码'],'自动')}`,
 
@@ -2336,7 +2351,8 @@ function videoRequestOptions(){
   if(FPS_MAP[fpsSel]) o.fps = FPS_MAP[fpsSel];
   if(BPS_MAP[bps]) o.bitrate = BPS_MAP[bps];
   if(DEC_MAP[dec]) o.codec = DEC_MAP[dec];
-  if(chroma === '4:4:4') o.color = 444;
+  // 4:2:2 / 4:4:4 界面已标灰；老配置里若还存着 444 也不往下传，代码路径保留（命令行 --color 444 仍可用）
+  if(chroma === '4:4:4' && !CHROMA_UNSUP[chroma]) o.color = 444;
   if(S.tg && S.tg.hdr) o.hdr = true;
   return o;
 }

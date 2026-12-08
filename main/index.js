@@ -41,7 +41,8 @@ let lastStatusJSON = '';
 
 function parseStreamStatus(text) {
   const out = {};
-  const nego = text.match(/协商结果:\s*(\d+)x(\d+)\s+(\d+)fps\s+([^\s]+)\s*请求\s*(\d+)\s*kbps\s*（主机侧视频上限\s*(\d+)\s*kbps）/);
+  // 格式后面可能跟一档位深（AV1 Main10 / HEVC Main10），用非贪婪兜住再等到「请求」
+  const nego = text.match(/协商结果:\s*(\d+)x(\d+)\s+(\d+)fps\s+(.+?)\s*请求\s*(\d+)\s*kbps\s*（主机侧视频上限\s*(\d+)\s*kbps）/);
   if (nego) {
     out.width = Number(nego[1]);
     out.height = Number(nego[2]);
