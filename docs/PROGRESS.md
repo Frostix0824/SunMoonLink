@@ -733,3 +733,100 @@ C 机用全屏 220 个随机色块当素材时，请求 120 实际在 **35–63 
 - **C 机 60Hz 只能证明"拿不到 120"**，要证明"能拿 120"得有 120Hz 以上的采集源，现阶段没有第三台高刷机器。
 - 判据里的"接近 50% 判假"这个档位**没有出现过**：两台主机的行为分别是"真 120"和"只给 60"，都不掺重复帧；掺重复帧只在静态桌面（31 fps）时出现，占比 98%。
 - 重复判定阈值（最大分块差 ≤3）是按实测定的，没有在"轻微变化画面"（比如缓慢渐变）上做过误判评估。
+
+
+# T06 任务 4：编解码与色度（--codec / --color）
+
+## 结论
+
+- **H.264 / HEVC / AV1 三种编码在 A 机（RTX 4060，NVENC）上都跑通了**，60 fps、14988 kbps 上限内，解码=收包数、没有花屏报错。
+- **`--codec av1 --color 444` 会自动降级成 HEVC 4:4:4，并在客户端日志里写一行原因** —— 这是任务卡要求的硬判据，做到了。
+- **`--codec auto` 的行为是"往新里挑"**：主机能出 AV1 就 AV1，其次 HEVC，最后 H.264。
+- **`--color 444` 只做到"能协商、主机真出 yuv444 编码器"**，客户端画面解不出来：D3D11VA 零拷贝管线只吃 NV12/P010，HEVC-Rext 4:4:4 的 AYUV 输出在我们这条路上没有可用格式。详见"没做到"。
+- 主机不支持某编码时，现在**先降级再连**，不再让 RTSP 握手直接失败（C 机请求 AV1 曾经就是这么挂的）。
+
+## 参数语义
+
+| 参数 | 取值 | 实际含义 |
+| --- | --- | --- |
+| `--codec` | `auto`（默认）/ `av1` / `hevc` / `h264` | 只把对应那一位（或 auto 的全套候选）交给 `chooseVideoFormat()`，最终由主机 SDP ∩ 主机编码器决定 |
+| `--color` | `420`（默认）/ `444` | 444 时给 4:4:4 的那些位；SDP 里 `x-ss-video[0].chromaSamplingType=1` |
+
+`--codec av1 --color 444` 的处理顺序：客户端先降 HEVC 4:4:4（日志写明原因）→ 若主机没报 HEVC，再降 H.264 4:2:0。
+
+## 逐档证据（A 机 1920×1080@60，20000 总预算 → 视频上限 14988）
+
+客户端统计行 + 主机 `sunshine.log` 的编码器行，一一对应：
+
+```
+--codec h264   → 协商结果: 1920x1080 60fps H.264   [ 10s] 解码 579/579  27400 字节/帧
+                 主机: NvEnc: created encoder v1301 H.264 P1 async two-pass rfi
+--codec hevc   → 协商结果: 1920x1080 60fps HEVC    [ 20s] 解码 1179/1179  27958 字节/帧
+                 主机: NvEnc: created encoder v1301 HEVC P1 async two-pass rfi
+--codec av1    → 协商结果: 1920x1080 60fps AV1     [ 20s] 解码 1179/1179  25628 字节/帧
+                 主机: NvEnc: created encoder v1301 AV1 P1 async two-pass rfi
+--codec auto   → 协商结果: 1920x1080 60fps AV1     [ 10s] 解码 579/579  25448 字节/帧
+                 主机: NvEnc: created encoder v1301 AV1 P1 async two-pass rfi
+```
+
+AV1 每帧 25.6 KB ≈ 12.3 Mbps，比 H.264 的 27.4 KB 小约 6.5%，比 HEVC 的 28.0 KB 小约 8.5% —— **同一画面、同一码率上限下 AV1 确实更省**，和编码器代差一致。
+
+4:4:4 两档：
+
+```
+--codec hevc --color 444 → 协商结果: 1920x1080 60fps HEVC 4:4:4  解码 0/578（送包失败）
+                            主机: NvEnc: created encoder v1301 HEVC P1 async yuv444 two-pass rfi
+--codec av1  --color 444 → [自动降级] --codec av1 --color 444：AV1 编码器不支持 4:4:4
+                            （RTX 4060 会报 gpu doesn't support YUV444 encode），改用 HEVC 4:4:4
+                            协商结果: 1920x1080 60fps HEVC 4:4:4  解码 0/580
+                            主机: NvEnc: created encoder v1301 HEVC P1 async yuv444 two-pass rfi
+```
+
+主机侧 `yuv444` 是实打实建起来的编码器（不是协商完又悄悄退回 420），所以"降级链路"这半边是通的；断在客户端解码。
+
+主机不支持的组合（C 机，AMD h264_amf/hevc_amf，`codecModes=0x301`，没有 AV1）：
+
+```
+[自动降级] 主机没报 AV1（codecModes=0x301）：改用 HEVC 4:2:0
+协商结果: 1920x1080 60fps HEVC   [ 15s] 解码 544/544  1473 字节/帧  网卡实测 0.86 Mbps
+主机: Creating encoder [hevc_amf]
+```
+
+修这条之前的行为是：`ml: No mutually supported video codec found in RTSP DESCRIBE response` → `LiStartConnection 失败: -1`，一个画面都拿不到。
+
+## 踩到的两个坑（都是 AV1 专属）
+
+1. **FFmpeg 给 AV1 的默认解码器是 libdav1d，它没有 d3d11va**，整条路直接掉回软件解码，然后被我们自己那句"refusing to fake it with software decode"拦下，**首帧就崩**（exit=-1073741819）。改成 AV1 时按名字点名原生 `av1` 解码器，硬件解码才接上。
+2. **AV1 没有 NAL 参数集**，序列头就在访问单元里的 sequence header OBU。原来那套"扫 NAL type 7/8 判断 SPS/PPS 变没变"的逻辑会把普通 OBU 当成新 SPS，**每帧都重建解码器**——实测 20 秒只解出 4 帧，`SPS 到达 4`。现在 AV1 直接跳过这套扫描。
+
+## 代码改动
+
+1. `core/src/smcore_main.cpp`
+   - 新增 `BuildVideoFormatMask(codec, colorBits)`：把参数翻成格式掩码，含 AV1+444 → HEVC 444 的降级日志。
+   - `StartStream()` 签名增加 `int videoFormats`，`cfg.supportedVideoFormats` 不再写死 `VIDEO_FORMAT_H264`。
+   - `StartStream()` 里加主机能力预检：主机 `codecModes` 没报 AV1/HEVC 就先降级，避免 RTSP 阶段整条连接失败。
+   - 新增 `g_negVideoFormat` + `CodecIdFromFormat()`：`DrSetup` 记下协商结果，`VideoLoop` 据此选解码器（H.264/HEVC/AV1）。
+   - 新增 `g_av1Stream`：AV1 跳过 NAL 参数集扫描。
+   - `--codec` / `--color` 参数解析与 `--help` 文本。
+2. `core/src/sml_decoder.h` / `.cpp`：`OpenStream()` 增加 `AVCodecID codecId`（原来写死 `AV_CODEC_ID_H264`），日志按实际编码器打印；AV1 点名原生解码器。
+3. `core/build/t06-run.ps1`：新增 `-Codec` / `-Color`。
+
+提交：`e5efef3`
+
+## 参数 × 支持 × 限制
+
+| 组合 | A 机（RTX 4060 / NVENC） | C 机（RX 5700 / AMF） | 限制 |
+| --- | --- | --- | --- |
+| `--codec h264` | ✅ 60fps 解码正常 | ✅ | 老口径，码率上限 14988 |
+| `--codec hevc` | ✅ | ✅ | 444 需主机编码器支持 |
+| `--codec av1` | ✅ | ⚠️ 自动降 HEVC | 主机无 AV1 时不再整条连接失败 |
+| `--codec auto` | ✅ 选到 AV1 | ✅ 选到 HEVC | 顺序 AV1 > HEVC > H.264 |
+| `--color 444` | ⚠️ 协商成功、主机真出 yuv444 编码器，**客户端解不出画面** | 未测（无 444 编码器） | 见下 |
+| `--codec av1 --color 444` | ⚠️ 自动降 HEVC 444，同样卡在客户端解码 | 未测 | 降级日志已实现 |
+
+## 没做到 / 无法验证
+
+- **4:4:4 的画面没验证**：协商、主机编码器、码流都正常（23.5 KB/帧），但客户端 `avcodec_send_packet: Operation not permitted` —— 我们的 D3D11VA 零拷贝池固定按 NV12 建，HEVC-Rext 4:4:4 要的是 AYUV 一类格式，Windows 这条路上没有能直接喂给 VideoProcessor 的排布。要跑通得加一条"软解 + 上传纹理"的旁路，本轮没做。
+- 同理，**10-bit（Main10）也没测**，任务 5 做 HDR 时会撞到同一个池子格式问题。
+- A 机是自串流（主机客户端同一台），**NIC 统计恒为 0（走回环）**，带宽只能用客户端自己的"平均每帧字节数"折算；真实链路带宽只有 C 机的数据。
+- B 机（TC572 / UHD730 / QSV）**依旧零数据**，QSV 的 AV1/HEVC 表现仍未覆盖。
