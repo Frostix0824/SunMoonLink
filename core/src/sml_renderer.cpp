@@ -34,8 +34,14 @@ struct VSOut
 
 VSOut VSMain(uint id : SV_VertexID)
 {
-    float2 c = float2((id == 1) ? 3.0 : -1.0, (id == 2) ? 3.0 : -1.0);
-    float2 t = c * 0.5 + 0.5;
+    // 两个三角形正好铺满矩形（6 个顶点）。早先用的是全屏大三角形（顶点到 3/-1），
+    // 那条路径在 rx>0 或 rh<缓冲高时会画到矩形外面：多出来的区域 uv>1，被 clamp
+    // 采成边缘像素，表现为「黑边只出现在左边/上边，右边/下边是拖影」。
+    static const float2 kCorners[6] = {
+        float2(0, 0), float2(1, 0), float2(0, 1),
+        float2(1, 0), float2(1, 1), float2(0, 1),
+    };
+    float2 t = kCorners[id];
     float2 px = rectPx.xy + t * rectPx.zw;
     float2 ndc = float2(px.x / screenPx.x * 2.0 - 1.0, 1.0 - px.y / screenPx.y * 2.0);
     VSOut o;
@@ -665,6 +671,16 @@ void Renderer::DrawQuad(ID3D11ShaderResourceView* srv0, ID3D11ShaderResourceView
     rw = (float)(int)(rw + 0.5f);
     rh = (float)(int)(rh + 0.5f);
 
+    // 画幅映射：几何算错（拉伸/裁切）时这行是唯一可直接对账的证据，变化时才打。
+    {
+        static float last[4] = {-1.f, -1.f, -1.f, -1.f};
+        if (rx != last[0] || ry != last[1] || rw != last[2] || rh != last[3]) {
+            last[0] = rx; last[1] = ry; last[2] = rw; last[3] = rh;
+            LOGI("画幅映射: 缓冲 %ux%u 视频 %dx%d -> 矩形 %.0f,%.0f %.0fx%.0f（等比系数 %.4f）",
+                 bufW_, bufH_, videoW, videoH, rx, ry, rw, rh, s);
+        }
+    }
+
     ParamsBuf pb{};
     pb.rect[0] = rx;
     pb.rect[1] = ry;
@@ -710,7 +726,7 @@ void Renderer::DrawQuad(ID3D11ShaderResourceView* srv0, ID3D11ShaderResourceView
         if (srv1) ctx->PSSetShaderResources(1, 1, &srv1);
     }
     ctx->PSSetSamplers(0, 1, &samp_);
-    ctx->Draw(3, 0);
+    ctx->Draw(6, 0);
     ID3D11ShaderResourceView* none[3] = {nullptr, nullptr, nullptr};
     ctx->PSSetShaderResources(0, 3, none);
 }

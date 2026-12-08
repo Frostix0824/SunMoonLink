@@ -859,6 +859,18 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                             g_framesPresented++;
                             presSum += NowMs() - tPres;
                             presCount++;
+                            // 临时取证（T06 任务 2）：SML_DUMP_CONV=目录 时把缩放前的转换帧存成 BMP，
+                            // 用来区分「主机送来的帧本身比例就不对」和「客户端画幅映射不对」。
+                            if (const char* dc = std::getenv("SML_DUMP_CONV")) {
+                                static int convDumped = 0;
+                                if (convDumped < 3) {
+                                    char p2[MAX_PATH];
+                                    std::snprintf(p2, sizeof(p2), "%s\\conv_%d.bmp", dc, convDumped);
+                                    std::string derr2;
+                                    renderer.DumpConvBmp(p2, &derr2);
+                                    ++convDumped;
+                                }
+                            }
                             // Debug aid for the SPS-change test: read back what actually went to
                             // the screen, every 60 presented frames (no IO in the normal path).
                             const long long presented = g_framesPresented.load();
