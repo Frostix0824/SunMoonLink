@@ -65,6 +65,12 @@ public:
     // show). Distinguishes "the draw produced black" from "the window/composition drops it".
     bool DumpBackBmp(const char* path, std::string* err);
 
+
+    // Debug only: 8x8 grid of block-mean luma (0..255) from the last converted frame. Tolerant
+    // comparison is required: a host repeating a capture re-encodes it, so the pixels differ by
+    // quantization noise while showing the same picture. Exact byte or hash equality finds nothing.
+    bool SampleConv(uint8_t out[64]);
+
 private:
     bool DumpTexBmp(ID3D11Texture2D* src, const char* label, const char* path, std::string* err);
     bool CreateSwapChain(std::string* err);
@@ -115,6 +121,7 @@ private:
     int convH_ = 0;
     int convIdx_ = 0;
     int lastConvIdx_ = -1;
+    ID3D11Texture2D* hashStaging_ = nullptr;   // lazily created readback target for SampleConv
     bool vpLogged_ = false;
 };
 

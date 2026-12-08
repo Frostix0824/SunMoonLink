@@ -51,6 +51,19 @@ static std::atomic<bool> g_quit{false};
 static std::atomic<long long> g_videoFrames{0};
 static std::atomic<long long> g_videoBytes{0};
 static std::atomic<bool> g_connected{false};
+// Repeat-frame accounting. When the capture source has nothing new, Sunshine re-sends the previous
+// encoded packet verbatim (only the timestamp moves), so consecutive units are byte-identical.
+// Requesting a frame rate above the source refresh rate therefore yields a duplicate ratio near
+// 50% (one real + one copy) — that is the only trustworthy way to tell a real 120 from 60 padded
+// with repeats; the fps counter alone cannot distinguish them.
+static std::atomic<long long> g_pairTotal{0};
+static std::atomic<long long> g_pairSameSize{0};
+static std::atomic<long long> g_pairSameBytes{0};
+// Decoded-picture identity (SML_HASH_FRAMES=1). Stronger than the packet-level test above: a host
+// repeating a frame may re-encode it (bytes differ, pixels identical), so only the pixels settle it.
+static bool g_hashFrames = false;
+static std::atomic<long long> g_picPairs{0};
+static std::atomic<long long> g_picRepeats{0};
 static int g_bitrate = 0;        // 用户要的码率（原样，用于显示）
 static int g_videoCapKbps = 0;   // 按 Sunshine 的记账规则算出来的主机侧视频上限
 
@@ -474,6 +487,29 @@ static int DrSubmit(PDECODE_UNIT du) {
     if (!du) return DR_OK;
     g_videoFrames++;
     g_videoBytes += du->fullLength;
+
+    // Repeat-frame detection: build the unit and compare it with the previous one. A few tens of KB
+    // per frame is cheap even at 120 fps, and byte identity is the only proof that the host repeated
+    // a packet instead of encoding a new picture.
+    {
+        static thread_local std::vector<unsigned char> prev;
+        std::vector<unsigned char> cur;
+        cur.reserve((size_t)du->fullLength);
+        for (PLENTRY e = du->bufferList; e; e = e->next) {
+            if (!e->data || e->length <= 0) continue;
+            const unsigned char* p = (const unsigned char*)e->data;
+            cur.insert(cur.end(), p, p + e->length);
+        }
+        if (!prev.empty()) {
+            g_pairTotal++;
+            if (prev.size() == cur.size()) {
+                g_pairSameSize++;
+                if (std::memcmp(prev.data(), cur.data(), cur.size()) == 0) g_pairSameBytes++;
+            }
+        }
+        prev.swap(cur);
+    }
+
     if (!g_videoOut.load(std::memory_order_relaxed)) return DR_OK;
 
     const bool key = (du->frameType & FRAME_TYPE_IDR) != 0;
@@ -859,6 +895,28 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                             g_framesPresented++;
                             presSum += NowMs() - tPres;
                             presCount++;
+                            // 画面重复检测（SML_HASH_FRAMES=1 时开）：拿缩放前的解码画面做 8x8 分块
+                            // 平均亮度，和上一帧比。主机把一个采集画面重新编码再发一次时，像素没变、
+                            // 包字节变了，所以只有"容差比对画面"能判出来；请求帧率高于采集刷新率时
+                            // 这个占比会稳定在 50% 附近，这才是"假 120"的硬证据。
+                            if (g_hashFrames) {
+                                uint8_t grid[64];
+                                if (renderer.SampleConv(grid)) {
+                                    static uint8_t prevGrid[64] = {0};
+                                    static bool hasPrevGrid = false;
+                                    if (hasPrevGrid) {
+                                        g_picPairs++;
+                                        int worst = 0;
+                                        for (int i = 0; i < 64; ++i) {
+                                            const int d = std::abs((int)grid[i] - (int)prevGrid[i]);
+                                            if (d > worst) worst = d;
+                                        }
+                                        if (worst <= 3) g_picRepeats++;   // 同一张画面，只是重新量化
+                                    }
+                                    std::memcpy(prevGrid, grid, sizeof(grid));
+                                    hasPrevGrid = true;
+                                }
+                            }
                             // 临时取证（T06 任务 2）：SML_DUMP_CONV=目录 时把缩放前的转换帧存成 BMP，
                             // 用来区分「主机送来的帧本身比例就不对」和「客户端画幅映射不对」。
                             if (const char* dc = std::getenv("SML_DUMP_CONV")) {
@@ -931,6 +989,20 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                         presCount > 0 ? presSum / (double)presCount : 0.0, g_qDepth.load(),
                         g_qPeak.load(), curW, curH, g_spsSeen.load(), probeAvg, probeMax, probeN,
                         g_connected ? "" : "  <已断开>");
+            {
+                const long long tot = g_pairTotal.load();
+                const long long same = g_pairSameSize.load();
+                const long long sameBytes = g_pairSameBytes.load();
+                std::printf("       重复帧: 同字节数 %lld/%lld = %.1f%% ，完全同内容 %.1f%%\n",
+                            same, tot, tot > 0 ? 100.0 * (double)same / (double)tot : 0.0,
+                            tot > 0 ? 100.0 * (double)sameBytes / (double)tot : 0.0);
+                const long long pairs = g_picPairs.load();
+                if (pairs > 0) {
+                    std::printf("       画面重复: %lld/%lld = %.1f%%（同一张解码图送了两遍）\n",
+                                g_picRepeats.load(), pairs,
+                                100.0 * (double)g_picRepeats.load() / (double)pairs);
+                }
+            }
             std::fflush(stdout);
             g_qPeak.store(g_qDepth.load());  // peak resets to the level we start the next window at
             lastFrames = f;
@@ -1710,6 +1782,7 @@ static bool LoadClientIdentity(const std::string& deviceName, std::string* uidOu
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCtrlHandler(CtrlHandler, TRUE);
+    g_hashFrames = std::getenv("SML_HASH_FRAMES") != nullptr;
 
     std::string host;
     std::string pin = "1234";
