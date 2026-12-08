@@ -45,6 +45,13 @@ contextBridge.exposeInMainWorld('sunmoon', {
       const handler = () => cb();
       ipcRenderer.on('render:automount', handler);
       return () => ipcRenderer.removeListener('render:automount', handler);
+    },
+    // T06 任务 6：主进程每 500ms 从 smcore 日志里解析一次真实状态
+    // { width, height, fps, format, budgetKbps, videoCapKbps, bytesPerFrame, actualFps, mbps, pool }
+    onStatus: (cb) => {
+      const handler = (_e, status) => cb(status);
+      ipcRenderer.on('render:status', handler);
+      return () => ipcRenderer.removeListener('render:status', handler);
     }
   }
 });
