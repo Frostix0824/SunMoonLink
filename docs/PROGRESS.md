@@ -830,3 +830,93 @@ AV1 每帧 25.6 KB ≈ 12.3 Mbps，比 H.264 的 27.4 KB 小约 6.5%，比 HEVC 
 - 同理，**10-bit（Main10）也没测**，任务 5 做 HDR 时会撞到同一个池子格式问题。
 - A 机是自串流（主机客户端同一台），**NIC 统计恒为 0（走回环）**，带宽只能用客户端自己的"平均每帧字节数"折算；真实链路带宽只有 C 机的数据。
 - B 机（TC572 / UHD730 / QSV）**依旧零数据**，QSV 的 AV1/HEVC 表现仍未覆盖。
+
+
+# T06 任务 5：HDR（--hdr on|off，只到"能协商、颜色不崩"）
+
+## 结论
+
+- **`--hdr on` 走通了**：协商到 10-bit（HEVC Main10 / AV1 Main10），解码池子按 P010 建，画面正常显示，**颜色没有崩**（不是绿的、不是紫的、不是只有黑块）。
+- **`--hdr off`（默认）保持原样**：8-bit NV12，和任务 1~4 的口径完全一致。
+- **H.264 没有 10-bit 档**：`--codec h264 --hdr on` 会自动降成 HEVC Main10，并在日志写明。
+- 两台主机的桌面都是 SDR（`Color coding: SDR (Rec. 601)`），所以这里验证的是"10-bit 通路 + 颜色映射"，**不是真 HDR 的亮度/色域**。
+
+## 它到底怎么"开"HDR
+
+HDR 不是单独一个开关，是**码流位深**决定的：moonlight-common 的 SDP 生成器看到客户端掩码里有 `VIDEO_FORMAT_MASK_10BIT`（`0xAA00`）就发 `x-nv-video[0].dynamicRangeMode=1`，Sunshine 收到后建 10-bit 编码器。所以 `--hdr on` 的实际动作是"只在 10-bit 档里挑编码"：
+
+| `--codec` | `--hdr on` 时给的位 |
+| --- | --- |
+| `h264` | 没有 10-bit，自动降 HEVC Main10（日志说明） |
+| `hevc` | `H265_MAIN10`（444 则 `REXT10_444`） |
+| `av1` | `AV1_MAIN10`（444 则降 HEVC `REXT10_444`） |
+| `auto` | `AV1_MAIN10 | H265_MAIN10` |
+
+## 逐档证据
+
+A 机（RTX 4060），`--hdr on`：
+
+```
+协商结果: 1920x1080 60fps HEVC Main10 请求 20000 kbps（主机侧视频上限 14988 kbps）
+hw frame pool: 1920x1088 P010(10bit), 24 slices, decoder|shader-resource
+[ 15s] 收到 879 帧 / 解码 879 / 显示 879 / 平均每帧 28081 字节 / 60.0 fps / 渲染 0.22 ms
+主机: Color depth: 10-bit
+主机: NvEnc: created encoder v1301 HEVC P1 async 10-bit two-pass rfi
+```
+
+A 机，`--codec av1 --hdr on`：
+
+```
+协商结果: 1920x1080 60fps AV1 Main10
+hw frame pool: 1920x1088 P010(10bit)
+[ 10s] 解码 578/578  25115 字节/帧  60.0 fps
+主机: NvEnc: created encoder v1301 AV1 P1 async 10-bit two-pass rfi
+```
+
+A 机，`--codec h264 --hdr on`：
+
+```
+[自动降级] --hdr on 需要 10-bit，H.264 没有这一档，改用 HEVC Main10
+协商结果: 1920x1080 60fps HEVC Main10
+[ 10s] 解码 578/578  28059 字节/帧
+```
+
+C 机（RX 5700 / AMF），`--hdr on`：
+
+```
+协商结果: 1920x1080 60fps HEVC Main10   hw frame pool: 1920x1088 P010(10bit)
+[ 10s] 解码 605/605  1912 字节/帧  60.0 fps   网卡实测 0.96 Mbps
+主机: Creating encoder [hevc_amf]
+主机: Color depth: 10-bit
+```
+
+## "颜色不崩"是怎么量的
+
+不是"我看着还行"，是把**缩放前的转换帧**（`SML_DUMP_CONV` 导出 `conv_*.bmp`）按同一画面统计：
+
+| 画面 | 平均 R | 平均 G | 平均 B | 绿色主导像素占比 |
+| --- | --- | --- | --- | --- |
+| HDR on（10-bit / P010） | 28.2 | 28.3 | 30.2 | 1.23% |
+| HDR off（8-bit / NV12） | 25.0 | 24.7 | 27.8 | 1.55% |
+
+同一素材、同一位置取样（每 8 像素取一点）。**三通道之间的关系没变**（R≈G、B 略高，因为素材背景是深蓝灰），绿色主导像素占比同量级 —— 说明色度没有被错采样成"绿屏/紫屏"。整体亮度比 8-bit 高约 3/25 ≈ 12%，是"10-bit 限幅范围 → 8-bit 全范围"的正常上抬，不是偏色。
+
+## 代码改动
+
+1. `core/src/smcore_main.cpp`
+   - `BuildVideoFormatMask()` 增加 `wantHdr`：只在 10-bit 档里挑；H.264 + HDR 自动降 HEVC Main10。
+   - `--hdr on|off` 解析（默认 off）；`--help` 文本。
+   - `VideoLoop()` 增加 `tenBit` 形参，按 `g_negVideoFormat & VIDEO_FORMAT_MASK_10BIT` 传。
+   - 主机能力预检补上 10-bit 与 444 的组合（降 AV1 时不再把 10-bit 丢掉）。
+2. `core/src/sml_decoder.h` / `.cpp`
+   - `OpenStream()` 增加 `bool tenBit`，`CreateFramesContext()` 按需建 **P010** 池子（原来固定 NV12）。
+3. `core/build/t06-run.ps1`：新增 `-Hdr on|off`。
+
+提交：`8f69a1e`
+
+## 没做到 / 无法验证
+
+- **没验证真 HDR 画面**：两台主机的桌面都是 SDR，主机日志明确 `Color coding: SDR (Rec. 601)`。要验证 HDR 的亮度映射，得把 A 机显示器切成 Windows HDR 模式再看；本轮没动主机显示设置（属于系统级改动，且会影响后续基线）。
+- **BT.2020 / PQ 不在我们的转换里**：D3D11 的 `YCbCr_Matrix` 只有 BT.601/709 两档，HDR10 的 BT.2020 + PQ 现在被当作 BT.709 SDR 处理。所以"颜色不崩"成立，"颜色准确"不成立。
+- **10-bit 的码率代价没单独测**：`--hdr on` 时每帧 28.0 KB 对 8-bit 的 28.0 KB，这次素材看不出差别；换成高对比素材应该会更大，没测。
+- 4:4:4 + 10-bit（`Rext10_444` / `High10_444`）只做了掩码和降级日志，**没有实测**，因为 4:4:4 本身还卡在客户端解码（见任务 4）。
