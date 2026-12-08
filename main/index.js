@@ -32,6 +32,60 @@ let renderHostHwnd = null;
 
 const writeRenderLog = (line) => console.log(`[render] ${line}`);
 
+/* ---------- T06 任务 6：把 smcore 的日志读回来给界面 ----------
+ * 预算（--bitrate，Moonlight 老口径）和实际视频码率（主机扣完 FEC/音频/开销后的上限）是两个数，
+ * 界面必须都显示，所以从 smcore 的输出里解析「协商结果」和每秒统计行，别让界面自己猜。
+ */
+let statusTimer = null;
+let lastStatusJSON = '';
+
+function parseStreamStatus(text) {
+  const out = {};
+  const nego = text.match(/协商结果:\s*(\d+)x(\d+)\s+(\d+)fps\s+([^\s]+)\s*请求\s*(\d+)\s*kbps\s*（主机侧视频上限\s*(\d+)\s*kbps）/);
+  if (nego) {
+    out.width = Number(nego[1]);
+    out.height = Number(nego[2]);
+    out.fps = Number(nego[3]);
+    out.format = nego[4];
+    out.budgetKbps = Number(nego[5]);
+    out.videoCapKbps = Number(nego[6]);
+  }
+  // 统计行：[ 10s] 收到 579 帧 / 解码 579 / 显示 579 / 平均每帧 27400 字节 / 60.0 fps / ...
+  const stat = text.match(/平均每帧\s*(\d+)\s*字节\s*\/\s*([\d.]+)\s*fps/);
+  if (stat) {
+    out.bytesPerFrame = Number(stat[1]);
+    out.actualFps = Number(stat[2]);
+    out.mbps = Math.round((Number(stat[1]) * 8 * Number(stat[2])) / 1e6 * 100) / 100;
+  }
+  const pool = text.match(/hw frame pool:\s*\d+x(\d+)\s*(\S+?),\s*\d+/);
+  if (pool) out.pool = pool[2];
+  return out;
+}
+
+function stopStatusWatch() {
+  if (statusTimer) clearInterval(statusTimer);
+  statusTimer = null;
+  lastStatusJSON = '';
+}
+
+function startStatusWatch() {
+  stopStatusWatch();
+  statusTimer = setInterval(() => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    let text = '';
+    try {
+      text = fs.readFileSync(STREAM_LOG, 'utf8');
+    } catch {
+      return;
+    }
+    const status = parseStreamStatus(text);
+    const json = JSON.stringify(status);
+    if (json === lastStatusJSON) return;
+    lastStatusJSON = json;
+    mainWindow.webContents.send('render:status', status);
+  }, 500);
+}
+
 const hwndToHex = (handle) => '0x' + handle.readBigUInt64LE(0).toString(16).toUpperCase();
 
 const renderRectLine = (slot) =>
@@ -43,6 +97,7 @@ let renderExit = Promise.resolve(); // resolves once the running smcore has real
 
 function stopRenderer(reason, graceMs = 6000) {
   const p = renderProc;
+  stopStatusWatch();
   if (!p) return renderExit;
   renderProc = null;
   try {
@@ -200,6 +255,19 @@ function registerIpc() {
     const seconds = Number(opts.seconds || process.env.SML_STREAM_SECONDS || 0);
     if (seconds > 0) args.push('--seconds', String(seconds));
 
+    // T06 任务 6：界面上的「分辨率 / 帧率 / 码率 / 色彩采样 / 解码器 / HDR」原样交给 smcore。
+    // 0 或空 = 不传，用 smcore 自己的默认值（1920x1080 / 60fps / 20000 kbps / 4:2:0 / auto / SDR）。
+    const vw = Number(opts.width || 0);
+    const vh = Number(opts.height || 0);
+    if (vw > 0 && vh > 0) args.push('--width', String(Math.round(vw)), '--height', String(Math.round(vh)));
+    const fps = Number(opts.fps || 0);
+    if (fps > 0) args.push('--fps', String(Math.round(fps)));
+    const bitrate = Number(opts.bitrate || 0);
+    if (bitrate > 0) args.push('--bitrate', String(Math.round(bitrate)));
+    if (opts.codec && opts.codec !== 'auto') args.push('--codec', String(opts.codec));
+    if (Number(opts.color) === 444) args.push('--color', '444');
+    if (opts.hdr) args.push('--hdr', 'on');
+
     const logFd = fs.openSync(STREAM_LOG, 'w');
     renderProc = spawn(STREAM_EXE, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -209,8 +277,10 @@ function registerIpc() {
     renderProc.stderr.on('data', (d) => fs.writeSync(logFd, d));
 
     renderProc.on('error', (err) => writeRenderLog(`spawn error: ${err.message}`));
+    startStatusWatch();
     renderProc.on('exit', (code, signal) => {
       writeRenderLog(`exited code=${code} signal=${signal}`);
+      stopStatusWatch();
       try {
         fs.closeSync(logFd);
       } catch {
@@ -219,6 +289,7 @@ function registerIpc() {
       renderProc = null;
     });
     writeRenderLog(`mount hwnd=${hwnd} slot=${JSON.stringify(slot)} pid=${renderProc.pid}`);
+    writeRenderLog(`args=${args.join(' ')}`);
     return { ok: true, hwnd, pid: renderProc.pid };
   });
 

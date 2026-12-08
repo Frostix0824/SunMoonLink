@@ -1446,6 +1446,7 @@ function viewHost(){
         </button>
       </div>
       <div id="videoSlot" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;border:1px solid #26303f"></div>
+      <div id="videoStats" class="sub-hint" style="margin:8px 0 0">预算 — / 实际视频码率 — / 实测 — / 帧 —</div>
     </div>
 
     <div class="fold ${S.fold.modes?'open':''}" data-f="modes">
@@ -1548,7 +1549,7 @@ function askFwd(){
 
 const SET_DEFS = {
   video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', body:()=>`
-    ${row('分辨率','跟随被控端时以对方桌面为准', `<select class="sel" data-opt="res">${['跟随被控端','跟随控制端','1080P','2K','4K','自定义'].map(o=>`<option${opt('res','跟随被控端')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
+    ${row('分辨率','跟随被控端时以对方桌面为准', `<select class="sel" data-opt="res">${['跟随被控端','跟随控制端','720P','1080P','2K','4K','自定义'].map(o=>`<option${opt('res','跟随被控端')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${['跟随被控端','跟随控制端','30 帧','60 帧','90 帧','120 帧','自定义'].map(o=>`<option${opt('fpsSel','跟随被控端')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('码率','自动按网络浮动，也可固定一个值', `<select class="sel" data-opt="bps">${['自动','2 Mbps','8 Mbps','20 Mbps','50 Mbps','自定义'].map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
@@ -1896,7 +1897,7 @@ const SUB_MAP = {
 /* 音质档位：高 24 位 / 48000 Hz；中 16 位 / 48000 Hz；低 16 位 / 44100 Hz */
 const RMENUS = {
   quality: () => `<div class="mt">画质</div>
-    ${rSel('分辨率','res',['跟随被控端','跟随控制端','1080P','2K','4K'],'跟随被控端')}
+    ${rSel('分辨率','res',['跟随被控端','跟随控制端','720P','1080P','2K','4K'],'跟随被控端')}
     ${rSel('帧率','fpsSel',FRAME_OPTS,'跟随被控端')}
     ${rSel('码率','bps',['自动','8 Mbps','20 Mbps','50 Mbps'],'自动')}
     ${rSw('HDR','hdr',S.tg.hdr)}
@@ -2312,11 +2313,51 @@ function videoFollow(){
   VIDEO.raf = requestAnimationFrame(videoFollow);
 }
 
+/* ===== T06 任务 6：把「画质」里的选项翻成 smcore 参数 ===== */
+const RES_MAP = { '720P':[1280,720], '1080P':[1920,1080], '2K':[2560,1440], '4K':[3840,2160] };
+const FPS_MAP = { '30 帧':30, '60 帧':60, '90 帧':90, '120 帧':120 };
+const BPS_MAP = { '2 Mbps':2000, '8 Mbps':8000, '20 Mbps':20000, '50 Mbps':50000 };
+const DEC_MAP = { 'AV1 硬解':'av1', 'H.265 硬解':'hevc', 'H.264 硬解':'h264' };
+
+function videoRequestOptions(){
+  const res = opt('res','跟随被控端');
+  const fpsSel = opt('fpsSel','跟随被控端');
+  const bps = opt('bps','自动');
+  const chroma = opt('chroma','4:2:0');
+  const dec = opt('dec','自动');
+  const o = {};
+  if(RES_MAP[res]){ o.width = RES_MAP[res][0]; o.height = RES_MAP[res][1]; o.label = res; }
+  else if(res === '跟随控制端'){
+    const dpr = window.devicePixelRatio || 1;
+    o.width = Math.round(screen.width * dpr);
+    o.height = Math.round(screen.height * dpr);
+    o.label = '跟随控制端';
+  } else { o.label = '跟随被控端'; }
+  if(FPS_MAP[fpsSel]) o.fps = FPS_MAP[fpsSel];
+  if(BPS_MAP[bps]) o.bitrate = BPS_MAP[bps];
+  if(DEC_MAP[dec]) o.codec = DEC_MAP[dec];
+  if(chroma === '4:4:4') o.color = 444;
+  if(S.tg && S.tg.hdr) o.hdr = true;
+  return o;
+}
+
+// 预算（--bitrate 老口径）和实际视频码率（主机扣完 FEC/音频/开销）必须同时显示
+function videoStatsText(st){
+  if(!st) return '';
+  const parts = [];
+  parts.push('预算 ' + (st.budgetKbps ? st.budgetKbps + ' kbps' : '—'));
+  parts.push('实际视频码率 ' + (st.videoCapKbps ? st.videoCapKbps + ' kbps' : '—'));
+  parts.push('实测 ' + (st.mbps ? st.mbps + ' Mbps' : '—'));
+  if(st.width) parts.push('帧 ' + st.width + '×' + st.height + (st.actualFps ? '@' + st.actualFps : '') + (st.format ? ' ' + st.format : ''));
+  return parts.join(' / ');
+}
+
 async function videoMount(){
   if(!window.sunmoon || !window.sunmoon.renderer){ toast('当前环境没有原生渲染桥'); return; }
   const rect = videoSlotRect();
   if(!rect){ toast('找不到画面区域'); return; }
-  const res = await window.sunmoon.renderer.mount({ slot: rect });
+  const req = videoRequestOptions();
+  const res = await window.sunmoon.renderer.mount({ slot: rect, ...req });
   if(!res || !res.ok){
     videoSetState('挂载失败');
     toast('挂载失败：' + ((res && res.error) || '未知错误'));
@@ -2324,7 +2365,11 @@ async function videoMount(){
   }
   VIDEO.mounted = true;
   VIDEO.last = rect;
-  videoSetState('已挂载 · ' + rect.w + '×' + rect.h + ' · hwnd ' + res.hwnd);
+  VIDEO.req = req;
+  videoSetState('已挂载 · ' + rect.w + '×' + rect.h + ' · hwnd ' + res.hwnd +
+                (req.label && req.label !== '跟随被控端' ? ' · 请求 ' + req.label : ''));
+  const st = document.getElementById('videoStats');
+  if(st) st.textContent = videoStatsText(null) || '等主机协商…';
   VIDEO.raf = requestAnimationFrame(videoFollow);
 }
 
@@ -3559,6 +3604,25 @@ render();
 /* 自动化验证：主进程带 SML_RENDER_AUTOMOUNT=1 时替我们点一次挂载，平时不会触发 */
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onAutomount){
   window.sunmoon.renderer.onAutomount(()=>{ if(!VIDEO.mounted) videoMount(); });
+}
+
+/* T06 任务 6：smcore 的真实状态回显（预算 / 实际视频码率 / 实测 / 帧尺寸）。
+ * 任务 2 的老教训：请求尺寸高于主机采集尺寸时 Sunshine 会放大编码，白烧带宽，
+ * 所以这里对不上就必须说出来，不能让用户以为选了 4K 就是 4K。 */
+if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus){
+  window.sunmoon.renderer.onStatus((st)=>{
+    const el = document.getElementById('videoStats');
+    if(!el) return;
+    let text = videoStatsText(st);
+    const req = VIDEO.req || {};
+    const localW = Math.round((screen.width || 0) * (window.devicePixelRatio || 1));
+    if(req.width && st && st.width && st.width !== req.width){
+      text += ' · 主机没按 ' + req.width + '×' + req.height + ' 给，实际帧是 ' + st.width + '×' + st.height;
+    } else if(req.width && localW && req.width > localW){
+      text += ' · 请求高于本机屏幕：主机桌面若更小会被放大编码，白烧带宽';
+    }
+    el.textContent = text;
+  });
 }</script>
 </body>
 </html>
