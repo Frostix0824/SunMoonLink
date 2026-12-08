@@ -423,6 +423,8 @@ smcore.exe --selftest                                               # 离线自�
       --dump-back 目录（每 60 帧回读一次交换链后缓冲，调试用）
 运行期由 stdin 收 `rect x y w h`（跟页面心跳）和 `quit`；Q / Esc 键轮询退出。
 没有 --window、没有独立窗口，也没有 fallback：这是设计，不是遗漏。
+
+`--cancel` 和 `--selftest` **不需要** `--child-of`：它们只跟主机 HTTP API 打交道、不画画面，判定放在挂载门之前（曾经放在门后面，结果主机被占死时连释放都要先开一个 Electron 窗口，等于把应急出口锁了）。`smlrender.exe` 只剩开发用的文件回放自检，不进安装包，App 只 spawn `smcore.exe`。
 ```
 
 ## 下一步
