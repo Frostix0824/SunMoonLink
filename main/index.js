@@ -30,7 +30,19 @@ const STREAM_LOG = path.join(__dirname, '..', 'core', 'build', 'stream-ui.log');
 let renderProc = null;
 let renderHostHwnd = null;
 
-const writeRenderLog = (line) => console.log(`[render] ${line}`);
+// T07：主进程的 console 平时没人收（用 Start-Process 直接起 electron，没有重定向），
+// 所以同一行还要落到文件，才能回答"到底是谁按了停止"。
+const writeRenderLog = (line) => {
+  console.log(`[render] ${line}`);
+  try {
+    fs.appendFileSync(
+      path.join(__dirname, '..', 'core', 'build', 't07-render.log'),
+      `${new Date().toISOString()} [render] ${line}\n`
+    );
+  } catch {
+    /* 诊断写失败不影响功能 */
+  }
+};
 
 /* ---------- T06 任务 6：把 smcore 的日志读回来给界面 ----------
  * 预算（--bitrate，Moonlight 老口径）和实际视频码率（主机扣完 FEC/音频/开销后的上限）是两个数，
@@ -60,6 +72,15 @@ function parseStreamStatus(text) {
   }
   const pool = text.match(/hw frame pool:\s*\d+x(\d+)\s*(\S+?),\s*\d+/);
   if (pool) out.pool = pool[2];
+  // 收帧心跳：smcore 连续 2 秒没收到画面就判定断开，并打一行「连接中断」。
+  // V0.1 不重连，所以这里只把状态推给界面，让用户自己重新挂载。
+  if (/连接中断/.test(text)) {
+    out.connected = false;
+    const m = text.match(/连接中断：连续\s*([\d.]+)\s*秒没有收到画面/);
+    if (m) out.stallSec = Number(m[1]);
+  } else if (nego) {
+    out.connected = true;
+  }
   return out;
 }
 
@@ -249,7 +270,10 @@ function registerIpc() {
       '--pin', opts.pin || process.env.SML_STREAM_PIN || '1234',
       '--child-of', hwnd,
       '--slot-rect',
-      `${Math.round(slot.x)},${Math.round(slot.y)},${Math.round(slot.w)},${Math.round(slot.h)}`
+      `${Math.round(slot.x)},${Math.round(slot.y)},${Math.round(slot.w)},${Math.round(slot.h)}`,
+      // smcore 的 --seconds 默认 180（跑基准用的），应用里必须显式关掉，
+      // 否则任何一次串流都会在整整 3 分钟时被自己停掉、主机返回 FREE。
+      '--seconds', '0'
     ];
     const web = opts.web || process.env.SML_STREAM_WEB;
     if (web) args.push('--web', web);
@@ -314,7 +338,18 @@ function registerIpc() {
     return { ok: true };
   });
 
-  ipcMain.handle('render:unmount', () => {
+  ipcMain.handle('render:unmount', (_event, info) => {
+    // T07: 卸载等于断流，把触发点和视图状态落到文件里（主进程 console 平时没人收）。
+    try {
+      fs.appendFileSync(
+        path.join(__dirname, '..', 'core', 'build', 't07-unmount.log'),
+        `${new Date().toISOString()} ${
+          info && typeof info === 'object' ? JSON.stringify(info) : String(info || '')
+        }\n`
+      );
+    } catch {
+      /* 诊断写失败不影响功能 */
+    }
     stopRenderer('unmount');
     return { ok: true };
   });

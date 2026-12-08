@@ -52,6 +52,11 @@ static std::atomic<bool> g_quit{false};
 static std::atomic<long long> g_videoFrames{0};
 static std::atomic<long long> g_videoBytes{0};
 static std::atomic<bool> g_connected{false};
+// 收帧心跳（-1 = 还没收到过帧）。主机即使桌面完全静止，也会按目标帧率补重复帧，所以
+// "连续一段时间没有新解码单元"就是链路死了，不用等 TCP 超时（那个要十几秒到几十秒，
+// 用户看到的是画面定格却什么都点不动）。只看收帧，不看发送失败——发送失败发现得太晚。
+static std::atomic<long long> g_lastFrameMs{-1};
+static const long long kStallMs = 2000;
 // Repeat-frame accounting. When the capture source has nothing new, Sunshine re-sends the previous
 // encoded packet verbatim (only the timestamp moves), so consecutive units are byte-identical.
 // Requesting a frame rate above the source refresh rate therefore yields a duplicate ratio near
@@ -530,6 +535,7 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key) {
 
 static int DrSubmit(PDECODE_UNIT du) {
     if (!du) return DR_OK;
+    g_lastFrameMs.store(NowMs());   // 心跳只看"有没有帧到"，和下面任何一条丢弃逻辑无关
     g_videoFrames++;
     g_videoBytes += du->fullLength;
 
@@ -850,6 +856,33 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         }
         escPrev = esc;
     }
+
+        // 收帧超时心跳：每 500ms 看一眼，连续 2 秒没有新帧就判定断开。
+        // 判定后只做三件事：本地状态清零补松、告诉界面「连接中断」、停止发送。
+        // 不重连、不重试（V0.1 没有重连），恢复后必须由用户重新挂载。
+        {
+            static auto hbNext = std::chrono::steady_clock::now();
+            static bool declared = false;
+            const auto hbNow = std::chrono::steady_clock::now();
+            if (!declared && hbNow >= hbNext) {
+                hbNext = hbNow + std::chrono::milliseconds(500);
+                const long long last = g_lastFrameMs.load();
+                // 至少收到 30 帧才启用判断：握手后头几秒是"先给一张、等 IDR"的稀疏期，
+                // 实测开局 5 秒只有 12 帧（2.4 fps），那时候判 2 秒没帧就是误报——
+                // 误报的代价是整场都把输入停掉，比漏报更糟。
+                if (last >= 0 && g_videoFrames.load() >= 30) {
+                    const long long gap = NowMs() - last;
+                    if (gap >= kStallMs) {
+                        declared = true;
+                        std::printf("\n连接中断：连续 %.1f 秒没有收到画面（已停止发送，请重新连接）\n",
+                                    (double)gap / 1000.0);
+                        std::fflush(stdout);
+                        g_connected = false;   // 输入泵的 Active() 直接看这个：立刻停发
+                        if (sml::InputPump* p = g_inputPump.load()) p->RequestReleaseAll(true);
+                    }
+                }
+            }
+        }
 
         // Glue the picture onto the host's slot (drag / resize / DPI / minimize all show up here).
         sml::EmbedHost::Placement place;
@@ -1180,9 +1213,16 @@ static ServerInfo FetchServerInfo(const std::string& host, const std::string& ui
     // is read from a separate TLS call; the other fields stay from the plain response because
     // the TLS one is empty while we are still unpaired.
     if (!certPem.empty()) {
-        auto t = HttpGetTls(host, si.httpsPort, query, certPem, keyPem, 8000);
-        if (t.Ok()) {
-            si.paired = XmlTag(t.body, "PairStatus") == "1";
+        // 这次调用偶尔会超时（本机实测过两次），而它一失败 paired 就停在默认的 false，
+        // 于是明明配对过也要卡 120 秒等 PIN。重试一次就够，代价比多等两分钟小得多。
+        for (int attempt = 1; attempt <= 2; ++attempt) {
+            auto t = HttpGetTls(host, si.httpsPort, query, certPem, keyPem, 8000);
+            if (t.Ok()) {
+                si.paired = XmlTag(t.body, "PairStatus") == "1";
+                break;
+            }
+            std::printf("  serverinfo(https) 第 %d 次失败: %s%s\n", attempt, ErrText(t).c_str(),
+                        attempt < 2 ? "，重试一次" : "，按未配对处理");
         }
     }
     si.appVersion = XmlTag(si.xml, "appversion");
