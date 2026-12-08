@@ -18,15 +18,15 @@ const APP_ICON = path.join(__dirname, '..', 'build', 'icon.ico');
 let mainWindow = null;
 let configStore = null;
 
-/* ---------- T04 阶段 B：原生渲染窗口（独立子进程 smlrender.exe） ----------
- * 只用 HWND 做父子窗口挂载，画面完全不经过 Chromium：
- *   Electron 拿到自己的 HWND → 子进程 SetParent 成 WS_CHILD → 自己每帧贴到 slot 位置。
- * 主进程只负责：启动 / 转发 slot 矩形 / 关闭，不碰渲染。
+/* ---------- T05 阶段 C：串流画面挂进卡片 ----------
+ * 只有这一条呈现路径：smcore.exe 自己解码，并把画面作为 overlay 窗口钉在卡片槽位上
+ * （和 T04 的 smlrender 用同一套 sml::EmbedHost / Renderer 代码）。主进程只负责：
+ * 启动 / 转发 slot 矩形 / 关闭，不碰渲染。
  */
-const RENDERER_EXE = path.join(__dirname, '..', 'core', 'build', 'Release', 'smlrender.exe');
-const RENDERER_STREAM = path.join(__dirname, '..', 'core', 'build', 'testdata', 'test.h264');
+const STREAM_EXE = path.join(__dirname, '..', 'core', 'build', 'Release', 'smcore.exe');
 // 验收脚本用的实时回显文件（页面每 100ms 覆盖写一次，带毫秒时间戳）
 const RENDER_PROBE_FILE = path.join(__dirname, '..', 'core', 'build', 'testdata', 'slot-rect.json');
+const STREAM_LOG = path.join(__dirname, '..', 'core', 'build', 'stream-ui.log');
 let renderProc = null;
 let renderHostHwnd = null;
 
@@ -39,25 +39,35 @@ const renderRectLine = (slot) =>
   `${Math.max(1, Math.round(slot.h))}\n`;
 
 /** 关掉渲染子进程：先发 quit（管道 EOF 也会让它自己退），1.5 秒还不走就强杀。 */
-function stopRenderer(reason) {
+let renderExit = Promise.resolve(); // resolves once the running smcore has really exited
+
+function stopRenderer(reason, graceMs = 6000) {
   const p = renderProc;
-  if (!p) return;
+  if (!p) return renderExit;
   renderProc = null;
   try {
     if (p.stdin && p.stdin.writable) p.stdin.end('quit\n');
   } catch {
     /* already gone */
   }
+  // Grace period covers smcore's own teardown (LiStopConnection + /cancel), otherwise the host
+  // keeps the app BUSY and the next launch spirals into "主机上还有应用没结束".
   const killer = setTimeout(() => {
     try {
       p.kill();
     } catch {
       /* nothing to kill */
     }
-  }, 1500);
+  }, graceMs);
   killer.unref?.();
-  p.once('exit', () => clearTimeout(killer));
+  renderExit = new Promise((resolve) => {
+    p.once('exit', () => {
+      clearTimeout(killer);
+      resolve();
+    });
+  });
   writeRenderLog(`stop (${reason}) pid=${p.pid}`);
+  return renderExit;
 }
 
 function createMainWindow() {
@@ -161,38 +171,51 @@ function registerIpc() {
     return !!(w && w.isMaximized());
   });
 
-  /* ---------- T04 阶段 B：原生渲染窗口 ---------- */
-  ipcMain.handle('render:mount', (_event, opts = {}) => {
+  /* ---------- T05 阶段 C：串流画面挂进卡片 ---------- */
+  ipcMain.handle('render:mount', async (_event, opts = {}) => {
     const w = win();
     if (!w) return { ok: false, error: 'main window is gone' };
-    if (!fs.existsSync(RENDERER_EXE)) {
-      return { ok: false, error: `smlrender.exe not found: ${RENDERER_EXE}` };
+    if (!fs.existsSync(STREAM_EXE)) {
+      return { ok: false, error: `smcore.exe not found: ${STREAM_EXE}` };
     }
-    const file = opts.file && fs.existsSync(opts.file) ? opts.file : RENDERER_STREAM;
-    if (!fs.existsSync(file)) return { ok: false, error: `stream file not found: ${file}` };
+    const host = opts.host || process.env.SML_STREAM_HOST || '';
+    if (!host) return { ok: false, error: '没有主机地址（SML_STREAM_HOST）' };
 
-    stopRenderer('remount');
+    // Wait for the previous smcore to finish its own teardown, or the host answers the next
+    // /launch with "还有应用没结束".
+    await stopRenderer('remount');
     const hwnd = hwndToHex(w.getNativeWindowHandle());
     renderHostHwnd = hwnd;
     const slot = opts.slot || { x: 0, y: 0, w: 320, h: 180 };
 
-    renderProc = spawn(
-      RENDERER_EXE,
-      [
-        '--child-of',
-        hwnd,
-        '--slot-rect',
-        `${Math.round(slot.x)},${Math.round(slot.y)},${Math.round(slot.w)},${Math.round(slot.h)}`,
-        '--file',
-        file,
-        '--loop'
-      ],
-      { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true }
-    );
+    const args = [
+      '--host', host,
+      '--pin', opts.pin || process.env.SML_STREAM_PIN || '1234',
+      '--child-of', hwnd,
+      '--slot-rect',
+      `${Math.round(slot.x)},${Math.round(slot.y)},${Math.round(slot.w)},${Math.round(slot.h)}`
+    ];
+    const web = opts.web || process.env.SML_STREAM_WEB;
+    if (web) args.push('--web', web);
+    const seconds = Number(opts.seconds || process.env.SML_STREAM_SECONDS || 0);
+    if (seconds > 0) args.push('--seconds', String(seconds));
+
+    const logFd = fs.openSync(STREAM_LOG, 'w');
+    renderProc = spawn(STREAM_EXE, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true
+    });
+    renderProc.stdout.on('data', (d) => fs.writeSync(logFd, d));
+    renderProc.stderr.on('data', (d) => fs.writeSync(logFd, d));
 
     renderProc.on('error', (err) => writeRenderLog(`spawn error: ${err.message}`));
     renderProc.on('exit', (code, signal) => {
       writeRenderLog(`exited code=${code} signal=${signal}`);
+      try {
+        fs.closeSync(logFd);
+      } catch {
+        /* already closed */
+      }
       renderProc = null;
     });
     writeRenderLog(`mount hwnd=${hwnd} slot=${JSON.stringify(slot)} pid=${renderProc.pid}`);
@@ -256,9 +279,21 @@ if (!app.requestSingleInstanceLock()) {
     });
   });
 
-  app.on('before-quit', () => {
+  let quitReady = false;
+  app.on('before-quit', (event) => {
+    if (quitReady) {
+      if (configStore) configStore.flush();
+      return;
+    }
+    quitReady = true;
+    // Holding the quit for a moment is the only way smcore gets to run its own teardown
+    // (LiStopConnection + /cancel). Killing the child on quit leaves the host BUSY.
+    event.preventDefault();
     stopRenderer('app quit');
-    if (configStore) configStore.flush();
+    Promise.race([renderExit, new Promise((resolve) => setTimeout(resolve, 8000))]).then(() => {
+      if (configStore) configStore.flush();
+      app.quit();
+    });
   });
 
   app.on('window-all-closed', () => {

@@ -356,18 +356,72 @@ replay 结束: 收到 360 帧 / 显示 360 / 解码错误 0 / 重建 3 次
 
 开窗头 1 秒冲到 24，之后深度恒为 0、峰值偶发 1–5，符合判据（长期 ≥10 才算延迟在涨）。退出后 `/cancel` 200、`主机状态: SUNSHINE_SERVER_FREE`，共 3311 帧。
 
+## 阶段 C 收尾：画面挂进卡片（overlay 单一呈现路径，2026-12-08）
+
+用户要求「只留一条呈现路径」，于是独立窗口那套整段删掉，不留开关、不留 fallback：
+
+- 新增 `core/src/sml_embed.{h,cpp}`：把 T04 的挂载几何抽成 `sml::EmbedHost`（`Bind / SetSlot / Sync / CreateOverlay`）。slot 矩形按**物理像素 1:1** 落位（页面已经给了 CSS×dpr 的值，这里再乘一次 DPI 就是 125%/150% 溢出的老病），clamp 到宿主客户区，`SWP_NOZORDER` 只移动不抬升，宿主最小化时 `SW_HIDE`，宿主没了上报 `HostGone`，每 2 s 打一行 `rectcheck page/client/ours/expect` 三矩形自检。
+- `smcore` 删掉 `CreateVideoWindow` / `VideoWndProc` / `--window` / 「只计数不显示」的退化分支。`--child-of` 变成**必填**，没给就直接报错退出；槽位初值走 `--slot-rect`，运行期由 stdin 的 `rect x y w h` 跟页面心跳；overlay 点击穿透、永远拿不到焦点，所以退出改成 `GetAsyncKeyState` 轮询 Q/Esc。
+- `main/index.js` 的 `render:mount` 从 spawn `smlrender.exe`（文件回放）改成 spawn `smcore.exe`（真串流），日志 `core/build/stream-ui.log`。
+- 顺带修掉两个真问题：① `VideoLoop` 只建了 overlay 窗口却忘了 `Bind` 宿主 → `host_` 为空，第一帧就判 `HostGone` 退出（现象是「收到 7 帧就停」）；② 退出时 Electron 1.5 s 就把子进程杀了，`smcore` 走不完 `LiStopConnection + /cancel`，主机一直 BUSY，下次启动陷入「主机上还有应用没结束」的 31 次重试。现在 `stopRenderer` 等子进程真退出（最多 6 s），`before-quit` 拦一次 quit 等收尾跑完。
+- 还修了恢复瞬间的一个小瑕疵：取消最小化后有几毫秒宿主仍报图标占位客户区（144×20 @ -31992,-32000），照那个矩形落位会被 clamp 成 1×1 并在屏幕外闪一下。现在客户区 < 64 px 时保持上一份好几何、这一帧不落位。
+
+实测（100%，`overlay-suite.ps1 -Scale 1.0`，日志 `core/build/shots/s100-log-*`）：
+
+```
+[  0.628] I host dpi=96 (scale 100%)
+[  0.629] I overlay placed: 1045,557 785x442 (host client 1180x760 at screen 690,316, dpi 96)
+[  0.629] I rectcheck page=(355,241 785x442) client=(690,316 1180x760) ours=(1045,557 785x442) expect=(1045,557) ok
+[  7.620] I overlay placed: 1205,653 785x442 (host client 1180x760 at screen 850,412, dpi 96)   # 窗口拖动 160,96 后 0.1 s 内跟上
+[ 12.834] I host minimized -> overlay hidden
+[ 15s] 收到 470 帧 / 解码 470 / 显示 384 / ... / 31.0 fps / 队列 0 (峰值 1)                      # 隐藏期间只差 86 帧，队列没堆
+[ 16.851] I host restored -> overlay shown
+[ 16.851] I rectcheck ... ok                                                                    # 恢复后第一行就是精确位置，无 1x1 闪烁
+[ 20s] 收到 625 帧 / 解码 625 / 显示 501 / ... / 31.0 fps / 队列 0 (峰值 1)                      # 差 124 并保持不变，说明没补帧、没积压
+已停止，共收到 728 帧
+主机状态: SUNSHINE_SERVER_FREE
+```
+
+150% 口径（`-Scale 1.5`，即 Chromium `--force-device-scale-factor=1.5`：窗口物理 1791×1153、页面 dpr=1.5、CSS 布局与 100% 相同，页面交出的物理矩形 1.5 倍）：
+
+```
+slot = 532,359 1179x663  dpr=1.5
+[  0.605] I overlay placed: 927,484 1179x663 (host client 1769x1142 at screen 395,125, dpi 96)
+[  0.605] I rectcheck page=(532,359 1179x663) client=(395,125 1769x1142) ours=(927,484 1179x663) expect=(927,484) ok
+```
+
+ours 与 expect 一致、全程没出现 `CLAMPED`，截图里画面正好落在卡片内、四个圆角都没越界。**注意口径**：本机系统缩放仍是 100%（`AppliedDPI=96`），150% 是用 Electron 的 device-scale-factor 复现页面→渲染端的 1.5 倍坐标换算；真机 150% 系统缩放未切（要重登）。
+
+画面证据（提交里带的）：`docs/shots/overlay-before.png`（挂载前，黑卡片 + 「未挂载」）、`docs/shots/overlay-after-100.png`、`docs/shots/overlay-after-150.png`。
+
+`ProbeAuSize` 耗时（用户判据 > 50 ms 就要换方案）：
+
+```
+[探测] 整 AU 软解 28544 字节 -> 1920x1080，耗时 5.00 ms          # 线上真实 AU
+[探测] 整 AU 软解 115112 字节 -> 1920x1080，耗时 4.00 ms         # 回放 1080p 段
+[探测] 整 AU 软解 65910 字节 -> 1280x720，耗时 2.00 ms           # 回放 720p 段
+[探测] 整 AU 软解 115112 字节 -> 1920x1080，耗时 3.00 ms
+探测 3.0 ms(最大 4.0, 3 次)
+```
+
+单次 2–5 ms，最大 4.0 ms，离 50 ms 差一个数量级；切换本身是罕见事件，低配机上也不会卡出可感知的一顿。
+
+回归：`smlrender.exe`（T04 文件回放）在 `Player` 重构后仍正常，6 s 349 帧、`drop=0`、`fps≈60`、`rectcheck ok`（`core/build/run_smlrender_regress.log`）。
+
 ## 用法
 
 ```
-smcore.exe --host 10.126.126.22 --pin 1234                     # 正常串流（默认 1920x1080@60 20000kbps H.264）
-smcore.exe --host 10.126.126.22 --pin 1234 --window            # 解码并画到独立窗口，Q/Esc 退出
-smcore.exe --host 10.126.126.22 --cancel                       # 主机还挂着上一个应用时，强制释放
-smcore.exe --selftest                                          # 离线自检 AES / SHA256
+smcore.exe --host 10.126.126.22 --pin 1234 --child-of 0x1C123C --slot-rect 355,241,785,442
+                                                                     # 唯一入口：把画面挂进宿主窗口的槽位
+smcore.exe --host 10.126.126.22 --pin 1234 --cancel                 # 主机还挂着上一个应用时，强制释放
+smcore.exe --selftest                                               # 离线自检 AES / SHA256
 可选：--seconds N（跑 N 秒后自动收尾，0=一直跑）、--pair-timeout N、--appid N、--width/--height/--fps/--bitrate、
       --packet-size N（手动指定视频包大小）、--no-mtu-probe（不探测路径 MTU）、
       --web 账号:密码（自动提交 PIN）、--log 文件（自己写日志，便于在真实控制台里按 Ctrl+C 测试）、
       --replay 文件.264（离线回放，走同一条解码/重建路径，用于构造流内 SPS 变化）、
       --dump-back 目录（每 60 帧回读一次交换链后缓冲，调试用）
+运行期由 stdin 收 `rect x y w h`（跟页面心跳）和 `quit`；Q / Esc 键轮询退出。
+没有 --window、没有独立窗口，也没有 fallback：这是设计，不是遗漏。
 ```
 
 ## 下一步

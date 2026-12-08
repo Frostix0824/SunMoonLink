@@ -7,6 +7,8 @@
 namespace sml {
 
 bool LogOpen(const std::string& path, bool mirrorToConsole);
+// No file, mirror-only: for callers that already redirected stdout to their own log (smcore).
+bool LogOpenConsole();
 void LogClose();
 const std::string& LogPath();
 
