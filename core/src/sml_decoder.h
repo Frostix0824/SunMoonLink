@@ -36,7 +36,7 @@ public:
     // Phase C (network mode): no demuxer. The caller pushes complete Annex-B access units
     // (SPS/PPS/IDR/slice concatenated) and pulls decoded frames. Same D3D11VA pool as file mode,
     // so the renderer path is identical.
-    bool OpenStream(Gpu* gpu, int hintW, int hintH, AVCodecID codecId, std::string* err);
+    bool OpenStream(Gpu* gpu, int hintW, int hintH, AVCodecID codecId, bool tenBit, std::string* err);
     bool FeedPacket(const uint8_t* data, int len, bool keyframe, std::string* err);
     AVFrame* PullFrame(std::string* err, double* decodeMs);
     int codecWidth() const { return codec_ ? codec_->width : 0; }
@@ -71,7 +71,7 @@ private:
     bool OpenCodec(Gpu* gpu, int codecId, std::string* err);
     bool CheckFirstFrame(std::string* err);
     bool CreateHwDevice(std::string* err);
-    bool CreateFramesContext(int w, int h, std::string* err);
+    bool CreateFramesContext(int w, int h, bool tenBit, std::string* err);
     bool Reconfigure(int w, int h, std::string* err);
 
     AVFormatContext* fmt_ = nullptr;
@@ -93,6 +93,7 @@ private:
     double fps_ = 60.0;
     bool eof_ = false;
     bool eofSent_ = false;
+    bool tenBit_ = false;      // 协商到 Main10（HDR）时，D3D11VA 的池子要按 P010 建
     bool checkedFirstFrame_ = false;
     int failStreak_ = 0;
     int64_t framesDecoded_ = 0;

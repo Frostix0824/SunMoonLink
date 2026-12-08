@@ -114,7 +114,7 @@ bool Decoder::CreateHwDevice(std::string* err) {
     return true;
 }
 
-bool Decoder::CreateFramesContext(int w, int h, std::string* err) {
+bool Decoder::CreateFramesContext(int w, int h, bool tenBit, std::string* err) {
     framesRef_ = av_hwframe_ctx_alloc(devRef_);
     if (!framesRef_) {
         *err = "av_hwframe_ctx_alloc failed";
@@ -122,7 +122,7 @@ bool Decoder::CreateFramesContext(int w, int h, std::string* err) {
     }
     AVHWFramesContext* fc = (AVHWFramesContext*)framesRef_->data;
     fc->format = AV_PIX_FMT_D3D11;
-    fc->sw_format = AV_PIX_FMT_NV12;
+    fc->sw_format = tenBit ? AV_PIX_FMT_P010 : AV_PIX_FMT_NV12;   // Main10 -> P010 (10-bit 4:2:0)
     fc->width = w;
     fc->height = h;
     // Must be > 0: FFmpeg's d3d11va decoder needs one array texture to decode into.
@@ -138,7 +138,8 @@ bool Decoder::CreateFramesContext(int w, int h, std::string* err) {
         av_buffer_unref(&framesRef_);
         return false;
     }
-    LOGI("hw frame pool: %dx%d NV12, %d slices, decoder|shader-resource", w, h, poolSize_);
+    LOGI("hw frame pool: %dx%d %s, %d slices, decoder|shader-resource", w, h,
+         tenBit ? "P010(10bit)" : "NV12", poolSize_);
     return true;
 }
 
@@ -166,7 +167,7 @@ bool Decoder::OpenCodec(Gpu* gpu, int codecId, std::string* err) {
     codec_->thread_type = 0;
 
     if (!CreateHwDevice(err)) return false;
-    if (!CreateFramesContext(codedW_, codedH_, err)) return false;
+    if (!CreateFramesContext(codedW_, codedH_, tenBit_, err)) return false;
     codec_->hw_device_ctx = av_buffer_ref(devRef_);
     codec_->hw_frames_ctx = av_buffer_ref(framesRef_);
     codec_->get_format = &Decoder::GetFormat;
@@ -199,7 +200,8 @@ bool Decoder::OpenCodec(Gpu* gpu, int codecId, std::string* err) {
     return true;
 }
 
-bool Decoder::OpenStream(Gpu* gpu, int hintW, int hintH, AVCodecID codecId, std::string* err) {
+bool Decoder::OpenStream(Gpu* gpu, int hintW, int hintH, AVCodecID codecId, bool tenBit,
+                         std::string* err) {
     Close();
     *err = "";
     g_logLevel = getenv("SML_FFDEBUG") ? AV_LOG_DEBUG : AV_LOG_WARNING;
@@ -210,6 +212,7 @@ bool Decoder::OpenStream(Gpu* gpu, int hintW, int hintH, AVCodecID codecId, std:
         *err = "stream mode needs a non-zero size hint";
         return false;
     }
+    tenBit_ = tenBit;
     w_ = hintW;
     h_ = hintH;
     // H.264 codes in 16x16 macroblocks: 1080p is 1088 rows on the wire. HEVC/AV1 use CTBs but the
@@ -368,7 +371,7 @@ bool Decoder::Open(const std::string& path, Gpu* gpu, int fpsOverride, std::stri
     codedH_ = (codec_->coded_height > alignH) ? codec_->coded_height : alignH;
 
     if (!CreateHwDevice(err)) return false;
-    if (!CreateFramesContext(codedW_, codedH_, err)) return false;
+    if (!CreateFramesContext(codedW_, codedH_, tenBit_, err)) return false;
     codec_->hw_device_ctx = av_buffer_ref(devRef_);
     codec_->hw_frames_ctx = av_buffer_ref(framesRef_);
     codec_->get_format = &Decoder::GetFormat;
@@ -446,7 +449,7 @@ bool Decoder::Reconfigure(int w, int h, std::string* err) {
     codedW_ = codec_->coded_width > 0 ? codec_->coded_width : w;
     codedH_ = codec_->coded_height > 0 ? codec_->coded_height : h;
     av_buffer_unref(&framesRef_);
-    if (!CreateFramesContext(codedW_, codedH_, err)) return false;
+    if (!CreateFramesContext(codedW_, codedH_, tenBit_, err)) return false;
     av_buffer_unref(&codec_->hw_frames_ctx);
     codec_->hw_frames_ctx = av_buffer_ref(framesRef_);
     avcodec_flush_buffers(codec_);
