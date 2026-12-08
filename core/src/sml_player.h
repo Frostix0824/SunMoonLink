@@ -12,6 +12,7 @@
 #include <windows.h>
 
 #include "sml_decoder.h"
+#include "sml_embed.h"
 #include "sml_gpu.h"
 #include "sml_renderer.h"
 
@@ -151,11 +152,7 @@ private:
 
     // child mode state
     std::mutex slotMu_;
-    int slotX_ = 0, slotY_ = 0, slotW_ = 0, slotH_ = 0;
-    bool slotSet_ = false;
-    int appliedX_ = -99999, appliedY_ = -99999, appliedW_ = -1, appliedH_ = -1;
-    unsigned lastHostDpi_ = 0;
-    double lastRectCheckMs_ = -1000.0;  // 2 s self check: page rect / client rect / our rect
+    EmbedHost embed_;
     HMONITOR lastHostMon_ = nullptr;
     bool hostGone_ = false;
     bool hiddenWithHost_ = false;

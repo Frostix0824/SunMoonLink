@@ -41,6 +41,7 @@ add_library(sml_core STATIC
     src/sml_gpu.cpp
     src/sml_renderer.cpp
     src/sml_decoder.cpp
+    src/sml_embed.cpp
     src/sml_player.cpp
 )
 

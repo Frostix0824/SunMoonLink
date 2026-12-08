@@ -74,6 +74,13 @@ bool LogOpen(const std::string& path, bool mirrorToConsole) {
     return true;
 }
 
+bool LogOpenConsole() {
+    EnsureClock();
+    std::lock_guard<std::mutex> lk(g_mu);
+    g_console = true;   // no file: the caller already owns stdout (smcore redirects it to --log)
+    return true;
+}
+
 void LogClose() {
     std::lock_guard<std::mutex> lk(g_mu);
     if (g_file) {

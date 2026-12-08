@@ -23,6 +23,7 @@ void Player::Fatal(const std::string& msg) {
 int Player::Run(HWND hwnd, const PlayerConfig& cfg) {
     hwnd_ = hwnd;
     cfg_ = cfg;
+    if (cfg_.hostParent) embed_.Bind(cfg_.hostParent, hwnd, cfg_.overlayMode);
     startMs_ = NowMs();
     frameEvent_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
 
@@ -506,128 +507,47 @@ void Player::RebuildNow() {
 
 void Player::SetSlotRect(int x, int y, int w, int h) {
     std::lock_guard<std::mutex> g(slotMu_);
-    slotX_ = x;
-    slotY_ = y;
-    slotW_ = w;
-    slotH_ = h;
-    slotSet_ = true;
+    embed_.SetSlot(x, y, w, h);
 }
 
-// Embed geometry: keep our window exactly on top of the host's slot rect, re-read every frame.
-// Two modes:
-//   overlayMode -> our window is a borderless OWNED top-level window, so we position it in
-//                  SCREEN pixels (host client origin + slot offset). This is what works over
-//                  Electron, whose top-level window has no redirection surface for children.
-//   childMode   -> our window is a WS_CHILD, positions are host-client pixels.
+// Embed geometry now lives in sml::EmbedHost (shared with smcore.exe). This wrapper only adds
+// the player-side reactions: re-anchor the clock while the host is minimized, and re-check the
+// adapter when the host moves to another monitor.
 bool Player::UpdateEmbedGeometry() {
-    if (!cfg_.hostParent || !IsWindow(cfg_.hostParent)) {
+    EmbedHost::Placement p;
+    EmbedHost::State st;
+    {
+        std::lock_guard<std::mutex> g(slotMu_);
+        st = embed_.Sync(&p);
+    }
+    hiddenWithHost_ = embed_.Hidden();
+
+    if (st == EmbedHost::State::HostGone) {
         if (!hostGone_) {
             hostGone_ = true;
-            LOGE("host window 0x%llX no longer exists -> shutting down",
-                 (unsigned long long)(uintptr_t)cfg_.hostParent);
             PostMessageW(hwnd_, WM_CLOSE, 0, 0);
         }
         return true;
     }
-
-    RECT pc{};
-    GetClientRect(cfg_.hostParent, &pc);
-    const int cw = (int)(pc.right - pc.left);
-    const int ch = (int)(pc.bottom - pc.top);
-    const bool hostHidden = IsIconic(cfg_.hostParent) || cw <= 0 || ch <= 0;
-
-    if (hostHidden) {
-        // Host minimized: freeze the timeline and, in overlay mode, disappear with it.
+    if (st == EmbedHost::State::Hidden) {
+        // Host minimized: freeze the timeline, otherwise restore pays for the hidden interval.
         timelineOriginMs_ = NowMs() - (double)nextIdx_ * frameMs();
-        if (cfg_.overlayMode && !hiddenWithHost_) {
-            hiddenWithHost_ = true;
-            ShowWindow(hwnd_, SW_HIDE);
-            LOGI("host minimized -> overlay hidden");
-        }
         Sleep(10);
         return true;
     }
-    if (cfg_.overlayMode && hiddenWithHost_) {
-        hiddenWithHost_ = false;
-        ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
-        LOGI("host restored -> overlay shown");
-    }
+    if (!embed_.SlotSet()) return false;
 
-    // Client origin in absolute screen pixels: needed for monitor/adapter checks, the log,
-    // and the whole overlay placement.
-    POINT org{0, 0};
-    MapWindowPoints(cfg_.hostParent, nullptr, &org, 1);
-    HMONITOR mon = MonitorFromPoint(org, MONITOR_DEFAULTTONEAREST);
+    HMONITOR mon = MonitorFromPoint(POINT{(LONG)p.clientX, (LONG)p.clientY},
+                                    MONITOR_DEFAULTTONEAREST);
     if (mon != lastHostMon_) {
         lastHostMon_ = mon;
         LOGI("host client origin now at screen (%ld,%ld), monitor 0x%p -> re-check adapter",
-             (long)org.x, (long)org.y, (void*)mon);
+             (long)p.clientX, (long)p.clientY, (void*)mon);
         moveDirty_ = true;
-    }
-
-    const unsigned dpi = GetDpiForWindow(cfg_.hostParent);
-    if (dpi != lastHostDpi_) {
-        lastHostDpi_ = dpi;
-        LOGI("host dpi=%u (scale %u%%)", dpi, dpi * 100u / 96u);
-    }
-
-    int sx = 0, sy = 0, w = 0, h = 0;
-    {
-        std::lock_guard<std::mutex> g(slotMu_);
-        if (!slotSet_) return false;  // no target rect yet: stay where we are
-        sx = slotX_;
-        sy = slotY_;
-        w = slotW_;
-        h = slotH_;
-    }
-    // 1:1 by contract: the page already hands us PHYSICAL pixels (its CSS rect scaled by
-    // devicePixelRatio), and the host only supplies the client-area screen origin. We must
-    // NOT apply any DPI factor of our own here -- multiplying again is exactly what pushed
-    // the picture outside the window at 125% / 150%.
-    const int pageX = sx, pageY = sy, pageW = w, pageH = h;
-    if (sx < 0) sx = 0;
-    if (sy < 0) sy = 0;
-    if (sx > cw - 1) sx = cw - 1;
-    if (sy > ch - 1) sy = ch - 1;
-    bool clamped = false;
-    if (w > cw - sx) { w = cw - sx; clamped = true; }
-    if (h > ch - sy) { h = ch - sy; clamped = true; }
-    if (w < 1) w = 1;
-    if (h < 1) h = 1;
-
-    const int putX = cfg_.overlayMode ? (int)org.x + sx : sx;
-    const int putY = cfg_.overlayMode ? (int)org.y + sy : sy;
-
-    if (putX != appliedX_ || putY != appliedY_ || w != appliedW_ || h != appliedH_) {
-        // SWP_NOZORDER on purpose: move/resize only. Raising it every frame would lift the
-        // picture above unrelated apps; the window's owner already keeps it above the host.
-        SetWindowPos(hwnd_, nullptr, putX, putY, w, h,
-                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS | SWP_NOSENDCHANGING);
-        LOGI("%s placed: %d,%d %dx%d (host client %dx%d at screen %ld,%ld, dpi %u)",
-             cfg_.overlayMode ? "overlay" : "child", putX, putY, w, h, cw, ch, (long)org.x,
-             (long)org.y, dpi);
-        appliedX_ = putX;
-        appliedY_ = putY;
-        appliedW_ = w;
-        appliedH_ = h;
-    }
-
-    // Self check, every 2 s, three rects side by side so a mismatch can be localised at once:
-    //   page   -> what the page asked for (physical px, relative to the host client area)
-    //   client -> the host client area in screen px (our only reference point)
-    //   ours   -> what our own window really is on screen
-    const double checkMs = NowMs();
-    if (checkMs - lastRectCheckMs_ >= 2000.0) {
-        lastRectCheckMs_ = checkMs;
-        RECT wr{};
-        GetWindowRect(hwnd_, &wr);
-        LOGI("rectcheck page=(%d,%d %dx%d) client=(%ld,%ld %dx%d) ours=(%ld,%ld %dx%d) expect=(%d,%d) %s",
-             pageX, pageY, pageW, pageH, (long)org.x, (long)org.y, cw, ch, (long)wr.left,
-             (long)wr.top, (int)(wr.right - wr.left), (int)(wr.bottom - wr.top), putX, putY,
-             clamped ? "CLAMPED" : "ok");
     }
     return false;
 }
+
 
 void Player::CheckAdapterMove() {
     if (adapterMoveDisabled_ || !gpu_.factory() || !gpu_.dev()) return;

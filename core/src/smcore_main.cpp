@@ -13,10 +13,18 @@
 #include "smcore_crypto.h"
 #include "smcore_http.h"
 
-// Phase C: real decode + present, reusing the T04 modules (Gpu/Renderer/Decoder).
+// Phase C: real decode + present, reusing the T04 modules (Gpu/Renderer/Decoder) and the
+// shared mount glue (sml::EmbedHost) that pins the picture onto the host window's slot.
 #include "sml_decoder.h"
+#include "sml_embed.h"
 #include "sml_gpu.h"
 #include "sml_renderer.h"
+
+// Declared by hand instead of including sml_log.h: that header brings sml::NowMs(), which is
+// ambiguous against this file's own NowMs() under `using namespace sml`.
+namespace sml {
+bool LogOpenConsole();
+}
 
 #include <atomic>
 #include <chrono>
@@ -25,6 +33,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <iostream>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -66,6 +75,9 @@ static bool g_sawIdr = false;  // protected by g_vmu
 static std::vector<unsigned char> g_sps, g_pps;
 static bool g_paramsPending = false;  // params changed in a unit we could not queue
 static std::string g_dumpBackDir;     // --dump-back: read back the presented frame every 60 frames
+static long long g_probeCount = 0;    // ProbeAuSize calls (SPS/PPS change only), guarded by g_vmu
+static double g_probeSumMs = 0.0;     // total ms spent inside ProbeAuSize, guarded by g_vmu
+static double g_probeMaxMs = 0.0;     // worst single call, guarded by g_vmu
 
 static BOOL WINAPI CtrlHandler(DWORD type) {
     if (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT || type == CTRL_CLOSE_EVENT) {
@@ -474,60 +486,68 @@ static int DrSubmit(PDECODE_UNIT du) {
     return SubmitAu(au, key);
 }
 
-static LRESULT CALLBACK VideoWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+// The picture lives in an owned popup pinned onto a slot of the host window (see sml_embed.h).
+// There is deliberately no second path: no top-level preview window, no own swapchain host.
+static std::atomic<bool> g_ipcQuit{false};
+
+static LRESULT CALLBACK PictureWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    (void)lp;
     switch (msg) {
+        case WM_CLOSE:  // host window closed / process shutting down
+            g_quit = true;
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;  // we own every pixel
         case WM_KEYDOWN:
-            // Q / Esc: stop the stream the same way Ctrl+C does (clean teardown, host gets /cancel)
             if (wp == 'Q' || wp == 'q' || wp == VK_ESCAPE) {
                 g_quit = true;
                 return 0;
             }
             break;
-        case WM_CLOSE:
-            g_quit = true;
-            return 0;
-        case WM_DESTROY:
-            PostQuitMessage(0);
-            return 0;
-        case WM_ERASEBKGND:
-            return 1;  // we own every pixel
         default:
             break;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-static HWND CreateVideoWindow(int vw, int vh) {
-    WNDCLASSEXW wc{};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = VideoWndProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"SunMoonLinkVideoOut";
-    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-    wc.style = CS_HREDRAW | CS_VREDRAW;
-    if (!RegisterClassExW(&wc)) {
-        std::printf("  注册窗口类失败: %lu\n", GetLastError());
-        return nullptr;
+// stdin commands from the Electron main process, one per line (ASCII):
+//   rect <x> <y> <w> <h>   slot inside the host client area, physical pixels
+//   quit                   stop and tear down (host gets /cancel)
+// EOF means the parent is gone -> same as quit.
+static void IpcReader(sml::EmbedHost* embed) {
+    std::string line;
+    int lx = -1, ly = -1, lw = -1, lh = -1;
+    long long repeat = 0;
+    while (std::getline(std::cin, line)) {
+        if (line.empty()) continue;
+        if (line.rfind("rect", 0) == 0) {
+            int x = 0, y = 0, w = 0, h = 0;
+            if (sscanf_s(line.c_str(), "rect %d %d %d %d", &x, &y, &w, &h) == 4) {
+                embed->SetSlot(x, y, w, h);
+                if (x != lx || y != ly || w != lw || h != lh) {
+                    std::printf("  ipc rect -> %d,%d %dx%d\n", x, y, w, h);
+                    std::fflush(stdout);
+                    lx = x;
+                    ly = y;
+                    lw = w;
+                    lh = h;
+                    repeat = 0;
+                } else {
+                    ++repeat;
+                }
+            }
+        } else if (line.rfind("quit", 0) == 0) {
+            std::printf("  ipc quit -> 收尾\n");
+            std::fflush(stdout);
+            g_ipcQuit = true;
+            g_quit = true;
+            return;
+        }
     }
-    const int cw = vw > 0 ? vw : 1280;
-    const int ch = vh > 0 ? vh : 720;
-    RECT r{0, 0, cw, ch};
-    AdjustWindowRectEx(&r, WS_OVERLAPPEDWINDOW, FALSE, 0);
-    const int w = r.right - r.left;
-    const int h = r.bottom - r.top;
-    const int x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;
-    const int y = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;
-    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"SunMoonLink - 画面预览", WS_OVERLAPPEDWINDOW,
-                                x, y, w, h, nullptr, nullptr, wc.hInstance, nullptr);
-    if (!hwnd) {
-        std::printf("  建窗口失败: %lu\n", GetLastError());
-        return nullptr;
-    }
-    ShowWindow(hwnd, SW_SHOW);
-    UpdateWindow(hwnd);
-    return hwnd;
+    g_ipcQuit = true;
+    g_quit = true;
 }
+
 
 // Offline replay driver (--replay): walks a raw Annex-B file, cuts it into access units at every
 // SPS NAL (x264's repeat-headers packing puts SPS/PPS/SEI/IDR together) and pushes them into the
@@ -610,15 +630,18 @@ static void ReplayFile(const std::string& path, int fps) {
     std::fflush(stdout);
 }
 
-// Decodes the queued access units and presents them into the native window. Runs on the main
-// (window) thread so the message pump, decode and present are all on one thread.
-static bool VideoLoop(int width, int height, int runSeconds) {
-    // Per-monitor DPI awareness: otherwise Windows scales the window and the client area
+// Decodes the queued access units and presents them through the shared overlay mount (T04
+// Renderer + EmbedHost). Runs on the main thread so the message pump, decode and present are
+// all on one thread. There is no standalone-window path any more, by design.
+static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::EmbedHost* embed) {
+    // Per-monitor DPI awareness: otherwise Windows scales our window and the client area
     // mismatch makes the presenter resize on every frame.
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
-    HWND hwnd = CreateVideoWindow(width, height);
+    HWND hwnd = sml::EmbedHost::CreateOverlay(host, L"SunMoonLinkPicture", PictureWndProc, 0, 0,
+                                              width, height);
     if (!hwnd) return false;
+    embed->Bind(host, hwnd, /*overlayMode=*/true);
 
     std::string err;
     Gpu gpu;
@@ -626,7 +649,7 @@ static bool VideoLoop(int width, int height, int runSeconds) {
     Decoder dec;
     bool ok = false;
     do {
-        if (!gpu.Create(Gpu::MonitorForWindow(hwnd), L"", &err)) {
+        if (!gpu.Create(Gpu::MonitorForWindow(host), L"", &err)) {
             std::printf("  D3D11 设备创建失败: %s\n", err.c_str());
             break;
         }
@@ -646,12 +669,11 @@ static bool VideoLoop(int width, int height, int runSeconds) {
         renderer.Shutdown();
         gpu.Destroy();
         DestroyWindow(hwnd);
-        UnregisterClassW(L"SunMoonLinkVideoOut", GetModuleHandleW(nullptr));
         return false;
     }
 
-    std::printf("  画面输出就绪: %dx%d | 解码 %s | 渲染 %s\n", width, height,
-                dec.codecName().c_str(), renderer.srvModeName().c_str());
+    std::printf("  画面输出就绪: %dx%d | 解码 %s | 渲染 %s | 挂载方式 overlay(child-of)\n", width,
+                height, dec.codecName().c_str(), renderer.srvModeName().c_str());
     std::printf("  按 Q 或 Esc 退出（会走 LiStopConnection + /cancel，主机释放应用）\n");
     std::fflush(stdout);
 
@@ -673,6 +695,33 @@ static bool VideoLoop(int width, int height, int runSeconds) {
             DispatchMessageW(&msg);
         }
         if (g_quit) break;
+
+        // Q / Esc: the picture window is click-through and never takes focus, so a key never
+        // lands there. Poll the keyboard state instead; it works whatever has focus.
+        if ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) || (GetAsyncKeyState('Q') & 0x8000)) {
+            std::printf("  收到 Q/Esc -> 收尾\n");
+            std::fflush(stdout);
+            g_quit = true;
+            break;
+        }
+
+        // Glue the picture onto the host's slot (drag / resize / DPI / minimize all show up here).
+        sml::EmbedHost::Placement place;
+        const sml::EmbedHost::State st = embed->Sync(&place);
+        if (st == sml::EmbedHost::State::HostGone) {
+            std::printf("  宿主窗口已关闭 -> 收尾\n");
+            std::fflush(stdout);
+            g_quit = true;
+            break;
+        }
+        const bool hostHidden = (st == sml::EmbedHost::State::Hidden);
+        bool clientSkipped = false;
+        if (!hostHidden) {
+            std::string serr;
+            if (!renderer.SyncToClientArea(&clientSkipped, &serr)) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        }
 
         VideoUnit u;
         bool have = false;
@@ -717,7 +766,18 @@ static bool VideoLoop(int width, int height, int runSeconds) {
                 // switch has no reference frame (that is the visible smear). So probe the size of
                 // the AU we are about to feed with a throwaway software decoder.
                 int nw = 0, nh = 0;
+                const double tProbe = NowMs();
                 const bool sized = Decoder::ProbeAuSize(feed.data(), (int)feed.size(), &nw, &nh);
+                const double probeMs = NowMs() - tProbe;
+                {
+                    std::lock_guard<std::mutex> pg(g_vmu);
+                    g_probeCount++;
+                    g_probeSumMs += probeMs;
+                    if (probeMs > g_probeMaxMs) g_probeMaxMs = probeMs;
+                }
+                std::printf("  [探测] 整 AU 软解 %zu 字节 -> %dx%d，耗时 %.2f ms\n", feed.size(), nw,
+                            nh, probeMs);
+                std::fflush(stdout);
                 if (sized && nw > 0 && nh > 0 && (nw != curW || nh != curH)) {
                     std::printf("  [重建] 第 %lld 次：流内 SPS/PPS 变化，分辨率跟随 %dx%d -> %dx%d"
                                 "（SPS %zu B / PPS %zu B）\n",
@@ -786,9 +846,8 @@ static bool VideoLoop(int width, int height, int runSeconds) {
             if (keep) {
                 ID3D11Texture2D* tex = (ID3D11Texture2D*)keep->data[0];
                 const int slice = (int)(intptr_t)keep->data[1];
-                bool skipped = false;
                 std::string rerr;
-                if (tex && renderer.SyncToClientArea(&skipped, &rerr) && !skipped) {
+                if (tex && !hostHidden && !clientSkipped) {
                     const ColorParams cp =
                         ColorParams::FromFrame(keep->colorspace, keep->color_range, keep->height);
                     renderer.WaitForFrameSlot(15);
@@ -843,12 +902,21 @@ static bool VideoLoop(int width, int height, int runSeconds) {
                                  std::chrono::steady_clock::now() - t0).count();
         if (elapsed >= lastSec + 5) {
             const long long f = g_videoFrames.load();
+            long long probeN = 0;
+            double probeAvg = 0.0, probeMax = 0.0;
+            {
+                std::lock_guard<std::mutex> pg(g_vmu);
+                probeN = g_probeCount;
+                probeAvg = g_probeCount > 0 ? g_probeSumMs / (double)g_probeCount : 0.0;
+                probeMax = g_probeMaxMs;
+            }
             std::printf("  [%3llds] 收到 %lld 帧 / 解码 %lld / 显示 %lld / 平均每帧 %lld 字节 / "
-                        "%.1f fps / 渲染 %.2f ms / 队列 %d (峰值 %d) / 帧 %dx%d / SPS 到达 %lld%s\n",
+                        "%.1f fps / 渲染 %.2f ms / 队列 %d (峰值 %d) / 帧 %dx%d / SPS 到达 %lld / "
+                        "探测 %.1f ms(最大 %.1f, %lld 次)%s\n",
                         (long long)elapsed, f, g_framesDecoded.load(), g_framesPresented.load(),
                         f > 0 ? g_videoBytes.load() / f : 0, (f - lastFrames) / 5.0,
                         presCount > 0 ? presSum / (double)presCount : 0.0, g_qDepth.load(),
-                        g_qPeak.load(), curW, curH, g_spsSeen.load(),
+                        g_qPeak.load(), curW, curH, g_spsSeen.load(), probeAvg, probeMax, probeN,
                         g_connected ? "" : "  <已断开>");
             std::fflush(stdout);
             g_qPeak.store(g_qDepth.load());  // peak resets to the level we start the next window at
@@ -870,7 +938,6 @@ static bool VideoLoop(int width, int height, int runSeconds) {
     renderer.Shutdown();
     gpu.Destroy();
     DestroyWindow(hwnd);
-    UnregisterClassW(L"SunMoonLinkVideoOut", GetModuleHandleW(nullptr));
     return true;
 }
 
@@ -1323,8 +1390,8 @@ static bool QuitApp(const std::string& host, int httpsPort, const std::string& u
 static bool StartStream(const ServerInfo& si, const std::string& host, const std::string& uid,
                         const Identity& id, int requestedAppId, int width, int height, int fps,
                         int bitrate, int runSeconds, int webPort, const WebAuth& web,
-                        int forcedPacketSize = 0, bool mtuProbe = true,
-                        bool showWindow = false) {
+                        HWND hostWindow, sml::EmbedHost* embed,
+                        int forcedPacketSize = 0, bool mtuProbe = true) {
     int appId = requestedAppId;
     if (appId < 0) {
         auto apps = FetchAppList(host, si.httpsPort, uid, id);
@@ -1452,7 +1519,7 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
         g_pps.clear();
         g_vq.clear();
     }
-    g_videoOut = showWindow;
+    g_videoOut = true;
     int err = LiStartConnection(&info, &cfg, &cl, &dr, &ar, nullptr, 0, nullptr, 0);
     if (err != 0) {
         g_videoOut = false;
@@ -1461,37 +1528,20 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
         return false;
     }
 
-    bool ranWindow = false;
-    if (showWindow) {
-        ranWindow = VideoLoop(width, height, runSeconds);
-        if (!ranWindow) {
-            g_videoOut = false;
+    // Single presentation path: the picture is mounted into the host window. If it cannot be
+    // mounted we stop instead of silently counting frames — no second mode exists.
+    g_quit = false;
+    const bool ranWindow = VideoLoop(width, height, runSeconds, hostWindow, embed);
+    if (!ranWindow) {
+        g_videoOut = false;
+        std::printf("  画面挂载失败，停止串流\n");
+        std::fflush(stdout);
+        {
             std::lock_guard<std::mutex> g(g_vmu);
             g_vq.clear();
-            std::printf("  画面窗口没起来，退回只计数模式（下面仍然统计帧率）\n");
         }
-    }
-
-    if (!ranWindow) {
-        const auto t0 = std::chrono::steady_clock::now();
-        long long lastFrames = 0;
-        int lastSec = 0;
-        while (!g_quit) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(200));
-            const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
-                                     std::chrono::steady_clock::now() - t0).count();
-            if (elapsed >= lastSec + 5) {
-                const long long f = g_videoFrames.load();
-                const long long b = g_videoBytes.load();
-                std::printf("  [%3llds] 收到 %lld 帧 / 共 %lld 字节 / 平均每帧 %lld 字节 / %.1f fps%s\n",
-                            static_cast<long long>(elapsed), f, b, f > 0 ? b / f : 0,
-                            (f - lastFrames) / 5.0, g_connected ? "" : "  <已断开>");
-                std::fflush(stdout);
-                lastFrames = f;
-                lastSec = static_cast<int>(elapsed);
-            }
-            if (runSeconds > 0 && elapsed >= runSeconds) break;
-        }
+        g_videoOut = false;
+        return true;  // already counted as "ran": caller still performs the /cancel teardown
     }
     g_videoOut = false;
     {
@@ -1589,8 +1639,11 @@ int main(int argc, char** argv) {
     std::string deviceName = DeviceName();
     int packetSize = 0;        // 0 = probe the path MTU
     bool mtuProbe = true;
-    bool showWindow = false;   // --window: decode + present into a native window (phase C)
+    bool showWindow = false;   // removed: presentation is always the overlay mount
     std::string replayPath;    // --replay <file>: offline Annex-B replay, no host needed
+    std::string childOfHex;    // --child-of <hex>: host window to mount the picture into
+    int slotX = 0, slotY = 0, slotW = 0, slotH = 0;
+    bool haveSlot = false;
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -1613,7 +1666,13 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--log")) logPath = next();
         else if (!std::strcmp(a, "--packet-size")) packetSize = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--no-mtu-probe")) mtuProbe = false;
-        else if (!std::strcmp(a, "--window")) showWindow = true;
+        else if (!std::strcmp(a, "--child-of")) childOfHex = next();
+        else if (!std::strcmp(a, "--slot-rect")) {
+            const std::string v = next();
+            if (sscanf_s(v.c_str(), "%d,%d,%d,%d", &slotX, &slotY, &slotW, &slotH) == 4) {
+                haveSlot = true;
+            }
+        }
         else if (!std::strcmp(a, "--replay")) replayPath = next();
         else if (!std::strcmp(a, "--dump-back")) g_dumpBackDir = next();
         else if (!std::strcmp(a, "--web")) {
@@ -1629,11 +1688,13 @@ int main(int argc, char** argv) {
                         "                 [--fps 60] [--bitrate 20000] [--appid N] [--seconds 180]\n"
                         "                 [--pair-timeout 120] [--device-name NAME]\n"
                         "                 [--web user:pass] [--web-port 47990] [--state <sunshine_state.json>]\n"
-                        "                 [--packet-size N] [--no-mtu-probe] [--window] [--selftest] [--cancel]\n"
+                        "                 [--packet-size N] [--no-mtu-probe] [--child-of 0xHWND] [--slot-rect x,y,w,h]\n"
+                        "                 [--selftest] [--cancel] [--replay file.264] [--dump-back dir]\n"
                         "  --web  用主机网页 API 自动提交 PIN（设备名由本程序决定，主机不会记成 \"1\"）\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
                         "  --packet-size 手动指定视频包大小（默认按路径 MTU 自动算，隧道上不能回退到 1392）\n"
-                        "  --window 解码并画到独立原生窗口（Q/Esc 退出，退出走 /cancel 释放主机）\n");
+                        "  --child-of 画面挂进宿主窗口，这是唯一的呈现路径；槽位初值用 --slot-rect，\n"
+                        "            之后由 stdin 的 rect x y w h 跟随。Q/Esc 直接退出并走 /cancel\n");
             return 0;
         }
     }
@@ -1656,6 +1717,29 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // The picture has exactly one home: a slot inside a host window (Electron). No fallback.
+    HWND hostWindow = nullptr;
+    if (!childOfHex.empty()) {
+        hostWindow = (HWND)(uintptr_t)strtoull(childOfHex.c_str(), nullptr, 16);
+        if (!IsWindow(hostWindow)) {
+            std::printf("--child-of 0x%llX 不是一个有效窗口\n",
+                        (unsigned long long)(uintptr_t)hostWindow);
+            return 1;
+        }
+    }
+    if (!hostWindow) {
+        std::printf("缺少 --child-of：画面只能挂进宿主窗口，没有独立窗口模式\n");
+        return 1;
+    }
+    sml::EmbedHost embed;
+    if (haveSlot) {
+        embed.SetSlot(slotX, slotY, slotW, slotH);
+    } else {
+        std::printf("提示：没有 --slot-rect，等 stdin 发 rect x y w h\n");
+    }
+    std::thread ipc(IpcReader, &embed);
+    ipc.detach();
+
     // Optional: write our own log to a file. Needed when the launcher cannot redirect stdout
     // (a console-attached run that must still receive a real Ctrl+C).
     if (!logPath.empty()) {
@@ -1664,7 +1748,9 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "打不开日志文件 %s\n", logPath.c_str());
         }
     }
-
+    // sml::LOGI/LOGE (EmbedHost geometry, T04 renderer) go to this same stream so a mount problem
+    // shows up in the log the launcher already captures.
+    sml::LogOpenConsole();
     // Offline replay: no host, no moonlight. Feeds a raw Annex-B file through the same queue and
     // window/decode path, so an in-stream SPS/PPS change (resolution switch) can be exercised on a
     // host that always re-encodes at the negotiated size.
@@ -1672,7 +1758,7 @@ int main(int argc, char** argv) {
         std::printf("smcore replay  %s  %dx%d@%d\n", replayPath.c_str(), width, height, fps);
         g_videoOut = true;
         std::thread feeder([&] { ReplayFile(replayPath, fps); });
-        const bool r = VideoLoop(width, height, seconds);
+        const bool r = VideoLoop(width, height, seconds, hostWindow, &embed);
         g_quit = true;
         feeder.join();
         std::printf("replay 结束: 收到 %lld 帧 / 显示 %lld / 解码错误 %lld / 重建 %lld 次\n",
@@ -1834,7 +1920,7 @@ int main(int argc, char** argv) {
 
             if (!si.appVersion.empty()) {
                 if (StartStream(si, host, uid, identity, appId, width, height, fps, bitrate, seconds,
-                                webPort, web, packetSize, mtuProbe, showWindow)) return 0;
+                                webPort, web, hostWindow, &embed, packetSize, mtuProbe)) return 0;
             } else {
                 std::printf("  serverinfo 里没有 appversion，无法协商协议版本\n");
             }
