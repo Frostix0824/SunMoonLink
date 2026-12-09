@@ -1,0 +1,149 @@
+'use strict';
+
+/**
+ * core（阶段 A 产物）的管理接口客户端。
+ * 只走 47990 + X-Sunshine-Local-Token，不依赖浏览器、不依赖 Web UI 资源。
+ *
+ * 为什么是 https：47990 是自签证书的 HTTPS 服务端，明文 http 会被直接断连（curl exit 52）。
+ * 本机回环访问，`rejectUnauthorized: false` 只作用于 127.0.0.1。
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+const https = require('node:https');
+
+const DEFAULT_PORT = 47990;
+
+/** token 在 core 的数据目录里：<install>\config\local-auth.token，每次 core 启动轮换。 */
+function readToken(configDir) {
+  const p = path.join(configDir, 'local-auth.token');
+  try {
+    return fs.readFileSync(p, 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
+
+function tokenMtime(configDir) {
+  try {
+    return fs.statSync(path.join(configDir, 'local-auth.token')).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+function rawRequest({ port, method = 'GET', path: reqPath, token, body, timeout = 8000 }) {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf8');
+    const headers = { Accept: 'application/json' };
+    if (token) headers['X-Sunshine-Local-Token'] = token;
+    if (payload) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = payload.length;
+    }
+    const req = https.request(
+      { host: '127.0.0.1', port, path: reqPath, method, headers, rejectUnauthorized: false, timeout },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try {
+            json = text ? JSON.parse(text) : null;
+          } catch {
+            /* 非 JSON 原样返回 text */
+          }
+          resolve({ status: res.statusCode, json, text });
+        });
+      }
+    );
+    req.on('timeout', () => req.destroy(new Error(`timeout after ${timeout}ms: ${method} ${reqPath}`)));
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+class HostApi {
+  constructor({ configDir, port = DEFAULT_PORT } = {}) {
+    this.configDir = configDir;
+    this.port = port;
+    this.token = '';
+    this.tokenStamp = 0;
+  }
+
+  /** core 每次启动都会轮换 token：读太早会拿到旧值并 401，所以按 mtime 缓存。 */
+  refreshToken(force = false) {
+    const stamp = tokenMtime(this.configDir);
+    if (force || !this.token || stamp !== this.tokenStamp) {
+      this.token = readToken(this.configDir);
+      this.tokenStamp = stamp;
+    }
+    return this.token;
+  }
+
+  async call(method, reqPath, body) {
+    this.refreshToken();
+    let res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body });
+    // token 轮换瞬间可能撞上 401：重读一次再试
+    if (res.status === 401) {
+      this.refreshToken(true);
+      res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body });
+    }
+    if (res.status >= 400) {
+      const err = new Error(`${method} ${reqPath} -> ${res.status}`);
+      err.status = res.status;
+      err.body = res.text;
+      throw err;
+    }
+    return res;
+  }
+
+  /* ---- 五个动作 ---- */
+  async listApps() {
+    const r = await this.call('GET', '/api/apps');
+    const apps = (r.json && r.json.apps) || [];
+    // core 的列表里没有显式 appId 字段，id 藏在封面 URL 的 ?appid=NNN 里（前端也是这么取的）
+    return apps.map((a) => {
+      const url = a['cover-portrait-url'] || a['cover-landscape-url'] || (a.cover && a.cover.portrait) || '';
+      const m = /[?&]appid=(\d+)/.exec(url);
+      return { ...a, appId: m ? m[1] : undefined };
+    });
+  }
+
+  async launchApp(appId) {
+    const r = await this.call('POST', '/api/apps/launch', { appId: Number(appId) });
+    return r.json;
+  }
+
+  async closeApp(appId) {
+    const r = await this.call('POST', '/api/apps/close', { appId: Number(appId) });
+    return r.json;
+  }
+
+  async getConfig() {
+    const r = await this.call('GET', '/api/config');
+    return r.json;
+  }
+
+  async setConfig(patch) {
+    const r = await this.call('POST', '/api/config', patch);
+    return r.json;
+  }
+
+  /* ---- 其它 ---- */
+  async telemetryStatus() {
+    return (await this.call('GET', '/api/telemetry/status')).json;
+  }
+
+  async clients() {
+    return (await this.call('GET', '/api/clients/list')).json;
+  }
+
+  async savePin(pin, name) {
+    return (await this.call('POST', '/api/pin', { pin: String(pin), name: name || '' })).json;
+  }
+}
+
+module.exports = { HostApi, readToken, DEFAULT_PORT };
