@@ -22,6 +22,9 @@ const DWORD kSampleMs = 8;
 // anything faster just adds ordered-reliable traffic on the control channel; buttons bypass this.
 const double kMinSendIntervalMs = 3.0;
 
+// 光标静止时每秒补一包位置，防止主机侧光标跟踪被判定为"不动"（跟手会变钝，某些游戏还会掉输入）。
+const double kKeepAliveMs = 1000.0;
+
 struct ButtonMap {
     unsigned short down;
     unsigned short up;
@@ -366,19 +369,20 @@ bool InputPump::Active() const {
     return hostPid != 0 && hostPid == fgPid;
 }
 
-bool InputPump::HoverOnly() const {
+bool InputPump::MouseCanAct() const {
     if (!renderer_) return false;
     if (paused_ && paused_->load()) return false;
-    if (lockApplied_.load()) return false;         // 锁定期间走相对模式，绝对位置一律不发
-    // 判据用镜头矩形（物理像素，和 ClipCursor 用的是同一个矩形），不看窗口句柄：
-    // 网页层的 pointermove 在窗口没有焦点时会被 rAF 节流吞掉（实测一直是 0），
-    // 而 WindowFromPoint 拿到的句柄和 overlay_ 不是同一层，两种都靠不住。
     FrameMap m;
     if (!renderer_->GetFrameMap(&m) || !m.valid()) return false;
     POINT p{};
     if (!GetCursorPos(&p)) return false;
-    if (!ScreenToClient(overlay_, &p)) return false;   // 和 Target 用同一套换算，m.rx 是 overlay 客户区坐标
+    if (!ScreenToClient(overlay_, &p)) return false;   // 和 Target() 同一套换算
     return p.x >= m.rx && p.x < m.rx + m.rw && p.y >= m.ry && p.y < m.ry + m.rh;
+}
+
+bool InputPump::HoverOnly() const {
+    if (lockApplied_.load()) return false;             // 锁定期间走相对模式，绝对位置一律不发
+    return MouseCanAct();
 }
 
 bool InputPump::Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const {
@@ -423,7 +427,10 @@ bool InputPump::Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const
 void InputPump::SendPosition(const FrameMap& m, int fx, int fy, bool force) {
     const double now = NowMs();
     if (!force) {
-        if (fx == lastFx_ && fy == lastFy_) return;
+        // 位置一变就发；静止时每秒补一包保活，免得主机的光标跟踪进省电态、一动就掉帧。
+        const bool same = (fx == lastFx_ && fy == lastFy_);
+        const bool keepAlive = (lastSendMs_ > 0.0 && now - lastSendMs_ >= kKeepAliveMs);
+        if (same && !keepAlive) return;
         if (lastSendMs_ > 0.0 && now - lastSendMs_ < kMinSendIntervalMs) return;
     }
     // x/y are in the frame's own pixel grid and frameW/frameH are the reference plane, so the
@@ -466,6 +473,19 @@ void InputPump::Tick() {
         }
     }
     lastTickMs_ = now;
+
+    // 界面状态提示：网页层在窗口失焦时收不到鼠标事件（rAF 被节流），所以"鼠标能不能操作"
+    // 只能在这里算好推上去。两态分开：mouse = 光标在画面里（能操作）；keyboard = 键盘在转发（有焦点）。
+    {
+        const bool mouseOk = MouseCanAct();
+        const bool kbOk = Active();
+        if (mouseOk != hudMouse_ || kbOk != hudKb_) {
+            hudMouse_ = mouseOk;
+            hudKb_ = kbOk;
+            std::printf("hud mouse=%d keyboard=%d\n", mouseOk ? 1 : 0, kbOk ? 1 : 0);
+            std::fflush(stdout);
+        }
+    }
 
     // 绝对/相对互斥：只有这一个开关。锁定一进来，下面的绝对位置路径立刻不再执行，
     // 否则每 tick 都会把主机光标拉回卡片中心，表现为原地抖。

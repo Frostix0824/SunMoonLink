@@ -39,7 +39,14 @@ contextBridge.exposeInMainWorld('sunmoon', {
   renderer: {
     mount: (opts) => ipcRenderer.invoke('render:mount', opts),
     setRect: (slot) => ipcRenderer.invoke('render:rect', slot),
-    // 任务 B 悬停接管：网页层只报"光标在不在画面矩形里"这一个布尔值
+    // 任务 B 状态提示：smcore 只在变化时推 {mouse, keyboard}
+    // mouse = 光标在画面里（能操作，描边亮），keyboard = 键盘在转发（状态行单独写"键盘：远端"）
+    onHud: (cb) => {
+      const handler = (_e, st) => cb(st);
+      ipcRenderer.on('render:hud', handler);
+      return () => ipcRenderer.removeListener('render:hud', handler);
+    },
+    // 任务 B 悬停接管：网页层只报"光标在不在画面矩形里"这一个布尔值（C++ 侧已不依赖它）
     setHover: (on) => ipcRenderer.send('render:hover', !!on),
     unmount: (info) => ipcRenderer.invoke('render:unmount', info),
     // 断线后手动重连：主进程先让主机放掉旧会话（--release），再按上次参数重挂

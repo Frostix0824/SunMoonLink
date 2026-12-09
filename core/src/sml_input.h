@@ -116,6 +116,8 @@ private:
     bool Active() const;
     // 悬停接管：光标在画面里、overlay 可见、没暂停、没锁定 —— 这时即使宿主没有焦点也发位置。
     bool HoverOnly() const;
+    // 界面状态提示用：光标在画面矩形里、没暂停（不看焦点）。描边亮 = 鼠标能操作，就靠它。
+    bool MouseCanAct() const;
     bool Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const;
     void SendPosition(const FrameMap& map, int fx, int fy, bool force);
 
@@ -125,7 +127,9 @@ private:
     Renderer* renderer_ = nullptr;
     const std::atomic<bool>* connected_ = nullptr;
     const std::atomic<bool>* paused_ = nullptr;  // 画面暂停期间不发任何包
-    const std::atomic<bool>* hover_ = nullptr;   // 网页层：光标在不在画面矩形里
+    const std::atomic<bool>* hover_ = nullptr;   // 网页层：光标在不在画面矩形里（只做调试回显，不参与判断）
+    bool hudMouse_ = false;   // 上一次推给界面的鼠标态（变化才发，别刷屏）
+    bool hudKb_ = false;      // 上一次推给界面的键盘态
 
     HANDLE wake_ = nullptr;
     HANDLE ready_ = nullptr;

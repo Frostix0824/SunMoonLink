@@ -130,6 +130,7 @@ const renderRectLine = (slot) =>
 /** 关掉渲染子进程：先发 quit（管道 EOF 也会让它自己退），1.5 秒还不走就强杀。 */
 let renderExit = Promise.resolve(); // resolves once the running smcore has really exited
 let lastMountOpts = null;          // 重连时按上一次的参数重挂
+let hudBuf = '';                   // smcore stdout 的行缓冲（只用来摘 hud 状态行）
 
 /** 让主机把上一次的会话放掉（smcore --release），否则下一次挂载会撞 BUSY。 */
 function releaseHost(host, timeoutMs = 10000) {
@@ -353,11 +354,30 @@ function registerIpc() {
     if (opts.hdr) args.push('--hdr', 'on');
 
     const logFd = fs.openSync(STREAM_LOG, 'w');
+    hudBuf = '';
     renderProc = spawn(STREAM_EXE, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true
     });
-    renderProc.stdout.on('data', (d) => fs.writeSync(logFd, d));
+    renderProc.stdout.on('data', (d) => {
+      fs.writeSync(logFd, d);
+      // smcore 只在状态变化时打一行 "hud mouse=1 keyboard=0"：
+      // mouse = 光标在画面里（能操作，描边亮），keyboard = 键盘在转发（状态行单独写）。
+      hudBuf += d.toString('utf8');
+      let nl;
+      while ((nl = hudBuf.indexOf('\n')) >= 0) {
+        const line = hudBuf.slice(0, nl).trim();
+        hudBuf = hudBuf.slice(nl + 1);
+        const m = /^hud mouse=(\d) keyboard=(\d)$/.exec(line);
+        if (m && mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('render:hud', {
+            mouse: m[1] === '1',
+            keyboard: m[2] === '1'
+          });
+        }
+      }
+      if (hudBuf.length > 8192) hudBuf = '';
+    });
     renderProc.stderr.on('data', (d) => fs.writeSync(logFd, d));
 
     renderProc.on('error', (err) => writeRenderLog(`spawn error: ${err.message}`));
