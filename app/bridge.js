@@ -116,6 +116,20 @@
     });
   }
 
+  /* ===================== 3.5 渲染层未捕获异常转发（0.1.3-03） ===================== */
+  if (api && api.logs) {
+    const sendRenderer = (level, message) => {
+      try { api.logs.renderer({ level, message: String(message || '').slice(0, 4000) }); } catch (e) { /* ignore */ }
+    };
+    window.addEventListener('error', (e) => {
+      sendRenderer('ERROR', `window.onerror: ${e.message || ''} @ ${e.filename || ''}:${e.lineno || 0}:${e.colno || 0}`);
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      const r = e.reason;
+      sendRenderer('ERROR', `unhandledrejection: ${(r && (r.stack || r.message)) || String(r)}`);
+    });
+  }
+
   /* ===================== 4. 窗口按钮 ===================== */
   function syncMaxIcon(maximized) {
     document.body.classList.toggle('is-max', !!maximized);
