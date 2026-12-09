@@ -1175,7 +1175,7 @@ smcore.exe --pair --host <ip> --pin <pin> --connect-timeout 5000 --pair-timeout 
 | --- | --- | --- |
 | `192.168.99.99`（不存在） | 5 秒返回「连不上这台电脑，检查 IP 和网络」，退出码 10 | `core\build\t08-02-unreachable.png` |
 | 主机在，PIN 故意输错（主机批准用 1111，客户端用 2468） | 批准后 1 秒内「PIN 不对」，退出码 12 | `core\build\t08-04-pinwrong.png`、`Release\pair-last.log` |
-| 主机在但一直不批准 | 45 秒后「主机没响应…」，退出码 11 | 同日志 `detail=pair_timeout` |
+| 主机在但一直不批准 | 45 秒后「主机没响应…」，退出码 11 | `core\build\t08-03-noresponse.png`、同日志 `detail=pair_timeout` |
 | 真 IP + 真 PIN | 5 步走完，设备入列、显示「已配对」，点开始串流出画面 | `core\build\t08-05-paired.png`、`t08-06-streaming.png` |
 | 重启应用 | 9 台设备（8 台迁移 + 1 台新配对）都在，改名也在 | `t08-08-final.png` |
 | 删光后重启 | 列表为空，示例数据没回来 | `t08-07-empty.png` |
