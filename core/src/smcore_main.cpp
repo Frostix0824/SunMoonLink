@@ -141,6 +141,11 @@ static std::atomic<bool> g_initTimeout{false};
 static std::atomic<long long> g_lastInitMs{-1};
 static std::atomic<int> g_lastInitResult{0};  // 0=没测 1=就绪 2=超时 3=挂载/初始化失败
 static bool g_stressMode = false;             // --init-stress：慢初始化时自动存现场
+// --init-stall <ms>：调试故障注入。T2 看门狗启动后、真正建 overlay/解码器之前拖住主线程，
+// 人为稳定触发「15 秒没首帧」超时路径（0.1.3-05 用例 A）。
+// 刻意【不】包 #ifndef NDEBUG：Release 安装包也要能在现场复现这条路径，否则发版后无法验证；
+// 风险靠「主 --help 不列出、只在 --help-all 标注调试用、正常启动不带该参数」来收敛，而不是编译剔除。
+static std::atomic<long long> g_initStallMs{0};
 static std::atomic<bool> g_watchStop{true};
 static std::thread g_watchThread;
 // 已创建 GPU 的身份快照，供看门狗 dump（只在 gpu.Create 成功后写）
@@ -923,6 +928,29 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     std::printf("[init] T2 开始初始化（就绪口径 = 显示第 1 帧；超时 %lld ms）\n", kInitTimeoutMs);
     std::fflush(stdout);
     InitWatchStart(initT2);
+
+    // 调试注入（--init-stall）：连接/T1 已完成、T2 看门狗已开始计时，在真正初始化 overlay/
+    // 解码器之前睡指定毫秒，制造「15 秒没有第 1 帧」。不放在连接/握手阶段，否则测的是别的路径。
+    // 睡眠按 50ms 切片并检查 g_quit：看门狗超时置位后立刻退出，不会多睡到 kInitHardMs 兜底。
+    if (g_initStallMs.load() > 0) {
+        const long long stallMs = g_initStallMs.load();
+        std::printf("[init] stall injected %lld ms\n", stallMs);
+        std::fflush(stdout);
+        const auto stallEnd = std::chrono::steady_clock::now() + std::chrono::milliseconds(stallMs);
+        while (!g_quit.load() && std::chrono::steady_clock::now() < stallEnd) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+        if (g_quit.load()) {
+            // 看门狗已在 stall 期间触发超时：停掉看门狗，按主循环退出的同一口径写结果，
+            // 交给 StartStream 既有的「超时自动重试一次」逻辑（本卡不重写错误处理）。
+            InitWatchStop();
+            g_lastInitResult.store(g_initTimeout.load() ? 2 : 3);
+            std::printf("[init] stall 期间被中断（阶段：%s，收到 %lld 帧 / 显示 %lld）\n",
+                        InitStageName(g_initStage.load()), g_videoFrames.load(), g_framesPresented.load());
+            std::fflush(stdout);
+            return false;
+        }
+    }
 
     const double tOverlay = InitBegin(kInitOverlay);
     HWND hwnd = sml::EmbedHost::CreateOverlay(host, L"SunMoonLinkPicture", PictureWndProc, 0, 0,
@@ -2418,6 +2446,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
         else if (!std::strcmp(a, "--no-audio")) noAudio = true;
         else if (!std::strcmp(a, "--init-stress")) initStress = std::atoi(next().c_str());
+        else if (!std::strcmp(a, "--init-stall")) g_initStallMs.store(std::atoll(next().c_str()));
         else if (!std::strcmp(a, "--appid")) appId = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--seconds")) seconds = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--pair-timeout")) pairWaitSec = std::atoi(next().c_str());
@@ -2449,7 +2478,8 @@ int main(int argc, char** argv) {
                 web.pass = v.substr(c + 1);
             }
         }
-        else if (!std::strcmp(a, "--help") || !std::strcmp(a, "-h")) {
+        else if (!std::strcmp(a, "--help") || !std::strcmp(a, "-h") || !std::strcmp(a, "--help-all")) {
+            const bool helpAll = !std::strcmp(a, "--help-all");
             std::printf("usage: smcore.exe --host <ip> [--pin 1234] [--width 1920] [--height 1080]\n"
                         "                 [--fps 60] [--bitrate 20000] [--bitrate-video] [--appid N] [--seconds 0]\n"
                         "                 [--pair-timeout 120] [--device-name NAME]\n"
@@ -2472,6 +2502,16 @@ int main(int argc, char** argv) {
                         "            之后由 stdin 的 rect x y w h 跟随。停流用 Ctrl+Alt+Shift+Q\n"
                         "  --seconds 串流最长秒数，默认 0 = 不限时；基准/测试想限时才显式传\n"
                         "            之后由 stdin 的 rect x y w h 跟随。Q/Esc 直接退出并走 /cancel\n");
+            if (helpAll) {
+                // 调试/注入类开关只在这里列出；主 --help（含 -h）刻意不显示，避免普通用户误用。
+                std::printf("\n"
+                            "  --init-stall <ms>  【调试用】连接完成、初始化就绪前先睡指定毫秒，\n"
+                            "                     人为触发 15 秒初始化超时；正常启动不要带。\n"
+                            "  --init-stress N    【调试用】循环建立/销毁会话压测初始化耗时（与 --init-stall 不同）\n"
+                            "  --dump-back <dir>  【调试用】每 60 帧把呈现帧存成 BMP 到指定目录\n"
+                            "  --replay <file>    【调试用】离线回放 Annex-B 码流，不连主机\n"
+                            "  --selftest         【调试用】AES/SHA 自检后退出\n");
+            }
             return 0;
         }
     }
