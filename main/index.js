@@ -543,6 +543,111 @@ function registerIpc() {
   ipcMain.handle('config:get', () => configStore.get());
   ipcMain.handle('config:set', (_event, patch) => configStore.set(patch));
   ipcMain.handle('config:reset', () => configStore.reset());
+
+  /* ---------- T08：设备列表 + 真实配对 ----------
+   * 配对不自己实现协议：起一个 smcore --pair，它复用串流那条路走完 5 步。
+   * 主进程只做参数校验和退出码翻译，界面拿 code 决定提示哪一种。
+   */
+  ipcMain.handle('devices:list', () => configStore.listDevices());
+  ipcMain.handle('devices:add', (_event, dev) => configStore.addDevice(dev));
+  ipcMain.handle('devices:update', (_event, payload) => {
+    const p = payload && typeof payload === 'object' ? payload : {};
+    return configStore.updateDevice(p.id, p.patch);
+  });
+  ipcMain.handle('devices:remove', (_event, id) => configStore.removeDevice(id));
+  ipcMain.handle('devices:clear', () => configStore.clearDevices());
+  ipcMain.handle('devices:pair', (_event, payload) => pairDevice(payload));
+}
+
+/* T08：把 smcore --pair 的退出码翻成界面能用的 code。
+ * 10 连不上 / 11 主机没响应 / 12 PIN 不对 / 13 主机上有没做完的配对 / 14 其它 */
+const PAIR_CODE_BY_EXIT = {
+  0: 'ok',
+  10: 'unreachable',
+  11: 'no_response',
+  12: 'pin_wrong',
+  13: 'pairing_busy',
+  14: 'pair_failed'
+};
+
+let pairProc = null;
+
+function pairDevice(payload) {
+  const host = String((payload && payload.host) || '').trim();
+  const pin = String((payload && payload.pin) || '').trim();
+  const name = String((payload && payload.name) || '').trim();
+  const isIPv4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(host);
+
+  return new Promise((resolve) => {
+    if (!isIPv4) return resolve({ ok: false, code: 'bad_host' });
+    if (!pin) return resolve({ ok: false, code: 'bad_pin' });
+    if (!fs.existsSync(STREAM_EXE)) return resolve({ ok: false, code: 'pair_failed', error: 'smcore.exe 不存在' });
+
+    // 同一时刻只允许一个配对：上一单没结束就掐掉，避免主机上堆两条待批准请求。
+    if (pairProc) {
+      try {
+        pairProc.kill();
+      } catch {
+        /* 已经退了 */
+      }
+      pairProc = null;
+    }
+
+    const args = [
+      '--pair',
+      '--host', host,
+      '--pin', pin,
+      '--connect-timeout', '5000',   // 连不上要在 5 秒内出结论，不跟系统重传耗 21 秒
+      '--pair-timeout', '45',
+      '--device-name', name || `SunMoonLink-${host}`
+    ];
+    let proc;
+    try {
+      proc = spawn(STREAM_EXE, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    } catch (err) {
+      return resolve({ ok: false, code: 'pair_failed', error: String(err && err.message) });
+    }
+    pairProc = proc;
+    let out = '';
+    let settled = false;
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      if (pairProc === proc) pairProc = null;
+      // 留一份最后一次配对的完整输出：界面只给一句提示，排障时得看这个
+      try {
+        fs.writeFileSync(path.join(path.dirname(STREAM_EXE), 'pair-last.log'),
+          `[${new Date().toISOString()}] host=${host} name=${name || '-'} exit=${res.exit ?? '-'} code=${res.code}\n${out}\n`, 'utf8');
+      } catch {
+        /* 日志写不了不影响结果 */
+      }
+      resolve(res);
+    };
+    proc.stdout.on('data', (d) => {
+      out += d.toString('utf8');
+    });
+    proc.stderr.on('data', (d) => {
+      out += d.toString('utf8');
+    });
+    proc.on('error', (err) => finish({ ok: false, code: 'pair_failed', error: String(err && err.message) }));
+    proc.on('exit', (code) => {
+      const m = out.match(/SMLPAIR result=(\w+)/);
+      const result = m ? m[1] : PAIR_CODE_BY_EXIT[code] || 'pair_failed';
+      if (result === 'ok' || result === 'already_paired') return finish({ ok: true, code: 'ok', result });
+      const mapped = result === 'already_paired' ? 'ok' : result;
+      finish({ ok: false, code: mapped, exit: code, detail: out.slice(-400) });
+    });
+    // 兜底：smcore 自己最长 5 + 45 秒，这里再多给 20 秒
+    setTimeout(() => {
+      if (settled) return;
+      try {
+        proc.kill();
+      } catch {
+        /* 已经退了 */
+      }
+      finish({ ok: false, code: 'no_response', detail: 'pair process timeout' });
+    }, 70000).unref?.();
+  });
 }
 
 // 单实例：重复启动时聚焦已有窗口

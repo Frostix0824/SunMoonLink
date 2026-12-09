@@ -32,6 +32,17 @@ contextBridge.exposeInMainWorld('sunmoon', {
     reset: () => ipcRenderer.invoke('config:reset')
   },
 
+  /** T08：设备列表（落 config.json）与配对 */
+  devices: {
+    list: () => ipcRenderer.invoke('devices:list'),
+    add: (dev) => ipcRenderer.invoke('devices:add', dev),
+    update: (id, patch) => ipcRenderer.invoke('devices:update', { id, patch }),
+    remove: (id) => ipcRenderer.invoke('devices:remove', id),
+    clear: () => ipcRenderer.invoke('devices:clear'),
+    // 返回 { ok, code }：code = ok / unreachable / no_response / pin_wrong / pairing_busy / pair_failed
+    pair: (opts) => ipcRenderer.invoke('devices:pair', opts)
+  },
+
   /**
    * T04 阶段 B：原生渲染画面（独立子进程，不是 Chromium 的视频层）
    * slot 用窗口客户区物理像素，主进程原样转发给 smlrender.exe。

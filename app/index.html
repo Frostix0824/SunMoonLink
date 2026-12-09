@@ -417,6 +417,15 @@ html[data-theme=dark] .gk.on{background:var(--brand);border-color:var(--brand);c
 .cbtn:hover{background:#fafbfd}
 .cbtn.danger{background:#e5484d;border-color:#e5484d;color:#fff;font-weight:500}
 .cbtn.danger:hover{background:#d43a3f;border-color:#d43a3f}
+.cbtn.pri{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:500}
+.cbtn.pri:hover{filter:brightness(1.06)}
+.cbtn:disabled{opacity:.55;cursor:not-allowed}
+.pairerr{display:none;margin-top:10px;padding:8px 10px;border-radius:8px;background:#fdecec;border:1px solid #f7c9c9;color:#c92a2a;font-size:12px;line-height:1.5}
+.pairerr.show{display:block}
+html[data-theme=dark] .pairerr{background:#2b1a1c;border-color:#4a2629;color:#ff8b8b}
+.cdlg .hint{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.5}
+.dp-empty{font-size:11.5px;color:var(--sub);line-height:1.6;padding:8px 10px;border:1px dashed var(--line-2);border-radius:8px;margin:4px 0}
+html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 
 /* ---------- 本机被控权限 ---------- */
 .perm{display:flex;flex-direction:column;gap:8px}
@@ -812,6 +821,8 @@ html[data-theme=dark] .cbtn{background:#232a35;border-color:#2c3440;color:var(--
 html[data-theme=dark] .cbtn:hover{background:#2b3340}
 html[data-theme=dark] .cbtn.danger{background:#e5484d;border-color:#e5484d;color:#fff}
 html[data-theme=dark] .cbtn.danger:hover{background:#d43a3f;border-color:#d43a3f}
+html[data-theme=dark] .cbtn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+html[data-theme=dark] .cbtn.pri:hover{background:#3b74ff;border-color:#3b74ff}
 html[data-theme=dark] .stream.off{background:#2a313d}
 html[data-theme=dark] .tab-add:hover{background:#20262f;color:var(--ink)}
 html[data-theme=dark] .tab .x:hover{background:#2b3340;color:var(--ink-2)}
@@ -1135,36 +1146,86 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
 
 <script>
 /* ===================== 数据 ===================== */
+/* ===================== 设备 =====================
+   真实设备来自 config.json 的 devices（主进程维护，增删改都落盘），页面里只留「本机」这张固定卡片。
+   每条设备：id / name / host / paired / lastConnectedAt / screensList。
+   PIN 不落盘、不在这里：它只在添加设备那一次交给 smcore。 */
 const DEVICES = {
-  me:  { id:'me',  name:'FROSTIX-R9000P', self:true, online:true, screens:1, os:'Windows 11 专业版', gpu:'RTX 4060 Laptop', onlineCount:0,
-         screensList:[{ n:'内置屏幕', d:'物理显示器 · 2560×1600 · 165Hz', virtual:false }] },
-  wks: { id:'wks', name:'工作室主机 7950X', online:true, screens:3, os:'Windows 11 专业版', gpu:'RX 7900 XTX', onlineCount:1,
-         screensList:[
-           { n:'显示器 1', d:'物理显示器 · 2560×1440 · 144Hz', virtual:false },
-           { n:'显示器 2', d:'物理显示器 · 1920×1080 · 60Hz', virtual:false },
-           { n:'显示器 3', d:'虚拟显示器 · 扩展屏', virtual:true }
-         ]},
-  mbp: { id:'mbp', name:'MacBook Pro M4', online:true, screens:2, os:'macOS 15.2', gpu:'M4 Pro', onlineCount:1,
-         screensList:[
-           { n:'内置屏幕', d:'物理显示器 · 3024×1964 · 120Hz', virtual:false },
-           { n:'虚拟扩展屏', d:'虚拟显示器 · 扩展屏', virtual:true }
-         ]},
-  xm15:{ id:'xm15', name:'小米 15', online:true, screens:1, os:'Android 15 · HyperOS 2', gpu:'Adreno 750', onlineCount:1,
-         screensList:[{ n:'手机屏幕', d:'无线投屏 · 1200×2670 · 120Hz', virtual:false }] },
-  nas: { id:'nas', name:'飞牛 NAS', online:true, screens:1, os:'fnOS 0.9', gpu:'Intel UHD 730', onlineCount:1,
-         screensList:[{ n:'虚拟桌面', d:'虚拟显示器 · 扩展屏', virtual:true }] },
-  off1:{ id:'off1', name:'办公室主机 13700K', online:false, screens:2, os:'Windows 11 家庭版', gpu:'RTX 3070', onlineCount:0,
-         screensList:[
-           { n:'显示器 1', d:'物理显示器 · 2560×1440 · 165Hz', virtual:false },
-           { n:'虚拟扩展屏', d:'虚拟显示器 · 扩展屏', virtual:true }
-         ]},
-  k60: { id:'k60', name:'红米 K60 Pro', online:false, screens:1, os:'Android 14 · HyperOS', gpu:'Adreno 730', onlineCount:0,
-         screensList:[{ n:'手机屏幕', d:'无线投屏 · 1080×2400 · 120Hz', virtual:false }] },
-  pad5:{ id:'pad5', name:'小米平板 5 Pro 12.4', online:false, screens:1, os:'Android 13 · MIUI Pad', gpu:'Adreno 650', onlineCount:0,
-         screensList:[{ n:'平板屏幕', d:'无线投屏 · 2560×1600 · 120Hz', virtual:false }] },
-  mb19:{ id:'mb19', name:'MacBook Pro 2019', online:false, screens:1, os:'macOS 13.6', gpu:'Radeon Pro 5500M', onlineCount:0,
-         screensList:[{ n:'内置屏幕', d:'物理显示器 · 3072×1920 · 60Hz', virtual:false }] }
+  me: { id:'me', name:'FROSTIX-R9000P', self:true, online:true, screens:1, os:'Windows 11 专业版', gpu:'RTX 4060 Laptop', onlineCount:0,
+        screensList:[{ n:'内置屏幕', d:'物理显示器 · 2560×1600 · 165Hz', virtual:false }] }
 };
+
+const DEV_SCREENS = [{ n:'屏幕 1', d:'物理显示器', virtual:false }];
+
+/* 设备名是用户输入，进 innerHTML 前一律转义 */
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
+  (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+const isIPv4 = (s) => /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(String(s || '').trim());
+
+/* 配对结果 → 界面提示。一条一种说法，别把「连不上」和「PIN 错」混成「配对失败」。 */
+const PAIR_MSG = {
+  bad_host:      'IP 要填成 192.168.1.10 这种格式',
+  bad_pin:       'PIN 不能为空',
+  unreachable:   '连不上这台电脑，检查 IP 和网络',
+  no_response:   '主机没响应，确认被控端 Sunshine 正在运行',
+  pin_wrong:     'PIN 不对',
+  pairing_busy:  '主机上还有一次没完成的配对，去主机 PIN 页取消后再试',
+  pair_failed:   '配对失败，稍后再试',
+  timeout:       '配对超时，请重试'
+};
+
+/* 配置记录 → 页面对象。online 是老代码里「能不能点」的开关，这里等价于「已配对」：
+   卡片只有两态，没有「在线探测」，没探测过的东西不能假装在线。 */
+function devFromConfig(c){
+  const list = (Array.isArray(c.screensList) && c.screensList.length) ? c.screensList : DEV_SCREENS;
+  return {
+    id:c.id, name:c.name, host:c.host || '', paired:!!c.paired, online:!!c.paired,
+    lastConnectedAt:Number(c.lastConnectedAt) || 0,
+    screens:list.length, screensList:list, onlineCount:0, os:'被控端电脑', gpu:'—'
+  };
+}
+
+function smlSetDevices(list){
+  Object.keys(DEVICES).forEach(k=>{ if(!DEVICES[k].self) delete DEVICES[k]; });
+  (list || []).forEach(c=>{
+    if(!c || !c.id || c.id === 'me') return;
+    DEVICES[c.id] = devFromConfig(c);
+  });
+  if(!DEVICES[S.cur] || DEVICES[S.cur].self){
+    const first = Object.values(DEVICES).find(d=>!d.self);
+    S.cur = first ? first.id : 'me';
+  }
+}
+
+/* 只回写配置需要的字段，页面上的 os/gpu 这类展示字段不落盘 */
+function smlDevicePayload(d){
+  return { id:d.id, name:d.name, host:d.host || '', paired:!!d.paired,
+           lastConnectedAt:d.lastConnectedAt || 0, screensList:d.screensList };
+}
+
+async function smlDeviceApi(kind, arg){
+  if(!window.sunmoon || !window.sunmoon.devices) return null;
+  try{
+    const list = kind === 'update'
+      ? await window.sunmoon.devices.update(arg.id, arg.patch)
+      : await window.sunmoon.devices[kind](arg);
+    if(Array.isArray(list)) smlSetDevices(list);
+    return list;
+  }catch(err){
+    console.error('[SunMoonLink] 设备列表操作失败', kind, err);
+    toast('设备列表保存失败');
+    return null;
+  }
+}
+
+function devTimeText(ts){
+  if(!ts) return '从未连接';
+  const d = new Date(Number(ts));
+  if(Number.isNaN(d.getTime())) return '从未连接';
+  const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 
 const MODES = [
   { k:'physical',  n:'使用物理屏',  d:'直接显示并控制设备当前桌面', ic:'i-monitor', ok:true },
@@ -1247,7 +1308,7 @@ function renderTabs(){
     const sname = ((t.screen !== null && t.screen !== undefined && d.screensList && d.screensList[t.screen]) ? ' · ' + d.screensList[t.screen].n : '') + (t.onlyView ? ' · 仅观看' : '');
     return `<div class="tab ${S.active===t.id && S.remote ? 'on':''}" data-act="tab" data-id="${t.id}">
       <svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg>
-      <span class="nm">${d.name}${sname}</span>
+      <span class="nm">${esc(d.name)}${sname}</span>
       <span class="tst ${tabOnline(t.id)?'on':''}">${tabOnline(t.id)?'已连接':'未连接'}</span>
       <button class="x" data-act="closetab" data-id="${t.id}" title="关闭"><svg><use href="#i-x"/></svg></button>
     </div>`;
@@ -1288,10 +1349,10 @@ function renderPane(){
     <div class="dev ${on?'on':''} ${open?'open':''}" data-act="device" data-id="${d.id}">
       <div class="dev-ic"><svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg></div>
       <div class="dev-info">
-        <div class="dev-nm"><span>${d.name}</span></div>
+        <div class="dev-nm"><span>${esc(d.name)}</span></div>
         <div class="dev-st">
           <i class="dot ${d.online?'ok':'off'}"></i>
-          <span>${d.self ? (S.tg.allowSelf ? '可被控制 · ' + d.screens + ' 屏' : '已关闭被控') : (d.online ? d.onlineCount + ' 在线 · ' + d.screens + ' 屏' : '离线')}</span>
+          <span>${d.self ? (S.tg.allowSelf ? '可被控制 · ' + d.screens + ' 屏' : '已关闭被控') : (d.paired ? '已配对 · ' + d.screens + ' 屏' : (d.host ? '未配对 · ' + d.host : '未配对 · 还没填 IP'))}</span>
           ${d.self ? '<span class="dev-me">当前设备</span>' : ''}
         </div>
       </div>
@@ -1302,19 +1363,18 @@ function renderPane(){
   pane.innerHTML = `
     <div class="dp-head">
       <h2>设备</h2>
-      <span class="demo-tag" title="设备列表为内置示例，尚未接入局域网扫描">示例数据</span>
-      <button class="mini" title="添加设备" data-act="toast" data-msg="在其他设备登录同一账号即可配对"><svg class="ic"><use href="#i-plus"/></svg></button>
-      <button class="mini" title="刷新" data-act="toast" data-msg="已刷新"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      <button class="mini" title="添加设备" data-act="adddev"><svg class="ic"><use href="#i-plus"/></svg></button>
+      <button class="mini" title="刷新" data-act="refreshList"><svg class="ic"><use href="#i-refresh"/></svg></button>
     </div>
     <div class="chips">
       <button class="chip ${S.filter==='all'?'on':''}" data-act="filter" data-f="all"><span>全部</span><b>${all.length}</b></button>
-      <button class="chip ${S.filter==='online'?'on':''}" data-act="filter" data-f="online"><span>在线</span><b>${all.filter(d=>d.online).length}</b></button>
-      <button class="chip ${S.filter==='offline'?'on':''}" data-act="filter" data-f="offline"><span>离线</span><b>${all.filter(d=>!d.online).length}</b></button>
+      <button class="chip ${S.filter==='online'?'on':''}" data-act="filter" data-f="online"><span>已配对</span><b>${all.filter(d=>d.online).length}</b></button>
+      <button class="chip ${S.filter==='offline'?'on':''}" data-act="filter" data-f="offline"><span>未配对</span><b>${all.filter(d=>!d.online).length}</b></button>
     </div>
     <div class="dp-list">
-      <div class="demo-note">设备列表为内置示例数据，尚未接入真实局域网扫描</div>
       <div class="grp">本机</div>${me.map(item).join('')}
-      <div class="grp">已配对</div>${others.map(item).join('')}
+      <div class="grp">我的设备</div>${others.length ? others.map(item).join('')
+        : '<div class="dp-empty">还没有设备。点右上角 + 填 IP 和 PIN 配对一台。</div>'}
     </div>`;
 }
 
@@ -1333,7 +1393,7 @@ function viewSelf(d){
   <div class="mhead">
     <div class="big"><svg class="ic"><use href="#i-monitor"/></svg></div>
     <div class="mt">
-      <h1>${d.name}<button class="namemini" data-act="rename" title="修改名称"><svg class="ic"><use href="#i-pen"/></svg></button></h1>
+      <h1>${esc(d.name)}<button class="namemini" data-act="rename" title="修改名称"><svg class="ic"><use href="#i-pen"/></svg></button></h1>
       <div class="meta">
         <span class="on"><i></i><span>在线</span></span>
         <span class="sep"></span>
@@ -1377,7 +1437,7 @@ function viewSelf(d){
         </div>
         <div class="fold-b"><div class="fb-in">
           <div class="panel" style="margin-top:8px">
-            ${row('设备名称','点标题旁的笔图标可修改', `<span class="ival">${d.name}</span>`)}
+            ${row('设备名称','点标题旁的笔图标可修改', `<span class="ival">${esc(d.name)}</span>`)}
             ${row('操作系统','', `<span class="ival">${d.os}</span>`)}
             ${row('处理器','', `<span class="ival">i7-13700HX · 16 核 24 线程</span>`)}
             ${row('显卡','', `<span class="ival">${d.gpu}</span>`)}
@@ -1439,11 +1499,11 @@ function viewHost(){
   <div class="mhead">
     <div class="big"><svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg></div>
     <div class="mt">
-      <h1>${d.name}<button class="namemini" data-act="rename" title="修改名称"><svg class="ic"><use href="#i-pen"/></svg></button></h1>
+      <h1>${esc(d.name)}<button class="namemini" data-act="rename" title="修改名称"><svg class="ic"><use href="#i-pen"/></svg></button></h1>
       <div class="meta">
-        <span class="on"><i></i><span>${d.online?'在线':'离线'}</span></span>
+        <span class="${d.paired?'on':'off'}"><i></i><span>${d.paired?'已配对':'未配对'}</span></span>
         <span class="sep"></span>
-        <span>${d.onlineCount} 在线</span>
+        <span>${d.host || '未填 IP'}</span>
         <span class="sep"></span>
         <span>${d.screens} 屏</span>
       </div>
@@ -1460,15 +1520,16 @@ function viewHost(){
         <button data-act="power" data-k="restart" ${d.online?'':'disabled'}><svg class="ic"><use href="#i-refresh"/></svg><span>重启</span></button>
       </div>
     </span>
-    <span class="splitwrap streamgroup ${d.online?'':'off'}">
-      <button class="stream" data-act="stream" ${d.online?'':'disabled'}>
-        <svg class="ic"><use href="#i-play"/></svg><span>开始串流</span>
+    <span class="splitwrap streamgroup">
+      <button class="stream" data-act="${d.paired?'stream':'repair'}">
+        <svg class="ic"><use href="#${d.paired?'i-play':'i-plus'}"/></svg><span>${d.paired?'开始串流':'配对'}</span>
       </button>
       <button class="caret" data-act="devmenu" data-k="stream" title="更多">
         <svg class="ic"><use href="#i-chev"/></svg>
       </button>
       <div class="smenu">
         <button data-act="viewonly" ${d.online?'':'disabled'}><svg class="ic"><use href="#i-monitor"/></svg><span>仅观看</span></button>
+        <button class="danger" data-act="deldev"><svg class="ic"><use href="#i-trash"/></svg><span>删除设备</span></button>
       </div>
     </span>
   </div>
@@ -1509,12 +1570,11 @@ function viewHost(){
       </div>
       <div class="fold-b"><div class="fb-in">
         <div class="panel" style="margin-top:8px">
-          ${row('设备名称','可点标题旁的笔图标修改', `<span class="ival">${d.name}</span>`)}
-          ${row('操作系统','', `<span class="ival">${d.os}</span>`)}
-          ${row('显卡','', `<span class="ival">${d.gpu || '—'}</span>`)}
+          ${row('设备名称','可点标题旁的笔图标修改', `<span class="ival">${esc(d.name)}</span>`)}
+          ${row('IP 地址','配对和串流都用这个地址，改了要重新配对', `<span class="ival">${d.host || '未填写'}</span>`)}
+          ${row('配对状态','', `<span class="ival">${d.paired ? '已配对' : '未配对'}</span>`)}
           ${row('显示器','', `<span class="ival">${d.screens} 屏 · ${phys.length} 物理 / ${list.length - phys.length} 虚拟</span>`)}
-          ${row('当前在线','', `<span class="ival">${d.onlineCount} 台设备</span>`)}
-          ${row('客户端版本','', `<span class="ival">0.9.4</span>`)}
+          ${row('最近连接','', `<span class="ival">${devTimeText(d.lastConnectedAt)}</span>`)}
         </div>
       </div></div>
     </div>
@@ -1756,7 +1816,7 @@ function renderFloats(){
       const mw = f.w || 380, mh = f.h || 250;
       return `<div class="floatwin mini ${f.min?'folded':''} ${f.pinned?'pinned':''}" data-fid="${f.id}" style="left:${f.x}px;top:${f.y}px;width:${mw}px;height:${f.min?'30px':mh+'px'};z-index:${f.pinned?90:70}">
         <div class="mbar" data-drag="${f.id}">
-          <span class="nm">${d.name}</span>
+          <span class="nm">${esc(d.name)}</span>
           <button data-act="fpin" data-id="${f.id}" class="${f.pinned?'on':''}" title="置顶"><svg class="ic"><use href="#i-pin"/></svg></button>
           <button data-act="fmin" data-id="${f.id}" title="最小化"><svg class="ic"><use href="#i-min"/></svg></button>
           <button data-act="merge" data-id="${f.id}" title="退出小窗"><svg class="ic"><use href="#i-merge"/></svg></button>
@@ -2472,11 +2532,13 @@ async function videoMount(tab){
   const rect = rectOfEl(el);
   if(!rect){ toast('找不到画面区域'); return; }
   const req = videoRequestOptions();
+  const dev = DEVICES[tb.dev] || {};
+  if(!dev.host){ toast('这台设备还没填 IP'); return; }
   /* V0.1：设备内恒一路，所以平分不启用——screenCount 恒为 1，smcore 拿到的就是全额预算。
    * 平分代码留在主进程里，V1.x 开多屏同时显示时把屏数真正传下来即可。 */
   const screens = 1;
   const res = await window.sunmoon.renderer.mount({
-    key: sessKeyOf(tb.id), slot: rect, ...req,
+    key: sessKeyOf(tb.id), slot: rect, host: dev.host, ...req,
     screenCount: screens, bitrateTotal: Number(req.bitrate || 0)
   });
   if(!res || !res.ok){
@@ -2489,6 +2551,7 @@ async function videoMount(tab){
     last: rect, sentAt: 0, req, budget: res.bitrate || 0, noAudio: !!res.noAudio,
     status: null, hud: { mouse:false, keyboard:false }, pausedShown: false
   });
+  if(dev.id) smlDeviceApi('update', { id: dev.id, patch: { lastConnectedAt: Date.now() } });
   if(S.active === tb.id){
     videoSetState('已挂载 · ' + rect.w + '×' + rect.h +
                   (req.label && req.label !== '跟随被控端' ? ' · 请求 ' + req.label : ''));
@@ -2822,7 +2885,7 @@ document.addEventListener('pointermove', e=>{
     const d = DEVICES[S.tabs.find(t=>t.id===drag.id).dev];
     drag.ghost = document.createElement('div');
     drag.ghost.className = 'drag-ghost';
-    drag.ghost.innerHTML = `<svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg><span>${d.name}</span>`;
+    drag.ghost.innerHTML = `<svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg><span>${esc(d.name)}</span>`;
     document.body.appendChild(drag.ghost);
 
     drag.hint = document.createElement('div');
@@ -3032,23 +3095,130 @@ function askKey(key, title, def){
   document.addEventListener('keydown', keyCb, true);
 }
 
-/* 设备改名 */
+/* 设备改名 / 改 IP */
 function askRename(){
   const d = curDev();
   if(!d) return;
   let m = document.getElementById('renbox');
   if(!m){ m = document.createElement('div'); m.id = 'renbox'; m.className = 'cmask'; document.body.appendChild(m); }
   m.innerHTML = `<div class="cdlg">
-    <div class="ct">修改设备名称</div>
-    <div class="cd">只改本机显示的名字，不会影响对方设备。</div>
-    <input class="pwdin" id="renInput" type="text" maxlength="24" value="${d.name}">
+    <div class="ct">修改设备</div>
+    <div class="cd">名称只在本机显示；IP 是配对和串流用的地址，改了之后建议重新配对一次。</div>
+    <input class="pwdin" id="renInput" type="text" maxlength="24" value="${esc(d.name)}" placeholder="设备名称">
+    <input class="pwdin" id="renHost" type="text" maxlength="64" value="${esc(d.host || '')}" placeholder="IP 地址，例如 192.168.1.10">
     <div class="cbtns">
       <button class="cbtn" data-act="renClose">取消</button>
-      <button class="cbtn" data-act="renSave">保存</button>
+      <button class="cbtn pri" data-act="renSave">保存</button>
     </div>
   </div>`;
   m.classList.add('show');
   setTimeout(()=>{ const i = document.getElementById('renInput'); if(i){ i.focus(); i.select(); } }, 40);
+}
+
+/* ---------- 添加 / 配对设备 ----------
+   dev 为空 = 新建；给了 dev = 给已有设备配对（不删设备，证书还是同一张）。 */
+let pairBusy = false;
+
+function askAdd(dev){
+  const d = dev || null;
+  let m = document.getElementById('addbox');
+  if(!m){ m = document.createElement('div'); m.id='addbox'; m.className='cmask'; document.body.appendChild(m); }
+  m.dataset.dev = d ? d.id : '';
+  m.innerHTML = `<div class="cdlg">
+    <div class="ct">${d ? '配对这台电脑' : '添加设备'}</div>
+    <div class="cd">填被控端的 IP 和它显示的 PIN。PIN 只在这次配对用一次，不会保存。</div>
+    <input class="pwdin" id="addName" type="text" maxlength="24" placeholder="设备名称（可留空）" value="${d ? esc(d.name) : ''}">
+    <input class="pwdin" id="addHost" type="text" maxlength="64" placeholder="IP 地址，例如 192.168.1.10" value="${d ? esc(d.host || '') : ''}">
+    <input class="pwdin" id="addPin" type="text" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="PIN，例如 1234">
+    <div class="hint">点下面的按钮后，如果主机开着 PIN 授权页，请到主机上批准这次请求（最多等 45 秒）。</div>
+    <div class="pairerr" id="addErr"></div>
+    <div class="cbtns">
+      <button class="cbtn" data-act="addClose">取消</button>
+      <button class="cbtn pri" data-act="addGo" id="addGo">${d ? '配对' : '配对并添加'}</button>
+    </div>
+  </div>`;
+  m.classList.add('show');
+  setTimeout(()=>{
+    const i = document.getElementById(d && d.host ? 'addPin' : 'addHost');
+    if(i) i.focus();
+  }, 40);
+}
+
+function closeAdd(){
+  const m = document.getElementById('addbox');
+  if(m) m.classList.remove('show');
+  const pin = document.getElementById('addPin');
+  if(pin) pin.value = '';   // PIN 不留在内存里，也不进配置
+  const goEl = document.getElementById('addGo');
+  if(goEl){ goEl.disabled = false; goEl.textContent = (m && m.dataset.dev) ? '配对' : '配对并添加'; }
+  pairBusy = false;
+}
+
+function addFail(msg){
+  const errEl = document.getElementById('addErr');
+  const goEl = document.getElementById('addGo');
+  const m = document.getElementById('addbox');
+  if(errEl){ errEl.textContent = msg; errEl.classList.add('show'); }
+  if(goEl){ goEl.disabled = false; goEl.textContent = (m && m.dataset.dev) ? '配对' : '配对并添加'; }
+  const pinEl = document.getElementById('addPin');
+  if(pinEl) pinEl.focus();
+}
+
+async function submitAdd(){
+  if(pairBusy) return;
+  const m = document.getElementById('addbox');
+  const nameEl = document.getElementById('addName');
+  const hostEl = document.getElementById('addHost');
+  const pinEl = document.getElementById('addPin');
+  const errEl = document.getElementById('addErr');
+  const goEl = document.getElementById('addGo');
+  if(!window.sunmoon || !window.sunmoon.devices){ addFail('当前环境没有配对桥'); return; }
+
+  const name = (nameEl ? nameEl.value : '').trim();
+  const host = (hostEl ? hostEl.value : '').trim();
+  const pin = (pinEl ? pinEl.value : '').trim();
+
+  if(errEl) errEl.classList.remove('show');
+  if(!isIPv4(host)){ addFail(PAIR_MSG.bad_host); if(hostEl) hostEl.focus(); return; }
+  if(!pin){ addFail(PAIR_MSG.bad_pin); return; }
+
+  pairBusy = true;
+  if(goEl){ goEl.disabled = true; goEl.textContent = '正在配对…'; }
+  // 主机上显示的设备名要是 ASCII，中文进不了配对请求的 URL；界面里的名字另存。
+  const wire = /^[\x20-\x7E]+$/.test(name) ? name : ('SunMoonLink-' + host);
+  const res = await window.sunmoon.devices.pair({ host, pin, name: wire });
+  pairBusy = false;
+
+  if(!res || !res.ok){
+    addFail(PAIR_MSG[(res && res.code) || 'pair_failed'] || PAIR_MSG.pair_failed);
+    return;
+  }
+
+  if(pinEl) pinEl.value = '';
+  const devId = m ? m.dataset.dev : '';
+  const friendly = name || host;   // 名称留空就用 IP，和任务卡一致
+  const exist = devId ? null : Object.values(DEVICES).find(x=>!x.self && x.host === host);
+  let list;
+  if(devId){
+    list = await smlDeviceApi('update', { id: devId, patch: { name: friendly, host, paired: true } });
+  } else if(exist){
+    list = await smlDeviceApi('update', { id: exist.id, patch: { name: friendly, host, paired: true } });
+  } else {
+    list = await smlDeviceApi('add', {
+      name: friendly, host, paired: true, lastConnectedAt: 0,
+      screensList: [{ n:'屏幕 1', d:'物理显示器', virtual:false }]
+    });
+  }
+  const targetId = devId || (exist && exist.id) || '';
+  let picked = null;
+  if(Array.isArray(list)){
+    picked = targetId ? list.find(x=>x.id === targetId) : list.find(x=>x.host === host && x.name === friendly);
+  }
+  closeAdd();
+  if(picked) S.cur = picked.id;
+  S.view = 'host'; S.lastView = 'host';
+  render();
+  toast('配对成功 · ' + (picked ? picked.name : friendly));
 }
 
 let confirmCb = null;
@@ -3648,7 +3818,8 @@ document.addEventListener('click', async e=>{
     const d = curDev();
     if(!d) return;
     if(d.self) return;
-    if(!d.online){ toast('设备离线，无法串流'); return; }
+    if(!d.paired){ askAdd(d); return; }
+    if(!d.host){ toast('这台设备还没填 IP'); askAdd(d); return; }
     const lst = d.screensList || [];
     const physIdx = lst.map((s,i)=>i).filter(i=>!lst[i].virtual);
     let targets;
@@ -3729,12 +3900,28 @@ document.addEventListener('click', async e=>{
   if(act==='renClose'){ const m = document.getElementById('renbox'); if(m) m.classList.remove('show'); return; }
   if(act==='renSave'){
     const i = document.getElementById('renInput');
+    const hi = document.getElementById('renHost');
     const v = (i ? i.value : '').trim();
+    const host = (hi ? hi.value : '').trim();
     if(!v){ toast('名称不能为空'); return; }
+    if(host && !isIPv4(host)){ toast(PAIR_MSG.bad_host); return; }
     const d = curDev();
-    if(d) d.name = v;
+    if(!d || d.self) return;
+    const hostChanged = host !== (d.host || '');
     const m = document.getElementById('renbox'); if(m) m.classList.remove('show');
-    render(); toast('名称已修改');
+    await smlDeviceApi('update', { id:d.id, patch:{ name:v, host } });
+    render();
+    toast(hostChanged && d.paired ? '已保存 · IP 变了，建议重新配对一次' : '已保存');
+    return;
+  }
+  if(act==='adddev'){ askAdd(null); return; }
+  if(act==='repair'){ askAdd(curDev()); return; }
+  if(act==='addClose'){ closeAdd(); return; }
+  if(act==='addGo'){ submitAdd(); return; }
+  if(act==='refreshList'){
+    await smlDeviceApi('list');
+    render();
+    toast('设备列表已刷新');
     return;
   }
   if(act==='fold'){
@@ -3752,10 +3939,10 @@ document.addEventListener('click', async e=>{
       title:'删除这台设备？',
       desc:'删除后需要重新配对才能再连上，只影响本机的设备列表。',
       ok:'删除',
-      onOk:()=>{
+      onOk: async ()=>{
         S.tabs = S.tabs.filter(t=>t.dev !== d.id);
         if(S.active !== null && !S.tabs.some(t=>t.id === S.active)){ S.active = null; S.remote = false; }
-        delete DEVICES[d.id];
+        await smlDeviceApi('remove', d.id);
         const rest = Object.keys(DEVICES).filter(k=>!DEVICES[k].self);
         S.cur = rest[0] || 'me';
         render();
@@ -3804,9 +3991,9 @@ document.addEventListener('click', async e=>{
       title:'清除全部配对设备？',
       desc:'本机保存的设备记录会被全部删除，之后要重新配对才能连接。',
       ok:'清除',
-      onOk:()=>{
-        Object.keys(DEVICES).forEach(k=>{ if(!DEVICES[k].self) delete DEVICES[k]; });
-        S.tabs = []; S.active = null; S.floats = [];
+      onOk: async ()=>{
+        await smlDeviceApi('clear');
+        S.tabs = []; S.active = null; S.floats = []; S.cur = 'me';
         render();
         toast('已清除全部配对设备');
       }
@@ -3829,6 +4016,15 @@ document.addEventListener('click', async e=>{
   }
 
   if(act==='toast'){ toast(el.dataset.msg || '演示操作'); return; }
+});
+
+/* 配对弹窗里回车直接提交，Esc 关掉 */
+document.addEventListener('keydown', e=>{
+  const inAdd = e.target && e.target.closest && e.target.closest('#addbox');
+  const inRen = e.target && e.target.closest && e.target.closest('#renbox');
+  if(e.key === 'Enter' && inAdd){ e.preventDefault(); if(!pairBusy) submitAdd(); return; }
+  if(e.key === 'Enter' && inRen){ e.preventDefault(); const b = document.querySelector('#renbox [data-act="renSave"]'); if(b) b.click(); return; }
+  if(e.key === 'Escape'){ closeAdd(); const r = document.getElementById('renbox'); if(r) r.classList.remove('show'); }
 });
 
 let toastTimer = null;

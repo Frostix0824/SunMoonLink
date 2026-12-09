@@ -28,11 +28,76 @@ const DEFAULT_CONFIG = {
   pwd: '',
   fwdDev: [],
   bk: { settings: true, devices: true },
-  ui: { set: 'general', filter: 'all' }
+  ui: { set: 'general', filter: 'all' },
+  /* 真实设备列表：id / name / host / paired / lastConnectedAt / screensList。
+     PIN 不在这里，也不在任何地方——它只在配对那一次用，用完就丢。 */
+  devices: [],
+  devicesSeeded: false
 };
+
+/* 老版本把设备写死在页面里。第一次加载没有 devices 字段的配置时，把它们搬进来一次；
+   之后用户删光了也不会再冒出来（devicesSeeded 记着「已经搬过了」）。 */
+const SEED_DEVICES = [
+  { id: 'wks', name: '工作室主机 7950X' },
+  { id: 'mbp', name: 'MacBook Pro M4' },
+  { id: 'xm15', name: '小米 15' },
+  { id: 'nas', name: '飞牛 NAS' },
+  { id: 'off1', name: '办公室主机 13700K' },
+  { id: 'k60', name: '红米 K60 Pro' },
+  { id: 'pad5', name: '小米平板 5 Pro 12.4' },
+  { id: 'mb19', name: 'MacBook Pro 2019' }
+];
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => JSON.parse(JSON.stringify(v));
+
+/** 设备记录：脏字段直接丢掉，id 缺失时补一个 */
+function normalizeDevice(raw, index) {
+  if (!isPlainObject(raw)) return null;
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `dev_${Date.now()}_${index}`;
+  const host = typeof raw.host === 'string' ? raw.host.trim() : '';
+  let name = typeof raw.name === 'string' ? raw.name.trim() : '';
+  if (!name) name = host || '未命名设备';
+  const screens = Array.isArray(raw.screensList)
+    ? raw.screensList
+        .filter((s) => isPlainObject(s) && typeof s.n === 'string')
+        .map((s) => ({ n: s.n, d: typeof s.d === 'string' ? s.d : '', virtual: !!s.virtual }))
+        .slice(0, 8)
+    : [];
+  return {
+    id,
+    name: name.slice(0, 40),
+    host,
+    paired: !!raw.paired,
+    lastConnectedAt: Number.isFinite(Number(raw.lastConnectedAt)) ? Number(raw.lastConnectedAt) : 0,
+    screensList: screens
+  };
+}
+
+function normalizeDevices(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  list.forEach((raw, i) => {
+    const d = normalizeDevice(raw, i);
+    if (!d || d.id === 'me' || seen.has(d.id)) return;   // me 是本机卡片，不能存进列表
+    seen.add(d.id);
+    out.push(d);
+  });
+  return out;
+}
+
+/** 第一次迁移：只认「文件里根本没有 devices 这个字段」，空数组不算 */
+function seedDevices() {
+  return SEED_DEVICES.map((d) => ({
+    id: d.id,
+    name: d.name,
+    host: '',
+    paired: false,
+    lastConnectedAt: 0,
+    screensList: [{ n: '屏幕 1', d: '物理显示器', virtual: false }]
+  }));
+}
 
 /** 以默认值为骨架做一层校验，类型不符的字段直接丢弃 */
 function normalize(patch) {
@@ -52,6 +117,8 @@ function normalize(patch) {
   if (Array.isArray(patch.fwdDev)) base.fwdDev = patch.fwdDev.filter((d) => typeof d === 'string');
   if (isPlainObject(patch.bk)) base.bk = { ...base.bk, ...patch.bk };
   if (isPlainObject(patch.ui)) base.ui = { ...base.ui, ...patch.ui };
+  if (Array.isArray(patch.devices)) base.devices = normalizeDevices(patch.devices);
+  if (typeof patch.devicesSeeded === 'boolean') base.devicesSeeded = patch.devicesSeeded;
   return base;
 }
 
@@ -66,9 +133,16 @@ function createConfigStore(userDataDir) {
   function load() {
     if (data) return data;
     try {
-      data = normalize(JSON.parse(fs.readFileSync(file, 'utf8')));
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+      // 老配置没有 devices 字段（注意：空数组不算，那是用户自己删空的）→ 迁移一次
+      if (isPlainObject(raw) && !('devices' in raw) && raw.devicesSeeded !== true) {
+        raw.devices = seedDevices();
+        raw.devicesSeeded = true;
+      }
+      data = normalize(raw);
     } catch (err) {
       if (err && err.code === 'ENOENT') {
+        // 全新安装：不给假设备，列表空着等用户添加
         data = clone(DEFAULT_CONFIG);
       } else {
         // 内容损坏：留档后重建，避免用户下次启动直接崩
@@ -120,11 +194,52 @@ function createConfigStore(userDataDir) {
       return clone(data);
     },
 
-    /** 恢复默认 */
+    /** 恢复默认：设备列表属于用户资产，不跟着设置一起清 */
     reset() {
-      data = clone(DEFAULT_CONFIG);
+      const keep = load();
+      data = normalize({ ...clone(DEFAULT_CONFIG), devices: keep.devices, devicesSeeded: keep.devicesSeeded });
       schedule();
       return clone(data);
+    },
+
+    /* ---------- 设备列表 ---------- */
+    listDevices() {
+      return clone(load().devices);
+    },
+
+    addDevice(dev) {
+      const list = load().devices.slice();
+      const item = normalizeDevice(dev, list.length);
+      if (!item) return clone(list);
+      const i = list.findIndex((d) => d.id === item.id);
+      if (i >= 0) list[i] = item;
+      else list.push(item);
+      data = normalize({ ...load(), devices: list });
+      schedule();
+      return clone(data.devices);
+    },
+
+    updateDevice(id, patch) {
+      const list = load().devices.slice();
+      const i = list.findIndex((d) => d.id === id);
+      if (i < 0) return clone(list);
+      list[i] = normalizeDevice({ ...list[i], ...(isPlainObject(patch) ? patch : {}), id }, i);
+      data = normalize({ ...load(), devices: list });
+      schedule();
+      return clone(data.devices);
+    },
+
+    removeDevice(id) {
+      const list = load().devices.filter((d) => d.id !== id);
+      data = normalize({ ...load(), devices: list });
+      schedule();
+      return clone(data.devices);
+    },
+
+    clearDevices() {
+      data = normalize({ ...load(), devices: [], devicesSeeded: true });
+      schedule();
+      return clone(data.devices);
     },
 
     /** 退出前把还没落盘的写操作刷下去 */
