@@ -51,6 +51,8 @@
     if (typeof c.pwd === 'string') S.pwd = c.pwd;
     if (Array.isArray(c.fwdDev)) S.fwdDev = c.fwdDev.slice();
     if (c.bk && typeof c.bk === 'object') Object.assign(S.bk, c.bk);
+    // 设备列表已经搬进配置：这里把主进程存的真实设备套进页面对象（首次渲染之前）
+    if (Array.isArray(c.devices) && typeof smlSetDevices === 'function') smlSetDevices(c.devices);
 
     if (c.ui && typeof c.ui === 'object') {
       if (typeof SET_DEFS === 'object' && SET_DEFS[c.ui.set]) S.set = c.ui.set;

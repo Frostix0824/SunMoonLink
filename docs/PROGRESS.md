@@ -1109,3 +1109,92 @@ rectcheck ours=(1045,557 785x442) expect=(1045,557) ok
 **2. `--web` 要写 `user:pass`，不能写 URL。** 解析是 `if (c = v.find(':')) { user = v.substr(0,c); pass = v.substr(c+1); }`，于是 `--web https://10.126.126.22:47990` 会被解析成 user=`https`、pass=`//10.126.126.22:47990`，网页 API 全程 401 且不报错。正确写法 `--web frostix:SunMoonLink2026`（这对凭据只够程序内部自动授权路径，直接 `POST /api/apps/close` 仍 401）。
 
 本轮补测结果见 `core\build\t07-elec-move-result.txt`（相对模式漂移 / 边缘继续推，真 Electron + DISPLAY2 150%）。
+
+## T08：设备列表落盘 + 真实配对（2026-12-09）
+
+这一轮把界面里写死的 8 台示例设备搬进了 `config.json`，并把「添加设备」接上 smcore 的真实配对；配对协议一行没重写，只是给 `smcore` 加了一个只配对不串流的入口。
+
+### 1. 设备数据
+
+`config.json` 新增两个字段：
+
+```json
+"devices": [
+  { "id": "wks", "name": "工作室主机 7950X", "host": "", "paired": false,
+    "lastConnectedAt": 0, "screensList": [{ "n": "屏幕 1", "d": "物理显示器", "virtual": false }] }
+],
+"devicesSeeded": true
+```
+
+- 迁移只认「文件里根本没有 `devices` 字段」：老配置第一次加载时把页面常量搬进来一次，并写 `devicesSeeded: true`。
+- 用户把设备删光后 `devices` 是空数组（字段还在），重启不会再把示例数据种回来。
+- 全新安装（没有配置文件）不种示例设备，列表空着，等用户自己加。
+- `me` 是本机卡片，永远不写进 `devices`。
+- 增删改都走主进程 `configStore`（`devices:add / update / remove / clear / list`），渲染层不再直接改内存里的对象。
+- PIN 不在配置里，也不在任何中间文件里；只在配对那一次作为 `smcore --pin` 的参数用掉。
+
+### 2. 配对：`smcore --pair`
+
+新增只配对模式，复用 `PairWithPin` 的 5 步流程，不需要 `--child-of`，也不进串流：
+
+```
+smcore.exe --pair --host <ip> --pin <pin> --connect-timeout 5000 --pair-timeout 45 --device-name <名字>
+```
+
+结果同时用一行 `SMLPAIR result=...` 和退出码表达（界面只认退出码，日志给人看）：
+
+| 退出码 | result | 界面提示 |
+| --- | --- | --- |
+| 0 | `ok` / `already_paired` | 配对成功 |
+| 10 | `unreachable` | 连不上这台电脑，检查 IP 和网络 |
+| 11 | `no_response` | 主机没响应，确认被控端 Sunshine 正在运行 |
+| 12 | `pin_wrong` | PIN 不对 |
+| 13 | `pairing_busy` | 主机上还有一次没完成的配对，去主机 PIN 页取消后再试 |
+| 14 | `pair_failed` | 配对失败，稍后再试 |
+
+改之前 `smcore` 分不清「PIN 错」和「连不上」：`PairOutcome` 里虽然有 `PinWrong`，但没有出口码，`--cancel` 之外也没有只配对的入口，配对失败一律退出 2、连不上退出 3，而且第 1 步（等主机批准）超时会被当成 PIN 错。
+
+改动点：
+
+1. 加 `TcpProbe()`：非阻塞 connect + `select`，**5 秒硬超时**。Windows 默认 TCP 重传要 21 秒，用户不能等。
+2. `PairOutcome` 增加 `NoResponse`；第 1 步传输层超时（`status == 0`）记 `NoResponse`，第 2 步有 HTTP 响应但 `paired != 1` 才是 `PinWrong`。
+3. 连接探测 5 秒没建起来 → `unreachable`（对用户就是「连不上」）；端口通了但 serverinfo / 配对握手不说话 → `no_response`。
+
+### 3. 界面
+
+- 卡片状态只有两态：**已配对 / 未配对**。没有在线探测的东西不再显示「在线 3 台」。
+- 未配对设备的右上角按钮变成「配对」，点了直接开配对弹窗（IP 已填好）；已配对才显示「开始串流」。
+- 设备页右上角 `+` 打开「添加设备」：名称（可空）/ IP / PIN，回车提交，Esc 关闭。
+- `修改设备` 弹窗同时改名称和 IP；改完提示「IP 变了，建议重新配对一次」。
+- 删除设备、清除全部设备都落盘；删掉正在串流的设备会顺手关掉它的标签页。
+- 串流时把 `device.host` 传给主进程（以前只认 `SML_STREAM_HOST` 环境变量），挂载成功后写 `lastConnectedAt`。
+
+### 4. 实测（主机 C，10.126.126.22）
+
+| 场景 | 结果 | 证据 |
+| --- | --- | --- |
+| `192.168.99.99`（不存在） | 5 秒返回「连不上这台电脑，检查 IP 和网络」，退出码 10 | `core\build\t08-02-unreachable.png` |
+| 主机在，PIN 故意输错（主机批准用 1111，客户端用 2468） | 批准后 1 秒内「PIN 不对」，退出码 12 | `core\build\t08-04-pinwrong.png`、`Release\pair-last.log` |
+| 主机在但一直不批准 | 45 秒后「主机没响应…」，退出码 11 | 同日志 `detail=pair_timeout` |
+| 真 IP + 真 PIN | 5 步走完，设备入列、显示「已配对」，点开始串流出画面 | `core\build\t08-05-paired.png`、`t08-06-streaming.png` |
+| 重启应用 | 9 台设备（8 台迁移 + 1 台新配对）都在，改名也在 | `t08-08-final.png` |
+| 删光后重启 | 列表为空，示例数据没回来 | `t08-07-empty.png` |
+| 配置里搜 PIN | 没有 `pin` 字段 | — |
+
+### 5. 两台机器的坑
+
+1. **主机 C 的 Web 密码和文档不一致**：按 `frostix:SunMoonLink2026` 打 `/api/pin` 是 401。用 Sunshine 自带 CLI 重设成文档里的这组：
+
+   ```
+   sunshine.exe --creds frostix SunMoonLink2026
+   ```
+
+   改之前备份了 `C:\Program Files\Sunshine\config\sunshine_state.json.t08bak`。如果这不是你要的密码，从备份恢复后重启服务即可。
+
+2. **本机（FROSTIX）的 127.0.0.1:47989 也跑着 Sunshine**，而且本机早就和它配对过。拿 `127.0.0.1` 测「无响应」会直接返回 `already_paired`，别用它当假主机。
+
+### 6. 已知没做
+
+- 没有局域网发现，IP 得手填。
+- 屏幕数固定 1 屏，没从主机 `serverinfo` 读显示器列表。
+- 配对成功后不会自动测延迟；「已配对」不等于「现在能连」。

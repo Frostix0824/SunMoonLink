@@ -1264,7 +1264,68 @@ static ServerInfo FetchServerInfo(const std::string& host, const std::string& ui
     return si;
 }
 
-enum class PairOutcome { Paired, PinWrong, Failed, AlreadyInProgress };
+// 配对前的 TCP 探测。目的只有一个：把「根本连不上」和「连上了但主机不说话」分开，
+// 界面才能给出两种不一样的提示。默认的 TCP 重传在 Windows 上能拖到 21 秒，这里自己限时。
+enum class ProbeResult { Ok, Refused, Unreachable, Timeout, BadAddress };
+
+static ProbeResult TcpProbe(const std::string& host, int port, int timeoutMs, int* errOut) {
+    if (errOut) *errOut = 0;
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(static_cast<unsigned short>(port));
+    if (inet_pton(AF_INET, host.c_str(), &addr.sin_addr) != 1) return ProbeResult::BadAddress;
+
+    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s == INVALID_SOCKET) {
+        if (errOut) *errOut = WSAGetLastError();
+        return ProbeResult::Unreachable;
+    }
+    u_long nonBlocking = 1;
+    ioctlsocket(s, FIONBIO, &nonBlocking);
+
+    const int rc = connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+    if (rc == SOCKET_ERROR) {
+        const int e = WSAGetLastError();
+        if (e != WSAEWOULDBLOCK) {
+            closesocket(s);
+            if (errOut) *errOut = e;
+            return ProbeResult::Refused;
+        }
+        fd_set writeSet, errSet;
+        FD_ZERO(&writeSet);
+        FD_ZERO(&errSet);
+        FD_SET(s, &writeSet);
+        FD_SET(s, &errSet);
+        timeval tv{};
+        tv.tv_sec = timeoutMs / 1000;
+        tv.tv_usec = (timeoutMs % 1000) * 1000;
+        const int sel = select(0, nullptr, &writeSet, &errSet, &tv);
+        if (sel == 0) {   // 到点了还没有结果：按「主机没响应」算，不继续等系统重传
+            closesocket(s);
+            return ProbeResult::Timeout;
+        }
+        if (sel == SOCKET_ERROR) {
+            if (errOut) *errOut = WSAGetLastError();
+            closesocket(s);
+            return ProbeResult::Unreachable;
+        }
+        int soErr = 0;
+        int soLen = sizeof(soErr);
+        getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&soErr), &soLen);
+        closesocket(s);
+        if (soErr == 0) return ProbeResult::Ok;
+        if (errOut) *errOut = soErr;
+        if (soErr == WSAECONNREFUSED) return ProbeResult::Refused;
+        if (soErr == WSAETIMEDOUT) return ProbeResult::Timeout;
+        return ProbeResult::Unreachable;
+    }
+    closesocket(s);
+    return ProbeResult::Ok;
+}
+
+// NoResponse = 连接建起来了（或探到了 47989），但配对握手没等到主机回话：
+// 和「PIN 不对」不是一回事，界面要分别提示。
+enum class PairOutcome { Paired, PinWrong, Failed, AlreadyInProgress, NoResponse };
 
 static PairOutcome PairWithPin(const std::string& host, int httpsPort, int webPort, const std::string& uid,
                                const Identity& id, const std::string& deviceName, const std::string& pin,
@@ -1317,7 +1378,8 @@ static PairOutcome PairWithPin(const std::string& host, int httpsPort, int webPo
     if (!r1.Ok()) {
         std::printf("  配对第 1 步失败: %s\n", ErrText(r1).c_str());
         CancelPendingAsync(host, webPort, auth, deviceName, true);
-        return PairOutcome::Failed;
+        // status==0 = 连传输都没完成（等批准超时 / 连接被掐），不是 PIN 的问题。
+        return r1.status == 0 ? PairOutcome::NoResponse : PairOutcome::Failed;
     }
     if (r1.body.find("already exists") != std::string::npos) {
         std::printf("  配对第 1 步：主机还占着上一次没做完的配对会话（客户端被中断时会这样）\n");
@@ -1361,7 +1423,9 @@ static PairOutcome PairWithPin(const std::string& host, int httpsPort, int webPo
         std::printf("  [+%lldms] 配对第 2 步失败：%s（status=%d body=%s）\n", NowMs(),
                     (r2.err.empty() ? std::string("主机返回失败（PIN 未输入或超时）") : r2.err).c_str(),
                     r2.status, r2.body.substr(0, 300).c_str());
-        return failClean(PairOutcome::PinWrong);
+        // 主机给了 HTTP 响应但 paired=0：这就是 PIN 对不上（Sunshine 会回 200/503 + paired=0）。
+        // 完全没有响应（status=0）：主机没回话，别误报成 PIN 错。
+        return failClean(r2.status == 0 ? PairOutcome::NoResponse : PairOutcome::PinWrong);
     }
     Bytes challengeResp, decrypted;
     if (!XmlTagHex(r2.body, "challengeresponse", &challengeResp) ||
@@ -2067,6 +2131,8 @@ int main(int argc, char** argv) {
     int pairWaitSec = 120;   // how long the PIN approval may take before we give up
     bool selftest = false;
     bool cancelMode = false;
+    bool pairMode = false;   // --pair：只配对，不串流，给界面「添加设备」用
+    int connectTimeoutMs = 5000;   // --connect-timeout：配上前 TCP 探测的硬上限
     bool releaseMode = false;   // --release：只让主机放掉应用，不动配对记录
     bool webTest = false;
     WebAuth web;
@@ -2105,6 +2171,8 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--pair-timeout")) pairWaitSec = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--selftest")) selftest = true;
         else if (!std::strcmp(a, "--cancel")) cancelMode = true;
+        else if (!std::strcmp(a, "--pair")) pairMode = true;
+        else if (!std::strcmp(a, "--connect-timeout")) connectTimeoutMs = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--release")) releaseMode = true;   // 只放应用，不解除配对
         else if (!std::strcmp(a, "--web-test")) webTest = true;
         else if (!std::strcmp(a, "--device-name")) deviceName = next();
@@ -2136,7 +2204,9 @@ int main(int argc, char** argv) {
                         "                 [--pair-timeout 120] [--device-name NAME]\n"
                         "                 [--web user:pass] [--web-port 47990] [--state <sunshine_state.json>]\n"
                         "                 [--packet-size N] [--no-mtu-probe] [--child-of 0xHWND] [--slot-rect x,y,w,h]\n"
-                        "                 [--selftest] [--cancel] [--replay file.264] [--dump-back dir]\n"
+                        "                 [--selftest] [--cancel] [--pair] [--connect-timeout 5000] [--replay file.264] [--dump-back dir]\n"
+                        "  --pair  只做配对（不串流、不需要 --child-of）。结果用一行 SMLPAIR result=... 和退出码表达：\n"
+                        "          0 成功，10 连不上（IP/端口不通），11 主机没响应，12 PIN 不对，13 主机有未完成的配对，14 其它\n"
                         "                 [--bitrate-video]\n"
                         "                 [--no-audio]  第二路串流用，关掉本路音频（否则两份系统音频叠音）\n"
                         "                 [--codec auto|av1|hevc|h264] [--color 420|444]\n"
@@ -2211,6 +2281,83 @@ int main(int argc, char** argv) {
         bool ok = QuitApp(host, si.httpsPort, uid, identity, true, webPort, &web);
         std::printf("结果: %s\n", ok ? "主机已释放应用" : "主机返回失败（可能没有在跑的应用）");
         return ok ? 0 : 3;
+    }
+
+    // --pair：只配对、不串流。界面的「添加设备」走这条路，不自己实现协议。
+    // 结论同时给两样东西：一行 SMLPAIR（好读）和退出码（好判断），缺一不可——
+    // 只靠日志文本判断错误类型，改一个字就全乱。
+    if (pairMode) {
+        if (host.empty()) {
+            std::printf("SMLPAIR result=pair_failed detail=no_host\n");
+            return 14;
+        }
+        std::printf("配对模式 host=%s pin=%s 设备名=%s（连接检查 %d 秒，批准等待 %d 秒）\n",
+                    host.c_str(), pin.c_str(), deviceName.c_str(), connectTimeoutMs / 1000, pairWaitSec);
+        std::fflush(stdout);
+
+        std::string pairUid;
+        Identity pairIdentity;
+        if (!LoadClientIdentity(deviceName, &pairUid, &pairIdentity)) {
+            std::printf("SMLPAIR result=pair_failed detail=identity\n");
+            return 14;
+        }
+
+        int probeErr = 0;
+        const ProbeResult probe = TcpProbe(host, 47989, connectTimeoutMs, &probeErr);
+        if (probe != ProbeResult::Ok) {
+            if (probe == ProbeResult::BadAddress) {
+                std::printf("  「%s」不是合法的 IPv4 地址\n", host.c_str());
+                std::printf("SMLPAIR result=unreachable detail=bad_address\n");
+                return 10;
+            }
+            if (probe == ProbeResult::Timeout) {
+                // 5 秒连 TCP 都建不起来，对用户就是「连不上」：IP 写错、主机没开、
+                // 或者被防火墙丢了。真正的「主机没响应」留给端口通了但不回话的情况。
+                std::printf("  %d 秒内没建立 TCP 连接（主机不在线，或被防火墙直接丢弃）\n",
+                            connectTimeoutMs / 1000);
+                std::printf("SMLPAIR result=unreachable detail=connect_timeout\n");
+                return 10;
+            }
+            std::printf("  连不上 %s:47989（%s，WSA=%d）\n", host.c_str(),
+                        probe == ProbeResult::Refused ? "端口没开或主机拒绝" : "主机不可达", probeErr);
+            std::printf("SMLPAIR result=unreachable detail=wsa_%d\n", probeErr);
+            return 10;
+        }
+        std::printf("  连接检查 OK：%s:47989 可连\n", host.c_str());
+
+        ServerInfo si = FetchServerInfo(host, pairUid, pairIdentity.CertPem(), pairIdentity.KeyPem());
+        if (si.xml.empty()) {
+            std::printf("  端口通，但 serverinfo 没有应答\n");
+            std::printf("SMLPAIR result=no_response detail=serverinfo_empty\n");
+            return 11;
+        }
+        std::printf("  主机 %s（appversion=%s）\n", si.hostName.c_str(), si.appVersion.c_str());
+        if (si.paired) {
+            std::printf("  主机已经认得这台设备，不需要再配对\n");
+            std::printf("SMLPAIR result=already_paired\n");
+            return 0;
+        }
+
+        std::string serverCert;
+        const PairOutcome outcome = PairWithPin(host, si.httpsPort, webPort, pairUid, pairIdentity,
+                                                deviceName, pin, pairWaitSec * 1000, web, &serverCert);
+        switch (outcome) {
+            case PairOutcome::Paired:
+                std::printf("SMLPAIR result=ok\n");
+                return 0;
+            case PairOutcome::PinWrong:
+                std::printf("SMLPAIR result=pin_wrong\n");
+                return 12;
+            case PairOutcome::AlreadyInProgress:
+                std::printf("SMLPAIR result=pairing_busy\n");
+                return 13;
+            case PairOutcome::NoResponse:
+                std::printf("SMLPAIR result=no_response detail=pair_timeout\n");
+                return 11;
+            default:
+                std::printf("SMLPAIR result=pair_failed\n");
+                return 14;
+        }
     }
 
     // The picture has exactly one home: a slot inside a host window (Electron). No fallback.
