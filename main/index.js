@@ -27,8 +27,19 @@ const STREAM_EXE = path.join(__dirname, '..', 'core', 'build', 'Release', 'smcor
 // 验收脚本用的实时回显文件（页面每 100ms 覆盖写一次，带毫秒时间戳）
 const RENDER_PROBE_FILE = path.join(__dirname, '..', 'core', 'build', 'testdata', 'slot-rect.json');
 const STREAM_LOG = path.join(__dirname, '..', 'core', 'build', 'stream-ui.log');
-let renderProc = null;
 let renderHostHwnd = null;
+
+/* ---------- T07 带宽平分：多会话 ----------
+ * 一台设备有几块屏就开几路 smcore，所以主进程不能再只有一个全局 renderProc。
+ * 每一路用 key 区分（渲染层传 "tab<id>"），日志、状态、hud、矩形、关闭全部按 key 走。
+ */
+const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statusTimer, lastStatusJSON, opts }
+
+function sessionLogPath(key) {
+  if (key === 'default') return STREAM_LOG;
+  const safe = String(key).replace(/[^a-zA-Z0-9_-]/g, '_');
+  return path.join(path.dirname(STREAM_LOG), `stream-ui.${safe}.log`);
+}
 
 // T07：主进程的 console 平时没人收（用 Start-Process 直接起 electron，没有重定向），
 // 所以同一行还要落到文件，才能回答"到底是谁按了停止"。
@@ -48,9 +59,6 @@ const writeRenderLog = (line) => {
  * 预算（--bitrate，Moonlight 老口径）和实际视频码率（主机扣完 FEC/音频/开销后的上限）是两个数，
  * 界面必须都显示，所以从 smcore 的输出里解析「协商结果」和每秒统计行，别让界面自己猜。
  */
-let statusTimer = null;
-let lastStatusJSON = '';
-
 function parseStreamStatus(text) {
   const out = {};
   // 格式后面可能跟一档位深（AV1 Main10 / HEVC Main10），用非贪婪兜住再等到「请求」
@@ -97,26 +105,34 @@ function parseStreamStatus(text) {
   return out;
 }
 
-function stopStatusWatch() {
-  if (statusTimer) clearInterval(statusTimer);
-  statusTimer = null;
-  lastStatusJSON = '';
+function stopStatusWatch(key) {
+  const s = sessions.get(key);
+  if (s && s.statusTimer) clearInterval(s.statusTimer);
+  if (s) {
+    s.statusTimer = null;
+    s.lastStatusJSON = '';
+  }
 }
 
-function startStatusWatch() {
-  stopStatusWatch();
-  statusTimer = setInterval(() => {
+function startStatusWatch(key) {
+  const s = sessions.get(key);
+  if (!s) return;
+  stopStatusWatch(key);
+  s.statusTimer = setInterval(() => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
+    const cur = sessions.get(key);
+    if (!cur) return;
     let text = '';
     try {
-      text = fs.readFileSync(STREAM_LOG, 'utf8');
+      text = fs.readFileSync(cur.logPath, 'utf8');
     } catch {
       return;
     }
     const status = parseStreamStatus(text);
+    status.key = key;
     const json = JSON.stringify(status);
-    if (json === lastStatusJSON) return;
-    lastStatusJSON = json;
+    if (json === cur.lastStatusJSON) return;
+    cur.lastStatusJSON = json;
     mainWindow.webContents.send('render:status', status);
   }, 500);
 }
@@ -127,10 +143,9 @@ const renderRectLine = (slot) =>
   `rect ${Math.round(slot.x)} ${Math.round(slot.y)} ${Math.max(1, Math.round(slot.w))} ` +
   `${Math.max(1, Math.round(slot.h))}\n`;
 
-/** 关掉渲染子进程：先发 quit（管道 EOF 也会让它自己退），1.5 秒还不走就强杀。 */
-let renderExit = Promise.resolve(); // resolves once the running smcore has really exited
+/** 关掉一路渲染子进程：先发 quit（管道 EOF 也会让它自己退），1.5 秒还不走就强杀。 */
+let renderExit = Promise.resolve(); // resolves once the running smcore(s) have really exited
 let lastMountOpts = null;          // 重连时按上一次的参数重挂
-let hudBuf = '';                   // smcore stdout 的行缓冲（只用来摘 hud 状态行）
 
 /** 让主机把上一次的会话放掉（smcore --release），否则下一次挂载会撞 BUSY。 */
 function releaseHost(host, timeoutMs = 10000) {
@@ -161,11 +176,12 @@ function releaseHost(host, timeoutMs = 10000) {
   });
 }
 
-function stopRenderer(reason, graceMs = 6000) {
-  const p = renderProc;
-  stopStatusWatch();
-  if (!p) return renderExit;
-  renderProc = null;
+function stopSession(key, reason, graceMs = 6000) {
+  const s = sessions.get(key);
+  if (!s) return Promise.resolve();
+  sessions.delete(key);
+  if (s.statusTimer) clearInterval(s.statusTimer);
+  const p = s.proc;
   try {
     if (p.stdin && p.stdin.writable) p.stdin.end('quit\n');
   } catch {
@@ -181,13 +197,19 @@ function stopRenderer(reason, graceMs = 6000) {
     }
   }, graceMs);
   killer.unref?.();
-  renderExit = new Promise((resolve) => {
+  writeRenderLog(`stop(${key}) (${reason}) pid=${p.pid}`);
+  return new Promise((resolve) => {
     p.once('exit', () => {
       clearTimeout(killer);
       resolve();
     });
   });
-  writeRenderLog(`stop (${reason}) pid=${p.pid}`);
+}
+
+function stopAllSessions(reason, graceMs = 6000) {
+  const keys = [...sessions.keys()];
+  if (!keys.length) return renderExit;
+  renderExit = Promise.all(keys.map((k) => stopSession(k, reason, graceMs))).then(() => undefined);
   return renderExit;
 }
 
@@ -215,7 +237,7 @@ function createMainWindow() {
 
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => {
-    stopRenderer('window closed');
+    stopAllSessions('window closed');
     mainWindow = null;
   });
 
@@ -299,14 +321,16 @@ function registerIpc() {
   });
 
   /** 重连：先把旧会话从主机上放掉（--release），再挂载。直接连会撞「主机上还有应用没结束」。 */
-  ipcMain.handle('render:reconnect', async () => {
-    const opts = lastMountOpts || {};
+  ipcMain.handle('render:reconnect', async (_event, payload = {}) => {
+    const key = (payload && payload.key) || 'default';
+    const s = sessions.get(key);
+    const opts = (s && s.opts) || lastMountOpts || {};
     const host = opts.host || process.env.SML_STREAM_HOST || '';
-    await stopRenderer('reconnect');
+    await stopSession(key, 'reconnect');
     const freed = await releaseHost(host);
-    writeRenderLog(`reconnect: release(${host}) = ${freed}`);
-    if (!lastMountOpts) return { ok: false, error: '没有上一次的挂载参数' };
-    return doMount(lastMountOpts);
+    writeRenderLog(`reconnect(${key}): release(${host}) = ${freed}`);
+    if (!s && !lastMountOpts) return { ok: false, error: '没有上一次的挂载参数' };
+    return doMount(opts);
   });
 
   async function doMount(opts = {}) {
@@ -318,9 +342,9 @@ function registerIpc() {
     const host = opts.host || process.env.SML_STREAM_HOST || '';
     if (!host) return { ok: false, error: '没有主机地址（SML_STREAM_HOST）' };
 
-    // Wait for the previous smcore to finish its own teardown, or the host answers the next
-    // /launch with "还有应用没结束".
-    await stopRenderer('remount');
+    // 同一个 key 重复挂载才需要等上一路收尾；别的 key 各自独立，互不影响（多屏并行靠这个）。
+    const key = opts.key || 'default';
+    await stopSession(key, 'remount');
     const hwnd = hwndToHex(w.getNativeWindowHandle());
     renderHostHwnd = hwnd;
     const slot = opts.slot || { x: 0, y: 0, w: 320, h: 180 };
@@ -347,62 +371,111 @@ function registerIpc() {
     if (vw > 0 && vh > 0) args.push('--width', String(Math.round(vw)), '--height', String(Math.round(vh)));
     const fps = Number(opts.fps || 0);
     if (fps > 0) args.push('--fps', String(Math.round(fps)));
-    const bitrate = Number(opts.bitrate || 0);
+
+    /* 带宽平分（设备内）：总预算 ÷ 本设备屏数，主进程算好再传给 smcore。
+     * 只按屏数平分，不做多设备动态调整——动态调整必须重挂，会直接断流。
+     */
+    const totalKbps = Number(opts.bitrateTotal || 0);
+    const screens = Math.max(1, Math.round(Number(opts.screenCount) || 1));
+    let bitrate = Number(opts.bitrate || 0);
+    let share = null;
+    if (totalKbps > 0 && screens > 1) {
+      bitrate = Math.max(1000, Math.floor(totalKbps / screens));
+      share = { totalKbps, screens, perKbps: bitrate };
+    }
     if (bitrate > 0) args.push('--bitrate', String(Math.round(bitrate)));
     if (opts.codec && opts.codec !== 'auto') args.push('--codec', String(opts.codec));
     if (Number(opts.color) === 444) args.push('--color', '444');
     if (opts.hdr) args.push('--hdr', 'on');
 
-    const logFd = fs.openSync(STREAM_LOG, 'w');
-    hudBuf = '';
-    renderProc = spawn(STREAM_EXE, args, {
+    // 音频只出一路：已经有别的会话在跑，这一路就关掉音频，否则两份系统音频叠在一起。
+    const noAudio = [...sessions.keys()].some((k) => k !== key);
+    if (noAudio) args.push('--no-audio');
+
+    const logPath = sessionLogPath(key);
+    const logFd = fs.openSync(logPath, 'w');
+    const proc = spawn(STREAM_EXE, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true
     });
-    renderProc.stdout.on('data', (d) => {
+    const sess = {
+      key,
+      proc,
+      logPath,
+      logFd,
+      hudBuf: '',
+      statusTimer: null,
+      lastStatusJSON: '',
+      opts: { ...opts, bitrate: bitrate || opts.bitrate, noAudio, share }
+    };
+    sessions.set(key, sess);
+
+    proc.stdout.on('data', (d) => {
       fs.writeSync(logFd, d);
       // smcore 只在状态变化时打一行 "hud mouse=1 keyboard=0"：
       // mouse = 光标在画面里（能操作，描边亮），keyboard = 键盘在转发（状态行单独写）。
-      hudBuf += d.toString('utf8');
+      sess.hudBuf += d.toString('utf8');
       let nl;
-      while ((nl = hudBuf.indexOf('\n')) >= 0) {
-        const line = hudBuf.slice(0, nl).trim();
-        hudBuf = hudBuf.slice(nl + 1);
+      while ((nl = sess.hudBuf.indexOf('\n')) >= 0) {
+        const line = sess.hudBuf.slice(0, nl).trim();
+        sess.hudBuf = sess.hudBuf.slice(nl + 1);
         const m = /^hud mouse=(\d) keyboard=(\d)$/.exec(line);
         if (m && mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.webContents.send('render:hud', {
+            key,
             mouse: m[1] === '1',
             keyboard: m[2] === '1'
           });
         }
+        // 主机侧同一时刻只接受一路桌面会话：第二路 /launch 会回「主机上还有应用没结束」，
+        // smcore 自己会一直按 R 重试（实测刷到 45 次）。这里直接判死，别拿重试去砸主机。
+        if (line.includes('主机上还有应用没结束') && !sess.fatalSent) {
+          sess.fatalSent = true;
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('render:status', {
+              key,
+              connected: false,
+              fatal: true,
+              reason: '主机同一时刻只允许一路桌面串流，这一路没能启动'
+            });
+          }
+          setTimeout(() => stopSession(key, 'host busy'), 200);
+        }
       }
-      if (hudBuf.length > 8192) hudBuf = '';
+      if (sess.hudBuf.length > 8192) sess.hudBuf = '';
     });
-    renderProc.stderr.on('data', (d) => fs.writeSync(logFd, d));
+    proc.stderr.on('data', (d) => fs.writeSync(logFd, d));
 
-    renderProc.on('error', (err) => writeRenderLog(`spawn error: ${err.message}`));
-    startStatusWatch();
-    renderProc.on('exit', (code, signal) => {
-      writeRenderLog(`exited code=${code} signal=${signal}`);
-      stopStatusWatch();
+    proc.on('error', (err) => writeRenderLog(`spawn error(${key}): ${err.message}`));
+    startStatusWatch(key);
+    proc.on('exit', (code, signal) => {
+      writeRenderLog(`exited(${key}) code=${code} signal=${signal}`);
+      const cur = sessions.get(key);
+      if (cur !== sess) return;   // 已被 stopSession 摘掉，别二次清理
+      sessions.delete(key);
+      if (sess.statusTimer) clearInterval(sess.statusTimer);
       try {
         fs.closeSync(logFd);
       } catch {
         /* already closed */
       }
-      renderProc = null;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('render:status', { key, connected: false, exited: true });
+      }
     });
-    writeRenderLog(`mount hwnd=${hwnd} slot=${JSON.stringify(slot)} pid=${renderProc.pid}`);
-    writeRenderLog(`args=${args.join(' ')}`);
-    return { ok: true, hwnd, pid: renderProc.pid };
+    writeRenderLog(`mount(${key}) hwnd=${hwnd} slot=${JSON.stringify(slot)} pid=${proc.pid}`);
+    writeRenderLog(`args(${key})=${args.join(' ')}`);
+    return { ok: true, hwnd, pid: proc.pid, key, bitrate, noAudio, share };
   }
 
   ipcMain.handle('render:rect', (_event, payload) => {
-    if (!renderProc || !renderProc.stdin || !renderProc.stdin.writable) return { ok: false };
+    const key = (payload && payload.key) || 'default';
+    const sess = sessions.get(key);
+    if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
     // 渲染层每 100ms 发一次心跳：要么是 {x,y,w,h}，要么带调试信息的 {rect, css, dpr, inner}
     const slot = payload && payload.rect ? payload.rect : payload;
     if (!slot) return { ok: false };
-    renderProc.stdin.write(renderRectLine(slot));
+    sess.proc.stdin.write(renderRectLine(slot));
     if (payload && payload.rect) {
       // 实时回显给验收脚本：带时间戳，脚本只认 100ms 内的那条
       try {
@@ -417,26 +490,30 @@ function registerIpc() {
     return { ok: true };
   });
 
-  ipcMain.on('render:hover', (_event, on) => {
-    // 任务 B：网页层判断光标在不在画面矩形里，只递一个布尔值；坐标仍由 C++ 用 GetCursorPos 取。
-    if (!renderProc || !renderProc.stdin || !renderProc.stdin.writable) return;
-    renderProc.stdin.write(on ? 'hover 1\n' : 'hover 0\n');
+  ipcMain.on('render:hover', (_event, payload) => {
+    // 悬停判定已改由 C++ 自己算（GetCursorPos + 镜头矩形），这个通道只为兼容旧页面保留。
+    const key = (payload && payload.key) || 'default';
+    const sess = sessions.get(key);
+    if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return;
+    const on = typeof payload === 'object' ? !!payload.on : !!payload;
+    sess.proc.stdin.write(on ? 'hover 1\n' : 'hover 0\n');
   });
 
-  ipcMain.handle('render:unmount', (_event, info) => {
+  ipcMain.handle('render:unmount', async (_event, info) => {
+    const key = (info && info.key) || 'default';
     // T07: 卸载等于断流，把触发点和视图状态落到文件里（主进程 console 平时没人收）。
     try {
       fs.appendFileSync(
         path.join(__dirname, '..', 'core', 'build', 't07-unmount.log'),
-        `${new Date().toISOString()} ${
+        `${new Date().toISOString()} key=${key} ${
           info && typeof info === 'object' ? JSON.stringify(info) : String(info || '')
         }\n`
       );
     } catch {
       /* 诊断写失败不影响功能 */
     }
-    stopRenderer('unmount');
-    return { ok: true };
+    await stopSession(key, 'unmount');
+    return { ok: true, remain: sessions.size };
   });
 
   /* ---------- 配置读写 ---------- */
@@ -481,7 +558,7 @@ if (!app.requestSingleInstanceLock()) {
     // Holding the quit for a moment is the only way smcore gets to run its own teardown
     // (LiStopConnection + /cancel). Killing the child on quit leaves the host BUSY.
     event.preventDefault();
-    stopRenderer('app quit');
+    stopAllSessions('app quit');
     Promise.race([renderExit, new Promise((resolve) => setTimeout(resolve, 8000))]).then(() => {
       if (configStore) configStore.flush();
       app.quit();
