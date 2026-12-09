@@ -1713,7 +1713,7 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
                         const Identity& id, int requestedAppId, int width, int height, int fps,
                         int videoFormats, int controlBitrate, int runSeconds, int webPort, const WebAuth& web,
                         HWND hostWindow, sml::EmbedHost* embed,
-                        int forcedPacketSize = 0, bool mtuProbe = true) {
+                        int forcedPacketSize = 0, bool mtuProbe = true, bool noAudio = false) {
     int appId = requestedAppId;
     if (appId < 0) {
         auto apps = FetchAppList(host, si.httpsPort, uid, id);
@@ -1743,7 +1743,10 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
     const PacketSizePlan plan = PlanPacketSize(host, forcedPacketSize, mtuProbe);
     cfg.packetSize = plan.packetSize;
     cfg.streamingRemotely = STREAM_CFG_LOCAL;   // EasyTier keeps 10.126.126.x on-link
-    cfg.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
+    // --no-audio：同一台机器开第二路串流时必须关，否则两份系统音频同时播会叠音（实测）。
+    // 0 表示"不要音频"，主机那边连 opus 流都不发。
+    const int audioCfg = noAudio ? 0 : AUDIO_CONFIGURATION_STEREO;
+    cfg.audioConfiguration = audioCfg;
 
     // 主机在 /serverinfo 的 ServerCodecModeSupport 里没报的编码家族，先降级再连：否则库要到
     // RTSP 阶段才丢一句 "No mutually supported video codec found"，整个连接直接失败（实测 C 机
@@ -1806,7 +1809,7 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
                                    "&rikeyid=" + std::to_string(keyIdHost) +
                                    "&localAudioPlayMode=0" +
                                    "&surroundAudioInfo=" +
-                                   std::to_string(SURROUNDAUDIOINFO_FROM_AUDIO_CONFIGURATION(AUDIO_CONFIGURATION_STEREO)) +
+                                   std::to_string(SURROUNDAUDIOINFO_FROM_AUDIO_CONFIGURATION(audioCfg)) +
                                    "&remoteControllersBitmap=0&gcmap=0&gcpersist=1" +
                                    LiGetLaunchUrlQueryParameters();
 
@@ -2081,6 +2084,7 @@ int main(int argc, char** argv) {
     std::string codec = "auto";   // --codec auto|av1|hevc|h264
     bool wantHdr = false;         // --hdr on|off：开就只在 10-bit 档里挑
     int colorBits = 420;          // --color 420|444
+    bool noAudio = false;         // --no-audio：第二路串流关音频，避免两份系统音频叠音
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -2095,6 +2099,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--codec")) codec = next();
         else if (!std::strcmp(a, "--color")) colorBits = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
+        else if (!std::strcmp(a, "--no-audio")) noAudio = true;
         else if (!std::strcmp(a, "--appid")) appId = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--seconds")) seconds = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--pair-timeout")) pairWaitSec = std::atoi(next().c_str());
@@ -2133,6 +2138,7 @@ int main(int argc, char** argv) {
                         "                 [--packet-size N] [--no-mtu-probe] [--child-of 0xHWND] [--slot-rect x,y,w,h]\n"
                         "                 [--selftest] [--cancel] [--replay file.264] [--dump-back dir]\n"
                         "                 [--bitrate-video]\n"
+                        "                 [--no-audio]  第二路串流用，关掉本路音频（否则两份系统音频叠音）\n"
                         "                 [--codec auto|av1|hevc|h264] [--color 420|444]\n"
                         "  --web  用主机网页 API 自动提交 PIN（设备名由本程序决定，主机不会记成 \"1\"）\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
@@ -2398,7 +2404,7 @@ int main(int argc, char** argv) {
 
             if (!si.appVersion.empty()) {
                 if (StartStream(si, host, uid, identity, appId, width, height, fps, videoFormats, bplan.controlKbps,
-                                seconds, webPort, web, hostWindow, &embed, packetSize, mtuProbe)) return 0;
+                                seconds, webPort, web, hostWindow, &embed, packetSize, mtuProbe, noAudio)) return 0;
             } else {
                 std::printf("  serverinfo 里没有 appversion，无法协商协议版本\n");
             }

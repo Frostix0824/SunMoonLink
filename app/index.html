@@ -933,7 +933,10 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
 .rscreen.hasvideo .art,.rscreen.hasvideo .winmock,.rscreen.hasvideo .rtask{display:none}
 .rscreen.hasvideo .vcard{display:flex}
 .vcard-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px}
-.vcard-body #videoSlot{width:100%;height:100%;background:#000;border-radius:10px;border:2px solid #26303f;box-sizing:border-box;transition:box-shadow .12s ease,border-color .12s ease}
+.vcard-body #videoSlots{width:100%;height:100%;display:flex;gap:8px}
+.vcard-body .vslot{flex:1 1 0;min-width:0;height:100%;background:#000;border-radius:10px;border:2px solid #26303f;box-sizing:border-box;transition:box-shadow .12s ease,border-color .12s ease;position:relative}
+.vcard-body .vslot .vtag{position:absolute;left:8px;top:6px;font-size:11px;color:#9fb0c6;background:rgba(8,12,18,.6);padding:1px 6px;border-radius:6px;pointer-events:none}
+.vcard-body .vslot.solo .vtag{display:none}
 .vcard-foot{display:flex;align-items:center;gap:8px;padding:0 14px 6px;font-size:12px;color:#9fb0c6;line-height:20px}
 .vcard-foot .vsep{color:#3a4658}
 .vcard-foot .vsp{flex:1}
@@ -1050,10 +1053,11 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         <div class="rtask"><i class="brand"></i><i></i><i></i><i></i><i></i></div>
 
         <!-- 任务 B：画面卡片。标签页打开后原生渲染窗口挂在这张卡片里。
-             描边亮 = 鼠标能操作（悬停即接管）；键盘是否在转发单独写在下面一行。 -->
+             描边亮 = 鼠标能操作（悬停即接管）；键盘是否在转发单独写在下面一行。
+             一台设备几块屏就有几个 slot，并排显示（带宽按屏数平分）。 -->
         <div class="vcard" id="vcard">
           <div class="vcard-body">
-            <div id="videoSlot"></div>
+            <div id="videoSlots" class="vslots"></div>
           </div>
           <div class="vcard-foot">
             <span id="videoState">未挂载</span>
@@ -1063,6 +1067,7 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
             <button id="videoReconnect" data-act="reconnectvideo" style="display:none;padding:4px 10px;border-radius:8px;border:1px solid #6b3a2b;background:#2a1712;color:#ffd7c4;cursor:pointer;font:inherit">重新连接</button>
           </div>
           <div class="vcard-stats" id="videoStats">预算 — / 实际视频码率 — / 实测 — / 帧 —</div>
+          <div class="vcard-stats" id="videoBandNote" style="display:none;color:#8a94a6">同时串流多台设备会共享带宽，可能卡顿</div>
         </div>
       </div>
 
@@ -2301,10 +2306,21 @@ function renderFT(){
  * 画面不是 Chromium 画的：主进程起 smlrender.exe，把 HWND 挂成 Electron 窗口的
  * WS_CHILD 子窗口。这里只负责算 slot 的物理像素矩形并盯着它变。
  */
-const VIDEO = { mounted: false, last: null, raf: 0, sentAt: 0, autoPending: false };
+/* T07 带宽平分：一台设备几块屏就几路 smcore，所以画面状态必须按标签拆开存，
+ * 不能再用一个全局 VIDEO。每个 tab 一条会话（key = "tab<id>"），主进程按 key 路由。 */
+const VIDEO = { sessions: new Map(), raf: 0, autoPending: false, dead: new Set() };
 
-function videoSlotRect(){
-  const el = document.getElementById('videoSlot');
+const devTabsOf = (devId) => S.tabs.filter(t=>t.dev===devId);
+const sessKeyOf = (tabId) => 'tab' + tabId;
+const sessOf = (tabId) => VIDEO.sessions.get(tabId) || null;
+const sessByKey = (key) => [...VIDEO.sessions.values()].find(s=>s.key===key) || null;
+
+function slotElOf(tabId){
+  const box = document.getElementById('videoSlots');
+  return box ? box.querySelector(`.vslot[data-tab="${tabId}"]`) : null;
+}
+
+function rectOfEl(el){
   if(!el) return null;
   const r = el.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
@@ -2314,12 +2330,37 @@ function videoSlotRect(){
   };
 }
 
+/* 当前设备有几块屏就摆几个 slot，并排；标签增删时同步 */
+function syncSlots(){
+  const box = document.getElementById('videoSlots');
+  const t = curTab();
+  if(!box || !t) return;
+  const tabs = devTabsOf(t.dev);
+  const keep = new Set(tabs.map(x=>String(x.id)));
+  [...box.children].forEach(el=>{ if(!keep.has(el.dataset.tab)) el.remove(); });
+  tabs.forEach((tb,i)=>{
+    let el = slotElOf(tb.id);
+    if(!el){
+      el = document.createElement('div');
+      el.className = 'vslot';
+      el.dataset.tab = String(tb.id);
+      el.innerHTML = '<span class="vtag"></span>';
+      box.appendChild(el);
+    }
+    const d = DEVICES[tb.dev] || {};
+    const sc = tb.screen;
+    const nm = (sc !== null && sc !== undefined && d.screensList && d.screensList[sc]) ? d.screensList[sc].n : ('屏 ' + (i+1));
+    el.querySelector('.vtag').textContent = nm;
+    el.classList.toggle('solo', tabs.length === 1);
+  });
+}
+
 /* 给测试脚本用的实时回显：CSS 矩形 + dpr + 页面尺寸，和送到渲染端的物理矩形同源，
  * 这样脚本能判断到底是页面算错还是渲染端算错 */
-function videoProbe(rect){
+function videoProbe(rect, el){
   if(!rect) return null;
-  const el = document.getElementById('videoSlot');
-  const r = el ? el.getBoundingClientRect() : null;
+  const target = el || document.getElementById('videoSlots');
+  const r = target ? target.getBoundingClientRect() : null;
   return {
     rect: rect,
     css: r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null,
@@ -2334,17 +2375,21 @@ function videoSetState(text){
 }
 
 function videoFollow(){
-  if(!VIDEO.mounted) return;
-  const r = videoSlotRect();
-  if(r){
-    const L = VIDEO.last;
-    const now = performance.now();
+  if(!VIDEO.sessions.size){ VIDEO.raf = 0; return; }
+  const now = performance.now();
+  for(const s of VIDEO.sessions.values()){
+    if(!s.mounted) continue;
+    const r = rectOfEl(s.el);
+    if(!r) continue;
+    const L = s.last;
     const changed = !L || L.x !== r.x || L.y !== r.y || L.w !== r.w || L.h !== r.h;
     // 变化立刻发；没变化也每 100ms 发一次心跳，测试脚本才能拿到“当前”矩形而不是历史值
-    if(changed || now - VIDEO.sentAt >= 100){
-      if(changed) VIDEO.last = r;
-      VIDEO.sentAt = now;
-      if(window.sunmoon && window.sunmoon.renderer) window.sunmoon.renderer.setRect(videoProbe(r));
+    if(changed || now - s.sentAt >= 100){
+      if(changed) s.last = r;
+      s.sentAt = now;
+      if(window.sunmoon && window.sunmoon.renderer) {
+        window.sunmoon.renderer.setRect({ key: s.key, ...videoProbe(r, s.el) });
+      }
     }
   }
   VIDEO.raf = requestAnimationFrame(videoFollow);
@@ -2379,7 +2424,7 @@ function videoRequestOptions(){
   return o;
 }
 
-// 预算（--bitrate 老口径）和实际视频码率（主机扣完 FEC/音频/开销）必须同时显示
+// 每会话一行：预算 / 实际 / 实测 / 帧，外加"这一路分到多少 kbps"
 function videoStatsText(st){
   if(!st) return '';
   const parts = [];
@@ -2390,80 +2435,134 @@ function videoStatsText(st){
   return parts.join(' / ');
 }
 
-async function videoMount(){
+function paintStats(){
+  const box = document.getElementById('videoStats');
+  if(!box) return;
+  const note = document.getElementById('videoBandNote');
+  const devs = new Set(S.tabs.map(x=>x.dev));
+  if(note) note.style.display = devs.size > 1 ? '' : 'none';
+  const t = curTab();
+  if(!t || !VIDEO.sessions.size){
+    box.textContent = '预算 — / 实际视频码率 — / 实测 — / 帧 —';
+    return;
+  }
+  const tabs = devTabsOf(t.dev);
+  const multi = tabs.length > 1;
+  box.innerHTML = tabs.map((tb,i)=>{
+    const s = sessOf(tb.id);
+    const nm = multi ? ('屏' + (i+1) + ' ') : '';
+    if(VIDEO.dead.has(tb.id)) return `<div>${nm}未启动：主机同一时刻只允许一路桌面串流</div>`;
+    if(!s) return `<div>${nm}未挂载</div>`;
+    const extra = ['分配 ' + (s.budget ? s.budget + ' kbps' : '默认')];
+    if(s.noAudio) extra.push('音频：关');
+    if(s.hud && s.hud.keyboard) extra.push('键盘：远端');
+    return `<div>${nm}· ${extra.join(' · ')} · ${videoStatsText(s.status) || '等主机协商…'}</div>`;
+  }).join('');
+}
+
+async function videoMount(tab){
+  const tb = tab || curTab();
+  if(!tb) return;
   if(!window.sunmoon || !window.sunmoon.renderer){ toast('当前环境没有原生渲染桥'); return; }
-  const rect = videoSlotRect();
+  const old = sessOf(tb.id);
+  if(old && old.mounted) return;
+  const el = slotElOf(tb.id);
+  const rect = rectOfEl(el);
   if(!rect){ toast('找不到画面区域'); return; }
   const req = videoRequestOptions();
-  const res = await window.sunmoon.renderer.mount({ slot: rect, ...req });
+  // 带宽平分：总预算（用户设的那档）+ 本设备屏数，均分由主进程算，这里只负责报数
+  const screens = devTabsOf(tb.dev).length;
+  const res = await window.sunmoon.renderer.mount({
+    key: sessKeyOf(tb.id), slot: rect, ...req,
+    screenCount: screens, bitrateTotal: Number(req.bitrate || 0)
+  });
   if(!res || !res.ok){
     videoSetState('挂载失败');
     toast('挂载失败：' + ((res && res.error) || '未知错误'));
     return;
   }
-  VIDEO.mounted = true;
-  VIDEO.last = rect;
-  VIDEO.req = req;
-  videoSetState('已挂载 · ' + rect.w + '×' + rect.h + ' · hwnd ' + res.hwnd +
-                (req.label && req.label !== '跟随被控端' ? ' · 请求 ' + req.label : ''));
-  const st = document.getElementById('videoStats');
-  if(st) st.textContent = videoStatsText(null) || '等主机协商…';
-  VIDEO.raf = requestAnimationFrame(videoFollow);
+  VIDEO.sessions.set(tb.id, {
+    tabId: tb.id, key: sessKeyOf(tb.id), el, mounted: true,
+    last: rect, sentAt: 0, req, budget: res.bitrate || 0, noAudio: !!res.noAudio,
+    status: null, hud: { mouse:false, keyboard:false }, pausedShown: false
+  });
+  if(S.active === tb.id){
+    videoSetState('已挂载 · ' + rect.w + '×' + rect.h +
+                  (req.label && req.label !== '跟随被控端' ? ' · 请求 ' + req.label : ''));
+  }
+  paintStats();
+  if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);
 }
 
-async function videoUnmount(){
-  // T07 排查：卸载本身会把整条串流停掉，所以必须留下"谁卸的、当时什么视图状态"。
-  const diag = {
+/** 卸载：不传 tabId 就把所有会话停掉；关标签只停这一路。 */
+async function videoUnmount(tabId){
+  const ids = (tabId === null || tabId === undefined) ? [...VIDEO.sessions.keys()] : [tabId];
+  const base = {
     why: 'videoUnmount',
     view: (typeof S !== 'undefined' ? S.view : '?'),
-    remote: (typeof S !== 'undefined' ? !!S.remote : '?'),
-    hasSlot: !!document.getElementById('videoSlot'),
-    stack: (new Error().stack || '').split('\n').slice(1, 6).join(' <- ')
+    remote: (typeof S !== 'undefined' ? !!S.remote : '?')
   };
-  console.warn('[unmount]', JSON.stringify(diag));
-  VIDEO.mounted = false;
-  VIDEO.last = null;
-  hudSet({ mouse:false, keyboard:false });   // 断流了就别再显示"远端"，那是上一条会话的残留
-  if(VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; }
-  if(window.sunmoon && window.sunmoon.renderer) await window.sunmoon.renderer.unmount(diag);
-  videoSetState('未挂载');
-  const slot = document.getElementById('videoSlot');
-  if(slot) slot.style.background = '#000';
+  for(const id of ids){
+    const s = VIDEO.sessions.get(id);
+    if(!s) continue;
+    VIDEO.sessions.delete(id);
+    console.warn('[unmount]', JSON.stringify({ ...base, key: s.key }));
+    if(window.sunmoon && window.sunmoon.renderer) await window.sunmoon.renderer.unmount({ ...base, key: s.key });
+    if(s.el){ s.el.style.background = '#000'; s.el.style.borderColor = '#26303f'; s.el.style.boxShadow = 'none'; }
+  }
+  if(!VIDEO.sessions.size && VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; }
+  const t = curTab();
+  if(!t || !sessOf(t.id)) videoSetState('未挂载');
+  paintStats();
 }
 
 /* 任务 B 状态提示：由 C++ 报状态，不靠网页层事件（窗口失焦时 rAF 被节流，网页层收不到）。
  * 两态分开：描边亮 = 鼠标能操作；键盘是否在转发单独写在状态行，合成一个状态说不清。 */
-const HUD = { mouse:false, keyboard:false };
-function hudPaint(){
-  const slot = document.getElementById('videoSlot');
-  if(slot){
-    slot.style.borderColor = HUD.mouse ? '#4c9aff' : '#26303f';
-    slot.style.boxShadow = HUD.mouse ? '0 0 0 3px rgba(76,154,255,.20)' : 'none';
+function hudPaint(s){
+  if(!s || !s.el) return;
+  s.el.style.borderColor = s.hud.mouse ? '#4c9aff' : '#26303f';
+  s.el.style.boxShadow = s.hud.mouse ? '0 0 0 3px rgba(76,154,255,.20)' : 'none';
+  const t = curTab();
+  if(t && t.id === s.tabId){
+    const k = document.getElementById('videoInput');
+    if(k) k.textContent = s.hud.keyboard ? '键盘：远端' : '键盘：本地';
   }
-  const k = document.getElementById('videoInput');
-  if(k) k.textContent = HUD.keyboard ? '键盘：远端' : '键盘：本地';
 }
 function hudSet(st){
-  HUD.mouse = !!(st && st.mouse);
-  HUD.keyboard = !!(st && st.keyboard);
-  hudPaint();
+  if(!st) return;
+  let s = st.key ? sessByKey(st.key) : null;
+  if(!s){ const t = curTab(); s = t ? sessOf(t.id) : null; }
+  if(!s) return;
+  s.hud.mouse = !!st.mouse;
+  s.hud.keyboard = !!st.keyboard;
+  hudPaint(s);
+  paintStats();
 }
 
 async function videoToggle(){
-  if(VIDEO.mounted) await videoUnmount();
-  else await videoMount();
+  const t = curTab();
+  if(!t) return;
+  if(sessOf(t.id)) await videoUnmount(t.id);
+  else await videoMount(t);
 }
 
-/* 标签页一打开就挂载：等一帧让卡片拿到尺寸，别在 0×0 上挂。 */
+/* 标签页一打开就挂载：等一帧让卡片拿到尺寸，别在 0×0 上挂。
+ * 当前设备有几块屏就挂几路：第一路带音频，后面的主进程自动加 --no-audio。 */
 let autoMountTimer = 0;
 function autoMountSoon(){
-  if(VIDEO.mounted || VIDEO.autoPending) return;
+  if(VIDEO.autoPending) return;
   VIDEO.autoPending = true;
   clearTimeout(autoMountTimer);
   autoMountTimer = setTimeout(async ()=>{
     VIDEO.autoPending = false;
-    if(VIDEO.mounted || !S.remote || !curTab()) return;
-    await videoMount();
+    if(!S.remote || !curTab()) return;
+    syncSlots();
+    for(const tb of devTabsOf(curTab().dev)){
+      if(VIDEO.dead.has(tb.id)) continue;   // 主机拒绝过的这一路别再重试，免得一直砸主机
+      const s = sessOf(tb.id);
+      if(s && s.mounted) continue;
+      try { await videoMount(tb); } catch(err){ console.warn('[mount]', err && err.message); }
+    }
   }, 200);
 }
 
@@ -2473,29 +2572,37 @@ async function videoReconnect(){
   if(!window.sunmoon || !window.sunmoon.renderer || !window.sunmoon.renderer.reconnect){
     toast('当前环境没有重连桥'); return;
   }
+  const t = curTab();
+  if(!t) return;
+  VIDEO.dead.delete(t.id);
+  const old = sessOf(t.id);
+  const key = sessKeyOf(t.id);
   videoSetState('正在重新连接…');
-  const st = document.getElementById('videoStats');
-  if(st) st.textContent = '正在释放主机上的旧会话，然后重新挂载…';
-  const res = await window.sunmoon.renderer.reconnect();
+  if(old){ VIDEO.sessions.delete(t.id); if(VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; } }
+  const res = await window.sunmoon.renderer.reconnect({ key });
   if(!res || !res.ok){
     videoSetState('重连失败');
-    if(st) st.textContent = '重连失败：' + ((res && res.error) || '未知错误') + '，可以再点一次重新连接';
+    toast('重连失败：' + ((res && res.error) || '未知错误'));
     return;
   }
-  VIDEO.mounted = true;
-  VIDEO.last = videoSlotRect();
-  videoSetState('已挂载 · 重连成功 · hwnd ' + res.hwnd);
-  if(st) st.textContent = videoStatsText(null) || '等主机协商…';
+  const el = slotElOf(t.id);
+  VIDEO.sessions.set(t.id, {
+    tabId: t.id, key, el, mounted: true, last: rectOfEl(el), sentAt: 0,
+    req: (old && old.req) || videoRequestOptions(), budget: res.bitrate || 0,
+    noAudio: !!res.noAudio, status: null, hud: { mouse:false, keyboard:false }, pausedShown: false
+  });
+  videoSetState('已挂载 · 重连成功');
+  paintStats();
   if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);
 }
 
 function render(){
   const map = { host:viewHost, settings:viewSettings };
   document.getElementById('main').innerHTML = (map[S.view] || viewHost)();
-  // 页面重建后测试位可能已经不在了：挂着的原生窗口要跟着卸掉，避免盖在别的地方
-  if(VIDEO.mounted && !document.getElementById('videoSlot')){
-    // 这里是最容易"静默断流"的地方：任何一次 render 找不到测试位就会卸掉原生窗口。
-    console.warn('[unmount-trigger] render 找不到 #videoSlot',
+  // 页面重建后 slot 可能已经不在了：挂着的原生窗口要跟着卸掉，避免盖在别的地方
+  if(VIDEO.sessions.size && !document.getElementById('videoSlots')){
+    // 这里是最容易"静默断流"的地方：任何一次 render 找不到 slot 就会卸掉原生窗口。
+    console.warn('[unmount-trigger] render 找不到 #videoSlots',
       JSON.stringify({ view: S.view, remote: !!S.remote }));
     videoUnmount();
   }
@@ -2512,8 +2619,14 @@ function render(){
   const inTab = !!S.remote && !!curTab();
   const rs = document.querySelector('#remote .rscreen');
   if(rs) rs.classList.toggle('hasvideo', inTab);
-  if(inTab) autoMountSoon();
-  else if(VIDEO.mounted) videoUnmount();
+  if(inTab){
+    syncSlots();
+    // 切设备（或标签被关）时，不属于当前设备的那几路要停掉，别在后台白烧带宽
+    const alive = new Set(devTabsOf(curTab().dev).map(t=>t.id));
+    for(const [id] of [...VIDEO.sessions]) if(!alive.has(id)) videoUnmount(id);
+    autoMountSoon();
+  } else if(VIDEO.sessions.size) videoUnmount();
+  paintStats();
   document.getElementById('win').classList.toggle('trufull', !!S.full && S.remote);
   document.getElementById('remote').classList.toggle('full', !!S.full);
   document.getElementById('remote').classList.toggle('nostat', !S.rd.statWin);
@@ -3160,7 +3273,7 @@ function restoreBackup(){
   inp.click();
 }
 
-document.addEventListener('click', e=>{
+document.addEventListener('click', async e=>{
   if(suppressClick){ suppressClick = false; return; }
   if(!e.target.closest('.splitwrap') && !e.target.closest('.smenu')){
     document.querySelectorAll('.smenu.show').forEach(m=>{ m.classList.remove('show'); if(m.parentElement) m.parentElement.classList.remove('open'); });
@@ -3319,9 +3432,10 @@ document.addEventListener('click', e=>{
     const id = Number(el.dataset.id);
     const idx = S.tabs.findIndex(t=>t.id===id);
     if(idx < 0) return;
-    // 关的是当前正在看的标签：先把串流停掉（smcore 退出、主机回 FREE），再关标签。
-    // 顺序不能反——标签没了画面卡片就没了，再卸就找不到挂载点了。
-    if(S.active === id && VIDEO.mounted) videoUnmount();
+    // 关的是当前正在看的标签：先把这一路串流停掉（smcore 退出、主机回 FREE），再关标签。
+    // 顺序不能反——标签没了 slot 就没了，再卸就找不到挂载点。
+    VIDEO.dead.delete(id);
+    if(VIDEO.sessions.has(id)) await videoUnmount(id);
     S.tabs.splice(idx,1);
     if(S.active === id){
       S.remote = false; clearInterval(S.timerId);
@@ -3723,7 +3837,7 @@ render();
  * 现在画面只在标签页里有，所以先开标签再挂载，直连挂载会挂到 0×0 上。 */
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onAutomount){
   window.sunmoon.renderer.onAutomount(()=>{
-    if(VIDEO.mounted) return;
+    if(VIDEO.sessions.size) return;
     if(S.remote && curTab()){ autoMountSoon(); return; }
     const d = curDev() || Object.values(DEVICES).find(x=>x.online && !x.self);
     if(!d) return;
@@ -3734,52 +3848,69 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onAutomo
   });
 }
 
-/* 任务 B 状态提示：C++ 只在变化时推，鼠标态和键盘态分开 */
+/* 任务 B 状态提示：C++ 只在变化时推，鼠标态和键盘态分开；按 key 归到各自那一路 */
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onHud){
   window.sunmoon.renderer.onHud((st)=>hudSet(st));
 }
 
 /* T06 任务 6：smcore 的真实状态回显（预算 / 实际视频码率 / 实测 / 帧尺寸）。
  * 任务 2 的老教训：请求尺寸高于主机采集尺寸时 Sunshine 会放大编码，白烧带宽，
- * 所以这里对不上就必须说出来，不能让用户以为选了 4K 就是 4K。 */
+ * 所以这里对不上就必须说出来，不能让用户以为选了 4K 就是 4K。
+ * T07 带宽平分：状态按会话回，每路各自一行（两个屏就是两行）。 */
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus){
   window.sunmoon.renderer.onStatus((st)=>{
+    if(!st) return;
+    const s = st.key ? sessByKey(st.key) : null;
+    // 主机拒绝并发：这一路直接判死，别让界面以为它还在协商
+    if(st.fatal){
+      const tid = s ? s.tabId : null;
+      if(tid != null){ VIDEO.dead.add(tid); if(s) VIDEO.sessions.delete(tid); }
+      if(tid != null && curTab() && curTab().id === tid) videoSetState('未启动 · ' + (st.reason || '主机拒绝'));
+      paintStats();
+      return;
+    }
+    if(!s) return;
+    s.status = st;
+    const isActive = !!curTab() && curTab().id === s.tabId;
     const btn = document.getElementById('videoReconnect');
-    const stats = document.getElementById('videoStats');
     // 暂停：链路抖动，画面还没回来。输入已停发但没补松（按住的键保持按着），先别说"断开"。
-    if(st && st.paused){
-      VIDEO.pausedShown = true;
-      videoSetState('画面暂停 · 等待恢复');
-      if(stats) stats.textContent = '连续 ' + (st.pausedSec ? st.pausedSec + ' 秒' : '2 秒以上') +
-        '没收到画面，输入已暂停（按住的键保持不动）。链路恢复会自动继续；超过 15 秒会判定中断。';
-      if(btn) btn.style.display = 'none';
+    if(st.paused){
+      s.pausedShown = true;
+      if(isActive){
+        videoSetState('画面暂停 · 等待恢复');
+        if(btn) btn.style.display = 'none';
+      }
+      paintStats();
       return;
     }
     // 终止：15 秒还没帧，已经补松 + 停发，只能手动重连。V0.1 不自动重连。
-    if(st && st.connected === false){
-      videoSetState('连接中断 · 请重新连接');
-      if(stats) stats.textContent = '连续 ' + (st.stallSec ? st.stallSec + ' 秒' : '15 秒以上') +
-        '没收到画面，已松开全部按键并停止操作。点右上角「重新连接」，或关掉这个标签页重来。';
-      if(btn) btn.style.display = '';
+    if(st.connected === false){
+      if(isActive){
+        videoSetState('连接中断 · 请重新连接');
+        if(btn) btn.style.display = '';
+      }
+      paintStats();
       return;
     }
-    if(btn) btn.style.display = 'none';
-    if(VIDEO.pausedShown){
-      VIDEO.pausedShown = false;
-      const r = VIDEO.last;
-      if(r) videoSetState('已挂载 · ' + r.w + '×' + r.h + ' · 画面已恢复');
+    if(isActive && btn) btn.style.display = 'none';
+    if(s.pausedShown){
+      s.pausedShown = false;
+      const r = s.last;
+      if(isActive && r) videoSetState('已挂载 · ' + r.w + '×' + r.h + ' · 画面已恢复');
     }
-    const el = document.getElementById('videoStats');
-    if(!el) return;
-    let text = videoStatsText(st);
-    const req = VIDEO.req || {};
-    const localW = Math.round((screen.width || 0) * (window.devicePixelRatio || 1));
-    if(req.width && st && st.width && st.width !== req.width){
-      text += ' · 主机没按 ' + req.width + '×' + req.height + ' 给，实际帧是 ' + st.width + '×' + st.height;
-    } else if(req.width && localW && req.width > localW){
-      text += ' · 请求高于本机屏幕：主机桌面若更小会被放大编码，白烧带宽';
+    paintStats();
+    // 请求尺寸和实际帧不一致要说出来（只提示当前这一路）
+    if(isActive){
+      const req = s.req || {};
+      const localW = Math.round((screen.width || 0) * (window.devicePixelRatio || 1));
+      let note = '';
+      if(req.width && st.width && st.width !== req.width){
+        note = '主机没按 ' + req.width + '×' + req.height + ' 给，实际帧是 ' + st.width + '×' + st.height;
+      } else if(req.width && localW && req.width > localW){
+        note = '请求高于本机屏幕：主机桌面若更小会被放大编码，白烧带宽';
+      }
+      if(note) toast(note, 3500);
     }
-    el.textContent = text;
   });
 }</script>
 </body>
