@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>让别人连我 · SunMoonLink</title>
+<style>
+  :root { --bg:#0e1014; --card:#171a21; --line:#252a34; --txt:#e8ecf3; --dim:#8b93a4; --ok:#3ddc97; --warn:#ffb84d; --bad:#ff6b6b; --acc:#5b8cff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 22px 22px 40px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { color:var(--dim); font-size:12px; margin-bottom:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .row { display:flex; align-items:center; gap:10px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--dim); }
+  .dot.running { background:var(--ok); box-shadow:0 0 8px var(--ok); }
+  .dot.stopped { background:var(--warn); }
+  .dot.error, .dot.not-installed { background:var(--bad); }
+  .tag { font-size:12px; color:var(--dim); }
+  .big { font-size:26px; font-weight:600; letter-spacing:.5px; font-variant-numeric: tabular-nums; }
+  .ip { color:var(--ok); }
+  button { background:#20242d; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 14px; cursor:pointer; font-size:13px; }
+  button:hover { border-color:var(--acc); }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  details { margin-top:8px; }
+  summary { cursor:pointer; color:var(--dim); font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:500; }
+  .mono { font-family: Consolas, monospace; font-size:12px; color:var(--dim); }
+  pre { background:#0b0d11; border:1px solid var(--line); border-radius:8px; padding:10px; max-height:200px; overflow:auto; font-size:12px; color:#a9b4c6; }
+  .switch { display:flex; align-items:center; gap:10px; }
+  .switch input { width:16px; height:16px; }
+  .muted { color:var(--dim); font-size:12px; }
+  input[type=text] { background:#0b0d11; border:1px solid var(--line); border-radius:8px; color:var(--txt); padding:7px 10px; width:120px; font-size:14px; letter-spacing:2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>让别人连我</h1>
+  <div class="sub">core 以 Windows 服务运行，托盘只有这一个图标；这里的每个数字都能直接抄到另一台设备上。</div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="row"><span id="dot" class="dot"></span><b id="stateText">读取中…</b></div>
+      <div class="row">
+        <button id="btnStart">启动服务</button>
+        <button id="btnStop">停止服务</button>
+      </div>
+    </div>
+    <div class="mono" id="svcPath" style="margin-top:8px"></div>
+    <div class="muted" id="stateNote"></div>
+  </div>
+
+  <div class="card">
+    <div class="tag">在另一台设备上填这个地址</div>
+    <div class="big ip" id="primaryIp">—</div>
+    <div class="muted" id="primaryAlias"></div>
+    <details>
+      <summary>其它网卡地址（虚拟网卡默认折叠，不要抄这些）</summary>
+      <table id="addrTable"><thead><tr><th>地址</th><th>网卡</th><th>类型</th></tr></thead><tbody></tbody></table>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="tag">配对</div>
+    <div class="row" style="justify-content:space-between; margin-top:6px">
+      <div>
+        <div><b>主机名</b> <span id="hostName">—</span></div>
+        <div class="mono" id="uniqueId">—</div>
+      </div>
+      <div class="muted" style="max-width:330px">在另一台设备的 Moonlight 里输入上面的地址发起配对，那边会显示 4 位 PIN，把它填到这里完成配对。</div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <input id="pin" type="text" maxlength="4" placeholder="0000" />
+      <button class="primary" id="btnPin">提交 PIN</button>
+      <span class="muted" id="pinOut"></span>
+    </div>
+    <div class="switch" style="margin-top:14px">
+      <input type="checkbox" id="autoPair" disabled />
+      <label for="autoPair">自动配对（阶段 C 才有作用，现在只是占位）</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="tag">已配对设备</div>
+      <button id="btnRefresh">刷新</button>
+    </div>
+    <table id="clientTable"><thead><tr><th>名称</th><th>UUID</th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="tag">core 日志（已过滤服务包装层的 “GUI agent is not running”）</div>
+      <button id="btnLogs">刷新日志</button>
+    </div>
+    <pre id="logs">—</pre>
+  </div>
+
+  <div class="row" style="justify-content:space-between">
+    <button id="btnClient">去“连接别人”</button>
+    <button id="btnClose">关闭</button>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function paintStatus(st) {
+    const dot = $('dot');
+    dot.className = 'dot ' + (st.state || '');
+    const map = { running: '运行中', stopped: '已停止', error: '异常', 'not-installed': '服务未安装' };
+    $('stateText').textContent = map[st.state] || st.state;
+    $('svcPath').textContent = st.service && st.service.binPath ? st.service.binPath : '';
+    $('stateNote').textContent = st.note || '';
+    $('btnStart').disabled = st.state === 'running' || st.state === 'not-installed';
+    $('btnStop').disabled = st.state !== 'running';
+  }
+
+  async function refresh() {
+    paintStatus(await window.host.status());
+    const a = await window.host.addresses();
+    $('primaryIp').textContent = a.primary || '未找到局域网地址';
+    const prim = (a.list || []).find((x) => x.ip === a.primary);
+    $('primaryAlias').textContent = prim ? `${prim.alias}${prim.description ? ' · ' + prim.description : ''}` : '';
+    const tb = $('addrTable').querySelector('tbody');
+    tb.innerHTML = '';
+    for (const x of a.list) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="mono">${x.ip}</td><td>${x.alias}</td><td>${x.virtual ? '虚拟网卡（' + (x.reason || '') + '）' : '局域网'}</td>`;
+      tb.appendChild(tr);
+    }
+    const id = await window.host.identity();
+    $('hostName').textContent = id.name || '（未命名）';
+    $('uniqueId').textContent = id.uniqueid || '（还没生成身份）';
+    const cs = await window.host.clients();
+    const cb = $('clientTable').querySelector('tbody');
+    cb.innerHTML = '';
+    for (const c of cs) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${c.name || '—'}</td><td class="mono">${c.uuid || '—'}</td>`;
+      cb.appendChild(tr);
+    }
+  }
+
+  async function refreshLogs() {
+    const r = await window.host.logs(120);
+    $('logs').textContent = (r.lines || []).join('\n') || '（空）';
+  }
+
+  $('btnStart').onclick = async () => { await window.host.start(); setTimeout(refresh, 1500); };
+  $('btnStop').onclick = async () => { await window.host.stop(); setTimeout(refresh, 1500); };
+  $('btnRefresh').onclick = refresh;
+  $('btnLogs').onclick = refreshLogs;
+  $('btnPin').onclick = async () => {
+    const pin = $('pin').value.trim();
+    const r = await window.host.savePin(pin, '');
+    $('pinOut').textContent = r && r.status ? 'PIN 已提交' : '提交失败';
+  };
+  $('btnClient').onclick = () => window.host.openClient();
+  $('btnClose').onclick = () => window.host.close();
+
+  refresh();
+  refreshLogs();
+  setInterval(refresh, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+; SunMoonLink 一体包安装脚本（electron-builder NSIS include）
+;
+; 分工：
+;   安装器（这里）只负责三件事 —— 检测已有服务并提示替换、调 PowerShell 做系统改动、装完记住安装目录
+;   真正的系统改动（服务/防火墙/配置种子）都在 resources\host-setup.ps1 里，卸载在 host-teardown.ps1
+;   这样引号、等待、重试这些容易出错的事不用挤在 NSIS 命令串里
+
+!include "LogicLib.nsh"
+!include "MUI2.nsh"
+
+!define SML_SERVICE "SunshineService"
+
+; ---------- 小工具：跑一条命令，把输出留在 $0 里（命令里不许出现单引号） ----------
+!macro SML_RUN_PS COMMAND
+  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -Command "${COMMAND}"'
+  Pop $9          ; 退出码
+  Pop $0          ; 输出
+!macroend
+
+; ---------- 小工具：读某个 exe 的版本号（落临时 ps1 再执行，避开 NSIS 引号打架） ----------
+!macro SML_GET_VER RAWPATH
+  StrCpy $4 "$TEMP\sml_getver.ps1"
+  FileOpen $5 "$4" w
+  FileWrite $5 "param([string]$$raw)$\r$\n"
+  FileWrite $5 "$$p = $$raw.Trim([char]34)$\r$\n"
+  FileWrite $5 "$$d = Split-Path -Parent $$p$\r$\n"
+  FileWrite $5 "$$x = ''$\r$\n"
+  FileWrite $5 "$$c1 = Join-Path (Split-Path -Parent $$d) 'sunshine.exe'$\r$\n"
+  FileWrite $5 "$$c2 = Join-Path $$d 'sunshine.exe'$\r$\n"
+  FileWrite $5 "$$c3 = $$p$\r$\n"
+  FileWrite $5 "foreach ($$c in @($$c1,$$c2,$$c3)) { if ($$x -eq '' -and (Test-Path -LiteralPath $$c)) { $$x = $$c } }$\r$\n"
+  FileWrite $5 "if ($$x -eq '') { exit 1 }$\r$\n"
+  FileWrite $5 "$$v = (Get-Item -LiteralPath $$x -ErrorAction SilentlyContinue).VersionInfo.ProductVersion$\r$\n"
+  FileWrite $5 "if (-not $$v) { exit 1 }$\r$\n"
+  FileWrite $5 "Write-Output $$v$\r$\n"
+  FileClose $5
+  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$4" ${RAWPATH}'
+  Pop $9
+  Pop $0
+!macroend
+
+; ---------- 安装前：检测 + 提示 ----------
+!macro customInit
+  ReadRegStr $1 HKLM "SYSTEM\CurrentControlSet\Services\${SML_SERVICE}" "ImagePath"
+
+  ${If} $1 == ""
+    ; 注册表里没有服务，再看看有没有别的地方装的 sunshine.exe 正在跑
+    !insertmacro SML_RUN_PS "(Get-Process sunshine,sunshinesvc -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Path)"
+    ${If} $0 != ""
+      StrCpy $1 $0
+    ${EndIf}
+  ${EndIf}
+
+  ${If} $1 != ""
+    ; 取版本，拼一句人能看懂的话
+    !insertmacro SML_GET_VER $1
+    StrCpy $3 $0
+    ${If} $3 == ""
+      StrCpy $3 "(读不到版本号)"
+    ${EndIf}
+
+    ${IfNot} ${Silent}
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION \
+        "这台机器上已经有一套 Sunshine 在运行：$\r$\n$\r$\n路径：$1$\r$\n版本：$3$\r$\n$\r$\n继续安装将替换现有的 Sunshine 服务（服务名 ${SML_SERVICE}），$\r$\n原来的程序文件不会被删除，服务会改为指向 SunMoonLink 自带的 core。$\r$\n$\r$\n替换前会把原服务的注册表项和 sc qc 输出备份到安装目录下的 backup 目录。$\r$\n$\r$\n要继续吗？" \
+        IDOK sml_continue
+
+      Abort
+      sml_continue:
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; ---------- 安装后：交给 host-setup.ps1 做（备份 → 服务 → 配置种子 → 防火墙） ----------
+!macro customInstall
+  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-setup.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE}'
+  Pop $9
+  Pop $0
+  ${If} $9 != 0
+    MessageBox MB_ICONEXCLAMATION "核心服务没配好（退出码 $9），安装继续。$\r$\n$\r$\n「让别人连我」页面会显示服务未运行，$\r$\n细节看 $INSTDIR\backup\install-log.txt"
+  ${EndIf}
+
+  ; 记住安装目录，Electron 侧据此定位 core 与服务
+  WriteRegStr HKCU "Software\SunMoonLink" "InstallDir" "$INSTDIR"
+!macroend
+
+; ---------- 卸载前：先把客户端进程结束掉（托盘常驻的应用自己不会退） ----------
+!macro customUnInit
+  nsExec::ExecToStack 'taskkill.exe /IM SunMoonLink.exe /F /T'
+  Pop $9
+  Pop $0
+!macroend
+
+; ---------- 卸载：问配置 → 交给 host-teardown.ps1 ----------
+!macro customUnInstall
+  StrCpy $7 "0"
+  ${IfNot} ${Silent}
+    MessageBox MB_YESNO|MB_ICONQUESTION \
+      "要一并删除配置和身份文件吗？$\r$\n$\r$\n包括：$INSTDIR\config（配对记录、证书、PIN 状态、日志）$\r$\n$\r$\n选「否」= 保留，重装后已配对的设备不用重新配。" \
+      IDNO sml_keep_config
+    StrCpy $7 "1"
+    sml_keep_config:
+  ${EndIf}
+
+  ; 选保留：先把 config 整份搬到临时目录，等文件删完再搬回来
+  ${If} $7 == "0"
+    RMDir /r "$TEMP\sml-config-keep"
+    nsExec::ExecToStack 'xcopy.exe "$INSTDIR\config" "$TEMP\sml-config-keep" /E /I /H /Y /Q'
+    Pop $9
+    Pop $0
+  ${EndIf}
+
+  ${If} $7 == "1"
+    nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE} -RemoveConfig'
+  ${Else}
+    nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE}'
+  ${EndIf}
+  Pop $9
+  Pop $0
+!macroend
+
+; ---------- 删文件：删完把保留的 config 放回去 ----------
+!macro customRemoveFiles
+  RMDir /r "$INSTDIR"
+  ${If} ${FileExists} "$TEMP\sml-config-keep\*.*"
+    CreateDirectory "$INSTDIR\config"
+    nsExec::ExecToStack 'xcopy.exe "$TEMP\sml-config-keep" "$INSTDIR\config" /E /I /H /Y /Q'
+    Pop $9
+    Pop $0
+    RMDir /r "$TEMP\sml-config-keep"
+  ${EndIf}
+!macroend
