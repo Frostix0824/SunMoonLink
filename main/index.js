@@ -127,10 +127,21 @@ function registerHostIpc() {
  * （和 T04 的 smlrender 用同一套 sml::EmbedHost / Renderer 代码）。主进程只负责：
  * 启动 / 转发 slot 矩形 / 关闭，不碰渲染。
  */
-const STREAM_EXE = path.join(__dirname, '..', 'core', 'build', 'Release', 'smcore.exe');
+/* 打包后 core 不在 asar 里：由 package.json 的 extraResources 落到 resources\core，
+ * 所以安装版必须走 process.resourcesPath；开发时还是直接跑 core/build/Release。
+ * 以前这里只认 __dirname/../core/...，进 asar 后 fs.existsSync 永远 false，
+ * 表现就是点配对闪一下就报 pair_failed（串流同理）。 */
+const STREAM_EXE = app.isPackaged
+  ? path.join(process.resourcesPath, 'core', 'smcore.exe')
+  : path.join(__dirname, '..', 'core', 'build', 'Release', 'smcore.exe');
+/* 运行期要写的东西（日志 / 探针回显）不能再往 core/build 里塞：安装版那里在 Program Files 下（只读），
+ * 开发版还是原位置，验收脚本的路径保持不变。 */
+const CORE_WORK_DIR = app.isPackaged
+  ? path.join(app.getPath('userData'), 'core-build')
+  : path.join(__dirname, '..', 'core', 'build');
 // 验收脚本用的实时回显文件（页面每 100ms 覆盖写一次，带毫秒时间戳）
-const RENDER_PROBE_FILE = path.join(__dirname, '..', 'core', 'build', 'testdata', 'slot-rect.json');
-const STREAM_LOG = path.join(__dirname, '..', 'core', 'build', 'stream-ui.log');
+const RENDER_PROBE_FILE = path.join(CORE_WORK_DIR, 'testdata', 'slot-rect.json');
+const STREAM_LOG = path.join(CORE_WORK_DIR, 'stream-ui.log');
 let renderHostHwnd = null;
 
 /* ---------- T07 带宽平分：多会话 ----------
@@ -151,7 +162,7 @@ const writeRenderLog = (line) => {
   console.log(`[render] ${line}`);
   try {
     fs.appendFileSync(
-      path.join(__dirname, '..', 'core', 'build', 't07-render.log'),
+      path.join(CORE_WORK_DIR, 't07-render.log'),
       `${new Date().toISOString()} [render] ${line}\n`
     );
   } catch {
@@ -508,6 +519,12 @@ function registerIpc() {
     if (noAudio) args.push('--no-audio');
 
     const logPath = sessionLogPath(key);
+    // 安装版的日志目录在 userData 下，第一次跑还不存在
+    try {
+      fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    } catch {
+      /* 建不出来就让下面的 openSync 自己报错 */
+    }
     const logFd = fs.openSync(logPath, 'w');
     const proc = spawn(STREAM_EXE, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -627,7 +644,7 @@ function registerIpc() {
     // T07: 卸载等于断流，把触发点和视图状态落到文件里（主进程 console 平时没人收）。
     try {
       fs.appendFileSync(
-        path.join(__dirname, '..', 'core', 'build', 't07-unmount.log'),
+        path.join(CORE_WORK_DIR, 't07-unmount.log'),
         `${new Date().toISOString()} key=${key} ${
           info && typeof info === 'object' ? JSON.stringify(info) : String(info || '')
         }\n`

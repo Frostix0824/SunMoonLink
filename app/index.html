@@ -428,6 +428,11 @@ html[data-theme=dark] .pairerr{background:#2b1a1c;border-color:#4a2629;color:#ff
 .pairwait.show{display:block}
 .pairwait b{font-variant-numeric:tabular-nums}
 html[data-theme=dark] .pairwait{background:#16233a;border-color:#27395c;color:#9dbcf2}
+/* 配对 PIN：由本机生成并显示，用户抄到被控端去填（和 Moonlight 一样的那一半） */
+.pinbox{display:flex;align-items:center;justify-content:center;height:58px;margin:10px 0 0;border:1px dashed var(--line-2);border-radius:10px;background:#fafbfd;font-size:30px;font-weight:600;letter-spacing:12px;font-variant-numeric:tabular-nums;color:#b8c0cc;user-select:all;cursor:text}
+.pinbox.on{color:var(--ink);border-style:solid;border-color:var(--brand);background:var(--brand-weak)}
+html[data-theme=dark] .pinbox{background:#12161d;border-color:#2c3440;color:#5a6472}
+html[data-theme=dark] .pinbox.on{color:#e8ecf3;border-color:var(--brand);background:#16233a}
 .cdlg .hint{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.5}
 .dp-empty{font-size:11.5px;color:var(--sub);line-height:1.6;padding:8px 10px;border:1px dashed var(--line-2);border-radius:8px;margin:4px 0}
 html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
@@ -3126,9 +3131,26 @@ function askRename(){
 let pairBusy = false;
 let pairTimer = null;
 
-/* 等待条：点下配对按钮就出现，带已等秒数。让用户知道现在卡在「等那台电脑点允许」，
+/* PIN 由本机生成、本机显示，用户抄到被控端去填。
+   主机的界面只有「输入 PIN」没有「显示 PIN」，所以 PIN 必须由客户端提供，
+   这也是 Moonlight 的原始做法。 */
+function makePin(){
+  const buf = new Uint32Array(1);
+  if(window.crypto && crypto.getRandomValues) crypto.getRandomValues(buf);
+  else buf[0] = Math.floor(Math.random() * 4294967296);
+  return String(1000 + (buf[0] % 9000));
+}
+
+function setPinBox(pin){
+  const box = document.getElementById('addPinBox');
+  if(!box) return;
+  if(pin){ box.textContent = pin; box.classList.add('on'); }
+  else { box.textContent = '----'; box.classList.remove('on'); }
+}
+
+/* 等待条：点下配对按钮就出现，带已等秒数。让用户知道现在卡在「等被控端填 PIN」，
    而不是以为程序卡死了。 */
-function setWait(on, host){
+function setWait(on, host, pin){
   const w = document.getElementById('addWait');
   const cancelEl = document.getElementById('addCancel');
   if(pairTimer){ clearInterval(pairTimer); pairTimer = null; }
@@ -3142,8 +3164,8 @@ function setWait(on, host){
   const t0 = Date.now();
   const paint = ()=>{
     const s = Math.floor((Date.now() - t0) / 1000);
-    w.innerHTML = '正在等待被控端确认，请在那台电脑上批准'
-      + (host ? '（' + esc(host) + '）' : '')
+    w.innerHTML = '请在被控端打开 SunMoonLink →「让别人连我」，把这 4 位数字填进去：<b>' + esc(pin || '----') + '</b>'
+      + (host ? '　主机 ' + esc(host) : '')
       + ' · 已等 <b>' + s + '</b> 秒 / 最多 60 秒';
   };
   paint();
@@ -3158,8 +3180,7 @@ function closeAdd(){
   }
   const m = document.getElementById('addbox');
   if(m) m.classList.remove('show');
-  const pin = document.getElementById('addPin');
-  if(pin) pin.value = '';   // PIN 不留在内存里，也不进配置
+  setPinBox('');
   const goEl = document.getElementById('addGo');
   if(goEl){ goEl.disabled = false; goEl.textContent = (m && m.dataset.dev) ? '配对' : '配对并添加'; }
   setWait(false);
@@ -3173,11 +3194,11 @@ function askAdd(dev){
   m.dataset.dev = d ? d.id : '';
   m.innerHTML = `<div class="cdlg">
     <div class="ct">${d ? '配对这台电脑' : '添加设备'}</div>
-    <div class="cd">填被控端的 IP 和它显示的 PIN。PIN 只在这次配对用一次，不会保存。</div>
+    <div class="cd">填被控端的 IP。点下面的按钮后，这里会生成 4 位数字，把它抄到被控端填一次。</div>
     <input class="pwdin" id="addName" type="text" maxlength="24" placeholder="设备名称（可留空）" value="${d ? esc(d.name) : ''}">
     <input class="pwdin" id="addHost" type="text" maxlength="64" placeholder="IP 地址，例如 192.168.1.10" value="${d ? esc(d.host || '') : ''}">
-    <input class="pwdin" id="addPin" type="text" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="PIN，例如 1234">
-    <div class="hint">点下面的按钮后，被控端会弹出配对请求，需要在那台电脑上点允许（最多等 60 秒）。</div>
+    <div class="pinbox" id="addPinBox">----</div>
+    <div class="hint">这 4 位只用于这一次配对，不会保存。被控端要点开「让别人连我」，在第 4 个卡片的输入框里填。</div>
     <div class="pairwait" id="addWait"></div>
     <div class="pairerr" id="addErr"></div>
     <div class="cbtns">
@@ -3187,7 +3208,7 @@ function askAdd(dev){
   </div>`;
   m.classList.add('show');
   setTimeout(()=>{
-    const i = document.getElementById(d && d.host ? 'addPin' : 'addHost');
+    const i = document.getElementById('addHost');
     if(i) i.focus();
   }, 40);
 }
@@ -3200,8 +3221,9 @@ function addFail(msg){
   if(goEl){ goEl.disabled = false; goEl.textContent = (m && m.dataset.dev) ? '配对' : '配对并添加'; }
   if(!msg) return;            // 用户自己取消的：不报错，输入框留着
   if(errEl){ errEl.textContent = msg; errEl.classList.add('show'); }
-  const pinEl = document.getElementById('addPin');
-  if(pinEl) pinEl.focus();
+  setPinBox('');   // 失败了这串 PIN 就作废，下次点会重新生成
+  const hostEl = document.getElementById('addHost');
+  if(hostEl) hostEl.focus();
 }
 
 async function submitAdd(){
@@ -3209,22 +3231,23 @@ async function submitAdd(){
   const m = document.getElementById('addbox');
   const nameEl = document.getElementById('addName');
   const hostEl = document.getElementById('addHost');
-  const pinEl = document.getElementById('addPin');
   const errEl = document.getElementById('addErr');
   const goEl = document.getElementById('addGo');
   if(!window.sunmoon || !window.sunmoon.devices){ addFail('当前环境没有配对桥'); return; }
 
   const name = (nameEl ? nameEl.value : '').trim();
   const host = (hostEl ? hostEl.value : '').trim();
-  const pin = (pinEl ? pinEl.value : '').trim();
 
   if(errEl) errEl.classList.remove('show');
   if(!isIPv4(host)){ addFail(PAIR_MSG.bad_host); if(hostEl) hostEl.focus(); return; }
-  if(!pin){ addFail(PAIR_MSG.bad_pin); return; }
+
+  // PIN 由本机生成并显示，用户抄到被控端填。主机那边只接收、不生成。
+  const pin = makePin();
+  setPinBox(pin);
 
   pairBusy = true;
   if(goEl){ goEl.disabled = true; goEl.textContent = '正在配对…'; }
-  setWait(true, host);   // 立刻告诉用户：现在是在等那台电脑点允许
+  setWait(true, host, pin);   // 立刻告诉用户：现在在等被控端把这串数字填进去
   // 主机上显示的设备名要是 ASCII，中文进不了配对请求的 URL；界面里的名字另存。
   const wire = /^[\x20-\x7E]+$/.test(name) ? name : ('SunMoonLink-' + host);
   const res = await window.sunmoon.devices.pair({ host, pin, name: wire });
@@ -3237,7 +3260,6 @@ async function submitAdd(){
   }
   setWait(false);
 
-  if(pinEl) pinEl.value = '';
   const devId = m ? m.dataset.dev : '';
   const friendly = name || host;   // 名称留空就用 IP，和任务卡一致
   const exist = devId ? null : Object.values(DEVICES).find(x=>!x.self && x.host === host);
