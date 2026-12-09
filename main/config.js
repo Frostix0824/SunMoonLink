@@ -26,6 +26,8 @@ const DEFAULT_CONFIG = {
   accentCustom: '#7c5cff',
   selfPerm: 'paired',
   pwd: '',
+  // 开机自启总开关（应用侧 setLoginItemSettings 据此写 HKCU Run），默认开
+  autoStart: true,
   fwdDev: [],
   bk: { settings: true, devices: true },
   ui: { set: 'general', filter: 'all' },
@@ -113,6 +115,7 @@ function normalize(patch) {
   if (typeof patch.accent === 'string') base.accent = patch.accent;
   if (typeof patch.accentCustom === 'string') base.accentCustom = patch.accentCustom;
   if (typeof patch.selfPerm === 'string') base.selfPerm = patch.selfPerm;
+  if (typeof patch.autoStart === 'boolean') base.autoStart = patch.autoStart;
   if (typeof patch.pwd === 'string') base.pwd = patch.pwd;
   if (Array.isArray(patch.fwdDev)) base.fwdDev = patch.fwdDev.filter((d) => typeof d === 'string');
   if (isPlainObject(patch.bk)) base.bk = { ...base.bk, ...patch.bk };

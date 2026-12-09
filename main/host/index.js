@@ -7,18 +7,44 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { HostApi } = require('./api');
 const svc = require('./service');
 const net = require('./net');
 
 const GUI_AGENT_LINE = /GUI agent is not running/i;
 
+/** 读安装器写的 HKCU\Software\SunMoonLink\InstallDir；要求该目录下 sunshine.exe 与 config\ 都存在才采用。 */
+function readInstallDirFromRegistry() {
+  try {
+    const out = execFileSync('reg.exe', ['query', 'HKCU\\Software\\SunMoonLink', '/v', 'InstallDir'], {
+      encoding: 'utf8',
+      windowsHide: true
+    });
+    const line = out.split(/\r?\n/).find((l) => /InstallDir/i.test(l) && /REG_SZ/i.test(l));
+    if (!line) return '';
+    const dir = line.split(/REG_SZ/i)[1].trim();
+    if (dir && fs.existsSync(path.join(dir, 'sunshine.exe')) && fs.existsSync(path.join(dir, 'config'))) {
+      return dir;
+    }
+  } catch {
+    /* 没装过 / 读不到：走后续兜底 */
+  }
+  return '';
+}
+
 function resolveInstallDir(app) {
+  // 1) 显式环境变量最高优先
   if (process.env.SML_HOST_DIR) return process.env.SML_HOST_DIR;
+  // 2) 安装器写入的注册表目录（开发态据此探到真正在跑的那份 config，local-auth.token 才对得上，消除 401）
+  const regDir = readInstallDirFromRegistry();
+  if (regDir) return regDir;
+  // 3) 打包态：exe 所在目录
   if (app && app.isPackaged) return path.dirname(app.getPath('exe'));
-  // 开发态：优先用仓库里的 host/ 目录（安装器打包的就是它）
+  // 4) 开发态兜底：仓库里的 host/ 目录（安装器打包的就是它）
   const local = path.join(__dirname, '..', '..', 'host');
   if (fs.existsSync(path.join(local, 'sunshine.exe'))) return local;
+  // 5) 旧兜底路径
   return 'D:\\dev_fork\\sml-stageB';
 }
 
