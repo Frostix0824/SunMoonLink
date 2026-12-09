@@ -58,6 +58,7 @@ dist/       打包输出（已 gitignore）
 1. **跑验收前不要执行 `--cancel`**。它会抹掉主机上的配对记录，之后所有挂载都会被拒，得重新配对。想清 BUSY 用 `smcore --host <ip> --release`，它只释放会话、保留配对。
 2. **`--web` 必须写 `user:pass`，不能写 URL**。写成 `http://host:47984/` 这种会被当成密码的一部分，Sunshine 直接 401。
 3. **断链测试前先 `--release`**。上一轮没收干净的会话会让下一次挂载撞 `SUNSHINE_SERVER_BUSY`，看起来像代码挂了。
+4. **重连要带当前槽位矩形**。`render:reconnect` 的 `{ key, slot }` 必须透传（早期 preload 把参数吞了：key 变成默认值、矩形退回挂载时存下的旧值，窗口或卡片尺寸变过之后重连就会挂到错的尺寸上）。
 
 ## FAQ
 

@@ -2589,19 +2589,20 @@ async function videoReconnect(){
   const key = sessKeyOf(t.id);
   videoSetState('正在重新连接…');
   if(old){ VIDEO.sessions.delete(t.id); if(VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; } }
-  const res = await window.sunmoon.renderer.reconnect({ key });
+  const res = await window.sunmoon.renderer.reconnect({ key, slot: rectOfEl(slotElOf(t.id)) });
   if(!res || !res.ok){
     videoSetState('重连失败');
     toast('重连失败：' + ((res && res.error) || '未知错误'));
     return;
   }
   const el = slotElOf(t.id);
+  const cur = rectOfEl(el);
   VIDEO.sessions.set(t.id, {
-    tabId: t.id, key, el, mounted: true, last: rectOfEl(el), sentAt: 0,
+    tabId: t.id, key, el, mounted: true, last: cur, sentAt: 0,
     req: (old && old.req) || videoRequestOptions(), budget: res.bitrate || 0,
     noAudio: !!res.noAudio, status: null, hud: { mouse:false, keyboard:false }, pausedShown: false
   });
-  videoSetState('已挂载 · 重连成功');
+  videoSetState('已挂载 · 重连成功 · ' + (cur ? cur.w + '×' + cur.h : '?'));
   paintStats();
   if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);
 }

@@ -324,11 +324,15 @@ function registerIpc() {
   ipcMain.handle('render:reconnect', async (_event, payload = {}) => {
     const key = (payload && payload.key) || 'default';
     const s = sessions.get(key);
-    const opts = (s && s.opts) || lastMountOpts || {};
+    const base = (s && s.opts) || lastMountOpts || {};
+    // 槽位用渲染层刚算的当前矩形：挂载时的旧 slot 可能已经过期（窗口动过、卡片尺寸变了），
+    // 拿旧值会让画面停在错误尺寸上（实测重连后尺寸和首次不一致就是这么来的）。
+    const opts = { ...base };
+    if (payload && payload.slot) opts.slot = payload.slot;
     const host = opts.host || process.env.SML_STREAM_HOST || '';
     await stopSession(key, 'reconnect');
     const freed = await releaseHost(host);
-    writeRenderLog(`reconnect(${key}): release(${host}) = ${freed}`);
+    writeRenderLog(`reconnect(${key}): release(${host}) = ${freed} slot=${JSON.stringify(opts.slot)}`);
     if (!s && !lastMountOpts) return { ok: false, error: '没有上一次的挂载参数' };
     return doMount(opts);
   });
