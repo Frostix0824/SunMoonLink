@@ -333,7 +333,7 @@ function registerIpc() {
     return doMount(opts);
   });
 
-  async function doMount(opts = {}) {
+  async function doMount(opts = {}, attempt = 0) {
     const w = win();
     if (!w) return { ok: false, error: 'main window is gone' };
     if (!fs.existsSync(STREAM_EXE)) {
@@ -345,6 +345,13 @@ function registerIpc() {
     // 同一个 key 重复挂载才需要等上一路收尾；别的 key 各自独立，互不影响（多屏并行靠这个）。
     const key = opts.key || 'default';
     await stopSession(key, 'remount');
+    // V0.1：设备内恒一路。渲染层切标签时会把上一路断掉，这里再兜一次，防止旧的还没收干净就并发
+    // 去打主机（Sunshine 一个实例只接受一路，撞上去就是「还有应用没结束」）。
+    const others = [...sessions.keys()].filter((k) => k !== key);
+    if (others.length) {
+      writeRenderLog(`mount(${key}) 先停掉其它会话: ${others.join(',')}`);
+      await Promise.all(others.map((k) => stopSession(k, 'switch')));
+    }
     const hwnd = hwndToHex(w.getNativeWindowHandle());
     renderHostHwnd = hwnd;
     const slot = opts.slot || { x: 0, y: 0, w: 320, h: 180 };
@@ -427,19 +434,27 @@ function registerIpc() {
             keyboard: m[2] === '1'
           });
         }
-        // 主机侧同一时刻只接受一路桌面会话：第二路 /launch 会回「主机上还有应用没结束」，
-        // smcore 自己会一直按 R 重试（实测刷到 45 次）。这里直接判死，别拿重试去砸主机。
-        if (line.includes('主机上还有应用没结束') && !sess.fatalSent) {
-          sess.fatalSent = true;
-          if (mainWindow && !mainWindow.isDestroyed()) {
+        // 主机侧同一时刻只接受一路桌面会话：切换标签时旧会话刚退出，主机的应用状态可能还没回落，
+        // 新的 /launch 就会拿到「主机上还有应用没结束」。这属于时序竞争，不是用户错误，
+        // 所以自动 release 后再试一次（只一次），失败才判死——切标签不该给用户看报错。
+        if (line.includes('主机上还有应用没结束') && !sess.busyHandled) {
+          sess.busyHandled = true;
+          if (attempt < 1) {
+            writeRenderLog(`mount(${key}) 撞上主机未回落，release 后重试一次`);
+            setTimeout(async () => {
+              await stopSession(key, 'host busy retry');
+              await releaseHost(host);
+              await doMount({ ...opts, key }, attempt + 1);
+            }, 400);
+          } else if (mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.webContents.send('render:status', {
               key,
               connected: false,
               fatal: true,
               reason: '主机同一时刻只允许一路桌面串流，这一路没能启动'
             });
+            setTimeout(() => stopSession(key, 'host busy'), 200);
           }
-          setTimeout(() => stopSession(key, 'host busy'), 200);
         }
       }
       if (sess.hudBuf.length > 8192) sess.hudBuf = '';
