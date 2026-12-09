@@ -100,7 +100,10 @@
   </div>
 
   <div class="row" style="justify-content:space-between">
-    <button id="btnClient">去“连接别人”</button>
+    <div class="row" style="gap:8px">
+      <button id="btnClient">去“连接别人”</button>
+      <button id="btnLogsDir">打开日志文件夹</button>
+    </div>
     <button id="btnClose">关闭</button>
   </div>
 </div>
@@ -160,6 +163,22 @@
   };
   $('btnClient').onclick = () => window.host.openClient();
   $('btnClose').onclick = () => window.host.close();
+  $('btnLogsDir').onclick = async () => {
+    const r = await window.host.openLogs();
+    if (r && r.ok) return;
+    alert('打开日志文件夹失败：' + ((r && r.error) || '未知错误'));
+  };
+
+  // 页面未捕获异常转发主进程落盘（0.1.3-03）
+  window.addEventListener('error', (e) => {
+    try { window.host.rendererLog({ level: 'ERROR', message: 'host window.onerror: ' + (e.message || '') }); } catch (_) {}
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    try {
+      const r = e.reason;
+      window.host.rendererLog({ level: 'ERROR', message: 'host unhandledrejection: ' + ((r && (r.stack || r.message)) || String(r)) });
+    } catch (_) {}
+  });
 
   refresh();
   refreshLogs();

@@ -18,6 +18,116 @@ const trayMod = require('./tray');
 const APP_TITLE = 'SunMoonLink';
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.ico');
 
+/* ---------- 0.1.3-03：统一日志目录 %APPDATA%\SunMoonLink\logs ----------
+ * 四类文件：app-YYYYMMDD.log（主进程）/ renderer-YYYYMMDD.log（渲染进程 warning+）/
+ * core-default-YYYYMMDD.log（每路串流 core 的 stdout，原 stream-ui*.log）/
+ * core-pair-YYYYMMDD.log（每次配对完整输出，原写 resources\core\pair-last.log，
+ * 安装版在 Program Files 下只读、try/catch 静默失败，实际从未落盘）。
+ * 只追加小字符串，不引第三方库；按天切、启动清 7 天前、单文件 10MB 截断。
+ * 注意：core 热路径（stdout data）不走 appendLogFile，用 sess.logBytes 计数，避免每块同步 stat。 */
+const LOG_DIR = path.join(app.getPath('userData'), 'logs');
+const LOG_KEEP_DAYS = 7;
+const LOG_MAX_BYTES = 10 * 1024 * 1024;
+const logTruncated = new Set();
+let lastPairResult = null;
+
+function dayStamp(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
+}
+function logFilePath(prefix) {
+  return path.join(LOG_DIR, `${prefix}-${dayStamp()}.log`);
+}
+
+/** 脱敏：已知 PIN/token 等精确值 + 常见键值形态 + PEM 私钥正文。日志里绝不落 PIN/token/私钥。 */
+function redactSecrets(text, extra = []) {
+  if (text === null || text === undefined) return text;
+  let s = String(text);
+  for (const secret of extra) {
+    if (secret && String(secret).length >= 4) s = s.split(String(secret)).join('****');
+  }
+  s = s.replace(/(--pin\s+)([^"\s,}&]+)/gi, '$1****');
+  s = s.replace(/("?pin"?\s*[=:]\s*)("?)([^"\s,}&]+)\2/gi, '$1$2****$2');
+  s = s.replace(/(token|authorization|bearer|client[_-]?key|private[_-]?key|secret|password)\s*[=:]\s*("?)([^"\s,}&]+)\2/gi,
+    (_m, k, q, v) => `${k}=${q}****${q}`);
+  s = s.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+    '[PEM PRIVATE KEY REDACTED]');
+  return s;
+}
+
+function appendLogFile(file, line) {
+  try {
+    fs.mkdirSync(LOG_DIR, { recursive: true });
+    if (logTruncated.has(file)) return;
+    let size = 0;
+    try { size = fs.statSync(file).size; } catch { /* 新文件 */ }
+    if (size > LOG_MAX_BYTES) {
+      fs.appendFileSync(file, `[${new Date().toISOString()}] [WARN] 已超过 10MB，停止追加\n`);
+      logTruncated.add(file);
+      return;
+    }
+    fs.appendFileSync(file, line);
+  } catch {
+    /* 日志写失败不影响功能 */
+  }
+}
+
+function appLog(level, msg, extraSecrets) {
+  const line = `[${new Date().toISOString()}] [${level}] ${redactSecrets(msg, extraSecrets)}\n`;
+  appendLogFile(logFilePath('app'), line);
+  if (level === 'ERROR' || level === 'WARN') console.log(line.trim());
+}
+
+function rendererLog(level, msg) {
+  appendLogFile(logFilePath('renderer'),
+    `[${new Date().toISOString()}] [${level}] ${redactSecrets(msg)}\n`);
+}
+
+/** 启动时清理 7 天前的按天日志；非本命名规则的文件一律不碰。 */
+function cleanupOldLogs() {
+  try {
+    if (!fs.existsSync(LOG_DIR)) return;
+    const cutoff = Date.now() - LOG_KEEP_DAYS * 86400000;
+    for (const f of fs.readdirSync(LOG_DIR)) {
+      const m = f.match(/^(app|renderer|core-pair|core-default|core-[A-Za-z0-9_-]+)-(\d{8})\.log$/);
+      if (!m) continue;
+      const d = m[2];
+      const t = new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)).getTime();
+      if (Number.isFinite(t) && t < cutoff) {
+        try { fs.unlinkSync(path.join(LOG_DIR, f)); } catch { /* 删不掉就算了 */ }
+      }
+    }
+  } catch { /* 清理失败不影响启动 */ }
+}
+
+/** Electron 45 的 console-message 回调签名改成 (event, details)，老写法收到的是对象，两种都兜住。 */
+function attachRendererLogging(win, tag) {
+  win.webContents.on('console-message', (_event, ...rest) => {
+    let level = 0;
+    let message = '';
+    let line = 0;
+    let sourceId = '';
+    if (rest.length === 1 && rest[0] && typeof rest[0] === 'object') {
+      const d = rest[0];
+      level = d.level || 0;
+      message = d.message || '';
+      line = d.lineNumber || 0;
+      sourceId = d.sourceId || '';
+    } else if (rest.length >= 3) {
+      [level, message, line, sourceId] = rest;
+    }
+    if (typeof level === 'number' && level < 2) return; // 只收 warning(2) 及以上，避免刷屏
+    rendererLog(level >= 3 ? 'ERROR' : 'WARN', `[${tag}] ${message} (${sourceId}:${line})`);
+  });
+}
+
+process.on('uncaughtException', (e) => {
+  try { appLog('ERROR', `uncaughtException: ${(e && e.stack) || e}`); } catch { /* ignore */ }
+});
+process.on('unhandledRejection', (reason) => {
+  try { appLog('ERROR', `unhandledRejection: ${(reason && reason.stack) || reason}`); } catch { /* ignore */ }
+});
+
 // 开机自启以 `SunMoonLink.exe --tray` 拉起：只驻托盘，不弹主窗口
 const startToTray = process.argv.includes('--tray');
 
@@ -73,6 +183,7 @@ function createHostWindow() {
   hostWindow.on('closed', () => {
     hostWindow = null;
   });
+  attachRendererLogging(hostWindow, 'host');
   hostWindow.loadFile(path.join(__dirname, '..', 'app', 'host.html'));
   return hostWindow;
 }
@@ -119,16 +230,28 @@ async function refreshTray() {
 
 function registerHostIpc() {
   ipcMain.handle('host:status', () => hostManager.status());
-  ipcMain.handle('host:start', () => hostManager.start());
-  ipcMain.handle('host:stop', () => hostManager.stop());
+  ipcMain.handle('host:start', async () => {
+    const r = await hostManager.start();
+    appLog(r.ok ? 'INFO' : 'ERROR', `host:start 结果 ok=${r.ok} out=${String(r.out || '').slice(0, 200)}`);
+    return r;
+  });
+  ipcMain.handle('host:stop', async () => {
+    const r = await hostManager.stop();
+    appLog(r.ok ? 'INFO' : 'ERROR', `host:stop 结果 ok=${r.ok} out=${String(r.out || '').slice(0, 200)}`);
+    return r;
+  });
   ipcMain.handle('host:addresses', () => hostManager.addresses());
   ipcMain.handle('host:identity', () => hostManager.identity());
   ipcMain.handle('host:clients', () => hostManager.clients());
   ipcMain.handle('host:logs', (_e, n) => hostManager.logTail(Number(n) || 120));
   ipcMain.handle('host:pin', async (_e, p) => {
     try {
-      return await hostManager.api.savePin(p.pin, p.name);
+      const r = await hostManager.api.savePin(p.pin, p.name);
+      // 绝不记录 PIN 本身，只记提交动作与结果
+      appLog('INFO', `host:pin 提交 name=${(p && p.name) || '-'} 结果=${r && r.status ? 'ok' : 'fail'}`);
+      return r;
     } catch (e) {
+      appLog('ERROR', `host:pin 异常: ${e && e.message}`);
       return { error: String(e && e.message) };
     }
   });
@@ -173,9 +296,34 @@ let renderHostHwnd = null;
 const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statusTimer, lastStatusJSON, opts }
 
 function sessionLogPath(key) {
-  if (key === 'default') return STREAM_LOG;
-  const safe = String(key).replace(/[^a-zA-Z0-9_-]/g, '_');
+  const safe = String(key || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (app.isPackaged) {
+    // 安装版统一进 logs\：default 路叫 core-default-YYYYMMDD.log，其它路 core-<key>-YYYYMMDD.log
+    const name = safe === 'default'
+      ? `core-default-${dayStamp()}.log`
+      : `core-${safe}-${dayStamp()}.log`;
+    return path.join(LOG_DIR, name);
+  }
+  // 开发态保持 core/build 原位置（stream-ui*.log），验收脚本的固定路径不变
+  if (safe === 'default') return STREAM_LOG;
   return path.join(path.dirname(STREAM_LOG), `stream-ui.${safe}.log`);
+}
+
+/** core stdout/stderr 落盘：脱敏 + 单文件 10MB 截断（热路径，只做计数，不每块 stat）。 */
+function writeCoreChunk(sess, logFd, chunk, pin) {
+  if (sess.logTruncated) return;
+  const buf = Buffer.from(redactSecrets(chunk.toString('utf8'), [pin]), 'utf8');
+  if (sess.logBytes + buf.length > LOG_MAX_BYTES) {
+    try {
+      fs.writeSync(logFd, `[${new Date().toISOString()}] [WARN] 已超过 10MB，停止追加\n`);
+    } catch { /* ignore */ }
+    sess.logTruncated = true;
+    return;
+  }
+  try {
+    fs.writeSync(logFd, buf);
+  } catch { /* ignore */ }
+  sess.logBytes += buf.length;
 }
 
 // T07：主进程的 console 平时没人收（用 Start-Process 直接起 electron，没有重定向），
@@ -361,6 +509,7 @@ function stopSession(key, reason, graceMs = 6000) {
   }, graceMs);
   killer.unref?.();
   writeRenderLog(`stop(${key}) (${reason}) pid=${p.pid}`);
+  appLog('INFO', `render:stop key=${key} reason=${reason} pid=${p.pid}`);
   return new Promise((resolve) => {
     p.once('exit', () => {
       clearTimeout(killer);
@@ -403,6 +552,7 @@ function createMainWindow() {
     stopAllSessions('window closed');
     mainWindow = null;
   });
+  attachRendererLogging(mainWindow, 'main');
 
   // 最大化状态变化 → 通知渲染层换图标
   const pushMaxState = () => {
@@ -458,6 +608,60 @@ function registerIpc() {
     return applyLoginItem(on);
   });
 
+  /* ---------- 0.1.3-03：日志目录 / 渲染层转发 / 诊断信息 ---------- */
+  ipcMain.on('logs:renderer', (_event, payload) => {
+    try {
+      const p = payload || {};
+      rendererLog(p.level === 'ERROR' ? 'ERROR' : 'WARN', `[page] ${String(p.message || '').slice(0, 4000)}`);
+    } catch { /* ignore */ }
+  });
+
+  ipcMain.handle('logs:open', async () => {
+    try {
+      fs.mkdirSync(LOG_DIR, { recursive: true });
+      const err = await shell.openPath(LOG_DIR);
+      if (err) {
+        appLog('ERROR', `logs:open 失败: ${err}`);
+        return { ok: false, error: err };
+      }
+      appLog('INFO', 'logs:open 已打开日志目录');
+      return { ok: true, path: LOG_DIR };
+    } catch (e) {
+      appLog('ERROR', `logs:open 异常: ${e && e.message}`);
+      return { ok: false, error: String(e && e.message) };
+    }
+  });
+
+  ipcMain.handle('logs:diagnostics', async () => {
+    const info = {
+      app: app.getName(),
+      version: app.getVersion(),
+      electron: process.versions.electron,
+      chrome: process.versions.chrome,
+      node: process.versions.node,
+      platform: process.platform,
+      arch: process.arch,
+      packaged: app.isPackaged,
+      userData: app.getPath('userData'),
+      logDir: LOG_DIR,
+      lastPair: lastPairResult,
+      host: null,
+      gpu: ''
+    };
+    try {
+      if (hostManager) info.host = await hostManager.status();
+    } catch (e) {
+      info.host = { error: String(e && e.message) };
+    }
+    try {
+      const gpu = await app.getGPUInfo('basic');
+      if (gpu && Array.isArray(gpu.gpuDevice)) {
+        info.gpu = gpu.gpuDevice.map((d) => `${d.vendorId || ''}:${d.deviceId || ''} ${d.description || ''}`.trim()).join('; ');
+      }
+    } catch { /* 显卡信息拿不到就留空 */ }
+    return info;
+  });
+
   /* ---------- 窗口控制 ---------- */
   const win = () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null);
 
@@ -511,10 +715,14 @@ function registerIpc() {
     const w = win();
     if (!w) return { ok: false, error: 'main window is gone' };
     if (!fs.existsSync(STREAM_EXE)) {
+      appLog('ERROR', `render:mount 失败：smcore.exe 不存在 ${STREAM_EXE}`);
       return { ok: false, error: `smcore.exe not found: ${STREAM_EXE}` };
     }
     const host = opts.host || process.env.SML_STREAM_HOST || '';
-    if (!host) return { ok: false, error: '没有主机地址（SML_STREAM_HOST）' };
+    if (!host) {
+      appLog('WARN', 'render:mount 失败：没有主机地址（SML_STREAM_HOST）');
+      return { ok: false, error: '没有主机地址（SML_STREAM_HOST）' };
+    }
 
     // 同一个 key 重复挂载才需要等上一路收尾；别的 key 各自独立，互不影响（多屏并行靠这个）。
     const key = opts.key || 'default';
@@ -530,9 +738,10 @@ function registerIpc() {
     renderHostHwnd = hwnd;
     const slot = opts.slot || { x: 0, y: 0, w: 320, h: 180 };
 
+    const streamPin = opts.pin || process.env.SML_STREAM_PIN || '1234';
     const args = [
       '--host', host,
-      '--pin', opts.pin || process.env.SML_STREAM_PIN || '1234',
+      '--pin', streamPin,
       '--child-of', hwnd,
       '--slot-rect',
       `${Math.round(slot.x)},${Math.round(slot.y)},${Math.round(slot.w)},${Math.round(slot.h)}`,
@@ -590,6 +799,8 @@ function registerIpc() {
       proc,
       logPath,
       logFd,
+      logBytes: 0,
+      logTruncated: false,
       hudBuf: '',
       statusTimer: null,
       lastStatusJSON: '',
@@ -597,8 +808,10 @@ function registerIpc() {
     };
     sessions.set(key, sess);
 
+    appLog('INFO', `render:mount 拉起 key=${key} pid=${proc.pid} args=${args.join(' ')}`, [streamPin]);
+
     proc.stdout.on('data', (d) => {
-      fs.writeSync(logFd, d);
+      writeCoreChunk(sess, logFd, d, streamPin);
       // smcore 只在状态变化时打一行 "hud mouse=1 keyboard=0"：
       // mouse = 光标在画面里（能操作，描边亮），keyboard = 键盘在转发（状态行单独写）。
       sess.hudBuf += d.toString('utf8');
@@ -639,12 +852,16 @@ function registerIpc() {
       }
       if (sess.hudBuf.length > 8192) sess.hudBuf = '';
     });
-    proc.stderr.on('data', (d) => fs.writeSync(logFd, d));
+    proc.stderr.on('data', (d) => writeCoreChunk(sess, logFd, d, streamPin));
 
-    proc.on('error', (err) => writeRenderLog(`spawn error(${key}): ${err.message}`));
+    proc.on('error', (err) => {
+      writeRenderLog(`spawn error(${key}): ${err.message}`);
+      appLog('ERROR', `render:mount spawn error key=${key}: ${err.message}`);
+    });
     startStatusWatch(key);
     proc.on('exit', (code, signal) => {
       writeRenderLog(`exited(${key}) code=${code} signal=${signal}`);
+      appLog('INFO', `render:mount 退出 key=${key} code=${code} signal=${signal}`);
       const cur = sessions.get(key);
       if (cur !== sess) return;   // 已被 stopSession 摘掉，别二次清理
       sessions.delete(key);
@@ -767,7 +984,11 @@ function pairDevice(payload) {
   return new Promise((resolve) => {
     if (!isIPv4) return resolve({ ok: false, code: 'bad_host' });
     if (!pin) return resolve({ ok: false, code: 'bad_pin' });
-    if (!fs.existsSync(STREAM_EXE)) return resolve({ ok: false, code: 'pair_failed', error: 'smcore.exe 不存在' });
+    if (!fs.existsSync(STREAM_EXE)) {
+      appLog('ERROR', 'devices:pair 失败：smcore.exe 不存在');
+      return resolve({ ok: false, code: 'pair_failed', error: 'smcore.exe 不存在' });
+    }
+    appLog('INFO', `devices:pair 开始 host=${host} name=${name || '-'}`, [pin]);
 
     // 同一时刻只允许一个配对：上一单没结束就掐掉，避免主机上堆两条待批准请求。
     if (pairProc) {
@@ -791,6 +1012,7 @@ function pairDevice(payload) {
     try {
       proc = spawn(STREAM_EXE, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     } catch (err) {
+      appLog('ERROR', `devices:pair spawn 异常: ${err && err.message}`);
       return resolve({ ok: false, code: 'pair_failed', error: String(err && err.message) });
     }
     pairProc = proc;
@@ -801,12 +1023,20 @@ function pairDevice(payload) {
       settled = true;
       pairStop = null;
       if (pairProc === proc) pairProc = null;
-      // 留一份最后一次配对的完整输出：界面只给一句提示，排障时得看这个
+      lastPairResult = {
+        ok: !!res.ok, code: res.code, exit: res.exit ?? null,
+        host, at: new Date().toISOString()
+      };
+      appLog(res.ok ? 'INFO' : 'WARN',
+        `devices:pair 结束 code=${res.code} exit=${res.exit ?? '-'} host=${host}`, [pin]);
+      // 0.1.3-03：配对完整输出追加到 logs\core-pair-YYYYMMDD.log。
+      // 旧写法写 path.dirname(STREAM_EXE)\pair-last.log：安装版在 C:\Program Files 下，
+      // 普通用户无写权限，try/catch 静默失败，这条日志实际从来没落过盘。
       try {
-        fs.writeFileSync(path.join(path.dirname(STREAM_EXE), 'pair-last.log'),
-          `[${new Date().toISOString()}] host=${host} name=${name || '-'} exit=${res.exit ?? '-'} code=${res.code}\n${out}\n`, 'utf8');
-      } catch {
-        /* 日志写不了不影响结果 */
+        const header = `[${new Date().toISOString()}] host=${host} name=${name || '-'} exit=${res.exit ?? '-'} code=${res.code}\n`;
+        appendLogFile(logFilePath('core-pair'), header + redactSecrets(out, [pin]) + '\n');
+      } catch (e) {
+        appLog('ERROR', `core-pair 日志写入失败: ${e && e.message}`);
       }
       resolve(res);
     };
@@ -899,6 +1129,13 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     configStore = createConfigStore(app.getPath('userData'));
     lagLogPath = path.join(app.getPath('userData'), 'loop-lag.log');
+    try {
+      fs.mkdirSync(LOG_DIR, { recursive: true });
+    } catch (e) {
+      console.error('LOG_DIR mkdir failed', e);
+    }
+    cleanupOldLogs();
+    appLog('INFO', `应用启动 version=${app.getVersion()} packaged=${app.isPackaged} electron=${process.versions.electron} userData=${app.getPath('userData')} logDir=${LOG_DIR}`);
     startLoopLagProbe();
     registerIpc();
     hostManager = new HostManager({ app });
@@ -946,6 +1183,7 @@ if (!app.requestSingleInstanceLock()) {
 
   let quitReady = false;
   app.on('before-quit', (event) => {
+    appLog('INFO', '应用退出 before-quit');
     if (quitReady) {
       if (configStore) configStore.flush();
       return;

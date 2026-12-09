@@ -1774,6 +1774,10 @@ const SET_DEFS = {
     ${row('关闭窗口最小化到托盘','不退出进程，托盘里继续待命', sw('tray',S.tg.tray))}
     ${row('防止电脑休眠','被串流期间阻止系统睡眠', sw('nosleep',S.tg.nosleep))}
     ${row('语言/Language','界面显示语言', `<select class="sel" data-opt="lang"><option>简体中文</option><option>English</option></select>`)}
+    ${row('日志与诊断','日志只保存在本机 logs 目录，不上传；出问题时可复制诊断信息', `<div class="rowx" style="gap:6px;flex-wrap:wrap">
+      <button class="btn-mini" data-act="openLogs">打开日志文件夹</button>
+      <button class="btn-mini" data-act="copyDiag">复制诊断信息</button>
+    </div>`)}
   `},
 
   about:{ n:'关于', ic:'i-info', d:'版本与更新', body:()=>`
@@ -4086,6 +4090,27 @@ document.addEventListener('click', async e=>{
         toast('已恢复默认设置');
       }
     });
+    return;
+  }
+
+  if(act==='openLogs'){
+    if(window.sunmoon && window.sunmoon.logs){
+      window.sunmoon.logs.open().then(r=>{
+        if(r && r.ok) toast('已打开日志文件夹');
+        else toast('打开日志文件夹失败：' + ((r && r.error) || '未知错误'));
+      }).catch(()=>toast('打开日志文件夹失败'));
+    }
+    return;
+  }
+  if(act==='copyDiag'){
+    if(window.sunmoon && window.sunmoon.logs){
+      window.sunmoon.logs.diagnostics().then(info=>{
+        const text = JSON.stringify(info, null, 2);
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(text).then(()=>toast('诊断信息已复制')).catch(()=>toast('复制失败，请手动选择'));
+        } else { toast('当前环境不支持自动复制'); }
+      }).catch(()=>toast('读取诊断信息失败'));
+    }
     return;
   }
 
