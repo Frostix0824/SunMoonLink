@@ -467,92 +467,11 @@ static HttpResponse WebCall(const std::string& host, int port, const std::string
     return HttpTlsRequest(host, port, path, std::string(), std::string(), 15000, method, body, hdr);
 }
 
-// Pulls our pending pairing id out of GET /api/pin ({"pairings":[{"id":..,"name":..,"address":..}]}).
-// Matching on the device name we sent keeps us from touching somebody else's request.
-static std::string FindPairingId(const std::string& json, const std::string& deviceName) {
-    const std::string key = "\"name\":\"" + deviceName + "\"";
-    size_t p = 0;
-    while ((p = json.find(key, p)) != std::string::npos) {
-        const size_t open = json.rfind('{', p);
-        if (open == std::string::npos) return std::string();
-        const size_t idKey = json.find("\"id\":\"", open);
-        if (idKey == std::string::npos || idKey > json.find('}', p)) return std::string();
-        const size_t vs = idKey + 6;
-        const size_t ve = json.find('"', vs);
-        if (ve == std::string::npos) return std::string();
-        return json.substr(vs, ve - vs);
-    }
-    return std::string();
-}
-
-static std::string JsonEscape(const std::string& s) {
-    std::string out;
-    for (char c : s) {
-        if (c == '"' || c == '\\') out.push_back('\\');
-        out.push_back(c);
-    }
-    return out;
-}
-
 static std::string DeviceName() {
     char name[MAX_COMPUTERNAME_LENGTH + 1] = {0};
     DWORD len = sizeof(name);
     std::string base = GetComputerNameA(name, &len) ? std::string(name, len) : std::string("PC");
     return "SunMoonLink-" + base;
-}
-
-// Approves our own pending pairing through the host's web API, using the same PIN. Runs on a
-// side thread because the pairing call itself is blocked waiting for exactly this approval.
-static void ApprovePairingAsync(std::string host, int webPort, WebAuth auth, std::string deviceName,
-                                std::string pin, int waitMs,
-                                const std::shared_ptr<std::atomic<bool>>& stop) {
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(waitMs);
-    bool reported = false;
-    while (!stop->load() && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(2000));
-        if (stop->load()) break;
-        auto list = WebCall(host, webPort, "/api/pin", auth);
-        if (!list.Ok()) {
-            if (!reported) {
-                std::printf("  [自动授权] 读不到待配对列表（%s），改成手动在网页输入 PIN\n",
-                            ErrText(list).c_str());
-                std::fflush(stdout);
-                reported = true;
-            }
-            continue;
-        }
-        const std::string id = FindPairingId(list.body, deviceName);
-        if (id.empty()) {
-            std::printf("  [自动授权] 待配对列表里还没有我们的请求: %s\n", list.body.c_str());
-            std::fflush(stdout);
-            continue;
-        }
-        const std::string body = "{\"pairing_id\":\"" + id + "\",\"pin\":\"" + JsonEscape(pin) +
-                                 "\",\"name\":\"" + JsonEscape(deviceName) + "\"}";
-        std::printf("  [自动授权] pairing_id=%s (len=%zu) body=%s\n", id.c_str(), id.size(), body.c_str());
-        std::fflush(stdout);
-        auto res = WebCall(host, webPort, "/api/pin", auth, "POST", body);
-        std::printf("  [+%lldms] [自动授权] 提交 PIN 给主机 -> status=%d body=%s\n", NowMs(), res.status,
-                    res.body.substr(0, 80).c_str());
-        std::fflush(stdout);
-        return;
-    }
-}
-
-static void CancelPendingAsync(const std::string& host, int webPort, const WebAuth& auth,
-                               const std::string& deviceName, bool verbose) {
-    if (!auth.enabled() || deviceName.empty()) return;
-    auto list = WebCall(host, webPort, "/api/pin", auth);
-    if (!list.Ok()) return;
-    const std::string id = FindPairingId(list.body, deviceName);
-    if (id.empty()) return;
-    auto res = WebCall(host, webPort, "/api/pin", auth, "DELETE",
-                       "{\"pairing_id\":\"" + id + "\"}");
-    if (verbose) {
-        std::printf("  清理未完成的配对会话 -> status=%d body=%s\n", res.status,
-                    res.body.substr(0, 60).c_str());
-        std::fflush(stdout);
-    }
 }
 
 // Removes a registration from the host by device name: GET /api/clients/list, find our entry,
@@ -1669,40 +1588,18 @@ static PairOutcome PairWithPin(const std::string& host, int httpsPort, int webPo
         reinterpret_cast<const unsigned char*>(id.CertPem().data()),
         reinterpret_cast<const unsigned char*>(id.CertPem().data()) + id.CertPem().size()));
 
-    // The host holds this request open until its PIN page approves us. With web credentials we
-    // approve from here, so the stored device name is ours instead of whatever was typed.
-    // The approval POST does not return until the host finishes pairing (or hits its timeout),
-    // so this thread must never be joined while we still have steps 2-5 to do: the certificate
-    // is already in hand by then, and blocking here is what used to make the host time out.
-    auto approveStop = std::make_shared<std::atomic<bool>>(false);
-    std::thread approver;
-    if (auth.enabled()) {
-        std::printf("  自动授权：用网页 API 提交 PIN（设备名 %s）\n", deviceName.c_str());
-        std::fflush(stdout);
-        approver = std::thread(ApprovePairingAsync, host, webPort, auth, deviceName, pin, waitMs,
-                               approveStop);
-    }
-    struct ApproverGuard {
-        std::shared_ptr<std::atomic<bool>> stop;
-        std::thread* th;
-        ~ApproverGuard() {
-            if (stop) stop->store(true);
-            if (th && th->joinable()) th->detach();   // abandoned, not joined: never block here
-        }
-    } approverGuard{approveStop, &approver};
-
+    // 批准动作发生在被控端网页（配对批准请求由被控端在用户点允许时完成），
+    // 客户端不再自己调老版配对接口自动授权（见 docs/基地版配对接口.md「已清理（0.1.3-04）」）。
     auto r1 = HttpGetPlain(host, 47989,
                            prefix + "&phrase=getservercert&salt=" + HexEncode(salt) + "&clientcert=" + certHex,
                             waitMs, 15);   // Sunshine holds this open until the web UI approves the PIN
     if (!r1.Ok()) {
         std::printf("  配对第 1 步失败: %s\n", ErrText(r1).c_str());
-        CancelPendingAsync(host, webPort, auth, deviceName, true);
         // status==0 = 连传输都没完成（等批准超时 / 连接被掐），不是 PIN 的问题。
         return r1.status == 0 ? PairOutcome::NoResponse : PairOutcome::Failed;
     }
     if (r1.body.find("already exists") != std::string::npos) {
         std::printf("  配对第 1 步：主机还占着上一次没做完的配对会话（客户端被中断时会这样）\n");
-        CancelPendingAsync(host, webPort, auth, deviceName, true);
         return PairOutcome::AlreadyInProgress;
     }
     const std::string statusMsg = XmlTag(r1.body, "status_message");
@@ -1724,9 +1621,8 @@ static PairOutcome PairWithPin(const std::string& host, int httpsPort, int webPo
     std::printf("  [+%lldms] 配对第 1 步 OK：已收到主机证书\n", NowMs());
     bool certSent = false;   // set right before step 4, after which the host holds our cert
     auto failClean = [&](PairOutcome o) {
-        CancelPendingAsync(host, webPort, auth, deviceName, true);
         // Only from step 4 on has the host actually stored our certificate, so only then is there
-        // anything to unpair. Before that we just cancel the pending session.
+        // anything to unpair. Before that the host-side pending request is left for its own timeout.
         if (certSent) UnpairByName(host, webPort, auth, deviceName, true);
         return o;
     };
@@ -1865,7 +1761,6 @@ static PairOutcome PairWithPin(const std::string& host, int httpsPort, int webPo
         std::printf("  配对复核失败：6 次探测都没有拿到 PairStatus=1\n");
         return failClean(PairOutcome::Failed);
     }
-    if (approver.joinable()) approver.join();   // the approval POST returns as soon as pairing ends
     return PairOutcome::Paired;
 }
 
@@ -2490,7 +2385,6 @@ int main(int argc, char** argv) {
     bool pairMode = false;   // --pair：只配对，不串流，给界面「添加设备」用
     int connectTimeoutMs = 5000;   // --connect-timeout：配上前 TCP 探测的硬上限
     bool releaseMode = false;   // --release：只让主机放掉应用，不动配对记录
-    bool webTest = false;
     WebAuth web;
     int webPort = 47990;
     std::string statePath;
@@ -2532,7 +2426,6 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--pair")) pairMode = true;
         else if (!std::strcmp(a, "--connect-timeout")) connectTimeoutMs = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--release")) releaseMode = true;   // 只放应用，不解除配对
-        else if (!std::strcmp(a, "--web-test")) webTest = true;
         else if (!std::strcmp(a, "--device-name")) deviceName = next();
         else if (!std::strcmp(a, "--web-port")) webPort = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--state")) statePath = next();
@@ -2767,20 +2660,6 @@ int main(int argc, char** argv) {
                     g_videoFrames.load(), g_framesPresented.load(), g_decodeErrs.load(),
                     g_paramsRebuilds.load());
         return r ? 0 : 1;
-    }
-
-    if (webTest) {
-        auto list = WebCall(host, webPort, "/api/pin", web);
-        std::printf("GET  /api/pin -> status=%d body=%s\n", list.status, list.body.c_str());
-        const std::string id = FindPairingId(list.body, deviceName);
-        std::printf("pairing_id=%s (len=%zu) device=%s\n", id.c_str(), id.size(), deviceName.c_str());
-        if (!id.empty()) {
-            const std::string body = "{\"pairing_id\":\"" + id + "\",\"pin\":\"" + pin + "\",\"name\":\"" +
-                                     deviceName + "\"}";
-            auto res = WebCall(host, webPort, "/api/pin", web, "POST", body);
-            std::printf("POST /api/pin -> status=%d body=%s\n", res.status, res.body.c_str());
-        }
-        return 0;
     }
 
     const BitratePlan bplan = PlanBitrate(bitrate, bitrateAsVideo);
