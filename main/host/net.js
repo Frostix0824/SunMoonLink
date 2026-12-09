@@ -6,26 +6,38 @@
  * 硬约束（任务卡任务 3）：装了 EasyTier / VPN 的机器上，引导页绝不能默认显示 10.126.x.x——
  * 用户会照抄，然后连不上。所以这里把地址分成两类：局域网（physical）和虚拟网卡（virtual），
  * 默认只高亮前者。
+ *
+ * 0.1.3：枚举从 spawnSync 改成 execFile 异步，并且整份结果缓存 5 分钟。
+ * 以前每次刷新都要同步起两个 powershell（各 ~400 ms），主进程被卡住，界面跟着无响应。
  */
 
-const { spawnSync } = require('node:child_process');
+const { execFile } = require('node:child_process');
 
 const VIRTUAL_HINT = /EasyTier|VPN|TAP|TUN|WireGuard|ZeroTier|Tailscale|Hyper-?V|VMware|VirtualBox|WSL|Radmin|Hamachi|Npcap|Loopback|虚拟/i;
 
+/** 地址缓存：网卡地址不会几分钟变一次，5 分钟刷一次足够（需要立即刷新时传 force）。 */
+const CACHE_MS = 5 * 60 * 1000;
+let cache = { at: 0, list: null };
+let inflight = null;
+
 function psJson(cmd) {
   const wrapped = `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $OutputEncoding=[Text.Encoding]::UTF8; ${cmd}`;
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', wrapped], {
-    encoding: 'utf8',
-    windowsHide: true,
-    timeout: 15000
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', wrapped],
+      { encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 4 * 1024 * 1024 },
+      (_err, stdout) => {
+        const out = (stdout || '').trim();
+        if (!out) return resolve(null);
+        try {
+          resolve(JSON.parse(out));
+        } catch {
+          resolve(null);
+        }
+      }
+    );
   });
-  const out = (r.stdout || '').trim();
-  if (!out) return null;
-  try {
-    return JSON.parse(out);
-  } catch {
-    return null;
-  }
 }
 
 function isPrivateV4(ip) {
@@ -41,18 +53,14 @@ function isCgnat(ip) {
   return p[0] === 100 && p[1] >= 64 && p[1] <= 127;
 }
 
-/**
- * 返回 [{ ip, mask, ifIndex, alias, description, virtual, reason }]
- * virtual=true 的默认折叠，physical 的默认选中（优先 192.168.*）。
- */
-function listAddresses() {
-  const data = psJson(
-    'Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -ne "127.0.0.1" } | ' +
-      'Select-Object IPAddress,PrefixLength,InterfaceIndex,InterfaceAlias | ConvertTo-Json -Compress'
-  );
-  const adapters = psJson(
-    'Get-NetAdapter | Select-Object ifIndex,Name,InterfaceDescription,Status,Virtual | ConvertTo-Json -Compress'
-  );
+async function scanAddresses() {
+  const [data, adapters] = await Promise.all([
+    psJson(
+      'Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -ne "127.0.0.1" } | ' +
+        'Select-Object IPAddress,PrefixLength,InterfaceIndex,InterfaceAlias | ConvertTo-Json -Compress'
+    ),
+    psJson('Get-NetAdapter | Select-Object ifIndex,Name,InterfaceDescription,Status,Virtual | ConvertTo-Json -Compress')
+  ]);
   if (!data) return [];
 
   const rows = Array.isArray(data) ? data : [data];
@@ -99,9 +107,36 @@ function listAddresses() {
   return result;
 }
 
-/** 引导页默认选中的那个地址：第一块非虚拟的私有地址。 */
-function primaryAddress(list = listAddresses()) {
-  return list.find((x) => !x.virtual && isPrivateV4(x.ip)) || list.find((x) => !x.virtual) || null;
+/**
+ * 返回 [{ ip, prefix, ifIndex, alias, description, virtual, reason }]
+ * virtual=true 的默认折叠，physical 的默认选中（优先 192.168.*）。
+ * 5 分钟内直接给缓存；force=true 强制重扫。同一时刻只跑一次扫描，其它调用共用它。
+ */
+async function listAddresses({ force = false } = {}) {
+  const now = Date.now();
+  if (!force && cache.list && now - cache.at < CACHE_MS) return cache.list;
+  if (inflight) return inflight;
+  inflight = scanAddresses()
+    .then((list) => {
+      // 扫失败（powershell 起不来）不覆盖旧缓存，留上一份还能用
+      if (list && list.length) cache = { at: Date.now(), list };
+      return list;
+    })
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
 }
 
-module.exports = { listAddresses, primaryAddress, isPrivateV4 };
+/** 引导页默认选中的那个地址：第一块非虚拟的私有地址。 */
+function primaryAddress(list) {
+  const rows = Array.isArray(list) ? list : [];
+  return rows.find((x) => !x.virtual && isPrivateV4(x.ip)) || rows.find((x) => !x.virtual) || null;
+}
+
+/** 网卡变动（插拔网线 / 连上 EasyTier）后主动作废缓存。 */
+function invalidateAddressCache() {
+  cache = { at: 0, list: null };
+}
+
+module.exports = { listAddresses, primaryAddress, isPrivateV4, invalidateAddressCache };

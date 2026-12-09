@@ -28,6 +28,7 @@ class HostManager {
     this.configDir = path.join(this.installDir, 'config');
     this.api = new HostApi({ configDir: this.configDir });
     this.lastError = '';
+    this._statusCache = null;
     this.seedConfig();
   }
 
@@ -51,18 +52,23 @@ class HostManager {
     }
   }
 
-  /** 服务状态 + 接口能不能通。这是界面上「运行中 / 已停止 / 异常」的唯一来源。 */
+  /** 服务状态 + 接口能不能通。这是界面上「运行中 / 已停止 / 异常」的唯一来源。
+   *  0.1.3：服务查询走异步 + 3 秒缓存，接口探测结果也缓存 2 秒，避免轮询把主进程咬住。 */
   async status() {
-    const s = svc.query();
+    const now = Date.now();
+    if (this._statusCache && now - this._statusCache.at < 2000) return this._statusCache.out;
+    const s = await svc.query();
     const out = { service: s, api: null, state: 'stopped', note: '' };
     if (!s.exists) {
       out.state = 'not-installed';
       out.note = '服务未安装';
+      this._statusCache = { at: now, out };
       return out;
     }
     if (s.state !== 'running') {
       out.state = 'stopped';
       out.note = `服务${s.state === 'stopped' ? '已停止' : s.state}`;
+      this._statusCache = { at: now, out };
       return out;
     }
     try {
@@ -74,22 +80,25 @@ class HostManager {
       out.note = `服务在跑但 47990 接口不通：${e.message}`;
       this.lastError = out.note;
     }
+    this._statusCache = { at: now, out };
     return out;
   }
 
   async start() {
-    if (!svc.query().exists) return { ok: false, error: '服务未安装' };
-    const r = svc.start();
+    if (!(await svc.query(undefined, { fresh: true })).exists) return { ok: false, error: '服务未安装' };
+    const r = await svc.start();
+    this._statusCache = null;
     return { ok: r.code === 0 || /already/i.test(r.out), out: r.out };
   }
 
   async stop() {
-    const r = svc.stop();
+    const r = await svc.stop();
+    this._statusCache = null;
     return { ok: r.code === 0 || /not started|已停止/i.test(r.out), out: r.out };
   }
 
-  addresses() {
-    const list = net.listAddresses();
+  async addresses({ force = false } = {}) {
+    const list = await net.listAddresses({ force });
     const primary = net.primaryAddress(list);
     return { list, primary: primary ? primary.ip : null };
   }

@@ -8,6 +8,7 @@
 
 const path = require('node:path');
 const fs = require('node:fs');
+const fsp = require('node:fs/promises');
 const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const { createConfigStore } = require('./config');
@@ -61,7 +62,7 @@ async function refreshTray() {
   let primaryIp = null;
   try {
     status = await hostManager.status();
-    primaryIp = hostManager.addresses().primary;
+    primaryIp = (await hostManager.addresses()).primary;
   } catch (e) {
     status = { state: 'error', note: String(e && e.message) };
   }
@@ -229,6 +230,25 @@ function stopStatusWatch(key) {
   }
 }
 
+/** 只读日志尾部：串流日志一直涨，以前每 500 ms 同步整份读，文件大了就把主进程按住。
+ *  现在异步读最后 64 KB，够解析协商结果和每秒统计行。 */
+async function readLogTail(file, maxBytes = 64 * 1024) {
+  let fh = null;
+  try {
+    fh = await fsp.open(file, 'r');
+    const st = await fh.stat();
+    const len = Math.min(st.size, maxBytes);
+    if (len <= 0) return '';
+    const buf = Buffer.allocUnsafe(len);
+    await fh.read(buf, 0, len, st.size - len);
+    return buf.toString('utf8');
+  } catch {
+    return null;
+  } finally {
+    if (fh) await fh.close().catch(() => {});
+  }
+}
+
 function startStatusWatch(key) {
   const s = sessions.get(key);
   if (!s) return;
@@ -236,19 +256,26 @@ function startStatusWatch(key) {
   s.statusTimer = setInterval(() => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     const cur = sessions.get(key);
-    if (!cur) return;
-    let text = '';
-    try {
-      text = fs.readFileSync(cur.logPath, 'utf8');
-    } catch {
-      return;
-    }
-    const status = parseStreamStatus(text);
-    status.key = key;
-    const json = JSON.stringify(status);
-    if (json === cur.lastStatusJSON) return;
-    cur.lastStatusJSON = json;
-    mainWindow.webContents.send('render:status', status);
+    if (!cur || cur.reading) return;
+    cur.reading = true;
+    readLogTail(cur.logPath)
+      .then((text) => {
+        if (text === null) return;
+        // 读的过程中这一路可能已经被换掉/关掉了
+        if (sessions.get(key) !== cur) return;
+        const status = parseStreamStatus(text);
+        status.key = key;
+        const json = JSON.stringify(status);
+        if (json === cur.lastStatusJSON) return;
+        cur.lastStatusJSON = json;
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('render:status', status);
+      })
+      .catch(() => {
+        /* 读日志失败下一拍再试 */
+      })
+      .finally(() => {
+        cur.reading = false;
+      });
   }, 500);
 }
 
@@ -790,6 +817,46 @@ function pairDevice(payload) {
   });
 }
 
+/* ---------- 0.1.3 诊断：主进程事件循环延迟 ----------
+ * 界面「每隔一段时间无响应几秒」的根因是主进程被同步调用（powershell 枚举网卡、sc 查服务）按住，
+ * 这种卡顿靠肉眼很难复现。这里每 500 ms 打一次点，算实际间隔和期望间隔的差（lag）：
+ * 每 30 秒把窗口内的最大值和超标次数写进 userData\loop-lag.log，也能从 IPC diag:lag 现取。
+ */
+const LAG_SAMPLE_MS = 500;
+const lagStats = { max: 0, over50: 0, over200: 0, samples: 0 };
+let lagLogPath = '';
+
+function startLoopLagProbe() {
+  let last = process.hrtime.bigint();
+  const sample = setInterval(() => {
+    const now = process.hrtime.bigint();
+    const dt = Number(now - last) / 1e6;
+    last = now;
+    const lag = Math.max(0, dt - LAG_SAMPLE_MS);
+    lagStats.samples += 1;
+    if (lag > lagStats.max) lagStats.max = lag;
+    if (lag > 50) lagStats.over50 += 1;
+    if (lag > 200) lagStats.over200 += 1;
+  }, LAG_SAMPLE_MS);
+  sample.unref?.();
+
+  const flush = setInterval(() => {
+    const line =
+      `${new Date().toISOString()} samples=${lagStats.samples} max=${lagStats.max.toFixed(1)}ms ` +
+      `over50=${lagStats.over50} over200=${lagStats.over200}`;
+    try {
+      fs.appendFileSync(lagLogPath, line + '\n');
+    } catch {
+      /* 写不进文件也不影响运行，IPC 还能现取 */
+    }
+    lagStats.max = 0;
+    lagStats.over50 = 0;
+    lagStats.over200 = 0;
+    lagStats.samples = 0;
+  }, 30000);
+  flush.unref?.();
+}
+
 // 单实例：重复启动时聚焦已有窗口
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -803,6 +870,8 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     configStore = createConfigStore(app.getPath('userData'));
+    lagLogPath = path.join(app.getPath('userData'), 'loop-lag.log');
+    startLoopLagProbe();
     registerIpc();
     hostManager = new HostManager({ app });
     registerHostIpc();
