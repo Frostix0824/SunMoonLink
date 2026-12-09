@@ -926,6 +926,18 @@ body.is-max .wc #btnMax .i-max{display:none}
 .demo-note{font-size:10.5px;color:#a8afbb;background:#f7f8fa;border:1px dashed #e4e8ef;border-radius:8px;padding:6px 8px;margin:2px 8px 2px;line-height:1.5}
 html[data-theme=dark] .demo-note{background:#171c25;border-color:#2a313d;color:#8d96a5}
 html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d9bd6a}
+
+/* 任务 B：标签页里的画面卡片。有标签时盖掉那套演示桌面（它只是占位），
+   没标签时保持原样，用户看到的是"还没连"的首页氛围。 */
+.vcard{position:absolute;inset:0;display:none;flex-direction:column;background:#05070b}
+.rscreen.hasvideo .art,.rscreen.hasvideo .winmock,.rscreen.hasvideo .rtask{display:none}
+.rscreen.hasvideo .vcard{display:flex}
+.vcard-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px}
+.vcard-body #videoSlot{width:100%;height:100%;background:#000;border-radius:10px;border:2px solid #26303f;box-sizing:border-box;transition:box-shadow .12s ease,border-color .12s ease}
+.vcard-foot{display:flex;align-items:center;gap:8px;padding:0 14px 6px;font-size:12px;color:#9fb0c6;line-height:20px}
+.vcard-foot .vsep{color:#3a4658}
+.vcard-foot .vsp{flex:1}
+.vcard-stats{padding:0 14px 10px;font-size:11.5px;color:#6f7f93;line-height:18px}
 </style>
 </head>
 <body>
@@ -1036,6 +1048,22 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
           <div class="ln s"></div><div class="ln m"></div><div class="blk"></div>
         </div>
         <div class="rtask"><i class="brand"></i><i></i><i></i><i></i><i></i></div>
+
+        <!-- 任务 B：画面卡片。标签页打开后原生渲染窗口挂在这张卡片里。
+             描边亮 = 鼠标能操作（悬停即接管）；键盘是否在转发单独写在下面一行。 -->
+        <div class="vcard" id="vcard">
+          <div class="vcard-body">
+            <div id="videoSlot"></div>
+          </div>
+          <div class="vcard-foot">
+            <span id="videoState">未挂载</span>
+            <span class="vsep">·</span>
+            <span id="videoInput">键盘：本地</span>
+            <span class="vsp"></span>
+            <button id="videoReconnect" data-act="reconnectvideo" style="display:none;padding:4px 10px;border-radius:8px;border:1px solid #6b3a2b;background:#2a1712;color:#ffd7c4;cursor:pointer;font:inherit">重新连接</button>
+          </div>
+          <div class="vcard-stats" id="videoStats">预算 — / 实际视频码率 — / 实测 — / 帧 —</div>
+        </div>
       </div>
 
       <div class="rtop">
@@ -1439,19 +1467,10 @@ function viewHost(){
 
   <div class="mbody ${showScreens?'':'locked'}">
     <div class="panel" style="margin-top:8px;padding:12px">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-        <h3 style="margin:0;font-size:14px">原生渲染画面 · 测试位</h3>
-        <span class="sub-hint" id="videoState" style="margin:0">未挂载</span>
-        <span style="flex:1"></span>
-        <button data-act="mountvideo" style="padding:6px 12px;border-radius:8px;border:1px solid #2b3a52;background:#16233a;color:#cfe4ff;cursor:pointer;font:inherit">
-          挂载测试画面
-        </button>
-        <button id="videoReconnect" data-act="reconnectvideo" style="display:none;padding:6px 12px;border-radius:8px;border:1px solid #6b3a2b;background:#2a1712;color:#ffd7c4;cursor:pointer;font:inherit">
-          重新连接
-        </button>
+      <div style="display:flex;align-items:center;gap:10px">
+        <h3 style="margin:0;font-size:14px">串流画面</h3>
+        <span class="sub-hint" style="margin:0">画面在标签页里，点上面的「开始串流」</span>
       </div>
-      <div id="videoSlot" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;border:2px solid #26303f"></div>
-      <div id="videoStats" class="sub-hint" style="margin:8px 0 0">预算 — / 实际视频码率 — / 实测 — / 帧 —</div>
     </div>
 
     <div class="fold ${S.fold.modes?'open':''}" data-f="modes">
@@ -2282,7 +2301,7 @@ function renderFT(){
  * 画面不是 Chromium 画的：主进程起 smlrender.exe，把 HWND 挂成 Electron 窗口的
  * WS_CHILD 子窗口。这里只负责算 slot 的物理像素矩形并盯着它变。
  */
-const VIDEO = { mounted: false, last: null, raf: 0, sentAt: 0 };
+const VIDEO = { mounted: false, last: null, raf: 0, sentAt: 0, autoPending: false };
 
 function videoSlotRect(){
   const el = document.getElementById('videoSlot');
@@ -2404,7 +2423,7 @@ async function videoUnmount(){
   console.warn('[unmount]', JSON.stringify(diag));
   VIDEO.mounted = false;
   VIDEO.last = null;
-  hoverSet(false);
+  hudSet({ mouse:false, keyboard:false });   // 断流了就别再显示"远端"，那是上一条会话的残留
   if(VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; }
   if(window.sunmoon && window.sunmoon.renderer) await window.sunmoon.renderer.unmount(diag);
   videoSetState('未挂载');
@@ -2412,48 +2431,40 @@ async function videoUnmount(){
   if(slot) slot.style.background = '#000';
 }
 
-/* 任务 B 悬停接管：网页层只判断"光标在不在画面矩形里"，把布尔值递下去；
- * 坐标永远由 C++ 用 GetCursorPos 取物理像素，网页层的 CSS 值不参与换算。
- * 描边就是状态提示：能操作时亮，只能看时暗，不新增控件、不加文字行。 */
-const HOVER = { on:false, raf:0, ev:null };
-function hoverPaint(){
+/* 任务 B 状态提示：由 C++ 报状态，不靠网页层事件（窗口失焦时 rAF 被节流，网页层收不到）。
+ * 两态分开：描边亮 = 鼠标能操作；键盘是否在转发单独写在状态行，合成一个状态说不清。 */
+const HUD = { mouse:false, keyboard:false };
+function hudPaint(){
   const slot = document.getElementById('videoSlot');
-  if(!slot) return;
-  const focused = document.hasFocus();
-  slot.style.border = HOVER.on
-    ? '2px solid ' + (focused ? '#4c9aff' : '#35618f')
-    : '2px solid #26303f';
-  slot.style.boxShadow = HOVER.on ? '0 0 0 3px rgba(76,154,255,.18)' : 'none';
-}
-function hoverSet(on){
-  if(on === HOVER.on) return;
-  HOVER.on = on;
-  if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.setHover){
-    window.sunmoon.renderer.setHover(on);
+  if(slot){
+    slot.style.borderColor = HUD.mouse ? '#4c9aff' : '#26303f';
+    slot.style.boxShadow = HUD.mouse ? '0 0 0 3px rgba(76,154,255,.20)' : 'none';
   }
-  hoverPaint();
+  const k = document.getElementById('videoInput');
+  if(k) k.textContent = HUD.keyboard ? '键盘：远端' : '键盘：本地';
 }
-function hoverTick(){
-  HOVER.raf = 0;
-  const slot = document.getElementById('videoSlot');
-  const ev = HOVER.ev;
-  if(!slot || !VIDEO.mounted || !ev){ hoverSet(false); return; }
-  const b = slot.getBoundingClientRect();
-  hoverSet(b.width > 0 && ev.clientX >= b.left && ev.clientX <= b.right &&
-          ev.clientY >= b.top && ev.clientY <= b.bottom);
+function hudSet(st){
+  HUD.mouse = !!(st && st.mouse);
+  HUD.keyboard = !!(st && st.keyboard);
+  hudPaint();
 }
-document.addEventListener('pointermove', (e)=>{
-  HOVER.ev = e;
-  if(!HOVER.raf) HOVER.raf = requestAnimationFrame(hoverTick);
-}, {passive:true});
-document.addEventListener('pointerleave', ()=>{ HOVER.ev = null; hoverSet(false); });
-document.addEventListener('mouseleave', ()=>{ HOVER.ev = null; hoverSet(false); });
-window.addEventListener('blur', hoverPaint);
-window.addEventListener('focus', hoverPaint);
 
 async function videoToggle(){
   if(VIDEO.mounted) await videoUnmount();
   else await videoMount();
+}
+
+/* 标签页一打开就挂载：等一帧让卡片拿到尺寸，别在 0×0 上挂。 */
+let autoMountTimer = 0;
+function autoMountSoon(){
+  if(VIDEO.mounted || VIDEO.autoPending) return;
+  VIDEO.autoPending = true;
+  clearTimeout(autoMountTimer);
+  autoMountTimer = setTimeout(async ()=>{
+    VIDEO.autoPending = false;
+    if(VIDEO.mounted || !S.remote || !curTab()) return;
+    await videoMount();
+  }, 200);
 }
 
 /* 断线后手动重连：主进程先把旧会话从主机放掉（--release），再按上次参数重挂。
@@ -2496,6 +2507,13 @@ function render(){
   renderFloats();
   document.getElementById('remote').classList.toggle('show', S.remote);
   document.getElementById('win').classList.toggle('streaming', S.remote);
+
+  // 任务 B：有标签页时把画面卡片顶上来，并且自动挂载 —— 开标签就该出画面，不该再点按钮。
+  const inTab = !!S.remote && !!curTab();
+  const rs = document.querySelector('#remote .rscreen');
+  if(rs) rs.classList.toggle('hasvideo', inTab);
+  if(inTab) autoMountSoon();
+  else if(VIDEO.mounted) videoUnmount();
   document.getElementById('win').classList.toggle('trufull', !!S.full && S.remote);
   document.getElementById('remote').classList.toggle('full', !!S.full);
   document.getElementById('remote').classList.toggle('nostat', !S.rd.statWin);
@@ -3301,6 +3319,9 @@ document.addEventListener('click', e=>{
     const id = Number(el.dataset.id);
     const idx = S.tabs.findIndex(t=>t.id===id);
     if(idx < 0) return;
+    // 关的是当前正在看的标签：先把串流停掉（smcore 退出、主机回 FREE），再关标签。
+    // 顺序不能反——标签没了画面卡片就没了，再卸就找不到挂载点了。
+    if(S.active === id && VIDEO.mounted) videoUnmount();
     S.tabs.splice(idx,1);
     if(S.active === id){
       S.remote = false; clearInterval(S.timerId);
@@ -3698,9 +3719,24 @@ function toast(msg){
 if (typeof smlApplyConfig === 'function') smlApplyConfig();
 render();
 
-/* 自动化验证：主进程带 SML_RENDER_AUTOMOUNT=1 时替我们点一次挂载，平时不会触发 */
+/* 自动化验证：主进程带 SML_RENDER_AUTOMOUNT=1 时替我们点一次「开始串流」——
+ * 现在画面只在标签页里有，所以先开标签再挂载，直连挂载会挂到 0×0 上。 */
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onAutomount){
-  window.sunmoon.renderer.onAutomount(()=>{ if(!VIDEO.mounted) videoMount(); });
+  window.sunmoon.renderer.onAutomount(()=>{
+    if(VIDEO.mounted) return;
+    if(S.remote && curTab()){ autoMountSoon(); return; }
+    const d = curDev() || Object.values(DEVICES).find(x=>x.online && !x.self);
+    if(!d) return;
+    S.cur = d.id; S.view = 'host'; S.slot = 0;
+    const t = { id:S.nextTabId++, dev:d.id, screen:0, mode:S.mode };
+    S.tabs.push(t); S.active = t.id; S.lastView = S.view; S.remote = true;
+    render(); startTimer();
+  });
+}
+
+/* 任务 B 状态提示：C++ 只在变化时推，鼠标态和键盘态分开 */
+if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onHud){
+  window.sunmoon.renderer.onHud((st)=>hudSet(st));
 }
 
 /* T06 任务 6：smcore 的真实状态回显（预算 / 实际视频码率 / 实测 / 帧尺寸）。
