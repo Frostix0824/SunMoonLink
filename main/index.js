@@ -557,6 +557,8 @@ function registerIpc() {
   ipcMain.handle('devices:remove', (_event, id) => configStore.removeDevice(id));
   ipcMain.handle('devices:clear', () => configStore.clearDevices());
   ipcMain.handle('devices:pair', (_event, payload) => pairDevice(payload));
+  // 用户不想等了：掐掉正在跑的 smcore --pair，让上层立刻拿到 cancelled
+  ipcMain.handle('devices:paircancel', () => cancelPair());
 }
 
 /* T08：把 smcore --pair 的退出码翻成界面能用的 code。
@@ -571,6 +573,14 @@ const PAIR_CODE_BY_EXIT = {
 };
 
 let pairProc = null;
+let pairStop = null;   // 当前这一单的「手动取消」入口，配对结束后清空
+
+/* 界面点取消时调用：立刻结束等待，不调 smcore --cancel（那会抹掉主机上的配对记录） */
+function cancelPair() {
+  if (!pairStop) return { ok: true, code: 'idle' };
+  pairStop();
+  return { ok: true, code: 'cancelled' };
+}
 
 function pairDevice(payload) {
   const host = String((payload && payload.host) || '').trim();
@@ -598,7 +608,7 @@ function pairDevice(payload) {
       '--host', host,
       '--pin', pin,
       '--connect-timeout', '5000',   // 连不上要在 5 秒内出结论，不跟系统重传耗 21 秒
-      '--pair-timeout', '45',
+      '--pair-timeout', '60',
       '--device-name', name || `SunMoonLink-${host}`
     ];
     let proc;
@@ -613,6 +623,7 @@ function pairDevice(payload) {
     const finish = (res) => {
       if (settled) return;
       settled = true;
+      pairStop = null;
       if (pairProc === proc) pairProc = null;
       // 留一份最后一次配对的完整输出：界面只给一句提示，排障时得看这个
       try {
@@ -622,6 +633,14 @@ function pairDevice(payload) {
         /* 日志写不了不影响结果 */
       }
       resolve(res);
+    };
+    pairStop = () => {
+      try {
+        proc.kill();
+      } catch {
+        /* 已经退了 */
+      }
+      finish({ ok: false, code: 'cancelled' });
     };
     proc.stdout.on('data', (d) => {
       out += d.toString('utf8');
@@ -637,7 +656,7 @@ function pairDevice(payload) {
       const mapped = result === 'already_paired' ? 'ok' : result;
       finish({ ok: false, code: mapped, exit: code, detail: out.slice(-400) });
     });
-    // 兜底：smcore 自己最长 5 + 45 秒，这里再多给 20 秒
+    // 兜底：smcore 自己最长 5 + 60 秒，这里再多给 20 秒
     setTimeout(() => {
       if (settled) return;
       try {
@@ -646,7 +665,7 @@ function pairDevice(payload) {
         /* 已经退了 */
       }
       finish({ ok: false, code: 'no_response', detail: 'pair process timeout' });
-    }, 70000).unref?.();
+    }, 85000).unref?.();
   });
 }
 

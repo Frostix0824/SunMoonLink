@@ -423,6 +423,11 @@ html[data-theme=dark] .gk.on{background:var(--brand);border-color:var(--brand);c
 .pairerr{display:none;margin-top:10px;padding:8px 10px;border-radius:8px;background:#fdecec;border:1px solid #f7c9c9;color:#c92a2a;font-size:12px;line-height:1.5}
 .pairerr.show{display:block}
 html[data-theme=dark] .pairerr{background:#2b1a1c;border-color:#4a2629;color:#ff8b8b}
+/* 配对等待条：点下按钮立刻出现，告诉用户现在是在等那台电脑点允许 */
+.pairwait{display:none;margin-top:10px;padding:8px 10px;border-radius:8px;background:#eef4ff;border:1px solid #cfdcf7;color:#1b4fa8;font-size:12px;line-height:1.5}
+.pairwait.show{display:block}
+.pairwait b{font-variant-numeric:tabular-nums}
+html[data-theme=dark] .pairwait{background:#16233a;border-color:#27395c;color:#9dbcf2}
 .cdlg .hint{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.5}
 .dp-empty{font-size:11.5px;color:var(--sub);line-height:1.6;padding:8px 10px;border:1px dashed var(--line-2);border-radius:8px;margin:4px 0}
 html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
@@ -1168,10 +1173,11 @@ const PAIR_MSG = {
   bad_host:      'IP 要填成 192.168.1.10 这种格式',
   bad_pin:       'PIN 不能为空',
   unreachable:   '连不上这台电脑，检查 IP 和网络',
-  no_response:   '主机没响应，确认被控端 Sunshine 正在运行',
+  no_response:   '被控端没有批准，请确认那台电脑上点了允许',
   pin_wrong:     'PIN 不对',
   pairing_busy:  '主机上还有一次没完成的配对，去主机 PIN 页取消后再试',
   pair_failed:   '配对失败，稍后再试',
+  cancelled:     '',            // 用户自己停的，不用报错
   timeout:       '配对超时，请重试'
 };
 
@@ -3118,6 +3124,47 @@ function askRename(){
 /* ---------- 添加 / 配对设备 ----------
    dev 为空 = 新建；给了 dev = 给已有设备配对（不删设备，证书还是同一张）。 */
 let pairBusy = false;
+let pairTimer = null;
+
+/* 等待条：点下配对按钮就出现，带已等秒数。让用户知道现在卡在「等那台电脑点允许」，
+   而不是以为程序卡死了。 */
+function setWait(on, host){
+  const w = document.getElementById('addWait');
+  const cancelEl = document.getElementById('addCancel');
+  if(pairTimer){ clearInterval(pairTimer); pairTimer = null; }
+  if(!on){
+    if(w){ w.classList.remove('show'); w.innerHTML = ''; }
+    if(cancelEl) cancelEl.textContent = '取消';
+    return;
+  }
+  if(cancelEl) cancelEl.textContent = '停止等待';
+  if(!w) return;
+  const t0 = Date.now();
+  const paint = ()=>{
+    const s = Math.floor((Date.now() - t0) / 1000);
+    w.innerHTML = '正在等待被控端确认，请在那台电脑上批准'
+      + (host ? '（' + esc(host) + '）' : '')
+      + ' · 已等 <b>' + s + '</b> 秒 / 最多 60 秒';
+  };
+  paint();
+  pairTimer = setInterval(paint, 1000);
+  w.classList.add('show');
+}
+
+function closeAdd(){
+  // 关窗口就等于不等了：把还在跑的配对停掉，别让它在后台偷偷配完
+  if(pairBusy && window.sunmoon && window.sunmoon.devices && window.sunmoon.devices.cancel){
+    try { window.sunmoon.devices.cancel(); } catch { /* 已经结束 */ }
+  }
+  const m = document.getElementById('addbox');
+  if(m) m.classList.remove('show');
+  const pin = document.getElementById('addPin');
+  if(pin) pin.value = '';   // PIN 不留在内存里，也不进配置
+  const goEl = document.getElementById('addGo');
+  if(goEl){ goEl.disabled = false; goEl.textContent = (m && m.dataset.dev) ? '配对' : '配对并添加'; }
+  setWait(false);
+  pairBusy = false;
+}
 
 function askAdd(dev){
   const d = dev || null;
@@ -3130,10 +3177,11 @@ function askAdd(dev){
     <input class="pwdin" id="addName" type="text" maxlength="24" placeholder="设备名称（可留空）" value="${d ? esc(d.name) : ''}">
     <input class="pwdin" id="addHost" type="text" maxlength="64" placeholder="IP 地址，例如 192.168.1.10" value="${d ? esc(d.host || '') : ''}">
     <input class="pwdin" id="addPin" type="text" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="PIN，例如 1234">
-    <div class="hint">点下面的按钮后，如果主机开着 PIN 授权页，请到主机上批准这次请求（最多等 45 秒）。</div>
+    <div class="hint">点下面的按钮后，被控端会弹出配对请求，需要在那台电脑上点允许（最多等 60 秒）。</div>
+    <div class="pairwait" id="addWait"></div>
     <div class="pairerr" id="addErr"></div>
     <div class="cbtns">
-      <button class="cbtn" data-act="addClose">取消</button>
+      <button class="cbtn" data-act="addClose" id="addCancel">取消</button>
       <button class="cbtn pri" data-act="addGo" id="addGo">${d ? '配对' : '配对并添加'}</button>
     </div>
   </div>`;
@@ -3144,22 +3192,14 @@ function askAdd(dev){
   }, 40);
 }
 
-function closeAdd(){
-  const m = document.getElementById('addbox');
-  if(m) m.classList.remove('show');
-  const pin = document.getElementById('addPin');
-  if(pin) pin.value = '';   // PIN 不留在内存里，也不进配置
-  const goEl = document.getElementById('addGo');
-  if(goEl){ goEl.disabled = false; goEl.textContent = (m && m.dataset.dev) ? '配对' : '配对并添加'; }
-  pairBusy = false;
-}
-
 function addFail(msg){
   const errEl = document.getElementById('addErr');
   const goEl = document.getElementById('addGo');
   const m = document.getElementById('addbox');
-  if(errEl){ errEl.textContent = msg; errEl.classList.add('show'); }
+  setWait(false);
   if(goEl){ goEl.disabled = false; goEl.textContent = (m && m.dataset.dev) ? '配对' : '配对并添加'; }
+  if(!msg) return;            // 用户自己取消的：不报错，输入框留着
+  if(errEl){ errEl.textContent = msg; errEl.classList.add('show'); }
   const pinEl = document.getElementById('addPin');
   if(pinEl) pinEl.focus();
 }
@@ -3184,15 +3224,18 @@ async function submitAdd(){
 
   pairBusy = true;
   if(goEl){ goEl.disabled = true; goEl.textContent = '正在配对…'; }
+  setWait(true, host);   // 立刻告诉用户：现在是在等那台电脑点允许
   // 主机上显示的设备名要是 ASCII，中文进不了配对请求的 URL；界面里的名字另存。
   const wire = /^[\x20-\x7E]+$/.test(name) ? name : ('SunMoonLink-' + host);
   const res = await window.sunmoon.devices.pair({ host, pin, name: wire });
   pairBusy = false;
 
   if(!res || !res.ok){
-    addFail(PAIR_MSG[(res && res.code) || 'pair_failed'] || PAIR_MSG.pair_failed);
+    const code = (res && res.code) || 'pair_failed';
+    addFail(code === 'cancelled' ? '' : (PAIR_MSG[code] || PAIR_MSG.pair_failed));
     return;
   }
+  setWait(false);
 
   if(pinEl) pinEl.value = '';
   const devId = m ? m.dataset.dev : '';

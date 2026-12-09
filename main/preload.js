@@ -39,8 +39,10 @@ contextBridge.exposeInMainWorld('sunmoon', {
     update: (id, patch) => ipcRenderer.invoke('devices:update', { id, patch }),
     remove: (id) => ipcRenderer.invoke('devices:remove', id),
     clear: () => ipcRenderer.invoke('devices:clear'),
-    // 返回 { ok, code }：code = ok / unreachable / no_response / pin_wrong / pairing_busy / pair_failed
-    pair: (opts) => ipcRenderer.invoke('devices:pair', opts)
+    // 返回 { ok, code }：code = ok / unreachable / no_response / pin_wrong / pairing_busy / pair_failed / cancelled
+    pair: (opts) => ipcRenderer.invoke('devices:pair', opts),
+    // 不想等了：停掉正在进行的配对，pair() 会以 code=cancelled 结束
+    cancel: () => ipcRenderer.invoke('devices:paircancel')
   },
 
   /**
