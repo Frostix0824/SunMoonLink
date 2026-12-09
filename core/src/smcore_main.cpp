@@ -27,6 +27,9 @@ namespace sml {
 bool LogOpenConsole();
 }
 
+#include <tlhelp32.h>
+
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdarg>
@@ -108,6 +111,223 @@ static std::string g_dumpBackDir;     // --dump-back: read back the presented fr
 static long long g_probeCount = 0;    // ProbeAuSize calls (SPS/PPS change only), guarded by g_vmu
 static double g_probeSumMs = 0.0;     // total ms spent inside ProbeAuSize, guarded by g_vmu
 static double g_probeMaxMs = 0.0;     // worst single call, guarded by g_vmu
+
+// ---------------------------------------------------------------- 初始化观测 + 超时
+// 这一整段只做观测和超时判定，不参与任何视频链路决策（除了"超时就放弃这次初始化"）。
+// 统一口径（别再改，否则日志读不懂）：
+//   就绪 = 收到第 1 帧并完成显示，即 g_framesPresented 由 0 变 1。
+//          不是"窗口出现"，不是"收到包"。收发/解码/显示三个计数器是唯一准绳。
+//   卡住 = 从 T2（进 CreateOverlay / D3D 设备创建）起 15 秒仍未就绪。
+//   T1   = 会话已建立（LiStartConnection 返回 0）。卡在 T1 之前是在等主机
+//          （例如"主机上还有应用没结束"），走已有的连接超时，不算初始化超时。
+static const long long kInitTimeoutMs = 15000;  // 判定"卡住"
+static const long long kInitHardMs = 25000;     // 兜底：主线程彻底不动也不能无限挂着
+
+enum {
+    kInitNone = 0,
+    kInitOverlay,
+    kInitDevice,
+    kInitAdapter,
+    kInitRenderer,
+    kInitDecoder,
+    kInitWaitFrame,
+    kInitReady
+};
+static std::atomic<int> g_initStage{kInitNone};
+static std::atomic<double> g_t1Ms{-1.0};
+static std::atomic<double> g_t2Ms{-1.0};
+static std::atomic<double> g_readyMs{-1.0};
+static std::atomic<bool> g_initTimeout{false};
+static std::atomic<long long> g_lastInitMs{-1};
+static std::atomic<int> g_lastInitResult{0};  // 0=没测 1=就绪 2=超时 3=挂载/初始化失败
+static bool g_stressMode = false;             // --init-stress：慢初始化时自动存现场
+static std::atomic<bool> g_watchStop{true};
+static std::thread g_watchThread;
+// 已创建 GPU 的身份快照，供看门狗 dump（只在 gpu.Create 成功后写）
+static std::mutex g_gpuInfoMu;
+static std::string g_gpuName;
+static unsigned g_gpuLuidHigh = 0, g_gpuLuidLow = 0, g_gpuVramMb = 0, g_gpuVendor = 0;
+
+static const char* InitStageName(int s) {
+    switch (s) {
+        case kInitOverlay: return "overlay 创建";
+        case kInitDevice: return "D3D11 设备创建";
+        case kInitAdapter: return "adapter 选择";
+        case kInitRenderer: return "渲染器初始化";
+        case kInitDecoder: return "解码器初始化";
+        case kInitWaitFrame: return "等待首帧";
+        case kInitReady: return "已就绪";
+        default: return "未开始";
+    }
+}
+
+static double InitSinceT2() {
+    const double t2 = g_t2Ms.load();
+    return t2 < 0 ? 0.0 : (NowMs() - t2);
+}
+
+// 每步都打"开始"，配对打"完成 + 耗时"。
+static double InitBegin(int stage) {
+    g_initStage.store(stage);
+    std::printf("[init] +%7.3fs 开始 %s\n", InitSinceT2() / 1000.0, InitStageName(stage));
+    std::fflush(stdout);
+    return (double)NowMs();
+}
+static void InitEnd(int stage, double beginMs) {
+    const double ms = (double)NowMs() - beginMs;
+    std::printf("[init] +%7.3fs 完成 %s，耗时 %.0f ms\n", InitSinceT2() / 1000.0,
+                InitStageName(stage), ms);
+    std::fflush(stdout);
+}
+
+static int CurrentThreadCount() {
+    int n = 0;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snap == INVALID_HANDLE_VALUE) return -1;
+    THREADENTRY32 te{};
+    te.dwSize = sizeof(te);
+    const DWORD me = GetCurrentProcessId();
+    if (Thread32First(snap, &te)) {
+        do {
+            if (te.th32OwnerProcessID == me) ++n;
+        } while (Thread32Next(snap, &te));
+    }
+    CloseHandle(snap);
+    return n;
+}
+
+// 现场快照：当前阶段、时间、三个计数器、线程数、adapter、DXGI 输出与当前模式。
+// 不碰进程内存，只列状态。
+static void DumpInitContext(const char* reason, FILE* out) {
+    if (!out) return;
+    const double t1 = g_t1Ms.load();
+    const double t2 = g_t2Ms.load();
+    const double rd = g_readyMs.load();
+    std::fprintf(out, "===== smcore init dump =====\n");
+    std::fprintf(out, "原因       : %s\n", reason ? reason : "");
+    std::fprintf(out, "进程内时刻 : %.3fs\n", NowMs() / 1000.0);
+    std::fprintf(out, "T1 会话建立: %s\n", t1 < 0 ? "(未到)" : std::to_string(t1 / 1000.0).c_str());
+    std::fprintf(out, "T2 开始初始化: %s\n", t2 < 0 ? "(未到)" : std::to_string(t2 / 1000.0).c_str());
+    std::fprintf(out, "就绪       : %s\n", rd < 0 ? "(未就绪)" : std::to_string(rd / 1000.0).c_str());
+    std::fprintf(out, "当前阶段   : %s\n", InitStageName(g_initStage.load()));
+    std::fprintf(out, "距 T2      : %.0f ms（超时阈值 %lld ms）\n", InitSinceT2(), kInitTimeoutMs);
+    std::fprintf(out, "计数器     : 收到=%lld 解码=%lld 显示=%lld（就绪口径 = 显示>0）\n",
+                 g_videoFrames.load(), g_framesDecoded.load(), g_framesPresented.load());
+    std::fprintf(out, "队列       : 深度 %d / 峰值 %d\n", g_qDepth.load(), g_qPeak.load());
+    std::fprintf(out, "线程数     : %d\n", CurrentThreadCount());
+    {
+        std::lock_guard<std::mutex> g(g_gpuInfoMu);
+        if (g_gpuName.empty()) {
+            std::fprintf(out, "使用中 GPU : (还没选出来)\n");
+        } else {
+            std::fprintf(out, "使用中 GPU : %s  LUID=%08X:%08X  VRAM=%u MB  vendor=0x%04X\n",
+                         g_gpuName.c_str(), g_gpuLuidHigh, g_gpuLuidLow, g_gpuVramMb, g_gpuVendor);
+            std::fprintf(out, "adapter 一致性: 渲染器与解码器都从这个 Gpu 取设备，LUID 相同\n");
+        }
+    }
+    std::fprintf(out, "---- DXGI 适配器 / 输出 / 当前模式 ----\n");
+    IDXGIFactory1* f = nullptr;
+    if (SUCCEEDED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&f)) && f) {
+        for (unsigned i = 0;; ++i) {
+            IDXGIAdapter1* a = nullptr;
+            if (f->EnumAdapters1(i, &a) != S_OK || !a) break;
+            DXGI_ADAPTER_DESC1 ad{};
+            if (a->GetDesc1(&ad) == S_OK) {
+                std::fprintf(out, "adapter[%u] \"%s\" vendor=0x%04X device=0x%04X vram=%uMB "
+                                  "luid=%08X:%08X flags=0x%X\n",
+                             i, sml::Utf8FromWide(ad.Description).c_str(), ad.VendorId, ad.DeviceId,
+                             (unsigned)(ad.DedicatedVideoMemory / (1024 * 1024)),
+                             (unsigned)ad.AdapterLuid.HighPart, (unsigned)ad.AdapterLuid.LowPart,
+                             ad.Flags);
+            }
+            for (unsigned j = 0;; ++j) {
+                IDXGIOutput* o = nullptr;
+                if (a->EnumOutputs(j, &o) != S_OK || !o) break;
+                DXGI_OUTPUT_DESC od{};
+                if (o->GetDesc(&od) == S_OK) {
+                    const std::string dev = sml::Utf8FromWide(od.DeviceName);
+                    DEVMODEW dm{};
+                    dm.dmSize = sizeof(dm);
+                    const bool haveMode = EnumDisplaySettingsW(od.DeviceName, ENUM_CURRENT_SETTINGS, &dm) != 0;
+                    std::fprintf(out, "  output[%u] %s monitor=%p rect=(%ld,%ld)-(%ld,%ld) attached=%d"
+                                      " 当前模式=%ux%u@%uHz\n",
+                                 j, dev.c_str(), (void*)od.Monitor, od.DesktopCoordinates.left,
+                                 od.DesktopCoordinates.top, od.DesktopCoordinates.right,
+                                 od.DesktopCoordinates.bottom, (int)od.AttachedToDesktop,
+                                 haveMode ? dm.dmPelsWidth : 0, haveMode ? dm.dmPelsHeight : 0,
+                                 haveMode ? dm.dmDisplayFrequency : 0);
+                }
+                o->Release();
+            }
+            a->Release();
+        }
+        f->Release();
+    } else {
+        std::fprintf(out, "(CreateDXGIFactory1 失败)\n");
+    }
+    std::fprintf(out, "===== end dump =====\n");
+    std::fflush(out);
+}
+
+static void InitWatchdogLoop(double t2) {
+    bool fired = false;
+    while (!g_watchStop.load()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        if (g_watchStop.load()) return;
+        if (g_framesPresented.load() > 0) return;  // 已经就绪，看门狗收工
+        const double el = (double)NowMs() - t2;
+        if (!fired && el >= (double)kInitTimeoutMs) {
+            fired = true;
+            g_initTimeout.store(true);
+            std::printf("\n[init] 画面初始化失败：卡在「%s」，%.1f 秒还没有第 1 帧显示\n",
+                        InitStageName(g_initStage.load()), el / 1000.0);
+            DumpInitContext("timeout_15s", stdout);
+            char name[128];
+            std::snprintf(name, sizeof(name), "init-timeout-%lu.txt",
+                          (unsigned long)GetCurrentProcessId());
+            if (FILE* f = std::fopen(name, "w")) {
+                DumpInitContext("timeout_15s", f);
+                std::fclose(f);
+                std::printf("[init] 现场已写到 %s\n", name);
+            }
+            std::printf("SMLINIT result=failed stage=%d detail=timeout_15s\n", g_initStage.load());
+            std::fflush(stdout);
+            g_quit.store(true);  // 让主循环退出，交给上层决定重试
+        }
+        if (el >= (double)kInitHardMs) {
+            std::printf("[init] 主线程 %.1f 秒仍未退出，强制结束（退出码 20）\n", el / 1000.0);
+            std::fflush(stdout);
+            ExitProcess(20);
+        }
+    }
+}
+
+static void InitWatchStop() {
+    g_watchStop.store(true);
+    if (g_watchThread.joinable()) g_watchThread.join();
+}
+static void InitWatchStart(double t2) {
+    InitWatchStop();
+    g_watchStop.store(false);
+    g_watchThread = std::thread([t2] { InitWatchdogLoop(t2); });
+}
+
+static HWND CreateStressWindow() {
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"SunMoonLinkInitStress";
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    RegisterClassExW(&wc);
+    HWND h = CreateWindowExW(0, wc.lpszClassName, L"SunMoonLink init-stress", WS_OVERLAPPEDWINDOW,
+                             80, 80, 1280, 720, nullptr, nullptr, wc.hInstance, nullptr);
+    if (h) {
+        ShowWindow(h, SW_SHOWNOACTIVATE);
+        UpdateWindow(h);
+    }
+    return h;
+}
 
 static BOOL WINAPI CtrlHandler(DWORD type) {
     if (type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT || type == CTRL_CLOSE_EVENT) {
@@ -775,9 +995,27 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     // mismatch makes the presenter resize on every frame.
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
+    // T2：从这一刻开始算"初始化"，看门狗也从这一刻起计时。
+    const double initT2 = (double)NowMs();
+    g_t2Ms.store(initT2);
+    g_readyMs.store(-1.0);
+    g_initTimeout.store(false);
+    g_initStage.store(kInitNone);
+    std::printf("[init] T2 开始初始化（就绪口径 = 显示第 1 帧；超时 %lld ms）\n", kInitTimeoutMs);
+    std::fflush(stdout);
+    InitWatchStart(initT2);
+
+    const double tOverlay = InitBegin(kInitOverlay);
     HWND hwnd = sml::EmbedHost::CreateOverlay(host, L"SunMoonLinkPicture", PictureWndProc, 0, 0,
                                               width, height);
-    if (!hwnd) return false;
+    if (!hwnd) {
+        std::printf("  overlay 创建失败\n");
+        std::fflush(stdout);
+        InitWatchStop();
+        g_lastInitResult.store(3);
+        return false;
+    }
+    InitEnd(kInitOverlay, tOverlay);
     embed->Bind(host, hwnd, /*overlayMode=*/true);
 
     std::string err;
@@ -786,28 +1024,65 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     Decoder dec;
     bool ok = false;
     do {
+        const double tDev = InitBegin(kInitDevice);
         if (!gpu.Create(Gpu::MonitorForWindow(host), L"", &err)) {
             std::printf("  D3D11 设备创建失败: %s\n", err.c_str());
             break;
         }
+        InitEnd(kInitDevice, tDev);
+
+        // adapter 一步单独打：LUID / 名称 / VRAM，以及渲染器和解码器是不是同一块。
+        const double tAd = InitBegin(kInitAdapter);
+        {
+            std::lock_guard<std::mutex> g(g_gpuInfoMu);
+            g_gpuName = gpu.adapterName();
+            g_gpuLuidHigh = (unsigned)gpu.luid().HighPart;
+            g_gpuLuidLow = (unsigned)gpu.luid().LowPart;
+            g_gpuVramMb = gpu.dedicatedVramMb();
+            g_gpuVendor = gpu.vendorId();
+        }
+        std::printf("[init]   选中的 adapter: \"%s\" LUID=%08X:%08X VRAM=%u MB vendor=0x%04X "
+                    "驱动这块屏=%s\n",
+                    gpu.adapterName().c_str(), (unsigned)gpu.luid().HighPart,
+                    (unsigned)gpu.luid().LowPart, gpu.dedicatedVramMb(), gpu.vendorId(),
+                    Gpu::AdapterDrivesMonitor(gpu.factory(), gpu.luid(), Gpu::MonitorForWindow(host))
+                        ? "是" : "否");
+        std::printf("[init]   渲染器 / 解码器 adapter: 同一块（LUID=%08X:%08X）\n",
+                    (unsigned)gpu.luid().HighPart, (unsigned)gpu.luid().LowPart);
+        std::fflush(stdout);
+        InitEnd(kInitAdapter, tAd);
+
+        const double tRen = InitBegin(kInitRenderer);
         if (!renderer.Init(&gpu, hwnd, &err)) {
             std::printf("  渲染器初始化失败: %s\n", err.c_str());
             break;
         }
+        InitEnd(kInitRenderer, tRen);
+
+        const double tDec = InitBegin(kInitDecoder);
         if (!dec.OpenStream(&gpu, width, height, codecId, tenBit, &err)) {
             std::printf("  解码器初始化失败: %s\n", err.c_str());
             break;
         }
+        InitEnd(kInitDecoder, tDec);
         ok = true;
     } while (false);
 
     if (!ok) {
+        std::printf("[init] 初始化中断（阶段：%s）\n", InitStageName(g_initStage.load()));
+        std::fflush(stdout);
+        InitWatchStop();
+        g_lastInitResult.store(3);
         dec.Close();
         renderer.Shutdown();
         gpu.Destroy();
         DestroyWindow(hwnd);
         return false;
     }
+    g_initStage.store(kInitWaitFrame);
+    std::printf("[init] +%7.3fs 初始化设备完成，等首帧（到这里为止 %.0f ms）\n",
+                InitSinceT2() / 1000.0, InitSinceT2());
+    std::fflush(stdout);
 
     std::printf("  画面输出就绪: %dx%d | 解码 %s | 渲染 %s | 挂载方式 overlay(child-of)\n", width,
                 height, dec.codecName().c_str(), renderer.srvModeName().c_str());
@@ -1076,6 +1351,32 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                         const HRESULT hr = renderer.Present();
                         if (hr == S_OK || hr == DXGI_STATUS_OCCLUDED) {
                             g_framesPresented++;
+                // 就绪 = 显示第 1 帧。这一段只打日志、停看门狗，不改任何呈现逻辑。
+                if (g_framesPresented.load() == 1 && g_readyMs.load() < 0) {
+                    const double rd = (double)NowMs();
+                    g_readyMs.store(rd);
+                    g_initStage.store(kInitReady);
+                    InitWatchStop();
+                    const long long ms = (long long)(rd - g_t2Ms.load());
+                    g_lastInitMs.store(ms);
+                    g_lastInitResult.store(1);
+                    std::printf("[init] 就绪：第 1 帧已显示，T2 起 %lld ms"
+                                "（收到 %lld / 解码 %lld / 显示 %lld）\n",
+                                ms, g_videoFrames.load(), g_framesDecoded.load(),
+                                g_framesPresented.load());
+                    std::fflush(stdout);
+                    if (g_stressMode && ms > 2000) {
+                        char name[128];
+                        std::snprintf(name, sizeof(name), "init-slow-%lldms-%lu.txt",
+                                      (long long)ms, (unsigned long)GetCurrentProcessId());
+                        if (FILE* f = std::fopen(name, "w")) {
+                            DumpInitContext("slow_init_over_2000ms", f);
+                            std::fclose(f);
+                            std::printf("[init] 初始化超过 2 秒，现场已写到 %s\n", name);
+                            std::fflush(stdout);
+                        }
+                    }
+                }
                             presSum += NowMs() - tPres;
                             presCount++;
                             // 画面重复检测（SML_HASH_FRAMES=1 时开）：拿缩放前的解码画面做 8x8 分块
@@ -1202,6 +1503,14 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     // 先停输入，再拆渲染：输入线程每 tick 都会读渲染器发布的画幅映射。
     input.Stop();
     g_inputPump.store(nullptr);
+    InitWatchStop();
+    const bool wasReady = g_readyMs.load() >= 0;
+    if (!wasReady) {
+        g_lastInitResult.store(g_initTimeout.load() ? 2 : 3);
+        std::printf("[init] 本次没到就绪就结束了（阶段：%s，收到 %lld 帧 / 显示 %lld）\n",
+                    InitStageName(g_initStage.load()), g_videoFrames.load(), g_framesPresented.load());
+        std::fflush(stdout);
+    }
     dec.Close();
     {
         std::lock_guard<std::mutex> g(g_vmu);
@@ -1210,7 +1519,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     renderer.Shutdown();
     gpu.Destroy();
     DestroyWindow(hwnd);
-    return true;
+    return wasReady;
 }
 
 static int ArInit(int /*audioConfiguration*/, const POPUS_MULTISTREAM_CONFIGURATION /*opusConfig*/,
@@ -1959,15 +2268,52 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
         return false;
     }
 
+    // T1：会话已建立。T1 之前卡住属于"在等主机"（例如那边还有应用没结束），
+    // 走连接超时那条路；只有 T1 之后的卡住才算初始化问题。
+    g_t1Ms.store((double)NowMs());
+    std::printf("[init] T1 会话已建立（进程内 %.3fs）\n", g_t1Ms.load() / 1000.0);
+    std::fflush(stdout);
+
     // Single presentation path: the picture is mounted into the host window. If it cannot be
     // mounted we stop instead of silently counting frames — no second mode exists.
     g_quit = false;
-    const bool ranWindow = VideoLoop(width, height, runSeconds, hostWindow, embed,
+    bool ranWindow = VideoLoop(width, height, runSeconds, hostWindow, embed,
                        CodecIdFromFormat(g_negVideoFormat.load()),
                        (g_negVideoFormat.load() & VIDEO_FORMAT_MASK_10BIT) != 0);
+
+    // 15 秒没就绪 → 主动失败 → 自动重试一次（只一次，不循环）。
+    if (!ranWindow && g_lastInitResult.load() == 2) {
+        std::printf("\n[init] 第 1 次初始化 15 秒未就绪，自动重试一次（仅此一次）\n");
+        std::fflush(stdout);
+        g_initTimeout.store(false);
+        g_lastInitResult.store(0);
+        g_quit.store(false);
+        g_readyMs.store(-1.0);
+        g_framesPresented.store(0);
+        {
+            std::lock_guard<std::mutex> g(g_vmu);
+            g_vq.clear();
+            g_sawIdr = false;  // 重来一次要新的 IDR
+        }
+        ranWindow = VideoLoop(width, height, runSeconds, hostWindow, embed,
+                              CodecIdFromFormat(g_negVideoFormat.load()),
+                              (g_negVideoFormat.load() & VIDEO_FORMAT_MASK_10BIT) != 0);
+        if (ranWindow) {
+            std::printf("[init] 重试后已就绪\n");
+            std::printf("SMLINIT result=ok_after_retry\n");
+        } else {
+            std::printf("[init] 重试仍然失败\n");
+            std::printf("SMLINIT result=failed detail=timeout_after_retry stage=%d\n",
+                        g_initStage.load());
+        }
+        std::fflush(stdout);
+    } else if (ranWindow) {
+        std::printf("SMLINIT result=ok init_ms=%lld\n", g_lastInitMs.load());
+        std::fflush(stdout);
+    }
     if (!ranWindow) {
         g_videoOut = false;
-        std::printf("  画面挂载失败，停止串流\n");
+        std::printf("  画面初始化失败（阶段：%s），停止串流\n", InitStageName(g_initStage.load()));
         std::fflush(stdout);
         {
             std::lock_guard<std::mutex> g(g_vmu);
@@ -2161,6 +2507,7 @@ int main(int argc, char** argv) {
     bool wantHdr = false;         // --hdr on|off：开就只在 10-bit 档里挑
     int colorBits = 420;          // --color 420|444
     bool noAudio = false;         // --no-audio：第二路串流关音频，避免两份系统音频叠音
+    int initStress = 0;           // --init-stress N：循环建立/销毁会话，统计初始化耗时
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -2176,6 +2523,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--color")) colorBits = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
         else if (!std::strcmp(a, "--no-audio")) noAudio = true;
+        else if (!std::strcmp(a, "--init-stress")) initStress = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--appid")) appId = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--seconds")) seconds = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--pair-timeout")) pairWaitSec = std::atoi(next().c_str());
@@ -2380,8 +2728,9 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
-    if (!hostWindow) {
+    if (!hostWindow && initStress == 0) {
         std::printf("缺少 --child-of：画面只能挂进宿主窗口，没有独立窗口模式\n");
+        std::printf("（--init-stress 例外：它自己建宿主窗口）\n");
         return 1;
     }
     sml::EmbedHost embed;
@@ -2459,6 +2808,77 @@ int main(int argc, char** argv) {
     if (!LoadClientIdentity(deviceName, &uid, &identity)) return 1;
     Bytes certDigest;
     CertSha256(identity.CertPem(), &certDigest);
+
+    // --init-stress N：不依赖界面，自己建一个宿主窗口，循环"连一次 → 等就绪 → 拆掉"。
+    // 只统计初始化（T2→就绪）耗时；超过 2 秒的那次由 VideoLoop 自动存现场文件。
+    if (initStress > 0) {
+        g_stressMode = true;
+        HWND stressHost = CreateStressWindow();
+        if (!stressHost) {
+            std::printf("init-stress: 建宿主窗口失败\n");
+            return 1;
+        }
+        ServerInfo ssi = FetchServerInfo(host, uid, identity.CertPem(), identity.KeyPem());
+        if (ssi.xml.empty()) {
+            std::printf("init-stress: 连不上 %s 的 HTTP API (47989)\n", host.c_str());
+            return 1;
+        }
+        if (!ssi.paired) {
+            std::printf("init-stress: 主机没登记这把证书，先跑一次 --pair\n");
+            return 1;
+        }
+        const int perRun = seconds > 0 ? seconds : 2;
+        sml::EmbedHost sembed;
+        sembed.SetSlot(0, 0, width, height);
+        std::vector<long long> okMs;
+        int toN = 0, failN = 0;
+        std::printf("\n===== init-stress：共 %d 次，每次串流 %d 秒 =====\n", initStress, perRun);
+        std::fflush(stdout);
+        for (int i = 1; i <= initStress; ++i) {
+            g_videoFrames.store(0);
+            g_videoBytes.store(0);
+            g_framesDecoded.store(0);
+            g_framesPresented.store(0);
+            g_lastFrameMs.store(-1);
+            g_lastInitMs.store(-1);
+            g_lastInitResult.store(0);
+            g_readyMs.store(-1.0);
+            g_t2Ms.store(-1.0);
+            g_initStage.store(kInitNone);
+            g_initTimeout.store(false);
+            g_quit.store(false);
+            {
+                std::lock_guard<std::mutex> g(g_vmu);
+                g_vq.clear();
+                g_sawIdr = false;
+            }
+            StartStream(ssi, host, uid, identity, appId, width, height, fps, videoFormats,
+                        bplan.controlKbps, perRun, webPort, web, stressHost, &sembed, packetSize,
+                        mtuProbe, noAudio);
+            const int res = g_lastInitResult.load();
+            const long long ms = g_lastInitMs.load();
+            if (res == 1) {
+                okMs.push_back(ms);
+                std::printf("[stress] #%d 就绪 %lld ms\n", i, ms);
+            } else if (res == 2) {
+                ++toN;
+                std::printf("[stress] #%d 超时：15 秒未就绪\n", i);
+            } else {
+                ++failN;
+                std::printf("[stress] #%d 失败：阶段 %s\n", i, InitStageName(g_initStage.load()));
+            }
+            std::fflush(stdout);
+            Sleep(300);
+        }
+        std::sort(okMs.begin(), okMs.end());
+        const long long slowest = okMs.empty() ? -1 : okMs.back();
+        const long long median = okMs.empty() ? -1 : okMs[okMs.size() / 2];
+        std::printf("\n===== init-stress 汇总 =====\n");
+        std::printf("共 %d 次、成功 %zu、超时 %d、失败 %d、最慢 %lld ms、中位数 %lld ms\n",
+                    initStress, okMs.size(), toN, failN, slowest, median);
+        std::fflush(stdout);
+        return 0;
+    }
 
 
     for (int attempt = 1;; ++attempt) {
