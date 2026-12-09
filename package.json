@@ -19,7 +19,8 @@
     "dev": "electron .",
     "start": "electron .",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis",
+    "host:selftest": "electron main/selftest-main.js"
   },
   "devDependencies": {
     "electron": "45.5.0",
@@ -41,7 +42,34 @@
       "build/icon.ico",
       "package.json"
     ],
+    "extraFiles": [
+      {
+        "from": "host/sunshine.exe",
+        "to": "sunshine.exe"
+      },
+      {
+        "from": "host/tools",
+        "to": "tools"
+      },
+      {
+        "from": "host/assets",
+        "to": "assets"
+      },
+      {
+        "from": "host/config-template",
+        "to": "config-template"
+      },
+      {
+        "from": "installer/host-setup.ps1",
+        "to": "resources/host-setup.ps1"
+      },
+      {
+        "from": "installer/host-teardown.ps1",
+        "to": "resources/host-teardown.ps1"
+      }
+    ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -53,13 +81,15 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
+      "perMachine": true,
       "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "SunMoonLink",
-      "deleteAppDataOnUninstall": false
+      "uninstallDisplayName": "SunMoonLink ${version}",
+      "deleteAppDataOnUninstall": false,
+      "include": "installer/installer.nsh"
     }
   }
 }

@@ -11,12 +11,116 @@ const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const { createConfigStore } = require('./config');
+const { HostManager } = require('./host');
+const trayMod = require('./tray');
 
 const APP_TITLE = 'SunMoonLink';
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.ico');
 
 let mainWindow = null;
 let configStore = null;
+
+/* ---------- 阶段 B：被控端（core 以服务运行） ---------- */
+let hostManager = null;
+let hostWindow = null;
+let trayAlive = false;
+let trayTimer = null;
+
+function createHostWindow() {
+  if (hostWindow && !hostWindow.isDestroyed()) {
+    hostWindow.show();
+    hostWindow.focus();
+    return hostWindow;
+  }
+  hostWindow = new BrowserWindow({
+    width: 900,
+    height: 860,
+    title: '让别人连我 · SunMoonLink',
+    icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
+    backgroundColor: '#0e1014',
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'host-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  hostWindow.once('ready-to-show', () => hostWindow.show());
+  hostWindow.on('closed', () => {
+    hostWindow = null;
+  });
+  hostWindow.loadFile(path.join(__dirname, '..', 'app', 'host.html'));
+  return hostWindow;
+}
+
+async function refreshTray() {
+  if (!hostManager) return;
+  let status = null;
+  let primaryIp = null;
+  try {
+    status = await hostManager.status();
+    primaryIp = hostManager.addresses().primary;
+  } catch (e) {
+    status = { state: 'error', note: String(e && e.message) };
+  }
+  trayMod.applyTray({
+    icon: APP_ICON,
+    status,
+    primaryIp,
+    onOpenMain: () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+        mainWindow.focus();
+      } else {
+        createMainWindow();
+      }
+    },
+    onOpenHost: () => createHostWindow(),
+    onStart: async () => {
+      await hostManager.start();
+      setTimeout(refreshTray, 1500);
+    },
+    onStop: async () => {
+      await hostManager.stop();
+      setTimeout(refreshTray, 1500);
+    },
+    onQuit: () => {
+      trayAlive = false;
+      if (trayTimer) clearInterval(trayTimer);
+      trayMod.destroyTray();
+      app.quit();
+    }
+  });
+}
+
+function registerHostIpc() {
+  ipcMain.handle('host:status', () => hostManager.status());
+  ipcMain.handle('host:start', () => hostManager.start());
+  ipcMain.handle('host:stop', () => hostManager.stop());
+  ipcMain.handle('host:addresses', () => hostManager.addresses());
+  ipcMain.handle('host:identity', () => hostManager.identity());
+  ipcMain.handle('host:clients', () => hostManager.clients());
+  ipcMain.handle('host:logs', (_e, n) => hostManager.logTail(Number(n) || 120));
+  ipcMain.handle('host:pin', async (_e, p) => {
+    try {
+      return await hostManager.api.savePin(p.pin, p.name);
+    } catch (e) {
+      return { error: String(e && e.message) };
+    }
+  });
+  ipcMain.handle('host:open-client', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+    return true;
+  });
+  ipcMain.handle('host:close', () => {
+    if (hostWindow && !hostWindow.isDestroyed()) hostWindow.close();
+  });
+}
 
 /* ---------- T05 阶段 C：串流画面挂进卡片 ----------
  * 只有这一条呈现路径：smcore.exe 自己解码，并把画面作为 overlay 窗口钉在卡片槽位上
@@ -683,8 +787,38 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     configStore = createConfigStore(app.getPath('userData'));
     registerIpc();
+    hostManager = new HostManager({ app });
+    registerHostIpc();
     Menu.setApplicationMenu(null); // 无边框窗口不需要系统菜单
     createMainWindow();
+
+    // 托盘：唯一图标。状态每 8 秒刷新一次（服务状态 + 本机地址）
+    trayMod.createTray({
+      icon: APP_ICON,
+      status: { state: 'stopped' },
+      primaryIp: null,
+      onOpenMain: () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      },
+      onOpenHost: () => createHostWindow(),
+      onStart: () => hostManager.start().then(() => setTimeout(refreshTray, 1500)),
+      onStop: () => hostManager.stop().then(() => setTimeout(refreshTray, 1500)),
+      onQuit: () => {
+        trayAlive = false;
+        if (trayTimer) clearInterval(trayTimer);
+        trayMod.destroyTray();
+        app.quit();
+      }
+    });
+    trayAlive = true;
+    refreshTray();
+    trayTimer = setInterval(refreshTray, 8000);
+
+    // 首次运行（core 还没生成过身份）：直接把「让别人连我」摆到前台
+    if (hostManager.needsSetup()) createHostWindow();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
@@ -709,6 +843,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', () => {
+    // 托盘还在就不退出：关窗口只是收起来，退出要从托盘菜单点
+    if (trayAlive) return;
     if (process.platform !== 'darwin') app.quit();
   });
 }
