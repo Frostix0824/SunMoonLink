@@ -1138,7 +1138,7 @@ rectcheck ours=(1045,557 785x442) expect=(1045,557) ok
 新增只配对模式，复用 `PairWithPin` 的 5 步流程，不需要 `--child-of`，也不进串流：
 
 ```
-smcore.exe --pair --host <ip> --pin <pin> --connect-timeout 5000 --pair-timeout 45 --device-name <名字>
+smcore.exe --pair --host <ip> --pin <pin> --connect-timeout 5000 --pair-timeout 60 --device-name <名字>
 ```
 
 结果同时用一行 `SMLPAIR result=...` 和退出码表达（界面只认退出码，日志给人看）：
@@ -1159,12 +1159,16 @@ smcore.exe --pair --host <ip> --pin <pin> --connect-timeout 5000 --pair-timeout 
 1. 加 `TcpProbe()`：非阻塞 connect + `select`，**5 秒硬超时**。Windows 默认 TCP 重传要 21 秒，用户不能等。
 2. `PairOutcome` 增加 `NoResponse`；第 1 步传输层超时（`status == 0`）记 `NoResponse`，第 2 步有 HTTP 响应但 `paired != 1` 才是 `PinWrong`。
 3. 连接探测 5 秒没建起来 → `unreachable`（对用户就是「连不上」）；端口通了但 serverinfo / 配对握手不说话 → `no_response`。
+4. 顺带修一个会卡死新装的坑：`UniqueId()` 在 `%LOCALAPPDATA%\SunMoonLink` 还不存在时直接 `fopen` 写 `client.uid`，写失败也不报错，证书 CN 却已经用了内存里那个 uid。下次启动又生成一个新 uid，CN 和 uid 永远对不上，之后每次配对都 `pair_failed detail=identity`，只能手动删证书才能救。现在先建目录再写，写完 `fflush` 落盘。
 
 ### 3. 界面
 
 - 卡片状态只有两态：**已配对 / 未配对**。没有在线探测的东西不再显示「在线 3 台」。
 - 未配对设备的右上角按钮变成「配对」，点了直接开配对弹窗（IP 已填好）；已配对才显示「开始串流」。
 - 设备页右上角 `+` 打开「添加设备」：名称（可空）/ IP / PIN，回车提交，Esc 关闭。
+- 点「配对并添加」后**立刻**出现等待条：「正在等待被控端确认，请在那台电脑上批准（IP）· 已等 N 秒 / 最多 60 秒」，秒数每秒走一格。目的是别让人以为程序卡死，也别让人不知道要去哪台电脑点允许。
+- 等待期间按钮变「停止等待」：点了立刻结束（等价关窗），不用干等 60 秒；关窗也走同一条路，不会留一个配对进程在后台偷偷配完。
+- 超时文案：「被控端没有批准，请确认那台电脑上点了允许」——等待超时是「没人批准」，不是「主机挂了」，两件事别混。
 - `修改设备` 弹窗同时改名称和 IP；改完提示「IP 变了，建议重新配对一次」。
 - 删除设备、清除全部设备都落盘；删掉正在串流的设备会顺手关掉它的标签页。
 - 串流时把 `device.host` 传给主进程（以前只认 `SML_STREAM_HOST` 环境变量），挂载成功后写 `lastConnectedAt`。
@@ -1175,7 +1179,9 @@ smcore.exe --pair --host <ip> --pin <pin> --connect-timeout 5000 --pair-timeout 
 | --- | --- | --- |
 | `192.168.99.99`（不存在） | 5 秒返回「连不上这台电脑，检查 IP 和网络」，退出码 10 | `core\build\t08-02-unreachable.png` |
 | 主机在，PIN 故意输错（主机批准用 1111，客户端用 2468） | 批准后 1 秒内「PIN 不对」，退出码 12 | `core\build\t08-04-pinwrong.png`、`Release\pair-last.log` |
-| 主机在但一直不批准 | 45 秒后「主机没响应…」，退出码 11 | `core\build\t08-03-noresponse.png`、同日志 `detail=pair_timeout` |
+| 主机在但一直不批准 | 60 秒后「被控端没有批准，请确认那台电脑上点了允许」，退出码 11 | `core\build\t08-11-timeout.png`、同日志 `detail=pair_timeout` |
+| 点配对后的等待态 | 立刻出现等待条，秒数上涨，按钮变「停止等待」 | `core\build\t08-10-waiting.png` |
+| 等待中点「停止等待」 | 立刻关窗、`smcore` 进程消失、不报错 | 手动验，见下 |
 | 真 IP + 真 PIN | 5 步走完，设备入列、显示「已配对」，点开始串流出画面 | `core\build\t08-05-paired.png`、`t08-06-streaming.png` |
 | 重启应用 | 9 台设备（8 台迁移 + 1 台新配对）都在，改名也在 | `t08-08-final.png` |
 | 删光后重启 | 列表为空，示例数据没回来 | `t08-07-empty.png` |
@@ -1198,3 +1204,8 @@ smcore.exe --pair --host <ip> --pin <pin> --connect-timeout 5000 --pair-timeout 
 - 没有局域网发现，IP 得手填。
 - 屏幕数固定 1 屏，没从主机 `serverinfo` 读显示器列表。
 - 配对成功后不会自动测延迟；「已配对」不等于「现在能连」。
+- 手动取消后，主机那边可能留一条待批准请求（我们是掐掉客户端，没去动主机记录），这时再配同一台会报 `pairing_busy`，等它在主机上过期或去 PIN 页取消即可。
+
+### 7. 为什么自动配对是 T09 必做项
+
+现在的配对必须有人在被控端那台电脑上点「允许」。被控端不在手边时（异地走 EasyTier 就是这样），这一步根本做不到，超时 60 秒也好 600 秒也好都等不出结果——所以自动批准配对（客户端凭凭据自己在主机侧完成，或走预置 token）是 T09 的必做项，不是可选项。60 秒只是把「人在隔壁屋」这种情况留够时间，解决不了「人不在那台机器前」。

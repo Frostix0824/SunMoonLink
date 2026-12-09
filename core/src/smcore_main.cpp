@@ -34,6 +34,7 @@ bool LogOpenConsole();
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -183,8 +184,17 @@ static std::string UniqueId(const std::string& dir) {
     // Persisted per-install id: Sunshine keys paired devices by uniqueid, so we must not reuse
     // Moonlight's placeholder "0123456789ABCDEF" (that would overwrite the existing pairing).
     std::string uid = RandomHex(8);
+    // 全新安装第一次跑时这个目录还不存在，直接 fopen 会失败：uid 只留在内存里，证书 CN 却用它，
+    // 下次启动又能读不到文件、生成另一个 uid，于是 CN 和 uid 永远对不上、直接卡死在身份初始化。
+    // 所以先建目录；写完就落盘，别等进程正常退出。
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
     FILE* w = std::fopen(path.c_str(), "wb");
-    if (w) { std::fwrite(uid.data(), 1, uid.size(), w); std::fclose(w); }
+    if (w) {
+        std::fwrite(uid.data(), 1, uid.size(), w);
+        std::fflush(w);
+        std::fclose(w);
+    }
     return uid;
 }
 
