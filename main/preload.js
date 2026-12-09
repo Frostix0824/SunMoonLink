@@ -49,8 +49,10 @@ contextBridge.exposeInMainWorld('sunmoon', {
     // 任务 B 悬停接管：网页层只报"光标在不在画面矩形里"这一个布尔值（C++ 侧已不依赖它）
     setHover: (on) => ipcRenderer.send('render:hover', !!on),
     unmount: (info) => ipcRenderer.invoke('render:unmount', info),
-    // 断线后手动重连：主进程先让主机放掉旧会话（--release），再按上次参数重挂
-    reconnect: () => ipcRenderer.invoke('render:reconnect'),
+    // 断线后手动重连：主进程先让主机放掉旧会话（--release），再按参数重挂。
+    // 必须把 { key, slot } 透传下去：丢了 key 就重挂到默认会话，丢了 slot 就用挂载时的旧矩形
+    // （实测重连后画面尺寸和首次不一致，就是这里把参数吞了）。
+    reconnect: (payload) => ipcRenderer.invoke('render:reconnect', payload),
     // 自动化测试用：主进程带 SML_RENDER_AUTOMOUNT=1 启动时会发这个（平时不发）
     onAutomount: (cb) => {
       const handler = () => cb();
