@@ -1,7 +1,7 @@
 {
   "name": "sunmoonlink",
   "productName": "SunMoonLink",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "SunMoonLink - 轻量级局域网低延迟游戏串流客户端（Moonlight 兼容）",
   "main": "main/index.js",
   "author": "Frostix",
@@ -66,6 +66,16 @@
       {
         "from": "installer/host-teardown.ps1",
         "to": "resources/host-teardown.ps1"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "core/build/Release",
+        "to": "core",
+        "filter": [
+          "smcore.exe",
+          "*.dll"
+        ]
       }
     ],
     "win": {
