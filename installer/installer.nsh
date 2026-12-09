@@ -41,6 +41,14 @@
 
 ; ---------- 安装前：检测 + 提示 ----------
 !macro customInit
+  ; 覆盖安装前必须先结束客户端：electron-builder 在 customInit 之后才释放文件，
+  ; 不杀进程会因 SunMoonLink.exe 被占用导致退出码 2、主程序时间戳/版本不更新。
+  ; 必须放在最前面：下面的 sunshine 进程探测也不能读到被占用的脏路径。
+  ; taskkill 找不到进程时返回非 0，Pop 掉即可，不影响后续。
+  nsExec::ExecToStack 'taskkill.exe /IM SunMoonLink.exe /F /T'
+  Pop $9
+  Pop $0
+
   ReadRegStr $1 HKLM "SYSTEM\CurrentControlSet\Services\${SML_SERVICE}" "ImagePath"
 
   ${If} $1 == ""
@@ -81,6 +89,10 @@
 
   ; 记住安装目录，Electron 侧据此定位 core 与服务
   WriteRegStr HKCU "Software\SunMoonLink" "InstallDir" "$INSTDIR"
+
+  ; customInit 已把旧客户端杀掉，这里装完把新版拉起来，避免用户装完发现程序没了。
+  ; 单实例锁会让重复启动聚焦到已有窗口，所以即使向导结束页也勾选了启动也不会开两份。
+  Exec '"$INSTDIR\SunMoonLink.exe"'
 !macroend
 
 ; ---------- 卸载前：先把客户端进程结束掉（托盘常驻的应用自己不会退） ----------
@@ -92,6 +104,12 @@
 
 ; ---------- 卸载：问配置 → 交给 host-teardown.ps1 ----------
 !macro customUnInstall
+  ; 开机自启由应用侧 app.setLoginItemSettings 写在 HKCU Run。
+  ; 实测 Electron 45 的键名是 electron.app.<产品名>（electron.app.SunMoonLink），
+  ; 同时兼容 0.9.x 旧版裸键名 SunMoonLink，卸载时两个都清，避免残留僵尸项。
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.SunMoonLink"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "SunMoonLink"
+
   StrCpy $7 "0"
   ${IfNot} ${Silent}
     MessageBox MB_YESNO|MB_ICONQUESTION \

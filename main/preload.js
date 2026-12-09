@@ -11,6 +11,9 @@ contextBridge.exposeInMainWorld('sunmoon', {
   /** 读取应用与运行时版本信息 */
   getAppInfo: () => ipcRenderer.invoke('app:info'),
 
+  /** 设置开机自启（主进程写 HKCU Run），返回 { ok, openAtLogin|skipped } */
+  setAutoStart: (on) => ipcRenderer.invoke('app:set-autostart', !!on),
+
   /** 无边框窗口的自绘标题栏按钮 */
   win: {
     minimize: () => ipcRenderer.invoke('win:minimize'),

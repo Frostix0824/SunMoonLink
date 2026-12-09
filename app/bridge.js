@@ -43,6 +43,8 @@
 
     if (c.opts && typeof c.opts === 'object') Object.assign(S.opts, c.opts);
     if (c.tg && typeof c.tg === 'object') Object.assign(S.tg, c.tg);
+    // 开机自启以主进程 canonical 字段 autoStart 为准，同步到界面开关 tg.boot
+    if (typeof c.autoStart === 'boolean') S.tg.boot = c.autoStart;
     if (c.rd && typeof c.rd === 'object') Object.assign(S.rd, c.rd);
     if (Array.isArray(c.codec) && c.codec.length === 3) S.codec = c.codec.slice();
     if (typeof c.accent === 'string') S.accent = c.accent;
@@ -86,6 +88,7 @@
       version: 1,
       opts: S.opts,
       tg: S.tg,
+      autoStart: !!S.tg.boot,
       rd: S.rd,
       codec: S.codec,
       accent: S.accent,

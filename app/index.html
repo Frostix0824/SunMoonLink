@@ -3930,6 +3930,15 @@ document.addEventListener('click', async e=>{
       if(S.tg.pwdLock && !S.pwd) askPwd();
       return;
     }
+    if(k === 'boot'){
+      // 开机自启：交给主进程 app.setLoginItemSettings 写 HKCU Run（安装版生效）
+      try {
+        if(window.sunmoon && window.sunmoon.setAutoStart){
+          window.sunmoon.setAutoStart(S.tg.boot).catch(()=>{});
+        }
+      } catch(_) {}
+      toast(S.tg.boot ? '已开启开机自动启动' : '已关闭开机自动启动');
+    }
     return;
   }
 

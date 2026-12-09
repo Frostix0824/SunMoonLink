@@ -18,8 +18,29 @@ const trayMod = require('./tray');
 const APP_TITLE = 'SunMoonLink';
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.ico');
 
+// 开机自启以 `SunMoonLink.exe --tray` 拉起：只驻托盘，不弹主窗口
+const startToTray = process.argv.includes('--tray');
+
 let mainWindow = null;
 let configStore = null;
+
+/**
+ * 写/删 Windows 开机自启（HKCU Run，键名由 Electron 取 app.getName()=SunMoonLink）。
+ * 只在打包态落注册表：开发态 process.execPath 是 electron.exe，写进去会污染安装版的 Run 项。
+ */
+function applyLoginItem(enabled) {
+  if (!app.isPackaged) return { ok: true, skipped: 'dev' };
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: !!enabled,
+      path: process.execPath,
+      args: ['--tray']
+    });
+    return { ok: true, openAtLogin: !!enabled };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message) };
+  }
+}
 
 /* ---------- 阶段 B：被控端（core 以服务运行） ---------- */
 let hostManager = null;
@@ -429,6 +450,13 @@ function registerIpc() {
     arch: process.arch,
     packaged: app.isPackaged
   }));
+
+  // 设置页「开机自动启动」开关：落配置 + 立即写/删 HKCU Run
+  ipcMain.handle('app:set-autostart', (_event, enabled) => {
+    const on = !!enabled;
+    if (configStore) configStore.set({ autoStart: on });
+    return applyLoginItem(on);
+  });
 
   /* ---------- 窗口控制 ---------- */
   const win = () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null);
@@ -876,7 +904,12 @@ if (!app.requestSingleInstanceLock()) {
     hostManager = new HostManager({ app });
     registerHostIpc();
     Menu.setApplicationMenu(null); // 无边框窗口不需要系统菜单
-    createMainWindow();
+
+    // 首次启动按配置写一次自启（默认开）；setLoginItemSettings 幂等且会自动纠正安装路径
+    applyLoginItem(configStore.get().autoStart !== false);
+
+    // --tray（开机自启）只驻托盘，不弹主窗口；托盘菜单可随时打开主界面
+    if (!startToTray) createMainWindow();
 
     // 托盘：唯一图标。状态每 8 秒刷新一次（服务状态 + 本机地址）
     trayMod.createTray({

@@ -1,4 +1,4 @@
-param(
+﻿param(
   [Parameter(Mandatory = $true)][string]$InstallDir,
   [string]$ServiceName = 'SunshineService'
 )
@@ -18,6 +18,63 @@ function Write-Log([string]$msg) {
 
 Write-Log "install begin: InstallDir=$InstallDir svcExe=$svcExe"
 if (-not (Test-Path -LiteralPath $svcExe)) { Write-Log "FATAL: sunshinesvc.exe missing"; exit 2 }
+
+# 清旧版（0.9.x 试装等）残留的僵尸开机自启项：Run 值指向的 exe 已不存在就删掉。
+# 安装器在应用首次启动前跑这里，先把死链清掉；随后应用 setLoginItemSettings 会写入有效新值。
+$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+function Get-RunTarget([string]$raw) {
+  $t = ([string]$raw).Trim()
+  if (-not $t) { return '' }
+  if ($t.StartsWith('"')) { return ($t -replace '^"([^"]+)".*$', '$1') }
+  return ($t -split '\s+')[0]
+}
+try {
+  $runProps = Get-ItemProperty -LiteralPath $runKey -ErrorAction Stop
+  $currentExe = Join-Path $InstallDir 'SunMoonLink.exe'
+  # 1a) 新方案键名 electron.app.SunMoonLink（Electron 45 写入）：目标丢失才算残留，正常保留
+  $newVal = $runProps.'electron.app.SunMoonLink'
+  if ($newVal) {
+    $target = Get-RunTarget ([string]$newVal)
+    if ($target -and -not (Test-Path -LiteralPath $target)) {
+      Remove-ItemProperty -LiteralPath $runKey -Name 'electron.app.SunMoonLink' -ErrorAction SilentlyContinue
+      Write-Log "removed stale Run value [electron.app.SunMoonLink] -> $newVal"
+    } else {
+      Write-Log "keep Run value [electron.app.SunMoonLink] -> $newVal"
+    }
+  }
+  # 1b) 旧方案裸键名 SunMoonLink（0.9.x / 0.1.1）：
+  #     指向已删 exe = 僵尸项，删；指向本次安装目录的有效旧键 = 被 electron.app 键取代，也删，避免重复自启。
+  $oldVal = $runProps.'SunMoonLink'
+  if ($oldVal) {
+    $raw = [string]$oldVal
+    $target = Get-RunTarget $raw
+    $isZombie = [bool]($target -and -not (Test-Path -LiteralPath $target))
+    $isCurrent = [bool]($target -and ($target -ieq $currentExe))
+    if ($isZombie) {
+      Remove-ItemProperty -LiteralPath $runKey -Name 'SunMoonLink' -ErrorAction SilentlyContinue
+      Write-Log "removed zombie Run value [SunMoonLink] -> $raw"
+    } elseif ($isCurrent) {
+      Remove-ItemProperty -LiteralPath $runKey -Name 'SunMoonLink' -ErrorAction SilentlyContinue
+      Write-Log "removed legacy Run value [SunMoonLink] -> $raw (superseded by electron.app.SunMoonLink)"
+    } else {
+      Write-Log "keep Run value [SunMoonLink] -> $raw (not a dead link or current install)"
+    }
+  }
+  # 2) 兜底：其它键名但数据引用了已删除的 SunMoonLink.exe（防旧键名/大小写差异漏清）
+  foreach ($p in $runProps.PSObject.Properties) {
+    if ($p.Name -like 'PS*' -or $p.Name -in @('electron.app.SunMoonLink', 'SunMoonLink')) { continue }
+    $v = [string]$p.Value
+    if ($v -match 'SunMoonLink\.exe') {
+      $target = Get-RunTarget $v
+      if ($target -and -not (Test-Path -LiteralPath $target)) {
+        Remove-ItemProperty -LiteralPath $runKey -Name $p.Name -ErrorAction SilentlyContinue
+        Write-Log "removed zombie Run value [$($p.Name)] -> $v"
+      }
+    }
+  }
+} catch {
+  Write-Log "WARN: read Run key failed: $($_.Exception.Message)"
+}
 
 $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 if ($existing) {
