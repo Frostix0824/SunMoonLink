@@ -81,6 +81,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .tab .ic{width:14px;height:14px;color:#8b93a1}
 .tab.on .ic{color:var(--brand)}
 .tab .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.tab .tst{flex:none;font-size:10.5px;line-height:15px;padding:0 5px;border-radius:5px;color:#78829a;border:1px solid #2c3644;background:#141a24}
+.tab .tst.on{color:#5ee0a0;border-color:#255c43;background:#12241c}
 .tab .x{width:16px;height:16px;border-radius:5px;display:grid;place-items:center;color:#a3aab6;flex:none}
 .tab .x:hover{background:#e5e8ee;color:#5f6776}
 .tab .x svg{width:8px;height:8px;stroke:currentColor;stroke-width:1.8;fill:none}
@@ -1246,6 +1248,7 @@ function renderTabs(){
     return `<div class="tab ${S.active===t.id && S.remote ? 'on':''}" data-act="tab" data-id="${t.id}">
       <svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg>
       <span class="nm">${d.name}${sname}</span>
+      <span class="tst ${tabOnline(t.id)?'on':''}">${tabOnline(t.id)?'已连接':'未连接'}</span>
       <button class="x" data-act="closetab" data-id="${t.id}" title="关闭"><svg><use href="#i-x"/></svg></button>
     </div>`;
   }).join('')
@@ -2309,6 +2312,8 @@ function renderFT(){
 /* T07 带宽平分：一台设备几块屏就几路 smcore，所以画面状态必须按标签拆开存，
  * 不能再用一个全局 VIDEO。每个 tab 一条会话（key = "tab<id>"），主进程按 key 路由。 */
 const VIDEO = { sessions: new Map(), raf: 0, autoPending: false, dead: new Set() };
+/* 标签上的「已连接 / 未连接」直接看会话表，不另存一份状态——两份状态一定会对不上 */
+function tabOnline(tabId){ return VIDEO.sessions.has(tabId); }
 
 const devTabsOf = (devId) => S.tabs.filter(t=>t.dev===devId);
 const sessKeyOf = (tabId) => 'tab' + tabId;
@@ -2330,29 +2335,26 @@ function rectOfEl(el){
   };
 }
 
-/* 当前设备有几块屏就摆几个 slot，并排；标签增删时同步 */
+/* V0.1 只显示当前这一路：一台设备同一时刻只有一路活跃，另一个屏的标签切过去再连 */
 function syncSlots(){
   const box = document.getElementById('videoSlots');
   const t = curTab();
   if(!box || !t) return;
-  const tabs = devTabsOf(t.dev);
-  const keep = new Set(tabs.map(x=>String(x.id)));
-  [...box.children].forEach(el=>{ if(!keep.has(el.dataset.tab)) el.remove(); });
-  tabs.forEach((tb,i)=>{
-    let el = slotElOf(tb.id);
-    if(!el){
-      el = document.createElement('div');
-      el.className = 'vslot';
-      el.dataset.tab = String(tb.id);
-      el.innerHTML = '<span class="vtag"></span>';
-      box.appendChild(el);
-    }
-    const d = DEVICES[tb.dev] || {};
-    const sc = tb.screen;
-    const nm = (sc !== null && sc !== undefined && d.screensList && d.screensList[sc]) ? d.screensList[sc].n : ('屏 ' + (i+1));
-    el.querySelector('.vtag').textContent = nm;
-    el.classList.toggle('solo', tabs.length === 1);
-  });
+  const keep = String(t.id);
+  [...box.children].forEach(el=>{ if(el.dataset.tab !== keep) el.remove(); });
+  let el = slotElOf(t.id);
+  if(!el){
+    el = document.createElement('div');
+    el.className = 'vslot solo';
+    el.dataset.tab = keep;
+    el.innerHTML = '<span class="vtag"></span>';
+    box.appendChild(el);
+  }
+  el.classList.add('solo');
+  const d = DEVICES[t.dev] || {};
+  const sc = t.screen;
+  const nm = (sc !== null && sc !== undefined && d.screensList && d.screensList[sc]) ? d.screensList[sc].n : '画面';
+  el.querySelector('.vtag').textContent = nm;
 }
 
 /* 给测试脚本用的实时回显：CSS 矩形 + dpr + 页面尺寸，和送到渲染端的物理矩形同源，
@@ -2452,7 +2454,7 @@ function paintStats(){
     const s = sessOf(tb.id);
     const nm = multi ? ('屏' + (i+1) + ' ') : '';
     if(VIDEO.dead.has(tb.id)) return `<div>${nm}未启动：主机同一时刻只允许一路桌面串流</div>`;
-    if(!s) return `<div>${nm}未挂载</div>`;
+    if(!s) return `<div>${nm}未连接</div>`;
     const extra = ['分配 ' + (s.budget ? s.budget + ' kbps' : '默认')];
     if(s.noAudio) extra.push('音频：关');
     if(s.hud && s.hud.keyboard) extra.push('键盘：远端');
@@ -2470,8 +2472,9 @@ async function videoMount(tab){
   const rect = rectOfEl(el);
   if(!rect){ toast('找不到画面区域'); return; }
   const req = videoRequestOptions();
-  // 带宽平分：总预算（用户设的那档）+ 本设备屏数，均分由主进程算，这里只负责报数
-  const screens = devTabsOf(tb.dev).length;
+  /* V0.1：设备内恒一路，所以平分不启用——screenCount 恒为 1，smcore 拿到的就是全额预算。
+   * 平分代码留在主进程里，V1.x 开多屏同时显示时把屏数真正传下来即可。 */
+  const screens = 1;
   const res = await window.sunmoon.renderer.mount({
     key: sessKeyOf(tb.id), slot: rect, ...req,
     screenCount: screens, bitrateTotal: Number(req.bitrate || 0)
@@ -2490,6 +2493,7 @@ async function videoMount(tab){
     videoSetState('已挂载 · ' + rect.w + '×' + rect.h +
                   (req.label && req.label !== '跟随被控端' ? ' · 请求 ' + req.label : ''));
   }
+  renderTabs();
   paintStats();
   if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);
 }
@@ -2513,6 +2517,7 @@ async function videoUnmount(tabId){
   if(!VIDEO.sessions.size && VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; }
   const t = curTab();
   if(!t || !sessOf(t.id)) videoSetState('未挂载');
+  renderTabs();   // 标签上的「已连接 / 未连接」跟着会话表走
   paintStats();
 }
 
@@ -2547,7 +2552,7 @@ async function videoToggle(){
 }
 
 /* 标签页一打开就挂载：等一帧让卡片拿到尺寸，别在 0×0 上挂。
- * 当前设备有几块屏就挂几路：第一路带音频，后面的主进程自动加 --no-audio。 */
+ * V0.1：同一时刻只保留一路——先把别的标签的会话断开，再连当前这一路，不弹任何提示。 */
 let autoMountTimer = 0;
 function autoMountSoon(){
   if(VIDEO.autoPending) return;
@@ -2556,13 +2561,18 @@ function autoMountSoon(){
   autoMountTimer = setTimeout(async ()=>{
     VIDEO.autoPending = false;
     if(!S.remote || !curTab()) return;
+    const t = curTab();
     syncSlots();
-    for(const tb of devTabsOf(curTab().dev)){
-      if(VIDEO.dead.has(tb.id)) continue;   // 主机拒绝过的这一路别再重试，免得一直砸主机
-      const s = sessOf(tb.id);
-      if(s && s.mounted) continue;
-      try { await videoMount(tb); } catch(err){ console.warn('[mount]', err && err.message); }
+    for(const [id] of [...VIDEO.sessions]){
+      if(id !== t.id) await videoUnmount(id);
     }
+    if(VIDEO.dead.has(t.id)) return;   // 主机拒绝过的这一路别再重试，免得一直砸主机
+    const s = sessOf(t.id);
+    if(s && s.mounted) return;
+    // 给主机一点时间把上一路标成 FREE，否则新的 /launch 会拿到「还有应用没结束」
+    await new Promise(r=>setTimeout(r, 350));
+    if(!S.remote || !curTab() || curTab().id !== t.id) return;
+    try { await videoMount(t); } catch(err){ console.warn('[mount]', err && err.message); }
   }, 200);
 }
 
@@ -2621,9 +2631,8 @@ function render(){
   if(rs) rs.classList.toggle('hasvideo', inTab);
   if(inTab){
     syncSlots();
-    // 切设备（或标签被关）时，不属于当前设备的那几路要停掉，别在后台白烧带宽
-    const alive = new Set(devTabsOf(curTab().dev).map(t=>t.id));
-    for(const [id] of [...VIDEO.sessions]) if(!alive.has(id)) videoUnmount(id);
+    // 切标签 = 换一路：断开旧的自有 autoMountSoon 负责（它要 await 旧会话真的退干净再连新的，
+    // 这里再顺手 fire-and-forget 一次会让两边抢时序，反而撞主机的「还有应用没结束」）
     autoMountSoon();
   } else if(VIDEO.sessions.size) videoUnmount();
   paintStats();
@@ -3659,7 +3668,9 @@ document.addEventListener('click', async e=>{
     S.remote = true; render(); startTimer();
     toast(onlyView
       ? '已进入仅观看 · 键鼠不会生效'
-      : (targets.length > 1 ? '已开启 ' + targets.length + ' 路串流' : '串流已开始 · 8 ms'));
+      : (targets.length > 1
+          ? '已打开 ' + targets.length + ' 个屏标签 · 同时只串一路，切标签自动切换'
+          : '串流已开始 · 8 ms'));
     return;
   }
 
