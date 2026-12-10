@@ -2389,6 +2389,7 @@ int main(int argc, char** argv) {
     bool selftest = false;
     bool cancelMode = false;
     bool pairMode = false;   // --pair：只配对，不串流，给界面「添加设备」用
+    bool genIdentity = false;  // --gen-identity：只确保本机有 client.crt，供双向配对拉取
     int connectTimeoutMs = 5000;   // --connect-timeout：配上前 TCP 探测的硬上限
     bool releaseMode = false;   // --release：只让主机放掉应用，不动配对记录
     WebAuth web;
@@ -2431,6 +2432,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--selftest")) selftest = true;
         else if (!std::strcmp(a, "--cancel")) cancelMode = true;
         else if (!std::strcmp(a, "--pair")) pairMode = true;
+        else if (!std::strcmp(a, "--gen-identity")) genIdentity = true;
         else if (!std::strcmp(a, "--connect-timeout")) connectTimeoutMs = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--release")) releaseMode = true;   // 只放应用，不解除配对
         else if (!std::strcmp(a, "--device-name")) deviceName = next();
@@ -2463,7 +2465,8 @@ int main(int argc, char** argv) {
                         "                 [--pair-timeout 120] [--device-name NAME]\n"
                         "                 [--web user:pass] [--web-port 47990] [--state <sunshine_state.json>]\n"
                         "                 [--packet-size N] [--no-mtu-probe] [--child-of 0xHWND] [--slot-rect x,y,w,h]\n"
-                        "                 [--selftest] [--cancel] [--pair] [--connect-timeout 5000] [--replay file.264] [--dump-back dir]\n"
+                        "                 [--selftest] [--cancel] [--pair] [--gen-identity] [--connect-timeout 5000] [--replay file.264] [--dump-back dir]\n"
+                        "  --gen-identity  只确保本机有 client.crt（有则退 0 打印路径，无则生成），输出 SMLIDENTITY result=ok path=...\n"
                         "  --pair  只做配对（不串流、不需要 --child-of）。结果用一行 SMLPAIR result=... 和退出码表达：\n"
                         "          0 成功，10 连不上（IP/端口不通），11 主机没响应，12 PIN 不对，13 主机有未完成的配对，14 其它\n"
                         "                 [--bitrate-video]\n"
@@ -2493,6 +2496,29 @@ int main(int argc, char** argv) {
             return 0;
         }
     }
+
+    // --gen-identity：应用启动时调一次，确保本机有客户端身份（client.crt）。
+    // 有证书就直接退 0 并打印路径；没有就复用 Identity::LoadOrCreate 生成（不另写一套）。
+    // 只服务于「双向配对」：对端通过 47984 的只读路由拉这张公钥证书。
+    if (genIdentity) {
+        const std::string dir = LocalAppDataDir();
+        const std::string certPath = dir + "\\client.crt";
+        std::error_code ec;
+        if (std::filesystem::exists(certPath, ec)) {
+            std::printf("SMLIDENTITY result=ok path=%s\n", certPath.c_str());
+            return 0;
+        }
+        const std::string uid = UniqueId(dir);
+        Identity identity;
+        std::string err;
+        if (!identity.LoadOrCreate(dir, "SunMoonLink-" + uid, &err)) {
+            std::printf("SMLIDENTITY result=fail error=%s\n", err.c_str());
+            return 1;
+        }
+        std::printf("SMLIDENTITY result=ok path=%s\n", identity.CertPath().c_str());
+        return 0;
+    }
+
     if (selftest) {
         // Offline check: AES-128-ECB round trip + SHA-256 of a known vector.
         Bytes plain(16, 0), enc, dec;

@@ -124,6 +124,30 @@ foreach ($f in @('apps.json', 'sunshine.conf')) {
   }
 }
 
+# 0.2-02：确保 sunshine.conf 里有 sml_client_cert（本机 client.crt 的字面绝对路径）。
+# 服务以 LocalSystem 运行，按请求时读文件，所以这里只写路径、不要求证书此刻已存在；
+# 应用首次启动 --gen-identity 生成证书后路由即生效。已存在该键（含空值）就替换，没有就追加。
+try {
+  $conf = Join-Path $cfgDir 'sunshine.conf'
+  $certPath = Join-Path $env:LOCALAPPDATA 'SunMoonLink\client.crt'
+  $line = "sml_client_cert = $certPath"
+  if (Test-Path -LiteralPath $conf) {
+    $raw = Get-Content -LiteralPath $conf -Raw -Encoding UTF8
+    if ($raw -match '(?m)^\s*sml_client_cert\s*=.*$') {
+      $raw = [regex]::Replace($raw, '(?m)^\s*sml_client_cert\s*=.*$', $line)
+    } else {
+      if (-not $raw.EndsWith("`n")) { $raw += "`r`n" }
+      $raw += $line + "`r`n"
+    }
+    Set-Content -LiteralPath $conf -Value $raw -Encoding UTF8 -NoNewline
+  } else {
+    Set-Content -LiteralPath $conf -Value ($line + "`r`n") -Encoding UTF8
+  }
+  Write-Log "sml_client_cert set to $certPath"
+} catch {
+  Write-Log "WARN: set sml_client_cert failed: $($_.Exception.Message)"
+}
+
 for ($i = 1; $i -le 2; $i++) {
   & sc.exe start $ServiceName | Out-Null
   if ($LASTEXITCODE -eq 0) { break }

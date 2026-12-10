@@ -9,6 +9,8 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
+const os = require('node:os');
+const https = require('node:https');
 const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const { createConfigStore } = require('./config');
@@ -1043,6 +1045,121 @@ function cancelPair() {
   return { ok: true, code: 'cancelled' };
 }
 
+/* ---------- 0.2-02 双向配对：配对成功后拉对端证书 → 导入本机信任名单 ----------
+ * 铁律：任何失败都静默降级为单向，绝不阻断已成功的配对结果，也不回滚配对。
+ * 对端 47984 是客户端面 HTTPS，TLS 层要求「已配对的客户端证书」，所以请求必须带上
+ * 本机 client.crt/client.key 做 mTLS；私钥只在本机握手时使用，永远不会被发送。
+ * 404 = 对端是旧版本（没有这个路由），直接按单向处理，不重试。 */
+const PEER_CERT_PORT = 47984;
+const PEER_CERT_TIMEOUT_MS = 3000;
+
+function localClientCertPaths() {
+  const base = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const dir = path.join(base, 'SunMoonLink');
+  return { crt: path.join(dir, 'client.crt'), key: path.join(dir, 'client.key') };
+}
+
+function fetchPeerClientCert(host) {
+  return new Promise((resolve) => {
+    const { crt, key } = localClientCertPaths();
+    let certPem = '';
+    let keyPem = '';
+    try {
+      certPem = fs.readFileSync(crt, 'utf8');
+      keyPem = fs.readFileSync(key, 'utf8');
+    } catch {
+      return resolve({ ok: false, reason: 'local_identity_missing' });
+    }
+    if (!certPem.includes('CERTIFICATE') || !keyPem.includes('PRIVATE KEY')) {
+      return resolve({ ok: false, reason: 'local_identity_missing' });
+    }
+    const req = https.request({
+      host,
+      port: PEER_CERT_PORT,
+      path: '/sml/client-cert',
+      method: 'GET',
+      rejectUnauthorized: false,   // 对端是自签证书，局域网内不校验链
+      cert: certPem,
+      key: keyPem,
+      timeout: PEER_CERT_TIMEOUT_MS
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8');
+        if (res.statusCode === 404) return resolve({ ok: false, reason: 'peer_old_version' });
+        if (res.statusCode !== 200 || !body.includes('BEGIN CERTIFICATE')) {
+          return resolve({ ok: false, reason: 'peer_http_' + res.statusCode });
+        }
+        resolve({ ok: true, pem: body });
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('peer cert fetch timeout')));
+    req.on('error', () => resolve({ ok: false, reason: 'peer_unreachable' }));
+    req.end();
+  });
+}
+
+async function runPairBidirectional(host, name) {
+  try {
+    const fetched = await fetchPeerClientCert(host);
+    if (!fetched.ok) {
+      appLog('WARN', `双向配对：拉取对端证书失败 host=${host} reason=${fetched.reason}`);
+      return { bidirectional: false, reason: fetched.reason };
+    }
+    // 落一份临时副本供排查/验收：只写 .crt，任何分支都不写 .key。
+    try {
+      const tmpFile = path.join(os.tmpdir(), `sml-peer-${host}.crt`);
+      fs.writeFileSync(tmpFile, fetched.pem, 'utf8');
+    } catch (e) {
+      appLog('WARN', `双向配对：临时证书写入失败: ${e && e.message}`);
+    }
+    if (!hostManager || !hostManager.api) {
+      return { bidirectional: false, reason: 'local_host_unavailable' };
+    }
+    try {
+      const r = await hostManager.api.importClient(name || `peer-${host}`, fetched.pem);
+      if (r && r.status === true) {
+        appLog('INFO', `双向配对：已导入对端证书 host=${host} uuid=${r.uuid || '-'}`);
+        return { bidirectional: true, reason: '' };
+      }
+      appLog('WARN', `双向配对：导入被拒 host=${host} body=${JSON.stringify(r).slice(0, 300)}`);
+      return { bidirectional: false, reason: 'import_rejected' };
+    } catch (e) {
+      // 本机被控端服务没起 / 47990 不通 / token 问题：不报错，只标单向。
+      const reason = (e && (e.status === 401 || e.status === 403)) ? 'local_token'
+        : (e && e.code === 'ECONNREFUSED') ? 'host_service_down'
+        : 'import_failed';
+      appLog('WARN', `双向配对：导入本机信任名单失败 host=${host} reason=${reason} err=${e && e.message}`);
+      return { bidirectional: false, reason };
+    }
+  } catch (e) {
+    appLog('WARN', `双向配对：未预期异常 host=${host}: ${e && e.message}`);
+    return { bidirectional: false, reason: 'unknown' };
+  }
+}
+
+/* 0.2-02：应用启动时调一次 smcore --gen-identity，确保本机有 client.crt。
+ * 不阻塞界面；失败只写日志，不影响启动和配对（配对流程自身也会生成身份）。 */
+function ensureLocalIdentity() {
+  try {
+    const p = spawn(STREAM_EXE, ['--gen-identity'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let buf = '';
+    p.stdout.on('data', (d) => { buf += d.toString('utf8'); });
+    p.stderr.on('data', (d) => { buf += d.toString('utf8'); });
+    p.on('error', (e) => appLog('WARN', `--gen-identity spawn 失败: ${e && e.message}`));
+    p.on('exit', (code) => {
+      if (code === 0 && /SMLIDENTITY result=ok/.test(buf)) {
+        appLog('INFO', `客户端身份就绪: ${buf.trim()}`);
+      } else {
+        appLog('WARN', `--gen-identity 未成功退出 code=${code}: ${buf.trim().slice(0, 300)}`);
+      }
+    });
+  } catch (e) {
+    appLog('WARN', `--gen-identity 异常: ${e && e.message}`);
+  }
+}
+
 function pairDevice(payload) {
   const host = String((payload && payload.host) || '').trim();
   const pin = String((payload && payload.pin) || '').trim();
@@ -1126,7 +1243,14 @@ function pairDevice(payload) {
     proc.on('exit', (code) => {
       const m = out.match(/SMLPAIR result=(\w+)/);
       const result = m ? m[1] : PAIR_CODE_BY_EXIT[code] || 'pair_failed';
-      if (result === 'ok' || result === 'already_paired') return finish({ ok: true, code: 'ok', result });
+      if (result === 'ok' || result === 'already_paired') {
+        // 0.2-02：配对成功后静默尝试双向（拉对端证书 → 导入本机名单）。
+        // 无论成败都 finish 成功结果；拉取/导入失败只影响 bidirectional 标记，不回滚配对。
+        runPairBidirectional(host, name).then((bd) => {
+          finish({ ok: true, code: 'ok', result, bidirectional: bd.bidirectional, bidirReason: bd.reason });
+        });
+        return;
+      }
       const mapped = result === 'already_paired' ? 'ok' : result;
       finish({ ok: false, code: mapped, exit: code, detail: out.slice(-400) });
     });
@@ -1204,6 +1328,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     cleanupOldLogs();
     appLog('INFO', `应用启动 version=${app.getVersion()} packaged=${app.isPackaged} electron=${process.versions.electron} userData=${app.getPath('userData')} logDir=${LOG_DIR}`);
+    ensureLocalIdentity();
     startLoopLagProbe();
     registerIpc();
     hostManager = new HostManager({ app });

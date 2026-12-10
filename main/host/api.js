@@ -144,6 +144,21 @@ class HostApi {
   async savePin(pin, name) {
     return (await this.call('POST', '/api/pin', { pin: String(pin), name: name || '' })).json;
   }
+
+  /**
+   * 0.2-02：把对端的客户端证书写进本机信任名单（走 0.2-01 的 POST /api/clients/import）。
+   * 只在本机回环 + 本地 token 下可用；本机被控端服务没起时会抛错，由调用方降级为单向。
+   * @param {string} name 对端在本机显示的名字
+   * @param {string} certPem 对端 client.crt 的 PEM 正文（公钥，不含私钥）
+   * @returns {Promise<{status:boolean, uuid?:string, error?:string}>}
+   */
+  async importClient(name, certPem) {
+    const r = await this.call('POST', '/api/clients/import', {
+      name: String(name || 'SunMoonLink').slice(0, 256),
+      cert: String(certPem || '')
+    });
+    return r.json;
+  }
 }
 
 module.exports = { HostApi, readToken, DEFAULT_PORT };

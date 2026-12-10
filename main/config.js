@@ -71,6 +71,10 @@ function normalizeDevice(raw, index) {
     name: name.slice(0, 40),
     host,
     paired: !!raw.paired,
+    // 0.2-02：双向配对结果。bidirectional=true 表示对端证书已导入本机信任名单；
+    // false 时 bidirReason 记录降级原因（旧版本/服务没起/超时等），供界面点开查看。
+    bidirectional: !!raw.bidirectional,
+    bidirReason: typeof raw.bidirReason === 'string' ? raw.bidirReason.slice(0, 200) : '',
     lastConnectedAt: Number.isFinite(Number(raw.lastConnectedAt)) ? Number(raw.lastConnectedAt) : 0,
     screensList: screens
   };
