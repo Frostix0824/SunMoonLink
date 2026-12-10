@@ -176,6 +176,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .dev-st .dot.ok{background:var(--ok)}
 .dev-st .dot.off{background:#cbd0d8}
 .dev-me{font-size:10px;color:#9aa2ae;margin-left:2px}
+/* 0.2-02 双向/单向小标记：只占状态行内联位置，不改卡片布局 */
+.dev-bidir,.meta-bidir{font-size:10px;line-height:1;padding:2px 6px;border-radius:6px;margin-left:2px;flex:none;white-space:nowrap}
+.dev-bidir.ok,.meta-bidir.ok{color:#1b7a3d;background:#e6f7ec;border:1px solid #bfe8cd}
+.dev-bidir.one,.meta-bidir.one{color:#8a6d1d;background:#fdf6e3;border:1px solid #ecd9a0}
+html[data-theme=dark] .dev-bidir.ok,html[data-theme=dark] .meta-bidir.ok{background:#14301f;border-color:#24503a;color:#7fd6a0}
+html[data-theme=dark] .dev-bidir.one,html[data-theme=dark] .meta-bidir.one{background:#33291a;border-color:#5a4a26;color:#e3c878}
 .dev-open{width:4px;height:4px;border-radius:50%;background:var(--brand);opacity:0;flex:none}
 .dev.open .dev-open{opacity:1}
 
@@ -1192,6 +1198,7 @@ function devFromConfig(c){
   const list = (Array.isArray(c.screensList) && c.screensList.length) ? c.screensList : DEV_SCREENS;
   return {
     id:c.id, name:c.name, host:c.host || '', paired:!!c.paired, online:!!c.paired,
+    bidirectional:!!c.bidirectional, bidirReason:c.bidirReason || '',
     lastConnectedAt:Number(c.lastConnectedAt) || 0,
     screens:list.length, screensList:list, onlineCount:0, os:'被控端电脑', gpu:'—'
   };
@@ -1212,6 +1219,7 @@ function smlSetDevices(list){
 /* 只回写配置需要的字段，页面上的 os/gpu 这类展示字段不落盘 */
 function smlDevicePayload(d){
   return { id:d.id, name:d.name, host:d.host || '', paired:!!d.paired,
+           bidirectional:!!d.bidirectional, bidirReason:d.bidirReason || '',
            lastConnectedAt:d.lastConnectedAt || 0, screensList:d.screensList };
 }
 
@@ -1364,7 +1372,7 @@ function renderPane(){
         <div class="dev-st">
           <i class="dot ${d.online?'ok':'off'}"></i>
           <span>${d.self ? (S.tg.allowSelf ? '可被控制 · ' + d.screens + ' 屏' : '已关闭被控') : (d.paired ? '已配对 · ' + d.screens + ' 屏' : (d.host ? '未配对 · ' + d.host : '未配对 · 还没填 IP'))}</span>
-          ${d.self ? '<span class="dev-me">当前设备</span>' : ''}
+          ${d.self ? '<span class="dev-me">当前设备</span>' : (d.paired ? (d.bidirectional ? '<span class="dev-bidir ok">双向</span>' : '<span class="dev-bidir one">单向</span>') : '')}
         </div>
       </div>
       <i class="dev-open"></i>
@@ -1513,6 +1521,7 @@ function viewHost(){
       <h1>${esc(d.name)}<button class="namemini" data-act="rename" title="修改名称"><svg class="ic"><use href="#i-pen"/></svg></button></h1>
       <div class="meta">
         <span class="${d.paired?'on':'off'}"><i></i><span>${d.paired?'已配对':'未配对'}</span></span>
+        ${d.paired && !d.self ? (d.bidirectional ? '<span class="meta-bidir ok">双向配对</span>' : '<span class="meta-bidir one">单向配对</span>') : ''}
         <span class="sep"></span>
         <span>${d.host || '未填 IP'}</span>
         <span class="sep"></span>
@@ -3264,17 +3273,21 @@ async function submitAdd(){
   }
   setWait(false);
 
+  // 0.2-02：双向结果由主进程在配对成功后静默拉取/导入得到；失败一律降级为单向，不回滚配对。
+  const bidir = !!res.bidirectional;
+  const bidirReason = bidir ? '' : (res.bidirReason || 'unknown');
   const devId = m ? m.dataset.dev : '';
   const friendly = name || host;   // 名称留空就用 IP，和任务卡一致
   const exist = devId ? null : Object.values(DEVICES).find(x=>!x.self && x.host === host);
+  const devPatch = { name: friendly, host, paired: true, bidirectional: bidir, bidirReason };
   let list;
   if(devId){
-    list = await smlDeviceApi('update', { id: devId, patch: { name: friendly, host, paired: true } });
+    list = await smlDeviceApi('update', { id: devId, patch: devPatch });
   } else if(exist){
-    list = await smlDeviceApi('update', { id: exist.id, patch: { name: friendly, host, paired: true } });
+    list = await smlDeviceApi('update', { id: exist.id, patch: devPatch });
   } else {
     list = await smlDeviceApi('add', {
-      name: friendly, host, paired: true, lastConnectedAt: 0,
+      ...devPatch, lastConnectedAt: 0,
       screensList: [{ n:'屏幕 1', d:'物理显示器', virtual:false }]
     });
   }
@@ -3287,7 +3300,12 @@ async function submitAdd(){
   if(picked) S.cur = picked.id;
   S.view = 'host'; S.lastView = 'host';
   render();
-  toast('配对成功 · ' + (picked ? picked.name : friendly));
+  if(bidir){
+    toast('已双向配对，这台机器也能被它访问');
+  } else {
+    // 单向：配对照样成功，提示可点开看原因（旧版本 / 服务没起 / 超时等）
+    toast('配对成功（对方仍需再配一次）· 点此看原因', { onClick: () => showBidirReason(bidirReason) });
+  }
 }
 
 let confirmCb = null;
@@ -4127,13 +4145,44 @@ document.addEventListener('keydown', e=>{
 });
 
 let toastTimer = null;
-function toast(msg){
+function toast(msg, opts){
   let t = document.getElementById('toast');
   if(!t){ t = document.createElement('div'); t.id='toast'; document.body.appendChild(t); }
   t.textContent = msg;
+  t.style.cursor = (opts && opts.onClick) ? 'pointer' : 'default';
+  t.onclick = (opts && opts.onClick) ? () => { opts.onClick(); } : null;
   requestAnimationFrame(()=>{ t.style.opacity='1'; t.style.transform='translateX(-50%) translateY(0)'; });
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(-50%) translateY(8px)'; }, 2000);
+  // 带点击动作的提示多留一会儿，方便用户点开看原因
+  const hold = (opts && opts.onClick) ? 6000 : 2000;
+  toastTimer = setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(-50%) translateY(8px)'; }, hold);
+}
+
+/* 0.2-02：单向配对原因 → 人话。原因码来自主进程 runPairBidirectional。 */
+const BIDIR_REASON_MSG = {
+  peer_old_version:      '对方版本较旧，还没有「双向配对」接口。把对方升级到新版本后重新配对，就能双向免 PIN。',
+  peer_unreachable:      '连不上对方的客户端服务（47984）：对方可能没装被控端、服务没启动，或网络不通。配对本身已成功，只是对方还不能直接连回来。',
+  peer_http_:            '对方的证书服务暂时不可用（HTTP 错误），可稍后重新配对。',
+  local_identity_missing:'本机还没有客户端证书，重启一次 SunMoonLink 后再配对即可。',
+  host_service_down:    '本机被控端服务没在运行，无法把对方证书写入本机信任名单。请在「让别人连我」里启动服务后重新配对。',
+  local_token:           '本机被控端鉴权失败（本地 token 不对），请在「让别人连我」页面检查服务状态后重新配对。',
+  import_rejected:       '本机信任名单拒绝了导入请求，可在「让别人连我」页面检查服务状态后重新配对。',
+  local_host_unavailable:'本机被控端管理接口不可用，无法写入信任名单。',
+  import_failed:         '双向证书导入失败，配对本身已成功；稍后重新配对即可。',
+  unknown:               '双向配对过程中出现未知问题，配对本身已成功；可稍后重新配对。'
+};
+function bidirReasonText(code){
+  if(!code) return BIDIR_REASON_MSG.unknown;
+  if(BIDIR_REASON_MSG[code]) return BIDIR_REASON_MSG[code];
+  if(code.indexOf('peer_http_') === 0) return BIDIR_REASON_MSG.peer_http_;
+  return BIDIR_REASON_MSG.unknown;
+}
+function showBidirReason(code){
+  askConfirm({
+    title: '为什么是单向配对？',
+    desc: bidirReasonText(code) + '<br><br>单向也能正常使用：这台电脑可以连对方，只是对方连回来时还要再配一次。',
+    ok: '知道了'
+  });
 }
 
 /* T03：合并 userData/config.json 中已保存的设置后再首次渲染 */
