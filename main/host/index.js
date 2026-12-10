@@ -56,6 +56,7 @@ class HostManager {
     this.lastError = '';
     this._statusCache = null;
     this.seedConfig();
+    this.cleanTelemetryIfStopped();
   }
 
   /**
@@ -75,6 +76,22 @@ class HostManager {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * 0.1.3-06：没走卸载的场景（直接删目录 / 服务被外部停掉等）下，启动时若服务未运行，
+   * 清掉 config\telemetry 可再生遥测目录。服务在跑时遥测可能正在写，不动；任何失败都不阻塞启动。
+   */
+  async cleanTelemetryIfStopped() {
+    try {
+      const s = await svc.query(undefined, { fresh: true });
+      if (s.exists && s.state === 'running') return;
+      const telDir = path.join(this.configDir, 'telemetry');
+      if (!fs.existsSync(telDir)) return;
+      fs.rmSync(telDir, { recursive: true, force: true });
+    } catch {
+      /* 权限不足 / 文件占用等：清理是尽力而为，不影响主流程 */
     }
   }
 

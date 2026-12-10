@@ -119,14 +119,8 @@
     sml_keep_config:
   ${EndIf}
 
-  ; 选保留：先把 config 整份搬到临时目录，等文件删完再搬回来
-  ${If} $7 == "0"
-    RMDir /r "$TEMP\sml-config-keep"
-    nsExec::ExecToStack 'xcopy.exe "$INSTDIR\config" "$TEMP\sml-config-keep" /E /I /H /Y /Q'
-    Pop $9
-    Pop $0
-  ${EndIf}
-
+  ; 先跑 teardown：停/删服务、删防火墙规则；保留配置模式下它会先清掉 config 里的可再生目录。
+  ; 必须在 xcopy 备份 config 之前跑，否则清完的 telemetry/covers 等会被临时副本原样拷回来。
   ${If} $7 == "1"
     nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE} -RemoveConfig'
   ${Else}
@@ -134,6 +128,14 @@
   ${EndIf}
   Pop $9
   Pop $0
+
+  ; 选保留：teardown 清完后再把 config 整份搬到临时目录，等文件删完再搬回来
+  ${If} $7 == "0"
+    RMDir /r "$TEMP\sml-config-keep"
+    nsExec::ExecToStack 'xcopy.exe "$INSTDIR\config" "$TEMP\sml-config-keep" /E /I /H /Y /Q'
+    Pop $9
+    Pop $0
+  ${EndIf}
 !macroend
 
 ; ---------- 删文件：删完把保留的 config 放回去 ----------
