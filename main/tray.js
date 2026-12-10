@@ -3,6 +3,9 @@
 /**
  * 托盘：整个产品只允许有这一个图标。
  * core 以服务方式跑（服务不出现在托盘），基地版 GUI 不打包，所以不存在第二个图标。
+ *
+ * 菜单不提前钉死：右键事件里先等 onBeforeMenu（主进程刷一次状态），再弹最新菜单。
+ * 这样状态不用定时器也不会过期。
  */
 
 const { Tray, Menu, nativeImage } = require('electron');
@@ -15,6 +18,8 @@ const STATE_TEXT = {
 };
 
 let tray = null;
+let lastOpts = null;
+let popping = false;
 
 function buildMenu({ status, primaryIp, onOpenMain, onOpenHost, onStart, onStop, onQuit }) {
   const state = status ? status.state : 'stopped';
@@ -36,26 +41,47 @@ function buildMenu({ status, primaryIp, onOpenMain, onOpenHost, onStart, onStop,
   ]);
 }
 
+/** 右键弹出前刷一次，再用最新 opts 建菜单 */
+async function popupMenu() {
+  if (!tray || popping) return;
+  popping = true;
+  try {
+    const opts = lastOpts;
+    if (opts && typeof opts.onBeforeMenu === 'function') {
+      try {
+        await opts.onBeforeMenu();
+      } catch { /* 取不到状态就用上一次的菜单，别把菜单卡住 */ }
+    }
+    if (!tray || !lastOpts) return;
+    tray.popUpContextMenu(buildMenu(lastOpts));
+  } finally {
+    popping = false;
+  }
+}
+
 function createTray(opts) {
   if (tray) return tray;
   const img = nativeImage.createFromPath(opts.icon);
   tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img);
   tray.setToolTip('SunMoonLink');
-  applyTray({ ...opts, status: opts.status });
+  // 不设 setContextMenu：菜单改成右键时现建，免得弹出一份过期状态
+  tray.on('right-click', () => { void popupMenu(); });
+  applyTray(opts);
   return tray;
 }
 
 function applyTray(opts) {
+  lastOpts = opts;
   if (!tray) return;
   const state = opts.status ? opts.status.state : 'stopped';
   tray.setToolTip(`SunMoonLink · ${STATE_TEXT[state] || state}${opts.primaryIp ? ' · ' + opts.primaryIp : ''}`);
-  tray.setContextMenu(buildMenu(opts));
 }
 
 function destroyTray() {
   if (tray) {
     tray.destroy();
     tray = null;
+    lastOpts = null;
   }
 }
 

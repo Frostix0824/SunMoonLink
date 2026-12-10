@@ -1221,6 +1221,7 @@ const PAIR_MSG = {
   locked:              '对方已连续失败 5 次，请等 60 秒后再试',
   peer_old_version:    '对方版本过老，无法配对',
   unreachable:         '连不上这台电脑，检查 IP 和网络',
+  timeout:             '配对超时，请重试',
   no_response:         '对方没有回应，稍后再试',
   identity_missing:    '本机还没有客户端证书，重启一次 SunMoonLink 再来',
   pairing_busy:        '正在配对，请稍等',
@@ -4377,7 +4378,8 @@ function toast(msg, opts){
   toastTimer = setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(-50%) translateY(8px)'; }, hold);
 }
 
-/* 0.2-02：单向配对原因 → 人话。原因码来自主进程 runPairBidirectional。 */
+/* 0.2-02：本机信任名单导入失败原因 → 人话。原因码来自主进程 pairDevice 的导入分支
+   （配对本身走 47984 /sml/pair 的应用层证书交换，这里只解释“为什么对方还不能连回来”）。 */
 const BIDIR_REASON_MSG = {
   peer_old_version:      '对方版本较旧，还没有「双向配对」接口。把对方升级到新版本后重新配对，就能双向免 PIN。',
   peer_unreachable:      '连不上对方的客户端服务（47984）：对方可能没装被控端、服务没启动，或网络不通。配对本身已成功，只是对方还不能直接连回来。',
