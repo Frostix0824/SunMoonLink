@@ -321,10 +321,48 @@ let renderHostHwnd = null;
  * 一台设备有几块屏就开几路 smcore，所以主进程不能再只有一个全局 renderProc。
  * 每一路用 key 区分（渲染层传 "tab<id>"），日志、状态、hud、矩形、关闭全部按 key 走。
  */
-const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statusTimer, lastStatusJSON, opts }
+const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statusTimer, lastStatusJSON, opts, stopReason }
 
 // 串流子进程退出码 → 界面 reason（0.1.3-07）。21=初始化超时/未出帧，主进程据此给界面发 init_timeout。
 const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout' };
+
+/* ---------- 0.2-04：自动重连状态机 ----------
+ * 分类先于重试：sess.stopReason 只在主进程主动停会话时打（user/reconnect），
+ * 意外丢失由退出码 + core 日志显式标记（心跳「连接中断」、主机优雅终止「连接断开 (code 0)」）判定，
+ * 重连逻辑只看这些标记，不许靠猜。可重连 = 网络断 / 被控端服务重启 / 会话被踢 / 心跳 15s 终止；
+ * 不可重连 = 用户主动、证书/PIN 被拒、主机没应用、主机主动关应用（code 0 优雅终止）。
+ * 退避 2s → 5s → 10s，最多 3 次；setTimeout + cancelled 标记，不用 setInterval。 */
+const RECONNECT_MAX_ATTEMPTS = 3;
+const RECONNECT_DELAYS_MS = [2000, 5000, 10000];
+const RECONNECT_READY_TIMEOUT_MS = 20000; // 单次尝试等首帧/协商的上限（AMD 编码器重建偶尔要多等 1-2s）
+const reconnectJobs = new Map(); // key -> { key, cancelled, timer, attempt, reason, inFlight, readyTimer, readyReject }
+const lastOptsByKey = new Map(); // key -> 最近一次挂载参数（会话被摘掉后重连仍有参数可用）
+
+/** 主进程主动停会话的原因 → sess.stopReason。只有 'reconnect' 是重连流程自己停旧路，
+ *  其余（关标签/切标签/重挂/关窗/退出/内部 busy 重试）一律算 user：不许触发自动重连。 */
+function stopReasonFor(reason) {
+  return reason === 'reconnect' ? 'reconnect' : 'user';
+}
+
+function sendReconnectEvent(key, phase, extra = {}) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('render:reconnect', { key, phase, ...extra });
+}
+
+/** 取消某一路正在跑的自动重连计时器（手动点重连 / 点取消按钮都走这里）。
+ *  正在飞的那次尝试不硬杀：它回来后看到 cancelled 会自行停手，手动流程随后 stopSession 收旧进程。 */
+function cancelAutoReconnect(key) {
+  const job = reconnectJobs.get(key);
+  if (!job) return false;
+  job.cancelled = true;
+  if (job.timer) clearTimeout(job.timer);
+  if (job.readyTimer) clearTimeout(job.readyTimer);
+  if (job.readyReject) { try { job.readyReject(new Error('cancelled')); } catch { /* ignore */ } }
+  reconnectJobs.delete(key);
+  writeRenderLog(`reconnect(${key}) 自动流程已取消（attempt=${job.attempt}）`);
+  sendReconnectEvent(key, 'cancelled', { attempt: job.attempt });
+  return true;
+}
 
 function sessionLogPath(key) {
   const safe = String(key || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -448,6 +486,14 @@ function parseStreamStatus(text) {
   } else if (nego) {
     out.connected = true;
   }
+  // 0.2-04：core 的 OnConnectionTerminated 会打「连接断开 (code N)」。
+  // code=0 是主机侧优雅终止（Limelight.h：通常=主机上的应用退出，如 /api/apps/close），
+  // 非 0 是网络/崩溃/服务重启。取最后一次（日志追加，旧行不能盖新状态）。
+  const termMatches = [...text.matchAll(/连接断开 \(code (-?\d+)\)/g)];
+  if (termMatches.length) {
+    out.termCode = Number(termMatches[termMatches.length - 1][1]);
+    out.hostClosed = out.termCode === 0;
+  }
   return out;
 }
 
@@ -493,8 +539,16 @@ function startStatusWatch(key) {
         if (text === null) return;
         // 读的过程中这一路可能已经被换掉/关掉了
         if (sessions.get(key) !== cur) return;
+        // 自动重连单次尝试的成功口径：core 打印「就绪：第 1 帧已显示」。
+        if (cur.readyResolve && text.includes('就绪：第 1 帧已显示')) {
+          cur.readyResolve(true);
+          cur.readyResolve = null;
+        }
         const status = parseStreamStatus(text);
         status.key = key;
+        // 0.2-04：心跳终止 / 主机终止码在这里触发自动流程（进程可能还挂着，
+        // 由重连流程 stopSession 收掉旧进程）。信号处理在去重之前，避免漏触发。
+        handleSessionSignals(key, cur, status);
         const json = JSON.stringify(status);
         if (json === cur.lastStatusJSON) return;
         cur.lastStatusJSON = json;
@@ -571,6 +625,9 @@ function releaseHost(host, timeoutMs = 10000) {
 function stopSession(key, reason, graceMs = 6000) {
   const s = sessions.get(key);
   if (!s) return Promise.resolve();
+  // 0.2-04：主动停会话先打标记再摘表。exit 处理器看到 sessions 里已没有自己会直接返回，
+  // 不会误触发自动重连；日志里的 stopReason 是验收「关标签不重连」的硬证据。
+  s.stopReason = stopReasonFor(reason);
   sessions.delete(key);
   if (s.statusTimer) clearInterval(s.statusTimer);
   const p = s.proc;
@@ -594,8 +651,8 @@ function stopSession(key, reason, graceMs = 6000) {
     }
   }, graceMs);
   killer.unref?.();
-  writeRenderLog(`stop(${key}) (${reason}) pid=${p.pid}`);
-  appLog('INFO', `render:stop key=${key} reason=${reason} pid=${p.pid}`);
+  writeRenderLog(`stop(${key}) (${reason}) stopReason=${s.stopReason} pid=${p.pid}`);
+  appLog('INFO', `render:stop key=${key} reason=${reason} stopReason=${s.stopReason} pid=${p.pid}`);
   return new Promise((resolve) => {
     p.once('exit', () => {
       clearTimeout(killer);
@@ -605,10 +662,180 @@ function stopSession(key, reason, graceMs = 6000) {
 }
 
 function stopAllSessions(reason, graceMs = 6000) {
+  for (const key of [...reconnectJobs.keys()]) cancelAutoReconnect(key);
   const keys = [...sessions.keys()];
   if (!keys.length) return renderExit;
   renderExit = Promise.all(keys.map((k) => stopSession(k, reason, graceMs))).then(() => undefined);
   return renderExit;
+}
+
+/* ---------- 0.2-04：自动重连状态机 ---------- */
+let mountSessionImpl = null; // registerIpc 内把 doMount 赋进来，reconnectSession 复用同一条挂载路径
+
+function humanReconnectFailMessage(errMsg) {
+  const m = String(errMsg || '');
+  if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|超时|连不上|没有主机|没有上一次/i.test(m)) {
+    return '主机没响应，已停止自动重连';
+  }
+  return '连接失败，已停止自动重连';
+}
+
+/** 终态失败：不重试，收掉挂着的旧进程，给界面一句人话原因。 */
+async function terminalReconnectFailure(key, reason, message) {
+  const sess = sessions.get(key);
+  if (sess) await stopSession(key, 'reconnect-failed');
+  appLog('WARN', `自动重连终态 key=${key} reason=${reason} message=${message}`);
+  writeRenderLog(`auto-reconnect(${key}) 终态 reason=${reason} message=${message}`);
+  sendReconnectEvent(key, 'failed', { attempt: 0, reason, message });
+}
+
+/** 状态轮询信号（进程可能还挂着：心跳终止 / 主机优雅终止都不退出 core）。 */
+function handleSessionSignals(key, sess, status) {
+  if (reconnectJobs.has(key)) return;          // 已有自动流程在跑，不重复触发
+  if (!sess || sess.stopReason) return;        // 主进程主动停的，不重连
+  if (status.hostClosed) {
+    // code=0 优雅终止 = 主机侧应用退出（/api/apps/close）。有意为之，不重试。
+    terminalReconnectFailure(key, 'app_closed', '主机上的应用已关闭');
+    return;
+  }
+  if (status.termCode !== undefined && status.termCode !== 0) {
+    startAutoReconnect(key, 'peer-lost');
+    return;
+  }
+  if (status.connected === false && status.stallSec) {
+    startAutoReconnect(key, 'heartbeat');
+  }
+}
+
+/** proc 意外退出（exit 处理器里 sessions 仍持有该 sess）。
+ *  返回 true = 已被重连流程接管，调用方不要再推通用 exited 状态。 */
+function handleUnexpectedExit(key, sess, code, logTail) {
+  if (reconnectJobs.has(key)) {
+    // 自动尝试中的进程退出：交给 job 的 readiness 竞速判失败，不另起 job。
+    if (sess.readyReject) { try { sess.readyReject(new Error(`exit code ${code}`)); } catch { /* ignore */ } }
+    return true;
+  }
+  if (sess.stopReason) return false; // 主动停的（兜底，正常 exit 处理器已提前 return）
+  const tail = String(logTail || '');
+  // 主机优雅终止（应用被关）：code 0 + 「连接断开 (code 0)」标记。
+  if (code === 0 && /连接断开 \(code 0\)/.test(tail)) {
+    terminalReconnectFailure(key, 'app_closed', '主机上的应用已关闭');
+    return true;
+  }
+  // 主机上没有可启动的应用：/launch 没给 RTSP 会话且不是「还有应用没结束」的时序竞争。
+  if (/没有给出 RTSP 会话/.test(tail) && !/already running|还有应用没结束/.test(tail)
+      && /应用|appid|not found|找不到|没有/i.test(tail)) {
+    terminalReconnectFailure(key, 'host_no_app', '主机上没有可启动的应用');
+    return true;
+  }
+  // 证书 / PIN 被拒：明确的鉴权失败标记才判不可重连，其余非零退出按网络/服务重启处理。
+  if (code !== 0 && /TLS|certificate|证书|401|403|Unauthorized|Forbidden/i.test(tail)) {
+    terminalReconnectFailure(key, 'cert_rejected', '证书或 PIN 被拒绝，无法连接');
+    return true;
+  }
+  // 其余确认进程退出的情况：网络断 / 被控端服务重启 / 会话被踢 / 初始化超时 → 可重连。
+  startAutoReconnect(key, 'peer-lost');
+  return true;
+}
+
+/** 自动重连调度：2s → 5s → 10s，最多 3 次；setTimeout + cancelled 标记。 */
+function startAutoReconnect(key, reason) {
+  if (reconnectJobs.has(key)) return;
+  const job = {
+    key, cancelled: false, timer: null, attempt: 0, reason,
+    inFlight: false, readyTimer: null, cancelWait: null
+  };
+  reconnectJobs.set(key, job);
+  writeRenderLog(`auto-reconnect(${key}) 启动 reason=${reason}`);
+  appLog('WARN', `自动重连启动 key=${key} reason=${reason}`);
+  sendReconnectEvent(key, 'start', { reason, max: RECONNECT_MAX_ATTEMPTS });
+
+  const runAttempt = async () => {
+    if (job.cancelled) return;
+    job.attempt += 1;
+    job.inFlight = true;
+    sendReconnectEvent(key, 'trying', { attempt: job.attempt, max: RECONNECT_MAX_ATTEMPTS });
+    let ok = false;
+    let errMsg = '';
+    let attemptSess = null;
+    try {
+      const res = await reconnectSession(key, { manual: false });
+      attemptSess = sessions.get(key);
+      if (res && res.ok) {
+        const sess = attemptSess;
+        if (sess && sess.readyPromise) {
+          const ready = await new Promise((resolve) => {
+            let settled = false;
+            const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+            sess.readyPromise.then(() => done(true)).catch(() => done(false));
+            job.readyTimer = setTimeout(() => done(false), RECONNECT_READY_TIMEOUT_MS);
+            job.cancelWait = () => done(false);
+          });
+          ok = !!ready;
+          if (!ok) errMsg = '等待画面超时';
+        } else {
+          ok = true; // 没有就绪钩子（理论上不会），按挂载成功处理
+        }
+      } else {
+        errMsg = (res && res.error) || '重连失败';
+      }
+    } catch (e) {
+      errMsg = String((e && e.message) || e);
+    }
+    job.inFlight = false;
+    if (job.readyTimer) { clearTimeout(job.readyTimer); job.readyTimer = null; }
+    job.cancelWait = null;
+    if (job.cancelled) {
+      // 取消时这次尝试的进程还在：只收自己这一路（若手动重连已替换成新 sess，绝不误杀）。
+      if (attemptSess && sessions.get(key) === attemptSess) {
+        await stopSession(key, 'reconnect-cancel');
+      }
+      return; // 手动取消 / 取消按钮：不再调度
+    }
+    if (ok) {
+      reconnectJobs.delete(key);
+      writeRenderLog(`auto-reconnect(${key}) 成功 attempt=${job.attempt}`);
+      appLog('INFO', `自动重连成功 key=${key} attempt=${job.attempt}`);
+      sendReconnectEvent(key, 'success', { attempt: job.attempt });
+      return;
+    }
+    // 失败尝试：把残留 smcore 收干净，避免两个进程连同一台主机。
+    const s = sessions.get(key);
+    if (s) await stopSession(key, 'reconnect-failed');
+    if (job.attempt >= RECONNECT_MAX_ATTEMPTS) {
+      reconnectJobs.delete(key);
+      const message = humanReconnectFailMessage(errMsg);
+      writeRenderLog(`auto-reconnect(${key}) ${RECONNECT_MAX_ATTEMPTS} 次失败停手 lastErr=${errMsg}`);
+      appLog('ERROR', `自动重连 ${RECONNECT_MAX_ATTEMPTS} 次失败 key=${key} lastErr=${errMsg}`);
+      sendReconnectEvent(key, 'failed', { attempt: job.attempt, reason: 'peer-lost', message });
+      return;
+    }
+    const delay = RECONNECT_DELAYS_MS[job.attempt] || 10000;
+    sendReconnectEvent(key, 'waiting', { attempt: job.attempt, nextDelay: delay });
+    job.timer = setTimeout(runAttempt, delay);
+  };
+  job.timer = setTimeout(runAttempt, RECONNECT_DELAYS_MS[0]);
+}
+
+/** 重连统一入口：render:reconnect IPC 与自动流程共用，不复制两份。
+ *  manual=true（用户点「重新连接」）时先取消正在跑的自动计时器。 */
+async function reconnectSession(key, payload = {}, opts = {}) {
+  const manual = !!opts.manual;
+  if (manual) cancelAutoReconnect(key);
+  const sess = sessions.get(key);
+  const base = (sess && sess.opts) || lastOptsByKey.get(key) || lastMountOpts || {};
+  const mountOpts = { ...base };
+  if (payload && payload.slot) mountOpts.slot = payload.slot;
+  const host = mountOpts.host || process.env.SML_STREAM_HOST || '';
+  // 重连前确认旧 smcore 真的退出（stopSession 等 exit），否则会有两个进程连同一台主机。
+  if (sess) await stopSession(key, 'reconnect');
+  const freed = await releaseHost(host);
+  writeRenderLog(`reconnect(${key}) manual=${manual} release(${host})=${freed} slot=${JSON.stringify(mountOpts.slot)}`);
+  if (!sess && !lastOptsByKey.has(key) && !lastMountOpts) {
+    return { ok: false, error: '没有上一次的挂载参数' };
+  }
+  if (!mountSessionImpl) return { ok: false, error: '挂载器未就绪' };
+  return mountSessionImpl(mountOpts);
 }
 
 function createMainWindow() {
@@ -780,21 +1007,17 @@ function registerIpc() {
     return doMount(opts);
   });
 
-  /** 重连：先把旧会话从主机上放掉（--release），再挂载。直接连会撞「主机上还有应用没结束」。 */
+  /** 手动重连：统一走 reconnectSession（自动流程复用同一函数，不复制两份）。
+   *  手动点击会先取消正在跑的自动计时器，避免两个流程同时挂会话。 */
   ipcMain.handle('render:reconnect', async (_event, payload = {}) => {
     const key = (payload && payload.key) || 'default';
-    const s = sessions.get(key);
-    const base = (s && s.opts) || lastMountOpts || {};
-    // 槽位用渲染层刚算的当前矩形：挂载时的旧 slot 可能已经过期（窗口动过、卡片尺寸变了），
-    // 拿旧值会让画面停在错误尺寸上（实测重连后尺寸和首次不一致就是这么来的）。
-    const opts = { ...base };
-    if (payload && payload.slot) opts.slot = payload.slot;
-    const host = opts.host || process.env.SML_STREAM_HOST || '';
-    await stopSession(key, 'reconnect');
-    const freed = await releaseHost(host);
-    writeRenderLog(`reconnect(${key}): release(${host}) = ${freed} slot=${JSON.stringify(opts.slot)}`);
-    if (!s && !lastMountOpts) return { ok: false, error: '没有上一次的挂载参数' };
-    return doMount(opts);
+    return reconnectSession(key, payload, { manual: true });
+  });
+
+  /** 重连中界面点「取消」：停掉自动退避计时器（正在飞的尝试回来后自行停手）。 */
+  ipcMain.handle('render:reconnect-cancel', (_event, payload = {}) => {
+    const key = (payload && payload.key) || 'default';
+    return { ok: cancelAutoReconnect(key) };
   });
 
   async function doMount(opts = {}, attempt = 0) {
@@ -812,6 +1035,7 @@ function registerIpc() {
 
     // 同一个 key 重复挂载才需要等上一路收尾；别的 key 各自独立，互不影响（多屏并行靠这个）。
     const key = opts.key || 'default';
+    lastOptsByKey.set(key, { ...opts }); // 0.2-04：会话被摘掉后自动/手动重连仍有参数可用
     await stopSession(key, 'remount');
     // V0.1：设备内恒一路。渲染层切标签时会把上一路断掉，这里再兜一次，防止旧的还没收干净就并发
     // 去打主机（Sunshine 一个实例只接受一路，撞上去就是「还有应用没结束」）。
@@ -897,8 +1121,17 @@ function registerIpc() {
       lockState: false,
       statusTimer: null,
       lastStatusJSON: '',
+      stopReason: null, // 0.2-04：主动停会话时由 stopSession 打 user/reconnect
+      readyPromise: null, // 自动重连单次尝试等首帧；手动重连不竞速
+      readyResolve: null,
+      readyReject: null,
       opts: { ...opts, bitrate: bitrate || opts.bitrate, noAudio, share }
     };
+    sess.readyPromise = new Promise((resolve, reject) => {
+      sess.readyResolve = resolve;
+      sess.readyReject = reject;
+    });
+    sess.readyPromise.catch(() => { /* 手动重连/未竞速时避免 unhandledRejection */ });
     sessions.set(key, sess);
 
     appLog('INFO', `render:mount 拉起 key=${key} pid=${proc.pid} args=${args.join(' ')}`, [streamPin]);
@@ -962,6 +1195,8 @@ function registerIpc() {
       appLog('ERROR', `render:mount spawn error key=${key}: ${err.message}`);
     });
     startStatusWatch(key);
+    // 管道错误（进程退出后再写 stdin 会 EPIPE）只吞掉，不冒泡成 uncaughtException。
+    if (proc.stdin) proc.stdin.on('error', () => { /* 管道已关 */ });
     proc.on('exit', (code, signal) => {
       writeRenderLog(`exited(${key}) code=${code} signal=${signal}`);
       appLog('INFO', `render:mount 退出 key=${key} code=${code} signal=${signal}`);
@@ -970,12 +1205,17 @@ function registerIpc() {
       if (cur !== sess) return;   // 已被 stopSession 摘掉，别二次清理
       sessions.delete(key);
       if (sess.statusTimer) clearInterval(sess.statusTimer);
+      if (sess.readyReject) { try { sess.readyReject(new Error(`exit code ${code}`)); } catch { /* ignore */ } sess.readyReject = null; }
       // 非 0 退出：把 core 日志最后 3 行摘要写进 app 日志，用户只交一份 app 日志就能看到原因。
+      let tail = '';
       if (code) {
-        const tail = readCoreLogTail(sess.logPath, 3);
+        tail = readCoreLogTail(sess.logPath, 3);
         if (tail) appLog('WARN', `core: ${tail}`);
       }
-      if (mainWindow && !mainWindow.isDestroyed()) {
+      // 0.2-04：意外退出先分类（自动重连 / 终态原因），被接管时不再推通用 exited 状态，
+      // 避免渲染层旧弹窗和重连 UI 打架。
+      const handled = handleUnexpectedExit(key, sess, code, tail);
+      if (!handled && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('render:status', {
           key, connected: false, exited: true, code,
           reason: STREAM_EXIT_REASON_BY_CODE[code] || ''
@@ -994,7 +1234,8 @@ function registerIpc() {
     // 渲染层每 100ms 发一次心跳：要么是 {x,y,w,h}，要么带调试信息的 {rect, css, dpr, inner}
     const slot = payload && payload.rect ? payload.rect : payload;
     if (!slot) return { ok: false };
-    sess.proc.stdin.write(renderRectLine(slot));
+    // 进程正在退出时管道可能已关，write 抛 EPIPE/error 不能炸主进程（0.2-04 重连收尾会多写几次）。
+    try { sess.proc.stdin.write(renderRectLine(slot)); } catch { /* 管道已关，忽略 */ }
     if (payload && payload.rect) {
       // 实时回显给验收脚本：带时间戳，脚本只认 100ms 内的那条
       try {
@@ -1037,6 +1278,8 @@ function registerIpc() {
     } catch {
       /* 诊断写失败不影响功能 */
     }
+    // 0.2-04：关标签/切标签先取消这一路的自动重连计时器，再停进程（stopReason=user，不触发重连）。
+    cancelAutoReconnect(key);
     await stopSession(key, 'unmount');
     return { ok: true, remain: sessions.size };
   });
@@ -1065,6 +1308,9 @@ function registerIpc() {
   ipcMain.handle('devices:pair', (_event, payload) => pairDevice(payload));
   // 用户不想等了：掐掉正在跑的 smcore --pair，让上层立刻拿到 cancelled
   ipcMain.handle('devices:paircancel', () => cancelPair());
+
+  // 0.2-04：自动重连状态机复用 doMount 这一条挂载路径（reconnectSession 在模块级）。
+  mountSessionImpl = doMount;
 }
 
 /* T08：把 smcore --pair 的退出码翻成界面能用的 code。

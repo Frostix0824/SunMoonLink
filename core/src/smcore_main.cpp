@@ -35,6 +35,7 @@ bool LogOpenConsole();
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <io.h> // _isatty/_fileno：判断 stdin 是不是控制台（0.2-04 非交互模式）
 #include <cstring>
 #include <deque>
 #include <filesystem>
@@ -2363,6 +2364,21 @@ static int BuildVideoFormatMask(const std::string& codec, int colorBits, bool wa
     return 0;
 }
 
+// 0.2-04：Electron 主进程用管道 stdin 拉起 smcore（非 TTY）。失败时不能阻塞在 getchar 等 R，
+// 否则失败的尝试会挂在交互提示上，主进程的自动重连/退出码分类全部失效。
+// 控制台手动跑（TTY）保留「按 R 重试」；非 TTY 直接返回 false，调用方按失败退出码收尾。
+static bool WaitRetryOrExit() {
+    if (_isatty(_fileno(stdin))) {
+        std::printf("按 R 重试，其他键退出：");
+        std::fflush(stdout);
+        int c = std::getchar();
+        return c == 'r' || c == 'R';
+    }
+    std::printf("非交互模式（stdin 不是控制台）：不等待重试，直接退出，由主进程按退出码分类\n");
+    std::fflush(stdout);
+    return false;
+}
+
 int main(int argc, char** argv) {
     // 裁剪守护：由 EnterLock 拉起的独立小进程，父进程（真的 smcore）一消失就放开 ClipCursor。
     // 必须在这里拦，因为守护进程只有 pid 和矩形，没有 --host，走不到正常流程。
@@ -2842,10 +2858,8 @@ int main(int argc, char** argv) {
                                 "      到网页 PIN 页取消那条请求，或给 --web 让程序自己清掉，然后按 R。\n");
                 }
                 if (outcome != PairOutcome::Paired) {
-                    std::printf("\n配对未完成（详细原因见上面的第 N 步）。按 R 重试，其他键退出：");
-                    std::fflush(stdout);
-                    int c = std::getchar();
-                    if (c == 'r' || c == 'R') { std::printf("\n"); continue; }
+                    std::printf("\n配对未完成（详细原因见上面的第 N 步）。");
+                    if (WaitRetryOrExit()) { std::printf("\n"); continue; }
                     std::printf("\n");
                     LiStopConnection();
                     return 2;
@@ -2895,10 +2909,8 @@ int main(int argc, char** argv) {
                 std::printf("  配对后复核   : PairStatus=%s（1 表示主机认得这把证书）\n\n",
                             si.paired ? "1" : "0（异常）");
                 if (!si.paired) {
-                    std::printf("主机没登记这把证书，先别继续。按 R 重试，其他键退出：");
-                    std::fflush(stdout);
-                    int c = std::getchar();
-                    if (c == 'r' || c == 'R') { std::printf("\n"); continue; }
+                    std::printf("主机没登记这把证书，先别继续。");
+                    if (WaitRetryOrExit()) { std::printf("\n"); continue; }
                     std::printf("\n");
                     LiStopConnection();
                     return 2;
@@ -2916,10 +2928,8 @@ int main(int argc, char** argv) {
             }
         }
 
-        std::printf("\n失败。按 R 重试，其他键退出：");
-        std::fflush(stdout);
-        int c = std::getchar();
-        if (c == 'r' || c == 'R') { std::printf("\n"); continue; }
+        std::printf("\n失败。");
+        if (WaitRetryOrExit()) { std::printf("\n"); continue; }
         std::printf("\n");
         LiStopConnection();
         return 3;
