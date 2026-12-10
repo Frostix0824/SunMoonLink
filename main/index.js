@@ -28,7 +28,7 @@ const APP_ICON = path.join(__dirname, '..', 'build', 'icon.ico');
 const LOG_DIR = path.join(app.getPath('userData'), 'logs');
 const LOG_KEEP_DAYS = 7;
 const LOG_MAX_BYTES = 10 * 1024 * 1024;
-const logTruncated = new Set();
+const LOG_STARTUP_ROTATE_BYTES = 20 * 1024 * 1024;
 let lastPairResult = null;
 
 function dayStamp(d = new Date()) {
@@ -55,16 +55,28 @@ function redactSecrets(text, extra = []) {
   return s;
 }
 
+/** 真轮转：当前文件改名 <name>.1（已有 .1 先删）。同步执行（Node 单线程），
+ *  stat→unlink→rename 之间不会有第二个写入者插进来；调用方随后写新文件。 */
+function rotateLogFile(file) {
+  try {
+    const backup = `${file}.1`;
+    try { fs.unlinkSync(backup); } catch { /* 没有旧 .1 */ }
+    fs.renameSync(file, backup);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function appendLogFile(file, line) {
   try {
     fs.mkdirSync(LOG_DIR, { recursive: true });
-    if (logTruncated.has(file)) return;
     let size = 0;
     try { size = fs.statSync(file).size; } catch { /* 新文件 */ }
     if (size > LOG_MAX_BYTES) {
-      fs.appendFileSync(file, `[${new Date().toISOString()}] [WARN] 已超过 10MB，停止追加\n`);
-      logTruncated.add(file);
-      return;
+      if (!rotateLogFile(file)) return;  // 改名失败（占用/权限）：退化为不写，别把日志写爆
+      fs.appendFileSync(file,
+        `[${new Date().toISOString()}] [INFO] 日志超过 10MB，已轮转至 ${path.basename(file)}.1\n`);
     }
     fs.appendFileSync(file, line);
   } catch {
@@ -83,18 +95,32 @@ function rendererLog(level, msg) {
     `[${new Date().toISOString()}] [${level}] ${redactSecrets(msg)}\n`);
 }
 
-/** 启动时清理 7 天前的按天日志；非本命名规则的文件一律不碰。 */
+/** 启动时清理：7 天前的标准按天日志删除；任何 >20MB 的 *.log（含非标准命名，如
+ *  app-20261210.big.log）一律轮转成 .1；历史 .1 备份按 mtime 清 7 天前的。小文件不碰。 */
 function cleanupOldLogs() {
   try {
     if (!fs.existsSync(LOG_DIR)) return;
     const cutoff = Date.now() - LOG_KEEP_DAYS * 86400000;
     for (const f of fs.readdirSync(LOG_DIR)) {
+      const full = path.join(LOG_DIR, f);
+      let st;
+      try { st = fs.statSync(full); } catch { continue; }
+      if (!st.isFile()) continue;
       const m = f.match(/^(app|renderer|core-pair|core-default|core-[A-Za-z0-9_-]+)-(\d{8})\.log$/);
-      if (!m) continue;
-      const d = m[2];
-      const t = new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)).getTime();
-      if (Number.isFinite(t) && t < cutoff) {
-        try { fs.unlinkSync(path.join(LOG_DIR, f)); } catch { /* 删不掉就算了 */ }
+      if (m) {
+        const d = m[2];
+        const t = new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)).getTime();
+        if (Number.isFinite(t) && t < cutoff) {
+          try { fs.unlinkSync(full); } catch { /* 删不掉就算了 */ }
+          continue;
+        }
+      }
+      if (f.endsWith('.log') && st.size > LOG_STARTUP_ROTATE_BYTES) {
+        rotateLogFile(full);  // 非标准命名的大文件也轮转，避免残留
+        continue;
+      }
+      if (f.endsWith('.log.1') && st.mtimeMs < cutoff) {
+        try { fs.unlinkSync(full); } catch { /* ignore */ }
       }
     }
   } catch { /* 清理失败不影响启动 */ }
@@ -295,6 +321,9 @@ let renderHostHwnd = null;
  */
 const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statusTimer, lastStatusJSON, opts }
 
+// 串流子进程退出码 → 界面 reason（0.1.3-07）。21=初始化超时/未出帧，主进程据此给界面发 init_timeout。
+const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout' };
+
 function sessionLogPath(key) {
   const safe = String(key || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
   if (app.isPackaged) {
@@ -309,21 +338,51 @@ function sessionLogPath(key) {
   return path.join(path.dirname(STREAM_LOG), `stream-ui.${safe}.log`);
 }
 
-/** core stdout/stderr 落盘：脱敏 + 单文件 10MB 截断（热路径，只做计数，不每块 stat）。 */
+/** core stdout/stderr 落盘：脱敏 + 单文件 10MB 真轮转（热路径只做计数，不每块 stat）。
+ *  跨阈值时关旧 fd → 改名 .1 → 开新 fd，后续块写新文件；sess.logFd 始终指向当前 fd。 */
 function writeCoreChunk(sess, logFd, chunk, pin) {
   if (sess.logTruncated) return;
   const buf = Buffer.from(redactSecrets(chunk.toString('utf8'), [pin]), 'utf8');
   if (sess.logBytes + buf.length > LOG_MAX_BYTES) {
-    try {
-      fs.writeSync(logFd, `[${new Date().toISOString()}] [WARN] 已超过 10MB，停止追加\n`);
-    } catch { /* ignore */ }
-    sess.logTruncated = true;
-    return;
+    try { fs.closeSync(logFd); } catch { /* 已关 */ }
+    if (rotateLogFile(sess.logPath)) {
+      try {
+        sess.logFd = fs.openSync(sess.logPath, 'w');
+        sess.logBytes = 0;
+        fs.writeSync(sess.logFd,
+          `[${new Date().toISOString()}] [INFO] 日志超过 10MB，已轮转至 ${path.basename(sess.logPath)}.1\n`);
+      } catch {
+        sess.logTruncated = true;
+        return;
+      }
+    } else {
+      sess.logTruncated = true;
+      return;
+    }
   }
   try {
-    fs.writeSync(logFd, buf);
+    fs.writeSync(sess.logFd, buf);
   } catch { /* ignore */ }
   sess.logBytes += buf.length;
+}
+
+/** 同步读 core 日志最后 n 行（进程退出时用，文件可能刚被轮转/关闭）。最多读尾部 8KB。 */
+function readCoreLogTail(file, lines = 3) {
+  try {
+    const st = fs.statSync(file);
+    const len = Math.min(st.size, 8192);
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buf = Buffer.alloc(len);
+      fs.readSync(fd, buf, 0, len, st.size - len);
+      const rows = buf.toString('utf8').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      return rows.slice(-lines).join(' | ');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return '';
+  }
 }
 
 // T07：主进程的 console 平时没人收（用 Start-Process 直接起 electron，没有重定向），
@@ -778,6 +837,11 @@ function registerIpc() {
     if (Number(opts.color) === 444) args.push('--color', '444');
     if (opts.hdr) args.push('--hdr', 'on');
 
+    // 0.1.3-07 调试：仅当环境变量 SML_INIT_STALL 存在且为正整数时，才把 --init-stall 透传给 core；
+    // 正常启动（没设变量）绝不带这个参数，避免误注入故障。
+    const initStallMs = Number(process.env.SML_INIT_STALL || 0);
+    if (initStallMs > 0) args.push('--init-stall', String(initStallMs));
+
     // 音频只出一路：已经有别的会话在跑，这一路就关掉音频，否则两份系统音频叠在一起。
     const noAudio = [...sessions.keys()].some((k) => k !== key);
     if (noAudio) args.push('--no-audio');
@@ -862,17 +926,21 @@ function registerIpc() {
     proc.on('exit', (code, signal) => {
       writeRenderLog(`exited(${key}) code=${code} signal=${signal}`);
       appLog('INFO', `render:mount 退出 key=${key} code=${code} signal=${signal}`);
+      try { fs.closeSync(sess.logFd); } catch { /* already closed */ }
       const cur = sessions.get(key);
       if (cur !== sess) return;   // 已被 stopSession 摘掉，别二次清理
       sessions.delete(key);
       if (sess.statusTimer) clearInterval(sess.statusTimer);
-      try {
-        fs.closeSync(logFd);
-      } catch {
-        /* already closed */
+      // 非 0 退出：把 core 日志最后 3 行摘要写进 app 日志，用户只交一份 app 日志就能看到原因。
+      if (code) {
+        const tail = readCoreLogTail(sess.logPath, 3);
+        if (tail) appLog('WARN', `core: ${tail}`);
       }
       if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('render:status', { key, connected: false, exited: true });
+        mainWindow.webContents.send('render:status', {
+          key, connected: false, exited: true, code,
+          reason: STREAM_EXIT_REASON_BY_CODE[code] || ''
+        });
       }
     });
     writeRenderLog(`mount(${key}) hwnd=${hwnd} slot=${JSON.stringify(slot)} pid=${proc.pid}`);
