@@ -26,6 +26,10 @@ const DEFAULT_CONFIG = {
   accentCustom: '#7c5cff',
   selfPerm: 'paired',
   pwd: '',
+  /* 0.2-09b：本机设备名（被控端在配对时把这个名字报给对方）与配对密码。
+     密码只有 App 自己留着；推给 core 的永远是它的 sha256，日志里一律打码。 */
+  hostDeviceName: '本机',
+  pairingPassword: '0000',
   // 开机自启总开关（应用侧 setLoginItemSettings 据此写 HKCU Run），默认开
   autoStart: true,
   fwdDev: [],
@@ -55,6 +59,9 @@ const SEED_DEVICES = [
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => JSON.parse(JSON.stringify(v));
+
+/** 配对密码规则：4–16 位，只允许字母和数字，区分大小写 */
+const isPairingPassword = (v) => typeof v === 'string' && /^[A-Za-z0-9]{4,16}$/.test(v);
 
 /** 设备记录：脏字段直接丢掉，id 缺失时补一个 */
 function normalizeDevice(raw, index) {
@@ -152,6 +159,18 @@ function normalize(patch) {
   if (typeof patch.selfPerm === 'string') base.selfPerm = patch.selfPerm;
   if (typeof patch.autoStart === 'boolean') base.autoStart = patch.autoStart;
   if (typeof patch.pwd === 'string') base.pwd = patch.pwd;
+
+  // 设备名：空的就回落「本机」，超长截断；纯空白不算名字
+  if (typeof patch.hostDeviceName === 'string') {
+    const nm = patch.hostDeviceName.trim();
+    base.hostDeviceName = nm ? nm.slice(0, 24) : DEFAULT_CONFIG.hostDeviceName;
+  }
+
+  /* 配对密码：4–16 位字母数字，区分大小写。格式不对的一律不认，
+     回落到默认「0000」；界面在提交前已做同样的校验，这里只是最后一道闸。 */
+  if (typeof patch.pairingPassword === 'string' && isPairingPassword(patch.pairingPassword)) {
+    base.pairingPassword = patch.pairingPassword;
+  }
   if (Array.isArray(patch.fwdDev)) base.fwdDev = patch.fwdDev.filter((d) => typeof d === 'string');
   if (isPlainObject(patch.bk)) base.bk = { ...base.bk, ...patch.bk };
   if (isPlainObject(patch.ui)) base.ui = { ...base.ui, ...patch.ui };
@@ -292,4 +311,4 @@ function createConfigStore(userDataDir) {
   };
 }
 
-module.exports = { createConfigStore, DEFAULT_CONFIG, SCHEMA_VERSION };
+module.exports = { createConfigStore, DEFAULT_CONFIG, SCHEMA_VERSION, isPairingPassword };

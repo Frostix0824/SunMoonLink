@@ -864,6 +864,30 @@ html[data-theme=dark] .panel-h,
 html[data-theme=dark] .sec-t h3{color:var(--ink)}
 
 .rowx{display:flex;align-items:center;gap:10px}
+/* 0.2-09b：「+」弹窗两页（左栏目 + 右内容），视觉沿用设备页 */
+.cdlg.add2{width:640px;max-width:94vw;padding:0;display:flex;overflow:hidden;align-items:stretch}
+.add2-side{width:182px;flex:none;padding:14px 8px;border-right:1px solid var(--line);background:#fafbfd;display:flex;flex-direction:column;gap:2px}
+.add2-t{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;font-size:12px;color:var(--ink-2);cursor:pointer;transition:background .15s,color .15s}
+.add2-t:hover{background:#f1f3f7}
+.add2-t.on{background:var(--brand-weak);color:var(--brand);font-weight:600}
+.add2-t .ic{width:15px;height:15px;flex:none}
+.add2-main{flex:1;min-width:0;padding:20px 20px 16px;position:relative}
+.add2-x{position:absolute;right:10px;top:10px;width:26px;height:26px;border:0;background:transparent;color:var(--sub);cursor:pointer;display:grid;place-items:center;border-radius:7px}
+.add2-x:hover{background:#f1f3f7;color:var(--ink)}
+.add2-x svg{width:13px;height:13px}
+.add2-pwd{display:flex;gap:8px;margin-top:12px;align-items:center}
+.add2-pwd .pwdin{margin:0;flex:1}
+.add2-iph{display:flex;align-items:center;gap:8px;margin-top:18px;font-size:11.5px;color:var(--sub)}
+.mini-eye{width:24px;height:24px;border:1px solid var(--line);background:#fff;border-radius:6px;display:grid;place-items:center;cursor:pointer;color:var(--sub)}
+.mini-eye .ic{width:14px;height:14px}
+.add2-iplist{margin-top:8px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;max-height:190px;overflow:auto}
+.add2-ip{display:flex;justify-content:space-between;gap:12px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;align-items:center}
+.add2-ipv{font-family:ui-monospace,Consolas,monospace;color:var(--ink);letter-spacing:.5px}
+.add2-ipn{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-theme=dark] .add2-side{background:#171c24;border-color:#262d39}
+html[data-theme=dark] .add2-t:hover,html[data-theme=dark] .add2-x:hover{background:#232a35}
+html[data-theme=dark] .mini-eye{background:#1e242e;border-color:#2c3440}
+html[data-theme=dark] .add2-ip{border-color:#262d39}
 .pwdin{width:100%;margin:14px 0 0;height:38px;border-radius:9px;border:1px solid var(--line-2);background:#fff;color:var(--ink);padding:0 12px;font-size:13.5px;font-family:inherit;outline:none}
 .pwdin:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-a)}
 html[data-theme=dark] .pwdin{background:#1e242e;border-color:#2c3440}
@@ -1014,7 +1038,8 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5a2 2 0 0 1 2-2h3.6l1.8 2H19a2 2 0 0 1 2 2v6.9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.4" y="6.4" width="19.2" height="11.2" rx="2.4"/><path d="M6.4 10h.01M9.6 10h.01M12.8 10h.01M16 10h.01M7.6 14h8.8"/></symbol>
   <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3.4 9.6v4.8h3.2L11.4 18V6L6.6 9.6z"/><path d="M14.4 9.7a3.4 3.4 0 0 1 0 4.6"/><path d="M17.2 7.5a6.6 6.6 0 0 1 0 9"/><path d="M20 5.3a9.8 9.8 0 0 1 0 13.4"/></symbol>
-  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.2L15.8 5a2 2 0 0 1 2.9 0l1.3 1.3a2 2 0 0 1 0 2.9L9.2 19z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12C4.6 7.6 8 5.6 12 5.6s7.4 2 9.5 6.4c-2.1 4.4-5.5 6.4-9.5 6.4S4.6 16.4 2.5 12z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.2L15.8 5a2 2 0 0 1 2.9 0l1.3 1.3a2 2 0 0 1 0 2.9L9.2 19z"/></symbol>
   <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.4 2.8L5.6 13.6h5.4l-1 7.6 7.8-10.8h-5.4z"/></symbol>
   <symbol id="i-status" viewBox="0 0 24 24"><rect x="2.4" y="8.2" width="19.2" height="7.6" rx="3.8"/><path d="M6.6 12h3.6"/><circle cx="17" cy="12" r="1" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-hotkey" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1.4"/><path d="M9 9V7.6A2.6 2.6 0 1 0 6.4 10.2H9"/><path d="M15 9V7.6a2.6 2.6 0 1 1 2.6 2.6H15"/><path d="M9 15v1.4a2.6 2.6 0 1 1-2.6-2.6H9"/><path d="M15 15v1.4a2.6 2.6 0 1 0 2.6-2.6H15"/></symbol>
@@ -1186,17 +1211,21 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
 
 const isIPv4 = (s) => /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(String(s || '').trim());
 
-/* 配对结果 → 界面提示。一条一种说法，别把「连不上」和「PIN 错」混成「配对失败」。 */
+/* 配对结果 → 界面提示。0.2-09b：只剩「IP + 配对密码」这一条路，
+   密码不对 / 被锁 / 对方版本老 各说各的，别混成一句「配对失败」。 */
 const PAIR_MSG = {
-  bad_host:      'IP 要填成 192.168.1.10 这种格式',
-  bad_pin:       'PIN 不能为空',
-  unreachable:   '连不上这台电脑，检查 IP 和网络',
-  no_response:   '被控端没有批准，请确认那台电脑上点了允许',
-  pin_wrong:     'PIN 不对',
-  pairing_busy:  '主机上还有一次没完成的配对，去主机 PIN 页取消后再试',
-  pair_failed:   '配对失败，稍后再试',
-  cancelled:     '',            // 用户自己停的，不用报错
-  timeout:       '配对超时，请重试'
+  bad_host:            'IP 要填成 192.168.1.10 这种格式',
+  bad_password_format: '配对密码是 4–16 位字母或数字',
+  bad_password:        '配对密码不对',
+  no_secret:           '对方还没设置配对密码，请先在那台电脑的「被其他设备连接」里设一个',
+  locked:              '对方已连续失败 5 次，请等 60 秒后再试',
+  peer_old_version:    '对方版本过老，无法配对',
+  unreachable:         '连不上这台电脑，检查 IP 和网络',
+  no_response:         '对方没有回应，稍后再试',
+  identity_missing:    '本机还没有客户端证书，重启一次 SunMoonLink 再来',
+  pairing_busy:        '正在配对，请稍等',
+  pair_failed:         '配对失败，稍后再试',
+  cancelled:           ''
 };
 
 /* 配置记录 → 页面对象。online 是老代码里「能不能点」的开关，这里等价于「已配对」：
@@ -1308,7 +1337,6 @@ const S = {
   active:null,
   nextTabId:1,
   floats:[],                // {id,dev,x,y}
-  filter:'all',
   mode:'physical', screen:0, screens:[0,1,2],
   remote:false, timer:12, timerId:null, full:false, menu:null, menu2:null,
   rd:{ statWin:false, statWinOp:100, statFull:false, statFullOp:50, statPos:null, watch:false, winMode:'自适应', winAlpha:75, vol:100, ballPos:null, ballEdge:null, ballPeek:false },
@@ -1361,12 +1389,8 @@ function renderPane(){
   }
 
   const all = Object.values(DEVICES);
-  const rows = S.filter === 'online' ? all.filter(d=>d.online)
-             : S.filter === 'offline' ? all.filter(d=>!d.online)
-             : all;
-  const me = rows.filter(d=>d.self);
-  const others = rows.filter(d=>!d.self);
-  const ct = curTab();
+  const me = all.filter(d=>d.self);
+  const others = all.filter(d=>!d.self);
 
   const item = d => {
     const open = S.tabs.some(t=>t.dev===d.id);
@@ -1378,8 +1402,8 @@ function renderPane(){
         <div class="dev-nm"><span>${esc(d.name)}</span></div>
         <div class="dev-st">
           <i class="dot ${d.online?'ok':'off'}"></i>
-          <span>${d.self ? (S.tg.allowSelf ? '可被控制 · ' + d.screens + ' 屏' : '已关闭被控') : (d.paired ? '已配对 · ' + d.screens + ' 屏' : (d.host ? '未配对 · ' + d.host : '未配对 · 还没填 IP'))}</span>
-          ${d.self ? '<span class="dev-me">当前设备</span>' : (d.paired ? (d.bidirectional ? '<span class="dev-bidir ok">双向</span>' : '<span class="dev-bidir one">单向</span>') : '')}
+          <span>${d.self ? (S.tg.allowSelf ? '可被控制 · ' + d.screens + ' 屏' : '已关闭被控') : ('已配对 · ' + d.screens + ' 屏')}</span>
+          ${d.self ? '<span class="dev-me">当前设备</span>' : (d.bidirectional ? '<span class="dev-bidir ok">双向</span>' : '<span class="dev-bidir one">单向</span>')}
         </div>
       </div>
       <i class="dev-open"></i>
@@ -1392,15 +1416,10 @@ function renderPane(){
       <button class="mini" title="添加设备" data-act="adddev"><svg class="ic"><use href="#i-plus"/></svg></button>
       <button class="mini" title="刷新" data-act="refreshList"><svg class="ic"><use href="#i-refresh"/></svg></button>
     </div>
-    <div class="chips">
-      <button class="chip ${S.filter==='all'?'on':''}" data-act="filter" data-f="all"><span>全部</span><b>${all.length}</b></button>
-      <button class="chip ${S.filter==='online'?'on':''}" data-act="filter" data-f="online"><span>已配对</span><b>${all.filter(d=>d.online).length}</b></button>
-      <button class="chip ${S.filter==='offline'?'on':''}" data-act="filter" data-f="offline"><span>未配对</span><b>${all.filter(d=>!d.online).length}</b></button>
-    </div>
     <div class="dp-list">
       <div class="grp">本机</div>${me.map(item).join('')}
-      <div class="grp">我的设备</div>${others.length ? others.map(item).join('')
-        : '<div class="dp-empty">还没有设备。点右上角 + 填 IP 和 PIN 配对一台。</div>'}
+      <div class="grp">其它设备</div>${others.length ? others.map(item).join('')
+        : '<div class="dp-empty">还没有设备。点右上角 + ，填对方 IP 和配对密码配对一台。</div>'}
     </div>`;
 }
 
@@ -1463,7 +1482,11 @@ function viewSelf(d){
         </div>
         <div class="fold-b"><div class="fb-in">
           <div class="panel" style="margin-top:8px">
-            ${row('设备名称','点标题旁的笔图标可修改', `<span class="ival">${esc(d.name)}</span>`)}
+            ${row('设备名称','配对时把这个名字报给对方；改完即存', `
+              <div class="rowx">
+                <input class="pwdin" id="selfNameInput" type="text" maxlength="24" value="${esc(d.name)}" style="width:150px">
+                <button class="btn-mini" data-act="selfNameSave">保存</button>
+              </div>`)}
             ${row('操作系统','', `<span class="ival">${d.os}</span>`)}
             ${row('处理器','', `<span class="ival">i7-13700HX · 16 核 24 线程</span>`)}
             ${row('显卡','', `<span class="ival">${d.gpu}</span>`)}
@@ -3321,65 +3344,40 @@ function askRename(){
   setTimeout(()=>{ const i = document.getElementById('renInput'); if(i){ i.focus(); i.select(); } }, 40);
 }
 
-/* ---------- 添加 / 配对设备 ----------
-   dev 为空 = 新建；给了 dev = 给已有设备配对（不删设备，证书还是同一张）。 */
+/* ---------- 添加 / 配对设备（0.2-09b） ----------
+   只剩一种配对：填对方 IP + 对方设的配对密码。成功后双方各自导入对方证书，
+   两台机器都能主动连对方（不再是「主端批准、从端等 PIN」那一套）。
+   dev 为空 = 新建；给了 dev = 给已有设备重新配对，卡片不删、证书照旧换新。 */
 let pairBusy = false;
-let pairTimer = null;
 
-/* PIN 由本机生成、本机显示，用户抄到被控端去填。
-   主机的界面只有「输入 PIN」没有「显示 PIN」，所以 PIN 必须由客户端提供，
-   这也是 Moonlight 的原始做法。 */
-function makePin(){
-  const buf = new Uint32Array(1);
-  if(window.crypto && crypto.getRandomValues) crypto.getRandomValues(buf);
-  else buf[0] = Math.floor(Math.random() * 4294967296);
-  return String(1000 + (buf[0] % 9000));
-}
-
-function setPinBox(pin){
-  const box = document.getElementById('addPinBox');
-  if(!box) return;
-  if(pin){ box.textContent = pin; box.classList.add('on'); }
-  else { box.textContent = '----'; box.classList.remove('on'); }
-}
-
-/* 等待条：点下配对按钮就出现，带已等秒数。让用户知道现在卡在「等被控端填 PIN」，
-   而不是以为程序卡死了。 */
-function setWait(on, host, pin){
-  const w = document.getElementById('addWait');
-  const cancelEl = document.getElementById('addCancel');
-  if(pairTimer){ clearInterval(pairTimer); pairTimer = null; }
-  if(!on){
-    if(w){ w.classList.remove('show'); w.innerHTML = ''; }
-    if(cancelEl) cancelEl.textContent = '取消';
-    return;
-  }
-  if(cancelEl) cancelEl.textContent = '停止等待';
-  if(!w) return;
-  const t0 = Date.now();
-  const paint = ()=>{
-    const s = Math.floor((Date.now() - t0) / 1000);
-    w.innerHTML = '请在被控端点「+」→「允许其他设备连接」，把这 4 位数字填进去：<b>' + esc(pin || '----') + '</b>'
-      + (host ? '　主机 ' + esc(host) : '')
-      + ' · 已等 <b>' + s + '</b> 秒 / 最多 60 秒';
-  };
-  paint();
-  pairTimer = setInterval(paint, 1000);
-  w.classList.add('show');
+function addFail(msg){
+  const errEl = document.getElementById('addErr');
+  const goEl = document.getElementById('addGo');
+  const m = document.getElementById('addbox');
+  if(goEl){ goEl.disabled = false; goEl.textContent = (m && m.dataset.dev) ? '配对' : '配对并添加'; }
+  if(!msg) return;            // 用户自己取消的：不报错，输入框留着
+  if(errEl){ errEl.textContent = msg; errEl.classList.add('show'); }
 }
 
 function closeAdd(){
-  // 关窗口就等于不等了：把还在跑的配对停掉，别让它在后台偷偷配完
-  if(pairBusy && window.sunmoon && window.sunmoon.devices && window.sunmoon.devices.cancel){
-    try { window.sunmoon.devices.cancel(); } catch { /* 已经结束 */ }
-  }
   const m = document.getElementById('addbox');
   if(m) m.classList.remove('show');
-  setPinBox('');
   const goEl = document.getElementById('addGo');
   if(goEl){ goEl.disabled = false; goEl.textContent = (m && m.dataset.dev) ? '配对' : '配对并添加'; }
-  setWait(false);
   pairBusy = false;
+}
+
+/* 弹窗两页：左边是栏目，右边是内容。默认停在「连接其他设备」 */
+function addShowTab(which){
+  const c = document.getElementById('addPageClient');
+  const h = document.getElementById('addPageHost');
+  if(!c || !h) return;
+  const isClient = which !== 'host';
+  c.hidden = !isClient;
+  h.hidden = isClient;
+  document.querySelectorAll('#addbox .add2-t').forEach(b=>{
+    b.classList.toggle('on', (b.dataset.t === 'host') === !isClient);
+  });
 }
 
 function askAdd(dev){
@@ -3387,67 +3385,49 @@ function askAdd(dev){
   let m = document.getElementById('addbox');
   if(!m){ m = document.createElement('div'); m.id='addbox'; m.className='cmask'; document.body.appendChild(m); }
   m.dataset.dev = d ? d.id : '';
-  m.innerHTML = `<div class="cdlg host-pair-dlg">
-    <div class="ct">添加或配对设备</div>
-
-    <div class="hp-seg">
-      <div class="hp-seg-t">连接其他设备</div>
-      <div class="cd">输入对方的地址；对方屏幕会显示 4 位 PIN，填进来即可。</div>
-      <input class="pwdin" id="addName" type="text" maxlength="24" placeholder="设备名称（可留空）" value="${d ? esc(d.name) : ''}">
-      <input class="pwdin" id="addHost" type="text" maxlength="64" placeholder="IP 地址，例如 192.168.1.10" value="${d ? esc(d.host || '') : ''}">
-      <div class="pinbox" id="addPinBox">----</div>
-      <div class="hint">这 4 位只用于这一次配对，不会保存。对方在「允许其他设备连接」一段输入这 4 位数字。</div>
-      <div class="pairwait" id="addWait"></div>
-      <div class="pairerr" id="addErr"></div>
-      <div class="cbtns">
-        <button class="cbtn" data-act="addClose" id="addCancel">取消</button>
-        <button class="cbtn pri" data-act="addGo" id="addGo">${d ? '配对' : '配对并添加'}</button>
-      </div>
+  m.innerHTML = `<div class="cdlg add2">
+    <div class="add2-side">
+      <div class="add2-t on" data-act="addtab" data-t="client"><svg class="ic"><use href="#i-screens"/></svg><span>连接其他设备</span></div>
+      <div class="add2-t" data-act="addtab" data-t="host"><svg class="ic"><use href="#i-monitor"/></svg><span>被其他设备连接</span></div>
     </div>
-
-    <div class="hp-sep"></div>
-
-    <div class="hp-seg" id="hostPairSeg">
-      <div class="hp-seg-t">允许其他设备连接</div>
-      <div class="cd">把这台设备的地址给对方，在对方那边发起配对，然后把对方屏幕上的 4 位 PIN 填到这里。</div>
-      <div class="hp-addr">
-        <span class="hp-addr-big" id="hostAddrBig">—</span>
-        <span class="hp-addr-alias" id="hostAddrAlias"></span>
+    <div class="add2-main">
+      <button class="add2-x" data-act="addClose" title="关闭"><svg><use href="#i-x"/></svg></button>
+      <div class="add2-page" id="addPageClient">
+        <div class="ct">连接其他设备</div>
+        <div class="cd">填对方在「被其他设备连接」里设过的配对密码。</div>
+        <input class="pwdin" id="addName" type="text" maxlength="24" placeholder="设备名称（可留空）" value="${d ? esc(d.name) : ''}">
+        <input class="pwdin" id="addHost" type="text" maxlength="64" placeholder="对方 IP，例如 192.168.1.10" value="${d ? esc(d.host || '') : ''}">
+        <input class="pwdin" id="addPwd" type="password" maxlength="16" placeholder="对方配对密码" autocomplete="new-password">
+        <div class="pairerr" id="addErr"></div>
+        <div class="cbtns">
+          <button class="cbtn pri" data-act="addGo" id="addGo">${d ? '配对' : '配对并添加'}</button>
+        </div>
       </div>
-      <details class="hp-more">
-        <summary>其他网卡地址（虚拟网卡默认折叠，不要抄这些）</summary>
-        <table><thead><tr><th>地址</th><th>网卡</th><th>类型</th></tr></thead><tbody id="hostAddrTable"></tbody></table>
-      </details>
-      <div class="hp-id">唯一 ID <span class="mono" id="hostUniqueId">—</span></div>
-      <div class="hp-pinrow">
-        <input id="hostPin" type="text" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
-        <button class="cbtn pri" id="hostPinSubmit" data-host-act="pin-submit">提交 PIN</button>
-        <span class="hp-pinout" id="hostPinOut"></span>
-      </div>
-      <div class="hp-svcdown" id="hostSvcDown" hidden>
-        <span>核心服务未运行，暂时无法接收配对。</span>
-        <button class="cbtn" data-host-act="go-self">去本机页看服务</button>
+      <div class="add2-page" id="addPageHost" hidden>
+        <div class="ct">被其他设备连接</div>
+        <div class="cd">对方在「连接其他设备」里填下面这些地址之一，再加上这里的配对密码。</div>
+        <div class="add2-pwd">
+          <input class="pwdin" id="pairPwdNew" type="password" maxlength="16" placeholder="新的配对密码（空着就不改）" autocomplete="new-password">
+          <button class="cbtn pri" data-act="pairPwdSave">确定</button>
+        </div>
+        <div class="add2-iph">
+          <span>本机地址</span>
+          <button class="mini-eye" data-act="addEye" title="显示 / 遮住地址"><svg class="ic"><use href="#i-eye"/></svg></button>
+        </div>
+        <div class="add2-iplist masked" id="addIpList"><span class="host-mute">读取中…</span></div>
+        <div class="host-svc-note" id="addSvcNote"></div>
+        <div class="hp-svcdown" id="hostSvcDown" hidden>
+          <span>核心服务未运行，暂时无法接收配对。</span>
+          <button class="cbtn" data-host-act="go-self">去本机页看服务</button>
+        </div>
       </div>
     </div>
   </div>`;
   m.classList.add('show');
-  setTimeout(()=>{
-    const i = document.getElementById('addHost');
-    if(i) i.focus();
-  }, 40);
-}
-
-function addFail(msg){
-  const errEl = document.getElementById('addErr');
-  const goEl = document.getElementById('addGo');
-  const m = document.getElementById('addbox');
-  setWait(false);
-  if(goEl){ goEl.disabled = false; goEl.textContent = (m && m.dataset.dev) ? '配对' : '配对并添加'; }
-  if(!msg) return;            // 用户自己取消的：不报错，输入框留着
-  if(errEl){ errEl.textContent = msg; errEl.classList.add('show'); }
-  setPinBox('');   // 失败了这串 PIN 就作废，下次点会重新生成
-  const hostEl = document.getElementById('addHost');
-  if(hostEl) hostEl.focus();
+  addShowTab('client');
+  const list = document.getElementById('addIpList');
+  if(list) list.classList.add('masked');   // 每次进来都是遮住的
+  setTimeout(()=>{ const i = document.getElementById('addHost'); if(i) i.focus(); }, 40);
 }
 
 async function submitAdd(){
@@ -3455,26 +3435,22 @@ async function submitAdd(){
   const m = document.getElementById('addbox');
   const nameEl = document.getElementById('addName');
   const hostEl = document.getElementById('addHost');
+  const pwdEl = document.getElementById('addPwd');
   const errEl = document.getElementById('addErr');
   const goEl = document.getElementById('addGo');
   if(!window.sunmoon || !window.sunmoon.devices){ addFail('当前环境没有配对桥'); return; }
 
   const name = (nameEl ? nameEl.value : '').trim();
   const host = (hostEl ? hostEl.value : '').trim();
+  const password = (pwdEl ? pwdEl.value : '');
 
   if(errEl) errEl.classList.remove('show');
   if(!isIPv4(host)){ addFail(PAIR_MSG.bad_host); if(hostEl) hostEl.focus(); return; }
-
-  // PIN 由本机生成并显示，用户抄到被控端填。主机那边只接收、不生成。
-  const pin = makePin();
-  setPinBox(pin);
+  if(!/^[A-Za-z0-9]{4,16}$/.test(password)){ addFail(PAIR_MSG.bad_password_format); if(pwdEl) pwdEl.focus(); return; }
 
   pairBusy = true;
   if(goEl){ goEl.disabled = true; goEl.textContent = '正在配对…'; }
-  setWait(true, host, pin);   // 立刻告诉用户：现在在等被控端把这串数字填进去
-  // 主机上显示的设备名要是 ASCII，中文进不了配对请求的 URL；界面里的名字另存。
-  const wire = /^[\x20-\x7E]+$/.test(name) ? name : ('SunMoonLink-' + host);
-  const res = await window.sunmoon.devices.pair({ host, pin, name: wire });
+  const res = await window.sunmoon.devices.pair({ host, password, name });
   pairBusy = false;
 
   if(!res || !res.ok){
@@ -3482,13 +3458,12 @@ async function submitAdd(){
     addFail(code === 'cancelled' ? '' : (PAIR_MSG[code] || PAIR_MSG.pair_failed));
     return;
   }
-  setWait(false);
 
-  // 0.2-02：双向结果由主进程在配对成功后静默拉取/导入得到；失败一律降级为单向，不回滚配对。
+  // 0.2-09b：卡片名字以主进程给的为准（表单名 > 对方报的名字 > 新设备N > 重名加序号）
   const bidir = !!res.bidirectional;
   const bidirReason = bidir ? '' : (res.bidirReason || 'unknown');
   const devId = m ? m.dataset.dev : '';
-  const friendly = name || host;   // 名称留空就用 IP，和任务卡一致
+  const friendly = (res && res.name) || name || host;
   const exist = devId ? null : Object.values(DEVICES).find(x=>!x.self && x.host === host);
   const devPatch = { name: friendly, host, paired: true, bidirectional: bidir, bidirReason };
   let list;
@@ -3512,9 +3487,8 @@ async function submitAdd(){
   S.view = 'host'; S.lastView = 'host';
   render();
   if(bidir){
-    toast('已双向配对，这台机器也能被它访问');
+    toast('已配对，这台机器也能被它访问');
   } else {
-    // 单向：配对照样成功，提示可点开看原因（旧版本 / 服务没起 / 超时等）
     toast('配对成功（对方仍需再配一次）· 点此看原因', { onClick: () => showBidirReason(bidirReason) });
   }
 }
@@ -4018,11 +3992,7 @@ document.addEventListener('click', async e=>{
     return;
   }
 
-  if(act==='filter'){
-    S.filter = el.dataset.f;
-    renderPane();
-    return;
-  }
+
 
   if(act==='accent'){ S.accent = el.dataset.k; applyAccent(); render(); return; }
   if(act==='accentCustom'){ return; }
@@ -4228,8 +4198,43 @@ document.addEventListener('click', async e=>{
   if(act==='repair'){ askAdd(curDev()); return; }
   if(act==='addClose'){ closeAdd(); return; }
   if(act==='addGo'){ submitAdd(); return; }
+  if(act==='addtab'){ addShowTab(el.dataset.t); return; }
+  if(act==='addEye'){
+    // 只是把遮住的值换回真值，不额外请求；每次进弹窗都会重新遮上
+    const list = document.getElementById('addIpList');
+    if(list){
+      const show = list.classList.toggle('masked') === false;
+      list.querySelectorAll('.add2-ip').forEach(r=>{
+        const v = r.querySelector('.add2-ipv');
+        if(v) v.textContent = show ? (r.dataset.ip || '') : '_._._._';
+      });
+    }
+    return;
+  }
+  if(act==='pairPwdSave'){
+    const i = document.getElementById('pairPwdNew');
+    const pw = (i ? i.value : '').trim();
+    if(!/^[A-Za-z0-9]{4,16}$/.test(pw)){ toast('配对密码是 4–16 位字母或数字'); return; }
+    if(!window.sunmoon || !window.sunmoon.config){ toast('当前环境不能保存配置'); return; }
+    await window.sunmoon.config.set({ pairingPassword: pw });
+    if(i) i.value = '';
+    toast('配对密码已更新，新设备可以立刻用新密码配对');
+    return;
+  }
+  if(act==='selfNameSave'){
+    const i = document.getElementById('selfNameInput');
+    const nm = (i ? i.value : '').trim();
+    if(!nm){ toast('设备名称不能为空'); return; }
+    if(!window.sunmoon || !window.sunmoon.config){ toast('当前环境不能保存配置'); return; }
+    await window.sunmoon.config.set({ hostDeviceName: nm });
+    DEVICES.me.name = nm;
+    render();
+    toast('设备名称已保存');
+    return;
+  }
   if(act==='refreshList'){
     await smlDeviceApi('list');
+    if(window.HostView && window.HostView.refreshAll) window.HostView.refreshAll();
     render();
     toast('设备列表已刷新');
     return;
