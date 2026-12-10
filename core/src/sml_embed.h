@@ -51,6 +51,8 @@ public:
     void SetSlot(int x, int y, int w, int h);
     bool SlotSet() const { return slotSet_; }
     bool Hidden() const { return hidden_; }
+    // rect 0x0 由页面显式下发：弹窗/本机详情页打开时要求隐藏，与主窗口最小化分开记录。
+    bool HiddenByRect() const { return hiddenByRect_; }
     HWND Self() const { return self_; }
 
     // Re-reads the host geometry and repositions `self`. Cheap enough to call every frame;
@@ -74,6 +76,7 @@ private:
     unsigned lastDpi_ = 0;
     long lastOrgX_ = LONG_MIN, lastOrgY_ = LONG_MIN;
     bool hidden_ = false;
+    bool hiddenByRect_ = false;
     bool gone_ = false;
     double lastCheckMs_ = -1000.0;
 };

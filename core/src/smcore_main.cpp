@@ -1157,7 +1157,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             g_quit = true;
             break;
         }
-        const bool hostHidden = (st == sml::EmbedHost::State::Hidden);
+        const bool hostHidden =
+            (st == sml::EmbedHost::State::Hidden) || embed->HiddenByRect();
         bool clientSkipped = false;
         if (!hostHidden) {
             std::string serr;

@@ -84,7 +84,7 @@
   Pop $9
   Pop $0
   ${If} $9 != 0
-    MessageBox MB_ICONEXCLAMATION "核心服务没配好（退出码 $9），安装继续。$\r$\n$\r$\n「让别人连我」页面会显示服务未运行，$\r$\n细节看 $INSTDIR\backup\install-log.txt"
+    MessageBox MB_ICONEXCLAMATION "核心服务没配好（退出码 $9），安装继续。$\r$\n$\r$\n打开主界面「本机」卡片详情页可看到服务未运行，$\r$\n细节看 $INSTDIR\backup\install-log.txt"
   ${EndIf}
 
   ; 记住安装目录，Electron 侧据此定位 core 与服务

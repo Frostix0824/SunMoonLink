@@ -100,5 +100,33 @@ contextBridge.exposeInMainWorld('sunmoon', {
       ipcRenderer.on('render:status', handler);
       return () => ipcRenderer.removeListener('render:status', handler);
     }
+  },
+
+  /**
+   * 0.2-09：被控端能力并入主窗口（原 main/host-preload.js 的 12 个 host:* 通道，通道名不变）。
+   * 页面在「+」弹窗下半段与「本机」详情页使用；主进程 registerHostIpc() 未改。
+   */
+  host: {
+    status: () => ipcRenderer.invoke('host:status'),
+    start: () => ipcRenderer.invoke('host:start'),
+    stop: () => ipcRenderer.invoke('host:stop'),
+    addresses: () => ipcRenderer.invoke('host:addresses'),
+    identity: () => ipcRenderer.invoke('host:identity'),
+    clients: () => ipcRenderer.invoke('host:clients'),
+    logs: (n) => ipcRenderer.invoke('host:logs', n),
+    savePin: (pin, name) => ipcRenderer.invoke('host:pin', { pin, name }),
+    displays: () => ipcRenderer.invoke('host:displays'),
+    saveDisplay: (payload) => ipcRenderer.invoke('host:save-display', payload),
+    openClient: () => ipcRenderer.invoke('host:open-client'),
+    close: () => ipcRenderer.invoke('host:close'),
+    openLogs: () => ipcRenderer.invoke('logs:open'),
+    rendererLog: (payload) => ipcRenderer.send('logs:renderer', payload)
+  },
+
+  /** 主进程托盘 / 首次运行 → 打开「+」弹窗：payload = { segment: 'client'|'host', firstRun } */
+  onOpenPair: (cb) => {
+    const handler = (_e, payload) => cb(payload || {});
+    ipcRenderer.on('ui:open-pair', handler);
+    return () => ipcRenderer.removeListener('ui:open-pair', handler);
   }
 });

@@ -100,10 +100,23 @@ EmbedHost::State EmbedHost::Sync(Placement* out) {
         if (out) *out = p;
         return State::Placed;
     }
-    if (overlay_ && hidden_) {
+    // rect 0x0 是页面显式要求隐藏（打开「+」弹窗 / 本机详情页时下发）：只改语义、不加新命令。
+    // 与主窗口最小化的 hidden_ 分开记录，恢复时互不覆盖；不要再把 0 钳成 1x1。
+    const bool rectZero = slotSet_ && (slotW_ < 1 || slotH_ < 1);
+    if (rectZero) {
+        if (overlay_ && !hiddenByRect_) {
+            hiddenByRect_ = true;
+            ShowWindow(self_, SW_HIDE);
+            LOGI("rect 0x0 -> overlay hidden by request");
+        }
+        if (out) *out = p;
+        return State::Hidden;
+    }
+    if (overlay_ && (hidden_ || hiddenByRect_)) {
         hidden_ = false;
+        hiddenByRect_ = false;
         ShowWindow(self_, SW_SHOWNOACTIVATE);
-        LOGI("host restored -> overlay shown");
+        LOGI("host restored / rect restored -> overlay shown");
     }
 
     POINT org{0, 0};
@@ -146,8 +159,6 @@ EmbedHost::State EmbedHost::Sync(Placement* out) {
         h = ch - sy;
         clamped = true;
     }
-    if (w < 1) w = 1;
-    if (h < 1) h = 1;
 
     const int putX = overlay_ ? (int)org.x + sx : sx;
     const int putY = overlay_ ? (int)org.y + sy : sy;

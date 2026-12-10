@@ -1,0 +1,84 @@
+/* 0.2-09 单窗口：「+」弹窗两段 + 本机详情页被控四块。
+ * 只沿用 index.html 现有变量与 .panel / .row / .btn-mini / .sel 体系，不重做视觉。 */
+
+/* ---------- 「+」弹窗：两段 ---------- */
+.host-pair-dlg{
+  width:432px;max-width:calc(100vw - 32px);max-height:88vh;overflow-y:auto;
+}
+.hp-seg{margin-top:14px}
+.hp-seg-t{font-size:13px;font-weight:600;color:var(--ink)}
+.hp-seg .cd{margin-top:4px}
+.hp-sep{height:1px;background:var(--line);margin:16px 0 2px}
+.hp-seg input[type=text],.hp-seg input:not([type]){
+  width:100%;height:34px;margin-top:8px;padding:0 11px;border:1px solid var(--line);
+  border-radius:9px;background:#fff;color:var(--ink);font-size:13px;outline:none;
+}
+.hp-seg input:focus{border-color:var(--brand)}
+.hp-seg .pinbox{margin-top:10px}
+.hp-addr{display:flex;align-items:baseline;gap:10px;margin-top:10px;flex-wrap:wrap}
+.hp-addr-big{font-size:24px;font-weight:700;color:var(--brand);font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.hp-addr-alias{font-size:11.5px;color:var(--sub)}
+.hp-more{margin-top:6px}
+.hp-more summary{font-size:11.5px;color:var(--sub);cursor:pointer;user-select:none}
+.hp-more table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px}
+.hp-more th,.hp-more td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line-2);color:var(--ink-2)}
+.hp-more th{color:var(--sub);font-weight:500}
+.hp-id{margin-top:9px;font-size:11.5px;color:var(--sub)}
+.hp-id .mono{font-family:Consolas,"Courier New",monospace;color:var(--ink-2)}
+.hp-pinrow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.hp-pinrow input{
+  width:104px;height:34px;letter-spacing:6px;text-align:center;font-size:16px;
+  border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);outline:none;
+}
+.hp-pinrow input:focus{border-color:var(--brand)}
+.hp-pinout{font-size:11.5px;color:var(--sub)}
+.hp-svcdown{
+  margin-top:10px;padding:9px 11px;border-radius:9px;background:#fff7e8;border:1px solid #f0d9a8;
+  color:#8a5a12;font-size:12px;line-height:1.6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+#hostPairSeg.is-down{opacity:.72}
+
+/* ---------- 本机详情页：被控四块 ---------- */
+#hostSelfBlocks{margin-top:14px;display:flex;flex-direction:column;gap:12px}
+#hostSelfBlocks .panel{padding:2px 0}
+#hostSelfBlocks .row{flex-direction:column;align-items:stretch;gap:9px;padding:12px 15px}
+#hostSelfBlocks .rt{display:flex;flex-direction:column;gap:2px}
+#hostSelfBlocks .rt .t{font-size:13px;font-weight:600;color:var(--ink)}
+#hostSelfBlocks .rt .d{font-size:11.5px;color:var(--sub)}
+.host-svc{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.host-dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none}
+.host-dot.running{background:var(--ok);box-shadow:0 0 7px rgba(34,197,94,.6)}
+.host-dot.stopped{background:#f59e0b}
+.host-dot.error,.host-dot.not-installed{background:#e5484d}
+.host-svc-state{font-size:13px;font-weight:600;color:var(--ink)}
+.host-svc-path{font-family:Consolas,"Courier New",monospace;font-size:11px;color:var(--sub);word-break:break-all}
+.host-svc-actions{margin-left:auto;display:flex;gap:8px}
+.host-svc-note{font-size:11.5px;color:var(--sub)}
+.host-display{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.host-display .sel{flex:1;min-width:220px}
+.host-saveout{font-size:11.5px;color:var(--ok)}
+.host-saveout.err{color:#e5484d}
+.host-warn{margin-top:8px;padding:8px 11px;border-radius:8px;background:#fff7e8;border:1px solid #f0d9a8;color:#8a5a12;font-size:12px;line-height:1.6}
+.host-ok{margin-top:8px;padding:8px 11px;border-radius:8px;background:#eefaf2;border:1px solid #bfe8cd;color:#157a3c;font-size:12px;line-height:1.6}
+.host-ok.err{background:#fdecec;border-color:#f7c9c9;color:#c92a2a}
+.host-mute{margin-top:8px;font-size:11.5px;color:var(--sub);line-height:1.6}
+.host-clients{display:flex;flex-direction:column;gap:2px}
+.host-client{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line-2);font-size:12px}
+.host-client:last-child{border-bottom:0}
+.host-client .mono{font-family:Consolas,"Courier New",monospace;color:var(--sub);font-size:11px;word-break:break-all;text-align:right}
+.host-logs-details summary{cursor:pointer;font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:8px;user-select:none}
+.host-logs-pre{
+  margin-top:10px;background:#0b0d11;color:#a9b4c6;border-radius:9px;padding:10px;max-height:220px;
+  overflow:auto;font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-all;
+}
+
+/* 深色主题最小适配（不重做视觉） */
+html[data-theme=dark] .hp-seg input[type=text],
+html[data-theme=dark] .hp-seg input:not([type]),
+html[data-theme=dark] .hp-pinrow input{background:#12161d;border-color:#2c3440;color:#e8ecf3}
+html[data-theme=dark] .hp-more th,html[data-theme=dark] .hp-more td{border-color:#232b38}
+html[data-theme=dark] .hp-svcdown{background:#2b2113;border-color:#5a431c;color:#f0c674}
+html[data-theme=dark] .host-warn{background:#2b2113;border-color:#5a431c;color:#f0c674}
+html[data-theme=dark] .host-ok{background:#12291f;border-color:#1f5c43;color:#7fe6b8}
+html[data-theme=dark] .host-ok.err{background:#2b1a1c;border-color:#4a2629;color:#ff8b8b}
+html[data-theme=dark] .host-client{border-color:#232b38}
