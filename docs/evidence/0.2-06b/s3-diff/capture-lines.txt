@@ -1,0 +1,18 @@
+===== S3 conf=DISPLAY1 / config=DISPLAY2 -> 界面显示 DISPLAY1+差异提示，串流采主屏 =====
+--- host.log 关键行 ---
+[2026-12-10 21:11:50.465]: Warning: 配置的显示器不存在，改用主显示器: \\.\DISPLAY1
+[2026-12-10 21:11:50.468]: Warning: 配置的显示器不存在，改用主显示器: \\.\DISPLAY1
+[2026-12-10 21:11:50.473]: Info: Display device preparation mode is set to no_operation, topology will not be changed
+[2026-12-10 21:11:50.496]: Warning: 配置的显示器不存在，改用主显示器: \\.\DISPLAY1
+[2026-12-10 21:11:50.713]: Info: CLIENT CONNECTED
+[2026-12-10 21:11:51.263]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 2560x1440, Offset: 2560x0
+[2026-12-10 21:11:51.264]: Info: Desktop resolution [2560x1440], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [180Hz], Requested frame rate [60fps]
+[2026-12-10 21:11:51.269]: Info: Initial display: 2560x1440, encoding: 1920x1080, scale: 0.75x0.75
+[2026-12-10 21:12:01.079]: Info: CLIENT DISCONNECTED
+--- client.log 关键行 ---
+===== init-stress：共 1 次，每次串流 10 秒 =====
+[init] T2 开始初始化（就绪口径 = 显示第 1 帧；超时 15000 ms）
+  画面输出就绪: 1920x1080 | 解码 h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.967] I 画幅映射: 缓冲 1264x681 视频 1920x1080 -> 矩形 26,0 1211x681（等比系数 0.6306）
+SMLINIT result=ok init_ms=630
+共 1 次、成功 1、超时 0、失败 0、最慢 630 ms、中位数 630 ms
