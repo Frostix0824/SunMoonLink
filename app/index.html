@@ -6,6 +6,7 @@
 <title>SunMoonLink</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'">
 <script src="bridge.js"></script>
+<link rel="stylesheet" href="host-view.css">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -1476,6 +1477,7 @@ function viewSelf(d){
         <div class="po-t">已关闭被控</div>
         <div class="po-d">任何设备都无法连接这台电脑，需要时再打开即可</div>
       </div>`}
+      ${window.HostView ? window.HostView.selfBlocks(d) : ''}
   </div>`;
 }
 
@@ -2486,6 +2488,16 @@ function videoFollow(){
   const now = performance.now();
   for(const s of VIDEO.sessions.values()){
     if(!s.mounted) continue;
+    // 0.2-09：「+」弹窗 / 本机详情页打开时，显式下发 0x0 让 core 隐藏 overlay（解码不停）。
+    if(VIDEO.hostHide){
+      if(now - s.sentAt >= 100){
+        s.sentAt = now;
+        if(window.sunmoon && window.sunmoon.renderer){
+          window.sunmoon.renderer.setRect({ key:s.key, rect:{x:0,y:0,w:0,h:0} });
+        }
+      }
+      continue;
+    }
     const r = rectOfEl(s.el);
     if(!r) continue;
     const L = s.last;
@@ -2891,7 +2903,7 @@ function render(){
     // 切标签 = 换一路：断开旧的自有 autoMountSoon 负责（它要 await 旧会话真的退干净再连新的，
     // 这里再顺手 fire-and-forget 一次会让两边抢时序，反而撞主机的「还有应用没结束」）
     autoMountSoon();
-  } else if(VIDEO.sessions.size) videoUnmount();
+  } else if(VIDEO.sessions.size && !VIDEO.hostHide) videoUnmount();
   paintStats();
   lockHintPaint();
   document.getElementById('win').classList.toggle('trufull', !!S.full && S.remote);
@@ -3347,7 +3359,7 @@ function setWait(on, host, pin){
   const t0 = Date.now();
   const paint = ()=>{
     const s = Math.floor((Date.now() - t0) / 1000);
-    w.innerHTML = '请在被控端打开 SunMoonLink →「让别人连我」，把这 4 位数字填进去：<b>' + esc(pin || '----') + '</b>'
+    w.innerHTML = '请在被控端点「+」→「允许其他设备连接」，把这 4 位数字填进去：<b>' + esc(pin || '----') + '</b>'
       + (host ? '　主机 ' + esc(host) : '')
       + ' · 已等 <b>' + s + '</b> 秒 / 最多 60 秒';
   };
@@ -3375,18 +3387,47 @@ function askAdd(dev){
   let m = document.getElementById('addbox');
   if(!m){ m = document.createElement('div'); m.id='addbox'; m.className='cmask'; document.body.appendChild(m); }
   m.dataset.dev = d ? d.id : '';
-  m.innerHTML = `<div class="cdlg">
-    <div class="ct">${d ? '配对这台电脑' : '添加设备'}</div>
-    <div class="cd">填被控端的 IP。点下面的按钮后，这里会生成 4 位数字，把它抄到被控端填一次。</div>
-    <input class="pwdin" id="addName" type="text" maxlength="24" placeholder="设备名称（可留空）" value="${d ? esc(d.name) : ''}">
-    <input class="pwdin" id="addHost" type="text" maxlength="64" placeholder="IP 地址，例如 192.168.1.10" value="${d ? esc(d.host || '') : ''}">
-    <div class="pinbox" id="addPinBox">----</div>
-    <div class="hint">这 4 位只用于这一次配对，不会保存。被控端要点开「让别人连我」，在第 4 个卡片的输入框里填。</div>
-    <div class="pairwait" id="addWait"></div>
-    <div class="pairerr" id="addErr"></div>
-    <div class="cbtns">
-      <button class="cbtn" data-act="addClose" id="addCancel">取消</button>
-      <button class="cbtn pri" data-act="addGo" id="addGo">${d ? '配对' : '配对并添加'}</button>
+  m.innerHTML = `<div class="cdlg host-pair-dlg">
+    <div class="ct">添加或配对设备</div>
+
+    <div class="hp-seg">
+      <div class="hp-seg-t">连接其他设备</div>
+      <div class="cd">输入对方的地址；对方屏幕会显示 4 位 PIN，填进来即可。</div>
+      <input class="pwdin" id="addName" type="text" maxlength="24" placeholder="设备名称（可留空）" value="${d ? esc(d.name) : ''}">
+      <input class="pwdin" id="addHost" type="text" maxlength="64" placeholder="IP 地址，例如 192.168.1.10" value="${d ? esc(d.host || '') : ''}">
+      <div class="pinbox" id="addPinBox">----</div>
+      <div class="hint">这 4 位只用于这一次配对，不会保存。对方在「允许其他设备连接」一段输入这 4 位数字。</div>
+      <div class="pairwait" id="addWait"></div>
+      <div class="pairerr" id="addErr"></div>
+      <div class="cbtns">
+        <button class="cbtn" data-act="addClose" id="addCancel">取消</button>
+        <button class="cbtn pri" data-act="addGo" id="addGo">${d ? '配对' : '配对并添加'}</button>
+      </div>
+    </div>
+
+    <div class="hp-sep"></div>
+
+    <div class="hp-seg" id="hostPairSeg">
+      <div class="hp-seg-t">允许其他设备连接</div>
+      <div class="cd">把这台设备的地址给对方，在对方那边发起配对，然后把对方屏幕上的 4 位 PIN 填到这里。</div>
+      <div class="hp-addr">
+        <span class="hp-addr-big" id="hostAddrBig">—</span>
+        <span class="hp-addr-alias" id="hostAddrAlias"></span>
+      </div>
+      <details class="hp-more">
+        <summary>其他网卡地址（虚拟网卡默认折叠，不要抄这些）</summary>
+        <table><thead><tr><th>地址</th><th>网卡</th><th>类型</th></tr></thead><tbody id="hostAddrTable"></tbody></table>
+      </details>
+      <div class="hp-id">唯一 ID <span class="mono" id="hostUniqueId">—</span></div>
+      <div class="hp-pinrow">
+        <input id="hostPin" type="text" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
+        <button class="cbtn pri" id="hostPinSubmit" data-host-act="pin-submit">提交 PIN</button>
+        <span class="hp-pinout" id="hostPinOut"></span>
+      </div>
+      <div class="hp-svcdown" id="hostSvcDown" hidden>
+        <span>核心服务未运行，暂时无法接收配对。</span>
+        <button class="cbtn" data-host-act="go-self">去本机页看服务</button>
+      </div>
     </div>
   </div>`;
   m.classList.add('show');
@@ -4337,9 +4378,9 @@ const BIDIR_REASON_MSG = {
   peer_unreachable:      '连不上对方的客户端服务（47984）：对方可能没装被控端、服务没启动，或网络不通。配对本身已成功，只是对方还不能直接连回来。',
   peer_http_:            '对方的证书服务暂时不可用（HTTP 错误），可稍后重新配对。',
   local_identity_missing:'本机还没有客户端证书，重启一次 SunMoonLink 后再配对即可。',
-  host_service_down:    '本机被控端服务没在运行，无法把对方证书写入本机信任名单。请在「让别人连我」里启动服务后重新配对。',
-  local_token:           '本机被控端鉴权失败（本地 token 不对），请在「让别人连我」页面检查服务状态后重新配对。',
-  import_rejected:       '本机信任名单拒绝了导入请求，可在「让别人连我」页面检查服务状态后重新配对。',
+  host_service_down:    '本机被控端服务没在运行，无法把对方证书写入本机信任名单。请在「允许其他设备连接」里启动服务后重新配对。',
+  local_token:           '本机被控端鉴权失败（本地 token 不对），请在「允许其他设备连接」页面检查服务状态后重新配对。',
+  import_rejected:       '本机信任名单拒绝了导入请求，可在「允许其他设备连接」页面检查服务状态后重新配对。',
   local_host_unavailable:'本机被控端管理接口不可用，无法写入信任名单。',
   import_failed:         '双向证书导入失败，配对本身已成功；稍后重新配对即可。',
   unknown:               '双向配对过程中出现未知问题，配对本身已成功；可稍后重新配对。'
@@ -4475,5 +4516,6 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
     }
   });
 }</script>
+<script src="host-view.js"></script>
 </body>
 </html>

@@ -25,7 +25,7 @@ function buildMenu({ status, primaryIp, onOpenMain, onOpenHost, onStart, onStop,
     { label: `本机是否可被连接：${text}`, enabled: false },
     { label: primaryIp ? `本机地址：${primaryIp}` : '本机地址：未找到', enabled: false },
     {
-      label: '让别人连我（配对 / 地址）',
+      label: '配对…',
       click: onOpenHost
     },
     { type: 'separator' },

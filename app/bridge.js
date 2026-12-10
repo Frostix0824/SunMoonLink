@@ -84,7 +84,7 @@
 
   /* ===================== 3. 写盘 ===================== */
   function snapshot() {
-    // 0.2-06：hostDisplay 由「让别人连我」窗口经 host:save-display 单独写，
+    // 0.2-06：hostDisplay 由「本机」详情页选屏块经 host:save-display 单独写（0.2-09 起并入主窗口），
     // 主窗口保存设置时必须原样带回，否则整份快照覆盖会把选屏记录抹掉。
     let hostDisplay = null;
     try {

@@ -182,38 +182,30 @@ function applyLoginItem(enabled) {
 
 /* ---------- 阶段 B：被控端（core 以服务运行） ---------- */
 let hostManager = null;
-let hostWindow = null;
 let trayAlive = false;
 let trayTimer = null;
 
-function createHostWindow() {
-  if (hostWindow && !hostWindow.isDestroyed()) {
-    hostWindow.show();
-    hostWindow.focus();
-    return hostWindow;
+/**
+ * 0.2-09：全应用只有一个主窗口。托盘「配对…」与首次运行都走这里：
+ * 确保主窗口存在并前置，再通知渲染层打开「+」弹窗。
+ * segment: 'client' = 连接其他设备（上半段）；'host' = 允许其他设备连接（下半段）。
+ */
+function openPairDialog(segment = 'client', firstRun = false) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createMainWindow();
   }
-  hostWindow = new BrowserWindow({
-    width: 900,
-    height: 860,
-    title: '让别人连我 · SunMoonLink',
-    icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
-    backgroundColor: '#0e1014',
-    autoHideMenuBar: true,
-    show: false,
-    webPreferences: {
-      preload: path.join(__dirname, 'host-preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true
-    }
-  });
-  hostWindow.once('ready-to-show', () => hostWindow.show());
-  hostWindow.on('closed', () => {
-    hostWindow = null;
-  });
-  attachRendererLogging(hostWindow, 'host');
-  hostWindow.loadFile(path.join(__dirname, '..', 'app', 'host.html'));
-  return hostWindow;
+  const win = mainWindow;
+  if (!win) return;
+  win.show();
+  win.focus();
+  const send = () => {
+    if (!win.isDestroyed()) win.webContents.send('ui:open-pair', { segment, firstRun });
+  };
+  if (win.webContents.isLoading()) {
+    win.webContents.once('did-finish-load', send);
+  } else {
+    send();
+  }
 }
 
 async function refreshTray() {
@@ -238,7 +230,7 @@ async function refreshTray() {
         createMainWindow();
       }
     },
-    onOpenHost: () => createHostWindow(),
+    onOpenHost: () => openPairDialog('host'),
     onStart: async () => {
       await hostManager.start();
       setTimeout(refreshTray, 1500);
@@ -293,7 +285,8 @@ function registerHostIpc() {
     return true;
   });
   ipcMain.handle('host:close', () => {
-    if (hostWindow && !hostWindow.isDestroyed()) hostWindow.close();
+    // 0.2-09：独立被控窗口已删；通道名保留，改为关主窗口（走现有收托盘逻辑）。
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
   });
 }
 
@@ -568,8 +561,8 @@ function startStatusWatch(key) {
 const hwndToHex = (handle) => '0x' + handle.readBigUInt64LE(0).toString(16).toUpperCase();
 
 const renderRectLine = (slot) =>
-  `rect ${Math.round(slot.x)} ${Math.round(slot.y)} ${Math.max(1, Math.round(slot.w))} ` +
-  `${Math.max(1, Math.round(slot.h))}\n`;
+  // 0.2-09：0x0 是页面显式要求 overlay 隐藏（core 侧按 rect 0x0 → SW_HIDE），不能再钳成 1。
+  `rect ${Math.round(slot.x)} ${Math.round(slot.y)} ${Math.round(slot.w)} ${Math.round(slot.h)}\n`;
 
 /** 0.2-03：相对模式锁定开关。只往 stdin 写 lock/unlock，位移完全交给 core（raw delta），
  *  主进程不算坐标。返回 false 表示这一路没有可写的 core 进程。 */
@@ -1643,7 +1636,7 @@ if (!app.requestSingleInstanceLock()) {
           mainWindow.focus();
         }
       },
-      onOpenHost: () => createHostWindow(),
+      onOpenHost: () => openPairDialog('host'),
       onStart: () => hostManager.start().then(() => setTimeout(refreshTray, 1500)),
       onStop: () => hostManager.stop().then(() => setTimeout(refreshTray, 1500)),
       onQuit: () => {
@@ -1657,8 +1650,9 @@ if (!app.requestSingleInstanceLock()) {
     refreshTray();
     trayTimer = setInterval(refreshTray, 8000);
 
-    // 首次运行（core 还没生成过身份）：直接把「让别人连我」摆到前台
-    if (hostManager.needsSetup()) createHostWindow();
+    // 0.2-09 首次运行：不再弹第二个窗口；主窗口加载后打开「+」弹窗并停在「连接其他设备」。
+    // --tray 开机自启只驻托盘，不主动弹窗。
+    if (!startToTray && hostManager.needsSetup()) openPairDialog('client', true);
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
