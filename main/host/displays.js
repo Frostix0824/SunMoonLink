@@ -325,40 +325,73 @@ function sameGeometry(a, b) {
 }
 
 /**
- * 启动/打开页面时解析当前应选哪块屏。
- * 优先级：
- *   1. conf 里 output_name 指向的名字在当前枚举里 → 选中（conf 是事实来源，含手工脏配置检测）；
- *   2. 持久化 device_id（GUID）命中；
- *   3. 坐标+分辨率最近匹配；
- *   4. 都失败 → 回退主屏并给提示。
- * 返回 { status, selectedName, warning, confMissing }。
+ * 0.2-06b：选屏「单一真相」。
+ *
+ * 背景：0.2-06 有两份记录——sunshine.conf 的 output_name（采集层只认它、优先级最高）
+ * 与 Electron config.json 的 hostDisplay（只供界面 GUID/坐标兜底）。旧逻辑里 conf 名字
+ * 命中会在 GUID/坐标兜底之前短路，导致界面提示的屏和实际采集的屏可能不是同一块。
+ *
+ * 现在以 conf 的 output_name 为唯一真相：
+ *   - 打开设置页先读 conf 实际值作为当前选中；hostDisplay 只在 conf 失效（空 / 名字枚举不到）
+ *     时用于「找回」；
+ *   - 每次解析出「最终该采哪块」，若与 conf 现值不同，调用方负责把结果同步写回 conf
+ *     （走先读全量再合并提交），只在不同时写，避免每次打开页面都触发 core 规范化重载；
+ *   - conf 现值与持久化上次选择不一致（用户手改过 conf）时，界面显示 conf 实际值并标
+ *     「与上次选择不同，已按实际配置显示」。
+ *
+ * 解析优先级（conf 有效时一律以 conf 为准，不再被 GUID/坐标分支短路）：
+ *   0) conf 写了名字但当前枚举不到（脏配置，如手工 \\.\DISPLAY9）→ 选中主屏并告警，
+ *      由调用方把回退结果同步写回 conf；
+ *   1) conf 名字在当前枚举里 → 直接选中 conf（唯一真相）；
+ *   2) conf 为空 / 失效：持久化 device_id（GUID）命中；
+ *   3) 坐标+分辨率最近匹配；
+ *   4) 都失败 → 回退主屏并给提示；
+ *   5) 无 conf 无持久化 → 默认主屏（不自动写盘，由调用方按 conf 是否为空决定）。
+ * 返回 { status, selectedName, warning, confMissing, confName, confChanged, diffFromPersisted }。
  */
 function resolveSelection({ items, conf, persisted }) {
   const byName = new Map(items.map((i) => [i.name, i]));
   const primary = items.find((i) => i.primary) || items[0] || null;
   const confName = (conf && conf.output_name) || '';
+  const persistedName = persisted && persisted.selected ? persisted.selected.name : '';
+  // 与 Electron config.json 里「上次保存的选择」是否不一致（用户手改 conf 的场景）。
+  const diffFromPersisted = !!(confName && persistedName && confName !== persistedName);
 
   // 0) 脏配置：conf 写了名字但当前枚举不到（如手工写 \\.\DISPLAY9）。
-  //    core 串流时会在显示设备层回退主屏（0.2-05 用例 D），但界面必须可见告警。
+  //    core 串流时会在显示设备层回退主屏（0.2-05 用例 D），界面必须可见告警，
+  //    并把回退到的主屏同步写回 conf，让「界面说的」和「采集层认的」一致。
   if (confName && !byName.has(confName)) {
     return {
       status: 'dirty_config',
       selectedName: primary ? primary.name : '',
       confMissing: confName,
-      warning: `配置的屏幕 ${confName} 当前不存在，串流时会回退到主屏（${primary ? primary.name : '未枚举到主屏'}）。请在下面重新选择一块屏幕并保存。`
+      confName,
+      confChanged: !!primary && confName !== primary.name,
+      diffFromPersisted,
+      warning: `配置的屏幕 ${confName} 当前不存在，串流时会回退到主屏（${primary ? primary.name : '未枚举到主屏'}）。已按实际可用屏幕显示，保存后生效。`
     };
   }
 
-  // 1) conf 名字命中（服务重启后仍生效的事实来源）
+  // 1) conf 名字命中：唯一真相，直接选中，不做 GUID/坐标兜底（避免界面与采集不一致）。
   if (confName && byName.has(confName)) {
-    return { status: 'ok', selectedName: confName, warning: '' };
+    return { status: 'ok', selectedName: confName, warning: '', confName, confChanged: false, diffFromPersisted };
   }
 
-  // 2) 持久化 GUID 命中
+  // 2) conf 为空 / 失效：持久化 GUID 命中
   const sel = persisted && persisted.selected;
   if (sel && sel.device_id) {
     const hit = items.find((i) => i.device_id === sel.device_id);
-    if (hit) return { status: 'ok', selectedName: hit.name, warning: '' };
+    if (hit) {
+      // conf 为空（或失效但名字恰好不在枚举里已在上面 0 处理）→ 解析结果与 conf 不同，需写回。
+      return {
+        status: 'ok',
+        selectedName: hit.name,
+        warning: '',
+        confName,
+        confChanged: confName !== hit.name,
+        diffFromPersisted: false
+      };
+    }
 
     // 3) 坐标 + 分辨率最近匹配
     const geo = items
@@ -369,7 +402,10 @@ function resolveSelection({ items, conf, persisted }) {
       return {
         status: 'matched_by_geometry',
         selectedName: geo.i.name,
-        warning: `原屏幕编号已变化，已按位置和分辨率匹配到 ${geo.i.name}，请确认后保存。`
+        warning: `原屏幕编号已变化，已按位置和分辨率匹配到 ${geo.i.name}，并同步写入实际配置。`,
+        confName,
+        confChanged: confName !== geo.i.name,
+        diffFromPersisted: false
       };
     }
 
@@ -378,16 +414,19 @@ function resolveSelection({ items, conf, persisted }) {
       return {
         status: 'fallback_primary',
         selectedName: primary.name,
-        warning: `原屏幕不在了，已改用主屏（${primary.name}）。`
+        warning: `原屏幕不在了，已改用主屏（${primary.name}），并同步写入实际配置。`,
+        confName,
+        confChanged: confName !== primary.name,
+        diffFromPersisted: false
       };
     }
   }
 
-  // 无 conf、无持久化：默认高亮主屏，但不自动写盘
+  // 5) 无 conf、无持久化：默认主屏。conf 为空与解析结果不同，按「不同才写」规则由调用方对齐写回一次。
   if (primary) {
-    return { status: 'default_primary', selectedName: primary.name, warning: '' };
+    return { status: 'default_primary', selectedName: primary.name, warning: '', confName, confChanged: confName !== primary.name, diffFromPersisted };
   }
-  return { status: 'no_display', selectedName: '', warning: '没有枚举到任何物理屏幕。' };
+  return { status: 'no_display', selectedName: '', warning: '没有枚举到任何物理屏幕。', confName, confChanged: false, diffFromPersisted };
 }
 
 /** 组装本次改动的 4 个键：output_name + 三个连带 no_operation（调用方再与 conf 全量键合并后整体提交）。 */

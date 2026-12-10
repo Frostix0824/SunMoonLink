@@ -211,9 +211,41 @@ class HostManager {
   }
 
   /**
+   * 0.2-06b：把解析出的「最终该采哪块屏」同步写回 sunshine.conf 的 output_name。
+   * 走 0.2-06 修好的「先读全量键 → 合并 → 整体 POST /api/config」，避免提交集替换抹掉其它键；
+   * 只在解析结果与 conf 现值不同时调用（调用方判断），避免每次打开页面都触发 core 规范化重载。
+   * 三个 no_operation 适配项只在用户主动「保存选屏」时写，这里只对齐 output_name，不碰它们。
+   * 返回 { ok, wrote, from, to, error }。
+   */
+  async syncConfOutputName(item, fromName) {
+    const toName = item && item.name ? item.name : '';
+    if (!toName) return { ok: false, wrote: false, from: fromName || '', to: '', error: '没有可写回的屏幕名' };
+    if (fromName === toName) return { ok: true, wrote: false, from: fromName || '', to: toName };
+
+    const fileMap = displays.readConfMap(this.configDir);
+    const fullConfig = { ...fileMap, output_name: toName };
+    try {
+      await this.api.setConfig(fullConfig);
+    } catch (e) {
+      return { ok: false, wrote: false, from: fromName || '', to: toName, error: `写回 /api/config 失败：${e && e.message}` };
+    }
+    // 回读确认：该 fork POST 落盘可能被规范化忽略，必须核对文件里的实际值。
+    const after = displays.readConf(this.configDir);
+    const wrote = after.output_name === toName;
+    return {
+      ok: wrote,
+      wrote,
+      from: fromName || '',
+      to: toName,
+      error: wrote ? '' : `写回后 conf output_name 仍为 ${after.output_name || '（空）'}，未变成 ${toName}`
+    };
+  }
+
+  /**
    * 0.2-06：被控端选屏状态。合并 /api/config 的 display_devices（GUID + \\.\DISPLAYx + PRIMARY）
-   * 与本机物理屏，读 sunshine.conf 当前 output_name，再按持久化记录做 GUID→坐标→主屏的漂移解析。
-   * 服务没起时返回 serviceDown，界面给提示。
+   * 与本机物理屏，读 sunshine.conf 当前 output_name（唯一真相），conf 失效时再按持久化记录做
+   * GUID→坐标→主屏的漂移解析。0.2-06b：解析结果与 conf 不同时，把最终屏同步写回 conf。
+   * 服务没起时返回 serviceDown，界面给提示（不写 conf）。
    */
   async displayStatus() {
     const conf = displays.readConf(this.configDir);
@@ -221,6 +253,20 @@ class HostManager {
     const { items, osSource, serviceDown, apiError } = await this.enumerateDisplayItems();
     const resolved = displays.resolveSelection({ items, conf, persisted });
     const selected = items.find((i) => i.name === resolved.selectedName) || null;
+
+    // 0.2-06b 单一真相：解析出的最终屏与 conf 现值不一致（conf 为空 / 脏配置 / 漂移兜底命中）时，
+    // 自动把 output_name 对齐写回 conf；只在不同时写，且不碰三个 no_operation 适配项。
+    let sync = { attempted: false, ok: false, wrote: false, from: conf.output_name || '', to: resolved.selectedName || '', error: '' };
+    if (!serviceDown && resolved.selectedName && resolved.confChanged) {
+      sync.attempted = true;
+      const r = await this.syncConfOutputName(selected, conf.output_name);
+      sync = { attempted: true, ok: r.ok, wrote: r.wrote, from: r.from, to: r.to, error: r.error || '' };
+      if (r.ok && r.wrote) {
+        // 写回成功后以文件实际值刷新本次返回的 conf，界面「当前配置」立刻显示新值。
+        conf.output_name = r.to;
+      }
+    }
+
     return {
       serviceDown,
       apiError,
@@ -237,6 +283,8 @@ class HostManager {
       selectedName: resolved.selectedName,
       warning: resolved.warning,
       confMissing: resolved.confMissing || '',
+      diffFromPersisted: !!resolved.diffFromPersisted,
+      sync,
       selected: selected ? displays.buildPersistedRecord(selected) : null
     };
   }

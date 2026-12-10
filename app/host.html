@@ -112,11 +112,14 @@
       <span id="displaySaveOut" class="saveout"></span>
     </div>
     <div id="displayWarn" class="warnbox" style="display:none"></div>
+    <div id="displayDiff" class="warnbox" style="display:none"></div>
+    <div id="displaySync" class="okbox" style="display:none"></div>
     <div class="muted" id="displayCurrent" style="margin-top:10px; line-height:1.6"></div>
     <div class="muted" id="displayRec" style="margin-top:4px; line-height:1.6"></div>
     <div class="muted" style="margin-top:8px; font-size:12px">
       说明：两个适配项关闭是全局配置，官方 Moonlight 客户端连这台机时也不会再自动改分辨率（有意取舍）。
-      编号（\.\DISPLAYx）在插拔 / 换线后可能重排，程序会按设备 GUID、再按坐标+分辨率兜底匹配，都失败则回退主屏并提示。
+      实际采集哪块屏以配置文件里的 output_name 为唯一真相：打开本页会先读它作为当前选中；编号（\.\DISPLAYx）在插拔 / 换线后可能重排，
+      程序会在 output_name 失效时按设备 GUID、再按坐标+分辨率兜底匹配，都失败则回退主屏，并把最终结果同步写回 output_name，保证界面与实际采集一致。
     </div>
   </div>
 
@@ -194,9 +197,15 @@
   async function loadDisplays() {
     const sel = $('displaySelect');
     const warn = $('displayWarn');
+    const diff = $('displayDiff');
+    const sync = $('displaySync');
     const out = $('displaySaveOut');
     out.textContent = '';
     out.className = 'saveout';
+    diff.style.display = 'none';
+    diff.textContent = '';
+    sync.style.display = 'none';
+    sync.textContent = '';
     let st;
     try {
       st = await window.host.displays();
@@ -248,6 +257,22 @@
     } else {
       warn.style.display = 'none';
       warn.textContent = '';
+    }
+    // 0.2-06b：conf 实际值与 Electron config.json 上次保存的选择不一致（用户手改过 conf）。
+    // 界面以下拉选中的 conf 实际值为准，旁边明确标一句差异，不静默。
+    if (st.diffFromPersisted) {
+      const persistedName = st.persisted && st.persisted.selected ? st.persisted.selected.name : '';
+      diff.style.display = 'block';
+      diff.className = 'warnbox';
+      diff.textContent = `与上次选择不同，已按实际配置显示：配置文件当前为 ${st.selectedName || '（空）'}，上次界面保存的是 ${persistedName || '（无记录）'}。`;
+    }
+    // 0.2-06b：解析结果与 conf 不同时，主进程已把最终屏同步写回 conf；把结果明示给用户。
+    if (st.sync && st.sync.attempted) {
+      sync.style.display = 'block';
+      sync.className = st.sync.ok ? 'okbox' : 'warnbox';
+      sync.textContent = st.sync.ok
+        ? `已按解析结果把实际采集屏同步写入配置：${st.sync.from || '（空）'} → ${st.sync.to}（重启服务后生效）。`
+        : `自动同步写回配置失败：${st.sync.error || '未知错误'}，请手动选择并保存。`;
     }
     const c = st.conf || {};
     const selItem = (st.items || []).find((i) => i.name === st.selectedName);

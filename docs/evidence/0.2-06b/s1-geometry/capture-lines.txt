@@ -1,0 +1,19 @@
+===== S1 假GUID+真坐标 -> 坐标命中 DISPLAY2，conf 自动写 DISPLAY2 =====
+--- host.log 关键行 ---
+[2026-12-10 21:05:53.337]: Warning: 配置的显示器不存在，改用主显示器: \\.\DISPLAY2
+[2026-12-10 21:05:53.340]: Warning: 配置的显示器不存在，改用主显示器: \\.\DISPLAY2
+[2026-12-10 21:05:53.345]: Info: Display device preparation mode is set to no_operation, topology will not be changed
+[2026-12-10 21:05:53.350]: Info: Changing display modes to: 
+[2026-12-10 21:05:54.099]: Warning: 配置的显示器不存在，改用主显示器: \\.\DISPLAY2
+[2026-12-10 21:05:54.874]: Info: CLIENT CONNECTED
+[2026-12-10 21:05:55.523]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 2560x1600, Offset: 0x0
+[2026-12-10 21:05:55.526]: Info: Desktop resolution [2560x1600], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [180Hz], Requested frame rate [60fps]
+[2026-12-10 21:05:55.534]: Info: Initial display: 2560x1600, encoding: 1728x1080, scale: 0.675x0.675
+[2026-12-10 21:06:05.337]: Info: CLIENT DISCONNECTED
+--- client.log 关键行 ---
+===== init-stress：共 1 次，每次串流 10 秒 =====
+[init] T2 开始初始化（就绪口径 = 显示第 1 帧；超时 15000 ms）
+  画面输出就绪: 1728x1080 | 解码 h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   2.383] I 画幅映射: 缓冲 1264x681 视频 1728x1080 -> 矩形 87,0 1090x681（等比系数 0.6306）
+SMLINIT result=ok init_ms=744
+共 1 次、成功 1、超时 0、失败 0、最慢 744 ms、中位数 744 ms

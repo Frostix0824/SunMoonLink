@@ -1,0 +1,34 @@
+===== S2 假GUID+假坐标 -> 回退 DISPLAY1（自动适配轮，无 no_operation） =====
+--- host.log 关键行 ---
+[2026-12-10 21:08:28.622]: Warning: 配置的显示器不存在，改用主显示器: \\.\DISPLAY1
+[2026-12-10 21:08:28.625]: Warning: 配置的显示器不存在，改用主显示器: \\.\DISPLAY1
+[2026-12-10 21:08:28.630]: Info: Display device preparation mode is set to no_operation, topology will not be changed
+[2026-12-10 21:08:28.635]: Info: Changing display modes to: 
+[2026-12-10 21:08:29.680]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 1920x1080, Offset: 2560x0
+[2026-12-10 21:08:29.687]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [59.951Hz], Requested frame rate [60fps]
+[2026-12-10 21:08:30.359]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 1920x1080, Offset: 2560x0
+[2026-12-10 21:08:30.362]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [59.951Hz], Requested frame rate [60fps]
+[2026-12-10 21:08:30.738]: Warning: 配置的显示器不存在，改用主显示器: \\.\DISPLAY1
+[2026-12-10 21:08:30.961]: Info: CLIENT CONNECTED
+[2026-12-10 21:08:31.520]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 1920x1080, Offset: 2560x0
+[2026-12-10 21:08:31.521]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [59.951Hz], Requested frame rate [60fps]
+[2026-12-10 21:08:31.536]: Info: Initial display: 1920x1080, encoding: 1920x1080, scale: 1x1
+[2026-12-10 21:08:41.330]: Info: CLIENT DISCONNECTED
+--- client.log 关键行 ---
+===== init-stress：共 1 次，每次串流 10 秒 =====
+[init] T2 开始初始化（就绪口径 = 显示第 1 帧；超时 15000 ms）
+  画面输出就绪: 1920x1080 | 解码 h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   3.075] I 画幅映射: 缓冲 1264x681 视频 1920x1080 -> 矩形 26,0 1211x681（等比系数 0.6306）
+SMLINIT result=ok init_ms=643
+共 1 次、成功 1、超时 0、失败 0、最慢 643 ms、中位数 643 ms
+===== S2 补充：等价用户点过保存（三个 no_operation），主屏原生分辨率 =====
+--- host.log ---
+[2026-12-10 21:10:08.540]: Info: Display device preparation mode is set to no_operation, topology will not be changed
+[2026-12-10 21:10:09.400]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 2560x1440, Offset: 2560x0
+[2026-12-10 21:10:09.401]: Info: Desktop resolution [2560x1440], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [180Hz], Requested frame rate [60fps]
+[2026-12-10 21:10:09.411]: Info: Initial display: 2560x1440, encoding: 1920x1080, scale: 0.75x0.75
+--- client.log ---
+===== init-stress：共 1 次，每次串流 10 秒 =====
+[   1.040] I 画幅映射: 缓冲 1264x681 视频 1920x1080 -> 矩形 26,0 1211x681（等比系数 0.6306）
+SMLINIT result=ok init_ms=648
+共 1 次、成功 1、超时 0、失败 0、最慢 648 ms、中位数 648 ms
