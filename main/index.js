@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
 const https = require('node:https');
+const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const { createConfigStore } = require('./config');
@@ -234,6 +235,7 @@ async function refreshTray() {
     onStart: async () => {
       await hostManager.start();
       setTimeout(refreshTray, 1500);
+      pushPairingSecret('托盘启动');
     },
     onStop: async () => {
       await hostManager.stop();
@@ -253,6 +255,7 @@ function registerHostIpc() {
   ipcMain.handle('host:start', async () => {
     const r = await hostManager.start();
     appLog(r.ok ? 'INFO' : 'ERROR', `host:start 结果 ok=${r.ok} out=${String(r.out || '').slice(0, 200)}`);
+    if (r.ok) pushPairingSecret('服务启动');
     return r;
   });
   ipcMain.handle('host:stop', async () => {
@@ -1285,14 +1288,66 @@ function registerIpc() {
     event.returnValue = configStore.get();
   });
   ipcMain.handle('config:get', () => configStore.get());
-  ipcMain.handle('config:set', (_event, patch) => configStore.set(patch));
+  ipcMain.handle('config:set', (_event, patch) => {
+    const before = configStore.get();
+    const next = configStore.set(patch);
+    // 0.2-09b：密码或设备名变了就立刻把哈希推给 core，不用重启服务
+    if (next.pairingPassword !== before.pairingPassword || next.hostDeviceName !== before.hostDeviceName) {
+      pushPairingSecret(next.pairingPassword !== before.pairingPassword ? '配对密码变更' : '设备名变更');
+    }
+    return next;
+  });
   ipcMain.handle('config:reset', () => configStore.reset());
 
   /* ---------- T08：设备列表 + 真实配对 ----------
    * 配对不自己实现协议：起一个 smcore --pair，它复用串流那条路走完 5 步。
    * 主进程只做参数校验和退出码翻译，界面拿 code 决定提示哪一种。
    */
-  ipcMain.handle('devices:list', () => configStore.listDevices());
+  /**
+   * 0.2-09b：对端配进来后 core 会记住它的地址；这里在“刷新/启动”这种显式时机
+   * 把这些对端补成设备卡，让被连的一方也能直接回连。只按 IP 去重，不建重复卡。
+   */
+  async function syncPairedPeers() {
+    if (!hostManager) return;
+    let peers = [];
+    try {
+      peers = await hostManager.api.peers();
+    } catch {
+      return; // 服务没起来 / 版本老：静默跳过，界面保持原样
+    }
+    if (!Array.isArray(peers) || !peers.length) return;
+    let local = [];
+    try {
+      local = ((await hostManager.addresses()).list || []).map((x) => String(x.ip || ''));
+    } catch {
+      /* 地址拿不到就只按已有卡片去重 */
+    }
+    const list = configStore.listDevices();
+    let changed = false;
+    for (const peer of peers) {
+      const ip = String(peer && peer.ip || '').trim();
+      if (!ip || local.includes(ip)) continue;
+      if (list.some((d) => String(d.host || '') === ip)) continue;
+      const dev = {
+        name: pickDeviceName('', peer.name),
+        host: ip,
+        paired: true,
+        bidirectional: true,
+        bidirReason: '',
+        lastConnectedAt: 0,
+        screensList: []
+      };
+      list.push(dev);
+      changed = true;
+      appLog('INFO', `配对：补建对端卡片 name=${dev.name} host=${ip}`);
+    }
+    if (changed) configStore.set({ devices: list });
+  }
+
+  ipcMain.handle('devices:list', async () => {
+    await syncPairedPeers();
+    return configStore.listDevices();
+  });
   ipcMain.handle('devices:add', (_event, dev) => configStore.addDevice(dev));
   ipcMain.handle('devices:update', (_event, payload) => {
     const p = payload && typeof payload === 'object' ? payload : {};
@@ -1308,34 +1363,18 @@ function registerIpc() {
   mountSessionImpl = doMount;
 }
 
-/* T08：把 smcore --pair 的退出码翻成界面能用的 code。
- * 10 连不上 / 11 主机没响应 / 12 PIN 不对 / 13 主机上有没做完的配对 / 14 其它 */
-const PAIR_CODE_BY_EXIT = {
-  0: 'ok',
-  10: 'unreachable',
-  11: 'no_response',
-  12: 'pin_wrong',
-  13: 'pairing_busy',
-  14: 'pair_failed'
-};
+/* 0.2-09b：配对实现见下方 pairDevice（47984 POST /sml/pair，应用层交换证书）。 */
 
-let pairProc = null;
-let pairStop = null;   // 当前这一单的「手动取消」入口，配对结束后清空
-
-/* 界面点取消时调用：立刻结束等待，不调 smcore --cancel（那会抹掉主机上的配对记录） */
-function cancelPair() {
-  if (!pairStop) return { ok: true, code: 'idle' };
-  pairStop();
-  return { ok: true, code: 'cancelled' };
-}
-
-/* ---------- 0.2-02 双向配对：配对成功后拉对端证书 → 导入本机信任名单 ----------
- * 铁律：任何失败都静默降级为单向，绝不阻断已成功的配对结果，也不回滚配对。
- * 对端 47984 是客户端面 HTTPS，TLS 层要求「已配对的客户端证书」，所以请求必须带上
- * 本机 client.crt/client.key 做 mTLS；私钥只在本机握手时使用，永远不会被发送。
- * 404 = 对端是旧版本（没有这个路由），直接按单向处理，不重试。 */
-const PEER_CERT_PORT = 47984;
-const PEER_CERT_TIMEOUT_MS = 3000;
+/* ---------- 0.2-09b：配对 = 应用层交换证书 ----------
+ * 客户端打被控端 47984 的 POST /sml/pair，body 只有三样：配对密码、本机证书 PEM、本机设备名。
+ * 被控端验密码 → 把这张证书写进它自己的信任名单 → 回传它自己的证书与设备名。
+ * 回到本机后走 47990 importClient 把对端证书写进本机名单，双向建卡；
+ * Sunshine 的 PIN 通道一个字没动，Moonlight 客户端照旧走它。
+ * 任何导入失败都只降级为单向，不回滚已经成功的那一半。 */
+const PAIR_PORT = 47984;
+const PAIR_TIMEOUT_MS = 12000;
+const PAIR_BODY_LIMIT = 16 * 1024;
+const DEFAULT_DEVICE_NAME = '本机';
 
 function localClientCertPaths() {
   const base = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
@@ -1343,84 +1382,202 @@ function localClientCertPaths() {
   return { crt: path.join(dir, 'client.crt'), key: path.join(dir, 'client.key') };
 }
 
-function fetchPeerClientCert(host) {
+/** 配对密码的 sha256（小写 hex）——推给 core 的只有这一串，明文不出 App */
+function pairingDigest(password) {
+  return crypto.createHash('sha256').update(String(password), 'utf8').digest('hex');
+}
+
+/** 把当前配对密码与设备名同步给 core；core 没起时只记日志，下次服务启动再推 */
+async function pushPairingSecret(reason) {
+  if (!configStore) return { ok: false, reason: 'no_config' };
+  if (!hostManager || !hostManager.api) return { ok: false, reason: 'no_host_api' };
+  const cfg = configStore.get();
+  try {
+    const r = await hostManager.api.setPairingSecret(pairingDigest(cfg.pairingPassword), cfg.hostDeviceName);
+    if (r && r.status === true) {
+      appLog('INFO', `配对密码已同步到 core（${reason}）`);
+      return { ok: true };
+    }
+    appLog('WARN', `配对密码同步被拒（${reason}）: ${JSON.stringify(r).slice(0, 200)}`);
+    return { ok: false, reason: 'rejected' };
+  } catch (e) {
+    appLog('WARN', `配对密码同步失败（${reason}）: ${e && e.message}`);
+    return { ok: false, reason: 'unreachable' };
+  }
+}
+
+/** 建卡命名：表单填了就用 → 对端报来的名字 → 新设备N（跳过已占用）→ 重名加序号 */
+function pickDeviceName(formName, peerName) {
+  const list = configStore ? configStore.listDevices() : [];
+  const taken = (n) => list.some((d) => String(d.name || '').trim() === n);
+
+  const form = String(formName || '').trim();
+  if (form) return form.slice(0, 24);
+
+  const peer = String(peerName || '').trim();
+  if (!peer || peer === DEFAULT_DEVICE_NAME) {
+    let i = 1;
+    while (taken(`新设备${i}`)) i += 1;
+    return `新设备${i}`;
+  }
+
+  const base = peer.slice(0, 24);
+  if (!taken(base)) return base;
+  let n = 2;
+  while (taken(`${base} ${n}`)) n += 1;
+  return `${base} ${n}`;
+}
+
+/** 打对端 /sml/pair：带本机证书做客户端认证（TLS 层不校验链），body 不超过 16 KB 由 core 卡 */
+function postPairRequest(host, password, certPem, deviceName) {
   return new Promise((resolve) => {
-    const { crt, key } = localClientCertPaths();
-    let certPem = '';
     let keyPem = '';
     try {
-      certPem = fs.readFileSync(crt, 'utf8');
-      keyPem = fs.readFileSync(key, 'utf8');
+      keyPem = fs.readFileSync(localClientCertPaths().key, 'utf8');
     } catch {
       return resolve({ ok: false, reason: 'local_identity_missing' });
     }
-    if (!certPem.includes('CERTIFICATE') || !keyPem.includes('PRIVATE KEY')) {
-      return resolve({ ok: false, reason: 'local_identity_missing' });
-    }
+
+    const body = JSON.stringify({ password, cert: certPem, name: deviceName });
+    if (Buffer.byteLength(body) > PAIR_BODY_LIMIT) return resolve({ ok: false, reason: 'body_too_large' });
+
     const req = https.request({
       host,
-      port: PEER_CERT_PORT,
-      path: '/sml/client-cert',
-      method: 'GET',
-      rejectUnauthorized: false,   // 对端是自签证书，局域网内不校验链
+      port: PAIR_PORT,
+      path: '/sml/pair',
+      method: 'POST',
+      rejectUnauthorized: false,
       cert: certPem,
       key: keyPem,
-      timeout: PEER_CERT_TIMEOUT_MS
+      timeout: PAIR_TIMEOUT_MS,
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
     }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {
-        const body = Buffer.concat(chunks).toString('utf8');
-        if (res.statusCode === 404) return resolve({ ok: false, reason: 'peer_old_version' });
-        if (res.statusCode !== 200 || !body.includes('BEGIN CERTIFICATE')) {
-          return resolve({ ok: false, reason: 'peer_http_' + res.statusCode });
-        }
-        resolve({ ok: true, pem: body });
+        const text = Buffer.concat(chunks).toString('utf8');
+        let json = null;
+        try { json = text ? JSON.parse(text) : null; } catch { /* XML = 老版本门禁 */ }
+        resolve({ ok: true, status: res.statusCode, json, text: text.slice(0, 400) });
       });
     });
-    req.on('timeout', () => req.destroy(new Error('peer cert fetch timeout')));
-    req.on('error', () => resolve({ ok: false, reason: 'peer_unreachable' }));
-    req.end();
+    req.on('timeout', () => req.destroy(new Object({ code: 'ETIMEDOUT' }) && new Error('pair timeout')));
+    req.on('error', (e) => {
+      const code = (e && e.code) || '';
+      resolve({ ok: false, reason: code === 'ECONNREFUSED' ? 'unreachable' : 'no_response', detail: String(e && e.message).slice(0, 120) });
+    });
+    req.end(body);
   });
 }
 
-async function runPairBidirectional(host, name) {
+/* 取消：界面已经不再提供「停止等待」，这里只做兜底，让还在飞的那一次立刻作废 */
+let pairBusy = false;
+
+function cancelPair() {
+  return { ok: true, code: pairBusy ? 'cancelled' : 'idle' };
+}
+
+async function pairDevice(payload) {
+  const host = String((payload && payload.host) || '').trim();
+  const password = String((payload && payload.password) || '');
+  const formName = String((payload && payload.name) || '').trim();
+  const isIPv4 = /^(25[0-5]|2[4-9]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[4-9]\d|1\d\d|[1-9]?\d)){3}$/.test(host);
+  const pwOk = /^[A-Za-z0-9]{4,16}$/.test(password);
+
+  if (!isIPv4) return { ok: false, code: 'bad_host' };
+  if (!pwOk) return { ok: false, code: 'bad_password_format' };
+  if (pairBusy) return { ok: false, code: 'pairing_busy' };
+
+  const { crt } = localClientCertPaths();
+  let certPem = '';
   try {
-    const fetched = await fetchPeerClientCert(host);
-    if (!fetched.ok) {
-      appLog('WARN', `双向配对：拉取对端证书失败 host=${host} reason=${fetched.reason}`);
-      return { bidirectional: false, reason: fetched.reason };
-    }
-    // 落一份临时副本供排查/验收：只写 .crt，任何分支都不写 .key。
+    certPem = fs.readFileSync(crt, 'utf8');
+  } catch {
+    appLog('ERROR', `devices:pair 失败：本机客户端证书不存在 ${crt}`);
+    return { ok: false, code: 'identity_missing' };
+  }
+  if (!certPem.includes('BEGIN CERTIFICATE')) {
+    appLog('ERROR', 'devices:pair 失败：本机客户端证书内容异常');
+    return { ok: false, code: 'identity_missing' };
+  }
+
+  const cfg = configStore ? configStore.get() : {};
+  const deviceName = String(formName || cfg.hostDeviceName || DEFAULT_DEVICE_NAME).slice(0, 24);
+
+  pairBusy = true;
+  appLog('INFO', `devices:pair 开始 host=${host} name=${deviceName}`, [password]);
+  let r;
+  try {
+    r = await postPairRequest(host, password, certPem, deviceName);
+  } finally {
+    pairBusy = false;
+  }
+
+  if (!r.ok) {
+    appLog('WARN', `devices:pair 结束 code=${r.reason} host=${host} ${r.detail || ''}`);
+    return { ok: false, code: r.reason === 'local_identity_missing' ? 'identity_missing' : r.reason };
+  }
+
+  // 老版本对端没有这条路由：门禁吐的是 XML（HTTP 200 + status_code 401），不是 JSON
+  if (!r.json) {
+    appLog('WARN', `devices:pair 结束 code=peer_old_version host=${host} status=${r.status}`);
+    return { ok: false, code: 'peer_old_version', detail: r.text };
+  }
+
+  if (r.status === 429) {
+    const wait = Number(r.json.retry_after) || 60;
+    appLog('WARN', `devices:pair 结束 code=locked host=${host} retry_after=${wait}`);
+    return { ok: false, code: 'locked', retryAfter: wait };
+  }
+  if (r.status === 401) {
+    const code = r.json.error === 'no_secret' ? 'no_secret' : 'bad_password';
+    appLog('WARN', `devices:pair 结束 code=${code} host=${host}`);
+    return { ok: false, code };
+  }
+  if (r.status === 404) {
+    appLog('WARN', `devices:pair 结束 code=peer_old_version host=${host} status=404`);
+    return { ok: false, code: 'peer_old_version' };
+  }
+  if (r.status !== 200 || typeof r.json.cert !== 'string' || !r.json.cert.includes('BEGIN CERTIFICATE')) {
+    appLog('WARN', `devices:pair 结束 code=pair_failed host=${host} status=${r.status} body=${String(r.text).slice(0, 200)}`);
+    return { ok: false, code: 'pair_failed' };
+  }
+
+  const peerCert = r.json.cert;
+  const peerName = String(r.json.name || '').trim();
+  const displayName = pickDeviceName(formName, peerName);
+
+  // 落一份临时副本供排查：只写 .crt，任何分支都不写 .key
+  try {
+    fs.writeFileSync(path.join(os.tmpdir(), `sml-peer-${host}.crt`), peerCert, 'utf8');
+  } catch (e) {
+    appLog('WARN', `配对：临时证书写入失败: ${e && e.message}`);
+  }
+
+  let bidirectional = false;
+  let bidirReason = 'local_host_unavailable';
+  if (hostManager && hostManager.api) {
     try {
-      const tmpFile = path.join(os.tmpdir(), `sml-peer-${host}.crt`);
-      fs.writeFileSync(tmpFile, fetched.pem, 'utf8');
-    } catch (e) {
-      appLog('WARN', `双向配对：临时证书写入失败: ${e && e.message}`);
-    }
-    if (!hostManager || !hostManager.api) {
-      return { bidirectional: false, reason: 'local_host_unavailable' };
-    }
-    try {
-      const r = await hostManager.api.importClient(name || `peer-${host}`, fetched.pem);
-      if (r && r.status === true) {
-        appLog('INFO', `双向配对：已导入对端证书 host=${host} uuid=${r.uuid || '-'}`);
-        return { bidirectional: true, reason: '' };
+      const imp = await hostManager.api.importClient(displayName, peerCert);
+      if (imp && imp.status === true) {
+        bidirectional = true;
+        bidirReason = '';
+        appLog('INFO', `配对：已导入对端证书 host=${host} uuid=${imp.uuid || '-'} name=${displayName}`);
+      } else {
+        bidirReason = 'import_rejected';
+        appLog('WARN', `配对：导入本机信任名单被拒 host=${host} body=${JSON.stringify(imp).slice(0, 200)}`);
       }
-      appLog('WARN', `双向配对：导入被拒 host=${host} body=${JSON.stringify(r).slice(0, 300)}`);
-      return { bidirectional: false, reason: 'import_rejected' };
     } catch (e) {
-      // 本机被控端服务没起 / 47990 不通 / token 问题：不报错，只标单向。
-      const reason = (e && (e.status === 401 || e.status === 403)) ? 'local_token'
+      bidirReason = (e && (e.status === 401 || e.status === 403)) ? 'local_token'
         : (e && e.code === 'ECONNREFUSED') ? 'host_service_down'
         : 'import_failed';
-      appLog('WARN', `双向配对：导入本机信任名单失败 host=${host} reason=${reason} err=${e && e.message}`);
-      return { bidirectional: false, reason };
+      appLog('WARN', `配对：导入本机信任名单失败 host=${host} reason=${bidirReason} err=${e && e.message}`);
     }
-  } catch (e) {
-    appLog('WARN', `双向配对：未预期异常 host=${host}: ${e && e.message}`);
-    return { bidirectional: false, reason: 'unknown' };
   }
+
+  lastPairResult = { ok: true, code: 'ok', host, name: displayName, at: new Date().toISOString() };
+  appLog('INFO', `devices:pair 结束 code=ok host=${host} name=${displayName} bidirectional=${bidirectional}`);
+  return { ok: true, code: 'ok', name: displayName, peerName, bidirectional, bidirReason };
 }
 
 /* 0.2-02：应用启动时调一次 smcore --gen-identity，确保本机有 client.crt。
@@ -1444,113 +1601,7 @@ function ensureLocalIdentity() {
   }
 }
 
-function pairDevice(payload) {
-  const host = String((payload && payload.host) || '').trim();
-  const pin = String((payload && payload.pin) || '').trim();
-  const name = String((payload && payload.name) || '').trim();
-  const isIPv4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(host);
-
-  return new Promise((resolve) => {
-    if (!isIPv4) return resolve({ ok: false, code: 'bad_host' });
-    if (!pin) return resolve({ ok: false, code: 'bad_pin' });
-    if (!fs.existsSync(STREAM_EXE)) {
-      appLog('ERROR', 'devices:pair 失败：smcore.exe 不存在');
-      return resolve({ ok: false, code: 'pair_failed', error: 'smcore.exe 不存在' });
-    }
-    appLog('INFO', `devices:pair 开始 host=${host} name=${name || '-'}`, [pin]);
-
-    // 同一时刻只允许一个配对：上一单没结束就掐掉，避免主机上堆两条待批准请求。
-    if (pairProc) {
-      try {
-        pairProc.kill();
-      } catch {
-        /* 已经退了 */
-      }
-      pairProc = null;
-    }
-
-    const args = [
-      '--pair',
-      '--host', host,
-      '--pin', pin,
-      '--connect-timeout', '5000',   // 连不上要在 5 秒内出结论，不跟系统重传耗 21 秒
-      '--pair-timeout', '60',
-      '--device-name', name || `SunMoonLink-${host}`
-    ];
-    let proc;
-    try {
-      proc = spawn(STREAM_EXE, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    } catch (err) {
-      appLog('ERROR', `devices:pair spawn 异常: ${err && err.message}`);
-      return resolve({ ok: false, code: 'pair_failed', error: String(err && err.message) });
-    }
-    pairProc = proc;
-    let out = '';
-    let settled = false;
-    const finish = (res) => {
-      if (settled) return;
-      settled = true;
-      pairStop = null;
-      if (pairProc === proc) pairProc = null;
-      lastPairResult = {
-        ok: !!res.ok, code: res.code, exit: res.exit ?? null,
-        host, at: new Date().toISOString()
-      };
-      appLog(res.ok ? 'INFO' : 'WARN',
-        `devices:pair 结束 code=${res.code} exit=${res.exit ?? '-'} host=${host}`, [pin]);
-      // 0.1.3-03：配对完整输出追加到 logs\core-pair-YYYYMMDD.log。
-      // 旧写法写 path.dirname(STREAM_EXE)\pair-last.log：安装版在 C:\Program Files 下，
-      // 普通用户无写权限，try/catch 静默失败，这条日志实际从来没落过盘。
-      try {
-        const header = `[${new Date().toISOString()}] host=${host} name=${name || '-'} exit=${res.exit ?? '-'} code=${res.code}\n`;
-        appendLogFile(logFilePath('core-pair'), header + redactSecrets(out, [pin]) + '\n');
-      } catch (e) {
-        appLog('ERROR', `core-pair 日志写入失败: ${e && e.message}`);
-      }
-      resolve(res);
-    };
-    pairStop = () => {
-      try {
-        proc.kill();
-      } catch {
-        /* 已经退了 */
-      }
-      finish({ ok: false, code: 'cancelled' });
-    };
-    proc.stdout.on('data', (d) => {
-      out += d.toString('utf8');
-    });
-    proc.stderr.on('data', (d) => {
-      out += d.toString('utf8');
-    });
-    proc.on('error', (err) => finish({ ok: false, code: 'pair_failed', error: String(err && err.message) }));
-    proc.on('exit', (code) => {
-      const m = out.match(/SMLPAIR result=(\w+)/);
-      const result = m ? m[1] : PAIR_CODE_BY_EXIT[code] || 'pair_failed';
-      if (result === 'ok' || result === 'already_paired') {
-        // 0.2-02：配对成功后静默尝试双向（拉对端证书 → 导入本机名单）。
-        // 无论成败都 finish 成功结果；拉取/导入失败只影响 bidirectional 标记，不回滚配对。
-        runPairBidirectional(host, name).then((bd) => {
-          finish({ ok: true, code: 'ok', result, bidirectional: bd.bidirectional, bidirReason: bd.reason });
-        });
-        return;
-      }
-      const mapped = result === 'already_paired' ? 'ok' : result;
-      finish({ ok: false, code: mapped, exit: code, detail: out.slice(-400) });
-    });
-    // 兜底：smcore 自己最长 5 + 60 秒，这里再多给 20 秒
-    setTimeout(() => {
-      if (settled) return;
-      try {
-        proc.kill();
-      } catch {
-        /* 已经退了 */
-      }
-      finish({ ok: false, code: 'no_response', detail: 'pair process timeout' });
-    }, 85000).unref?.();
-  });
-}
-
+/* 0.2-09b：配对不再起 smcore --pair，实现见上面 pairDevice（47984 /sml/pair）。 */
 /* ---------- 0.1.3 诊断：主进程事件循环延迟 ----------
  * 界面「每隔一段时间无响应几秒」的根因是主进程被同步调用（powershell 枚举网卡、sc 查服务）按住，
  * 这种卡顿靠肉眼很难复现。这里每 500 ms 打一次点，算实际间隔和期望间隔的差（lag）：
@@ -1611,12 +1662,25 @@ if (!app.requestSingleInstanceLock()) {
       console.error('LOG_DIR mkdir failed', e);
     }
     cleanupOldLogs();
+    // 0.2-09b：清掉历史僵尸卡（配对没成或后来又失效的记录）。只动 paired !== true 的，写一条日志。
+    try {
+      const list = configStore.listDevices();
+      const alive = list.filter((d) => d.paired === true);
+      if (alive.length !== list.length) {
+        configStore.set({ devices: alive });
+        appLog('INFO', `设备列表清理：移除未配对的历史记录 ${list.length - alive.length} 条`);
+      }
+    } catch (e) {
+      appLog('WARN', `设备列表清理失败: ${e && e.message}`);
+    }
     appLog('INFO', `应用启动 version=${app.getVersion()} packaged=${app.isPackaged} electron=${process.versions.electron} userData=${app.getPath('userData')} logDir=${LOG_DIR}`);
     ensureLocalIdentity();
     startLoopLagProbe();
     registerIpc();
     hostManager = new HostManager({ app, configStore });
     registerHostIpc();
+    // 0.2-09b：启动后推一次配对密码哈希；core 没起就等它起来后再推（host:start / 托盘启动都会补推）
+    pushPairingSecret('启动');
     Menu.setApplicationMenu(null); // 无边框窗口不需要系统菜单
 
     // 首次启动按配置写一次自启（默认开）；setLoginItemSettings 幂等且会自动纠正安装路径
@@ -1637,7 +1701,7 @@ if (!app.requestSingleInstanceLock()) {
         }
       },
       onOpenHost: () => openPairDialog('host'),
-      onStart: () => hostManager.start().then(() => setTimeout(refreshTray, 1500)),
+      onStart: () => hostManager.start().then(() => setTimeout(refreshTray, 1500)).then(() => pushPairingSecret('托盘启动')),
       onStop: () => hostManager.stop().then(() => setTimeout(refreshTray, 1500)),
       onQuit: () => {
         trayAlive = false;

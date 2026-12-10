@@ -152,6 +152,27 @@ class HostApi {
    * @param {string} certPem 对端 client.crt 的 PEM 正文（公钥，不含私钥）
    * @returns {Promise<{status:boolean, uuid?:string, error?:string}>}
    */
+  /**
+   * 0.2-09b：把配对密码的 sha256 与本机设备名推给 core（走 47990，回环 + 本地 token）。
+   * 明文密码永远不出 App；core 只存这份哈希，重启后从自己的 state 文件读回。
+   * @param {string} sha256Hex 64 位小写 hex
+   * @param {string} deviceName 本机设备名（配对时回报给对方）
+   * @returns {Promise<{status:boolean, error?:string}>}
+   */
+  /** 0.2-09b: 配对进本机的对端（core 记住的 socket 地址 + 对方报的名字）。 */
+  async peers() {
+    const r = await this.call('GET', '/api/sml/peers');
+    return (r.json && r.json.peers) || [];
+  }
+
+  async setPairingSecret(sha256Hex, deviceName) {
+    const r = await this.call('POST', '/api/sml/pairing-secret', {
+      sha256: String(sha256Hex || ''),
+      device_name: String(deviceName || '本机').slice(0, 64)
+    });
+    return r.json;
+  }
+
   async importClient(name, certPem) {
     const r = await this.call('POST', '/api/clients/import', {
       name: String(name || 'SunMoonLink').slice(0, 256),

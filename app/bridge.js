@@ -55,10 +55,14 @@
     if (c.bk && typeof c.bk === 'object') Object.assign(S.bk, c.bk);
     // 设备列表已经搬进配置：这里把主进程存的真实设备套进页面对象（首次渲染之前）
     if (Array.isArray(c.devices) && typeof smlSetDevices === 'function') smlSetDevices(c.devices);
+    // 0.2-09b：本机卡片的名字就是配置里的设备名（配对时也报这个名字）
+    if (typeof c.hostDeviceName === 'string' && c.hostDeviceName.trim() &&
+        typeof DEVICES !== 'undefined' && DEVICES.me) {
+      DEVICES.me.name = c.hostDeviceName.trim();
+    }
 
     if (c.ui && typeof c.ui === 'object') {
       if (typeof SET_DEFS === 'object' && SET_DEFS[c.ui.set]) S.set = c.ui.set;
-      if (['all', 'online', 'offline'].includes(c.ui.filter)) S.filter = c.ui.filter;
     }
 
     // 数值兜底：配置文件被手改坏了也不至于把界面撑变形
@@ -107,7 +111,7 @@
       fwdDev: S.fwdDev,
       bk: S.bk,
       hostDisplay,
-      ui: { set: S.set, filter: S.filter }
+      ui: { set: S.set }
     };
   }
 

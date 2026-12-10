@@ -1,9 +1,9 @@
 'use strict';
 
 /* 0.2-09 单窗口：被控端能力并入主窗口（原 app/host.html + main/host-preload.js）。
- *  - 「+」弹窗下半段「允许其他设备连接」：本机地址 / 唯一 ID / 提交对方 4 位 PIN
- *  - 「本机」详情页 viewSelf 四块：服务状态 / 串流屏幕 / 已配对设备 / core 日志
- *  - 5 秒轮询只在「本机」详情页可见或「+」弹窗打开时运行，切走即停
+ *  - 「+」弹窗「被其他设备连接」：本机地址（默认遮住）/ 改配对密码 / 服务未起提示
+ *  - 「本机」详情页 viewSelf 的几块：服务状态 / 串流屏幕 / 已配对设备 / core 日志
+ *  - 0.2-09b：零定时器。数据只在三处拉：首次进界面、切到本机页或打开弹窗、点刷新按钮。
  *  - 打开弹窗 / 本机详情页时让原生 overlay 走 rect 0x0 隐藏（core 语义），关闭恢复
  * 本文件只挂全局 window.HostView 与事件委托，不重构 index.html。 */
 
@@ -31,54 +31,6 @@
       return !!(el && el.isConnected && el.offsetParent !== null);
     } catch (e) { return false; }
   }
-  function needPoll() { return selfVisible() || dialogOpen(); }
-
-  /* ---------------- 轮询控制器（5s，按需启停） ---------------- */
-  const Poll = { timer: null, active: false, ticks: 0 };
-
-  function startPolling(reason) {
-    if (Poll.active) return;
-    Poll.active = true;
-    Poll.ticks = 0;
-    console.warn('[host-poll] start reason=' + reason);
-    pollTick();
-    Poll.timer = setInterval(pollTick, 5000);
-  }
-  function stopPolling(reason) {
-    if (!Poll.active) return;
-    Poll.active = false;
-    clearInterval(Poll.timer);
-    Poll.timer = null;
-    console.warn('[host-poll] stop reason=' + reason + ' ticks=' + Poll.ticks);
-  }
-  function updatePolling(reason) {
-    if (needPoll()) startPolling(reason || 'show');
-    else stopPolling(reason || 'hide');
-  }
-
-  async function pollTick() {
-    const h = hostApi();
-    if (!h) return;
-    Poll.ticks++;
-    // 串行：status → addresses → identity → clients（沿用 host.html refresh 顺序）
-    try {
-      const st = await h.status();
-      paintSelfStatus(st);
-      fillDialogStatus(st);
-    } catch (e) { /* 服务未起 / 47990 不通：静默，下轮再试 */ }
-    try {
-      const a = await h.addresses();
-      fillDialogAddresses(a);
-    } catch (e) { /* ignore */ }
-    try {
-      const id = await h.identity();
-      fillDialogIdentity(id);
-    } catch (e) { /* ignore */ }
-    try {
-      const cs = await h.clients();
-      paintClients(cs);
-    } catch (e) { /* ignore */ }
-  }
 
   /* ---------------- 原生 overlay 隐藏（rect 0x0） ---------------- */
   function updateHide() {
@@ -87,12 +39,12 @@
     } catch (e) { /* VIDEO 尚未初始化时忽略 */ }
   }
 
-  /* ---------------- 「本机」详情页四块 ---------------- */
+  /* ---------------- 「本机」详情页几块 ---------------- */
   function selfBlocks() {
     return `
     <div class="host-blocks" id="hostSelfBlocks">
       <div class="panel host-block">
-        ${row('服务状态', 'core 以 Windows 服务运行；状态随 5 秒轮询刷新', `
+        ${row('服务状态', 'core 以 Windows 服务运行；这里不轮询，点「刷新」才更新', `
           <div class="host-svc">
             <span class="host-dot" id="hostSvcDot"></span>
             <span class="host-svc-state" id="hostSvcState">读取中…</span>
@@ -284,78 +236,63 @@
     }
   }
 
-  /* ---------------- 「+」弹窗下半段 ---------------- */
+  /* ---------------- 「+」弹窗「被其他设备连接」页 ---------------- */
+  /* 地址默认全遮成 _._._._；真值放在 data-ip 上，眼睛图标只切换显示，不额外请求。 */
   function fillDialogAddresses(a) {
-    const big = $('hostAddrBig'), alias = $('hostAddrAlias'), tb = $('hostAddrTable');
-    if (!big) return;
-    big.textContent = a.primary || '未找到局域网地址';
-    const prim = (a.list || []).find((x) => x.ip === a.primary);
-    alias.textContent = prim ? `${prim.alias}${prim.description ? ' · ' + prim.description : ''}` : '';
-    if (tb) {
-      tb.innerHTML = '';
-      for (const x of a.list || []) {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td class="mono">${esc(x.ip)}</td><td>${esc(x.alias)}</td>` +
-          `<td>${x.virtual ? '虚拟网卡（' + esc(x.reason || '') + '）' : '局域网'}</td>`;
-        tb.appendChild(tr);
-      }
-    }
+    const box = $('addIpList');
+    if (!box) return;
+    const list = (a && a.list) || [];
+    if (!list.length) { box.innerHTML = '<span class="host-mute">没有找到网卡地址</span>'; return; }
+    const masked = box.classList.contains('masked');
+    box.innerHTML = list.map((x) => {
+      const shown = masked ? '_._._._' : String(x.ip || '');
+      const tag = x.virtual ? ' · 虚拟网卡' : '';
+      return `<div class="add2-ip" data-ip="${esc(x.ip || '')}">` +
+        `<span class="add2-ipv">${esc(shown)}</span>` +
+        `<span class="add2-ipn">${esc(x.alias || '')}${esc(tag)}</span></div>`;
+    }).join('');
   }
-  function fillDialogIdentity(id) {
-    const el = $('hostUniqueId');
-    if (el) el.textContent = id.uniqueid || '（还没生成身份）';
-  }
+
   function fillDialogStatus(st) {
-    const seg = $('hostPairSeg'), down = $('hostSvcDown'), pin = $('hostPin'), submit = $('hostPinSubmit');
-    if (!down) return;
-    const running = st.state === 'running';
-    down.hidden = running;
-    if (seg) seg.classList.toggle('is-down', !running);
-    if (pin) pin.disabled = !running;
-    if (submit) submit.disabled = !running;
-  }
-
-  async function submitHostPin() {
-    const inp = $('hostPin'), out = $('hostPinOut');
-    const pin = (inp && inp.value || '').trim();
-    if (!/^\d{4}$/.test(pin)) { if (out) out.textContent = '请输入 4 位数字'; return; }
-    try {
-      const r = await hostApi().savePin(pin, '');
-      if (out) out.textContent = r && r.status ? 'PIN 已提交' : '提交失败';
-    } catch (e) {
-      if (out) out.textContent = '提交异常：' + ((e && e.message) || '未知错误');
+    const down = $('hostSvcDown'), note = $('addSvcNote');
+    const running = !!(st && st.state === 'running');
+    if (down) down.hidden = running;
+    if (note) {
+      if (running) note.textContent = '';
+      else note.textContent = '核心服务未运行：别的设备现在配不上来，先去本机页把服务启动。';
     }
   }
 
-  function goSelfService() {
-    if (typeof closeAdd === 'function') closeAdd();
-    const me = Object.values(typeof DEVICES !== 'undefined' ? DEVICES : {}).find((d) => d.self);
-    if (me && typeof openDevice === 'function') openDevice(me.id);
-    setTimeout(() => {
-      const el = $('hostSelfBlocks');
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 140);
-  }
-
-  function onDialogOpen() {
-    updatePolling('dialog-open');
-    updateHide();
+  function refreshDialog() {
     const h = hostApi();
     if (!h) return;
     h.status().then(fillDialogStatus).catch(() => {});
     h.addresses().then(fillDialogAddresses).catch(() => {});
-    h.identity().then(fillDialogIdentity).catch(() => {});
+  }
+
+  function onDialogOpen() {
+    updateHide();
+    // 每次打开都回到「遮住」状态，密码框留空不预填
+    const box = $('addIpList');
+    if (box) {
+      box.classList.add('masked');
+      box.innerHTML = '<span class="host-mute">读取中…</span>';
+    }
+    const ipw = $('pairPwdNew');
+    if (ipw) ipw.value = '';
+    refreshDialog();
   }
   function onDialogClose() {
-    updatePolling('dialog-close');
     updateHide();
   }
 
-  /* ---------------- render / 弹窗钩子 ---------------- */
+  /* ---------------- render 钩子：进入本机页时拉一次，之后静止 ---------------- */
+  let wasSelfVisible = false;
   function onRender() {
-    updatePolling('render');
     updateHide();
-    if (selfVisible()) loadSelfData();
+    const self = selfVisible();
+    if (self && !wasSelfVisible) loadSelfData();
+    wasSelfVisible = self;
   }
 
   function installHooks() {
@@ -371,7 +308,7 @@
       const origAsk = window.askAdd;
       window.askAdd = function () {
         const r = origAsk.apply(this, arguments);
-        setTimeout(onDialogOpen, 0);
+        onDialogOpen();
         return r;
       };
     }
@@ -385,22 +322,35 @@
     }
   }
 
+  /* 点左上「刷新」按钮时，本机页在眼前就顺手刷一次；不在就不多发请求 */
+  function refreshAll() {
+    if (selfVisible()) loadSelfData();
+    if (dialogOpen()) refreshDialog();
+  }
+
+  /* 服务没起时从弹窗跳去本机页 */
+  function goSelfService() {
+    if (typeof closeAdd === 'function') closeAdd();
+    const me = Object.values(typeof DEVICES !== 'undefined' ? DEVICES : {}).find((d) => d.self);
+    if (me && typeof openDevice === 'function') openDevice(me.id);
+    requestAnimationFrame(() => {
+      const el = $('hostSelfBlocks');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   /* ---------------- 事件委托 ---------------- */
   document.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-host-act]');
     if (!btn) return;
     const act = btn.dataset.hostAct;
     try {
-      if (act === 'svc-start') { await hostApi().start(); setTimeout(pollTick, 1500); }
-      else if (act === 'svc-stop') { await hostApi().stop(); setTimeout(pollTick, 1500); }
+      if (act === 'svc-start') { await hostApi().start(); await loadSelfData(); }
+      else if (act === 'svc-stop') { await hostApi().stop(); await loadSelfData(); }
       else if (act === 'display-save') { await saveDisplay(); }
       else if (act === 'logs-refresh') { await refreshLogs(); }
-      else if (act === 'pin-submit') { await submitHostPin(); }
       else if (act === 'go-self') { goSelfService(); }
     } catch (err) { console.warn('[host-view] act=' + act, err); }
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target && e.target.id === 'hostPin') submitHostPin();
   });
 
   /* ---------------- 主进程托盘 / 首次运行 → 打开「+」弹窗 ---------------- */
@@ -408,15 +358,8 @@
     window.sunmoon.onOpenPair((p) => {
       p = p || {};
       if (typeof askAdd === 'function') askAdd(null);
-      setTimeout(() => {
-        onDialogOpen();
-        const seg = $('hostPairSeg');
-        if (p.segment === 'host' && seg) seg.scrollIntoView({ block: 'start' });
-        else {
-          const top = document.querySelector('#addbox .hp-seg');
-          if (top) top.scrollIntoView({ block: 'start' });
-        }
-      }, 90);
+      onDialogOpen();
+      if (p.segment === 'host' && typeof addShowTab === 'function') addShowTab('host');
     });
   }
 
@@ -425,12 +368,11 @@
     onRender,
     onDialogOpen,
     onDialogClose,
-    updatePolling,
-    updateHide,
-    pollStats: () => ({ active: Poll.active, ticks: Poll.ticks })
+    refreshAll,
+    updateHide
   };
 
   installHooks();
-  // 首屏 render() 在本脚本加载前已执行一次，补一次渲染把本机四块注入。
+  // 首屏 render() 在本脚本加载前已执行一次，补一次渲染把本机几块注入。
   try { if (typeof render === 'function') render(); } catch (e) { console.warn('[host-view] initial render', e); }
 })();
