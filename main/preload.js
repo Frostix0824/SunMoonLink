@@ -57,6 +57,18 @@ contextBridge.exposeInMainWorld('sunmoon', {
   },
 
   /**
+   * 0.2-11 控制权（47984 /sml/session/claim，mTLS）：
+   * claim 返回 { ok } 或 { ok:false, code:'occupied', by:'对方名字' }；
+   * release 返回 { ok }。全程只有这几次请求，没有轮询。
+   * probe 返回 { status:'ok' | 'revoked' | 'offline' }，顺便把 revoked 落到设备记录里。
+   */
+  peer: {
+    claim: (host) => ipcRenderer.invoke('peer:claim', { host }),
+    release: (host) => ipcRenderer.invoke('peer:release', { host }),
+    probe: (payload) => ipcRenderer.invoke('peer:probe', payload)
+  },
+
+  /**
    * T04 阶段 B：原生渲染画面（独立子进程，不是 Chromium 的视频层）
    * slot 用窗口客户区物理像素，主进程原样转发给 smlrender.exe。
    */
@@ -75,6 +87,8 @@ contextBridge.exposeInMainWorld('sunmoon', {
     // 0.2-03 相对模式：点进画面 → 主进程往 smcore stdin 写 lock/unlock。
     // 只发开关，位移由 core 用 raw delta 算，渲染层绝不自己算坐标。
     lock: (payload) => ipcRenderer.invoke('render:lock', payload),
+    // 0.2-11 仅观看：watch 1 = core 一个输入包都不发（画面照收），watch 0 = 恢复
+    watch: (payload) => ipcRenderer.invoke('render:watch', payload),
     unmount: (info) => ipcRenderer.invoke('render:unmount', info),
     // 断线后手动重连：主进程先让主机放掉旧会话（--release），再按参数重挂。
     // 必须把 { key, slot } 透传下去：丢了 key 就重挂到默认会话，丢了 slot 就用挂载时的旧矩形

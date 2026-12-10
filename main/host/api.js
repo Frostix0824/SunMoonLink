@@ -180,6 +180,22 @@ class HostApi {
     });
     return r.json;
   }
+
+  /**
+   * 0.2-11 删除即失效：把对端证书从本机信任名单摘掉（POST /api/clients/remove）。
+   * 同样的回环 + 本地 token 门禁；core 内部会 reload_authorized_clients() 热生效，
+   * 对端下一次握手就被拒，不用重启服务。
+   * @param {{uuid?:string, name?:string, ip?:string}} who 三样至少给一个（名称优先）
+   * @returns {Promise<{status:boolean, uuid?:string, error?:string}>}
+   */
+  async removeClient(who) {
+    const body = {};
+    if (who && who.uuid) body.uuid = String(who.uuid).slice(0, 64);
+    if (who && who.name) body.name = String(who.name).slice(0, 256);
+    if (who && who.ip) body.ip = String(who.ip).slice(0, 64);
+    const r = await this.call('POST', '/api/clients/remove', body);
+    return r.json;
+  }
 }
 
 module.exports = { HostApi, readToken, DEFAULT_PORT };
