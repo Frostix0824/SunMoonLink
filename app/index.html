@@ -736,6 +736,10 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .rbar .vl{width:1px;height:16px;background:rgba(255,255,255,.14);margin:0 4px;display:block}
 
 #toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%) translateY(8px);background:rgba(20,24,32,.92);color:#fff;font-size:12.5px;padding:9px 16px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:opacity .18s,transform .18s;z-index:99;pointer-events:none;backdrop-filter:blur(10px)}
+/* 0.2-03 相对模式锁定提示条：复用 toast 的深色胶囊观感，挂在画面卡片顶部，不挡操作 */
+.lock-hint{position:absolute;left:50%;top:14px;transform:translateX(-50%) translateY(-6px);background:rgba(20,24,32,.92);color:#fff;font-size:12.5px;padding:8px 16px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.28);opacity:0;transition:opacity .25s ease,transform .25s ease;z-index:20;pointer-events:none;white-space:nowrap;backdrop-filter:blur(10px)}
+.lock-hint.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.lock-hint.fade{opacity:0;transform:translateX(-50%) translateY(-6px)}
 
 .mbody::-webkit-scrollbar,.dp-list::-webkit-scrollbar,.set-page::-webkit-scrollbar{width:9px}
 .mbody::-webkit-scrollbar-thumb,.dp-list::-webkit-scrollbar-thumb,.set-page::-webkit-scrollbar-thumb{background:rgba(16,24,40,.13);border-radius:9px;border:2.5px solid transparent;background-clip:content-box}
@@ -961,7 +965,7 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
 .vcard{position:absolute;inset:0;display:none;flex-direction:column;background:#05070b}
 .rscreen.hasvideo .art,.rscreen.hasvideo .winmock,.rscreen.hasvideo .rtask{display:none}
 .rscreen.hasvideo .vcard{display:flex}
-.vcard-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px}
+.vcard-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px;position:relative}
 .vcard-body #videoSlots{width:100%;height:100%;display:flex;gap:8px}
 .vcard-body .vslot{flex:1 1 0;min-width:0;height:100%;background:#000;border-radius:10px;border:2px solid #26303f;box-sizing:border-box;transition:box-shadow .12s ease,border-color .12s ease;position:relative}
 .vcard-body .vslot .vtag{position:absolute;left:8px;top:6px;font-size:11px;color:#9fb0c6;background:rgba(8,12,18,.6);padding:1px 6px;border-radius:6px;pointer-events:none}
@@ -1087,6 +1091,7 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         <div class="vcard" id="vcard">
           <div class="vcard-body">
             <div id="videoSlots" class="vslots"></div>
+            <div class="lock-hint" id="lockHint"></div>
           </div>
           <div class="vcard-foot">
             <span id="videoState">未挂载</span>
@@ -1280,7 +1285,7 @@ const DEF_TG = {
   autoBitrate:true, dynamicRes:true, hdr:false, vrr:true, c444:false,
   confirm:true, privacy:false, lan:true,
   boot:true, tray:true, nosleep:true, audioOn:true, mic:false, volSync:true, udp:true, reconnect:true,
-  winKey:true, sticky:false, wheelAccel:true, lockPointer:false, rumble:true, sbtnShow:true, sbtnAuto:true,
+  winKey:true, sticky:false, wheelAccel:true, lockPointer:true, rumble:true, sbtnShow:true, sbtnAuto:true,
   resume:true, clip:true, anim:true, telemetry:false, crashLog:true, vlock:false, micNs:true, autoBackup:true,
   allowSelf:true, pwdLock:false, muteRemote:false, fwdOn:false, privScreen:false, privAuto:true, micOn:false
 };
@@ -1711,7 +1716,7 @@ const SET_DEFS = {
   mouse:{ n:'鼠标', ic:'i-mouse', d:'指针模式与手感', body:()=>`
     ${row('鼠标模式','自动会按场景在绝对与相对之间切换', seg('mouseMode',['自动','绝对','相对'], opt('mouseMode','自动')))}
     ${row('指针速度','相对模式下的移动倍率，10 ~ 200%', slider('mouseSpeed',10,200,5,Number(opt('mouseSpeed',100)),'%'))}
-    ${row('锁定指针','把指针限制在串流画面内，防止移出', sw('lockPointer',S.tg.lockPointer))}
+    ${row('点击画面锁定鼠标','点进串流画面即进入相对模式：鼠标被限制在画面内、可 360° 转身，按 Esc 退出；关闭后点击画面不再锁定', sw('lockPointer',S.tg.lockPointer))}
   `},
 
   keyboard:{ n:'键盘', ic:'i-keyboard', d:'按键布局与组合键', body:()=>`
@@ -1974,7 +1979,7 @@ const RSUB = {
   mouse: () => `<div class="mt">鼠标</div>
     ${rChips('鼠标模式',['自动','绝对','相对'],opt('mouseMode','自动'),'mouseMode')}
     ${rSld('指针速度','mouseSpeed',10,200,Number(opt('mouseSpeed',100)),'%')}
-    ${rSw('锁定指针','lockPointer',S.tg.lockPointer)}`,
+    ${rSw('点击锁定鼠标','lockPointer',S.tg.lockPointer,'点画面锁定，Esc 退出')}`,
 
   keyboard: () => `<div class="mt">键盘</div>
     ${rChips('键盘布局',['跟随被控端','跟随本机'],opt('kb','跟随被控端'),'kb')}
@@ -2606,6 +2611,7 @@ async function videoUnmount(tabId){
   if(!t || !sessOf(t.id)) videoSetState('未挂载');
   renderTabs();   // 标签上的「已连接 / 未连接」跟着会话表走
   paintStats();
+  lockHintPaint();
 }
 
 /* 任务 B 状态提示：由 C++ 报状态，不靠网页层事件（窗口失焦时 rAF 被节流，网页层收不到）。
@@ -2624,12 +2630,60 @@ function hudSet(st){
   if(!st) return;
   let s = st.key ? sessByKey(st.key) : null;
   if(!s){ const t = curTab(); s = t ? sessOf(t.id) : null; }
-  if(!s) return;
+  if(!s){ lockHintPaint(); return; }
   s.hud.mouse = !!st.mouse;
   s.hud.keyboard = !!st.keyboard;
+  if('locked' in st) s.hud.locked = !!st.locked;
   hudPaint(s);
   paintStats();
+  lockHintPaint();
 }
+
+/* 0.2-03：锁定提示条。状态只认 core 推来的 hud.locked（主进程解析 core stdout），不自己猜。
+   锁定中常驻；解锁后停留 2 秒再淡出。 */
+let lockHintTimer = 0;
+function lockHintPaint(){
+  const el = document.getElementById('lockHint');
+  if(!el) return;
+  const t = curTab();
+  const s = t ? sessOf(t.id) : null;
+  const locked = !!(s && s.hud && s.hud.locked);
+  clearTimeout(lockHintTimer);
+  if(locked){
+    el.textContent = '鼠标已锁定 · 按 Esc 退出';
+    el.classList.remove('fade');
+    el.classList.add('show');
+  } else if(el.classList.contains('show')){
+    lockHintTimer = setTimeout(()=>{
+      el.classList.remove('show');
+      el.classList.add('fade');
+    }, 2000);
+  }
+}
+
+/* 设置里关掉「点击画面锁定鼠标」时，若当前路正锁着，立刻补一次 unlock。 */
+function unlockActiveSession(){
+  const t = curTab();
+  const s = t ? sessOf(t.id) : null;
+  if(s && window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.lock){
+    window.sunmoon.renderer.lock({ key: s.key, on: false }).catch(()=>{});
+  }
+}
+
+/* 0.2-03：点进画面 → 锁定相对鼠标。原生画面窗是 WS_EX_TRANSPARENT，点击穿透到页面；
+   只发 lock，位移由 core raw delta 计算，页面绝不自己算坐标。设置关了就不锁。 */
+document.addEventListener('pointerdown', e=>{
+  const slot = e.target && e.target.closest && e.target.closest('#videoSlots .vslot');
+  if(!slot) return;
+  if(!S.remote || !S.tg.lockPointer) return;
+  const t = curTab();
+  if(!t) return;
+  const s = sessOf(t.id);
+  if(!s || !s.mounted || (s.hud && s.hud.locked)) return;
+  if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.lock){
+    window.sunmoon.renderer.lock({ key: s.key, on: true }).catch(()=>{});
+  }
+});
 
 async function videoToggle(){
   const t = curTab();
@@ -2724,6 +2778,7 @@ function render(){
     autoMountSoon();
   } else if(VIDEO.sessions.size) videoUnmount();
   paintStats();
+  lockHintPaint();
   document.getElementById('win').classList.toggle('trufull', !!S.full && S.remote);
   document.getElementById('remote').classList.toggle('full', !!S.full);
   document.getElementById('remote').classList.toggle('nostat', !S.rd.statWin);
@@ -3620,6 +3675,7 @@ document.addEventListener('click', async e=>{
     rem2.classList.toggle('nostat', !S.rd.statWin);
     rem2.classList.toggle('noball', !S.tg.sbtnShow);
     if(k === '@statWin' || k === '@statFull') applyStat();
+    if(k === 'lockPointer' && !S.tg.lockPointer) unlockActiveSession();
     if(k === 'privScreen'){ applyPriv(); toast(S.tg.privScreen ? '隐私屏已开启 · 被控端显示纯黑' : '隐私屏已关闭'); }
     if(k === 'micOn'){ applyMic(); toast(S.tg.micOn ? '麦克风已开启 · 声音发送到被控端' : '麦克风已关闭'); }
     renderMenu();
@@ -3944,6 +4000,7 @@ document.addEventListener('click', async e=>{
     S.tg[k] = !S.tg[k];
     el.classList.toggle('on', S.tg[k]);
     if(k === 'anim') applyAnim();
+    if(k === 'lockPointer' && !S.tg.lockPointer) unlockActiveSession();
     if(k === 'sbtnAuto'){ if(S.tg.sbtnAuto) schedulePeek(); else unpeek(); }
     if(k === 'sbtnShow') applyBall();
     if(k === 'privScreen'){ applyPriv(); toast(S.tg.privScreen ? '隐私屏已开启 · 被控端显示纯黑' : '隐私屏已关闭'); }

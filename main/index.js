@@ -515,6 +515,26 @@ const renderRectLine = (slot) =>
   `rect ${Math.round(slot.x)} ${Math.round(slot.y)} ${Math.max(1, Math.round(slot.w))} ` +
   `${Math.max(1, Math.round(slot.h))}\n`;
 
+/** 0.2-03：相对模式锁定开关。只往 stdin 写 lock/unlock，位移完全交给 core（raw delta），
+ *  主进程不算坐标。返回 false 表示这一路没有可写的 core 进程。 */
+function setLock(key, on) {
+  const s = sessions.get(key);
+  if (!s || !s.proc || !s.proc.stdin || !s.proc.stdin.writable) return false;
+  s.proc.stdin.write(on ? 'lock\n' : 'unlock\n');
+  return true;
+}
+
+/** 把一路会话的 hud（含 core 确认的 locked）推给渲染层；锁定提示条只认这个状态。 */
+function pushRenderHud(sess) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('render:hud', {
+    key: sess.key,
+    mouse: !!(sess.hud && sess.hud.mouse),
+    keyboard: !!(sess.hud && sess.hud.keyboard),
+    locked: !!sess.lockState
+  });
+}
+
 /** 关掉一路渲染子进程：先发 quit（管道 EOF 也会让它自己退），1.5 秒还不走就强杀。 */
 let renderExit = Promise.resolve(); // resolves once the running smcore(s) have really exited
 let lastMountOpts = null;          // 重连时按上一次的参数重挂
@@ -555,7 +575,12 @@ function stopSession(key, reason, graceMs = 6000) {
   if (s.statusTimer) clearInterval(s.statusTimer);
   const p = s.proc;
   try {
-    if (p.stdin && p.stdin.writable) p.stdin.end('quit\n');
+    if (p.stdin && p.stdin.writable) {
+      // 0.2-03：关标签 / 断流 / 切标签 / 关窗都走这里，quit 前补一次 unlock，
+      // 别让 core 侧锁定态残留（core 有失焦/退出兜底，但不依赖它）。
+      try { p.stdin.write('unlock\n'); } catch { /* 管道已断 */ }
+      p.stdin.end('quit\n');
+    }
   } catch {
     /* already gone */
   }
@@ -868,6 +893,8 @@ function registerIpc() {
       logBytes: 0,
       logTruncated: false,
       hudBuf: '',
+      hud: { mouse: false, keyboard: false },
+      lockState: false,
       statusTimer: null,
       lastStatusJSON: '',
       opts: { ...opts, bitrate: bitrate || opts.bitrate, noAudio, share }
@@ -886,12 +913,22 @@ function registerIpc() {
         const line = sess.hudBuf.slice(0, nl).trim();
         sess.hudBuf = sess.hudBuf.slice(nl + 1);
         const m = /^hud mouse=(\d) keyboard=(\d)$/.exec(line);
-        if (m && mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('render:hud', {
-            key,
-            mouse: m[1] === '1',
-            keyboard: m[2] === '1'
-          });
+        if (m) {
+          sess.hud = { mouse: m[1] === '1', keyboard: m[2] === '1' };
+          pushRenderHud(sess);
+        }
+        // 0.2-03：锁定态只认 core 自己打印的行（stdin 确认 / Esc / 前台切换 / 5s 统计行），
+        // 主进程不根据"我发过 lock"自己猜——Esc、Alt+Tab 都是 core 侧先退出锁定。
+        let locked = null;
+        if (line.includes('ipc lock ->')) locked = true;
+        else if (line.includes('ipc unlock ->')) locked = false;
+        else if (line.includes('收到 Esc -> 退出锁定')) locked = false;
+        else if (line.includes('退出锁定（前台切换）')) locked = false;
+        else if (/相对模式 锁定=是/.test(line)) locked = true;
+        else if (/相对模式 锁定=否/.test(line)) locked = false;
+        if (locked !== null && sess.lockState !== locked) {
+          sess.lockState = locked;
+          pushRenderHud(sess);
         }
         // 主机侧同一时刻只接受一路桌面会话：切换标签时旧会话刚退出，主机的应用状态可能还没回落，
         // 新的 /launch 就会拿到「主机上还有应用没结束」。这属于时序竞争，不是用户错误，
@@ -979,6 +1016,12 @@ function registerIpc() {
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return;
     const on = typeof payload === 'object' ? !!payload.on : !!payload;
     sess.proc.stdin.write(on ? 'hover 1\n' : 'hover 0\n');
+  });
+
+  // 0.2-03：界面点画面 → 锁定/解锁相对鼠标。invoke 返 {ok}，会话没了就 false，界面静默。
+  ipcMain.handle('render:lock', (_event, payload) => {
+    const key = (payload && payload.key) || 'default';
+    return { ok: setLock(key, !!(payload && payload.on)) };
   });
 
   ipcMain.handle('render:unmount', async (_event, info) => {

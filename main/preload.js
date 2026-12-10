@@ -71,6 +71,9 @@ contextBridge.exposeInMainWorld('sunmoon', {
     },
     // 任务 B 悬停接管：网页层只报"光标在不在画面矩形里"这一个布尔值（C++ 侧已不依赖它）
     setHover: (on) => ipcRenderer.send('render:hover', !!on),
+    // 0.2-03 相对模式：点进画面 → 主进程往 smcore stdin 写 lock/unlock。
+    // 只发开关，位移由 core 用 raw delta 算，渲染层绝不自己算坐标。
+    lock: (payload) => ipcRenderer.invoke('render:lock', payload),
     unmount: (info) => ipcRenderer.invoke('render:unmount', info),
     // 断线后手动重连：主进程先让主机放掉旧会话（--release），再按参数重挂。
     // 必须把 { key, slot } 透传下去：丢了 key 就重挂到默认会话，丢了 slot 就用挂载时的旧矩形
