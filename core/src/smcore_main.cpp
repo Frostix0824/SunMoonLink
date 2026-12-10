@@ -942,7 +942,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         }
         if (g_quit.load()) {
             // 看门狗已在 stall 期间触发超时：停掉看门狗，按主循环退出的同一口径写结果，
-            // 交给 StartStream 既有的「超时自动重试一次」逻辑（本卡不重写错误处理）。
+            // VideoLoop 会返回 false，StartStream 统一收尾并以 21 退出（0.1.3-07 起不再自动重试）。
             InitWatchStop();
             g_lastInitResult.store(g_initTimeout.load() ? 2 : 3);
             std::printf("[init] stall 期间被中断（阶段：%s，收到 %lld 帧 / 显示 %lld）\n",
@@ -2015,7 +2015,9 @@ static BitratePlan PlanBitrate(int requestedKbps, bool asVideo) {
     return p;
 }
 
-static bool StartStream(const ServerInfo& si, const std::string& host, const std::string& uid,
+// 返回进程退出码口径：0=串流正常结束（出过帧）；21=初始化超时/未出帧（main 原样透传）；
+// 1=其它启动失败（main 保留交互式重试提示的老行为）。
+static int StartStream(const ServerInfo& si, const std::string& host, const std::string& uid,
                         const Identity& id, int requestedAppId, int width, int height, int fps,
                         int videoFormats, int controlBitrate, int runSeconds, int webPort, const WebAuth& web,
                         HWND hostWindow, sml::EmbedHost* embed,
@@ -2094,7 +2096,7 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
     Bytes riKey, riKeyId;
     if (!RandomBytes(&riKey, 16) || !RandomBytes(&riKeyId, 4)) {
         std::printf("  随机数生成失败\n");
-        return false;
+        return 1;
     }
     std::memcpy(cfg.remoteInputAesKey, riKey.data(), 16);
     std::memset(cfg.remoteInputAesIv, 0, 16);
@@ -2123,7 +2125,7 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
     const std::string rtspUrl = XmlTag(launch.body, "sessionUrl0");
     if (!launch.Ok()) {
         std::printf("  /launch 失败: %s\n", ErrText(launch).c_str());
-        return false;
+        return 1;
     }
     const std::string rtspNote = rtspUrl.empty() ? std::string() : ("，sessionUrl0=" + rtspUrl);
     std::printf("  /launch OK%s\n", rtspNote.c_str());
@@ -2134,7 +2136,7 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
         if (launch.body.find("already running") != std::string::npos) {
             std::printf("  主机上还有应用没结束。加 --cancel 让主机释放，或到网页点 Stop。\n");
         }
-        return false;
+        return 1;
     }
 
     SERVER_INFORMATION info;
@@ -2188,7 +2190,7 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
         g_videoOut = false;
         std::printf("\nLiStartConnection 失败: %d\n", err);
         LiStopConnection();
-        return false;
+        return 1;
     }
 
     // T1：会话已建立。T1 之前卡住属于"在等主机"（例如那边还有应用没结束），
@@ -2204,53 +2206,27 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
                        CodecIdFromFormat(g_negVideoFormat.load()),
                        (g_negVideoFormat.load() & VIDEO_FORMAT_MASK_10BIT) != 0);
 
-    // 15 秒没就绪 → 主动失败 → 自动重试一次（只一次，不循环）。
-    if (!ranWindow && g_lastInitResult.load() == 2) {
-        std::printf("\n[init] 第 1 次初始化 15 秒未就绪，自动重试一次（仅此一次）\n");
-        std::fflush(stdout);
-        g_initTimeout.store(false);
-        g_lastInitResult.store(0);
-        g_quit.store(false);
-        g_readyMs.store(-1.0);
-        g_framesPresented.store(0);
-        {
-            std::lock_guard<std::mutex> g(g_vmu);
-            g_vq.clear();
-            g_sawIdr = false;  // 重来一次要新的 IDR
-        }
-        ranWindow = VideoLoop(width, height, runSeconds, hostWindow, embed,
-                              CodecIdFromFormat(g_negVideoFormat.load()),
-                              (g_negVideoFormat.load() & VIDEO_FORMAT_MASK_10BIT) != 0);
-        if (ranWindow) {
-            std::printf("[init] 重试后已就绪\n");
-            std::printf("SMLINIT result=ok_after_retry\n");
-        } else {
-            std::printf("[init] 重试仍然失败\n");
-            std::printf("SMLINIT result=failed detail=timeout_after_retry stage=%d\n",
-                        g_initStage.load());
-        }
-        std::fflush(stdout);
-    } else if (ranWindow) {
+    // 0.1.3-07：15 秒没就绪不再偷偷自动重试一次（0.2-04 会做用户可见的退避重连），超时即结束。
+    if (ranWindow) {
         std::printf("SMLINIT result=ok init_ms=%lld\n", g_lastInitMs.load());
-        std::fflush(stdout);
+    } else {
+        std::printf("SMLINIT result=failed detail=init_timeout stage=%d\n", g_initStage.load());
     }
+    std::fflush(stdout);
+
     if (!ranWindow) {
         g_videoOut = false;
         std::printf("  画面初始化失败（阶段：%s），停止串流\n", InitStageName(g_initStage.load()));
         std::fflush(stdout);
-        {
-            std::lock_guard<std::mutex> g(g_vmu);
-            g_vq.clear();
-        }
-        g_videoOut = false;
-        return true;  // already counted as "ran": caller still performs the /cancel teardown
     }
-    g_videoOut = false;
     {
         std::lock_guard<std::mutex> g(g_vmu);
         g_vq.clear();
     }
+    g_videoOut = false;
 
+    // 无论是否出过帧都必须停连接并 /cancel：超时分支以前在这之前 return，主机停在 BUSY，
+    // 下一次 /launch 直接报「主机上还有应用没结束」。
     std::printf("\n停止连接 (LiStopConnection) ...\n");
     std::fflush(stdout);
     LiStopConnection();
@@ -2265,7 +2241,9 @@ static bool StartStream(const ServerInfo& si, const std::string& host, const std
         HttpGetPlain(host, 47989, "/serverinfo?uniqueid=" + uid + "&uuid=" + RandomHex(16), 8000).body,
         "state");
     std::printf("主机状态: %s\n", hostState.empty() ? "(读不到)" : hostState.c_str());
-    return g_videoFrames.load() > 0;
+
+    if (!ranWindow) return 21;  // 初始化超时/未出帧：main() 原样透传 21，主进程映射 init_timeout
+    return g_videoFrames.load() > 0 ? 0 : 1;
 }
 
 // ------------------------------------------------------------------ main
@@ -2751,6 +2729,7 @@ int main(int argc, char** argv) {
         sembed.SetSlot(0, 0, width, height);
         std::vector<long long> okMs;
         int toN = 0, failN = 0;
+        bool initTimeout = false;   // 0.1.3-07：stress 模式也要把超时以 21 退出码带出
         std::printf("\n===== init-stress：共 %d 次，每次串流 %d 秒 =====\n", initStress, perRun);
         std::fflush(stdout);
         for (int i = 1; i <= initStress; ++i) {
@@ -2771,9 +2750,10 @@ int main(int argc, char** argv) {
                 g_vq.clear();
                 g_sawIdr = false;
             }
-            StartStream(ssi, host, uid, identity, appId, width, height, fps, videoFormats,
+            int streamRc = StartStream(ssi, host, uid, identity, appId, width, height, fps, videoFormats,
                         bplan.controlKbps, perRun, webPort, web, stressHost, &sembed, packetSize,
                         mtuProbe, noAudio);
+            if (streamRc == 21) initTimeout = true;
             const int res = g_lastInitResult.load();
             const long long ms = g_lastInitMs.load();
             if (res == 1) {
@@ -2796,6 +2776,7 @@ int main(int argc, char** argv) {
         std::printf("共 %d 次、成功 %zu、超时 %d、失败 %d、最慢 %lld ms、中位数 %lld ms\n",
                     initStress, okMs.size(), toN, failN, slowest, median);
         std::fflush(stdout);
+        if (initTimeout) return 21;
         return 0;
     }
 
@@ -2899,8 +2880,11 @@ int main(int argc, char** argv) {
             }
 
             if (!si.appVersion.empty()) {
-                if (StartStream(si, host, uid, identity, appId, width, height, fps, videoFormats, bplan.controlKbps,
-                                seconds, webPort, web, hostWindow, &embed, packetSize, mtuProbe, noAudio)) return 0;
+                int streamRc = StartStream(si, host, uid, identity, appId, width, height, fps, videoFormats,
+                                bplan.controlKbps, seconds, webPort, web, hostWindow, &embed, packetSize,
+                                mtuProbe, noAudio);
+                if (streamRc == 0) return 0;
+                if (streamRc == 21) return 21;  // 初始化超时：别落进下面的交互式重试提示
             } else {
                 std::printf("  serverinfo 里没有 appversion，无法协商协议版本\n");
             }
