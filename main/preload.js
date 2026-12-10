@@ -79,6 +79,14 @@ contextBridge.exposeInMainWorld('sunmoon', {
     // 必须把 { key, slot } 透传下去：丢了 key 就重挂到默认会话，丢了 slot 就用挂载时的旧矩形
     // （实测重连后画面尺寸和首次不一致，就是这里把参数吞了）。
     reconnect: (payload) => ipcRenderer.invoke('render:reconnect', payload),
+    // 0.2-04：重连中界面点「取消」，停掉自动退避计时器
+    reconnectCancel: (payload) => ipcRenderer.invoke('render:reconnect-cancel', payload),
+    // 0.2-04：自动重连状态事件 { key, phase: start|trying|waiting|success|failed|cancelled, ... }
+    onReconnect: (cb) => {
+      const handler = (_e, st) => cb(st);
+      ipcRenderer.on('render:reconnect', handler);
+      return () => ipcRenderer.removeListener('render:reconnect', handler);
+    },
     // 自动化测试用：主进程带 SML_RENDER_AUTOMOUNT=1 启动时会发这个（平时不发）
     onAutomount: (cb) => {
       const handler = () => cb();
