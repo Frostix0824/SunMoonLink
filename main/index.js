@@ -283,6 +283,8 @@ function registerHostIpc() {
       return { error: String(e && e.message) };
     }
   });
+  ipcMain.handle('host:displays', () => hostManager.displayStatus());
+  ipcMain.handle('host:save-display', (_e, payload) => hostManager.saveDisplaySelection(payload));
   ipcMain.handle('host:open-client', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show();
@@ -1620,7 +1622,7 @@ if (!app.requestSingleInstanceLock()) {
     ensureLocalIdentity();
     startLoopLagProbe();
     registerIpc();
-    hostManager = new HostManager({ app });
+    hostManager = new HostManager({ app, configStore });
     registerHostIpc();
     Menu.setApplicationMenu(null); // 无边框窗口不需要系统菜单
 

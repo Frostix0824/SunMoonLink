@@ -34,7 +34,10 @@ const DEFAULT_CONFIG = {
   /* 真实设备列表：id / name / host / paired / lastConnectedAt / screensList。
      PIN 不在这里，也不在任何地方——它只在配对那一次用，用完就丢。 */
   devices: [],
-  devicesSeeded: false
+  devicesSeeded: false,
+  /* 0.2-06 被控端选屏持久化：{ selected: {device_id,name,width,height,x,y,...}, updatedAt, lastStatus }。
+     只存防编号漂移的匹配信息，真正生效的 output_name 在 sunshine.conf（由 /api/config 写入）。 */
+  hostDisplay: null
 };
 
 /* 老版本把设备写死在页面里。第一次加载没有 devices 字段的配置时，把它们搬进来一次；
@@ -93,6 +96,34 @@ function normalizeDevices(list) {
   return out;
 }
 
+/** 0.2-06：选屏记录只保留白名单字段，脏字段直接丢 */
+function normalizeHostDisplay(raw) {
+  if (!isPlainObject(raw)) return null;
+  const sel = isPlainObject(raw.selected) ? raw.selected : null;
+  if (!sel || typeof sel.name !== 'string' || !sel.name) return null;
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  return {
+    selected: {
+      device_id: typeof sel.device_id === 'string' ? sel.device_id.slice(0, 128) : '',
+      name: sel.name.slice(0, 64),
+      friendly: typeof sel.friendly === 'string' ? sel.friendly.slice(0, 128) : '',
+      width: num(sel.width),
+      height: num(sel.height),
+      x: num(sel.x),
+      y: num(sel.y),
+      primary: !!sel.primary,
+      recommended: isPlainObject(sel.recommended)
+        ? { width: num(sel.recommended.width), height: num(sel.recommended.height) }
+        : null
+    },
+    updatedAt: num(raw.updatedAt),
+    lastStatus: typeof raw.lastStatus === 'string' ? raw.lastStatus.slice(0, 40) : ''
+  };
+}
+
 /** 第一次迁移：只认「文件里根本没有 devices 这个字段」，空数组不算 */
 function seedDevices() {
   return SEED_DEVICES.map((d) => ({
@@ -126,6 +157,7 @@ function normalize(patch) {
   if (isPlainObject(patch.ui)) base.ui = { ...base.ui, ...patch.ui };
   if (Array.isArray(patch.devices)) base.devices = normalizeDevices(patch.devices);
   if (typeof patch.devicesSeeded === 'boolean') base.devicesSeeded = patch.devicesSeeded;
+  if (patch.hostDisplay !== undefined) base.hostDisplay = normalizeHostDisplay(patch.hostDisplay);
   return base;
 }
 

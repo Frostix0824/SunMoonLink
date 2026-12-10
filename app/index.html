@@ -2508,7 +2508,7 @@ const FPS_MAP = { '30 帧':30, '60 帧':60, '90 帧':90, '120 帧':120 };
 const BPS_MAP = { '2 Mbps':2000, '8 Mbps':8000, '20 Mbps':20000, '50 Mbps':50000 };
 const DEC_MAP = { 'AV1 硬解':'av1', 'H.265 硬解':'hevc', 'H.264 硬解':'h264' };
 
-function videoRequestOptions(){
+function videoRequestOptions(dev){
   const res = opt('res','跟随被控端');
   const fpsSel = opt('fpsSel','跟随被控端');
   const bps = opt('bps','自动');
@@ -2522,6 +2522,19 @@ function videoRequestOptions(){
     o.height = Math.round(screen.height * dpr);
     o.label = '跟随控制端';
   } else { o.label = '跟随被控端'; }
+  // 0.2-06：本机回环串流时，被控端已选某块物理屏，默认请求按该屏原生宽高比等比缩放，
+  // 避免主机侧非等比压缩（16:10 屏请求 16:9 会横向拉宽约 11%，0.2-05 b1 实测）。
+  // 远程主机的目标屏比例客户端无从得知，不猜；用户显式选了分辨率预设时也不覆盖。
+  if(!o.width && dev && /^(127\.|localhost|::1)/i.test(String(dev.host || ''))){
+    try {
+      const cfg = window.sunmoon && window.sunmoon.config && window.sunmoon.config.getSync
+        ? window.sunmoon.config.getSync() : null;
+      const rec = cfg && cfg.hostDisplay && cfg.hostDisplay.selected && cfg.hostDisplay.selected.recommended;
+      if(rec && rec.width && rec.height){
+        o.width = rec.width; o.height = rec.height; o.label = '跟随被控端·按选屏等比';
+      }
+    } catch(_) { /* 配置读不到就走默认 */ }
+  }
   if(FPS_MAP[fpsSel]) o.fps = FPS_MAP[fpsSel];
   if(BPS_MAP[bps]) o.bitrate = BPS_MAP[bps];
   if(DEC_MAP[dec]) o.codec = DEC_MAP[dec];
@@ -2576,9 +2589,9 @@ async function videoMount(tab){
   const el = slotElOf(tb.id);
   const rect = rectOfEl(el);
   if(!rect){ toast('找不到画面区域'); return; }
-  const req = videoRequestOptions();
   const dev = DEVICES[tb.dev] || {};
   if(!dev.host){ toast('这台设备还没填 IP'); return; }
+  const req = videoRequestOptions(dev);
   /* V0.1：设备内恒一路，所以平分不启用——screenCount 恒为 1，smcore 拿到的就是全额预算。
    * 平分代码留在主进程里，V1.x 开多屏同时显示时把屏数真正传下来即可。 */
   const screens = 1;
