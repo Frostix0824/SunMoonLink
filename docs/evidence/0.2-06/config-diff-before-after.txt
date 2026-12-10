@@ -1,0 +1,20 @@
+diff --git "a/C:\\Users\\26736\\Doubao\\chats\\2026-12-10\\new-chat-12\\sunshine.conf.baseline" "b/C:\\Users\\26736\\Doubao\\chats\\2026-12-10\\new-chat-12\\acceptance\\sunshine.conf.after-feature.txt"
+index cc2f3ab..8ad7e24 100644
+--- "a/C:\\Users\\26736\\Doubao\\chats\\2026-12-10\\new-chat-12\\sunshine.conf.baseline"
++++ "b/C:\\Users\\26736\\Doubao\\chats\\2026-12-10\\new-chat-12\\acceptance\\sunshine.conf.after-feature.txt"
+@@ -1,9 +1,10 @@
+-# SunMoonLink host core 的默认配置（安装器首次创建 config 时用）
+-# 阶段 A 的 core 已经清空遥测端点，这里只补两件事：关掉遥测同意项、关掉 UPnP 自启
+-sunshine_name = 
++display_device_prep = no_operation
+ min_log_level = 2
+-upnp = disabled
++output_name = \\.\DISPLAY2
++refresh_rate_change = no_operation
++resolution_change = no_operation
++sml_client_cert = C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+ system_tray = false
+ telemetry_consent = false
+ telemetry_errors = false
+-sml_client_cert = C:\Users\26736\AppData\Local\SunMoonLink\client.crt
++upnp = disabled

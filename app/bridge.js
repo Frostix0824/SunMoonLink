@@ -84,6 +84,15 @@
 
   /* ===================== 3. 写盘 ===================== */
   function snapshot() {
+    // 0.2-06：hostDisplay 由「让别人连我」窗口经 host:save-display 单独写，
+    // 主窗口保存设置时必须原样带回，否则整份快照覆盖会把选屏记录抹掉。
+    let hostDisplay = null;
+    try {
+      const fresh = api && api.config && api.config.getSync ? api.config.getSync() : null;
+      hostDisplay = (fresh && fresh.hostDisplay) || (state.config && state.config.hostDisplay) || null;
+    } catch {
+      hostDisplay = (state.config && state.config.hostDisplay) || null;
+    }
     return {
       version: 1,
       opts: S.opts,
@@ -97,6 +106,7 @@
       pwd: S.pwd,
       fwdDev: S.fwdDev,
       bk: S.bk,
+      hostDisplay,
       ui: { set: S.set, filter: S.filter }
     };
   }
