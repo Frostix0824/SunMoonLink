@@ -249,6 +249,16 @@ void InputPump::RequestReleaseAll(bool streambreak) {
     flushReq_ = true;
 }
 
+// 0.2-11 仅观看：进来时把"我按下过"的键和按钮补一次松，之后一个包都不发。
+// down_ / keyDown_ 只在 input 线程读写，所以这里只递标志。
+void InputPump::SetWatchOnly(bool on) {
+    const bool was = watchOnly_.exchange(on);
+    if (on && !was) {
+        flushWhy_.store(2);
+        flushReq_ = true;
+    }
+}
+
 // 裁剪守护：ClipCursor 是桌面级的，谁设的谁该放开；进程被硬杀就没人放了（实测光标会一直
 // 夹在卡片矩形里）。这里起一个独立小进程盯着父 pid，父一走就把裁剪清掉。
 void SpawnClipGuard(const RECT& card) {
@@ -490,7 +500,7 @@ void InputPump::Tick() {
     // 绝对/相对互斥：只有这一个开关。锁定一进来，下面的绝对位置路径立刻不再执行，
     // 否则每 tick 都会把主机光标拉回卡片中心，表现为原地抖。
     {
-        const bool want = locked_.load();
+        const bool want = locked_.load() && !watchOnly_.load();
         if (want != lockApplied_.load()) {
             if (want) {
                 EnterLock();
@@ -517,7 +527,8 @@ void InputPump::Tick() {
             down_[b.slot] = false;
             LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button);
         }
-        ReleaseAllKeys(flushWhy_.exchange(0) == 1 ? "断流" : "Esc 解锁");
+        const int why = flushWhy_.exchange(0);
+        ReleaseAllKeys(why == 1 ? "断流" : why == 2 ? "进入仅观看" : "Esc 解锁");
         std::lock_guard<std::mutex> g(stMu_);
         st_.stuckFixes++;
     }
@@ -540,6 +551,9 @@ void InputPump::Tick() {
     // 画面暂停：停发，但一个键都不补松。链路抖几秒就把用户按着的 W 松掉，人物停下比画面
     // 卡一下更糟；恢复后从这里原样接着发，host 侧按键状态一直保持着。
     if (paused_ && paused_->load()) return;
+
+    // 0.2-11 仅观看：绝对位置和相对位移都不发。上面的 flush 已经把按下的键补松了。
+    if (watchOnly_.load()) return;
 
     // 相对模式：只发累积的 raw delta，绝不发绝对位置。
     if (lockApplied_.load()) {
@@ -582,6 +596,7 @@ void InputPump::Tick() {
 
 void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     if (paused_ && paused_->load()) return;  // 画面暂停：不收也不发，按住的状态原样保留
+    if (watchOnly_.load()) return;           // 0.2-11 仅观看：鼠标键/滚轮全部不发
     const bool active = Active();
     // 锁定期间不判位置：光标本来就被夹在卡片里，而且这一刻绝对坐标路径是关掉的，
     // 还去拿 GetCursorPos 判"在不在画面内"只会把按键莫名其妙地丢掉。
@@ -673,6 +688,13 @@ void InputPump::OnKey(const RAWKEYBOARD& kb) {
 
     // 画面暂停：不收也不发，也不记账。暂停期间按下的键不记账，恢复后才不会补一个"没按过"的 DOWN。
     if (paused_ && paused_->load()) return;
+
+    // 0.2-11 仅观看：一律不记账、不转发。画照收，键鼠一个包都不发。
+    if (watchOnly_.load()) {
+        std::lock_guard<std::mutex> g(stMu_);
+        st_.inactive++;
+        return;
+    }
 
     if (!Active()) {
         // 没焦点：一个字节都不往外发。这时收到的按下也不记账，否则抬起时会对主机发一个

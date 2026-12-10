@@ -1282,6 +1282,38 @@ function registerIpc() {
     return { ok: setLock(key, !!(payload && payload.on)) };
   });
 
+  // 0.2-11 仅观看：smcore 收到 watch 1 就一个输入包都不发（画面照收）。
+  // 键/鼠标按下的状态由 core 自己补松，主进程不下场猜。
+  ipcMain.handle('render:watch', (_event, payload) => {
+    const key = (payload && payload.key) || 'default';
+    const sess = sessions.get(key);
+    if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
+    const on = !!(payload && payload.on);
+    try { sess.proc.stdin.write(on ? 'watch 1\n' : 'watch 0\n'); } catch { /* 管道已关，忽略 */ }
+    return { ok: true };
+  });
+
+  /* ---------- 0.2-11：控制权与“被删除” ---------- */
+  ipcMain.handle('peer:claim', (_event, payload) => peerClaim(String((payload && payload.host) || '').trim()));
+  ipcMain.handle('peer:release', (_event, payload) => peerRelease(String((payload && payload.host) || '').trim()));
+  ipcMain.handle('peer:probe', async (_event, payload) => {
+    const host = String((payload && payload.host) || '').trim();
+    const id = payload && payload.id;
+    const res = await peerProbe(host);
+    // 只有“被删除/恢复正常”才落盘：revoked 重启后还在，成功探活（对方名单里还有我们）也自动回落
+    if (id) {
+      const dev = configStore.listDevices().find((d) => d.id === id);
+      if (dev) {
+        const revoked = res.status === 'revoked';
+        if (!!dev.revoked !== revoked) {
+          configStore.updateDevice(id, { revoked });
+          appLog('INFO', `探活 host=${host} id=${id} revoked=${revoked}（${res.status}）`);
+        }
+      }
+    }
+    return res;
+  });
+
   ipcMain.handle('render:unmount', async (_event, info) => {
     const key = (info && info.key) || 'default';
     // T07: 卸载等于断流，把触发点和视图状态落到文件里（主进程 console 平时没人收）。
@@ -1373,7 +1405,28 @@ function registerIpc() {
     const p = payload && typeof payload === 'object' ? payload : {};
     return configStore.updateDevice(p.id, p.patch);
   });
-  ipcMain.handle('devices:remove', (_event, id) => configStore.removeDevice(id));
+  /* 0.2-11 删除即失效：删本地记录之前先让本机 core 把对端证书摘掉（47990 /api/clients/remove，
+   * 回环 + 本地 token）。这一步失败也不拦着用户删卡，只把原因写进日志。 */
+  ipcMain.handle('devices:remove', async (_event, id) => {
+    const dev = configStore.listDevices().find((d) => d.id === id);
+    if (dev && dev.paired && hostManager && hostManager.api) {
+      try {
+        const r = await hostManager.api.removeClient({
+          uuid: dev.peerUuid || '',
+          name: dev.name || '',
+          ip: dev.host || ''
+        });
+        if (r && r.status === true) {
+          appLog('INFO', `删除设备：已从本机信任名单摘掉 ${dev.name || dev.host}`);
+        } else {
+          appLog('WARN', `删除设备：信任名单未摘除 name=${dev.name} 返回=${JSON.stringify(r).slice(0, 200)}`);
+        }
+      } catch (e) {
+        appLog('WARN', `删除设备：调用 /api/clients/remove 失败 name=${dev.name} ${e && e.message}`);
+      }
+    }
+    return configStore.removeDevice(id);
+  });
   ipcMain.handle('devices:clear', () => configStore.clearDevices());
   ipcMain.handle('devices:pair', (_event, payload) => pairDevice(payload));
   // 用户不想等了：掐掉正在跑的 smcore --pair，让上层立刻拿到 cancelled
@@ -1496,6 +1549,104 @@ function postPairRequest(host, password, certPem, deviceName) {
   });
 }
 
+/* ---------- 0.2-11：控制权 / 被删除探活 ----------
+ * 全部走同一条 mTLS 通道（对端 47984 + 本机 client.crt），一共三种请求：
+ *   连接时 claim 一次、退出控制（或切换）时 release 一次、进设备详情时探活一次。
+ * 没有轮询定时器，也没有长连接：仅观看的一方不知道对方何时退出，点一下才知道。 */
+const CTL_TIMEOUT_MS = 6000;
+const PROBE_TIMEOUT_MS = 3000;
+
+function localIdentity() {
+  const { crt, key } = localClientCertPaths();
+  try {
+    return { cert: fs.readFileSync(crt, 'utf8'), key: fs.readFileSync(key, 'utf8') };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 带本机证书打对端 47984。
+ * 返回 {reached,status,json,text,xmlStatus,code}：reached=false 才是网络层没通，
+ * 被信任名单拒掉时是一个真的 HTTP 响应（Sunshine 门禁写 401，或 200 + XML status_code 401）。
+ */
+function peerHttps(host, pathName, { method = 'POST', body = null, timeout = CTL_TIMEOUT_MS } = {}) {
+  return new Promise((resolve) => {
+    const id = localIdentity();
+    if (!id) return resolve({ reached: false, code: 'identity_missing' });
+    const payload = body ? JSON.stringify(body) : null;
+    const headers = payload
+      ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }
+      : {};
+    let req;
+    try {
+      req = https.request({
+        host, port: PAIR_PORT, path: pathName, method, rejectUnauthorized: false,
+        cert: id.cert, key: id.key, timeout, headers
+      }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try { json = text ? JSON.parse(text) : null; } catch { /* XML 门禁 */ }
+          const m = /<status_code>(\d+)<\/status_code>/.exec(text || '');
+          resolve({ reached: true, status: res.statusCode, json, text: text.slice(0, 400), xmlStatus: m ? Number(m[1]) : null });
+        });
+      });
+    } catch (e) {
+      return resolve({ reached: false, code: 'request_failed', detail: String(e && e.message).slice(0, 120) });
+    }
+    req.on('timeout', () => {
+      const err = new Error('peer timeout');
+      err.code = 'ETIMEDOUT';
+      req.destroy(err);
+    });
+    req.on('error', (e) => {
+      resolve({ reached: false, code: (e && e.code) || 'no_response', detail: String(e && e.message).slice(0, 120) });
+    });
+    req.end(payload || undefined);
+  });
+}
+
+/** 申请控制权。ok=false 时 code 可能是 occupied（by=对方名字）/ not_paired / unreachable */
+async function peerClaim(host) {
+  if (!host) return { ok: false, code: 'bad_host' };
+  const r = await peerHttps(host, '/sml/session/claim', { body: { action: 'claim' } });
+  if (!r.reached) return { ok: false, code: r.code, detail: r.detail };
+  if (r.status === 404) return { ok: false, code: 'peer_old_version' };
+  if (r.status === 401 || r.status === 403 || r.xmlStatus === 401) return { ok: false, code: 'not_paired' };
+  if (!r.json) return { ok: false, code: 'bad_response' };
+  if (r.json.ok === true) return { ok: true };
+  return { ok: false, code: String(r.json.reason || 'refused'), by: String(r.json.by || '') };
+}
+
+/** 交还控制权：只有当前持有者有效，别人交还只会拿到 not_controller */
+async function peerRelease(host) {
+  if (!host) return { ok: false, code: 'bad_host' };
+  const r = await peerHttps(host, '/sml/session/claim', { body: { action: 'release' } });
+  if (!r.reached) return { ok: false, code: r.code, detail: r.detail };
+  if (r.status === 404) return { ok: false, code: 'peer_old_version' };
+  if (!r.json) return { ok: false, code: r.status === 409 ? 'not_controller' : 'bad_response' };
+  return r.json.ok === true ? { ok: true } : { ok: false, code: String(r.json.reason || 'refused') };
+}
+
+/**
+ * 深探活：进设备详情时打一次 /serverinfo（3 秒超时）。
+ *   通             → ok
+ *   明确被拒 401/403 → revoked（对方把本机证书删了）
+ *   超时 / 不可达    → offline（网络问题，绝不当成“被删除”）
+ */
+async function peerProbe(host) {
+  if (!host) return { status: 'offline', code: 'bad_host' };
+  const r = await peerHttps(host, '/serverinfo', { method: 'GET', timeout: PROBE_TIMEOUT_MS });
+  if (!r.reached) return { status: 'offline', code: r.code, detail: r.detail };
+  const refused = r.status === 401 || r.status === 403 || r.xmlStatus === 401 || r.xmlStatus === 403;
+  if (refused) return { status: 'revoked' };
+  if (r.status === 200 || r.xmlStatus === 200) return { status: 'ok' };
+  return { status: 'offline', code: 'http_' + r.status };
+}
+
 /* 取消：界面已经不再提供「停止等待」，这里只做兜底，让还在飞的那一次立刻作废 */
 let pairBusy = false;
 
@@ -1582,12 +1733,15 @@ async function pairDevice(payload) {
 
   let bidirectional = false;
   let bidirReason = 'local_host_unavailable';
+  /* 对端证书在本机信任名单里的 uuid：删除设备时要按它摘除（0.2-11） */
+  let peerUuid = '';
   if (hostManager && hostManager.api) {
     try {
       const imp = await hostManager.api.importClient(displayName, peerCert);
       if (imp && imp.status === true) {
         bidirectional = true;
         bidirReason = '';
+        peerUuid = String(imp.uuid || '').slice(0, 64);
         appLog('INFO', `配对：已导入对端证书 host=${host} uuid=${imp.uuid || '-'} name=${displayName}`);
       } else {
         bidirReason = 'import_rejected';
@@ -1603,7 +1757,7 @@ async function pairDevice(payload) {
 
   lastPairResult = { ok: true, code: 'ok', host, name: displayName, at: new Date().toISOString() };
   appLog('INFO', `devices:pair 结束 code=ok host=${host} name=${displayName} bidirectional=${bidirectional}`);
-  return { ok: true, code: 'ok', name: displayName, peerName, bidirectional, bidirReason };
+  return { ok: true, code: 'ok', name: displayName, peerName, bidirectional, bidirReason, peerUuid };
 }
 
 /* 0.2-02：应用启动时调一次 smcore --gen-identity，确保本机有 client.crt。

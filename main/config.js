@@ -85,6 +85,11 @@ function normalizeDevice(raw, index) {
     // false 时 bidirReason 记录降级原因（旧版本/服务没起/超时等），供界面点开查看。
     bidirectional: !!raw.bidirectional,
     bidirReason: typeof raw.bidirReason === 'string' ? raw.bidirReason.slice(0, 200) : '',
+    /* 0.2-11：对方把本机证书从它的信任名单里删了 → revoked。只有进设备详情时的探活会改它，
+       重启后仍然有效；重新配对成功或用户删卡才清。 */
+    revoked: !!raw.revoked,
+    /* 对端证书在本机信任名单里的 uuid（配对时 importClient 返回）；删设备时按它摘证书 */
+    peerUuid: typeof raw.peerUuid === 'string' ? raw.peerUuid.slice(0, 64) : '',
     lastConnectedAt: Number.isFinite(Number(raw.lastConnectedAt)) ? Number(raw.lastConnectedAt) : 0,
     screensList: screens
   };

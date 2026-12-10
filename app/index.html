@@ -1138,6 +1138,8 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         <button class="rf" data-act="rmenu" data-m="audio">音频</button>
         <button class="rf" data-act="rmenu" data-m="periph">外设</button>
         <button class="rf" data-act="rmenu" data-m="tools">功能</button>
+        <button class="rf" id="rCtrlBtn" data-act="ctltoggle" title="控制权：控制中可退出，仅观看时可再申请"><span id="rCtrlText">退出控制</span></button>
+        <span class="k" id="rCtlHint" style="display:none;color:#8a94a6">仅观看</span>
         <div class="rsp"></div>
         <div class="rstat">
           <span class="dot"></span>
@@ -1236,6 +1238,8 @@ function devFromConfig(c){
   return {
     id:c.id, name:c.name, host:c.host || '', paired:!!c.paired, online:!!c.paired,
     bidirectional:!!c.bidirectional, bidirReason:c.bidirReason || '',
+    revoked:!!c.revoked, revokedChecked:false,
+    peerUuid:c.peerUuid || '',
     lastConnectedAt:Number(c.lastConnectedAt) || 0,
     screens:list.length, screensList:list, onlineCount:0, os:'被控端电脑', gpu:'—'
   };
@@ -1257,6 +1261,8 @@ function smlSetDevices(list){
 function smlDevicePayload(d){
   return { id:d.id, name:d.name, host:d.host || '', paired:!!d.paired,
            bidirectional:!!d.bidirectional, bidirReason:d.bidirReason || '',
+           revoked:!!d.revoked,
+           peerUuid:d.peerUuid || '',
            lastConnectedAt:d.lastConnectedAt || 0, screensList:d.screensList };
 }
 
@@ -1554,6 +1560,8 @@ function viewHost(){
       <div class="meta">
         <span class="${d.paired?'on':'off'}"><i></i><span>${d.paired?'已配对':'未配对'}</span></span>
         ${d.paired && !d.self ? (d.bidirectional ? '<span class="meta-bidir ok">双向配对</span>' : '<span class="meta-bidir one">单向配对</span>') : ''}
+        ${d.revoked ? '<span class="meta-bidir one" style="color:#ff9a8a">对方已删除本机</span>'
+          : (d.probed === 'offline' ? '<span class="meta-bidir one">离线</span>' : '')}
         <span class="sep"></span>
         <span>${d.host || '未填 IP'}</span>
         <span class="sep"></span>
@@ -1573,16 +1581,20 @@ function viewHost(){
       </div>
     </span>
     <span class="splitwrap streamgroup">
-      <button class="stream" data-act="${d.paired?'stream':'repair'}">
-        <svg class="ic"><use href="#${d.paired?'i-play':'i-plus'}"/></svg><span>${d.paired?'开始串流':'配对'}</span>
-      </button>
-      <button class="caret" data-act="devmenu" data-k="stream" title="更多">
-        <svg class="ic"><use href="#i-chev"/></svg>
-      </button>
-      <div class="smenu">
-        <button data-act="viewonly" ${d.online?'':'disabled'}><svg class="ic"><use href="#i-monitor"/></svg><span>仅观看</span></button>
-        <button class="danger" data-act="deldev"><svg class="ic"><use href="#i-trash"/></svg><span>删除设备</span></button>
-      </div>
+      ${d.revoked
+        ? `<button class="stream" disabled title="对方把本机从它的信任名单里删掉了，两个按钮都不再动作">
+             <svg class="ic"><use href="#i-trash"/></svg><span>对方已删除</span></button>
+           <button class="caret" data-act="deldev" title="删除设备"><svg class="ic"><use href="#i-trash"/></svg></button>`
+        : `<button class="stream" data-act="${d.paired?'stream':'repair'}">
+             <svg class="ic"><use href="#${d.paired?'i-play':'i-plus'}"/></svg><span>${d.paired?'开始串流':'配对'}</span>
+           </button>
+           <button class="caret" data-act="devmenu" data-k="stream" title="更多">
+             <svg class="ic"><use href="#i-chev"/></svg>
+           </button>
+           <div class="smenu">
+             <button data-act="viewonly" ${d.online?'':'disabled'}><svg class="ic"><use href="#i-monitor"/></svg><span>仅观看</span></button>
+             <button class="danger" data-act="deldev"><svg class="ic"><use href="#i-trash"/></svg><span>删除设备</span></button>
+           </div>`}
     </span>
   </div>
 
@@ -2616,6 +2628,142 @@ function paintStats(){
   }).join('');
 }
 
+/* ===================== 0.2-11 控制权：零轮询 =====================
+   被控端同时只认一个控制者（47984 /sml/session/claim）。客户端这边一共只发三次请求：
+   连上时 claim、退出控制/切换时 release、进设备详情时一次探活。
+   仅观看 = core 收到 watch 1（一个输入包都不发，画面照收）。
+   不做每 N 秒查询、不做长连接：仅观看的一方不知道对方何时退出，点一下才知道。 */
+const CTL_MSG = {
+  occupied:   '对方正在控制，现在无法接管',
+  not_paired: '对方已删除本机，请重新配对',
+  unreachable:'连不上这台设备，检查网络',
+  timeout:    '对方没有回应，稍后再试',
+  peer_old_version: '对方版本过老，不支持控制权协商'
+};
+
+function peerApi(){ return (window.sunmoon && window.sunmoon.peer) ? window.sunmoon.peer : null; }
+
+/** 把「仅观看」开关推给 core（按会话 key）。画面照收，键鼠/手柄/剪贴板全停。 */
+async function watchSet(tb, on){
+  if(!tb) return;
+  try{
+    if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.watch){
+      await window.sunmoon.renderer.watch({ key: sessKeyOf(tb.id), on: !!on });
+    }
+  }catch(_){ /* 会话还没就绪就忽略，挂载成功后会再推一次 */ }
+}
+
+/** 连上前的控制权协商。返回 { block } —— block=true 时不要再挂画面。 */
+async function controlOnConnect(tb, dev){
+  if(!tb || !dev || dev.self) return { block: false };
+  const api = peerApi();
+  if(!api || !dev.host) return { block: false };          // 没有原生桥/没填 IP：保持老行为
+  if(tb.onlyView){ tb.onlyView = true; return { block: false }; }  // 用户自己选了仅观看，不去抢
+
+  const r = await api.claim(dev.host);
+  if(r && r.ok){ tb.onlyView = false; return { block: false }; }
+
+  const code = (r && r.code) || '';
+  if(code === 'occupied'){
+    tb.onlyView = true;
+    dev.controlBy = (r && r.by) || '';
+    toast(CTL_MSG.occupied);
+    return { block: false };
+  }
+  if(code === 'not_paired'){
+    dev.revoked = true;                       // 对方确实把本机证书删了
+    render();
+    toast(CTL_MSG.not_paired);
+    return { block: true };                   // 进不去了，别白挂一路
+  }
+  // 网络不通 / 老版本：照老样子继续，连不上时 smcore 自己会报
+  if(code === 'peer_old_version') dev.revoked = false;
+  return { block: false };
+}
+
+/** 会话工具条上的控制权按钮：控制中 → 退出控制；仅观看 → 再申请一次 */
+async function toggleControl(){
+  const t = curTab();
+  if(!t) return;
+  const dev = DEVICES[t.dev] || {};
+  const api = peerApi();
+  if(!api || !dev.host) return;
+
+  if(t.onlyView){
+    // 点「取消仅观看」= 再申请一次：ok 就开始发输入；occupied 就弹回仅观看并提示
+    const r = await api.claim(dev.host);
+    if(r && r.ok){
+      t.onlyView = false;
+      dev.controlBy = '';
+      await watchSet(t, false);
+      render();
+      toast('已接管控制');
+      return;
+    }
+    const code = (r && r.code) || '';
+    if(code === 'occupied'){
+      t.onlyView = true;
+      dev.controlBy = (r && r.by) || '';
+      await watchSet(t, true);
+      render();
+      toast(CTL_MSG.occupied);
+      return;
+    }
+    if(code === 'not_paired'){
+      dev.revoked = true;
+      render();
+      toast(CTL_MSG.not_paired);
+      return;
+    }
+    toast(CTL_MSG[code] || '现在没法接管');
+    return;
+  }
+
+  // 控制中 → 退出：走一次 release，然后自己进仅观看（画面留着）
+  await api.release(dev.host);
+  t.onlyView = true;
+  await watchSet(t, true);
+  render();
+  toast('已退出控制 · 现在是仅观看');
+}
+
+/** 会话工具条：按钮文案 + 旁边灰字 */
+function paintControl(){
+  const t = curTab();
+  const btn = document.getElementById('rCtrlBtn');
+  const txt = document.getElementById('rCtrlText');
+  const hint = document.getElementById('rCtlHint');
+  if(!btn || !txt || !hint) return;
+  const on = !!(t && t.onlyView);
+  txt.textContent = on ? '取消仅观看' : '退出控制';
+  hint.style.display = on ? '' : 'none';
+}
+
+/* 进设备详情时探活一次（47984 /serverinfo，3 秒超时）：不挂定时器，也不做进入后的周期探测。
+   通 → 正常；明确被拒 → 对方已删除；单纯超时/不可达 → 离线，绝不当成被删除。 */
+const PROBE_ONCE = new Map();
+function probeOnEnterHost(d){
+  if(!d || d.self || !d.paired || !d.host) return;
+  const api = peerApi();
+  if(!api || !api.probe) return;
+  const last = PROBE_ONCE.get(d.id) || 0;
+  if(Date.now() - last < 3000) return;      // 同一次进页只探一次
+  PROBE_ONCE.set(d.id, Date.now());
+  api.probe({ host: d.host, id: d.id }).then(r=>{
+    if(!r) return;
+    const dev = DEVICES[d.id];
+    if(!dev) return;
+    const was = !!dev.revoked;
+    dev.probed = r.status;
+    dev.revoked = r.status === 'revoked';
+    if(dev.revoked !== was){
+      console.warn('[peer-probe]', JSON.stringify({ id: d.id, status: r.status }));
+      if(dev.revoked) toast('对方已删除本机，需要重新配对');
+    }
+    render();
+  }).catch(()=>{ /* 探活失败不影响界面 */ });
+}
+
 async function videoMount(tab){
   const tb = tab || curTab();
   if(!tb) return;
@@ -2627,6 +2775,10 @@ async function videoMount(tab){
   if(!rect){ toast('找不到画面区域'); return; }
   const dev = DEVICES[tb.dev] || {};
   if(!dev.host){ toast('这台设备还没填 IP'); return; }
+  if(dev.revoked){ toast(CTL_MSG.not_paired); return; }
+  /* 0.2-11：连上前协商一次控制权。对方已把本机删掉时就别再挂了，直接挡住。 */
+  const ctl = await controlOnConnect(tb, dev);
+  if(ctl && ctl.block){ videoSetState('未挂载'); return; }
   const req = videoRequestOptions(dev);
   /* V0.1：设备内恒一路，所以平分不启用——screenCount 恒为 1，smcore 拿到的就是全额预算。
    * 平分代码留在主进程里，V1.x 开多屏同时显示时把屏数真正传下来即可。 */
@@ -2646,6 +2798,8 @@ async function videoMount(tab){
     status: null, hud: { mouse:false, keyboard:false }, pausedShown: false
   });
   if(dev.id) smlDeviceApi('update', { id: dev.id, patch: { lastConnectedAt: Date.now() } });
+  // 仅观看落到 core 里：挂载前 core 还没起，拿到会话之后再推一次
+  await watchSet(tb, !!tb.onlyView);
   if(S.active === tb.id){
     videoSetState('已挂载 · ' + rect.w + '×' + rect.h +
                   (req.label && req.label !== '跟随被控端' ? ' · 请求 ' + req.label : ''));
@@ -2968,6 +3122,12 @@ function render(){
   applyScale();
   applyAnim();
   applyStat();
+  paintControl();
+  // 0.2-11：进设备详情时探活一次（不是定时器，同一次进页只打一次）
+  if(S.view === 'host'){
+    const d0 = curDev();
+    if(d0 && !d0.self) probeOnEnterHost(d0);
+  }
 }
 
 function startTimer(){
@@ -3466,7 +3626,8 @@ async function submitAdd(){
   const devId = m ? m.dataset.dev : '';
   const friendly = (res && res.name) || name || host;
   const exist = devId ? null : Object.values(DEVICES).find(x=>!x.self && x.host === host);
-  const devPatch = { name: friendly, host, paired: true, bidirectional: bidir, bidirReason };
+  const devPatch = { name: friendly, host, paired: true, bidirectional: bidir, bidirReason, revoked: false,
+                     peerUuid: (res && res.peerUuid) || '' };
   let list;
   if(devId){
     list = await smlDeviceApi('update', { id: devId, patch: devPatch });
@@ -4083,6 +4244,8 @@ document.addEventListener('click', async e=>{
     });
     return;
   }
+
+  if(act==='ctltoggle'){ await toggleControl(); return; }
 
   if(act==='stream' || act==='viewonly'){
     const onlyView = act === 'viewonly';

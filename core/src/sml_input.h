@@ -94,6 +94,10 @@ public:
     void RequestReleaseAll(bool streambreak);
     void SetLocked(bool on) { locked_.store(on); }
     bool Locked() const { return locked_.load(); }
+    /* 0.2-11 仅观看：被控端同时只认一个控制者，没拿到令牌的一方在这一侧自律——
+       一个输入包都不发（键鼠/手柄/剪贴板全停），画面照收。打开时先补松已按下的键。 */
+    void SetWatchOnly(bool on);
+    bool WatchOnly() const { return watchOnly_.load(); }
     // 画面暂停（收帧超时 2 秒）：停发，但绝不补松。恢复后原样接着发，按键状态不动。
     void SetPaused(const std::atomic<bool>* p) { paused_ = p; }
     // 任务 B 悬停接管：网页层用 CSS 矩形判断光标在不在画面里，把布尔值经 IPC 递进来。
@@ -137,6 +141,7 @@ private:
     std::atomic<bool> stop_{false};
     std::atomic<bool> startOk_{false};
     std::atomic<bool> locked_{false};  // 任务 4 的"点击画面进入锁定"；Esc 清它，但不碰串流
+    std::atomic<bool> watchOnly_{false};  // 0.2-11 仅观看：true 时任何输入都不发包
     std::atomic<bool> flushReq_{false};  // render 线程要我们松开全部按键（Esc 退出锁定）
     std::atomic<int> flushWhy_{0};       // 0=Esc 退出锁定，1=断流：只影响补松时打的日志原因
 

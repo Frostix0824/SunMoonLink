@@ -776,6 +776,7 @@ static LRESULT CALLBACK PictureWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 // stdin commands from the Electron main process, one per line (ASCII):
 //   rect <x> <y> <w> <h>   slot inside the host client area, physical pixels
 //   lock / unlock          enter / leave relative (captured) mode -- 任务 5 的"点卡片"会发这里
+//   watch 0 / watch 1      0.2-11 仅观看：1 = 一个输入包都不发（画面照收）
 //   quit                   stop and tear down (host gets /cancel)
 // EOF means the parent is gone -> same as quit.
 static void IpcReader(sml::EmbedHost* embed) {
@@ -812,6 +813,14 @@ static void IpcReader(sml::EmbedHost* embed) {
                 std::printf("  ipc unlock -> 退出相对模式\n");
                 std::fflush(stdout);
             }
+        } else if (line.rfind("watch", 0) == 0) {
+            // 0.2-11 仅观看：被控端同时只认一个控制者，没令牌的一方在这一侧自律
+            const bool on = line.find('1') != std::string::npos;
+            if (sml::InputPump* p = g_inputPump.load()) {
+                p->SetWatchOnly(on);
+            }
+            std::printf("  ipc watch -> %s\n", on ? "仅观看（一个输入包都不发）" : "恢复输入");
+            std::fflush(stdout);
         } else if (line.rfind("hover", 0) == 0) {
             const bool on = line.find('1') != std::string::npos;
             g_hover = on;
