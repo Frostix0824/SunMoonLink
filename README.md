@@ -121,6 +121,12 @@ SunMoonLink 站在两个开源项目肩上，协议实现与主机端能力都�
 
 两者均为 GPLv3 授权。SunMoonLink 不包含任何来自 NVIDIA GameStream 的专有代码。
 
+## 隐私与遥测
+
+- **不发送任何使用统计、崩溃报告或遥测数据。** 被控端 core（Sunshine-Foundation fork）的遥测发送线程在入口直接关闭，发送闸门在 `telemetry.cpp` 的 `http_post`，崩溃上报端点也已置空。串流数据只在局域网（或你自备的 EasyTier / Tailscale 组网）内传输，不经过我们的服务器。
+- **本机有一份服务生命周期记录文件，但它不出网。** 服务包装层 `tools\sunshinesvc.exe`（上游预编译，我们不构建它）每次服务启动会在 `config\telemetry\service_lifecycle.jsonl` 追加几行本地记录，内容只有时间戳、进程 PID、退出码、运行时长等数字和固定词，不含账号、设备名、路径或指纹；该进程没有网络代码，gated core 也不会读取或发送它。
+- **安装结束时会清空这个目录**（`host-setup.ps1`），所以刚装完 `config\telemetry\` 是空的；之后每次重启服务或开机可能再生成少量记录（超过 32 KB 自动丢弃最旧的一半），只留在本机。详见 [`docs/0.2-08-遥测落盘收口验收.md`](docs/0.2-08-遥测落盘收口验收.md) 与 [`docs/基底说明.md`](docs/基底说明.md) 的「本地遥测残留说明」。
+
 ## 许可证
 
 [GPL-3.0-or-later](LICENSE)。分发修改版时请同样以 GPLv3 开源，并保留上游版权声明。

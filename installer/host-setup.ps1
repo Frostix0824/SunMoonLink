@@ -164,6 +164,28 @@ Write-Log "fw tcp rc=$LASTEXITCODE"
 & netsh.exe advfirewall firewall add rule name="SunMoonLink Core (UDP)" dir=in action=allow protocol=UDP localport=47998-48000 profile=any | Out-Null
 Write-Log "fw udp rc=$LASTEXITCODE"
 
+# 0.2-08：服务包装层 tools\sunshinesvc.exe（上游预编译，我们不构建它）每次服务启动都会往
+# config\telemetry\service_lifecycle.jsonl 追加本地生命周期记录（只有时间戳/PID/退出码/耗时等数字和固定词，
+# 不含账号、设备名、路径或指纹；该进程无网络代码，gated core 遥测线程不启动、不读不发）。
+# 安装结束时清空该目录，保证首装/覆盖装完成后不留历史记录。只清 telemetry 子目录，
+# 绝不碰 config 下的 credentials、sunshine_state.json、apps.json、sunshine.conf。
+# 服务运行中删文件已实测可行（包装层按事件开关文件，不独占句柄）；目录本身保留，包装层下次启动会自建。
+Start-Sleep -Seconds 1
+$teleDir = Join-Path $cfgDir 'telemetry'
+try {
+  if (Test-Path -LiteralPath $teleDir) {
+    $teleChildren = @(Get-ChildItem -LiteralPath $teleDir -Force -ErrorAction Stop)
+    foreach ($child in $teleChildren) {
+      Remove-Item -LiteralPath $child.FullName -Recurse -Force -ErrorAction Stop
+    }
+    Write-Log "cleared config\telemetry: $($teleChildren.Count) child item(s) removed"
+  } else {
+    Write-Log "config\telemetry absent at install end, nothing to clear"
+  }
+} catch {
+  Write-Log "WARN: clear config\telemetry failed: $($_.Exception.Message)"
+}
+
 $finalStatus = (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue).Status
 $finalPath = (Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -ErrorAction SilentlyContinue).ImagePath
 Write-Log "final: status=$finalStatus imagePath=$finalPath"
