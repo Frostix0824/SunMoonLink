@@ -184,7 +184,6 @@ function applyLoginItem(enabled) {
 /* ---------- 阶段 B：被控端（core 以服务运行） ---------- */
 let hostManager = null;
 let trayAlive = false;
-let trayTimer = null;
 
 /**
  * 0.2-09：全应用只有一个主窗口。托盘「配对…」与首次运行都走这里：
@@ -209,20 +208,13 @@ function openPairDialog(segment = 'client', firstRun = false) {
   }
 }
 
-async function refreshTray() {
-  if (!hostManager) return;
-  let status = null;
-  let primaryIp = null;
-  try {
-    status = await hostManager.status();
-    primaryIp = (await hostManager.addresses()).primary;
-  } catch (e) {
-    status = { state: 'error', note: String(e && e.message) };
-  }
-  trayMod.applyTray({
+/* 托盘菜单项。onBeforeMenu 在右键弹出前调用：托盘状态靠事件刷新，不做周期轮询 */
+function trayOpts({ status, primaryIp }) {
+  return {
     icon: APP_ICON,
     status,
     primaryIp,
+    onBeforeMenu: () => refreshTray(),
     onOpenMain: () => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.show();
@@ -234,20 +226,37 @@ async function refreshTray() {
     onOpenHost: () => openPairDialog('host'),
     onStart: async () => {
       await hostManager.start();
-      setTimeout(refreshTray, 1500);
+      refreshTraySoon();
       pushPairingSecret('托盘启动');
     },
     onStop: async () => {
       await hostManager.stop();
-      setTimeout(refreshTray, 1500);
+      refreshTraySoon();
     },
     onQuit: () => {
       trayAlive = false;
-      if (trayTimer) clearInterval(trayTimer);
       trayMod.destroyTray();
       app.quit();
     }
-  });
+  };
+}
+
+/* 服务起停后 core 还要几百毫秒才就位，延后刷一次就够，不是轮询 */
+function refreshTraySoon(ms = 1500) {
+  setTimeout(refreshTray, ms);
+}
+
+async function refreshTray() {
+  if (!hostManager) return;
+  let status = null;
+  let primaryIp = null;
+  try {
+    status = await hostManager.status();
+    primaryIp = (await hostManager.addresses()).primary;
+  } catch (e) {
+    status = { state: 'error', note: String(e && e.message) };
+  }
+  trayMod.applyTray(trayOpts({ status, primaryIp }));
 }
 
 function registerHostIpc() {
@@ -255,12 +264,16 @@ function registerHostIpc() {
   ipcMain.handle('host:start', async () => {
     const r = await hostManager.start();
     appLog(r.ok ? 'INFO' : 'ERROR', `host:start 结果 ok=${r.ok} out=${String(r.out || '').slice(0, 200)}`);
-    if (r.ok) pushPairingSecret('服务启动');
+    if (r.ok) {
+      pushPairingSecret('服务启动');
+      refreshTraySoon();
+    }
     return r;
   });
   ipcMain.handle('host:stop', async () => {
     const r = await hostManager.stop();
     appLog(r.ok ? 'INFO' : 'ERROR', `host:stop 结果 ok=${r.ok} out=${String(r.out || '').slice(0, 200)}`);
+    if (r.ok) refreshTraySoon();
     return r;
   });
   ipcMain.handle('host:addresses', () => hostManager.addresses());
@@ -874,6 +887,10 @@ function createMainWindow() {
   mainWindow.on('unmaximize', pushMaxState);
   mainWindow.on('restore', pushMaxState);
 
+  // 托盘状态跟事件走：用户回到主界面时顺手刷一次（不是定时器）
+  mainWindow.on('show', () => refreshTray());
+  mainWindow.on('focus', () => refreshTray());
+
   // 关窗前把没落盘的配置刷下去
   mainWindow.on('close', () => {
     if (configStore) configStore.flush();
@@ -916,7 +933,9 @@ function registerIpc() {
   ipcMain.handle('app:set-autostart', (_event, enabled) => {
     const on = !!enabled;
     if (configStore) configStore.set({ autoStart: on });
-    return applyLoginItem(on);
+    const r = applyLoginItem(on);
+    refreshTraySoon(0);
+    return r;
   });
 
   /* ---------- 0.1.3-03：日志目录 / 渲染层转发 / 诊断信息 ---------- */
@@ -1294,6 +1313,7 @@ function registerIpc() {
     // 0.2-09b：密码或设备名变了就立刻把哈希推给 core，不用重启服务
     if (next.pairingPassword !== before.pairingPassword || next.hostDeviceName !== before.hostDeviceName) {
       pushPairingSecret(next.pairingPassword !== before.pairingPassword ? '配对密码变更' : '设备名变更');
+      refreshTraySoon(0);
     }
     return next;
   });
@@ -1461,10 +1481,16 @@ function postPairRequest(host, password, certPem, deviceName) {
         resolve({ ok: true, status: res.statusCode, json, text: text.slice(0, 400) });
       });
     });
-    req.on('timeout', () => req.destroy(new Object({ code: 'ETIMEDOUT' }) && new Error('pair timeout')));
+    // 超时用带 code 的 Error 结束，别被吞成 no_response
+    req.on('timeout', () => {
+      const err = new Error('pair timeout');
+      err.code = 'ETIMEDOUT';
+      req.destroy(err);
+    });
     req.on('error', (e) => {
       const code = (e && e.code) || '';
-      resolve({ ok: false, reason: code === 'ECONNREFUSED' ? 'unreachable' : 'no_response', detail: String(e && e.message).slice(0, 120) });
+      const reason = code === 'ECONNREFUSED' ? 'unreachable' : code === 'ETIMEDOUT' ? 'timeout' : 'no_response';
+      resolve({ ok: false, reason, detail: String(e && e.message).slice(0, 120) });
     });
     req.end(body);
   });
@@ -1689,30 +1715,10 @@ if (!app.requestSingleInstanceLock()) {
     // --tray（开机自启）只驻托盘，不弹主窗口；托盘菜单可随时打开主界面
     if (!startToTray) createMainWindow();
 
-    // 托盘：唯一图标。状态每 8 秒刷新一次（服务状态 + 本机地址）
-    trayMod.createTray({
-      icon: APP_ICON,
-      status: { state: 'stopped' },
-      primaryIp: null,
-      onOpenMain: () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.show();
-          mainWindow.focus();
-        }
-      },
-      onOpenHost: () => openPairDialog('host'),
-      onStart: () => hostManager.start().then(() => setTimeout(refreshTray, 1500)).then(() => pushPairingSecret('托盘启动')),
-      onStop: () => hostManager.stop().then(() => setTimeout(refreshTray, 1500)),
-      onQuit: () => {
-        trayAlive = false;
-        if (trayTimer) clearInterval(trayTimer);
-        trayMod.destroyTray();
-        app.quit();
-      }
-    });
+    // 托盘：唯一图标。状态只在启动、服务起停、菜单弹出前、主窗显示/聚焦、配置变更后刷新
+    trayMod.createTray(trayOpts({ status: { state: 'stopped' }, primaryIp: null }));
     trayAlive = true;
     refreshTray();
-    trayTimer = setInterval(refreshTray, 8000);
 
     // 0.2-09 首次运行：不再弹第二个窗口；主窗口加载后打开「+」弹窗并停在「连接其他设备」。
     // --tray 开机自启只驻托盘，不主动弹窗。
