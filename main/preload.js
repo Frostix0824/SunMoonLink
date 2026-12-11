@@ -42,6 +42,15 @@ contextBridge.exposeInMainWorld('sunmoon', {
     }
   },
 
+  /**
+   * 0.2-14 界面缩放 = 整体放大窗口：页面只报百分比，主进程改 zoomFactor + 客户区尺寸。
+   * 返回 { ok, scale, width, height, content:[w,h], displayId }
+   */
+  ui: {
+    setScale: (v) => ipcRenderer.invoke('ui:set-scale', { scale: v }),
+    getScale: () => ipcRenderer.invoke('ui:get-scale')
+  },
+
   /** 本机配置（userData/config.json） */
   config: {
     getSync: () => ipcRenderer.sendSync('config:get-sync'),
