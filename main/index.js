@@ -1197,6 +1197,12 @@ function applyUiScale(value, reason = '') {
     win.webContents.setZoomFactor(scale / 100);
   }
 
+  // 0.2-18：最小窗口尺寸按缩放档位换算（DIP）：100%=960×600、125%=1200×750、150%=1440×900、175%=1680×1050。
+  // 各档下 CSS 视口的最小尺寸都是 960×600（DIP 最小尺寸 / zoomFactor），布局按 960×600 兜底。
+  if (typeof win.setMinimumSize === 'function') {
+    win.setMinimumSize(Math.round((960 * scale) / 100), Math.round((600 * scale) / 100));
+  }
+
   // 2) 再改客户区：最大化/全屏时尺寸由系统接管，硬改会把窗口弹回窗口模式
   const target = uiSizeFor(scale, display);
   if (!win.isMaximized() && !win.isFullScreen()) {
@@ -1226,8 +1232,7 @@ function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: bootSize.width,
     height: bootSize.height,
-    minWidth: 960,
-    minHeight: 600,
+    // 0.2-18：最小尺寸不再写死，统一由 applyUiScale() 按缩放档位给（100%=960×600 … 175%=1680×1050）
     title: APP_TITLE,
     icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
     backgroundColor: '#0e1014',
