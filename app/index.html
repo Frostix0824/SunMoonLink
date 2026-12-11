@@ -1394,8 +1394,6 @@ const S = {
   quality:'2K', fps:'144', codec:['H.264'],
   // 0.2-15：控制端按设备记住的串流画面偏好 [devId] = { resMode, res, fpsMode, fps }，只存本机
   streamPrefs:{},
-  // 0.2-15：本机授权名单（47990 /api/clients/list），用于左栏「其它设备」里的单向对端
-  hostClients:[],
   // 0.2-23：本机 AV1 解码记忆（落盘在主进程），页面只拿来显示与提示
   av1Bad:false, av1At:0,
   tg:{ ...DEF_TG }
@@ -1424,16 +1422,6 @@ function renderTabs(){
   }).join('')
   + `<div class="spacer"></div>
      <span class="tcount">${S.tabs.length + S.floats.length} 个会话</span>`;
-}
-
-/* 0.2-15：本机授权名单（47990 /api/clients/list）。左栏「其它设备」里的单向对端、
-   本机页被控中横幅都吃它。只在启动、点刷新、删完之后拉，不加轮询。 */
-async function loadHostClients(){
-  const h = window.sunmoon && window.sunmoon.host;
-  if(!h || typeof h.clients !== 'function') return [];
-  try{ S.hostClients = await h.clients(); }
-  catch(_){ S.hostClients = []; }
-  return S.hostClients;
 }
 
 /* ===================== 中栏：设备 / 设置二级菜单 ===================== */
@@ -4848,20 +4836,8 @@ document.addEventListener('click', async e=>{
        不再顺手 loadSelfHardware(true)（那会同步拉起 PowerShell，冷启动 0.5–1.5 秒），
        也不再让 HostView.refreshAll 去逐台探活。硬件只在启动和进「设备信息」时查。 */
     await smlDeviceApi('list');
-    await loadHostClients();
     render();
     toast('设备列表已刷新');
-    return;
-  }
-  /* 0.2-15：删单向对端 = 只摘本机授权名单（devices 里本来就没有这张卡） */
-  if(act==='delhostclient'){
-    const uuid = el.dataset.uuid || '';
-    const nm = el.dataset.name || '这台设备';
-    if(!uuid){ toast('缺少设备标识，删不掉'); return; }
-    const r = await window.sunmoon.devices.remove('host:' + uuid);
-    await loadHostClients();
-    render();
-    toast((r && r.ok) ? (`已从本机授权名单删除 ${nm}，它再连会被拒`) : (`删除失败：${(r && r.error) || '接口没返回原因'}`), 4000);
     return;
   }
   if(act==='fold'){
@@ -5124,10 +5100,6 @@ try{
   if(cfg && typeof cfg.av1_decode_unsupported === 'boolean') S.av1Bad = cfg.av1_decode_unsupported;
   if(cfg) S.av1At = Number(cfg.av1_decode_checked_at) || 0;
 }catch(_){ /* 读不到就当没有 */ }
-/* 0.2-15：启动拉一次本机授权名单（左栏单向对端用），拉完重画左栏 */
-if (typeof loadHostClients === 'function') {
-  loadHostClients().then(() => { try { if (typeof renderPane === 'function') renderPane(); } catch (_) {} });
-}
 if (typeof normScale === 'function') normScale();   // 0.2-13：老配置 scale=200 先钳到 175，滑块才不会停在档位外
 /* 0.2-15：开屏先问一次本屏哪几档装得下（首屏那时窗口尺寸已由主进程定好） */
 if (typeof refreshScaleAvail === 'function') refreshScaleAvail();
