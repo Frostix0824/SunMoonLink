@@ -1,0 +1,198 @@
+smcore T05-B  host=10.126.126.22 pin=1234  1920x1080@60 8000 kbps H.264
+  码率口径     : 视频码率（客户端反算控制值）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=11265（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 8000 kbps
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-475136f548db1da5）
+  uniqueid     : 475136f548db1da5
+  设备名       : SunMoonLink-FROSTIX
+  证书 CN      : SunMoonLink-475136f548db1da5
+  证书指纹     : 9B:B3:97:3C:62:C1:EB:C4:6A:34:E6:8E:83:31:18:83:56:2B:EB:E4:A8:FC:E6:E7:08:FB:93:4A:A9:11:25:AE（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  已配对       : 是
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554
+  MTU 探测     : 接口 MTU=65535，实测路径 MTU=1352（ICMP+DF）-> packetSize=1312（总包 1352 字节）
+  /launch OK，sessionUrl0=rtspenc://10.126.126.22:48010
+  发起 LiStartConnection ...
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 1920x1080 60fps H.264 请求 8000 kbps（主机侧视频上限 8000 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] T1 会话已建立（进程内 0.426s）
+[init] T2 开始初始化（就绪口径 = 显示第 1 帧；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+[init] +  0.006s 完成 overlay 创建，耗时 6 ms
+[init] +  0.006s 开始 D3D11 设备创建
+[   0.437] I ---- DXGI adapters ----
+[   0.437] I adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:000131CE flags=0x0
+[   0.437] I     output[0] "\\.\DISPLAY1" monitor=0x0000000000010001 rect=(0,0)-(2560,1440) attached=1
+[   0.437] I     output[1] "\\.\DISPLAY2" monitor=0x0000000000010003 rect=(-2560,0)-(0,1600) attached=1
+[   0.437] I adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00028182 flags=0x0
+[   0.437] I     (no outputs: not driving a display)
+[   0.437] I adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00027C02 flags=0x0
+[   0.437] I     (no outputs: not driving a display)
+[   0.437] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:000157F5 flags=0x2
+[   0.437] I     (no outputs: not driving a display)
+[   0.437] I ---- end adapters ----
+[   0.437] I monitor 0x0000000000010001 is driven by the selected adapter
+    ml: Received first video packet after 100 ms
+[   0.595] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.595] I selected adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE vram=7956MB luid=00000000:000131CE
+[init] +  0.169s 完成 D3D11 设备创建，耗时 162 ms
+[init] +  0.169s 开始 adapter 选择
+[init]   选中的 adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" LUID=00000000:000131CE VRAM=7956 MB vendor=0x10DE 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:000131CE）
+[init] +  0.169s 完成 adapter 选择，耗时 0 ms
+[init] +  0.169s 开始 渲染器初始化
+[   0.602] I video processor available on this device
+[   0.604] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.178s 完成 渲染器初始化，耗时 9 ms
+[init] +  0.178s 开始 解码器初始化
+[   0.605] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.605] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[init] +  0.179s 完成 解码器初始化，耗时 1 ms
+[init] +  0.179s 初始化设备完成，等首帧（到这里为止 179 ms）
+  画面输出就绪: 1920x1080 | 解码 h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.608] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000000340AC4
+[   0.608] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000000340AC4
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+[   0.609] I host dpi=96 (scale 100%)
+[   0.610] I overlay placed: 68,91 1120x630 (host client 1184x681 at screen 48,71, dpi 96)
+[   0.610] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[   0.611] I ResizeBuffers ok: 1120x630
+  [探测] 整 AU 软解 75199 字节 -> 1920x1080，耗时 8.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 37 B / PPS 8 B）
+[   0.620] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.620] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   0.620] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   0.645] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   0.645] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[   0.645] W CreateShaderResourceView(mode=0 plane=0 slice=27 first=54 fmt=103) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.645] W CreateShaderResourceView(mode=1 plane=0 slice=27 first=54 fmt=61) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.645] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   0.645] I video processor conversion ready: NV12 1920x1080 -> BGRA (video engine, no CPU copy)
+[   0.645] I 画幅映射: 缓冲 1120x630 视频 1920x1080 -> 矩形 0,0 1120x630（等比系数 0.5833）
+[init] 就绪：第 1 帧已显示，T2 起 222 ms（收到 12 / 解码 1 / 显示 1）
+[   2.611] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[   4.611] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+  [  5s] 收到 298 帧 / 解码 297 / 显示 297 / 平均每帧 9697 字节 / 59.6 fps / 渲染 0.59 ms / 队列 1 (峰值 11) / 帧 1920x1080 / SPS 到达 1 / 探测 8.0 ms(最大 8.0, 1 次)
+       重复帧: 同字节数 250/297 = 84.2% ，完全同内容 0.0%
+[   5.609] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 16.5ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=-1344,122
+[   5.609] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[   6.612] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[   8.613] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+  [ 10s] 收到 590 帧 / 解码 589 / 显示 589 / 平均每帧 10022 字节 / 58.4 fps / 渲染 0.23 ms / 队列 1 (峰值 1) / 帧 1920x1080 / SPS 到达 1 / 探测 8.0 ms(最大 8.0, 1 次)
+       重复帧: 同字节数 542/589 = 92.0% ，完全同内容 0.0%
+[  10.610] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=-1344,122
+[  10.610] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  10.615] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  12.616] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  14.616] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+  [ 15s] 收到 882 帧 / 解码 881 / 显示 881 / 平均每帧 10132 字节 / 58.4 fps / 渲染 0.22 ms / 队列 1 (峰值 1) / 帧 1920x1080 / SPS 到达 1 / 探测 8.0 ms(最大 8.0, 1 次)
+       重复帧: 同字节数 834/881 = 94.7% ，完全同内容 0.0%
+[  15.610] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=-1344,122
+[  15.610] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  16.618] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  18.619] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+  [ 20s] 收到 1172 帧 / 解码 1172 / 显示 1172 / 平均每帧 10187 字节 / 58.0 fps / 渲染 0.24 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 1 / 探测 8.0 ms(最大 8.0, 1 次)
+       重复帧: 同字节数 1124/1171 = 96.0% ，完全同内容 0.0%
+[  20.610] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=-1344,122
+[  20.610] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  20.619] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  22.620] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  24.621] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+  [ 25s] 收到 1462 帧 / 解码 1462 / 显示 1462 / 平均每帧 10220 字节 / 58.0 fps / 渲染 0.34 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 1 / 探测 8.0 ms(最大 8.0, 1 次)
+       重复帧: 同字节数 1414/1461 = 96.8% ，完全同内容 0.0%
+[  25.610] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=-1344,122
+[  25.610] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  26.622] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  28.622] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+  [ 30s] 收到 1751 帧 / 解码 1750 / 显示 1750 / 平均每帧 10242 字节 / 57.8 fps / 渲染 0.25 ms / 队列 1 (峰值 1) / 帧 1920x1080 / SPS 到达 1 / 探测 8.0 ms(最大 8.0, 1 次)
+       重复帧: 同字节数 1703/1750 = 97.3% ，完全同内容 0.0%
+[  30.609] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=-1344,122
+[  30.609] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  30.622] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  32.624] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  34.625] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+  [ 35s] 收到 2037 帧 / 解码 2037 / 显示 2037 / 平均每帧 10257 字节 / 57.2 fps / 渲染 0.28 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 1 / 探测 8.0 ms(最大 8.0, 1 次)
+       重复帧: 同字节数 1989/2036 = 97.7% ，完全同内容 0.0%
+[  35.609] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=-1344,122
+[  35.609] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  36.626] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  38.626] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+  [ 40s] 收到 2330 帧 / 解码 2329 / 显示 2329 / 平均每帧 10270 字节 / 58.6 fps / 渲染 0.35 ms / 队列 1 (峰值 1) / 帧 1920x1080 / SPS 到达 1 / 探测 8.0 ms(最大 8.0, 1 次)
+       重复帧: 同字节数 2282/2329 = 98.0% ，完全同内容 0.0%
+[  40.611] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=-1344,122
+[  40.611] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  40.627] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  42.628] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+[  44.629] I rectcheck page=(20,20 1120x630) client=(48,71 1184x681) ours=(68,91 1120x630) expect=(68,91) ok
+  [ 45s] 收到 2621 帧 / 解码 2620 / 显示 2620 / 平均每帧 10279 字节 / 58.2 fps / 渲染 0.33 ms / 队列 1 (峰值 1) / 帧 1920x1080 / SPS 到达 1 / 探测 8.0 ms(最大 8.0, 1 次)
+       重复帧: 同字节数 2573/2620 = 98.2% ，完全同内容 0.0%
+[  45.609] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=-1344,122
+[  45.609] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+SMLINIT result=ok init_ms=222
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...    ml: No audio traffic was ever received from the host!
+    ml: ENet wait interrupted
+    ml: Control stream connection failed: 10004
+    ml: done
+    ml: Stopping video stream...    ml: done
+    ml: Stopping control stream...    ml: ENet peer acknowledged disconnection
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+通知主机结束应用 (/cancel) ...
+  /cancel 第 1 次 -> status=200 cancel=1
+已停止，共收到 2623 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+主机状态: SUNSHINE_SERVER_BUSY
