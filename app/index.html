@@ -548,7 +548,7 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .ftop .fmerge{color:#9fc2ff}
 .ftop .fclose{color:#98a2b3;padding:0 7px}
 .ftop .fclose:hover{background:rgba(229,72,77,.22);color:#ffb4b6}
-.fmenu,.fsub{position:absolute;top:44px;left:8px;width:376px;max-height:calc(100% - 54px);overflow:auto;padding:9px 12px 11px;border-radius:12px;background:rgba(16,20,28,.97);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:8}
+.fmenu,.fsub{position:absolute;top:44px;left:8px;width:376px;max-height:calc(100% - 54px);overflow:auto;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.97);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:8}
 .fmenu.narrow{width:186px;padding:9px 8px 10px}
 .fsub{width:346px;z-index:9}
 .fmenu.show,.fsub.show{display:block}
@@ -648,32 +648,37 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 /* ---------- 串流功能菜单 ---------- */
 #rPriv{display:none;align-items:center;padding:2px 8px;border-radius:999px;background:rgba(122,167,255,.18);color:#9cc4ff;font-size:10.5px;letter-spacing:.2px}
 #remote.priv #rPriv{display:inline-flex}
-.rmenu{position:absolute;top:50px;width:376px;max-height:calc(100% - 74px);overflow:auto;padding:9px 12px 11px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.58);color:#e9edf5;font-size:12px;display:none;z-index:6}
+.rmenu{position:absolute;top:50px;width:376px;max-height:calc(100% - 74px);overflow:auto;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.58);color:#e9edf5;font-size:12px;display:none;z-index:6}
 .rmenu.show{display:block}
-.rmenu.narrow{width:186px;padding:9px 8px 10px}
-.ritem{display:flex;align-items:center;justify-content:space-between;gap:8px;height:32px;padding:0 9px;border-radius:7px;color:#cfd6e2;font-size:12px;cursor:default}
+.rmenu.narrow{width:186px;padding:6px 8px 8px}
+.ritem{display:flex;align-items:center;justify-content:space-between;gap:8px;height:28px;line-height:28px;padding:0 8px;border-radius:7px;color:#cfd6e2;font-size:12px;cursor:default}
+/* 0.2-18 §4：外设/功能一级菜单两列网格，5 个二级项拍平成两列，高度减半；.mt/.rr 跨整行 */
+.rmenu.menu-grid2.show,.fmenu.menu-grid2.show{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-content:start}
+.rmenu.menu-grid2 .mt,.fmenu.menu-grid2 .mt{grid-column:1/-1;margin-bottom:2px}
+.rmenu.menu-grid2 .ritem,.fmenu.menu-grid2 .ritem{height:28px;min-height:28px;padding:0 8px}
+.rmenu.menu-grid2 .rr,.fmenu.menu-grid2 .rr{grid-column:1/-1}
 .ritem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ritem .ic{width:11px;height:11px;color:#8b93a1;transform:rotate(-90deg);flex:none}
 .ritem:hover,.ritem.on{background:rgba(255,255,255,.1);color:#fff}
 .ritem.on .ic{color:#fff}
-.rsub{position:absolute;width:346px;max-height:calc(100% - 74px);overflow:auto;padding:9px 12px 11px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:7}
+.rsub{position:absolute;width:346px;max-height:calc(100% - 74px);overflow:auto;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:7}
 .rsub.show{display:block}
 .rsub::-webkit-scrollbar{width:8px}
 .rsub::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px;border:2.5px solid transparent;background-clip:content-box}
 .rmenu::-webkit-scrollbar{width:8px}
 .rmenu::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px;border:2.5px solid transparent;background-clip:content-box}
-.rmenu .mt{font-size:10.5px;color:#8f9aad;letter-spacing:.5px;padding:1px 0 7px}
-.rr{display:flex;align-items:center;gap:10px;min-height:32px;padding:5px 0;border-top:1px solid rgba(255,255,255,.055)}
+.rmenu .mt{font-size:10.5px;color:#8f9aad;letter-spacing:.5px;padding:1px 0 5px}
+.rr{display:flex;align-items:center;gap:8px;min-height:28px;padding:3px 0;border-top:1px solid rgba(255,255,255,.055)}
 .rr.first{border-top:0}
 .rr .rl{flex:none;color:#c9d1de;white-space:nowrap}
-.rr .rc{flex:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
-.rg{font-size:10.5px;color:#77808f;letter-spacing:.4px;padding:9px 0 1px}
-.chip2{height:26px;padding:0 10px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.045);color:#cfd6e2;font-size:11.5px;display:inline-flex;align-items:center;white-space:nowrap}
+.rr .rc{flex:1;display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;align-items:center}
+.rg{font-size:10.5px;color:#77808f;letter-spacing:.4px;padding:6px 0 1px}
+.chip2{height:24px;padding:0 9px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.045);color:#cfd6e2;font-size:11.5px;display:inline-flex;align-items:center;white-space:nowrap}
 .chip2:hover{background:rgba(255,255,255,.11);color:#fff}
 .chip2.on{background:var(--brand-glow-2);border-color:var(--brand);color:#fff}
  .chip2.dis{opacity:.42;cursor:not-allowed;border-style:dashed}
  .chip2.dis:hover{background:rgba(255,255,255,.045);color:#cfd6e2}
-.rsel{height:27px;min-width:126px;max-width:200px;border-radius:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e9edf5;font-size:11.5px;padding:0 6px;outline:none}
+.rsel{height:25px;min-width:126px;max-width:200px;border-radius:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e9edf5;font-size:11.5px;padding:0 6px;outline:none}
 .rsel option{background:#1a1f2a;color:#e9edf5}
 .rhint{font-size:10.5px;color:#77808f;padding:0 0 4px 82px;line-height:1.55}
 .rsw{position:relative;width:34px;height:19px;border-radius:99px;background:rgba(255,255,255,.17);flex:none;transition:background .16s}
@@ -2103,14 +2108,17 @@ function renderFloatMenus(){
     const m = win.querySelector('.fmenu'), sub = win.querySelector('.fsub');
     if(!m || !sub) return;
     if(!f.menu){
-      m.classList.remove('show'); m.innerHTML = '';
+      m.classList.remove('show','menu-grid2','narrow'); m.innerHTML = '';
       sub.classList.remove('show'); sub.innerHTML = '';
       return;
     }
     const gs = SUB_MAP[f.menu];
     if(gs && (!f.menu2 || gs.indexOf(f.menu2) < 0)) f.menu2 = null;
     m.classList.add('show');
-    m.classList.toggle('narrow', !!gs);
+    // 0.2-18 §4：浮窗里的外设/功能同样走两列网格，与会话页一套样式
+    const grid2f = f.menu === 'periph' || f.menu === 'tools';
+    m.classList.toggle('menu-grid2', grid2f);
+    m.classList.toggle('narrow', !grid2f && !!gs);
     m.innerHTML = (RMENUS[f.menu] || RMENUS.quality)();
     const open = !!gs && !!f.menu2 && gs.indexOf(f.menu2) >= 0;
     sub.classList.toggle('show', open);
@@ -2269,13 +2277,13 @@ const RMENUS = {
   tools: () => `<div class="mt">功能</div>
     ${rSw('观看模式','@watch', curTab() ? !!curTab().onlyView : !!S.rd.watch)}
     <div class="rr"><span class="rl">文件传输</span><div class="rc"><button class="chip2" data-act="ftopen">打开</button></div></div>
-    <div class="ritem ${S.menu2==='priv'?'on':''}" data-act="rsubgo" data-g="priv" style="padding:0 2px 0 0;height:32px">
+    <div class="ritem ${S.menu2==='priv'?'on':''}" data-act="rsubgo" data-g="priv">
       <span>隐私屏</span><svg class="ic"><use href="#i-chev"/></svg>
     </div>
-    <div class="ritem ${S.menu2==='stat'?'on':''}" data-act="rsubgo" data-g="stat" style="padding:0 2px 0 0;height:32px">
+    <div class="ritem ${S.menu2==='stat'?'on':''}" data-act="rsubgo" data-g="stat">
       <span>状态栏</span><svg class="ic"><use href="#i-chev"/></svg>
     </div>
-    <div class="ritem ${S.menu2==='ball'?'on':''}" data-act="rsubgo" data-g="ball" style="padding:0 2px 0 0;height:32px">
+    <div class="ritem ${S.menu2==='ball'?'on':''}" data-act="rsubgo" data-g="ball">
       <span>悬浮球</span><svg class="ic"><use href="#i-chev"/></svg>
     </div>`
 };
@@ -2462,7 +2470,10 @@ function renderMenu(){
   if(!box || !rem) return;
   const open = !!S.menu && S.remote;
   box.classList.toggle('show', open);
-  box.classList.toggle('narrow', !!SUB_MAP[S.menu]);
+  // 0.2-18 §4：外设/功能一级菜单走两列网格（376 宽），不再用 186 narrow 竖排
+  const grid2 = S.menu === 'periph' || S.menu === 'tools';
+  box.classList.toggle('menu-grid2', grid2);
+  box.classList.toggle('narrow', !grid2 && !!SUB_MAP[S.menu]);
   if(!open){ box.innerHTML = ''; renderSub(); return; }
   const gs = SUB_MAP[S.menu];
   if(gs && (!S.menu2 || gs.indexOf(S.menu2) < 0)) S.menu2 = null;
