@@ -70,11 +70,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* ---------- 标签栏 ---------- */
 .tabs{
   height:42px;flex:none;display:flex;align-items:center;gap:5px;padding:0 10px;
-  background:#f7f8fa;border-bottom:1px solid var(--line);overflow:hidden;
+  background:#f7f8fa;border-bottom:1px solid var(--line);overflow:hidden;white-space:nowrap;
 }
 .tab{
-  height:30px;display:flex;align-items:center;gap:7px;padding:0 5px 0 10px;border-radius:8px;
-  color:#6c7583;font-size:12px;cursor:grab;user-select:none;max-width:210px;flex:none;
+  height:30px;min-width:56px;display:flex;align-items:center;gap:7px;padding:0 5px 0 10px;border-radius:8px;
+  color:#6c7583;font-size:12px;cursor:grab;user-select:none;max-width:210px;flex:none;white-space:nowrap;
   transition:background .14s,box-shadow .14s,color .14s;position:relative;
 }
 .tab:hover{background:#eceff4}
@@ -189,7 +189,7 @@ html[data-theme=dark] .dev-bidir.one,html[data-theme=dark] .meta-bidir.one{backg
 /* ---------- 主区 ---------- */
 .main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
 .mhead{
-  display:flex;align-items:center;gap:13px;padding:20px 30px 18px;flex:none;
+  display:flex;align-items:center;flex-wrap:wrap;gap:13px;padding:20px 30px 18px;flex:none;
   border-bottom:1px solid var(--line);background:var(--bg);
 }
 .mhead .big{
@@ -197,9 +197,10 @@ html[data-theme=dark] .dev-bidir.one,html[data-theme=dark] .meta-bidir.one{backg
   background:linear-gradient(145deg,var(--brand-a),var(--brand-b));color:#fff;box-shadow:0 4px 12px -3px var(--brand-glow);
 }
 .mhead .big .ic{width:20px;height:20px}
-.mt{min-width:0;flex:1}
+.mt{min-width:180px;flex:1 1 180px}
 .mt h1{font-size:20px;font-weight:600;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mt .meta{display:flex;align-items:center;gap:8px;margin-top:2px;font-size:11.5px;color:var(--sub)}
+.mt .meta{display:flex;align-items:center;flex-wrap:wrap;row-gap:4px;gap:8px;margin-top:2px;font-size:11.5px;color:var(--sub)}
+.mt .meta>*{white-space:nowrap}
 .mt .meta .on{display:inline-flex;align-items:center;gap:5px;color:#12a150}
 .mt .meta .on i{width:5px;height:5px;border-radius:50%;background:var(--ok);display:block}
 .sep{width:1px;height:10px;background:#dfe3ea;display:block}
@@ -367,10 +368,10 @@ html[data-theme=dark] .filegroup .fcaret:hover{background:#252d38;color:#cfe0ff}
 .panel{background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden}
 .panel-h{display:flex;align-items:center;gap:8px;padding:12px 15px;border-bottom:1px solid var(--line-2);font-size:12.5px;font-weight:600}
 .panel-h .ic{color:#8b93a1;width:15px;height:15px}
-.row{display:flex;align-items:center;gap:12px;padding:10px 15px;border-bottom:1px solid var(--line-2);min-height:50px}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px 15px;border-bottom:1px solid var(--line-2);min-height:50px}
 .row:last-child{border-bottom:0}
-.rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.rt .t{font-size:12px;color:var(--ink)}
+.rt{flex:1 1 150px;min-width:150px;display:flex;flex-direction:column;gap:1px}
+.rt .t{font-size:12px;color:var(--ink);white-space:nowrap}
 .rt .d{font-size:11px;color:var(--sub);line-height:1.45}
 .switch{width:36px;height:21px;border-radius:999px;background:#e0e4eb;position:relative;flex:none;transition:background .18s}
 .switch i{position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(16,24,40,.22);transition:transform .18s}
@@ -738,7 +739,7 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .rbar button.dg:hover{background:#e5484d;color:#fff}
 .rbar .vl{width:1px;height:16px;background:rgba(255,255,255,.14);margin:0 4px;display:block}
 
-#toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%) translateY(8px);background:rgba(20,24,32,.92);color:#fff;font-size:12.5px;padding:9px 16px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:opacity .18s,transform .18s;z-index:99;pointer-events:none;backdrop-filter:blur(10px)}
+#toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%) translateY(8px);background:rgba(20,24,32,.92);color:#fff;font-size:12.5px;padding:9px 16px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:opacity .18s,transform .18s;z-index:300;pointer-events:none;backdrop-filter:blur(10px)}
 /* 0.2-03 相对模式锁定提示条：复用 toast 的深色胶囊观感，挂在画面卡片顶部，不挡操作 */
 .lock-hint{position:absolute;left:50%;top:14px;transform:translateX(-50%) translateY(-6px);background:rgba(20,24,32,.92);color:#fff;font-size:12.5px;padding:8px 16px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.28);opacity:0;transition:opacity .25s ease,transform .25s ease;z-index:20;pointer-events:none;white-space:nowrap;backdrop-filter:blur(10px)}
 .lock-hint.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -871,8 +872,8 @@ html[data-theme=dark] .sec-t h3{color:var(--ink)}
 .add2-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;height:44px;flex:none;padding:0 8px 0 20px;border-bottom:1px solid var(--line)}
 .add2-hd .t{font-size:13.5px;font-weight:600;color:var(--ink);white-space:nowrap}
 .add2-body{display:flex;align-items:stretch;flex:1;min-height:0;overflow:hidden}
-.add2-side{width:182px;flex:none;padding:14px 8px;border-right:1px solid var(--line);background:#fafbfd;display:flex;flex-direction:column;gap:2px}
-.add2-t{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;font-size:12px;color:var(--ink-2);cursor:pointer;transition:background .15s,color .15s}
+.add2-side{width:182px;flex:none;min-width:182px;white-space:nowrap;padding:14px 8px;border-right:1px solid var(--line);background:#fafbfd;display:flex;flex-direction:column;gap:2px}
+.add2-t{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;font-size:12px;color:var(--ink-2);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
 .add2-t:hover{background:#f1f3f7}
 .add2-t.on{background:var(--brand-weak);color:var(--brand);font-weight:600}
 .add2-t .ic{width:15px;height:15px;flex:none}
@@ -1151,7 +1152,6 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         <button class="rf" data-act="rmenu" data-m="audio">音频</button>
         <button class="rf" data-act="rmenu" data-m="periph">外设</button>
         <button class="rf" data-act="rmenu" data-m="tools">功能</button>
-        <button class="rf" id="rCtrlBtn" data-act="ctltoggle" title="控制权：控制中可退出，仅观看时可再申请"><span id="rCtrlText">退出控制</span></button>
         <span class="k" id="rCtlHint" style="display:none;color:#8a94a6">仅观看</span>
         <div class="rsp"></div>
         <div class="rstat">
@@ -1721,10 +1721,11 @@ function gpuCur(){
 }
 const slider = (k,min,max,step,val,unit,stepped)=>{
   const p = max===min ? 0 : Math.round(((val-min)/(max-min))*100);
+  const nDot = Math.max(2, Math.round((max - min) / (step || 1)) + 1);   // 档位几个小点就几个，不写死 5
   return `<div class="sld" data-sld="${k}">
     <div class="track">
       <input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-key="${k}" style="--p:${p}%">
-      ${stepped?`<div class="dots">${'<i></i>'.repeat(5)}</div>`:''}
+      ${stepped?`<div class="dots">${'<i></i>'.repeat(nDot)}</div>`:''}
     </div>
     <div class="val"><input type="number" min="${min}" max="${max}" step="${step}" value="${val}" data-num="${k}"><span class="u">${unit||''}</span></div>
   </div>`;
@@ -1870,7 +1871,7 @@ const SET_DEFS = {
       </label>
       <span class="sw-v">${S.accent==='custom' ? '自定义' : ((ACCENTS.find(a=>a.k===S.accent)||ACCENTS[3]).n)}</span>
     </div>`)}
-    ${row('界面缩放','100 ~ 200%，共 5 档', slider('scale',100,200,25,Number(opt('scale',100)),'%',true))}
+    ${row('界面缩放','100 ~ 175%，共 4 档；松手才生效', slider('scale',100,175,25,Number(opt('scale',100)),'%',true))}
     ${row('动画效果','关闭后减少过渡动画', sw('anim',S.tg.anim))}
   `},
 
@@ -2150,7 +2151,7 @@ const RMENUS = {
     ${subItems(RSUB_ITEMS)}`,
 
   tools: () => `<div class="mt">功能</div>
-    ${rSw('观看模式','@watch',S.rd.watch)}
+    ${rSw('观看模式','@watch', curTab() ? !!curTab().onlyView : !!S.rd.watch)}
     <div class="rr"><span class="rl">文件传输</span><div class="rc"><button class="chip2" data-act="ftopen">打开</button></div></div>
     <div class="ritem ${S.menu2==='priv'?'on':''}" data-act="rsubgo" data-g="priv" style="padding:0 2px 0 0;height:32px">
       <span>隐私屏</span><svg class="ic"><use href="#i-chev"/></svg>
@@ -2530,10 +2531,37 @@ function rectOfEl(el){
   if(!el) return null;
   const r = el.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
-  return {
-    x: Math.round(r.left * dpr), y: Math.round(r.top * dpr),
-    w: Math.max(1, Math.round(r.width * dpr)), h: Math.max(1, Math.round(r.height * dpr))
-  };
+  // 0.2-13：原生 overlay 是独立窗口，永远盖在 HTML 之上，z-index 管不到，只能让它让开顶部功能栏。
+  // 工具栏底边每次都现算（切页、缩放、窗口 resize、真全屏隐藏工具栏时都跟着变），不写死 52。
+  const topPx = Math.round(chromeTopInset() * dpr);
+  const natY = Math.round(r.top * dpr);
+  const cut = Math.max(0, topPx - natY);   // 槽位本来就低于工具栏时让位量为 0，不重复扣
+  const x = Math.round(r.left * dpr);
+  const y = natY + cut;
+  const w = Math.max(1, Math.round(r.width * dpr));
+  const h = Math.round(r.height * dpr) - cut;
+  // 0.2-13：工具条菜单/子菜单/悬浮球菜单/文件传输都是 HTML，原生 overlay 会盖在上面。
+  // 这些面板开着时把 overlay 报成 0×0 让 core 收起，关掉后下一拍自动回来。
+  if(htmlSurfaceOpen()) return { x:0, y:0, w:0, h:0 };
+  // 让位后只剩一条薄片就别挂了：core 收到 0×0 会 SW_HIDE
+  if(h < 200) return { x:0, y:0, w:0, h:0 };
+  return { x, y, w, h };
+}
+
+/* 有必须画在画面之上的 HTML 面板在显示（工具条菜单/子菜单/悬浮球菜单/文件传输） */
+function htmlSurfaceOpen(){
+  if(S.menu || S.menu2 || S.ballMenu) return true;
+  if(S.ft && S.ft.open) return true;
+  return false;
+}
+
+/* 顶部功能栏底边（窗口内坐标，CSS px）。真全屏 / 未渲染时返回 0 */function chromeTopInset(){
+  const bar = document.querySelector('#remote .rtop');
+  if(!bar) return 0;
+  const cs = getComputedStyle(bar);
+  if(cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return 0;
+  const r = bar.getBoundingClientRect();
+  return r.height > 0 ? Math.max(0, r.bottom) : 0;
 }
 
 /* V0.1 只显示当前这一路：一台设备同一时刻只有一路活跃，另一个屏的标签切过去再连 */
@@ -2739,62 +2767,84 @@ async function controlOnConnect(tb, dev){
   return { block: false };
 }
 
-/** 会话工具条上的控制权按钮：控制中 → 退出控制；仅观看 → 再申请一次 */
-async function toggleControl(){
-  const t = curTab();
+/* 0.2-13：控制权不再由工具条上的按钮切换，统一交给串流菜单里的「观看模式」开关
+ * （快捷键 Ctrl+Alt+V 与菜单开关走同一个 setWatch 入口）。工具条只留不可点的状态字样。 */
+
+/** 退出控制：给主机发一次 release，并让 core 停发输入（画面照收） */
+async function releaseControl(tb){
+  const t = tb || curTab();
   if(!t) return;
+  t.onlyView = true;
   const dev = DEVICES[t.dev] || {};
   const api = peerApi();
-  if(!api || !dev.host) return;
-
-  if(t.onlyView){
-    // 点「取消仅观看」= 再申请一次：ok 就开始发输入；occupied 就弹回仅观看并提示
-    const r = await api.claim(dev.host);
-    if(r && r.ok){
-      t.onlyView = false;
-      dev.controlBy = '';
-      await watchSet(t, false);
-      render();
-      toast('已接管控制');
-      return;
-    }
-    const code = (r && r.code) || '';
-    if(code === 'occupied'){
-      t.onlyView = true;
-      dev.controlBy = (r && r.by) || '';
-      await watchSet(t, true);
-      render();
-      toast(CTL_MSG.occupied);
-      return;
-    }
-    if(code === 'not_paired'){
-      dev.revoked = true;
-      render();
-      toast(CTL_MSG.not_paired);
-      return;
-    }
-    toast(CTL_MSG[code] || '现在没法接管');
-    return;
-  }
-
-  // 控制中 → 退出：走一次 release，然后自己进仅观看（画面留着）
-  await api.release(dev.host);
-  t.onlyView = true;
-  await watchSet(t, true);
-  render();
-  toast('已退出控制 · 现在是仅观看');
+  if(!dev.host || dev.self || !api) return;    // 没填 IP / 本机 / 没原生桥：只改状态不发请求
+  try{ await api.release(dev.host); }catch(_){ /* 网络不通就算了，反正输入已经停了 */ }
 }
 
-/** 会话工具条：按钮文案 + 旁边灰字 */
+/** 恢复控制：再申请一次（原「取消仅观看」的 claim 路径）。返回 { ok, code, by } */
+async function claimControl(t){
+  if(!t) return { ok:false, code:'unreachable' };
+  const dev = DEVICES[t.dev] || {};
+  const api = peerApi();
+  if(!api || !dev.host) return { ok:false, code:'unreachable' };
+  let r = null;
+  try{ r = await api.claim(dev.host); }catch(_){ r = null; }
+  if(r && r.ok){
+    t.onlyView = false;
+    dev.controlBy = '';
+    await watchSet(t, false);
+    return { ok:true };
+  }
+  const code = (r && r.code) || '';
+  if(code === 'occupied'){
+    t.onlyView = true;
+    dev.controlBy = (r && r.by) || '';
+    await watchSet(t, true);
+  }
+  if(code === 'not_paired') dev.revoked = true;
+  return { ok:false, code, by: (r && r.by) || '' };
+}
+
+/** 「观看模式」开关的唯一入口。on=true 退出控制（release + watch 1，画面留着）；
+ *  on=false 恢复控制（claim），被拒就把开关弹回打开并提示。 */
+async function setWatch(on){
+  const t = curTab();
+  if(!t){ S.rd.watch = !!on; renderMenu(); return; }
+  if(on){
+    if(t.onlyView){ S.rd.watch = true; render(); return; }
+    await releaseControl(t);
+    await watchSet(t, true);
+    S.rd.watch = true;
+    render();
+    toast('已退出控制 · 现在是仅观看');
+    return;
+  }
+  const r = await claimControl(t);
+  if(r.ok){
+    S.rd.watch = false;
+    render();
+    toast('已接管控制');
+    return;
+  }
+  // 被拒 / 出错：开关弹回打开（还是仅观看），别让开关看着是关的
+  S.rd.watch = true;
+  render();
+  if(r.code === 'occupied') toast(r.by ? ('对方正在控制（' + r.by + '），现在无法接管') : '对方正在控制，现在无法接管');
+  else if(r.code === 'not_paired') toast(CTL_MSG.not_paired);
+  else toast(CTL_MSG[r.code] || '现在没法接管');
+}
+
+/** 会话工具条：只留不可点的状态字样 */
 function paintControl(){
   const t = curTab();
-  const btn = document.getElementById('rCtrlBtn');
-  const txt = document.getElementById('rCtrlText');
   const hint = document.getElementById('rCtlHint');
-  if(!btn || !txt || !hint) return;
-  const on = !!(t && t.onlyView);
-  txt.textContent = on ? '取消仅观看' : '退出控制';
-  hint.style.display = on ? '' : 'none';
+  if(!hint) return;
+  if(!t){ hint.style.display = 'none'; return; }
+  const on = !!t.onlyView;
+  S.rd.watch = on;                       // 开关状态跟着真实控制权走，重新渲染时不会再显示反了
+  hint.style.display = '';
+  hint.textContent = on ? '仅观看' : '控制中';
+  hint.style.color = on ? '#8a94a6' : '#cfd6e2';
 }
 
 /* 进设备详情时探活一次（47984 /serverinfo，3 秒超时）：不挂定时器，也不做进入后的周期探测。
@@ -3636,6 +3686,7 @@ function askAdd(dev){
           </div>
           <button class="cbtn pri" data-act="pairPwdSave">保存</button>
         </div>
+        <div class="pairerr" id="pairPwdErr"></div>
         <div class="add2-iph">
           <span>本机地址</span>
           <button class="mini-eye" data-act="addEye" title="显示 / 遮住地址"><svg class="ic"><use href="#i-eye"/></svg></button>
@@ -3673,6 +3724,7 @@ async function submitAdd(){
 
   if(errEl) errEl.classList.remove('show');
   if(!isIPv4(host)){ addFail(PAIR_MSG.bad_host); if(hostEl) hostEl.focus(); return; }
+  if(!password){ addFail('配对密码不能为空'); if(pwdEl) pwdEl.focus(); return; }
   if(!/^[A-Za-z0-9]{4,16}$/.test(password)){ addFail(PAIR_MSG.bad_password_format); if(pwdEl) pwdEl.focus(); return; }
 
   pairBusy = true;
@@ -3790,9 +3842,17 @@ function applyTheme(){
 }
 if(darkMQ.addEventListener) darkMQ.addEventListener('change', ()=>{ if(opt('theme','跟随系统') === '跟随系统') applyTheme(); });
 
-/* 界面缩放 */
+/* 界面缩放：上限 175%（200% 时 182px 的侧栏会变 364px，主区就没地方了） */
+const SCALE_MIN = 100, SCALE_MAX = 175;
+/* 老配置里可能存着 200：读的时候一律按 175（下次改动设置时随快照自然落盘 175），滑块才停得在档位上 */
+function normScale(){
+  const raw = Number(opt('scale',100));
+  const v = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Number.isFinite(raw) ? raw : 100));
+  if(S.opts.scale !== v) S.opts.scale = v;
+  return v;
+}
 function applyScale(){
-  const v = Number(opt('scale',100)) || 100;
+  const v = normScale();
   const win = document.getElementById('win');
   if(win) win.style.zoom = String(v/100);
 }
@@ -3812,23 +3872,22 @@ document.addEventListener('input', e=>{
   }
   if(r.matches('input[type=range]')){
     const k = r.dataset.key, v = Number(r.value);
-    if(k[0] === '@') S.rd[k.slice(1)] = v; else S.opts[k] = v;
+    // 0.2-13：缩放拖动中只动外观，不写值、不 applyScale——拖一下重排一次太卡，松手（change）才生效
+    if(k !== 'scale'){ if(k[0] === '@') S.rd[k.slice(1)] = v; else S.opts[k] = v; }
     r.style.setProperty('--p', Math.round((v - Number(r.min)) / (Number(r.max) - Number(r.min)) * 100) + '%');
     const n = r.closest('.sld').querySelector('[data-num]');
     if(n) n.value = v;
-    if(k === 'scale') applyScale();
-    if(k === '@statWinOp' || k === '@statFullOp') applyStat();
+    if(k !== 'scale' && (k === '@statWinOp' || k === '@statFullOp')) applyStat();
     return;
   }
   if(r.matches('.sld .val input') && r.value !== ''){
     const box = r.closest('.sld'), rg = box.querySelector('input[type=range]');
     const v = Math.min(Number(rg.max), Math.max(Number(rg.min), Number(r.value)));
     const kk = rg.dataset.key;
-    if(kk[0] === '@') S.rd[kk.slice(1)] = v; else S.opts[kk] = v;
+    if(kk !== 'scale'){ if(kk[0] === '@') S.rd[kk.slice(1)] = v; else S.opts[kk] = v; }
     rg.value = v;
     rg.style.setProperty('--p', Math.round((v - Number(rg.min)) / (Number(rg.max) - Number(rg.min)) * 100) + '%');
-    if(kk === 'scale') applyScale();
-    if(kk === '@statWinOp' || kk === '@statFullOp') applyStat();
+    if(kk !== 'scale' && (kk === '@statWinOp' || kk === '@statFullOp')) applyStat();
   }
 });
 
@@ -3892,6 +3951,17 @@ document.addEventListener('mouseout', e=>{
 document.addEventListener('change', e=>{
   const t = e.target;
   if(t.matches('input[type=color][data-act=accentCustom]')){ S.accent='custom'; S.accentCustom = t.value; applyAccent(); render(); return; }
+  // 0.2-13：缩放松手才生效——拖动过程只动外观，这里才落值 + 缩放一次
+  if(t.matches('input[type=range]')){
+    if(t.dataset.key !== 'scale') return;
+    const v = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Number(t.value) || SCALE_MIN));
+    S.opts.scale = v;
+    const box2 = t.closest('.sld');
+    const n2 = box2 && box2.querySelector('[data-num]');
+    if(n2) n2.value = v;
+    applyScale();
+    return;
+  }
   if(t.matches('select[data-opt]')){ S.opts[t.dataset.opt] = t.value; return; }
   if(t.matches('.sld .val input')){
     const box = t.closest('.sld'), rg = box.querySelector('input[type=range]');
@@ -4029,6 +4099,14 @@ document.addEventListener('click', async e=>{
 
   if(act==='rtog'){
     const k = el.dataset.k;
+    if(k === '@watch'){
+      // 「观看模式」不是本地开关：真去 release / claim，开关状态以会话的真实控制权为准
+      const t0 = curTab();
+      await setWatch(!(t0 ? !!t0.onlyView : !!S.rd.watch));
+      renderMenu();
+      renderFloatMenus();
+      return;
+    }
     if(k[0] === '@') S.rd[k.slice(1)] = !S.rd[k.slice(1)]; else S.tg[k] = !S.tg[k];
     const rem2 = document.getElementById('remote');
     rem2.classList.toggle('nostat', !S.rd.statWin);
@@ -4098,8 +4176,11 @@ document.addEventListener('click', async e=>{
 
   if(act==='tab'){
     const wasRemote = S.remote;
+    const prevTab = curTab();
     S.active = Number(el.dataset.id);
     const ct2 = curTab();
+    // 切到另一台设备的标签：原来那台的控制权先还回去（release 三个时机之一）
+    if(prevTab && ct2 && prevTab.dev !== ct2.dev) await releaseControl(prevTab);
     if(ct2){
       S.cur = ct2.dev;
       S.mode = ct2.mode || 'physical';
@@ -4116,6 +4197,8 @@ document.addEventListener('click', async e=>{
     if(idx < 0) return;
     // 关的是当前正在看的标签：先把这一路串流停掉（smcore 退出、主机回 FREE），再关标签。
     // 顺序不能反——标签没了 slot 就没了，再卸就找不到挂载点。
+    const tb2 = S.tabs[idx];
+    await releaseControl(tb2);              // 断开串流：控制权先还回去（release 三个时机之一）
     VIDEO.dead.delete(id);
     if(VIDEO.sessions.has(id)) await videoUnmount(id);
     S.tabs.splice(idx,1);
@@ -4311,8 +4394,6 @@ document.addEventListener('click', async e=>{
     return;
   }
 
-  if(act==='ctltoggle'){ await toggleControl(); return; }
-
   if(act==='stream' || act==='viewonly'){
     const onlyView = act === 'viewonly';
     const d = curDev();
@@ -4347,6 +4428,7 @@ document.addEventListener('click', async e=>{
   }
 
   if(act==='disconnect'){
+    await releaseControl(curTab());          // 断开串流：控制权先还回去（release 三个时机之一）
     S.remote = false; S.full = false; S.menu = null; S.ft.open = false; clearInterval(S.timerId); render();
     toast('已断开串流');
     return;
@@ -4448,12 +4530,19 @@ document.addEventListener('click', async e=>{
   }
   if(act==='pairPwdSave'){
     const i = document.getElementById('pairPwdNew');
+    const errEl = document.getElementById('pairPwdErr');
     const pw = (i ? i.value : '').trim();
-    if(!pw){ toast('配对密码不能为空'); return; }
-    if(!/^[A-Za-z0-9]{4,16}$/.test(pw)){ toast('配对密码是 4–16 位字母或数字'); return; }
-    if(!window.sunmoon || !window.sunmoon.config){ toast('当前环境不能保存配置'); return; }
+    const fail = (m)=>{
+      if(errEl){ errEl.textContent = m; errEl.classList.add('show'); }
+      if(i && i.focus) i.focus();
+    };
+    if(errEl){ errEl.textContent = ''; errEl.classList.remove('show'); }
+    if(!pw){ fail('配对密码不能为空'); return; }
+    if(!/^[A-Za-z0-9]{4,16}$/.test(pw)){ fail('配对密码是 4–16 位字母或数字'); return; }
+    if(!window.sunmoon || !window.sunmoon.config){ fail('当前环境不能保存配置'); return; }
     await window.sunmoon.config.set({ pairingPassword: pw });
     if(i){ i.type = 'password'; i.value = pw; }
+    if(errEl){ errEl.textContent = ''; errEl.classList.remove('show'); }
     toast('配对密码已保存，新设备可以立刻用新密码配对');
     return;
   }
@@ -4601,6 +4690,44 @@ document.addEventListener('keydown', e=>{
   if(e.key === 'Escape'){ closeAdd(); const r = document.getElementById('renbox'); if(r) r.classList.remove('show'); }
 });
 
+/* 0.2-13：串流快捷键与菜单里的开关走同一条路径（默认 Ctrl+Alt+V，可在设置里改） */
+function hotkeyHit(e, expr){
+  const toks = String(expr || '').split('+').map(s=>s.trim()).filter(Boolean);
+  if(toks.length < 2) return false;
+  const name = toks.pop().toLowerCase();
+  const need = { ctrl:false, alt:false, shift:false, win:false };
+  for(const tk of toks){
+    const s = tk.toLowerCase();
+    if(s === 'ctrl' || s === 'control') need.ctrl = true;
+    else if(s === 'alt') need.alt = true;
+    else if(s === 'shift') need.shift = true;
+    else if(s === 'win' || s === 'meta') need.win = true;
+    else return false;                    // 认不出的修饰键就别乱触发
+  }
+  if(!!e.ctrlKey !== need.ctrl || !!e.altKey !== need.alt ||
+     !!e.shiftKey !== need.shift || !!e.metaKey !== need.win) return false;
+  return (e.key || '').toLowerCase() === name;
+}
+document.addEventListener('keydown', e=>{
+  if(e.repeat) return;
+  if(!S.remote || !curTab()) return;
+  const tg = e.target;
+  if(tg && tg.closest && tg.closest('input,textarea,select')) return;   // 正在输入框里打字就不抢
+  if(document.querySelector('.cmask.show')) return;                     // 弹窗开着也不抢
+  if(!hotkeyHit(e, opt('kWatch','Ctrl + Alt + V'))) return;
+  e.preventDefault();
+  const t = curTab();
+  setWatch(!(t ? !!t.onlyView : !!S.rd.watch));
+});
+
+/* 密码框一改就把行内错误收起来 */
+document.addEventListener('input', e=>{
+  const t = e.target;
+  if(!t || t.id !== 'pairPwdNew') return;
+  const el = document.getElementById('pairPwdErr');
+  if(el && el.classList.contains('show')){ el.textContent = ''; el.classList.remove('show'); }
+});
+
 let toastTimer = null;
 function toast(msg, opts){
   let t = document.getElementById('toast');
@@ -4667,6 +4794,7 @@ async function loadSelfHardware(refresh){
 
 /* T03：合并 userData/config.json 中已保存的设置后再首次渲染 */
 if (typeof smlApplyConfig === 'function') smlApplyConfig();
+if (typeof normScale === 'function') normScale();   // 0.2-13：老配置 scale=200 先钳到 175，滑块才不会停在档位外
 render();
 loadSelfHardware();
 
