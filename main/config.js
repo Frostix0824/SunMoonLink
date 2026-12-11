@@ -41,7 +41,13 @@ const DEFAULT_CONFIG = {
   devicesSeeded: false,
   /* 0.2-06 被控端选屏持久化：{ selected: {device_id,name,width,height,x,y,...}, updatedAt, lastStatus }。
      只存防编号漂移的匹配信息，真正生效的 output_name 在 sunshine.conf（由 /api/config 写入）。 */
-  hostDisplay: null
+  hostDisplay: null,
+  /* 0.2-15 控制端按设备记住的串流画面偏好，分辨率与帧率两维独立：
+     [devId] = { resMode:'inherit'|'own'|'follow', res:'2K'|null,
+                 fpsMode:'inherit'|'own'|'follow', fps:'60 帧'|null }
+     inherit = 沿用设置页当前值（跟着设置变）；own = 本设备单独设；follow = 跟随被控端（不传参）。
+     只在本机生效，不推对端、不进 core。 */
+  streamPrefs: {}
 };
 
 /* 老版本把设备写死在页面里。第一次加载没有 devices 字段的配置时，把它们搬进来一次；
@@ -148,9 +154,43 @@ function seedDevices() {
   }));
 }
 
+/* 0.2-15：控制端「按设备记住的 res/fps」，分辨率与帧率各自三态（沿用设置 / 本设备单独设 / 跟随被控端）。
+   只做轻校验，脏条目直接丢：
+   - key 必须是设备 id（非空字符串，超长截断）；
+   - 每维只认三种 mode；own 必须有具体预设名，否则降级成 follow（宁可跟随也不要存个空值）；
+   - 非 own 一律不落值，避免以后把残留值误判成用户选过。 */
+const STREAM_MODES = new Set(['inherit', 'own', 'follow']);
+function normalizeStreamDim(mode, val) {
+  const m = STREAM_MODES.has(mode) ? mode : 'follow';
+  if (m !== 'own') return { mode: m, val: null };
+  const v = typeof val === 'string' && val.trim() ? val.trim().slice(0, 24) : '';
+  if (!v) return { mode: 'follow', val: null };
+  return { mode: 'own', val: v };
+}
+function normalizeStreamPrefs(raw) {
+  const out = {};
+  if (!isPlainObject(raw)) return out;
+  for (const [id, val] of Object.entries(raw)) {
+    if (typeof id !== 'string' || !id.trim()) continue;
+    if (!isPlainObject(val)) continue;
+    let res;
+    let fps;
+    if ('resMode' in val || 'fpsMode' in val) {
+      res = normalizeStreamDim(val.resMode, val.res);
+      fps = normalizeStreamDim(val.fpsMode, val.fps);
+    } else {
+      // 早期一版只有 followHost：整体跟随，或两个都算「单独设」
+      const follow = val.followHost !== false;
+      res = follow ? { mode: 'follow', val: null } : normalizeStreamDim('own', val.res);
+      fps = follow ? { mode: 'follow', val: null } : normalizeStreamDim('own', val.fps);
+    }
+    out[id.slice(0, 64)] = { resMode: res.mode, res: res.val, fpsMode: fps.mode, fps: fps.val };
+  }
+  return out;
+}
+
 /** 以默认值为骨架做一层校验，类型不符的字段直接丢弃 */
-function normalize(patch) {
-  const base = clone(DEFAULT_CONFIG);
+function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (!isPlainObject(patch)) return base;
 
   if (isPlainObject(patch.opts)) base.opts = { ...patch.opts };
@@ -182,6 +222,7 @@ function normalize(patch) {
   if (Array.isArray(patch.devices)) base.devices = normalizeDevices(patch.devices);
   if (typeof patch.devicesSeeded === 'boolean') base.devicesSeeded = patch.devicesSeeded;
   if (patch.hostDisplay !== undefined) base.hostDisplay = normalizeHostDisplay(patch.hostDisplay);
+  base.streamPrefs = normalizeStreamPrefs(patch.streamPrefs);
   return base;
 }
 

@@ -279,7 +279,24 @@ function registerHostIpc() {
   });
   ipcMain.handle('host:addresses', () => hostManager.addresses());
   ipcMain.handle('host:identity', () => hostManager.identity());
-  ipcMain.handle('host:clients', () => hostManager.clients());
+  /* 0.2-15：授权客户端列表（47990 /api/clients/list）。该 fork 的字段名是 named_certs，
+     每项带 name / uuid / streaming（streaming=true 就是「这台正连着」）。
+     本机页的被控中横幅与左栏「其它设备」都吃这一份，不另造查询。 */
+  ipcMain.handle('host:clients', async () => {
+    try {
+      const r = await hostManager.api.clients();
+      const list = (r && (r.named_certs || r.named_devices || r.clients)) || [];
+      return list.map((c) => ({
+        name: String((c && c.name) || '').slice(0, 64),
+        uuid: String((c && c.uuid) || '').slice(0, 64),
+        streaming: !!(c && c.streaming),
+        last_seen: (c && c.last_seen) || null
+      }));
+    } catch (e) {
+      appLog('WARN', `host:clients 读取失败 ${e && e.message}`);
+      return [];
+    }
+  });
   ipcMain.handle('host:logs', (_e, n) => hostManager.logTail(Number(n) || 120));
   ipcMain.handle('host:pin', async (_e, p) => {
     try {
@@ -871,16 +888,52 @@ function clampUiScale(value) {
   return Math.max(UI_SCALE_MIN, Math.min(UI_SCALE_MAX, n));
 }
 
-/** 100% 的 1200×806 同比放大 → 再分别钳到该屏工作区 */
+/** 100% 的 1200×806 同比放大 → 再分别钳到该屏工作区
+ *  0.2-15：把「钳过没有」一并带出去——界面拿它判断这一档本屏放不放得下。
+ *  idealW/H 是未钳的理论尺寸，clampedW/H 为 true 表示这一维被工作区压过。 */
 function uiSizeFor(scale, display) {
-  let width = Math.round((UI_BASE_W * scale) / 100);
-  let height = Math.round((UI_BASE_H * scale) / 100);
+  const idealW = Math.round((UI_BASE_W * scale) / 100);
+  const idealH = Math.round((UI_BASE_H * scale) / 100);
+  let width = idealW;
+  let height = idealH;
   const wa = display && display.workArea;
   if (wa) {
     width = Math.min(width, wa.width);
     height = Math.min(height, wa.height);
   }
-  return { width, height };
+  return {
+    width,
+    height,
+    idealW,
+    idealH,
+    clampedW: width < idealW,
+    clampedH: height < idealH
+  };
+}
+
+/* 0.2-15：滑块上那四档。
+   判据用「宽度是否被钳」：宽度装不下会让整页横向溢出——串流画面右侧被裁、「全屏」要横滚，这是真的坏；
+   高度被钳只是内容变高、纵向滚动，排版不塌，所以不算放不下（1080p 下 150% 高度也会被钳到 1040，
+   若按「任一维被钳」判，150 也会灰掉，和验收第 10 条冲突）。
+   175% 要 1200×1.75=2100 逻辑宽，1080p 屏只有 1920，装不下是物理限制，不是 bug。 */
+const UI_SCALE_TIERS = [100, 125, 150, 175];
+
+function uiScaleAvail(display) {
+  const out = {};
+  for (const t of UI_SCALE_TIERS) {
+    const s = uiSizeFor(t, display);
+    out[t] = !s.clampedW;
+  }
+  return out;
+}
+
+/** 该屏最大可用档（极端小屏上一档都装不下时退回最小档，保证界面还能用） */
+function maxAvailScale(avail) {
+  let best = UI_SCALE_MIN;
+  for (const t of UI_SCALE_TIERS) {
+    if (avail && avail[t]) best = Math.max(best, t);
+  }
+  return best;
 }
 
 /** 设客户区尺寸；跨屏时会先做一次 DPI 过渡、把第一次的结果吞掉，再补一次（只补一次，不循环） */
@@ -940,7 +993,7 @@ function applyUiScale(value, reason = '') {
 
   const got = win.getContentSize();
   appLog('INFO', `ui-scale ${scale}% reason=${reason || '-'} display=${uiScaleDisplayId} content=${got[0]}x${got[1]} zoom=${scale / 100}`);
-  return { ok: true, scale, width: target.width, height: target.height, content: got, displayId: uiScaleDisplayId };
+  return { ok: true, scale, width: target.width, height: target.height, content: got, displayId: uiScaleDisplayId, avail: uiScaleAvail(display) };
 }
 
 /** 启动时从配置里读一次档位（老配置存着 200 也按 175） */
@@ -1047,7 +1100,10 @@ function registerIpc() {
     node: process.versions.node,
     platform: process.platform,
     arch: process.arch,
-    packaged: app.isPackaged
+    packaged: app.isPackaged,
+    // 0.2-15：开发态判定给渲染层用（core 日志等只在开发态进 DOM）。
+    // 口径：未打包 或 显式 SML_DEV=1，两个都认。
+    devEnv: process.env.SML_DEV === '1'
   }));
 
   // 设置页「开机自动启动」开关：落配置 + 立即写/删 HKCU Run
@@ -1168,8 +1224,9 @@ function registerIpc() {
 
   ipcMain.handle('ui:get-scale', () => {
     const w = win();
-    if (!w) return { scale: uiScale, base: { width: UI_BASE_W, height: UI_BASE_H }, content: null };
+    if (!w) return { scale: uiScale, base: { width: UI_BASE_W, height: UI_BASE_H }, content: null, avail: uiScaleAvail(screen.getPrimaryDisplay()), tiers: UI_SCALE_TIERS.slice() };
     const d = screen.getDisplayMatching(w.getBounds());
+    const avail = uiScaleAvail(d);
     return {
       scale: uiScale,
       base: { width: UI_BASE_W, height: UI_BASE_H },
@@ -1177,7 +1234,11 @@ function registerIpc() {
       contentBounds: w.getContentBounds(),
       windowBounds: w.getBounds(),
       display: d ? { id: d.id, workArea: d.workArea, bounds: d.bounds, scaleFactor: d.scaleFactor } : null,
-      maximized: w.isMaximized()
+      maximized: w.isMaximized(),
+      // 0.2-15：这一屏能装下哪几档，界面据此把装不下的档标灰
+      avail,
+      tiers: UI_SCALE_TIERS.slice(),
+      maxAvail: maxAvailScale(avail)
     };
   });
 
@@ -1571,6 +1632,24 @@ function registerIpc() {
   /* 0.2-11 删除即失效：删本地记录之前先让本机 core 把对端证书摘掉（47990 /api/clients/remove，
    * 回环 + 本地 token）。这一步失败也不拦着用户删卡，只把原因写进日志。 */
   ipcMain.handle('devices:remove', async (_event, id) => {
+    /* 0.2-15：单向对端（只允许对方连本机、本机没有它那张卡）用伪 id「host:<uuid>」来删。
+       只摘本机授权名单，不动 devices（本来就没有这张卡）。 */
+    if (typeof id === 'string' && id.startsWith('host:')) {
+      const uuid = id.slice(5).trim();
+      if (!uuid) return { ok: false, error: '缺少设备 uuid' };
+      try {
+        const r = await hostManager.api.removeClient({ uuid });
+        if (r && r.status === true) {
+          appLog('INFO', `删除单向对端：已从本机授权名单摘掉 uuid=${uuid}`);
+          return { ok: true, uuid: r.uuid || uuid };
+        }
+        appLog('WARN', `删除单向对端：名单未摘除 uuid=${uuid} 返回=${JSON.stringify(r).slice(0, 200)}`);
+        return { ok: false, error: (r && r.error) || '核验失败' };
+      } catch (e) {
+        appLog('ERROR', `删除单向对端失败 uuid=${uuid} ${e && e.message}`);
+        return { ok: false, error: String(e && e.message) };
+      }
+    }
     const dev = configStore.listDevices().find((d) => d.id === id);
     if (dev && dev.paired && hostManager && hostManager.api) {
       try {

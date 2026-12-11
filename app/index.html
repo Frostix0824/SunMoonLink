@@ -485,6 +485,15 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .sld input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:#fff;border:2px solid var(--brand)}
 .sld .dots{position:absolute;left:3px;right:3px;bottom:-2px;display:flex;justify-content:space-between;pointer-events:none}
 .sld .dots i{width:3px;height:3px;border-radius:50%;background:#d3d8e0}
+/* 0.2-15：缩放档标。装不下当前屏的档标灰、不可点，悬停给「本屏放不下」 */
+.sld .ticks{position:absolute;left:0;right:0;bottom:-12px;display:flex;justify-content:space-between;pointer-events:none}
+.sld .tick{
+  pointer-events:auto;border:0;background:transparent;font:inherit;font-size:10px;line-height:1;
+  color:var(--sub);padding:1px 2px;cursor:pointer;border-radius:4px;
+}
+.sld .tick:hover{color:var(--brand);background:var(--brand-glow-2)}
+.sld .tick.off{color:var(--faint);cursor:not-allowed;text-decoration:line-through;background:transparent}
+.sld .tick.off:hover{color:var(--faint);background:transparent}
 .sld .val{display:flex;align-items:center;gap:2px;flex:none}
 .sld .val input{
   width:46px;height:24px;border:1px solid var(--line);border-radius:6px;background:#fff;text-align:center;
@@ -1141,14 +1150,10 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
             <div class="lock-hint" id="lockHint"></div>
           </div>
           <div class="vcard-foot">
-            <span id="videoState">未挂载</span>
-            <span class="vsep">·</span>
-            <span id="videoInput">键盘：本地</span>
             <span class="vsp"></span>
             <button id="videoReconnect" data-act="reconnectvideo" style="display:none;padding:4px 10px;border-radius:8px;border:1px solid #6b3a2b;background:#2a1712;color:#ffd7c4;cursor:pointer;font:inherit">重新连接</button>
             <button id="videoReconnectCancel" data-act="reconnectcancel" style="display:none;padding:4px 10px;border-radius:8px;border:1px solid #3a4a6b;background:#121a2a;color:#c4d7ff;cursor:pointer;font:inherit">取消</button>
           </div>
-          <div class="vcard-stats" id="videoStats">预算 — / 实际视频码率 — / 实测 — / 帧 —</div>
           <div class="vcard-stats" id="videoBandNote" style="display:none;color:#8a94a6">同时串流多台设备会共享带宽，可能卡顿</div>
         </div>
       </div>
@@ -1366,7 +1371,7 @@ const S = {
   selfPerm:'paired',        // 本机被控权限
   pwd:'',                   // 二级密码
   fwdDev:[],                // 转发的外接设备
-  fold:{ modes:true, info:false, perm:true, selfInfo:false },
+  fold:{ modes:true, info:false, perm:true, selfInfo:false, pref:false },
   tabs:[],
   active:null,
   nextTabId:1,
@@ -1377,6 +1382,10 @@ const S = {
   ballMenu:false,
   ft:{ open:false, selL:[], selR:[], tasks:[] },
   quality:'2K', fps:'144', codec:['AV1','H.265','H.264'],
+  // 0.2-15：控制端按设备记住的串流画面偏好 [devId] = { resMode, res, fpsMode, fps }，只存本机
+  streamPrefs:{},
+  // 0.2-15：本机授权名单（47990 /api/clients/list），用于左栏「其它设备」里的单向对端
+  hostClients:[],
   tg:{ ...DEF_TG }
 };
 
@@ -1405,6 +1414,16 @@ function renderTabs(){
      <span class="tcount">${S.tabs.length + S.floats.length} 个会话</span>`;
 }
 
+/* 0.2-15：本机授权名单（47990 /api/clients/list）。左栏「其它设备」里的单向对端、
+   本机页被控中横幅都吃它。只在启动、点刷新、删完之后拉，不加轮询。 */
+async function loadHostClients(){
+  const h = window.sunmoon && window.sunmoon.host;
+  if(!h || typeof h.clients !== 'function') return [];
+  try{ S.hostClients = await h.clients(); }
+  catch(_){ S.hostClients = []; }
+  return S.hostClients;
+}
+
 /* ===================== 中栏：设备 / 设置二级菜单 ===================== */
 function renderPane(){
   const pane = document.getElementById('devpane');
@@ -1428,6 +1447,27 @@ function renderPane(){
   const all = Object.values(DEVICES);
   const me = all.filter(d=>d.self);
   const others = all.filter(d=>!d.self);
+
+  /* 0.2-15：只允许对方连本机的单向对端——本机授权名单里有、本机没有它那张卡。
+     去重只认 uuid：devices 的 peerUuid 与 /api/clients/list 的 uuid 是同一个值，
+     不按名字匹配（重名分不清，宁可多出一条也不误杀）。 */
+  const pairedUuids = new Set(others.map(d=>String(d.peerUuid||'').toUpperCase()).filter(Boolean));
+  const granted = (S.hostClients || []).filter(c=>c && c.uuid && !pairedUuids.has(String(c.uuid).toUpperCase()));
+
+  const hostItem = c => `
+    <div class="dev" data-uuid="${esc(c.uuid)}">
+      <div class="dev-ic"><svg class="ic"><use href="#i-shield"/></svg></div>
+      <div class="dev-info">
+        <div class="dev-nm"><span>${esc(c.name || '未知设备')}</span></div>
+        <div class="dev-st">
+          <i class="dot ${c.streaming?'ok':'off'}"></i>
+          <span>可用于连接本机</span>
+          <span class="dev-bidir one">单向</span>
+        </div>
+      </div>
+      <button class="dev-x" data-act="delhostclient" data-uuid="${esc(c.uuid)}" data-name="${esc(c.name||'')}"
+        style="flex:none;background:none;border:1px solid #3a4a6b;border-radius:5px;color:#8a94a6;padding:1px 6px;cursor:pointer;font:inherit;font-size:11px">删除</button>
+    </div>`;
 
   const item = d => {
     const open = S.tabs.some(t=>t.dev===d.id);
@@ -1455,7 +1495,7 @@ function renderPane(){
     </div>
     <div class="dp-list">
       <div class="grp">本机</div>${me.map(item).join('')}
-      <div class="grp">其它设备</div>${others.length ? others.map(item).join('')
+      <div class="grp">其它设备</div>${(others.length || granted.length) ? (others.map(item).join('') + granted.map(hostItem).join(''))
         : '<div class="dp-empty">还没有设备。点右上角 + ，填对方 IP 和配对密码配对一台。</div>'}
     </div>`;
   putScroll([{ sel:'#devpane .dp-list', y: paneY }]);
@@ -1511,9 +1551,11 @@ function viewSelf(d){
               <div class="pick"><svg class="ic"><use href="#i-check"/></svg></div>
             </div>`).join('')}
         </div></div>
-      </div>
+      </div>` : ''}
 
-      <div class="fold info ${S.fold.selfInfo?'open':''}" data-f="selfInfo">
+    ${window.HostView ? window.HostView.selfBlocks(d) : ''}
+
+    ${S.tg.allowSelf ? `<div class="fold info ${S.fold.selfInfo?'open':''}" data-f="selfInfo">
         <div class="fold-h">
           <h3>设备信息</h3>
           <button class="fcbtn" data-act="fold" data-f="selfInfo" title="展开/收起"><svg class="ic chev"><use href="#i-chev"/></svg></button>
@@ -1538,7 +1580,6 @@ function viewSelf(d){
         <div class="po-t">已关闭被控</div>
         <div class="po-d">任何设备都无法连接这台电脑，需要时再打开即可</div>
       </div>`}
-      ${window.HostView ? window.HostView.selfBlocks(d) : ''}
   </div>`;
 }
 
@@ -1547,6 +1588,7 @@ function viewHost(){
   if(!d) return viewNoTab();
   if(d.self) return viewSelf(d);
   const list = d.screensList || [];
+  const pref = prefOf(d.id);          // 0.2-15：这台设备记住的分辨率 / 帧率 / 跟随状态
   const multi = S.mode === 'physical';
   const showScreens = multi || S.mode === 'physlock';
   const phys = list.map((s,i)=>({ s, i })).filter(o=>!o.s.virtual);
@@ -1658,6 +1700,33 @@ function viewHost(){
       </div></div>
     </div>
 
+    <div class="fold ${S.fold.pref?'open':''}" data-f="pref">
+      <div class="fold-h">
+        <h3>分辨率与帧率<span class="cm">（默认沿用设置）</span></h3>
+        <span class="cm" style="margin-left:auto">${prefSummary(pref)}</span>
+        <button class="fcbtn" data-act="fold" data-f="pref" title="展开/收起"><svg class="ic chev"><use href="#i-chev"/></svg></button>
+      </div>
+      <div class="fold-b"><div class="fb-in">
+        <div class="panel" style="margin-top:8px">
+          ${row('分辨率', '沿用设置 = 跟着设置页那个值变；要单独给这台设备定就选具体档位',
+            `<select class="sel" data-pref="res" data-dev="${d.id}">
+              <option value="inherit"${pref.res.mode===PREF_INHERIT?' selected':''}>沿用设置（${esc(setResLabel())}）</option>
+              <option value="follow"${pref.res.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
+              ${Object.keys(RES_MAP).map(v=>`<option value="${v}"${pref.res.mode===PREF_OWN&&pref.res.val===v?' selected':''}>本设备 ${v}</option>`).join('')}
+            </select>`)}
+          ${row('帧率', '同样三选：沿用设置 / 本设备单独设 / 跟随被控端，两维互不影响',
+            `<select class="sel" data-pref="fps" data-dev="${d.id}">
+              <option value="inherit"${pref.fps.mode===PREF_INHERIT?' selected':''}>沿用设置（${esc(setFpsLabel())}）</option>
+              <option value="follow"${pref.fps.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
+              ${Object.keys(FPS_MAP).map(v=>`<option value="${v}"${pref.fps.mode===PREF_OWN&&pref.fps.val===v?' selected':''}>本设备 ${v}</option>`).join('')}
+            </select>`)}
+          ${row('分辨率实际', '', `<span class="ival">${esc(prefResText(pref))}</span>`)}
+          ${row('帧率实际', '', `<span class="ival">${esc(prefFpsText(pref))}</span>`)}
+          ${row('记录位置', '只记在本机，不推对端、不进 core', `<span class="ival">本机</span>`)}
+        </div>
+      </div></div>
+    </div>
+
     <div class="fold info ${S.fold.info?'open':''}" data-f="info">
       <div class="fold-h">
         <h3>设备信息</h3>
@@ -1730,13 +1799,25 @@ function gpuCur(){
   }
   return GPU_AUTO;
 }
+/* 0.2-15：缩放可用档表。主进程按当前屏工作区算，页面只读；开屏先乐观全开，问到结果再落灰 */
+const SCALE_TIERS = [100,125,150,175];
+let scaleAvail = {100:true,125:true,150:true,175:true};
+let scaleAvailKey = '';
+
 const slider = (k,min,max,step,val,unit,stepped)=>{
   const p = max===min ? 0 : Math.round(((val-min)/(max-min))*100);
   const nDot = Math.max(2, Math.round((max - min) / (step || 1)) + 1);   // 档位几个小点就几个，不写死 5
+  const scaleTicks = k === 'scale'
+    ? `<div class="ticks">${SCALE_TIERS.map(t=>{
+        const isOff = scaleAvail[t] === false;
+        return `<button type="button" class="tick${isOff?' off':''}" data-scale-tier="${t}" aria-disabled="${isOff}" title="${isOff?'本屏放不下':t+'%'}">${t}</button>`;
+      }).join('')}</div>`
+    : '';
   return `<div class="sld" data-sld="${k}">
     <div class="track">
       <input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-key="${k}" style="--p:${p}%">
-      ${stepped?`<div class="dots">${'<i></i>'.repeat(nDot)}</div>`:''}
+      ${scaleTicks}
+      ${stepped && k !== 'scale' ? `<div class="dots">${'<i></i>'.repeat(nDot)}</div>`:''}
     </div>
     <div class="val"><input type="number" min="${min}" max="${max}" step="${step}" value="${val}" data-num="${k}"><span class="u">${unit||''}</span></div>
   </div>`;
@@ -2611,11 +2692,6 @@ function videoProbe(rect, el){
   };
 }
 
-function videoSetState(text){
-  const el = document.getElementById('videoState');
-  if(el) el.textContent = text;
-}
-
 function videoFollow(){
   if(!VIDEO.sessions.size){ VIDEO.raf = 0; return; }
   const now = performance.now();
@@ -2650,12 +2726,74 @@ function videoFollow(){
 /* ===== T06 任务 6：把「画质」里的选项翻成 smcore 参数 ===== */
 const RES_MAP = { '720P':[1280,720], '1080P':[1920,1080], '2K':[2560,1440], '4K':[3840,2160] };
 const FPS_MAP = { '30 帧':30, '60 帧':60, '90 帧':90, '120 帧':120 };
+
+/* ---- 0.2-15：按设备记住的串流画面（分辨率 / 帧率两维独立，各三态） ---- */
+const PREF_FOLLOW = '跟随被控端';     // 「跟随被控端」= 不传参，交给被控端按它当前那块屏走
+const PREF_INHERIT = 'inherit';       // 沿用设置页当前值（跟着设置变）
+const PREF_OWN = 'own';               // 本设备单独设
+/** 把配置里那两维读成 {mode,val}；从没设过 / 脏数据一律按「沿用设置」（默认沿用设置） */
+function prefOf(id){
+  const p = (S.streamPrefs && S.streamPrefs[id]) || {};
+  const pick = (mode, val, presets) => {
+    if(mode === PREF_OWN && typeof val === 'string' && presets[val]) return { mode:PREF_OWN, val };
+    if(mode === PREF_INHERIT) return { mode:PREF_INHERIT, val:null };
+    if(mode === PREF_FOLLOW) return { mode:PREF_FOLLOW, val:null };
+    if(p.followHost !== undefined) return p.followHost === false ? { mode:PREF_OWN, val } : { mode:PREF_FOLLOW, val:null };
+    return { mode:PREF_INHERIT, val:null };
+  };
+  return { res:pick(p.resMode, p.res, RES_MAP), fps:pick(p.fpsMode, p.fps, FPS_MAP) };
+}
+function persistStreamPrefs(){
+  try{
+    const api = window.sunmoon;
+    if(api && api.config) api.config.set({ streamPrefs: S.streamPrefs }).catch(()=>{});
+  }catch(_){ /* 写盘失败不影响本次会话 */ }
+}
+/* 设置页当前值：沿用设置时要把它原样写出来，用户才知道「沿用」到底是多少 */
+const setResLabel = () => opt('res', PREF_FOLLOW);
+const setFpsLabel = () => opt('fpsSel', PREF_FOLLOW);
+
+/* 策略文案：每维一行，必须带具体数值，不用「记住 / 跟随」这种没出处的写法 */
+const prefResText = (p) => p.res.mode === PREF_OWN ? `本设备单独设为 ${p.res.val}`
+  : p.res.mode === PREF_FOLLOW ? '跟随被控端' : `沿用设置 ${setResLabel()}`;
+const prefFpsText = (p) => p.fps.mode === PREF_OWN ? `本设备单独设为 ${p.fps.val}`
+  : p.fps.mode === PREF_FOLLOW ? '跟随被控端' : `沿用设置 ${setFpsLabel()}`;
+/* 折叠标题右边的摘要：一眼看出两维现在各是什么 */
+const prefSummary = (p) => {
+  const one = (d) => d.mode === PREF_OWN ? d.val : d.mode === PREF_FOLLOW ? '跟随' : '沿用';
+  return `${one(p.res)} · ${one(p.fps)}`;
+};
+/* 改某一维：'inherit' / 'follow' / 具体预设名 */
+function setStreamPref(id, key, val){
+  if(!id) return;
+  const cur = prefOf(id);
+  const next = { resMode:cur.res.mode, res:cur.res.val, fpsMode:cur.fps.mode, fps:cur.fps.val };
+  const dm = key === 'res' ? 'resMode' : 'fpsMode';
+  const dv = key === 'res' ? 'res' : 'fps';
+  if(val === PREF_FOLLOW){ next[dm] = PREF_FOLLOW; next[dv] = null; }
+  else if(val === PREF_INHERIT){ next[dm] = PREF_INHERIT; next[dv] = null; }
+  else { next[dm] = PREF_OWN; next[dv] = val; }
+  S.streamPrefs[id] = next;
+  persistStreamPrefs(); render();
+  const name = key === 'res' ? '分辨率' : '帧率';
+  if(val === PREF_FOLLOW) toast(`${name}改为跟随被控端 · 每次按对方当前屏走`);
+  else if(val === PREF_INHERIT) toast(`${name}回到沿用设置（${key === 'res' ? setResLabel() : setFpsLabel()}）`);
+  else toast(`${name}已改为本设备单独设：${val}`);
+}
 const BPS_MAP = { '2 Mbps':2000, '8 Mbps':8000, '20 Mbps':20000, '50 Mbps':50000 };
 const DEC_MAP = { 'AV1 硬解':'av1', 'H.265 硬解':'hevc', 'H.264 硬解':'h264' };
 
 function videoRequestOptions(dev){
-  const res = opt('res','跟随被控端');
-  const fpsSel = opt('fpsSel','跟随被控端');
+  /* 0.2-15：分辨率与帧率两维独立，各自三态（沿用设置 / 本设备单独设 / 跟随被控端）。
+     要求钉死：分辨率是 width + height 一对，跟随就两个都不传；帧率跟随就不传 --fps。
+     绝不因为「其中一维跟随」就把另一维也一起丢掉。 */
+  const pref = prefOf(dev && dev.id);
+  const gRes = setResLabel();
+  const gFps = setFpsLabel();
+  const res = pref.res.mode === PREF_OWN ? pref.res.val
+    : pref.res.mode === PREF_INHERIT ? gRes : PREF_FOLLOW;
+  const fpsSel = pref.fps.mode === PREF_OWN ? pref.fps.val
+    : pref.fps.mode === PREF_INHERIT ? gFps : PREF_FOLLOW;
   const bps = opt('bps','自动');
   const chroma = opt('chroma','4:2:0');
   const dec = opt('dec','自动');
@@ -2666,21 +2804,8 @@ function videoRequestOptions(dev){
     o.width = Math.round(screen.width * dpr);
     o.height = Math.round(screen.height * dpr);
     o.label = '跟随控制端';
-  } else { o.label = '跟随被控端'; }
-  // 0.2-06：本机回环串流时，被控端已选某块物理屏，默认请求按该屏原生宽高比等比缩放，
-  // 避免主机侧非等比压缩（16:10 屏请求 16:9 会横向拉宽约 11%，0.2-05 b1 实测）。
-  // 远程主机的目标屏比例客户端无从得知，不猜；用户显式选了分辨率预设时也不覆盖。
-  if(!o.width && dev && /^(127\.|localhost|::1)/i.test(String(dev.host || ''))){
-    try {
-      const cfg = window.sunmoon && window.sunmoon.config && window.sunmoon.config.getSync
-        ? window.sunmoon.config.getSync() : null;
-      const rec = cfg && cfg.hostDisplay && cfg.hostDisplay.selected && cfg.hostDisplay.selected.recommended;
-      if(rec && rec.width && rec.height){
-        o.width = rec.width; o.height = rec.height; o.label = '跟随被控端·按选屏等比';
-      }
-    } catch(_) { /* 配置读不到就走默认 */ }
-  }
-  if(FPS_MAP[fpsSel]) o.fps = FPS_MAP[fpsSel];
+  } else { o.label = '跟随被控端'; }   // 跟随：width/height 一个都不传，落哪块屏由被控端决定
+  if(FPS_MAP[fpsSel]) o.fps = FPS_MAP[fpsSel];   // 否则（跟随 / 跟随控制端）不传 --fps
   if(BPS_MAP[bps]) o.bitrate = BPS_MAP[bps];
   if(DEC_MAP[dec]) o.codec = DEC_MAP[dec];
   // 4:2:2 / 4:4:4 界面已标灰；老配置里若还存着 444 也不往下传，代码路径保留（命令行 --color 444 仍可用）
@@ -2689,40 +2814,13 @@ function videoRequestOptions(dev){
   return o;
 }
 
-// 每会话一行：预算 / 实际 / 实测 / 帧，外加"这一路分到多少 kbps"
-function videoStatsText(st){
-  if(!st) return '';
-  const parts = [];
-  parts.push('预算 ' + (st.budgetKbps ? st.budgetKbps + ' kbps' : '—'));
-  parts.push('实际视频码率 ' + (st.videoCapKbps ? st.videoCapKbps + ' kbps' : '—'));
-  parts.push('实测 ' + (st.mbps ? st.mbps + ' Mbps' : '—'));
-  if(st.width) parts.push('帧 ' + st.width + '×' + st.height + (st.actualFps ? '@' + st.actualFps : '') + (st.format ? ' ' + st.format : ''));
-  return parts.join(' / ');
-}
-
+/* 0.2-15：卡片底部读数（预算 / 实际码率 / 实测 / 帧尺寸）已移除。
+   保留这一处只为「同时串多台会共享带宽」的提示；状态本身改由顶栏与 toast 承担。 */
 function paintStats(){
-  const box = document.getElementById('videoStats');
-  if(!box) return;
   const note = document.getElementById('videoBandNote');
+  if(!note) return;
   const devs = new Set(S.tabs.map(x=>x.dev));
-  if(note) note.style.display = devs.size > 1 ? '' : 'none';
-  const t = curTab();
-  if(!t || !VIDEO.sessions.size){
-    box.textContent = '预算 — / 实际视频码率 — / 实测 — / 帧 —';
-    return;
-  }
-  const tabs = devTabsOf(t.dev);
-  const multi = tabs.length > 1;
-  box.innerHTML = tabs.map((tb,i)=>{
-    const s = sessOf(tb.id);
-    const nm = multi ? ('屏' + (i+1) + ' ') : '';
-    if(VIDEO.dead.has(tb.id)) return `<div>${nm}未启动：主机同一时刻只允许一路桌面串流</div>`;
-    if(!s) return `<div>${nm}未连接</div>`;
-    const extra = ['分配 ' + (s.budget ? s.budget + ' kbps' : '默认')];
-    if(s.noAudio) extra.push('音频：关');
-    if(s.hud && s.hud.keyboard) extra.push('键盘：远端');
-    return `<div>${nm}· ${extra.join(' · ')} · ${videoStatsText(s.status) || '等主机协商…'}</div>`;
-  }).join('');
+  note.style.display = devs.size > 1 ? '' : 'none';
 }
 
 /* ===================== 0.2-11 控制权：零轮询 =====================
@@ -2845,7 +2943,7 @@ async function setWatch(on){
   else toast(CTL_MSG[r.code] || '现在没法接管');
 }
 
-/** 会话工具条：只留不可点的状态字样 */
+/** 会话工具条：只在「仅观看」时露字；控制中不写任何字样（节点保留，避免别处取节点时炸） */
 function paintControl(){
   const t = curTab();
   const hint = document.getElementById('rCtlHint');
@@ -2853,9 +2951,13 @@ function paintControl(){
   if(!t){ hint.style.display = 'none'; return; }
   const on = !!t.onlyView;
   S.rd.watch = on;                       // 开关状态跟着真实控制权走，重新渲染时不会再显示反了
-  hint.style.display = '';
-  hint.textContent = on ? '仅观看' : '控制中';
-  hint.style.color = on ? '#8a94a6' : '#cfd6e2';
+  if(on){
+    hint.style.display = '';
+    hint.textContent = '仅观看';
+    hint.style.color = '#8a94a6';
+  } else {
+    hint.style.display = 'none';         // 0.2-15：控制中不再显示「控制中」，功能栏保持干净
+  }
 }
 
 /* 进设备详情时探活一次（47984 /serverinfo，3 秒超时）：不挂定时器，也不做进入后的周期探测。
@@ -2897,7 +2999,7 @@ async function videoMount(tab){
   if(dev.revoked){ toast(CTL_MSG.not_paired); return; }
   /* 0.2-11：连上前协商一次控制权。对方已把本机删掉时就别再挂了，直接挡住。 */
   const ctl = await controlOnConnect(tb, dev);
-  if(ctl && ctl.block){ videoSetState('未挂载'); return; }
+  if(ctl && ctl.block){ return; }
   const req = videoRequestOptions(dev);
   /* V0.1：设备内恒一路，所以平分不启用——screenCount 恒为 1，smcore 拿到的就是全额预算。
    * 平分代码留在主进程里，V1.x 开多屏同时显示时把屏数真正传下来即可。 */
@@ -2907,7 +3009,6 @@ async function videoMount(tab){
     screenCount: screens, bitrateTotal: Number(req.bitrate || 0)
   });
   if(!res || !res.ok){
-    videoSetState('挂载失败');
     toast('挂载失败：' + ((res && res.error) || '未知错误'));
     return;
   }
@@ -2919,10 +3020,6 @@ async function videoMount(tab){
   if(dev.id) smlDeviceApi('update', { id: dev.id, patch: { lastConnectedAt: Date.now() } });
   // 仅观看落到 core 里：挂载前 core 还没起，拿到会话之后再推一次
   await watchSet(tb, !!tb.onlyView);
-  if(S.active === tb.id){
-    videoSetState('已挂载 · ' + rect.w + '×' + rect.h +
-                  (req.label && req.label !== '跟随被控端' ? ' · 请求 ' + req.label : ''));
-  }
   renderTabs();
   paintStats();
   if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);
@@ -2947,23 +3044,19 @@ async function videoUnmount(tabId){
   }
   if(!VIDEO.sessions.size && VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; }
   const t = curTab();
-  if(!t || !sessOf(t.id)){ videoSetState('未挂载'); reconnectBtn(false); reconnectCancelBtn(false); }
+  if(!t || !sessOf(t.id)){ reconnectBtn(false); reconnectCancelBtn(false); }
   renderTabs();   // 标签上的「已连接 / 未连接」跟着会话表走
   paintStats();
   lockHintPaint();
 }
 
 /* 任务 B 状态提示：由 C++ 报状态，不靠网页层事件（窗口失焦时 rAF 被节流，网页层收不到）。
- * 两态分开：描边亮 = 鼠标能操作；键盘是否在转发单独写在状态行，合成一个状态说不清。 */
+ * 0.2-15：卡片底部的「键盘：本地 / 远端」读数已移除，这里只留描边（鼠标能不能操作）。
+ * hud.keyboard 仍在状态里保留，锁屏提示等其他消费者继续用。 */
 function hudPaint(s){
   if(!s || !s.el) return;
   s.el.style.borderColor = s.hud.mouse ? '#4c9aff' : '#26303f';
   s.el.style.boxShadow = s.hud.mouse ? '0 0 0 3px rgba(76,154,255,.20)' : 'none';
-  const t = curTab();
-  if(t && t.id === s.tabId){
-    const k = document.getElementById('videoInput');
-    if(k) k.textContent = s.hud.keyboard ? '键盘：远端' : '键盘：本地';
-  }
 }
 function hudSet(st){
   if(!st) return;
@@ -3070,11 +3163,9 @@ async function videoReconnect(){
   reconnectBtn(false);
   const old = sessOf(t.id);
   const key = sessKeyOf(t.id);
-  videoSetState('正在重新连接…');
   if(old){ VIDEO.sessions.delete(t.id); if(VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; } }
   const res = await window.sunmoon.renderer.reconnect({ key, slot: rectOfEl(slotElOf(t.id)) });
   if(!res || !res.ok){
-    videoSetState('重连失败');
     reconnectBtn(true, '重新连接');
     toast('重连失败：' + ((res && res.error) || '未知错误'));
     return;
@@ -3086,7 +3177,6 @@ async function videoReconnect(){
     req: (old && old.req) || videoRequestOptions(), budget: res.bitrate || 0,
     noAudio: !!res.noAudio, status: null, hud: { mouse:false, keyboard:false }, pausedShown: false
   });
-  videoSetState('已挂载 · 重连成功 · ' + (cur ? cur.w + '×' + cur.h : '?'));
   paintStats();
   if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);
 }
@@ -3102,10 +3192,8 @@ async function videoReconnectCancel(){
 }
 
 /* 0.2-04：主进程自动重连状态事件。
- * start/trying/waiting → 「连接中断，正在重连 n/3…」+ 取消按钮；
- * success → 「已重连」2 秒后恢复正常状态；failed → 露出原「重新连接」按钮 + 人话原因；
- * cancelled → 收掉取消按钮，露出「重新连接」。 */
-let reconnectSuccessTimer = 0;
+ * start/trying/waiting → 露「取消」按钮；success → 收按钮；failed → 露「重新连接」+ 人话原因（toast）；
+ * cancelled → 收取消按钮，露「重新连接」。0.2-15：卡片底部状态文字已移除，失败 / 自行取消一律走 toast。 */
 /* 终态失败 / 取消后，这一路的原生画面已经没了：摘掉渲染层会话条目（标签状态跟着变未连接），
  * 但保留 slot 容器和「重新连接」按钮；手动重连时 videoMount 会重建条目。 */
 function dropDeadSession(tid){
@@ -3124,8 +3212,6 @@ function onReconnectEvent(st){
   if(st.phase === 'start' || st.phase === 'trying' || st.phase === 'waiting'){
     if(tid != null) VIDEO.reconnecting.set(tid, { attempt: st.attempt || 0, max: st.max || 3, phase: st.phase });
     if(isActive){
-      clearTimeout(reconnectSuccessTimer);
-      videoSetState(`连接中断，正在重连 ${st.attempt || 1}/${st.max || 3}…`);
       reconnectBtn(false);
       reconnectCancelBtn(true);
     }
@@ -3137,14 +3223,6 @@ function onReconnectEvent(st){
     if(isActive){
       reconnectCancelBtn(false);
       reconnectBtn(false);
-      videoSetState('已重连');
-      clearTimeout(reconnectSuccessTimer);
-      reconnectSuccessTimer = setTimeout(()=>{
-        const t = curTab();
-        const s = t ? sessOf(t.id) : null;
-        if(t && s && s.last) videoSetState('已挂载 · ' + s.last.w + '×' + s.last.h + ' · 画面已恢复');
-        else videoSetState('已挂载');
-      }, 2000);
     }
     paintStats();
     return;
@@ -3154,9 +3232,7 @@ function onReconnectEvent(st){
     if(isActive){
       reconnectCancelBtn(false);
       reconnectBtn(true, '重新连接');
-      const msg = st.message || '连接中断 · 请重新连接';
-      videoSetState(msg);
-      toast(msg, 5000);
+      toast(st.message || '连接中断 · 请重新连接', 5000);
     }
     paintStats();
     return;
@@ -3166,7 +3242,7 @@ function onReconnectEvent(st){
     if(isActive){
       reconnectCancelBtn(false);
       reconnectBtn(true, '重新连接');
-      videoSetState('连接中断 · 已取消自动重连');
+      toast('连接中断 · 已取消自动重连', 4000);
     }
     paintStats();
   }
@@ -3901,6 +3977,62 @@ function applyScale(force){
   if(p && typeof p.catch === 'function') p.catch(()=>{});
 }
 
+/* 0.2-15：档位自适应。
+ * 主进程按「该屏工作区能不能装下 1200×1.75 那一套」算出每档可用性，页面只负责：
+ *   1) 把装不下的档标灰、不可点，悬停给「本屏放不下」；
+ *   2) 当前生效值若落在不可用档（换了小屏），回落该屏最大可用档 + 写回配置 + toast 一句。
+ * 只在启动、窗口尺寸变化、重新获得焦点时各问一次，不轮询、不加定时器。 */
+function maxAvailScale(){
+  let best = SCALE_MIN;
+  for(const t of SCALE_TIERS) if(scaleAvail[t] !== false) best = Math.max(best, t);
+  return best;
+}
+
+function paintScaleTicks(){
+  document.querySelectorAll('[data-scale-tier]').forEach(el=>{
+    const t = Number(el.dataset.scaleTier);
+    const ok = scaleAvail[t] !== false;
+    // 用 aria-disabled 而不是 disabled：disabled 的按钮收不到鼠标事件，悬停提示「本屏放不下」就出不来
+    el.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    el.classList.toggle('off', !ok);
+    el.title = ok ? t + '%' : '本屏放不下';
+  });
+}
+
+function persistScale(v){
+  try{
+    const api = window.sunmoon;
+    if(api && api.config) api.config.set({ opts: { ...S.opts, scale: v } }).catch(()=>{});
+  }catch(e){ /* 写盘失败不影响当前窗口 */ }
+}
+
+let scaleFallbacking = false;
+async function refreshScaleAvail(){
+  const api = window.sunmoon;
+  if(!api || !api.ui || typeof api.ui.getScale !== 'function') return;
+  let r;
+  try { r = await api.ui.getScale(); } catch(e){ return; }
+  if(!r || !r.avail) return;
+  const key = JSON.stringify(r.avail);
+  if(key !== scaleAvailKey){
+    scaleAvailKey = key;
+    scaleAvail = r.avail;
+    paintScaleTicks();
+  }
+  const cur = normScale();
+  const okMax = maxAvailScale();
+  if(scaleAvail[cur] === false && !scaleFallbacking){
+    scaleFallbacking = true;
+    try{
+      S.opts.scale = okMax;
+      render();
+      applyScale(true);
+      persistScale(okMax);
+      toast(`本屏放不下 ${cur}%，已回到 ${okMax}%`);
+    } finally { scaleFallbacking = false; }
+  }
+}
+
 /* 动画开关 */
 function applyAnim(){
   document.documentElement.dataset.anim = S.tg.anim ? 'on' : 'off';
@@ -3998,18 +4130,35 @@ document.addEventListener('change', e=>{
   // 0.2-13：缩放松手才生效——拖动过程只动外观，这里才落值 + 缩放一次
   if(t.matches('input[type=range]')){
     if(t.dataset.key !== 'scale') return;
-    const v = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Number(t.value) || SCALE_MIN));
+    let v = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Number(t.value) || SCALE_MIN));
+    // 0.2-15：拖到本屏放不下的档 → 退回该屏最大可用档，不让它生效
+    if(scaleAvail[v] === false){
+      const okMax = maxAvailScale();
+      toast(`本屏放不下 ${v}%，已用 ${okMax}%`);
+      v = okMax;
+    }
     S.opts.scale = v;
     const box2 = t.closest('.sld');
+    const rg2 = box2 && box2.querySelector('input[type=range]');
     const n2 = box2 && box2.querySelector('[data-num]');
+    if(rg2){
+      rg2.value = v;
+      rg2.style.setProperty('--p', Math.round((v - Number(rg2.min)) / (Number(rg2.max) - Number(rg2.min)) * 100) + '%');
+    }
     if(n2) n2.value = v;
     applyScale();
     return;
   }
   if(t.matches('select[data-opt]')){ S.opts[t.dataset.opt] = t.value; return; }
+  if(t.matches('select[data-pref]')){ setStreamPref(t.dataset.dev, t.dataset.pref, t.value); return; }
   if(t.matches('.sld .val input')){
     const box = t.closest('.sld'), rg = box.querySelector('input[type=range]');
-    const v = Math.min(Number(rg.max), Math.max(Number(rg.min), Number(t.value) || Number(rg.min)));
+    let v = Math.min(Number(rg.max), Math.max(Number(rg.min), Number(t.value) || Number(rg.min)));
+    if(rg.dataset.key === 'scale' && scaleAvail[v] === false){
+      const okMax = maxAvailScale();
+      toast(`本屏放不下 ${v}%，已用 ${okMax}%`);
+      v = okMax;
+    }
     t.value = v; rg.value = v;
     S.opts[rg.dataset.key] = v;
     rg.style.setProperty('--p', Math.round((v - Number(rg.min)) / (Number(rg.max) - Number(rg.min)) * 100) + '%');
@@ -4603,10 +4752,22 @@ document.addEventListener('click', async e=>{
   }
   if(act==='refreshList'){
     await smlDeviceApi('list');
+    await loadHostClients();        // 0.2-15：单向对端也跟着刷新
     if(window.HostView && window.HostView.refreshAll) window.HostView.refreshAll();
     await loadSelfHardware(true);   // 硬件只在手动刷新时重查
     render();
     toast('设备列表已刷新');
+    return;
+  }
+  /* 0.2-15：删单向对端 = 只摘本机授权名单（devices 里本来就没有这张卡） */
+  if(act==='delhostclient'){
+    const uuid = el.dataset.uuid || '';
+    const nm = el.dataset.name || '这台设备';
+    if(!uuid){ toast('缺少设备标识，删不掉'); return; }
+    const r = await window.sunmoon.devices.remove('host:' + uuid);
+    await loadHostClients();
+    render();
+    toast((r && r.ok) ? (`已从本机授权名单删除 ${nm}，它再连会被拒`) : (`删除失败：${(r && r.error) || '接口没返回原因'}`), 4000);
     return;
   }
   if(act==='fold'){
@@ -4838,7 +4999,33 @@ async function loadSelfHardware(refresh){
 
 /* T03：合并 userData/config.json 中已保存的设置后再首次渲染 */
 if (typeof smlApplyConfig === 'function') smlApplyConfig();
+/* 0.2-15：按设备记住的画面偏好从配置里读回来（主屏当前值不再预取：
+   分辨率跟随 = 一个参数都不传，落哪块屏交给被控端，客户端只跟随、不纠正） */
+try{
+  const api = window.sunmoon;
+  const cfg = api && api.config && api.config.getSync ? api.config.getSync() : null;
+  if(cfg && cfg.streamPrefs && typeof cfg.streamPrefs === 'object') S.streamPrefs = cfg.streamPrefs;
+}catch(_){ /* 读不到就当没有 */ }
+/* 0.2-15：启动拉一次本机授权名单（左栏单向对端用），拉完重画左栏 */
+if (typeof loadHostClients === 'function') {
+  loadHostClients().then(() => { try { if (typeof renderPane === 'function') renderPane(); } catch (_) {} });
+}
 if (typeof normScale === 'function') normScale();   // 0.2-13：老配置 scale=200 先钳到 175，滑块才不会停在档位外
+/* 0.2-15：开屏先问一次本屏哪几档装得下（首屏那时窗口尺寸已由主进程定好） */
+if (typeof refreshScaleAvail === 'function') refreshScaleAvail();
+/* 0.2-15：档标点选 + 可用性刷新。只在启动、窗口尺寸变化、重新获得焦点时各问一次，不轮询 */
+document.addEventListener('click', e=>{
+  const tk = e.target.closest('[data-scale-tier]');
+  if(!tk || tk.classList.contains('off')) return;
+  const v = Number(tk.dataset.scaleTier);
+  if(scaleAvail[v] === false) return;
+  if(normScale() === v) return;
+  S.opts.scale = v;
+  render();
+  applyScale(true);
+});
+window.addEventListener('resize', ()=>{ refreshScaleAvail(); });
+window.addEventListener('focus', ()=>{ refreshScaleAvail(); });
 render();
 loadSelfHardware();
 
@@ -4879,7 +5066,7 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
     if(st.fatal){
       const tid = s ? s.tabId : null;
       if(tid != null){ VIDEO.dead.add(tid); if(s) VIDEO.sessions.delete(tid); }
-      if(tid != null && curTab() && curTab().id === tid) videoSetState('未启动 · ' + (st.reason || '主机拒绝'));
+      if(tid != null && curTab() && curTab().id === tid) toast('未启动：' + (st.reason || '主机同一时刻只允许一路桌面串流'), 4000);
       paintStats();
       return;
     }
@@ -4899,8 +5086,6 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
       }
       if(isActive){
         const timedOut = st.reason === 'init_timeout';
-        videoSetState(timedOut ? '连接未建立：主机 15 秒内没有送出画面'
-                               : ('连接已结束（退出码 ' + code + '）'));
         const btn = document.getElementById('videoReconnect');
         if(btn){ btn.style.display = ''; btn.textContent = '重试'; }
         toast(timedOut ? '连接未建立（初始化超时）' : ('连接失败（退出码 ' + code + '）'), 4000);
@@ -4916,10 +5101,7 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
     // 暂停：链路抖动，画面还没回来。输入已停发但没补松（按住的键保持按着），先别说"断开"。
     if(st.paused){
       s.pausedShown = true;
-      if(isActive){
-        videoSetState('画面暂停 · 等待恢复');
-        if(btn) btn.style.display = 'none';
-      }
+      if(isActive && btn) btn.style.display = 'none';
       paintStats();
       return;
     }
@@ -4928,18 +5110,14 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
     if(st.connected === false){
       if(VIDEO.reconnecting.has(s.tabId)){ paintStats(); return; }
       if(isActive){
-        videoSetState('连接中断 · 请重新连接');
         if(btn){ btn.style.display = ''; btn.textContent = '重新连接'; }
+        toast('连接中断 · 请重新连接', 4000);
       }
       paintStats();
       return;
     }
     if(isActive && btn){ btn.style.display = 'none'; btn.textContent = '重新连接'; }
-    if(s.pausedShown){
-      s.pausedShown = false;
-      const r = s.last;
-      if(isActive && r) videoSetState('已挂载 · ' + r.w + '×' + r.h + ' · 画面已恢复');
-    }
+    if(s.pausedShown) s.pausedShown = false;
     paintStats();
     // 请求尺寸和实际帧不一致要说出来（只提示当前这一路）
     if(isActive){
