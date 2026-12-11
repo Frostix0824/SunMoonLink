@@ -1,0 +1,111 @@
+=== C host net snapshot 2026-12-12 02:38:43 ===
+--- easytier processes ---
+
+Id          : 4412
+ProcessName : easytier-gui
+Path        : D:\software\easytier-gui\easytier-gui.exe
+
+Id          : 5844
+ProcessName : easytier-gui
+Path        : D:\software\easytier-gui\easytier-gui.exe
+
+
+--- adapters up ---
+
+Name                            InterfaceDescription                    ifIndex LinkSpeed MacAddress
+----                            --------------------                    ------- --------- ----------
+WLAN                            RZ608 Wi-Fi 6E 80MHz                         18 216 Mbps  10-6F-D9-72-80-65
+以太网                          Realtek Gaming 2.5GbE Family Controller      15 1 Gbps    04-7C-16-8A-6F-3A
+ZeroTier One [b6079f73c6fc33ef] ZeroTier Virtual Port                        12 100 Mbps  EE-8C-E8-D9-D3-93
+et_1                            et_1 Tunnel                                   2 100 Gbps  
+
+
+--- ipv4 addresses ---
+
+ifIndex IPAddress       PrefixLength InterfaceAlias
+------- ---------       ------------ --------------
+     12 192.168.192.6             24 ZeroTier One [b6079f73c6fc33ef]
+     11 169.254.154.245           16 蓝牙网络连接
+     10 169.254.173.36            16 本地连接* 2
+      7 169.254.39.217            16 本地连接* 1
+     15 192.168.31.178            24 以太网
+     18 192.168.31.86             24 WLAN
+      2 10.126.126.22             24 et_1
+
+
+--- route to 10.126.126.22 (self et) ---
+
+IPAddress         : 10.126.126.22
+InterfaceIndex    : 2
+InterfaceAlias    : et_1
+AddressFamily     : IPv4
+Type              : Unicast
+PrefixLength      : 24
+PrefixOrigin      : Manual
+SuffixOrigin      : Manual
+AddressState      : Preferred
+ValidLifetime     : Infinite ([TimeSpan]::MaxValue)
+PreferredLifetime : Infinite ([TimeSpan]::MaxValue)
+SkipAsSource      : False
+PolicyStore       : ActiveStore
+
+
+Caption            : 
+Description        : 
+ElementName        : 
+InstanceID         : ;:8;<@8;<@8<<9=<55<55:8:8:8:55;
+AdminDistance      : 
+DestinationAddress : 
+IsStatic           : 
+RouteMetric        : 256
+TypeOfRoute        : 3
+AddressFamily      : IPv4
+CompartmentId      : 1
+DestinationPrefix  : 10.126.126.22/32
+InterfaceAlias     : et_1
+InterfaceIndex     : 2
+InterfaceMetric    : 5
+NextHop            : 0.0.0.0
+PreferredLifetime  : 10675199.02:48:05.4775807
+Protocol           : Local
+Publish            : No
+State              : Alive
+Store              : ActiveStore
+ValidLifetime      : 10675199.02:48:05.4775807
+PSComputerName     : 
+ifIndex            : 2
+
+
+--- established TCP owned by easytier ---
+
+LocalAddress  LocalPort RemoteAddress  RemotePort OwningProcess
+------------  --------- -------------  ---------- -------------
+127.0.0.1         15999 127.0.0.1            3141          4412
+192.168.31.86     11547 38.147.105.194      11010          4412
+192.168.192.6      8834 192.168.192.2       11010          4412
+127.0.0.1          3141 127.0.0.1           15999          5844
+
+
+--- UDP endpoints owned by easytier ---
+
+LocalAddress LocalPort OwningProcess
+------------ --------- -------------
+::               11011          4412
+::               11010          4412
+0.0.0.0          64985          4412
+0.0.0.0          63285          4412
+0.0.0.0          11011          4412
+0.0.0.0          11010          4412
+
+
+--- et adapter stats ---
+
+Name                   : et_1
+ReceivedBytes          : 8778660659
+SentBytes              : 46019381914
+ReceivedUnicastPackets : 12043818
+SentUnicastPackets     : 71394530
+
+
+copied sunshine.log -> C:\Users\Administrator\AppData\Local\Doubao\User Data\Default\.doubao\agent_mode\workspace\.sessions\38460027460235266\agents\m_0cwrG9u68V6\host-C-sunshine-main20.log (1025397 bytes)
+copied et configs: 1

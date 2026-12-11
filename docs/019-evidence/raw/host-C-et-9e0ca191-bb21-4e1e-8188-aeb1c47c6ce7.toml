@@ -1,0 +1,20 @@
+hostname = "PC-20260803HECV"
+instance_name = "Frostix-easytier"
+instance_id = "9e0ca191-bb21-4e1e-8188-aeb1c47c6ce7"
+ipv4 = "10.126.126.22/24"
+dhcp = false
+dhcpv6 = false
+listeners = [
+    "tcp://0.0.0.0:11010",
+    "udp://0.0.0.0:11010",
+    "wg://0.0.0.0:11011",
+]
+
+[network_identity]
+network_name = "Frostix-easytier"
+network_secret = "zzc20020824"
+
+[[peer]]
+uri = "tcp://225284.xyz:11010"
+
+[flags]

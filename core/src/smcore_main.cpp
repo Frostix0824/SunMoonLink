@@ -32,6 +32,7 @@ bool LogOpenConsole();
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <ctime>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -63,6 +64,15 @@ static std::atomic<bool> g_connected{false};
 static std::atomic<long long> g_lastFrameMs{-1};
 static const long long kStallMs = 2000;       // 暂停：停发输入，但不补松
 static const long long kTerminateMs = 15000;  // 终止：补松 + 提示重连
+// 0.2-19 步骤1 判别实验：逐帧到达间隙。心跳只报 >=2000ms，500ms~2s 的卡顿粒度不够，
+// 这里在收帧入口逐帧算 gap，>=500ms 即记一次，用于区分编解码侧/链路侧。
+static std::atomic<long long> g_prevFrameMs{-1};
+static std::atomic<long long> g_gap500Count{0};
+static std::atomic<long long> g_gapMaxMs{0};
+// 0.2-19 §2 recv 埋点 + §3.3 IDR 重试：主循环 tick 驱动，不新增 OS 定时器/周期线程。
+static std::atomic<long long> g_lastIdrMs{-1};    // 最近一次收到 IDR/关键帧的时刻（DrSubmit）
+static std::atomic<long long> g_idrRetrySent{0}; // 本会话累计发出的 IDR 重试次数
+static std::atomic<long long> g_idrRetryOk{0};   // 重试后收到新 IDR 的 episode 数
 // 画面暂停期间输入泵不发任何包，也不补松：抖 3 秒就把用户按着的 W 松掉，人物停下比画面
 // 卡一下更糟。实测主机对 3/5/8/10/20/40 秒的中断都能自己接回来，所以 15 秒终止足够宽。
 static std::atomic<bool> g_paused{false};
@@ -698,6 +708,29 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key) {
 static int DrSubmit(PDECODE_UNIT du) {
     if (!du) return DR_OK;
     g_lastFrameMs.store(NowMs());   // 心跳只看"有没有帧到"，和下面任何一条丢弃逻辑无关
+    if ((du->frameType & FRAME_TYPE_IDR) != 0) g_lastIdrMs.store(NowMs());  // §3.3 收到 IDR 即停重试
+    // 0.2-19 步骤1：逐帧到达间隙诊断（>=500ms 即记，供判别编解码侧/链路侧）。
+    {
+        const long long gapNow = NowMs();
+        const long long prevFrame = g_prevFrameMs.load();
+        if (prevFrame > 0) {
+            const long long gap = gapNow - prevFrame;
+            if (gap >= 500) {
+                g_gap500Count.fetch_add(1);
+                long long mx = g_gapMaxMs.load();
+                while (gap > mx && !g_gapMaxMs.compare_exchange_weak(mx, gap)) {}
+                std::time_t tt = std::time(nullptr);
+                std::tm tmv{};
+                localtime_s(&tmv, &tt);
+                char tbuf[16];
+                std::strftime(tbuf, sizeof(tbuf), "%H:%M:%S", &tmv);
+                std::printf("[冻结诊断 %s t=%llds] 帧间隔 %lld ms（>=500ms，累计 %lld 次）\n",
+                            tbuf, gapNow / 1000, gap, g_gap500Count.load());
+                std::fflush(stdout);
+            }
+        }
+        g_prevFrameMs.store(gapNow);
+    }
     g_videoFrames++;
     g_videoBytes += du->fullLength;
 
@@ -1152,6 +1185,90 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                                     (double)gapMax / 1000.0);
                         std::fflush(stdout);
                         gapMax = 0;
+                    }
+                }
+            }
+        }
+
+        // 0.2-19 §2 recv 埋点 + §3.3 恢复分级 / IDR 重试：主循环内 200ms tick（steady_clock 轮询，
+        // 与上面 500ms 心跳同一模式，不新增 setInterval/CreateTimer 之类的周期定时器）。
+        {
+            static auto recvNext = std::chrono::steady_clock::now();
+            static long long lastRecvFrames = 0;
+            static long long lastRecvBytes = 0;
+            static long long idrStartMs = -1;   // 本次严重卡顿 IDR 重试起点；-1=空闲
+            static int idrSent = 0;
+            static long long idrLastSendMs = 0;
+            static bool lightAnnounced = false;
+            const auto recvNow = std::chrono::steady_clock::now();
+            if (recvNow >= recvNext && g_videoFrames.load() >= 30) {
+                recvNext = recvNow + std::chrono::milliseconds(200);
+                const long long nowMs = NowMs();
+                const long long last = g_lastFrameMs.load();
+                const long long ago = last >= 0 ? nowMs - last : -1;
+                const long long frames = g_videoFrames.load();
+                const long long bytes = g_videoBytes.load();
+                const long long df = frames - lastRecvFrames;
+                const long long db = bytes - lastRecvBytes;
+                lastRecvFrames = frames;
+                lastRecvBytes = bytes;
+                const double fps = df * 1000.0 / 200.0;
+                // §2 判 A/B：lastPktAgo 大且 bytes≈0 = 没包到（隧道断，A）；
+                // lastPktAgo 小但画面不流动 = 包到了没处理（客户端收包饿死，B）。
+                std::printf("recv: lastPktAgo=%lldms bytes=%lld q=%d fps=%.1f\n",
+                            ago, db, g_qDepth.load(), fps);
+                std::fflush(stdout);
+
+                const long long gap = ago;  // 距最后一个解码单元
+                // 收到新 IDR：立刻结束重试（卡 §3.3：收到 IDR 立刻停）。
+                if (idrStartMs >= 0) {
+                    const long long idrAt = g_lastIdrMs.load();
+                    if (idrAt > idrStartMs) {
+                        g_idrRetryOk.fetch_add(1);
+                        std::printf("[恢复] 收到 IDR，停止重试（共 %d 次，耗时 %lld ms）\n",
+                                    idrSent, nowMs - idrStartMs);
+                        std::fflush(stdout);
+                        idrStartMs = -1;
+                        idrSent = 0;
+                        idrLastSendMs = 0;
+                    }
+                }
+                if (gap >= 2000) {
+                    // >2s 严重：强制 IDR，200ms 间隔最多 10 次（§3.3）。码率重协商由 0.2-04
+                    // 自动重连（重挂同参数）承接；本版不引入自适应码率（卡 §6）。
+                    if (idrStartMs < 0) {
+                        idrStartMs = nowMs;
+                        idrSent = 0;
+                        idrLastSendMs = 0;
+                        std::printf("[恢复] 严重卡顿 %.1f 秒（>2s）：开始 IDR 重试（200ms×10）\n",
+                                    (double)gap / 1000.0);
+                        std::fflush(stdout);
+                    }
+                    if (idrSent < 10 && nowMs - idrLastSendMs >= 200) {
+                        LiRequestIdrFrame();
+                        idrSent++;
+                        idrLastSendMs = nowMs;
+                        g_idrRetrySent.fetch_add(1);
+                        std::printf("[恢复] IDR 请求 #%d/10（t=%llds）\n", idrSent, nowMs / 1000);
+                        std::fflush(stdout);
+                    }
+                } else if (gap >= 400) {
+                    // >400ms 轻微：只做抖动缓冲补偿（§4 缓冲落地后在此生效），不刷 IDR。
+                    if (!lightAnnounced) {
+                        lightAnnounced = true;
+                        std::printf("[恢复] 轻微卡顿 %.1f 秒（>400ms）：抖动缓冲补偿（§4）\n",
+                                    (double)gap / 1000.0);
+                        std::fflush(stdout);
+                    }
+                } else {
+                    lightAnnounced = false;
+                    if (idrStartMs >= 0) {
+                        // 帧已恢复但没等到新 IDR（主机可能直接续上）：结束本轮重试。
+                        std::printf("[恢复] 画面恢复，结束 IDR 重试（共 %d 次，未等到新 IDR）\n", idrSent);
+                        std::fflush(stdout);
+                        idrStartMs = -1;
+                        idrSent = 0;
+                        idrLastSendMs = 0;
                     }
                 }
             }
@@ -2247,6 +2364,11 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
         std::printf("  警告：主机没能释放应用，下一次 /launch 可能回 400。用 --cancel 再清一次\n");
     }
     std::printf("已停止，共收到 %lld 帧\n", g_videoFrames.load());
+    std::printf("冻结诊断汇总: >500ms 帧间隔 %lld 次，最大 %lld ms，队列丢弃 %lld 帧\n",
+                g_gap500Count.load(), g_gapMaxMs.load(), g_unitsDropped.load());
+    std::printf("IDR 重试汇总: 发出 %lld 次，重试后收到 IDR %lld 轮\n",
+                g_idrRetrySent.load(), g_idrRetryOk.load());
+    std::fflush(stdout);
     // Prove the host actually went back to FREE instead of assuming it.
     const std::string hostState = XmlTag(
         HttpGetPlain(host, 47989, "/serverinfo?uniqueid=" + uid + "&uuid=" + RandomHex(16), 8000).body,
@@ -2790,6 +2912,12 @@ int main(int argc, char** argv) {
             g_framesDecoded.store(0);
             g_framesPresented.store(0);
             g_lastFrameMs.store(-1);
+            g_prevFrameMs.store(-1);
+            g_gap500Count.store(0);
+            g_gapMaxMs.store(0);
+            g_lastIdrMs.store(-1);
+            g_idrRetrySent.store(0);
+            g_idrRetryOk.store(0);
             g_lastInitMs.store(-1);
             g_lastInitResult.store(0);
             g_readyMs.store(-1.0);
