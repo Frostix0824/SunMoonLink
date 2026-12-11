@@ -40,11 +40,68 @@
   }
 
   /* ---------------- 「本机」详情页几块 ---------------- */
+  /* ---------------- 被控中横幅 ----------------
+     0.2-15：数据源就是 47990 /api/clients/list 的 streaming（证书级状态，和授权名单是同一个对象，
+     所以「谁在连」不会出现 UUID 对不上的情况）。
+     core 没有「只掐断这一路会话」的接口（实测 /api/stop 返回 444），按裁决降级：
+     按钮叫「停止服务」，横幅上写明会断开所有正在连的设备，验收文档记一笔。
+     触发只有三处：进本机页、点刷新、窗口重获焦点 / 从最小化恢复。不加轮询、不加定时器。
+     没有会话时容器是空 div（display:none），不占位。 */
+  const SESS = { count: 0, names: [], at: 0 };
+  let SESS_DISMISSED = false;   // 只存内存：本次运行点了「了解」就不再弹，重启复位
+
+  function bannerBlock() {
+    return '<div id="hostSessionBanner" style="display:none"></div>';
+  }
+
+  function paintBanner() {
+    const box = $('hostSessionBanner');
+    if (!box) return;
+    if (!SESS.count || SESS_DISMISSED) {
+      box.style.display = 'none';
+      box.innerHTML = '';
+      return;
+    }
+    const who = SESS.names.filter(Boolean).join('、');
+    box.style.display = '';
+    box.innerHTML = `
+      <div class="panel host-block host-banner" style="border-color:#6b3a2b;background:#2a1712">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span style="font-weight:600;color:#ffd7c4">正在被其他设备控制${who ? '（' + esc(who) + '）' : ''}</span>
+          <span class="host-mute" style="flex:1;min-width:200px">core 没有只断这一路的接口：点「停止服务」会断开所有正在连的设备</span>
+          <button class="btn-mini" data-host-act="sess-stop">停止服务</button>
+          <button class="btn-mini" data-host-act="sess-dismiss">了解</button>
+        </div>
+      </div>`;
+  }
+
+  async function refreshSession() {
+    const h = hostApi();
+    if (!h || typeof h.clients !== 'function') return SESS;
+    let list = [];
+    try { list = await h.clients(); } catch (e) { list = []; }
+    const active = (Array.isArray(list) ? list : []).filter((c) => c && c.streaming);
+    SESS.count = active.length;
+    SESS.names = active.map((c) => String(c.name || ''));
+    SESS.at = Date.now();
+    paintBanner();
+    return SESS;
+  }
+
+  /** 三个触发点专用：焦点 / 可见性 / 刷新按钮，都只在本机页在眼前时才真的发请求。
+      600ms 内的重复触发直接丢掉（focus 与 visibilitychange 常同时来），这不是定时器。 */
+  function sessTrigger() {
+    if (!selfVisible()) return;
+    if (Date.now() - SESS.at < 600) return;
+    refreshSession();
+  }
+
   function selfBlocks() {
     return `
     <div class="host-blocks" id="hostSelfBlocks">
+      ${bannerBlock()}
       <div class="panel host-block">
-        ${row('服务状态', 'core 以 Windows 服务运行；这里不轮询，点「刷新」才更新', `
+        ${row('服务状态', 'core 以 Windows 服务运行；停止服务 = 断开所有正在连的设备；这里不轮询，点「刷新」才更新', `
           <div class="host-svc">
             <span class="host-dot" id="hostSvcDot"></span>
             <span class="host-svc-state" id="hostSvcState">读取中…</span>
@@ -57,34 +114,36 @@
           <div class="host-svc-note" id="hostSvcNote"></div>`)}
       </div>
 
-      <div class="panel host-block">
-        ${row('串流屏幕', '选择串流哪一块物理屏；保存时会把分辨率 / 刷新率适配设为「不操作」', `
-          <div class="host-display">
-            <select class="sel" id="hostDisplaySelect"></select>
-            <button class="btn-mini" data-host-act="display-save">保存选屏</button>
-            <span class="host-saveout" id="hostDisplaySaveOut"></span>
-          </div>
-          <div class="host-warn" id="hostDisplayWarn" hidden></div>
-          <div class="host-warn" id="hostDisplayDiff" hidden></div>
-          <div class="host-ok" id="hostDisplaySync" hidden></div>
-          <div class="host-mute" id="hostDisplayCurrent"></div>
-          <div class="host-mute" id="hostDisplayRec"></div>`)}
-      </div>
+      ${DEV ? coreLogPanel() : ''}
+    </div>`;
+  }
 
-      <div class="panel host-block">
-        ${row('已配对设备', '名称与 UUID；后端暂无删除接口，不做移除', `
-          <div class="host-clients" id="hostClients"><span class="host-mute">读取中…</span></div>`)}
-      </div>
+  /* ---------------- 开发模式判定 ---------------------------- */
+  /* 0.2-15：core 日志只在开发态出现。判定口径：!app.isPackaged 或 SML_DEV=1（两个都认）。
+   * 安装包里这块连 DOM 都不生成（不是 display:none），所以这里是字符串拼接前的短路。
+   * 主进程在 app:info 里带 packaged 与 devEnv，渲染层只读，不碰 Node。 */
+  let DEV = false;
+  function loadDevFlag() {
+    const api = window.sunmoon;
+    if (!api || typeof api.getAppInfo !== 'function') return;
+    Promise.resolve(api.getAppInfo()).then((i) => {
+      const on = !!(i && (!i.packaged || i.devEnv));
+      if (on === DEV) return;   // 只翻一次，避免重复 render
+      DEV = on;
+      try { if (typeof render === 'function') render(); } catch (e) { console.warn('[host-view] dev flag render', e); }
+    }).catch(() => {});
+  }
 
+  function coreLogPanel() {
+    return `
       <div class="panel host-block">
-        ${row('core 日志', '已过滤服务包装层噪声；默认折叠，点刷新拉取最近 120 行', `
+        ${row('core 日志', '已过滤服务包装层噪声；默认折叠，点刷新拉取最近 120 行（仅开发态可见）', `
           <details class="host-logs-details">
             <summary>展开 core 日志</summary>
             <div style="margin-top:8px"><button class="btn-mini" data-host-act="logs-refresh">刷新日志</button></div>
             <pre class="host-logs-pre" id="hostLogs">—</pre>
           </details>`)}
-      </div>
-    </div>`;
+      </div>`;
   }
 
   function paintSelfStatus(st) {
@@ -100,128 +159,17 @@
     bp.disabled = st.state !== 'running';
   }
 
-  function paintClients(cs) {
-    const box = $('hostClients');
-    if (!box) return;
-    const list = Array.isArray(cs) ? cs : [];
-    if (!list.length) { box.innerHTML = '<span class="host-mute">暂无已配对设备</span>'; return; }
-    box.innerHTML = list.map((c) =>
-      `<div class="host-client"><span>${esc(c.name || '—')}</span><span class="mono">${esc(c.uuid || '—')}</span></div>`
-    ).join('');
+  /* 已配对设备那份列表（API 保留）：0.2-15 起本机页不再画，单向对端改在左栏「其它设备」里出现 */
+  async function listClients() {
+    try { return await hostApi().clients(); } catch (e) { return []; }
   }
 
   async function loadSelfData() {
     if (!selfVisible()) return;
+    paintBanner();
     const h = hostApi();
     if (!h) return;
     try { paintSelfStatus(await h.status()); } catch (e) { /* ignore */ }
-    try { paintClients(await h.clients()); } catch (e) { /* ignore */ }
-    loadDisplays();
-  }
-
-  /* ---- 选屏（搬自 host.html loadDisplays，ID 换成本页前缀） ---- */
-  async function loadDisplays() {
-    const sel = $('hostDisplaySelect');
-    if (!sel) return;
-    const warn = $('hostDisplayWarn'), diff = $('hostDisplayDiff'), sync = $('hostDisplaySync'),
-      out = $('hostDisplaySaveOut');
-    out.textContent = ''; out.className = 'host-saveout';
-    diff.hidden = true; diff.textContent = '';
-    sync.hidden = true; sync.textContent = '';
-    let st;
-    try {
-      st = await hostApi().displays();
-    } catch (e) {
-      sel.innerHTML = '<option>读取失败</option>'; sel.disabled = true;
-      warn.hidden = false; warn.textContent = '读取屏幕列表失败：' + ((e && e.message) || '未知错误');
-      return;
-    }
-    if (st.serviceDown) {
-      sel.innerHTML = '<option>服务未运行</option>'; sel.disabled = true;
-      warn.hidden = false;
-      warn.textContent = '核心服务未运行或 47990 接口不通，无法枚举屏幕。先点上方「启动服务」。';
-      $('hostDisplayCurrent').textContent = '';
-      $('hostDisplayRec').textContent = '';
-      return;
-    }
-    const items = st.items || [];
-    sel.innerHTML = '';
-    if (!items.length) {
-      sel.innerHTML = '<option>未枚举到物理屏幕</option>'; sel.disabled = true;
-    } else {
-      for (const it of items) {
-        const opt = document.createElement('option');
-        opt.value = it.name;
-        const res = it.width && it.height ? ` · ${it.width}×${it.height}` : '';
-        const prim = it.primary ? '（主屏）' : '';
-        opt.textContent = `${it.name}${res}${prim}`;
-        opt.dataset.deviceId = it.device_id || '';
-        opt.dataset.width = String(it.width || 0);
-        opt.dataset.height = String(it.height || 0);
-        opt.dataset.x = String(it.x || 0);
-        opt.dataset.y = String(it.y || 0);
-        sel.appendChild(opt);
-      }
-      sel.disabled = items.length <= 1;
-      if (st.selectedName) sel.value = st.selectedName;
-    }
-    if (st.warning) { warn.hidden = false; warn.textContent = st.warning; }
-    else { warn.hidden = true; warn.textContent = ''; }
-    if (st.diffFromPersisted) {
-      const persistedName = st.persisted && st.persisted.selected ? st.persisted.selected.name : '';
-      diff.hidden = false;
-      diff.textContent = `与上次选择不同，已按实际配置显示：配置文件当前为 ${st.selectedName || '（空）'}，上次界面保存的是 ${persistedName || '（无记录）'}。`;
-    }
-    if (st.sync && st.sync.attempted) {
-      sync.hidden = false;
-      sync.className = 'host-ok' + (st.sync.ok ? '' : ' err');
-      sync.textContent = st.sync.ok
-        ? `已按解析结果把实际采集屏同步写入配置：${st.sync.from || '（空）'} → ${st.sync.to}（重启服务后生效）。`
-        : `自动同步写回配置失败：${st.sync.error || '未知错误'}，请手动选择并保存。`;
-    }
-    const c = st.conf || {};
-    const selItem = (st.items || []).find((i) => i.name === st.selectedName);
-    const freqTxt = selItem && selItem.freq ? `，当前模式 ${selItem.width}×${selItem.height}@${selItem.freq}` : '';
-    $('hostDisplayCurrent').textContent =
-      `当前配置 output_name = ${c.output_name || '（空，core 自动选第一块）'}${freqTxt}；` +
-      `分辨率适配 = ${c.resolution_change || '默认 automatic'}，刷新率适配 = ${c.refresh_rate_change || '默认 automatic'}`;
-    const rec = st.selected;
-    if (rec && rec.recommended && rec.recommended.width) {
-      $('hostDisplayRec').textContent =
-        `选中屏原生 ${rec.width}×${rec.height}，建议客户端请求 ${rec.recommended.width}×${rec.recommended.height}` +
-        `（等比缩放，客户端加黑边，不要为填满画面而拉伸）。`;
-    } else {
-      $('hostDisplayRec').textContent = '';
-    }
-  }
-
-  async function saveDisplay() {
-    const sel = $('hostDisplaySelect');
-    const opt = sel && sel.selectedOptions && sel.selectedOptions[0];
-    const out = $('hostDisplaySaveOut');
-    if (!opt || !opt.value) { out.textContent = '没有可保存的屏幕'; out.className = 'host-saveout err'; return; }
-    const payload = {
-      name: opt.value,
-      device_id: opt.dataset.deviceId || '',
-      width: Number(opt.dataset.width) || 0,
-      height: Number(opt.dataset.height) || 0,
-      x: Number(opt.dataset.x) || 0,
-      y: Number(opt.dataset.y) || 0
-    };
-    out.textContent = '保存中…'; out.className = 'host-saveout';
-    try {
-      const r = await hostApi().saveDisplay(payload);
-      if (r && r.ok) {
-        out.textContent = '已保存，下次串流生效（若正在串流请断开重连）。';
-        loadDisplays();
-      } else {
-        out.textContent = '保存失败：' + ((r && r.error) || '未知错误');
-        out.className = 'host-saveout err';
-      }
-    } catch (e) {
-      out.textContent = '保存异常：' + ((e && e.message) || '未知错误');
-      out.className = 'host-saveout err';
-    }
   }
 
   async function refreshLogs() {
@@ -298,7 +246,11 @@
   function onRender() {
     updateHide();
     const self = selfVisible();
-    if (self && !wasSelfVisible) loadSelfData();
+    if (self && !wasSelfVisible) {
+      paintBanner();       // render 刚重建容器：先用上次结果填上，避免闪一下空白
+      loadSelfData();
+      refreshSession();
+    }
     wasSelfVisible = self;
   }
 
@@ -331,7 +283,7 @@
 
   /* 点左上「刷新」按钮时，本机页在眼前就顺手刷一次；不在就不多发请求 */
   function refreshAll() {
-    if (selfVisible()) loadSelfData();
+    if (selfVisible()) { loadSelfData(); refreshSession(); }
     if (dialogOpen()) refreshDialog();
   }
 
@@ -354,9 +306,17 @@
     try {
       if (act === 'svc-start') { await hostApi().start(); await loadSelfData(); }
       else if (act === 'svc-stop') { await hostApi().stop(); await loadSelfData(); }
-      else if (act === 'display-save') { await saveDisplay(); }
       else if (act === 'logs-refresh') { await refreshLogs(); }
       else if (act === 'go-self') { goSelfService(); }
+      else if (act === 'sess-dismiss') {
+        SESS_DISMISSED = true;   // 只关这一条，本次运行不再弹
+        paintBanner();
+      } else if (act === 'sess-stop') {
+        await hostApi().stop();  // 降级：断的是所有连接，横幅上已写明
+        SESS.count = 0; SESS.names = []; SESS.at = Date.now();
+        paintBanner();
+        await loadSelfData();
+      }
     } catch (err) { console.warn('[host-view] act=' + act, err); }
   });
 
@@ -370,8 +330,14 @@
     });
   }
 
+  /* 窗口重获焦点 / 从最小化恢复：本机页在眼前才查一次（不加轮询） */
+  window.addEventListener('focus', sessTrigger);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sessTrigger(); });
+
   window.HostView = {
     selfBlocks,
+    listClients,
+    refreshSession,
     onRender,
     onDialogOpen,
     onDialogClose,
@@ -380,6 +346,7 @@
   };
 
   installHooks();
+  loadDevFlag();   // 0.2-15：core 日志是否进 DOM，由 packaged / SML_DEV 决定
   // 首屏 render() 在本脚本加载前已执行一次，补一次渲染把本机几块注入。
   try { if (typeof render === 'function') render(); } catch (e) { console.warn('[host-view] initial render', e); }
 })();
