@@ -608,12 +608,12 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .icw{position:relative;display:inline-flex;align-items:center}
 .icw::after{content:'';position:absolute;left:-2px;right:-2px;top:50%;height:1.5px;border-radius:2px;background:#aab3c2;transform:rotate(45deg);transform-origin:center;opacity:0;transition:opacity .12s}
 .rf.micoff .icw::after{opacity:1}
-.rstat{display:flex;align-items:center;gap:9px;height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);color:#e9edf5;font-size:11.5px;backdrop-filter:blur(16px);white-space:nowrap}
+.rstat{display:flex;align-items:center;gap:9px;height:28px;padding:0 12px;border-radius:999px;background:rgba(16,20,28,.82);border:1px solid rgba(255,255,255,.11);color:#e9edf5;font-size:11.5px;white-space:nowrap}
 .rstat .dot{width:5px;height:5px;border-radius:50%;background:var(--ok);display:block;flex:none}
 .rstat .sep{width:1px;height:11px;background:rgba(255,255,255,.16);display:block;flex:none}
 .rstat .k{color:#9aa4b6;max-width:170px;overflow:hidden;text-overflow:ellipsis}
 .rsp{flex:1}
-.rball{--sz:46px;--op:.5;position:absolute;right:26px;bottom:26px;width:var(--sz);height:var(--sz);border-radius:50%;display:none;place-items:center;color:#eef3fb;background:rgba(20,26,38,.72);border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 26px rgba(0,0,0,.45);backdrop-filter:blur(16px);z-index:4;opacity:var(--op);transition:opacity .4s,background .15s,transform .38s cubic-bezier(.4,0,.2,1);touch-action:none;cursor:grab}
+.rball{--sz:46px;--op:.5;position:absolute;right:26px;bottom:26px;width:var(--sz);height:var(--sz);border-radius:50%;display:none;place-items:center;color:#eef3fb;background:rgba(20,26,38,.86);border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 26px rgba(0,0,0,.45);z-index:4;opacity:var(--op);transition:opacity .4s,background .15s,transform .38s cubic-bezier(.4,0,.2,1);touch-action:none;cursor:grab}
 .rball .ic{width:calc(var(--sz) * .44);height:calc(var(--sz) * .44)}
 .rball.awake{opacity:1}
 .rball:hover{background:rgba(38,48,68,.86)}
@@ -625,7 +625,7 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .remote.full .rball{display:grid}
 .remote.noball .rball{display:none}
 .remote.nostat .rstat{display:none}
-.fstat{position:absolute;top:14px;left:0;display:none;align-items:center;gap:9px;height:28px;padding:0 12px;border-radius:999px;background:rgba(16,20,28,.72);border:1px solid rgba(255,255,255,.14);color:#e9edf5;font-size:11.5px;backdrop-filter:blur(16px);white-space:nowrap;z-index:5;opacity:var(--fop,.5);transition:opacity .45s;cursor:grab;touch-action:none;user-select:none}
+.fstat{position:absolute;top:14px;left:0;display:none;align-items:center;gap:9px;height:28px;padding:0 12px;border-radius:999px;background:rgba(16,20,28,.85);border:1px solid rgba(255,255,255,.14);color:#e9edf5;font-size:11.5px;white-space:nowrap;z-index:5;opacity:var(--fop,.5);transition:opacity .45s;cursor:grab;touch-action:none;user-select:none}
 .fstat .dot{width:5px;height:5px;border-radius:50%;background:var(--ok);display:block;flex:none}
 .fstat .sep{width:1px;height:11px;background:rgba(255,255,255,.16);display:block;flex:none}
 .fstat .k{color:#9aa4b6;max-width:170px;overflow:hidden;text-overflow:ellipsis}
@@ -637,7 +637,7 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 /* 真全屏：标题栏、标签栏、顶部功能栏一起隐藏，画面铺满整个窗口 */
 .win.trufull .tbar,.win.trufull .tabs,.win.trufull .rtop{display:none}
 .win.trufull .remote{inset:0;border-radius:0}
-.rbmenu{position:absolute;width:154px;padding:6px;border-radius:11px;background:rgba(16,20,28,.95);border:1px solid rgba(255,255,255,.13);box-shadow:0 18px 44px rgba(0,0,0,.55);backdrop-filter:blur(20px);display:none;z-index:6}
+.rbmenu{position:absolute;width:154px;padding:6px;border-radius:11px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.13);box-shadow:0 18px 44px rgba(0,0,0,.55);display:none;z-index:6}
 .rbmenu.show{display:block}
 .rbmenu button{width:100%;height:30px;padding:0 9px;border-radius:7px;display:flex;align-items:center;gap:8px;color:#cfd6e2;font-size:12px}
 .rbmenu button:hover{background:rgba(255,255,255,.12);color:#fff}
@@ -648,7 +648,7 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 /* ---------- 串流功能菜单 ---------- */
 #rPriv{display:none;align-items:center;padding:2px 8px;border-radius:999px;background:rgba(122,167,255,.18);color:#9cc4ff;font-size:10.5px;letter-spacing:.2px}
 #remote.priv #rPriv{display:inline-flex}
-.rmenu{position:absolute;top:50px;width:376px;max-height:calc(100% - 74px);overflow:auto;padding:9px 12px 11px;border-radius:12px;background:rgba(16,20,28,.95);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.58);backdrop-filter:blur(22px);color:#e9edf5;font-size:12px;display:none;z-index:6}
+.rmenu{position:absolute;top:50px;width:376px;max-height:calc(100% - 74px);overflow:auto;padding:9px 12px 11px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.58);color:#e9edf5;font-size:12px;display:none;z-index:6}
 .rmenu.show{display:block}
 .rmenu.narrow{width:186px;padding:9px 8px 10px}
 .ritem{display:flex;align-items:center;justify-content:space-between;gap:8px;height:32px;padding:0 9px;border-radius:7px;color:#cfd6e2;font-size:12px;cursor:default}
@@ -656,7 +656,7 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .ritem .ic{width:11px;height:11px;color:#8b93a1;transform:rotate(-90deg);flex:none}
 .ritem:hover,.ritem.on{background:rgba(255,255,255,.1);color:#fff}
 .ritem.on .ic{color:#fff}
-.rsub{position:absolute;width:346px;max-height:calc(100% - 74px);overflow:auto;padding:9px 12px 11px;border-radius:12px;background:rgba(16,20,28,.96);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);backdrop-filter:blur(22px);color:#e9edf5;font-size:12px;display:none;z-index:7}
+.rsub{position:absolute;width:346px;max-height:calc(100% - 74px);overflow:auto;padding:9px 12px 11px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:7}
 .rsub.show{display:block}
 .rsub::-webkit-scrollbar{width:8px}
 .rsub::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px;border:2.5px solid transparent;background-clip:content-box}
@@ -750,7 +750,7 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .hr .v{color:#fff;font-variant-numeric:tabular-nums}
 .hbar{height:3px;border-radius:2px;background:rgba(255,255,255,.12);margin-top:7px;overflow:hidden}
 .hbar i{display:block;height:100%;background:linear-gradient(90deg,#39d98a,#3ba6ff)}
-.rbar{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:6px;border-radius:12px;background:rgba(18,21,28,.78);border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.45);backdrop-filter:blur(20px);opacity:0;transition:opacity .2s,transform .2s}
+.rbar{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:6px;border-radius:12px;background:rgba(18,21,28,.88);border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.45);opacity:0;transition:opacity .2s,transform .2s}
 .remote:hover .rbar{opacity:1;transform:translateX(-50%) translateY(-2px)}
 .rbar button{height:32px;padding:0 11px;border-radius:8px;display:flex;align-items:center;gap:7px;color:#cfd6e2;font-size:12px}
 .rbar button:hover{background:rgba(255,255,255,.12);color:#fff}
@@ -1671,9 +1671,9 @@ function viewHost(){
     </span>
     <span class="splitwrap streamgroup">
       ${d.revoked
-        ? `<button class="stream" data-act="deldev" title="对方已把本机从它的信任名单里删掉了">
-             <svg class="ic"><use href="#i-trash"/></svg><span>从列表移除</span><span class="cm">（对方已删除我）</span></button>
-           <button class="caret" data-act="repair" title="重新配对"><svg class="ic"><use href="#i-plus"/></svg></button>`
+        ? `<button class="stream off" disabled title="对方已把本机从它的信任名单里删掉了；点右侧箭头打开详情，删除入口在详情页底部">
+             <svg class="ic"><use href="#i-trash"/></svg><span>对方已删除</span></button>
+           <button class="caret" data-act="device" data-id="${d.id}" title="选中并打开设备详情"><svg class="ic"><use href="#i-chev"/></svg></button>`
         : `<button class="stream" data-act="${d.paired?'stream':'repair'}">
              <svg class="ic"><use href="#${d.paired?'i-play':'i-plus'}"/></svg><span>${d.paired?'开始串流':'配对'}</span>
            </button>
@@ -1682,7 +1682,6 @@ function viewHost(){
            </button>
            <div class="smenu">
              <button data-act="viewonly" ${d.online?'':'disabled'}><svg class="ic"><use href="#i-monitor"/></svg><span>仅观看</span></button>
-             <button class="danger" data-act="deldev"><svg class="ic"><use href="#i-trash"/></svg><span>删除设备</span><span class="cm">（部分功能）</span></button>
            </div>`}
     </span>
   </div>
@@ -2644,19 +2643,56 @@ function slotElOf(tabId){
   return box ? box.querySelector(`.vslot[data-tab="${tabId}"]`) : null;
 }
 
+/* 0.2-18 §3 嫌疑1：videoFollow 每一帧都 getBoundingClientRect() 会强制同步布局。
+   槽位几何只在 ResizeObserver / 窗口 resize / 缩放变更时重算并缓存，rAF 里只做纯数值比较。 */
+const SLOT_GEOM = new WeakMap();
+let slotGeomVersion = 0;
+let slotGeomObserver = null;
+function markSlotGeomDirty(){ slotGeomVersion++; }
+function readSlotGeom(el){
+  const r = el.getBoundingClientRect();
+  return { css:{ x:r.left, y:r.top, w:r.width, h:r.height }, topInset:chromeTopInset(), dpr:window.devicePixelRatio || 1 };
+}
+function slotGeomOf(el){
+  if(!el) return null;
+  const cached = SLOT_GEOM.get(el);
+  if(!cached || cached.v !== slotGeomVersion){
+    const g = readSlotGeom(el);
+    g.v = slotGeomVersion;
+    SLOT_GEOM.set(el, g);
+    return g;
+  }
+  return cached;
+}
+function observeSlotGeom(el){
+  if(!el || !slotGeomObserver) return;
+  try{ slotGeomObserver.observe(el); }catch(_){}
+}
+function ensureSlotGeomObserver(){
+  if(slotGeomObserver || typeof ResizeObserver === 'undefined') return;
+  slotGeomObserver = new ResizeObserver(()=>{ markSlotGeomDirty(); });
+  [document.body, document.documentElement, document.getElementById('remote'),
+   document.querySelector('#remote .rtop'), document.getElementById('videoSlots')].forEach(n=>{
+    if(n) slotGeomObserver.observe(n);
+  });
+  document.querySelectorAll('#videoSlots .vslot').forEach(observeSlotGeom);
+  window.addEventListener('resize', markSlotGeomDirty);
+}
+
 function rectOfEl(el){
   if(!el) return null;
-  const r = el.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
+  const g = slotGeomOf(el);
+  if(!g) return null;
+  const dpr = g.dpr;
   // 0.2-13：原生 overlay 是独立窗口，永远盖在 HTML 之上，z-index 管不到，只能让它让开顶部功能栏。
-  // 工具栏底边每次都现算（切页、缩放、窗口 resize、真全屏隐藏工具栏时都跟着变），不写死 52。
-  const topPx = Math.round(chromeTopInset() * dpr);
-  const natY = Math.round(r.top * dpr);
+  // 工具栏底边走缓存（ResizeObserver/resize/缩放变更时失效重算），不写死 52。
+  const topPx = Math.round(g.topInset * dpr);
+  const natY = Math.round(g.css.y * dpr);
   const cut = Math.max(0, topPx - natY);   // 槽位本来就低于工具栏时让位量为 0，不重复扣
-  const x = Math.round(r.left * dpr);
+  const x = Math.round(g.css.x * dpr);
   const y = natY + cut;
-  const w = Math.max(1, Math.round(r.width * dpr));
-  const h = Math.round(r.height * dpr) - cut;
+  const w = Math.max(1, Math.round(g.css.w * dpr));
+  const h = Math.round(g.css.h * dpr) - cut;
   // 0.2-13：工具条菜单/子菜单/悬浮球菜单/文件传输都是 HTML，原生 overlay 会盖在上面。
   // 这些面板开着时把 overlay 报成 0×0 让 core 收起，关掉后下一拍自动回来。
   if(htmlSurfaceOpen()) return { x:0, y:0, w:0, h:0 };
@@ -2695,6 +2731,7 @@ function syncSlots(){
     el.dataset.tab = keep;
     el.innerHTML = '<span class="vtag"></span>';
     box.appendChild(el);
+    observeSlotGeom(el);
   }
   el.classList.add('solo');
   const d = DEVICES[t.dev] || {};
@@ -2708,10 +2745,10 @@ function syncSlots(){
 function videoProbe(rect, el){
   if(!rect) return null;
   const target = el || document.getElementById('videoSlots');
-  const r = target ? target.getBoundingClientRect() : null;
+  const g = target ? slotGeomOf(target) : null;
   return {
     rect: rect,
-    css: r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null,
+    css: g ? { x: g.css.x, y: g.css.y, w: g.css.w, h: g.css.h } : null,
     dpr: window.devicePixelRatio || 1,
     inner: { w: window.innerWidth, h: window.innerHeight }
   };
@@ -2719,6 +2756,7 @@ function videoProbe(rect, el){
 
 function videoFollow(){
   if(!VIDEO.sessions.size){ VIDEO.raf = 0; return; }
+  ensureSlotGeomObserver();
   const now = performance.now();
   for(const s of VIDEO.sessions.values()){
     if(!s.mounted) continue;
@@ -4005,6 +4043,8 @@ function applyScale(force){
   if(!api || !api.ui || typeof api.ui.setScale !== 'function') return;
   const p = api.ui.setScale(v);
   if(p && typeof p.catch === 'function') p.catch(()=>{});
+  // 0.2-18 §3：缩放变更后槽位几何缓存失效，下一帧按新 zoom/DPR 重算
+  if(typeof markSlotGeomDirty === 'function') markSlotGeomDirty();
 }
 
 /* 0.2-15：档位自适应。
