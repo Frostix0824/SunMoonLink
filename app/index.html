@@ -1401,6 +1401,8 @@ function renderTabs(){
 /* ===================== 中栏：设备 / 设置二级菜单 ===================== */
 function renderPane(){
   const pane = document.getElementById('devpane');
+  // 左栏列表也是整段重建的：换页回顶部，同页刷新（点卡片、设置里拨开关）保留位置
+  const paneY = PANE_KEEP ? ((document.querySelector('#devpane .dp-list') || {}).scrollTop || 0) : 0;
   if(S.view === 'settings'){
     pane.innerHTML = `
       <div class="dp-head"><h2>设置</h2></div>
@@ -1412,6 +1414,7 @@ function renderPane(){
           </div>`;
         }).join('')}
       </div>`;
+    putScroll([{ sel:'#devpane .dp-list', y: paneY }]);
     return;
   }
 
@@ -1448,6 +1451,7 @@ function renderPane(){
       <div class="grp">其它设备</div>${others.length ? others.map(item).join('')
         : '<div class="dp-empty">还没有设备。点右上角 + ，填对方 IP 和配对密码配对一台。</div>'}
     </div>`;
+  putScroll([{ sel:'#devpane .dp-list', y: paneY }]);
 }
 
 /* ===================== 视图：设备 ===================== */
@@ -3161,9 +3165,33 @@ function onReconnectEvent(st){
   }
 }
 
+// render() / renderPane() 都是整段重建：设备详情 .mbody、设置 .set-page、左侧设备列表 .dp-list
+// 都换成新节点，scrollTop 天然归零。所以重建前记位置、重建后写回；只有 S.view 没变才保留，
+// 换页（主页↔设置、主页↔被控）一律回顶部。
+let LAST_VIEW = null;
+let PANE_KEEP = false;
+const SCROLLERS = ['#main .mbody', '#main .set-page', '#devpane .dp-list'];
+function grabScroll(){
+  return SCROLLERS.map(sel=>{
+    const el = document.querySelector(sel);
+    return { sel, y: el ? el.scrollTop : 0 };
+  });
+}
+function putScroll(list){
+  if(!list) return;
+  const put = ()=>{ list.forEach(o=>{ const el = document.querySelector(o.sel); if(el) el.scrollTop = o.y; }); };
+  put();                                        // 先赋一次
+  requestAnimationFrame(put);                   // 新内容高度还没定型时会被钳住，补一次
+}
+
 function render(){
   const map = { host:viewHost, settings:viewSettings };
+  const keep = LAST_VIEW === S.view;
+  const slots = keep ? grabScroll() : null;
+  PANE_KEEP = keep;
+  LAST_VIEW = S.view;
   document.getElementById('main').innerHTML = (map[S.view] || viewHost)();
+  putScroll(slots);
   // 页面重建后 slot 可能已经不在了：挂着的原生窗口要跟着卸掉，避免盖在别的地方
   if(VIDEO.sessions.size && !document.getElementById('videoSlots')){
     // 这里是最容易"静默断流"的地方：任何一次 render 找不到 slot 就会卸掉原生窗口。
