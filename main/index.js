@@ -1582,76 +1582,185 @@ function registerIpc() {
   /**
    * 0.2-09b：对端配进来后 core 会记住它的地址；这里在“刷新/启动”这种显式时机
    * 把这些对端补成设备卡，让被连的一方也能直接回连。只按 IP 去重，不建重复卡。
+   *
+   * 0.2-20：改成以「本机信任名单（named_certs）+ 设备卡」互为镜像重建。
+   *   - 有证书、没卡片 → 按证书补一张卡（peerUuid 用证书的 uuid，host 取 sml_peers 里的 ip）
+   *   - 有卡片、没证书 → 标记 revoked（对方删掉了本机，或本机删掉了它）
+   *   - 老版本留下的空 peerUuid 卡片，按 sml_peers 的 ip 认领一次，不重复建卡
+   * 只走 127.0.0.1 的 47990，单次几毫秒，没有 PowerShell。
    */
-  async function syncPairedPeers() {
-    if (!hostManager) return;
+  /* 旧证书日志去重：每 5 秒同步一轮，同一条只写一次日志 */
+  const orphanLogged = new Set();
+  async function rebuildDevicesFromCerts() {
+    if (!hostManager || !hostManager.api) return configStore.listDevices();
+    let certs = [];
+    try {
+      const r = await hostManager.api.clients();
+      certs = (r && (r.named_certs || r.named_devices || r.clients)) || [];
+    } catch {
+      return configStore.listDevices(); // 服务没起来：保持原样，别把卡片全标成吊销
+    }
     let peers = [];
     try {
-      peers = await hostManager.api.peers();
+      peers = (await hostManager.api.peers()) || [];
     } catch {
-      return; // 服务没起来 / 版本老：静默跳过，界面保持原样
+      peers = [];
     }
-    if (!Array.isArray(peers) || !peers.length) return;
-    let local = [];
-    try {
-      local = ((await hostManager.addresses()).list || []).map((x) => String(x.ip || ''));
-    } catch {
-      /* 地址拿不到就只按已有卡片去重 */
+    const byUuid = new Map();
+    for (const p of peers) {
+      const u = String((p && p.uuid) || '').trim().toUpperCase();
+      if (u) byUuid.set(u, p);
     }
-    const list = configStore.listDevices();
-    let changed = false;
-    for (const peer of peers) {
-      const ip = String(peer && peer.ip || '').trim();
-      if (!ip || local.includes(ip)) continue;
-      if (list.some((d) => String(d.host || '') === ip)) continue;
-      const dev = {
-        name: pickDeviceName('', peer.name),
-        host: ip,
+    const ukey = (v) => String(v || '').trim().toUpperCase();
+    let list = configStore.listDevices();
+    const known = new Set(certs.map((c) => ukey(c && c.uuid)).filter(Boolean));
+
+    // 按 uuid 找卡；其次按 sml_peers 的 ip 认领一张老卡（peerUuid 为空或同一证书）
+    const findCard = (uuid, ip) => {
+      const key = ukey(uuid);
+      let card = list.find((d) => !d.self && ukey(d.peerUuid) === key);
+      if (!card && ip) {
+        card = list.find((d) => !d.self && String(d.host || '') === ip &&
+          (ukey(d.peerUuid) === key || !String(d.peerUuid || '').trim()));
+      }
+      return card;
+    };
+    const upsertCard = (uuid, ip, name, from) => {
+      const key = ukey(uuid);
+      const card = findCard(uuid, ip);
+      if (card) {
+        const patch = {};
+        if (ukey(card.peerUuid) !== key) patch.peerUuid = uuid;
+        if (!card.host && ip) patch.host = ip;
+        if (card.revoked) patch.revoked = false;
+        if (!card.paired) patch.paired = true;
+        if (Object.keys(patch).length) {
+          list = configStore.updateDevice(card.id, patch);
+          appLog('INFO', `设备列表：卡片对齐证书 ${card.name || ip || '-'} uuid=${uuid} via=${from}`);
+        }
+        return;
+      }
+      list = configStore.addDevice({
+        name: pickDeviceName('', name),
+        host: ip || '',
         paired: true,
         bidirectional: true,
         bidirReason: '',
+        revoked: false,
+        peerUuid: uuid,
         lastConnectedAt: 0,
-        screensList: []
-      };
-      list.push(dev);
-      changed = true;
-      appLog('INFO', `配对：补建对端卡片 name=${dev.name} host=${ip}`);
+        screensList: [{ n: '屏幕 1', d: '物理显示器', virtual: false }]
+      });
+      appLog('INFO', `设备列表：按证书补建卡片 uuid=${uuid} host=${ip || '-'} via=${from}`);
+    };
+
+    /* 1) 先按 sml_peers 一一锚定：一条 peer 对应一张卡（同一台机器多张旧证书也只出一张卡） */
+    for (const p of peers) {
+      const uuid = String((p && p.uuid) || '').trim();
+      if (!uuid) continue;
+      if (!known.has(ukey(uuid))) continue;
+      upsertCard(uuid, String((p && p.ip) || '').trim(), p && p.name, 'peer');
     }
-    if (changed) configStore.set({ devices: list });
+    /* 2) 其余证书：已对齐就不动；没有 peer 记录的老证书只在日志里列出，不建第二张卡 */
+    for (const c of certs) {
+      const uuid = String((c && c.uuid) || '').trim();
+      if (!uuid) continue;
+      const key = ukey(uuid);
+      if (list.some((d) => !d.self && ukey(d.peerUuid) === key)) continue;
+      const peer = byUuid.get(key);
+      if (peer) {
+        upsertCard(uuid, String(peer.ip || '').trim(), peer.name, 'cert');
+        continue;
+      }
+      if (!orphanLogged.has(key)) {
+        orphanLogged.add(key);
+        appLog('WARN', `设备列表：旧证书无对应 peer（name=${(c && c.name) || '-'} uuid=${uuid}）只记录不建卡；从未产生会话，建议重新配对`);
+      }
+    }
+
+    for (const d of list) {
+      if (d.self || !d.paired) continue;
+      const u = ukey(d.peerUuid);
+      if (u && !known.has(u) && !d.revoked) {
+        list = configStore.updateDevice(d.id, { revoked: true });
+        appLog('INFO', `设备列表：证书已不在信任名单，标记 revoked ${d.name || d.host}`);
+      }
+    }
+    return list;
   }
 
-  ipcMain.handle('devices:list', async () => {
-    await syncPairedPeers();
-    return configStore.listDevices();
+  /* 0.2-20：旧版配对留下的「只有证书、从没产生会话」的条目。只提示，不自动删。 */
+  ipcMain.handle('devices:orphans', async () => {
+    try {
+      if (!hostManager || !hostManager.api) return [];
+      const r = await hostManager.api.clients();
+      const certs = (r && (r.named_certs || r.named_devices || r.clients)) || [];
+      const peers = (await hostManager.api.peers()) || [];
+      const cards = configStore.listDevices().filter((d) => !d.self && d.paired);
+      if (certs.length <= cards.length) return [];
+      const used = new Set(cards.map((d) => ukey(d.peerUuid)).filter(Boolean));
+      const peerUuids = new Set(peers.map((p) => ukey(p && p.uuid)).filter(Boolean));
+      return certs.filter((c) => {
+        const u = ukey(c && c.uuid);
+        if (!u || used.has(u) || peerUuids.has(u)) return false;
+        return !c.last_seen && !Number(c.lastSessionEnded);
+      }).map((c) => ({ name: String(c.name || ''), uuid: String(c.uuid || '') }));
+    } catch {
+      return [];
+    }
   });
+
+  ipcMain.handle('devices:list', async () => rebuildDevicesFromCerts());
+  /* 0.2-20：页面可见时 5 秒一次的轻量同步（回环，单次 <5ms），返回与 list 同形。 */
+  ipcMain.handle('devices:sync', async () => rebuildDevicesFromCerts());
   ipcMain.handle('devices:add', (_event, dev) => configStore.addDevice(dev));
   ipcMain.handle('devices:update', (_event, payload) => {
     const p = payload && typeof payload === 'object' ? payload : {};
     return configStore.updateDevice(p.id, p.patch);
   });
-  /* 0.2-11 删除即失效：删本地记录之前先让本机 core 把对端证书摘掉（47990 /api/clients/remove，
-   * 回环 + 本地 token）。这一步失败也不拦着用户删卡，只把原因写进日志。 */
+  /* 0.2-11 删除即失效；0.2-20 改成两边一起删：
+   *   1) 先打对端 47984 POST /sml/unpair（带本机 client.crt，5 秒超时）——
+   *      200 / 403 都算对方已经处理（403 not_paired = 对方早删了本机）；
+   *   2) 再让本机 core 把对端证书从信任名单摘掉（47990 回环 + 本地 token）；
+   *   3) 最后删本地卡片。网络不通也照删，只把 peerNotified=false 交给界面说明。 */
   ipcMain.handle('devices:remove', async (_event, id) => {
-    /* 0.2-15：单向对端（只允许对方连本机、本机没有它那张卡）用伪 id「host:<uuid>」来删。
-       只摘本机授权名单，不动 devices（本来就没有这张卡）。 */
+    /* 0.2-15 的单向伪 id 入口保留兼容（界面已不再渲染这一行）：只摘本机授权名单。 */
     if (typeof id === 'string' && id.startsWith('host:')) {
       const uuid = id.slice(5).trim();
-      if (!uuid) return { ok: false, error: '缺少设备 uuid' };
+      if (!uuid) return { ok: false, error: '缺少设备 uuid', list: configStore.listDevices() };
       try {
         const r = await hostManager.api.removeClient({ uuid });
         if (r && r.status === true) {
-          appLog('INFO', `删除单向对端：已从本机授权名单摘掉 uuid=${uuid}`);
-          return { ok: true, uuid: r.uuid || uuid };
+          appLog('INFO', `删除授权条目：已从本机授权名单摘掉 uuid=${uuid}`);
+          return { ok: true, uuid: r.uuid || uuid, list: configStore.listDevices() };
         }
-        appLog('WARN', `删除单向对端：名单未摘除 uuid=${uuid} 返回=${JSON.stringify(r).slice(0, 200)}`);
-        return { ok: false, error: (r && r.error) || '核验失败' };
+        appLog('WARN', `删除授权条目：名单未摘除 uuid=${uuid} 返回=${JSON.stringify(r).slice(0, 200)}`);
+        return { ok: false, error: (r && r.error) || '核验失败', list: configStore.listDevices() };
       } catch (e) {
-        appLog('ERROR', `删除单向对端失败 uuid=${uuid} ${e && e.message}`);
-        return { ok: false, error: String(e && e.message) };
+        appLog('ERROR', `删除授权条目失败 uuid=${uuid} ${e && e.message}`);
+        return { ok: false, error: String(e && e.message), list: configStore.listDevices() };
       }
     }
+
     const dev = configStore.listDevices().find((d) => d.id === id);
-    if (dev && dev.paired && hostManager && hostManager.api) {
+    if (!dev) return { ok: false, error: '设备不存在', list: configStore.listDevices() };
+
+    // 1) 通知对端摘掉本机证书。对方离线时不要拦着本地删除。
+    let peerNotified = false;
+    let peerReason = '';
+    if (dev.paired && dev.host) {
+      const r = await peerHttps(dev.host, '/sml/unpair', { method: 'POST', timeout: 5000 });
+      if (r.reached && (r.status === 200 || r.status === 403)) {
+        peerNotified = true;
+        appLog('INFO', `删除设备：对端已处理 unpair host=${dev.host} status=${r.status}`);
+      } else {
+        peerReason = r.reached ? `http_${r.status}` : String(r.code || 'unreachable');
+        appLog('WARN', `删除设备：unpair 未确认 host=${dev.host} reason=${peerReason}`);
+      }
+    }
+
+    // 2) 本机信任名单里摘掉对端证书（按 uuid，退到 name/ip）
+    if (dev.paired && hostManager && hostManager.api) {
       try {
         const r = await hostManager.api.removeClient({
           uuid: dev.peerUuid || '',
@@ -1667,7 +1776,10 @@ function registerIpc() {
         appLog('WARN', `删除设备：调用 /api/clients/remove 失败 name=${dev.name} ${e && e.message}`);
       }
     }
-    return configStore.removeDevice(id);
+
+    // 3) 删卡片
+    const list = configStore.removeDevice(id);
+    return { ok: true, list, peerNotified, peerReason };
   });
   ipcMain.handle('devices:clear', () => configStore.clearDevices());
   ipcMain.handle('devices:pair', (_event, payload) => pairDevice(payload));
@@ -1765,6 +1877,10 @@ function postPairRequest(host, password, certPem, deviceName) {
       cert: certPem,
       key: keyPem,
       timeout: PAIR_TIMEOUT_MS,
+      // 0.2-20：必须每次新建 TLS 连接。Node 的全局 agent 会保活连接，而核心
+      // 服务端会主动关掉空闲连接；复用那条已经死掉的 socket 只会得到
+      // ECONNRESET，第一次配对/删除就误报“对方没有回应”，重试才成功。
+      agent: false,
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
     }, (res) => {
       const chunks = [];
@@ -1824,7 +1940,10 @@ function peerHttps(host, pathName, { method = 'POST', body = null, timeout = CTL
     try {
       req = https.request({
         host, port: PAIR_PORT, path: pathName, method, rejectUnauthorized: false,
-        cert: id.cert, key: id.key, timeout, headers
+        cert: id.cert, key: id.key, timeout, headers,
+        // 0.2-20：同 pairDevice，一次一连接，避免复用被服务端关掉的 socket
+        // （表现为 ECONNRESET，被误判成对端离线）。
+        agent: false
       }, (res) => {
         const chunks = [];
         res.on('data', (c) => chunks.push(c));
@@ -1957,13 +2076,21 @@ async function pairDevice(payload) {
     appLog('WARN', `devices:pair 结束 code=peer_old_version host=${host} status=404`);
     return { ok: false, code: 'peer_old_version' };
   }
-  if (r.status !== 200 || typeof r.json.cert !== 'string' || !r.json.cert.includes('BEGIN CERTIFICATE')) {
+  /* 0.2-20：对端回的是它自己的 client.crt（能和本机互相发起连接的那张），
+     cert 字段是老的 server.crt，只留给老客户端。新对端优先用 client_cert。 */
+  const hasClientCert = typeof r.json.client_cert === 'string' && r.json.client_cert.includes('BEGIN CERTIFICATE');
+  const hasLegacyCert = typeof r.json.cert === 'string' && r.json.cert.includes('BEGIN CERTIFICATE');
+  if (r.status !== 200 || (!hasClientCert && !hasLegacyCert)) {
     appLog('WARN', `devices:pair 结束 code=pair_failed host=${host} status=${r.status} body=${String(r.text).slice(0, 200)}`);
     return { ok: false, code: 'pair_failed' };
   }
 
-  const peerCert = r.json.cert;
+  const peerCert = hasClientCert ? r.json.client_cert : r.json.cert;
+  const peerCertKind = hasClientCert ? 'client' : 'legacy_server';
   const peerName = String(r.json.name || '').trim();
+  /* 对端给本机证书登记的那条记录的 uuid（在对方那台机器上）。仅用于日志/排查：
+     本机删证书要用的是「对端证书在本机名单里的 uuid」，即下面 importClient 的返回值。 */
+  const peerUuidOnPeer = String(r.json.uuid || '').slice(0, 64);
   const displayName = pickDeviceName(formName, peerName);
 
   // 落一份临时副本供排查：只写 .crt，任何分支都不写 .key
@@ -1983,8 +2110,11 @@ async function pairDevice(payload) {
       if (imp && imp.status === true) {
         bidirectional = true;
         bidirReason = '';
-        peerUuid = String(imp.uuid || '').slice(0, 64);
-        appLog('INFO', `配对：已导入对端证书 host=${host} uuid=${imp.uuid || '-'} name=${displayName}`);
+        /* peerUuid 必须是本机这条记录的 uuid：删卡时按它摘本机信任名单。
+           r.json.uuid 是对方给本机证书生成的 uuid，命名空间不同，不能拿来当本机键；
+           老对端不回 uuid 时用本机返回值兜底。 */
+        peerUuid = String(imp.uuid || peerUuidOnPeer || '').slice(0, 64);
+        appLog('INFO', `配对：已导入对端证书 host=${host} uuid=${imp.uuid || '-'} name=${displayName} kind=${peerCertKind} uuidOnPeer=${peerUuidOnPeer || '-'}`);
       } else {
         bidirReason = 'import_rejected';
         appLog('WARN', `配对：导入本机信任名单被拒 host=${host} body=${JSON.stringify(imp).slice(0, 200)}`);
@@ -1998,8 +2128,8 @@ async function pairDevice(payload) {
   }
 
   lastPairResult = { ok: true, code: 'ok', host, name: displayName, at: new Date().toISOString() };
-  appLog('INFO', `devices:pair 结束 code=ok host=${host} name=${displayName} bidirectional=${bidirectional}`);
-  return { ok: true, code: 'ok', name: displayName, peerName, bidirectional, bidirReason, peerUuid };
+  appLog('INFO', `devices:pair 结束 code=ok host=${host} name=${displayName} bidirectional=${bidirectional} cert=${peerCertKind}`);
+  return { ok: true, code: 'ok', name: displayName, peerName, bidirectional, bidirReason, peerUuid, peerUuidOnPeer, peerCertKind };
 }
 
 /* 0.2-02：应用启动时调一次 smcore --gen-identity，确保本机有 client.crt。

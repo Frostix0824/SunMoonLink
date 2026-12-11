@@ -62,6 +62,10 @@ contextBridge.exposeInMainWorld('sunmoon', {
   /** T08：设备列表（落 config.json）与配对 */
   devices: {
     list: () => ipcRenderer.invoke('devices:list'),
+    // 0.2-20：按「本机信任名单 + 卡片」互为镜像重建，页面可见时每 5 秒一次
+    sync: () => ipcRenderer.invoke('devices:sync'),
+    // 0.2-20：旧版留下的「只有证书、从没产生会话」条目，供界面一次性提示
+    orphans: () => ipcRenderer.invoke('devices:orphans'),
     add: (dev) => ipcRenderer.invoke('devices:add', dev),
     update: (id, patch) => ipcRenderer.invoke('devices:update', { id, patch }),
     remove: (id) => ipcRenderer.invoke('devices:remove', id),
