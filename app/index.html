@@ -1001,6 +1001,9 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
 .vcard-foot .vsep{color:#3a4658}
 .vcard-foot .vsp{flex:1}
 .vcard-stats{padding:0 14px 10px;font-size:11.5px;color:#6f7f93;line-height:18px}
+
+/* 0.2-12 完成度标记：跟原名后面，字号缩小、用次要文字色，不换行、不加框 */
+.cm{font-size:11px;color:var(--sub);font-weight:400;white-space:nowrap;margin-left:2px}
 </style>
 </head>
 <body>
@@ -1157,11 +1160,12 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
           <span style="color:#5ee0a0">8 ms</span>
           <span class="sep"></span>
           <span id="rPriv">隐私屏</span>
+          <span class="cm">数字（仅UI）</span>
         </div>
         <div class="rsp"></div>
         <button class="rf micoff" id="rMicBtn" title="麦克风" data-act="rtog" data-k="micOn"><span class="icw"><svg class="ic"><use href="#i-mic"/></svg></span><span>麦克风</span></button>
         <button class="rf" title="文件传输" data-act="ftopen"><svg class="ic"><use href="#i-folder"/></svg><span>文件传输</span></button>
-        <button class="rf" title="全屏" data-act="fullscreen"><svg class="ic"><use href="#i-full"/></svg><span>全屏</span></button>
+        <button class="rf" title="全屏" data-act="fullscreen"><svg class="ic"><use href="#i-full"/></svg><span>全屏</span><span class="cm">（部分功能）</span></button>
       </div>
 
       <div class="rmenu" id="rmenu"></div>
@@ -1183,6 +1187,8 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         <span id="fFps" style="color:#8fd8ff">144 fps</span>
         <span class="sep"></span>
         <span style="color:#5ee0a0">8 ms</span>
+        <span class="sep"></span>
+        <span class="cm">数字（仅UI）</span>
       </div>
 
       <div class="cguide" id="cguide"></div>
@@ -1465,8 +1471,8 @@ function viewSelf(d){
 
   <div class="mbody">
     <div class="panel">
-      ${row('允许控制','其他设备可以连接并操作这台电脑', sw('allowSelf',S.tg.allowSelf))}
-      ${row('二级密码','连接这台电脑时，除配对确认外还要输入这串密码', `
+      ${row('允许控制<span class="cm">（仅UI）</span>','其他设备可以连接并操作这台电脑', sw('allowSelf',S.tg.allowSelf))}
+      ${row('二级密码<span class="cm">（仅UI）</span>','连接这台电脑时，除配对确认外还要输入这串密码', `
         <div class="rowx">
           ${S.tg.pwdLock ? `<button class="btn-mini" data-act="pwdEdit">更改</button>` : ''}
           ${sw('pwdLock',S.tg.pwdLock)}
@@ -1476,7 +1482,7 @@ function viewSelf(d){
     ${S.tg.allowSelf ? `
       <div class="fold permfold ${S.fold.perm?'open':''}" data-f="perm">
         <div class="fold-h">
-          <h3>控制规则</h3>
+          <h3>控制规则<span class="cm">（仅UI）</span></h3>
           <button class="fcbtn" data-act="fold" data-f="perm" title="展开/收起"><svg class="ic chev"><use href="#i-chev"/></svg></button>
         </div>
         <div class="fold-b"><div class="fb-in">
@@ -1577,14 +1583,14 @@ function viewHost(){
     </div>
     <span class="splitwrap filegroup ${d.online?'':'dis'}">
       <button class="filebtn" data-act="sendfile" ${d.online?'':'disabled'}>
-        <svg class="ic"><use href="#i-folder"/></svg><span>传文件</span>
+        <svg class="ic"><use href="#i-folder"/></svg><span>传文件</span><span class="cm">（仅UI）</span>
       </button>
       <button class="fcaret" data-act="devmenu" data-k="file" title="更多">
         <svg class="ic"><use href="#i-chev"/></svg>
       </button>
       <div class="smenu">
-        <button class="danger" data-act="power" data-k="off" ${d.online?'':'disabled'}><svg class="ic"><use href="#i-power"/></svg><span>关机</span></button>
-        <button data-act="power" data-k="restart" ${d.online?'':'disabled'}><svg class="ic"><use href="#i-refresh"/></svg><span>重启</span></button>
+        <button class="danger" data-act="power" data-k="off" ${d.online?'':'disabled'}><svg class="ic"><use href="#i-power"/></svg><span>关机</span><span class="cm">（仅UI）</span></button>
+        <button data-act="power" data-k="restart" ${d.online?'':'disabled'}><svg class="ic"><use href="#i-refresh"/></svg><span>重启</span><span class="cm">（仅UI）</span></button>
       </div>
     </span>
     <span class="splitwrap streamgroup">
@@ -1600,7 +1606,7 @@ function viewHost(){
            </button>
            <div class="smenu">
              <button data-act="viewonly" ${d.online?'':'disabled'}><svg class="ic"><use href="#i-monitor"/></svg><span>仅观看</span></button>
-             <button class="danger" data-act="deldev"><svg class="ic"><use href="#i-trash"/></svg><span>删除设备</span></button>
+             <button class="danger" data-act="deldev"><svg class="ic"><use href="#i-trash"/></svg><span>删除设备</span><span class="cm">（部分功能）</span></button>
            </div>`}
     </span>
   </div>
@@ -1615,7 +1621,7 @@ function viewHost(){
 
     <div class="fold ${S.fold.modes?'open':''}" data-f="modes">
       <div class="fold-h">
-        <h3>显示方式</h3>
+        <h3>显示方式<span class="cm">（部分功能）</span></h3>
         <button class="fcbtn" data-act="fold" data-f="modes" title="展开/收起"><svg class="ic chev"><use href="#i-chev"/></svg></button>
       </div>
       <div class="fold-b"><div class="fb-in">
@@ -1651,7 +1657,7 @@ function viewHost(){
     </div>
 
     <button class="deldev" data-act="deldev">
-      <svg class="ic"><use href="#i-trash"/></svg><span>删除此设备</span>
+      <svg class="ic"><use href="#i-trash"/></svg><span>删除此设备</span><span class="cm">（部分功能）</span>
     </button>
 
     <div class="foot-note">
@@ -1750,7 +1756,7 @@ const chromaText = (o) => CHROMA_UNSUP[o] ? o + '（暂不支持）' : o;
 const chromaCur = () => { const c = opt('chroma','4:2:0'); return CHROMA_UNSUP[c] ? '4:2:0' : c; };
 
 const SET_DEFS = {
-  video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', body:()=>`
+  video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', t:'（部分功能）', body:()=>`
     ${row('分辨率','跟随被控端时以对方桌面为准', `<select class="sel" data-opt="res">${['跟随被控端','跟随控制端','720P','1080P','2K','4K','自定义'].map(o=>`<option${opt('res','跟随被控端')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${['跟随被控端','跟随控制端','30 帧','60 帧','90 帧','120 帧','自定义'].map(o=>`<option${opt('fpsSel','跟随被控端')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('码率','自动按网络浮动，也可固定一个值', `<select class="sel" data-opt="bps">${['自动','2 Mbps','8 Mbps','20 Mbps','50 Mbps','自定义'].map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
@@ -1771,19 +1777,19 @@ const SET_DEFS = {
   `},
 
   /* 音质档位：高 = 24 位 / 48000 Hz；中 = 16 位 / 48000 Hz；低 = 16 位 / 44100 Hz */
-  audio:{ n:'音频', ic:'i-volume', d:'声音输出与音质', body:()=>`
+  audio:{ n:'音频', ic:'i-volume', d:'声音输出与音质', t:'（部分功能）', body:()=>`
     ${row('在本机播放被控端声音','关闭后只串画面不同步声音', sw('audioOn',S.tg.audioOn))}
     ${row('串流时被控端静音','被控那台电脑本机不出声，声音只在这边播', sw('muteRemote',S.tg.muteRemote))}
     ${row('音质','高 24位/48000Hz · 中 16位/48000Hz · 低 16位/44100Hz', seg('aQuality',['高','中','低'], opt('aQuality','高')))}
   `},
 
-  forward:{ n:'设备转发', ic:'i-network', d:'把连接转发给其他设备', x:'串流时本地不会显示该设备', body:()=>`
+  forward:{ n:'设备转发', ic:'i-network', d:'把连接转发给其他设备', x:'串流时本地不会显示该设备', t:'（仅UI）', body:()=>`
     ${row('允许设备转发','其他设备可以经由这台电脑中转连接', sw('fwdOn',S.tg.fwdOn))}
     ${row('转发设备','选择本机要转发出去的外接设备，如 U 盘、移动硬盘', `<button class="btn-mini" data-act="fwdPick" title="${S.fwdDev.join('、')}">${fwdLabel()}</button>`)}
     ${row('转发带宽上限','0 表示不限制', slider('fwdBps',0,100,10,opt('fwdBps',0),'Mbps'))}
   `},
 
-  mic:{ n:'麦克风', ic:'i-mic', d:'输入设备与降噪', body:()=>`
+  mic:{ n:'麦克风', ic:'i-mic', d:'输入设备与降噪', t:'（仅UI）', body:()=>`
     ${row('启用麦克风方式','点击开启：按一下开始，再按一下结束；按住说话：按住才传，松开即停', seg('micMode',['点击开启','按住说话'], opt('micMode','点击开启')))}
     ${row('说话快捷键','串流时按这个键开始或停止发送麦克风', `<button class="btn-mini" data-act="keyEdit">${opt('micKey','Right Ctrl')}</button>`)}
     ${row('输入设备','有多路麦克风时可指定', `<select class="sel"><option>系统默认</option><option>麦克风阵列</option><option>耳机麦克风</option></select>`)}
@@ -1791,25 +1797,25 @@ const SET_DEFS = {
     ${row('噪声抑制','过滤键盘声与环境底噪', sw('micNs',S.tg.micNs))}
   `},
 
-  mouse:{ n:'鼠标', ic:'i-mouse', d:'指针模式与手感', body:()=>`
+  mouse:{ n:'鼠标', ic:'i-mouse', d:'指针模式与手感', t:'（部分功能）', body:()=>`
     ${row('鼠标模式','自动会按场景在绝对与相对之间切换', seg('mouseMode',['自动','绝对','相对'], opt('mouseMode','自动')))}
     ${row('指针速度','相对模式下的移动倍率，10 ~ 200%', slider('mouseSpeed',10,200,5,Number(opt('mouseSpeed',100)),'%'))}
     ${row('点击画面锁定鼠标','点进串流画面即进入相对模式：鼠标被限制在画面内、可 360° 转身，按 Esc 退出；关闭后点击画面不再锁定', sw('lockPointer',S.tg.lockPointer))}
   `},
 
-  keyboard:{ n:'键盘', ic:'i-keyboard', d:'按键布局与组合键', body:()=>`
+  keyboard:{ n:'键盘', ic:'i-keyboard', d:'按键布局与组合键', t:'（部分功能）', body:()=>`
     ${row('键盘布局','按被控端布局还是本机布局发送', seg('kb',['跟随被控端','跟随本机'], opt('kb','跟随被控端')))}
     ${row('键盘透传','本机按键全部发到被控端，不被本地快捷键拦截', sw('winKey',S.tg.winKey))}
     ${row('粘滞修饰键','Ctrl / Alt 按下后保持，便于组合操作', sw('sticky',S.tg.sticky))}
   `},
 
-  gamepad:{ n:'手柄', ic:'i-gamepad', d:'虚拟手柄映射', body:()=>`
+  gamepad:{ n:'手柄', ic:'i-gamepad', d:'虚拟手柄映射', t:'（仅UI）', body:()=>`
     ${row('手柄类型','自动会按被控端兼容性选型号', `<select class="sel" data-opt="pad"><option${opt('pad','自动')==='自动'?' selected':''}>自动</option><option>Xbox 360</option><option>Xbox Series</option><option>DualSense</option></select>`)}
     ${row('震动反馈','把被控端震动传回本机手柄', sw('rumble',S.tg.rumble))}
     ${row('摇杆死区','手柄漂移时往右拖，0 ~ 100%', slider('deadzone',0,100,1,Number(opt('deadzone',0)),'%'))}
   `},
 
-  priv:{ n:'隐私屏', ic:'i-eyeoff', d:'被控端屏幕保持黑屏', body:()=>`
+  priv:{ n:'隐私屏', ic:'i-eyeoff', d:'被控端屏幕保持黑屏', t:'（仅UI）', body:()=>`
     ${row('开启隐私屏','被控端屏幕置顶显示纯黑图片，旁人看不到内容', sw('privScreen',S.tg.privScreen))}
     ${row('断开后恢复','串流结束时恢复被控端正常显示', sw('privAuto',S.tg.privAuto))}
     ${row('遮罩类型','纯黑最省流量，也可换成自定义图片', `<select class="sel" data-opt="privMask"><option${opt('privMask','纯黑')==='纯黑'?' selected':''}>纯黑</option><option${opt('privMask','纯黑')==='纯色'?' selected':''}>纯色</option><option${opt('privMask','纯黑')==='自定义图片'?' selected':''}>自定义图片</option></select>`)}
@@ -1830,7 +1836,7 @@ const SET_DEFS = {
     ${row('贴边自动收起','贴边后 2 秒滑出屏幕，只露出三分之一', sw('sbtnAuto',S.tg.sbtnAuto))}
   `},
 
-  hotkey:{ n:'快捷键', ic:'i-hotkey', d:'串流中可用的快捷键', body:()=>{
+  hotkey:{ n:'快捷键', ic:'i-hotkey', d:'串流中可用的快捷键', t:'（仅UI）', body:()=>{
     const krow = (label, desc, key, defKey, gkey) =>
       row(label, desc, `<div class="kwrap"><button class="gk ${S.tg[gkey]?'on':''}" data-act="gktog" data-k="${gkey}">全局</button><button class="btn-mini" data-act="keyEdit" data-k="${key}">${opt(key,defKey)}</button></div>`);
     return `
@@ -1841,7 +1847,7 @@ const SET_DEFS = {
   `;
   }},
 
-  transfer:{ n:'文件传输', ic:'i-folder', d:'保存位置与限速', body:()=>`
+  transfer:{ n:'文件传输', ic:'i-folder', d:'保存位置与限速', t:'（仅UI）', body:()=>`
     ${row('默认保存位置','下载目录下自动新建 SunMoonLink 文件夹', `<button class="btn-mini" data-act="toast" data-msg="完整路径：C:\\\\Users\\\\<用户名>\\\\Downloads\\\\SunMoonLink">下载 / SunMoonLink</button>`)}
     ${row('断点续传','大文件中途断开后可续传', sw('resume',S.tg.resume))}
     ${row('传输限速','拖到 0 表示不限速，0 ~ 100 Mbps', slider('tlimit',0,100,1,Number(opt('tlimit',0)),'Mbps'))}
@@ -1861,7 +1867,7 @@ const SET_DEFS = {
     ${row('动画效果','关闭后减少过渡动画', sw('anim',S.tg.anim))}
   `},
 
-  general:{ n:'通用', ic:'i-settings', d:'启动与托盘', body:()=>`
+  general:{ n:'通用', ic:'i-settings', d:'启动与托盘', t:'（部分功能）', body:()=>`
     ${row('开机自动启动','后台常驻，随时可被连接', sw('boot',S.tg.boot))}
     ${row('关闭窗口最小化到托盘','不退出进程，托盘里继续待命', sw('tray',S.tg.tray))}
     ${row('防止电脑休眠','被串流期间阻止系统睡眠', sw('nosleep',S.tg.nosleep))}
@@ -1872,13 +1878,13 @@ const SET_DEFS = {
     </div>`)}
   `},
 
-  about:{ n:'关于', ic:'i-info', d:'版本与许可', body:()=>`
+  about:{ n:'关于', ic:'i-info', d:'版本与许可', t:'（部分功能）', body:()=>`
     ${row('当前版本','就是安装包里的实际版本；这一版没有更新机制', `<span class="ival">v${esc(APP_VERSION)}</span>`)}
     ${row('开源许可','基于 Electron 与 FFmpeg 构建', `<button class="btn-mini" data-act="toast" data-msg="许可信息">查看</button>`)}
     ${row('问题反馈','使用中遇到问题可以直接反馈', `<button class="btn-mini" data-act="toast" data-msg="反馈入口">打开</button>`)}
   `},
 
-  backup:{ n:'备份恢复', ic:'i-backup', d:'导出与恢复本机配置', body:()=>{
+  backup:{ n:'备份恢复', ic:'i-backup', d:'导出与恢复本机配置', t:'（部分功能）', body:()=>{
     const b = S.bk;
     const none = !b.settings && !b.devices;
     return `
@@ -1905,7 +1911,7 @@ function viewSettings(){
     <div class="set-brand">
       <div class="big2"><svg class="ic"><use href="#${def.ic}"/></svg></div>
       <div>
-        <h1>${def.n}</h1>
+        <h1>${def.n}${def.t ? `<span class="cm">${def.t}</span>` : ''}</h1>
         <div class="sd">${def.d} · ${def.x || '修改即时保存在本机'}</div>
       </div>
     </div>
@@ -2447,7 +2453,7 @@ function renderFT(){
   w.innerHTML = `
     <div class="ftw-bar">
       <svg class="ic"><use href="#i-folder"/></svg>
-      <span class="ttl">文件传输</span>
+      <span class="ttl">文件传输<span class="cm">（仅UI）</span></span>
       <div class="ba">
         <button data-act="toast" data-msg="已最小化" title="最小化">−</button>
         <button data-act="toast" data-msg="已最大化" title="最大化">□</button>
