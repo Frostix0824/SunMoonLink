@@ -46,7 +46,8 @@
     // 开机自启以主进程 canonical 字段 autoStart 为准，同步到界面开关 tg.boot
     if (typeof c.autoStart === 'boolean') S.tg.boot = c.autoStart;
     if (c.rd && typeof c.rd === 'object') Object.assign(S.rd, c.rd);
-    if (Array.isArray(c.codec) && c.codec.length === 3) S.codec = c.codec.slice();
+    // 0.2-19：默认迁移后 codec 可能只有 ['H.264'] 一项，不能再要求 length===3
+    if (Array.isArray(c.codec) && c.codec.length > 0) S.codec = c.codec.slice();
     if (typeof c.accent === 'string') S.accent = c.accent;
     if (typeof c.accentCustom === 'string') S.accentCustom = c.accentCustom;
     if (typeof c.selfPerm === 'string') S.selfPerm = c.selfPerm;
