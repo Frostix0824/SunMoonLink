@@ -62,8 +62,29 @@ contextBridge.exposeInMainWorld('sunmoon', {
   /** T08：设备列表（落 config.json）与配对 */
   devices: {
     list: () => ipcRenderer.invoke('devices:list'),
-    // 0.2-20：按「本机信任名单 + 卡片」互为镜像重建，页面可见时每 5 秒一次
-    sync: () => ipcRenderer.invoke('devices:sync'),
+    // 0.2-20 返工：core 推送驱动。只有四个时机各读一次（启动 / 配对返回 / 推送 / 窗口 focus），
+    // 没有任何定时器；source 只用于日志打点。
+    sync: (source) => ipcRenderer.invoke('devices:sync', source),
+    // core 说「信任名单变了」——渲染层只重读一次列表，不在这里做别的
+    onChanged: (cb) => {
+      const handler = () => cb();
+      ipcRenderer.on('devices:changed', handler);
+      return () => ipcRenderer.removeListener('devices:changed', handler);
+    },
+    // 窗口重新获得焦点：推送断掉之后的唯一兜底
+    onFocus: (cb) => {
+      const handler = () => cb();
+      ipcRenderer.on('devices:focus', handler);
+      return () => ipcRenderer.removeListener('devices:focus', handler);
+    },
+    // 0.2-23 通道 B：主进程探活回包。渲染层只更新这一行，不整页重绘、不 toast。
+    onPeerPush: (cb) => {
+      const handler = (_e, p) => cb(p);
+      ipcRenderer.on('devices:peer', handler);
+      return () => ipcRenderer.removeListener('devices:peer', handler);
+    },
+    // 挂机取证：进程内计数（读了几次 clients/list、收到几条推送、重连几次），只读
+    stats: () => ipcRenderer.invoke('devices:stats'),
     // 0.2-20：旧版留下的「只有证书、从没产生会话」条目，供界面一次性提示
     orphans: () => ipcRenderer.invoke('devices:orphans'),
     add: (dev) => ipcRenderer.invoke('devices:add', dev),
@@ -81,10 +102,11 @@ contextBridge.exposeInMainWorld('sunmoon', {
    * 0.2-11 控制权（47984 /sml/session/claim，mTLS）：
    * claim 返回 { ok } 或 { ok:false, code:'occupied', by:'对方名字' }；
    * release 返回 { ok }。全程只有这几次请求，没有轮询。
-   * probe 返回 { status:'ok' | 'revoked' | 'offline' }，顺便把 revoked 落到设备记录里。
+   * 0.2-23：claim 必须带 id —— 被拒(not_paired)由主进程落盘 revoked，渲染层不再自己改状态。
+   * probe 只入队（{ id, why }），结果走 devices.onPeerPush 推回来。
    */
   peer: {
-    claim: (host) => ipcRenderer.invoke('peer:claim', { host }),
+    claim: (host, id) => ipcRenderer.invoke('peer:claim', { host, id }),
     release: (host) => ipcRenderer.invoke('peer:release', { host }),
     probe: (payload) => ipcRenderer.invoke('peer:probe', payload)
   },
@@ -135,6 +157,12 @@ contextBridge.exposeInMainWorld('sunmoon', {
       const handler = (_e, status) => cb(status);
       ipcRenderer.on('render:status', handler);
       return () => ipcRenderer.removeListener('render:status', handler);
+    },
+    // 0.2-23：非致命提示（AV1 超时但判定为链路抖动时用），只 toast，不改会话状态
+    onNotice: (cb) => {
+      const handler = (_e, n) => cb(n);
+      ipcRenderer.on('render:notice', handler);
+      return () => ipcRenderer.removeListener('render:notice', handler);
     }
   },
 
