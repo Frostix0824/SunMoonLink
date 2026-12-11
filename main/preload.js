@@ -11,6 +11,14 @@ contextBridge.exposeInMainWorld('sunmoon', {
   /** 读取应用与运行时版本信息 */
   getAppInfo: () => ipcRenderer.invoke('app:info'),
 
+  /**
+   * 0.2-10：本机硬件信息（名称 / 系统 / CPU / 显卡 / 屏幕 / 局域网 IP）。
+   * 主进程取一次缓存，refresh:true 才重查；渲染层只显示，不碰系统接口。
+   */
+  system: {
+    info: (opts) => ipcRenderer.invoke('system:info', opts || {})
+  },
+
   /** 设置开机自启（主进程写 HKCU Run），返回 { ok, openAtLogin|skipped } */
   setAutoStart: (on) => ipcRenderer.invoke('app:set-autostart', !!on),
 

@@ -16,6 +16,7 @@ const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
 const { createConfigStore } = require('./config');
 const { HostManager } = require('./host');
+const systemInfo = require('./system-info');
 const trayMod = require('./tray');
 
 const APP_TITLE = 'SunMoonLink';
@@ -936,6 +937,27 @@ function registerIpc() {
     const r = applyLoginItem(on);
     refreshTraySoon(0);
     return r;
+  });
+
+  /* ---------- 0.2-10：本机硬件信息 ----------
+   * 名称 / 系统 / CPU / 显卡 / 屏幕 / 局域网 IP 全部由主进程取（渲染层不 require，保住 contextIsolation）。
+   * 只取一次，进程内缓存；界面点刷新带 refresh:true 才重查，不进轮询。 */
+  let systemInfoLogged = false;
+  ipcMain.handle('system:info', async (_event, opts) => {
+    const info = await systemInfo.get({
+      hostManager,
+      version: app.getVersion(),
+      refresh: !!(opts && opts.refresh)
+    });
+    if (!systemInfoLogged) {
+      systemInfoLogged = true;
+      try {
+        appLog('INFO', `本机信息 gpus=${(info.gpus || []).map((g) => g.name + '/' + (g.encoder || '?')).join('|') || '（空）'}` +
+          ` screens=${(info.screens || []).map((s) => s.d).join('|') || '（空）'}` +
+          ` sources=${JSON.stringify(info.sources || {})}`);
+      } catch { /* 日志失败不影响取值 */ }
+    }
+    return info;
   });
 
   /* ---------- 0.1.3-03：日志目录 / 渲染层转发 / 诊断信息 ---------- */

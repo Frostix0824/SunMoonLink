@@ -157,9 +157,15 @@ function win32Displays() {
     );
     const start = out.indexOf('[');
     const end = out.lastIndexOf(']');
-    if (start < 0 || end <= start) return [];
-    const arr = JSON.parse(out.slice(start, end + 1));
-    return Array.isArray(arr) ? arr : [arr];
+    if (start >= 0 && end > start) {
+      const arr = JSON.parse(out.slice(start, end + 1));
+      return Array.isArray(arr) ? arr : [arr];
+    }
+    // 单屏机器：ConvertTo-Json 会输出单个对象（没有方括号），别把它当没数据
+    const s2 = out.indexOf('{');
+    const e2 = out.lastIndexOf('}');
+    if (s2 >= 0 && e2 > s2) return [JSON.parse(out.slice(s2, e2 + 1))];
+    return [];
   } catch {
     return [];
   }

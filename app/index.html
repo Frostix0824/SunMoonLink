@@ -435,7 +435,7 @@ html[data-theme=dark] .pairerr{background:#2b1a1c;border-color:#4a2629;color:#ff
 .pairwait.show{display:block}
 .pairwait b{font-variant-numeric:tabular-nums}
 html[data-theme=dark] .pairwait{background:#16233a;border-color:#27395c;color:#9dbcf2}
-/* 配对 PIN：由本机生成并显示，用户抄到被控端去填（和 Moonlight 一样的那一半） */
+/* 配对密码输入框（0.2-09 起配对只用「IP + 配对密码」，PIN 体系已删除，这里只剩框体样式） */
 .pinbox{display:flex;align-items:center;justify-content:center;height:58px;margin:10px 0 0;border:1px dashed var(--line-2);border-radius:10px;background:#fafbfd;font-size:30px;font-weight:600;letter-spacing:12px;font-variant-numeric:tabular-nums;color:#b8c0cc;user-select:all;cursor:text}
 .pinbox.on{color:var(--ink);border-style:solid;border-color:var(--brand);background:var(--brand-weak)}
 html[data-theme=dark] .pinbox{background:#12161d;border-color:#2c3440;color:#5a6472}
@@ -575,6 +575,8 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .winmock .ln.s{width:52%}.winmock .ln.m{width:74%}
 .winmock .blk{margin:14px;height:36%;border-radius:6px;background:linear-gradient(135deg,#eaf0fb,#dde7fa)}
 .winmock.two{left:auto;right:9%;top:33%;width:28%;height:36%}
+/* 未连接时的示意桌面：一张假桌面摆着容易被当成真画面，给个浅色角标说明 */
+.mocktag{position:absolute;left:14px;top:62px;z-index:4;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);color:rgba(255,255,255,.82);font-size:10.5px;letter-spacing:.5px;backdrop-filter:blur(6px)}
 .rtask{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);height:38px;padding:0 14px;border-radius:10px;display:flex;align-items:center;gap:12px;background:rgba(22,26,34,.66);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(20px)}
 .rtask i{width:17px;height:17px;border-radius:5px;background:rgba(255,255,255,.22);display:block}
 .rtask i.brand{background:linear-gradient(145deg,var(--brand-a),var(--brand-b))}
@@ -988,7 +990,7 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
 /* 任务 B：标签页里的画面卡片。有标签时盖掉那套演示桌面（它只是占位），
    没标签时保持原样，用户看到的是"还没连"的首页氛围。 */
 .vcard{position:absolute;inset:0;display:none;flex-direction:column;background:#05070b}
-.rscreen.hasvideo .art,.rscreen.hasvideo .winmock,.rscreen.hasvideo .rtask{display:none}
+.rscreen.hasvideo .art,.rscreen.hasvideo .winmock,.rscreen.hasvideo .rtask,.rscreen.hasvideo .mocktag{display:none}
 .rscreen.hasvideo .vcard{display:flex}
 .vcard-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px;position:relative}
 .vcard-body #videoSlots{width:100%;height:100%;display:flex;gap:8px}
@@ -1110,6 +1112,7 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
           <div class="ln s"></div><div class="ln m"></div><div class="blk"></div>
         </div>
         <div class="rtask"><i class="brand"></i><i></i><i></i><i></i><i></i></div>
+        <div class="mocktag">未连接 · 示意画面</div>
 
         <!-- 任务 B：画面卡片。标签页打开后原生渲染窗口挂在这张卡片里。
              描边亮 = 鼠标能操作（悬停即接管）；键盘是否在转发单独写在下面一行。
@@ -1197,12 +1200,16 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
 <script>
 /* ===================== 数据 ===================== */
 /* ===================== 设备 =====================
-   真实设备来自 config.json 的 devices（主进程维护，增删改都落盘），页面里只留「本机」这张固定卡片。
+   真实设备来自 config.json 的 devices（主进程维护，增删改都落盘），页面里只留「本机」这张卡片。
    每条设备：id / name / host / paired / lastConnectedAt / screensList。
-   PIN 不落盘、不在这里：它只在添加设备那一次交给 smcore。 */
+   本机的名称 / 系统 / CPU / 显卡 / 屏幕全部由主进程 system:info 取真值（main/system-info.js），
+   这里只放空壳，取到值再填；取不到就显示「—」，不再写死开发机信息。 */
+let SELF_HW = null;          // 主进程返回的本机硬件信息（system:info）
+let APP_VERSION = '—';       // app.getVersion()（读 package.json），关于页和备份头都用它
+
 const DEVICES = {
-  me: { id:'me', name:'FROSTIX-R9000P', self:true, online:true, screens:1, os:'Windows 11 专业版', gpu:'RTX 4060 Laptop', onlineCount:0,
-        screensList:[{ n:'内置屏幕', d:'物理显示器 · 2560×1600 · 165Hz', virtual:false }] }
+  me: { id:'me', name:'—', self:true, online:true, screens:0, os:'—', cpu:'—', gpu:'—', ips:[],
+        onlineCount:0, screensList:[] }
 };
 
 const DEV_SCREENS = [{ n:'屏幕 1', d:'物理显示器', virtual:false }];
@@ -1494,12 +1501,12 @@ function viewSelf(d){
                 <input class="pwdin" id="selfNameInput" type="text" maxlength="24" value="${esc(d.name)}" style="width:150px">
                 <button class="btn-mini" data-act="selfNameSave">保存</button>
               </div>`)}
-            ${row('操作系统','', `<span class="ival">${d.os}</span>`)}
-            ${row('处理器','', `<span class="ival">i7-13700HX · 16 核 24 线程</span>`)}
-            ${row('显卡','', `<span class="ival">${d.gpu}</span>`)}
-            ${row('显示器','', `<span class="ival">${d.screens} 屏 · 2560×1600 · 165Hz</span>`)}
-            ${row('网络','', `<span class="ival">有线 · 局域网 192.168.1.24</span>`)}
-            ${row('客户端版本','', `<span class="ival">0.9.4</span>`)}
+            ${row('操作系统','', `<span class="ival">${esc(d.os)}</span>`)}
+            ${row('处理器','', `<span class="ival">${esc(d.cpu)}</span>`)}
+            ${row('显卡','', `<span class="ival">${esc(d.gpu)}</span>`)}
+            ${row('显示器', selfScreensDesc(d), `<span class="ival">${d.screens} 屏</span>`)}
+            ${row('网络','', `<span class="ival">${d.ips && d.ips.length ? esc(d.ips.join(' / ')) : '—'}</span>`)}
+            ${row('客户端版本','', `<span class="ival">${esc(APP_VERSION)}</span>`)}
           </div>
         </div></div>
       </div>` : `
@@ -1667,6 +1674,38 @@ const sw = (k,on)=>`<button class="switch ${on?'on':''}" data-act="toggle" data-
 const swR = (k,on)=>`<button class="switch ${on?'on':''}" data-act="rtog" data-k="${k}"><i></i></button>`;
 const seg = (k,opts,val)=>`<div class="seg">${opts.map(o=>`<button class="${o===val?'on':''}" data-act="seg" data-key="${k}" data-val="${o}"><span>${o}</span></button>`).join('')}</div>`;
 const row = (t,d,c)=>`<div class="row"><div class="rt"><span class="t">${t}</span>${d?`<span class="d">${d}</span>`:''}</div>${c}</div>`;
+
+/* 本机每块屏的真实模式（来源：主进程 EnumDisplaySettings），不做四舍五入也不补默认值 */
+const selfScreensDesc = (d) => (d.screensList || [])
+  .map(s => esc(s.n + ' ' + String(s.d || '').replace(/^物理显示器\s*·\s*/, '')))
+  .join('；');
+
+/* ===== 编码显卡：两处下拉（设置页 / 串流画质菜单）共用这一份数据源 =====
+   选项只来自本机真实硬件：NVIDIA→NVENC、AMD→AMF、Intel→QSV，外加软件编码（CPU）。
+   当前选中的卡在这台机器上不存在（换机器 / 换驱动）时，回落到「自动（推荐）」并提示一次，不静默。 */
+const GPU_AUTO = '自动（推荐）';
+const GPU_SW = '软件编码（CPU）';
+function gpuOptions(){
+  const list = [GPU_AUTO];
+  ((SELF_HW && SELF_HW.gpus) || []).forEach(g=>{
+    const label = g.encoder ? `${g.name}（${g.encoder}）` : g.name;
+    if(list.indexOf(label) < 0) list.push(label);
+  });
+  list.push(GPU_SW);
+  return list;
+}
+let gpuFallbackShown = false;
+function gpuCur(){
+  if(!SELF_HW) return GPU_AUTO;   // 硬件还没回来：先按自动显示，回来后再按真实值判
+  const want = opt('gpu', GPU_AUTO);
+  if(gpuOptions().indexOf(want) >= 0) return want;
+  S.opts.gpu = GPU_AUTO;
+  if(!gpuFallbackShown){
+    gpuFallbackShown = true;
+    setTimeout(()=>toast(`这台电脑上没有「${want}」，编码显卡已回落到「${GPU_AUTO}」`), 0);
+  }
+  return GPU_AUTO;
+}
 const slider = (k,min,max,step,val,unit,stepped)=>{
   const p = max===min ? 0 : Math.round(((val-min)/(max-min))*100);
   return `<div class="sld" data-sld="${k}">
@@ -1718,7 +1757,7 @@ const SET_DEFS = {
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
     ${row('可变刷新率 VRR','画面与刷新同步，减少画面撕裂', sw('vrr',S.tg.vrr))}
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
-    ${row('编码显卡','多显卡机器指定由谁编码', `<select class="sel" data-opt="gpu"><option>自动（推荐）</option><option>NVIDIA GeForce RTX 4060 Laptop</option><option>AMD RX 7900 XTX</option><option>Intel UHD 核显</option><option>软件编码（CPU）</option></select>`)}
+    ${row('编码显卡','只列本机实际有的编码器，多显卡机器用它指定由谁编码', `<select class="sel" data-opt="gpu">${gpuOptions().map(o=>`<option${gpuCur()===o?' selected':''}>${esc(o)}</option>`).join('')}</select>`)}
     <div class="row" style="min-height:34px"><div class="rt"><span class="t">解码器优先级</span><span class="d">自上而下依次尝试，不支持时自动降级</span></div></div>
     ${S.codec.map((c,i)=>`
       <div class="codec">
@@ -1833,9 +1872,8 @@ const SET_DEFS = {
     </div>`)}
   `},
 
-  about:{ n:'关于', ic:'i-info', d:'版本与更新', body:()=>`
-    ${row('当前版本','v0.9.4 · 已是最新', `<button class="btn-mini" data-act="toast" data-msg="已是最新版本">检查更新</button>`)}
-    ${row('更新通道','', seg('channel',['稳定版','测试版'], opt('channel','稳定版')))}
+  about:{ n:'关于', ic:'i-info', d:'版本与许可', body:()=>`
+    ${row('当前版本','就是安装包里的实际版本；这一版没有更新机制', `<span class="ival">v${esc(APP_VERSION)}</span>`)}
     ${row('开源许可','基于 Electron 与 FFmpeg 构建', `<button class="btn-mini" data-act="toast" data-msg="许可信息">查看</button>`)}
     ${row('问题反馈','使用中遇到问题可以直接反馈', `<button class="btn-mini" data-act="toast" data-msg="反馈入口">打开</button>`)}
   `},
@@ -1993,6 +2031,13 @@ function rSel(label,key,list,def){
     + list.map(o=>`<option${cur===o?' selected':''}>${o}</option>`).join('')
     + `</select></div></div>`;
 }
+/* 编码显卡在菜单里也要用同一份真实选项（gpuOptions / gpuCur），不能另写一套 */
+function rSelGpu(){
+  return `<div class="rr"><span class="rl">编码显卡</span><div class="rc">`
+    + `<select class="rsel" data-opt="gpu">`
+    + gpuOptions().map(o=>`<option${gpuCur()===o?' selected':''}>${esc(o)}</option>`).join('')
+    + `</select></div></div>`;
+}
 function rSld(label,key,min,max,val,unit){
   const p = Math.round((val-min)/(max-min)*100);
   return `<div class="rr"><span class="rl">${label}</span><div class="rc"><div class="rsld">`
@@ -2076,7 +2121,7 @@ const RMENUS = {
     ${rSw('可变刷新率','vrr',S.tg.vrr)}
     ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
     <div class="rhint">4:2:2 / 4:4:4 暂不支持：本机硬解只能出 4:2:0，444 解不出画面、422 会被主机静默当 420。</div>
-    ${rSel('编码显卡','gpu',['自动（推荐）','NVIDIA RTX 4060','AMD RX 7900 XTX','Intel 核显','软件编码（CPU）'],'自动（推荐）')}
+    ${rSelGpu()}
     ${rSel('解码器','dec',['自动','AV1 硬解','H.265 硬解','H.264 硬解','软件解码'],'自动')}`,
 
   win: () => `<div class="mt">窗口</div>
@@ -3839,7 +3884,7 @@ document.addEventListener('change', e=>{
 
 function backupJSON(){
   const b = S.bk;
-  const o = { app:'SunMoonLink', version:'0.9.4', savedAt:new Date().toISOString() };
+  const o = { app:'SunMoonLink', version: APP_VERSION, savedAt:new Date().toISOString() };
   if(b.settings){ o.settings = S.opts; o.toggles = S.tg; }
   if(b.devices){ o.devices = Object.keys(DEVICES).filter(k=>!DEVICES[k].self).map(k=>({ id:k, name:DEVICES[k].name })); }
   return JSON.stringify(o, null, 2);
@@ -4399,6 +4444,7 @@ document.addEventListener('click', async e=>{
   if(act==='refreshList'){
     await smlDeviceApi('list');
     if(window.HostView && window.HostView.refreshAll) window.HostView.refreshAll();
+    await loadSelfHardware(true);   // 硬件只在手动刷新时重查
     render();
     toast('设备列表已刷新');
     return;
@@ -4515,7 +4561,8 @@ document.addEventListener('click', async e=>{
     return;
   }
 
-  if(act==='toast'){ toast(el.dataset.msg || '演示操作'); return; }
+  // 只展示类按钮：带了文案就提示，什么都没带就什么都不做（不再兜底成假动作）
+  if(act==='toast'){ if(el.dataset.msg) toast(el.dataset.msg); return; }
 });
 
 /* 配对弹窗里回车直接提交，Esc 关掉 */
@@ -4569,9 +4616,32 @@ function showBidirReason(code){
   });
 }
 
+/* 0.2-10：本机信息（名称/系统/CPU/显卡/屏幕/IP）只在启动和点「刷新」时取一次；
+   主进程内部缓存，不进轮询。取不到就给空值，界面上显示「—」。 */
+async function loadSelfHardware(refresh){
+  if(!window.sunmoon || !window.sunmoon.system || !window.sunmoon.system.info) return;
+  let hw = null;
+  try { hw = await window.sunmoon.system.info({ refresh: !!refresh }); } catch(_) { hw = null; }
+  if(!hw || !hw.ok) return;
+  SELF_HW = hw;
+  if(hw.version) APP_VERSION = hw.version;
+  const me = DEVICES.me;
+  // 名称取主机名（os.hostname / COMPUTERNAME），和「设备名称」输入框里改的值不是一回事：
+  // 那个值只用于配对时报名字（config.hostDeviceName），这里不再用它顶替本机名
+  me.name = hw.name || '—';
+  me.os = hw.os || '—';
+  me.cpu = hw.cpu || '—';
+  me.gpu = (hw.gpus && hw.gpus.length) ? hw.gpus.map(g=>g.name).join(' / ') : '—';
+  me.ips = Array.isArray(hw.ips) ? hw.ips : [];
+  me.screensList = (hw.screens || []).map(s=>({ n:s.n, d:s.d, virtual:false }));
+  me.screens = me.screensList.length;
+  if(!S.remote) render();
+}
+
 /* T03：合并 userData/config.json 中已保存的设置后再首次渲染 */
 if (typeof smlApplyConfig === 'function') smlApplyConfig();
 render();
+loadSelfHardware();
 
 /* 自动化验证：主进程带 SML_RENDER_AUTOMOUNT=1 时替我们点一次「开始串流」——
  * 现在画面只在标签页里有，所以先开标签再挂载，直连挂载会挂到 0×0 上。 */
