@@ -47,7 +47,12 @@ const DEFAULT_CONFIG = {
                  fpsMode:'inherit'|'own'|'follow', fps:'60 帧'|null }
      inherit = 沿用设置页当前值（跟着设置变）；own = 本设备单独设；follow = 跟随被控端（不传参）。
      只在本机生效，不推对端、不进 core。 */
-  streamPrefs: {}
+  streamPrefs: {},
+  /* 0.2-23：本机 AV1 解码能力记忆（不是 per-device）。
+     true = 上一次 AV1 会话 5 秒内没出首帧，之后发起会话不再 offer AV1；
+     只在设置页手动「重新检测解码能力」时清除，绝不自动重试。 */
+  av1_decode_unsupported: false,
+  av1_decode_checked_at: 0
 };
 
 /* 老版本把设备写死在页面里。第一次加载没有 devices 字段的配置时，把它们搬进来一次；
@@ -223,6 +228,13 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (typeof patch.devicesSeeded === 'boolean') base.devicesSeeded = patch.devicesSeeded;
   if (patch.hostDisplay !== undefined) base.hostDisplay = normalizeHostDisplay(patch.hostDisplay);
   base.streamPrefs = normalizeStreamPrefs(patch.streamPrefs);
+  /* 0.2-23：AV1 解码记忆。只有明确的 true 才算「不可用」，缺字段一律回落 false。 */
+  if (patch.av1_decode_unsupported !== undefined) {
+    base.av1_decode_unsupported = patch.av1_decode_unsupported === true;
+  }
+  if (patch.av1_decode_checked_at !== undefined) {
+    base.av1_decode_checked_at = Number(patch.av1_decode_checked_at) || 0;
+  }
   return base;
 }
 

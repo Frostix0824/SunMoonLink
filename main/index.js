@@ -260,6 +260,148 @@ async function refreshTray() {
   trayMod.applyTray(trayOpts({ status, primaryIp }));
 }
 
+/* ---------- 0.2-20：设备列表推送订阅（core → 主进程 → 渲染层） ----------
+ * core 在 47990 上开了 SSE GET /api/clients/events，只在信任名单变化时发一行
+ * data: {"kind":"devicesChanged"}（配对接受成功 / /sml/unpair 删成功 / RemoveClient 删成功）。
+ * 为什么在主进程订阅：47990 是自签证书，渲染层直接 fetch 会撞证书校验；
+ * 这里用 https.request + agent:false（0.2-20 那个坑：全局 agent 复用被服务端
+ * 关掉的 socket，第一次请求必 ECONNRESET）+ rejectUnauthorized:false + 本地 token 头。
+ * 只解析 data: 行 —— ": ping" 保活行到这里就被丢掉，它绝不触发刷新。
+ * 断线只许三次退避（1s / 3s / 9s），全失败就彻底停，之后只靠窗口 focus 兜底。
+ * 这个模块没有任何定时读取：除了这三次重连，不存在周期动作。 */
+const DEV_EVENTS_PATH = '/api/clients/events';
+const DEV_EVENTS_BACKOFF_MS = [1000, 3000, 9000];
+let devEventsReq = null;
+let devEventsTimer = null;
+let devEventsFails = 0; // 连续失败次数，连上就清零
+let devEventsGiveUp = false; // 三次全失败：彻底停手，不再有任何连接尝试
+let devEventsConnectCount = 0;
+let devEventsEventCount = 0;
+let devSyncReads = 0;
+/* 0.2-23 通道 B：窗口离开/回到前台的时间点。探活只由这些事件触发，没有任何周期任务。 */
+let lastBlurAt = 0;
+let firstForegroundDone = false;
+let clientsListReads = 0;
+
+function devEventsNotify() {
+  devEventsEventCount += 1;
+  appLog('INFO', `SMLDevEvents: event received kind=devicesChanged n=${devEventsEventCount}`);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('devices:changed');
+}
+
+/** 连不上 / 断了：按 1s、3s、9s 各再试一次；三次都失败就彻底停。 */
+function devEventsSchedule(reason) {
+  if (devEventsGiveUp) return;
+  if (devEventsFails >= DEV_EVENTS_BACKOFF_MS.length) {
+    devEventsGiveUp = true;
+    appLog('ERROR', `SMLDevEvents: give up after ${devEventsFails} failed reconnect(s) (${reason})`);
+    return;
+  }
+  const delay = DEV_EVENTS_BACKOFF_MS[devEventsFails];
+  devEventsFails += 1;
+  appLog('WARN', `SMLDevEvents: reconnect ${devEventsFails} attempt in ${delay}ms (${reason})`);
+  devEventsTimer = setTimeout(() => {
+    devEventsTimer = null;
+    devEventsConnect();
+  }, delay);
+  if (devEventsTimer.unref) devEventsTimer.unref();
+}
+
+function devEventsConnect() {
+  if (devEventsGiveUp) return;
+  if (!hostManager || !hostManager.api) return;
+  const token = hostManager.api.refreshToken();
+  const port = hostManager.api.port;
+  devEventsConnectCount += 1;
+  // 单次连接里只允许结算一次：error / end / 非 200 三条路都汇到 settle
+  let settled = false;
+  const settle = (why, { connected = false } = {}) => {
+    if (settled) return;
+    settled = true;
+    devEventsReq = null;
+    if (connected) {
+      devEventsFails = 0;
+      appLog('WARN', `SMLDevEvents: stream closed (${why})`);
+    }
+    devEventsSchedule(why);
+  };
+
+  let req;
+  try {
+    req = https.request(
+      {
+        host: '127.0.0.1',
+        port,
+        path: DEV_EVENTS_PATH,
+        method: 'GET',
+        agent: false,
+        rejectUnauthorized: false,
+        headers: {
+          'X-Sunshine-Local-Token': token,
+          Accept: 'text/event-stream',
+          'Cache-Control': 'no-cache'
+        }
+      },
+      (res) => {
+        if (res.statusCode !== 200) {
+          if (res.statusCode === 401) hostManager.api.refreshToken(true); // token 刚轮换，下一次用新的
+          res.resume();
+          settle(`http_${res.statusCode}`);
+          return;
+        }
+        devEventsFails = 0;
+        appLog('INFO', `SMLDevEvents: connected n=${devEventsConnectCount} (${res.statusCode})`);
+        res.setEncoding('utf8');
+        let buf = '';
+        res.on('data', (chunk) => {
+          buf += chunk;
+          // 只留一行的余量；正常一条事件几十字节，防御性截断就够了
+          if (buf.length > 8192) buf = buf.slice(-4096);
+          const lines = buf.split('\n');
+          buf = lines.pop() || ''; // 最后一行可能是半条，留到下一次
+          for (const line of lines) {
+            const t = line.trim();
+            if (!t.startsWith('data:')) continue; // ": ping" 保活在这里被丢掉
+            try {
+              const ev = JSON.parse(t.slice(5).trim());
+              if (ev && ev.kind === 'devicesChanged') devEventsNotify();
+            } catch {
+              /* 不是 JSON 的 data 行一律忽略 */
+            }
+          }
+        });
+        res.on('end', () => settle('end', { connected: true }));
+        res.on('aborted', () => settle('aborted', { connected: true }));
+        res.on('error', (e) => settle(String((e && e.code) || (e && e.message) || 'error'), { connected: true }));
+      }
+    );
+  } catch (e) {
+    settle(`request_failed:${e && e.message}`);
+    return;
+  }
+
+  devEventsReq = req;
+  req.on('error', (e) => settle(String((e && e.code) || (e && e.message) || 'error')));
+  req.end();
+}
+
+/** 退出时只断开，不重连。 */
+function devEventsStop() {
+  devEventsGiveUp = true;
+  if (devEventsTimer) {
+    clearTimeout(devEventsTimer);
+    devEventsTimer = null;
+  }
+  if (devEventsReq) {
+    try {
+      devEventsReq.destroy();
+    } catch {
+      /* 已经关了 */
+    }
+    devEventsReq = null;
+  }
+}
+
 function registerHostIpc() {
   ipcMain.handle('host:status', () => hostManager.status());
   ipcMain.handle('host:start', async () => {
@@ -285,6 +427,7 @@ function registerHostIpc() {
   ipcMain.handle('host:clients', async () => {
     try {
       const r = await hostManager.api.clients();
+      clientsListReads += 1;
       const list = (r && (r.named_certs || r.named_devices || r.clients)) || [];
       return list.map((c) => ({
         name: String((c && c.name) || '').slice(0, 64),
@@ -364,6 +507,9 @@ const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout' };
 const RECONNECT_MAX_ATTEMPTS = 3;
 const RECONNECT_DELAYS_MS = [2000, 5000, 10000];
 const RECONNECT_READY_TIMEOUT_MS = 20000; // 单次尝试等首帧/协商的上限（AMD 编码器重建偶尔要多等 1-2s）
+/* 0.2-23：AV1 判死窗口。从日志出现「协商结果 … AV1」起算，5 秒内没等到「第 1 帧已显示」
+   就判本机解码不可用。只认首帧，不拿「连接建立」当成功。 */
+const AV1_FIRST_FRAME_MS = 5000;
 const reconnectJobs = new Map(); // key -> { key, cancelled, timer, attempt, reason, inFlight, readyTimer, readyReject }
 const lastOptsByKey = new Map(); // key -> 最近一次挂载参数（会话被摘掉后重连仍有参数可用）
 
@@ -554,6 +700,58 @@ async function readLogTail(file, maxBytes = 64 * 1024) {
   }
 }
 
+/** 0.2-23：协商到 AV1、5 秒内没有首帧 → 判本机解码不可用。
+ *  先落盘记忆（下次不再 offer AV1），再把文案推给界面，最后自己停会话。
+ *  stopSession 会打 stopReason=user，0.2-04 的自动重连不会接手（本卡不做连上后降级重连）。 */
+function onAv1Unsupported(key, sess) {
+  const host = (sess && sess.opts && sess.opts.host) || '-';
+  appLog('WARN', `AV1 解码不可用：5 秒内没有首帧，中止 key=${key} host=${host}`);
+  try {
+    configStore.set({ av1_decode_unsupported: true, av1_decode_checked_at: Date.now() });
+  } catch (e) {
+    appLog('WARN', `写 AV1 解码标记失败: ${e && e.message}`);
+  }
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('render:status', {
+      key,
+      connected: false,
+      fatal: true,
+      code: 'av1_unsupported',
+      reason: '本机不支持 AV1 解码，请改用 H.264'
+    });
+  }
+  stopSession(key, 'av1-unsupported');
+}
+
+/** 0.2-23：5 秒到点后的三分支判定（只判这一次，不循环延长、不重试）。
+ *  1) 解码器初始化失败 → 本机确实没有 AV1 解码器：落盘 + 文案 + 停会话。
+ *  2) 日志里有「画面暂停 / 连接中断」且其后没有「画面恢复」→ 链路抖动，不是解码问题：
+ *     不写 av1_decode_unsupported、不停会话，只推一条非致命提示，让 0.2-04 的重连接手。
+ *     （实测 A↔C 出现过 6.8 秒才恢复的停顿；纯按 5 秒计时会把它永久写成「不支持 AV1」。）
+ *  3) 其余（会话还在跑、没有暂停标记、就是没出首帧）→ 判 AV1 不可用。
+ *  注：core 的暂停心跳要累计 30 帧才启用，所以「一帧都没收到」不会出现暂停标记，落在第 3 支。 */
+function judgeAv1Timeout(key, sess) {
+  const tail = readCoreLogTail(sess.logPath, 40);
+  if (/解码器初始化失败|decoder init/i.test(tail)) {
+    onAv1Unsupported(key, sess);
+    return;
+  }
+  const lastPause = Math.max(tail.lastIndexOf('画面暂停'), tail.lastIndexOf('连接中断'));
+  const lastResume = tail.lastIndexOf('画面恢复');
+  if (lastPause >= 0 && lastResume < lastPause) {
+    appLog('WARN', `AV1 首帧超时=链路抖动（有暂停标记且未恢复），不判解码不可用 key=${key}`);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('render:notice', {
+        key,
+        message: '连接卡住，请检查网络后重试',
+        level: 'warn'
+      });
+    }
+    return;
+  }
+  onAv1Unsupported(key, sess);
+}
+
 function startStatusWatch(key) {
   const s = sessions.get(key);
   if (!s) return;
@@ -572,6 +770,19 @@ function startStatusWatch(key) {
         if (cur.readyResolve && text.includes('就绪：第 1 帧已显示')) {
           cur.readyResolve(true);
           cur.readyResolve = null;
+        }
+        /* 0.2-23：AV1 判死窗口。协商结果里出现 AV1 就开始倒计时；先看到「第 1 帧已显示」
+           就撤销。计时器只在出现 AV1 协商结果时才起，H.264/HEVC 会话完全不受影响。 */
+        if (text.includes('就绪：第 1 帧已显示')) {
+          cur.readySeen = true;
+          if (cur.av1Timer) { clearTimeout(cur.av1Timer); cur.av1Timer = null; }
+        } else if (!cur.av1Armed && !cur.av1Timer && /协商结果:[^\n]*AV1/.test(text)) {
+          cur.av1Armed = true;
+          cur.av1Timer = setTimeout(() => {
+            cur.av1Timer = null;
+            if (sessions.get(key) !== cur || cur.readySeen) return;
+            judgeAv1Timeout(key, cur);
+          }, AV1_FIRST_FRAME_MS);
         }
         const status = parseStreamStatus(text);
         status.key = key;
@@ -659,6 +870,8 @@ function stopSession(key, reason, graceMs = 6000) {
   s.stopReason = stopReasonFor(reason);
   sessions.delete(key);
   if (s.statusTimer) clearInterval(s.statusTimer);
+  // 0.2-23：会话一停，AV1 判死计时器立刻作废，别在停了之后再触发第二次
+  if (s.av1Timer) { clearTimeout(s.av1Timer); s.av1Timer = null; }
   const p = s.proc;
   try {
     if (p.stdin && p.stdin.writable) {
@@ -1063,7 +1276,26 @@ function createMainWindow() {
 
   // 托盘状态跟事件走：用户回到主界面时顺手刷一次（不是定时器）
   mainWindow.on('show', () => refreshTray());
-  mainWindow.on('focus', () => refreshTray());
+  // 0.2-23：只记时间点，不在这里发请求。真正决定要不要探活的是下面的 focus。
+  mainWindow.on('blur', () => { lastBlurAt = Date.now(); });
+  mainWindow.on('focus', () => {
+    refreshTray();
+    /* 0.2-20：窗口重新获得焦点 = 设备列表的第四个（也是最后一个）读取时机。
+       core 推送断掉之后（含三次重连全失败），只有这一条能把列表拉回最新。
+       发一次就够，渲染层自己去读，不在主进程查。 */
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('devices:focus');
+    /* 0.2-23 通道 B：探活只认两个事件——启动后第一次进前台、以及离开 ≥3 秒后回来。
+       单次点按钮 / 弹窗开关这种焦点抖动（离开不足 3 秒）一律不触发。 */
+    if (!firstForegroundDone) {
+      firstForegroundDone = true;
+      requestProbeAll('first-focus');
+    } else if (lastBlurAt && Date.now() - lastBlurAt >= 3000) {
+      requestProbeAll('refocus');
+    } else if (lastBlurAt) {
+      appLog('INFO', `SMLProbe: 忽略焦点抖动 away=${Date.now() - lastBlurAt}ms`);
+    }
+  });
 
   // 关窗前把没落盘的配置刷下去
   mainWindow.on('close', () => {
@@ -1325,7 +1557,23 @@ function registerIpc() {
       share = { totalKbps, screens, perKbps: bitrate };
     }
     if (bitrate > 0) args.push('--bitrate', String(Math.round(bitrate)));
-    if (opts.codec && opts.codec !== 'auto') args.push('--codec', String(opts.codec));
+    /* 0.2-23：本机记录过「AV1 解码不可用」就不再 offer AV1。
+       显式选 AV1 → 直落 H.264（验收口径就是这一条）；自动 → 走 HEVC，
+       主机没报 HEVC 时 core 自己会前置降到 H.264（smcore_main.cpp 已有）。
+       只在这里改一次请求参数，连上之后绝不重协商、不自动降级。 */
+    let codec = opts.codec && opts.codec !== 'auto' ? String(opts.codec) : '';
+    let codecNote = '';
+    const av1Bad = configStore ? configStore.get().av1_decode_unsupported === true : false;
+    if (av1Bad) {
+      if (codec === 'av1') {
+        codec = 'h264';
+        codecNote = '本机不支持 AV1 解码，已改用 H.264';
+      } else if (!codec) {
+        codec = 'hevc';
+        codecNote = '本机不支持 AV1 解码，已跳过 AV1';
+      }
+    }
+    if (codec) args.push('--codec', codec);
     if (Number(opts.color) === 444) args.push('--color', '444');
     if (opts.hdr) args.push('--hdr', 'on');
 
@@ -1366,6 +1614,10 @@ function registerIpc() {
       readyPromise: null, // 自动重连单次尝试等首帧；手动重连不竞速
       readyResolve: null,
       readyReject: null,
+      readySeen: false,   // 0.2-23：日志里已经出现「第 1 帧已显示」
+      av1Armed: false,    // 0.2-23：日志里出现过「协商结果 … AV1」
+      av1Timer: null,     // 0.2-23：5 秒内没出首帧 → 判解码不可用
+      codecNote,          // 0.2-23：参数被替换时给界面的一句说明
       opts: { ...opts, bitrate: bitrate || opts.bitrate, noAudio, share }
     };
     sess.readyPromise = new Promise((resolve, reject) => {
@@ -1446,12 +1698,23 @@ function registerIpc() {
       if (cur !== sess) return;   // 已被 stopSession 摘掉，别二次清理
       sessions.delete(key);
       if (sess.statusTimer) clearInterval(sess.statusTimer);
+      if (sess.av1Timer) { clearTimeout(sess.av1Timer); sess.av1Timer = null; }
       if (sess.readyReject) { try { sess.readyReject(new Error(`exit code ${code}`)); } catch { /* ignore */ } sess.readyReject = null; }
       // 非 0 退出：把 core 日志最后 3 行摘要写进 app 日志，用户只交一份 app 日志就能看到原因。
       let tail = '';
       if (code) {
         tail = readCoreLogTail(sess.logPath, 3);
         if (tail) appLog('WARN', `core: ${tail}`);
+      }
+      /* 0.2-23：AV1 协商成功但没出首帧就退了（没有 AV1 解码器的机器会直接「解码器初始化失败」）。
+         单独读 8 行日志再判，别动 handleUnexpectedExit 用的 3 行摘要，避免误伤它的分类。 */
+      if (sess.av1Armed && !sess.readySeen && !sess.stopReason) {
+        const av1Tail = readCoreLogTail(sess.logPath, 8);
+        if (/解码器初始化失败|decoder init/i.test(av1Tail)) {
+          sess.stopReason = 'user';
+          onAv1Unsupported(key, sess);
+          return;
+        }
       }
       // 0.2-04：意外退出先分类（自动重连 / 终态原因），被接管时不再推通用 exited 状态，
       // 避免渲染层旧弹窗和重连 UI 打架。
@@ -1465,7 +1728,7 @@ function registerIpc() {
     });
     writeRenderLog(`mount(${key}) hwnd=${hwnd} slot=${JSON.stringify(slot)} pid=${proc.pid}`);
     writeRenderLog(`args(${key})=${args.join(' ')}`);
-    return { ok: true, hwnd, pid: proc.pid, key, bitrate, noAudio, share };
+    return { ok: true, hwnd, pid: proc.pid, key, bitrate, noAudio, share, codecNote };
   }
 
   ipcMain.handle('render:rect', (_event, payload) => {
@@ -1517,25 +1780,27 @@ function registerIpc() {
     return { ok: true };
   });
 
-  /* ---------- 0.2-11：控制权与“被删除” ---------- */
-  ipcMain.handle('peer:claim', (_event, payload) => peerClaim(String((payload && payload.host) || '').trim()));
-  ipcMain.handle('peer:release', (_event, payload) => peerRelease(String((payload && payload.host) || '').trim()));
-  ipcMain.handle('peer:probe', async (_event, payload) => {
-    const host = String((payload && payload.host) || '').trim();
-    const id = payload && payload.id;
-    const res = await peerProbe(host);
-    // 只有“被删除/恢复正常”才落盘：revoked 重启后还在，成功探活（对方名单里还有我们）也自动回落
-    if (id) {
-      const dev = configStore.listDevices().find((d) => d.id === id);
-      if (dev) {
-        const revoked = res.status === 'revoked';
-        if (!!dev.revoked !== revoked) {
-          configStore.updateDevice(id, { revoked });
-          appLog('INFO', `探活 host=${host} id=${id} revoked=${revoked}（${res.status}）`);
-        }
-      }
-    }
+  /* ---------- 0.2-11：控制权与“被删除” ----------
+   * 0.2-23：claim 带 id —— 被拒(401/403) 由主进程落盘 revoked，成功(200) 落盘清除；
+   * 探活改成入队（通道 B），结果走 devices:peer 推回渲染层。 */
+  ipcMain.handle('peer:claim', async (_event, payload) => {
+    const body = payload && typeof payload === 'object' ? payload : {};
+    const host = String(body.host || '').trim();
+    const id = String(body.id || '').trim();
+    const res = await peerClaim(host);
+    if (id) applyPeerVerdictById(id, res.verdict);
     return res;
+  });
+  ipcMain.handle('peer:release', (_event, payload) => peerRelease(String((payload && payload.host) || '').trim()));
+  ipcMain.handle('peer:probe', (_event, payload) => {
+    const body = payload && typeof payload === 'object' ? payload : {};
+    let id = String(body.id || '').trim();
+    const host = String(body.host || '').trim();
+    if (!id && host && configStore) {
+      const dev = configStore.listDevices().find((d) => !d.self && String(d.host || '') === host);
+      if (dev) id = dev.id;
+    }
+    return { queued: requestProbe(id, String(body.why || 'event')) };
   });
 
   ipcMain.handle('render:unmount', async (_event, info) => {
@@ -1591,11 +1856,17 @@ function registerIpc() {
    */
   /* 旧证书日志去重：每 5 秒同步一轮，同一条只写一次日志 */
   const orphanLogged = new Set();
-  async function rebuildDevicesFromCerts() {
+  async function rebuildDevicesFromCerts(source = 'list') {
+    /* 0.2-20 返工：这条路径现在只允许四个时机 —— 启动、配对返回、收到推送、
+       窗口 focus（外加用户手点「刷新」的 devices:list）。
+       每次读都在日志里留一行递增计数，挂机判断「有没有周期读取」就数这些行。 */
+    devSyncReads += 1;
+    appLog('INFO', `SMLDevSync: read n=${devSyncReads} source=${source}`);
     if (!hostManager || !hostManager.api) return configStore.listDevices();
     let certs = [];
     try {
       const r = await hostManager.api.clients();
+      clientsListReads += 1;
       certs = (r && (r.named_certs || r.named_devices || r.clients)) || [];
     } catch {
       return configStore.listDevices(); // 服务没起来：保持原样，别把卡片全标成吊销
@@ -1710,9 +1981,24 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('devices:list', async () => rebuildDevicesFromCerts());
-  /* 0.2-20：页面可见时 5 秒一次的轻量同步（回环，单次 <5ms），返回与 list 同形。 */
-  ipcMain.handle('devices:sync', async () => rebuildDevicesFromCerts());
+  ipcMain.handle('devices:list', async () => rebuildDevicesFromCerts('list'));
+  /* 0.2-20 返工：不再有 5 秒轮询。这个通道只由渲染层的四个时机调用一次，
+     source 只用于日志（startup / pair / push / focus）。 */
+  ipcMain.handle('devices:sync', async (_e, source) => rebuildDevicesFromCerts(String(source || 'sync')));
+  /* 0.2-20 返工：挂机取证用的进程内打点，只读计数器，不触发任何读取。 */
+  ipcMain.handle('devices:stats', () => ({
+    syncReads: devSyncReads,
+    clientsListReads,
+    eventsReceived: devEventsEventCount,
+    connects: devEventsConnectCount,
+    failedReconnects: devEventsFails,
+    gaveUp: devEventsGiveUp,
+    // 0.2-23 通道 B：验收 18 就数这几个（挂机应为 0，来回切窗口每台最多 +1）
+    probeRuns,
+    probeSkips,
+    probeQueuePeak,
+    firstForegroundDone
+  }));
   ipcMain.handle('devices:add', (_event, dev) => configStore.addDevice(dev));
   ipcMain.handle('devices:update', (_event, payload) => {
     const p = payload && typeof payload === 'object' ? payload : {};
@@ -1912,7 +2198,8 @@ function postPairRequest(host, password, certPem, deviceName) {
  *   连接时 claim 一次、退出控制（或切换）时 release 一次、进设备详情时探活一次。
  * 没有轮询定时器，也没有长连接：仅观看的一方不知道对方何时退出，点一下才知道。 */
 const CTL_TIMEOUT_MS = 6000;
-const PROBE_TIMEOUT_MS = 3000;
+/* 0.2-23：探活单次 1.5 秒（原来 3 秒）。通道 B 会排队打多台，慢一点就拖住整条队列。 */
+const PROBE_TIMEOUT_MS = 1500;
 
 function localIdentity() {
   const { crt, key } = localClientCertPaths();
@@ -1970,16 +2257,19 @@ function peerHttps(host, pathName, { method = 'POST', body = null, timeout = CTL
   });
 }
 
-/** 申请控制权。ok=false 时 code 可能是 occupied（by=对方名字）/ not_paired / unreachable */
+/** 申请控制权。ok=false 时 code 可能是 occupied（by=对方名字）/ not_paired / unreachable
+ *  0.2-23：返回里带 verdict（ok/revoked/offline/unknown），由主进程统一落盘。 */
 async function peerClaim(host) {
-  if (!host) return { ok: false, code: 'bad_host' };
+  if (!host) return { ok: false, code: 'bad_host', verdict: 'unknown' };
   const r = await peerHttps(host, '/sml/session/claim', { body: { action: 'claim' } });
-  if (!r.reached) return { ok: false, code: r.code, detail: r.detail };
-  if (r.status === 404) return { ok: false, code: 'peer_old_version' };
-  if (r.status === 401 || r.status === 403 || r.xmlStatus === 401) return { ok: false, code: 'not_paired' };
-  if (!r.json) return { ok: false, code: 'bad_response' };
-  if (r.json.ok === true) return { ok: true };
-  return { ok: false, code: String(r.json.reason || 'refused'), by: String(r.json.by || '') };
+  const verdict = classifyPeer(r);
+  if (!r.reached) return { ok: false, code: r.code, detail: r.detail, verdict };
+  if (r.status === 404) return { ok: false, code: 'peer_old_version', verdict }; // 老版本：unknown，不动 revoked
+  if (verdict === 'revoked') return { ok: false, code: 'not_paired', verdict };
+  if (!r.json) return { ok: false, code: 'bad_response', verdict };
+  if (r.json.ok === true) return { ok: true, verdict };
+  // 200 + ok:false = 对方在线、只是不给控制权（occupied 等）：verdict 仍是 ok，不算被删
+  return { ok: false, code: String(r.json.reason || 'refused'), by: String(r.json.by || ''), verdict };
 }
 
 /** 交还控制权：只有当前持有者有效，别人交还只会拿到 not_controller */
@@ -1992,20 +2282,97 @@ async function peerRelease(host) {
   return r.json.ok === true ? { ok: true } : { ok: false, code: String(r.json.reason || 'refused') };
 }
 
-/**
- * 深探活：进设备详情时打一次 /serverinfo（3 秒超时）。
- *   通             → ok
- *   明确被拒 401/403 → revoked（对方把本机证书删了）
- *   超时 / 不可达    → offline（网络问题，绝不当成“被删除”）
+/* ---------- 0.2-23：一次探活的结果只有四档 ----------
+ *   ok      = 200（含 XML 200）：对方名单里还有本机 → 清 revoked
+ *   revoked = 401/403（含 XML 401/403）：对方明确删了本机 → 标 revoked
+ *   offline = 超时 / ECONNREFUSED / ECONNRESET / DNS 失败 → 只算离线，绝不标被删
+ *   unknown = 500 / 404 / 200 但 XML 既非 200 也非 401/403 → 原样不动
  */
-async function peerProbe(host) {
-  if (!host) return { status: 'offline', code: 'bad_host' };
-  const r = await peerHttps(host, '/serverinfo', { method: 'GET', timeout: PROBE_TIMEOUT_MS });
-  if (!r.reached) return { status: 'offline', code: r.code, detail: r.detail };
+function classifyPeer(r) {
+  if (!r || r.reached === false) return 'offline';
   const refused = r.status === 401 || r.status === 403 || r.xmlStatus === 401 || r.xmlStatus === 403;
-  if (refused) return { status: 'revoked' };
-  if (r.status === 200 || r.xmlStatus === 200) return { status: 'ok' };
-  return { status: 'offline', code: 'http_' + r.status };
+  if (refused) return 'revoked';
+  if (r.status === 200 || r.xmlStatus === 200) return 'ok';
+  return 'unknown';
+}
+
+/** 落盘唯一入口（revoked 的写/清都走这里，渲染层一行都不写）。offline/unknown 保持原状。 */
+function applyPeerVerdictById(id, kind) {
+  if (!configStore || !id || kind !== 'revoked' && kind !== 'ok') return false;
+  const dev = configStore.listDevices().find((d) => d.id === id);
+  if (!dev) return false;
+  const revoked = kind === 'revoked';
+  if (!!dev.revoked === revoked) return false;
+  configStore.updateDevice(id, { revoked });
+  appLog('INFO', `PeerVerdict id=${id} host=${dev.host || '-'} kind=${kind} revoked=${revoked}`);
+  return true;
+}
+
+function applyPeerVerdictByHost(host, kind) {
+  if (!configStore || !host) return false;
+  const dev = configStore.listDevices().find((d) => !d.self && String(d.host || '') === String(host));
+  return dev ? applyPeerVerdictById(dev.id, kind) : false;
+}
+
+/* ---------- 0.2-23 通道 B：探活队列（事件驱动，零定时器） ----------
+ * 触发只有五个：配对返回 / 进设备详情 / 点连接失败 / 启动后首次前台 / blur→focus 且离开 ≥3 秒。
+ * 每台 60 秒冷却、并发 2、单次 1.5 秒；没有「每隔 N 秒检查」，失败也不延时重试。 */
+const PROBE_COOLDOWN_MS = 60000;
+const PROBE_MAX_CONCURRENT = 2;
+const probeQueue = [];          // [{ id, why }]
+const probeActive = new Set();  // 正在飞的设备 id
+const probeAt = new Map();      // id -> 上次真正发起的时间戳
+let probeRuns = 0;
+let probeSkips = 0;
+let probeQueuePeak = 0;
+
+function requestProbe(id, why = 'event') {
+  if (!configStore || !id) return false;
+  const dev = configStore.listDevices().find((d) => d.id === id);
+  if (!dev || dev.self || !dev.paired || !dev.host) return false;
+  if (probeActive.has(id) || probeQueue.some((q) => q.id === id)) return false;
+  const last = probeAt.get(id) || 0;
+  if (Date.now() - last < PROBE_COOLDOWN_MS) {
+    probeSkips += 1;
+    return false;
+  }
+  probeQueue.push({ id, why });
+  if (probeQueue.length > probeQueuePeak) probeQueuePeak = probeQueue.length;
+  pumpProbes();
+  return true;
+}
+
+function pumpProbes() {
+  while (probeActive.size < PROBE_MAX_CONCURRENT && probeQueue.length) {
+    const job = probeQueue.shift();
+    probeActive.add(job.id);
+    probeAt.set(job.id, Date.now());
+    probeRuns += 1;
+    runProbe(job.id)
+      .catch((e) => appLog('WARN', `SMLProbe 异常 id=${job.id} ${e && e.message}`))
+      .then(() => {
+        probeActive.delete(job.id);
+        pumpProbes();
+      });
+  }
+}
+
+async function runProbe(id) {
+  const dev = configStore ? configStore.listDevices().find((d) => d.id === id) : null;
+  if (!dev || !dev.host) return;
+  const r = await peerHttps(dev.host, '/serverinfo', { method: 'GET', timeout: PROBE_TIMEOUT_MS });
+  const kind = classifyPeer(r);
+  const changed = applyPeerVerdictById(id, kind);
+  appLog('INFO', `SMLProbe id=${id} host=${dev.host} status=${kind} changed=${changed} code=${r.reached ? 'http_' + r.status : r.code}`);
+  // 只更新这一行：渲染层收到后做行级 DOM 修改，不整页 render、不 toast
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('devices:peer', { id, status: kind, changed, at: Date.now() });
+  }
+}
+
+function requestProbeAll(why = 'event') {
+  if (!configStore) return;
+  for (const d of configStore.listDevices()) requestProbe(d.id, why);
 }
 
 /* 取消：界面已经不再提供「停止等待」，这里只做兜底，让还在飞的那一次立刻作废 */
@@ -2072,6 +2439,13 @@ async function pairDevice(payload) {
     appLog('WARN', `devices:pair 结束 code=${code} host=${host}`);
     return { ok: false, code };
   }
+  if (r.status === 403) {
+    /* 0.2-23：403 是对方明确拒掉本机证书（被删过）→ 落 revoked。
+       401 是配对密码错，不在这里处理——密码打错不等于对方删了本机。 */
+    appLog('WARN', `devices:pair 结束 code=peer_rejected host=${host} status=403`);
+    applyPeerVerdictByHost(host, 'revoked');
+    return { ok: false, code: 'peer_rejected' };
+  }
   if (r.status === 404) {
     appLog('WARN', `devices:pair 结束 code=peer_old_version host=${host} status=404`);
     return { ok: false, code: 'peer_old_version' };
@@ -2127,6 +2501,8 @@ async function pairDevice(payload) {
     }
   }
 
+  /* 0.2-23：配对成功 = 200 + 对方证书 → 对方信任名单里有本机，清掉历史 revoked（重启后也不该再是已删除）。 */
+  applyPeerVerdictByHost(host, 'ok');
   lastPairResult = { ok: true, code: 'ok', host, name: displayName, at: new Date().toISOString() };
   appLog('INFO', `devices:pair 结束 code=ok host=${host} name=${displayName} bidirectional=${bidirectional} cert=${peerCertKind}`);
   return { ok: true, code: 'ok', name: displayName, peerName, bidirectional, bidirReason, peerUuid, peerUuidOnPeer, peerCertKind };
@@ -2231,6 +2607,9 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     hostManager = new HostManager({ app, configStore });
     registerHostIpc();
+    // 0.2-20：订阅 core 的推送通道（一条只读长连接，不是轮询）。
+    // core 没起时按 1s/3s/9s 三次退避，全失败就停手，之后只靠窗口 focus。
+    devEventsConnect();
     // 0.2-09b：启动后推一次配对密码哈希；core 没起就等它起来后再推（host:start / 托盘启动都会补推）
     pushPairingSecret('启动');
     Menu.setApplicationMenu(null); // 无边框窗口不需要系统菜单
@@ -2258,6 +2637,7 @@ if (!app.requestSingleInstanceLock()) {
   let quitReady = false;
   app.on('before-quit', (event) => {
     appLog('INFO', '应用退出 before-quit');
+    devEventsStop();
     if (quitReady) {
       if (configStore) configStore.flush();
       return;

@@ -1260,6 +1260,7 @@ const PAIR_MSG = {
   identity_missing:    '本机还没有客户端证书，重启一次 SunMoonLink 再来',
   pairing_busy:        '正在配对，请稍等',
   pair_failed:         '配对失败，稍后再试',
+  peer_rejected:       '对方拒绝了本机证书（可能已把本机删除），需要对方重新接受配对',
   cancelled:           ''
 };
 
@@ -1388,6 +1389,8 @@ const S = {
   streamPrefs:{},
   // 0.2-15：本机授权名单（47990 /api/clients/list），用于左栏「其它设备」里的单向对端
   hostClients:[],
+  // 0.2-23：本机 AV1 解码记忆（落盘在主进程），页面只拿来显示与提示
+  av1Bad:false, av1At:0,
   tg:{ ...DEF_TG }
 };
 
@@ -1457,14 +1460,15 @@ function renderPane(){
     const on = S.cur === d.id && S.view === 'host';
     const state = d.self
       ? (S.tg.allowSelf ? '可被控制 · ' + d.screens + ' 屏' : '已关闭被控')
-      : (d.revoked ? '对方已删除' : '已配对 · ' + d.screens + ' 屏');
+      : (d.revoked ? '对方已删除'
+        : '已配对 · ' + d.screens + ' 屏' + (d.probed === 'offline' ? ' · 离线' : ''));
     return `
     <div class="dev ${on?'on':''} ${open?'open':''}" data-act="device" data-id="${d.id}">
       <div class="dev-ic"><svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg></div>
       <div class="dev-info">
         <div class="dev-nm"><span>${esc(d.name)}</span></div>
         <div class="dev-st">
-          <i class="dot ${(d.online && !d.revoked)?'ok':'off'}"></i>
+          <i class="dot ${(d.online && !d.revoked && d.probed !== 'offline')?'ok':'off'}"></i>
           <span>${state}</span>
         </div>
       </div>
@@ -1484,6 +1488,33 @@ function renderPane(){
         : '<div class="dp-empty">还没有设备。点右上角 + ，填对方 IP 和配对密码配对一台。</div>'}
     </div>`;
   putScroll([{ sel:'#devpane .dp-list', y: paneY }]);
+}
+
+/* 0.2-23：探活回包只改这一行 —— 不 render()、不 toast、不动滚动位置。
+   串流中也只改左栏那一行，绝不动原生画面窗口。 */
+function paintDeviceRow(id, status){
+  const dev = DEVICES[id];
+  if(!dev) return;
+  if(status === 'revoked') dev.revoked = true;
+  else if(status === 'ok') dev.revoked = false;
+  dev.probed = status;                       // 详情页顶部那枚「离线」用它
+  const row = document.querySelector('#devpane .dev[data-id="' + id + '"]');
+  if(!row) return;
+  const lit = !!(dev.online && !dev.revoked && dev.probed !== 'offline');
+  const dot = row.querySelector('.dot');
+  if(dot){ dot.classList.toggle('ok', lit); dot.classList.toggle('off', !lit); }
+  const st = row.querySelector('.dev-st span');
+  if(st) st.textContent = dev.self
+    ? (S.tg.allowSelf ? '可被控制 · ' + dev.screens + ' 屏' : '已关闭被控')
+    : (dev.revoked ? '对方已删除'
+      : '已配对 · ' + dev.screens + ' 屏' + (dev.probed === 'offline' ? ' · 离线' : ''));
+  // 详情页正开着这台：只把那枚状态字改掉，不重建整页
+  if(dev.revoked && S.cur === id && S.view === 'host' && !S.remote){
+    const first = document.querySelector('#main .mhead .meta > span:first-child');
+    if(first){ first.classList.remove('on'); first.classList.add('off'); }
+    const head = first && first.querySelector('span');
+    if(head) head.textContent = '对方已删除';
+  }
 }
 
 /* ===================== 视图：设备 ===================== */
@@ -1838,6 +1869,14 @@ const CHROMA_UNSUP = { '4:2:2':'暂不支持', '4:4:4':'暂不支持' };
 const chromaText = (o) => CHROMA_UNSUP[o] ? o + '（暂不支持）' : o;
 const chromaCur = () => { const c = opt('chroma','4:2:0'); return CHROMA_UNSUP[c] ? '4:2:0' : c; };
 
+/* 0.2-23：AV1 解码记忆的界面说明。状态落盘在主进程，这里只读 S.av1Bad/S.av1At。 */
+function av1StateText(){
+  if(!S.av1Bad) return '未记录失败：连接时若协商到 AV1，会实测一次是否出帧';
+  return '已记录：本机 AV1 解码不可用（5 秒内没出首帧）'
+    + (S.av1At ? ' · ' + devTimeText(S.av1At) : '')
+    + '。清除后下次连接会再试一次 AV1';
+}
+
 const SET_DEFS = {
   video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', t:'（部分功能）', body:()=>`
     ${row('分辨率','跟随被控端时以对方桌面为准', `<select class="sel" data-opt="res">${['跟随被控端','跟随控制端','720P','1080P','2K','4K','自定义'].map(o=>`<option${opt('res','跟随被控端')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
@@ -1857,6 +1896,7 @@ const SET_DEFS = {
           <button data-act="cbot" data-i="${i}" title="下移" style="transform:rotate(180deg)"><svg class="ic"><use href="#i-chev"/></svg></button>
         </div>
       </div>`).join('')}
+    ${row('AV1 解码能力', av1StateText(), `<button class="btn-mini" data-act="resetAv1">重新检测解码能力</button>`)}
   `},
 
   /* 音质档位：高 = 24 位 / 48000 Hz；中 = 16 位 / 48000 Hz；低 = 16 位 / 44100 Hz */
@@ -2838,7 +2878,7 @@ async function controlOnConnect(tb, dev){
   if(!api || !dev.host) return { block: false };          // 没有原生桥/没填 IP：保持老行为
   if(tb.onlyView){ tb.onlyView = true; return { block: false }; }  // 用户自己选了仅观看，不去抢
 
-  const r = await api.claim(dev.host);
+  const r = await api.claim(dev.host, dev.id);
   if(r && r.ok){ tb.onlyView = false; return { block: false }; }
 
   const code = (r && r.code) || '';
@@ -2849,13 +2889,11 @@ async function controlOnConnect(tb, dev){
     return { block: false };
   }
   if(code === 'not_paired'){
-    dev.revoked = true;                       // 对方确实把本机证书删了
-    render();
+    // 0.2-23：revoked 由主进程落盘后经 devices:peer 推回，渲染层不再自己改内存
     toast(CTL_MSG.not_paired);
     return { block: true };                   // 进不去了，别白挂一路
   }
-  // 网络不通 / 老版本：照老样子继续，连不上时 smcore 自己会报
-  if(code === 'peer_old_version') dev.revoked = false;
+  // 网络不通 / 老版本(unknown)：不动 revoked，连不上时 smcore 自己会报
   return { block: false };
 }
 
@@ -2880,7 +2918,7 @@ async function claimControl(t){
   const api = peerApi();
   if(!api || !dev.host) return { ok:false, code:'unreachable' };
   let r = null;
-  try{ r = await api.claim(dev.host); }catch(_){ r = null; }
+  try{ r = await api.claim(dev.host, dev.id); }catch(_){ r = null; }
   if(r && r.ok){
     t.onlyView = false;
     dev.controlBy = '';
@@ -2893,7 +2931,7 @@ async function claimControl(t){
     dev.controlBy = (r && r.by) || '';
     await watchSet(t, true);
   }
-  if(code === 'not_paired') dev.revoked = true;
+  // 0.2-23：not_paired 的落盘在主进程，这里只返回 code 让上层提示
   return { ok:false, code, by: (r && r.by) || '' };
 }
 
@@ -2943,29 +2981,23 @@ function paintControl(){
   }
 }
 
-/* 进设备详情时探活一次（47984 /serverinfo，3 秒超时）：不挂定时器，也不做进入后的周期探测。
-   通 → 正常；明确被拒 → 对方已删除；单纯超时/不可达 → 离线，绝不当成被删除。 */
+/* 0.2-23 通道 B：探活只有一个入口，主进程排队（每台 60 秒冷却 / 并发 2 / 单次 1.5 秒）。
+   结果不由这里处理 —— 走 devices:peer 推送，只改对应那一行。 */
+function probeDevice(id, why){
+  const api = peerApi();
+  if(!api || !api.probe || !id) return;
+  api.probe({ id, why: why || 'event' }).catch(()=>{ /* 排队失败不影响界面 */ });
+}
+
+/* 进设备详情时打一次（不是定时器）。页面这层只做"同一次进页别连发"，
+   真正的 60 秒冷却在主进程。 */
 const PROBE_ONCE = new Map();
 function probeOnEnterHost(d){
   if(!d || d.self || !d.paired || !d.host) return;
-  const api = peerApi();
-  if(!api || !api.probe) return;
   const last = PROBE_ONCE.get(d.id) || 0;
-  if(Date.now() - last < 3000) return;      // 同一次进页只探一次
+  if(Date.now() - last < 3000) return;
   PROBE_ONCE.set(d.id, Date.now());
-  api.probe({ host: d.host, id: d.id }).then(r=>{
-    if(!r) return;
-    const dev = DEVICES[d.id];
-    if(!dev) return;
-    const was = !!dev.revoked;
-    dev.probed = r.status;
-    dev.revoked = r.status === 'revoked';
-    if(dev.revoked !== was){
-      console.warn('[peer-probe]', JSON.stringify({ id: d.id, status: r.status }));
-      if(dev.revoked) toast('对方已删除本机，需要重新配对');
-    }
-    render();
-  }).catch(()=>{ /* 探活失败不影响界面 */ });
+  probeDevice(d.id, 'enter');
 }
 
 async function videoMount(tab){
@@ -2993,8 +3025,11 @@ async function videoMount(tab){
   });
   if(!res || !res.ok){
     toast('挂载失败：' + ((res && res.error) || '未知错误'));
+    probeDevice(dev && dev.id, 'connect-fail');   // 0.2-23：点连接失败也算一次接触
     return;
   }
+  /* 0.2-23：本机记录过 AV1 不可用时，主进程会把请求换成 H.264/HEVC，这里如实说一声。 */
+  if(res.codecNote) toast(res.codecNote, 5000);
   VIDEO.sessions.set(tb.id, {
     tabId: tb.id, key: sessKeyOf(tb.id), el, mounted: true,
     last: rect, sentAt: 0, req, budget: res.bitrate || 0, noAudio: !!res.noAudio,
@@ -3212,6 +3247,9 @@ function onReconnectEvent(st){
   }
   if(st.phase === 'failed'){
     dropDeadSession(tid);
+    // 0.2-23：连接失败也要接触一次（主进程排队，冷却照旧）
+    const tb0 = tid != null ? S.tabs.find(x=>x.id===tid) : null;
+    if(tb0) probeDevice(tb0.dev, 'connect-fail');
     if(isActive){
       reconnectCancelBtn(false);
       reconnectBtn(true, '重新连接');
@@ -3838,7 +3876,8 @@ async function submitAdd(){
   const devId = m ? m.dataset.dev : '';
   const friendly = (res && res.name) || name || host;
   const exist = devId ? null : Object.values(DEVICES).find(x=>!x.self && x.host === host);
-  const devPatch = { name: friendly, host, paired: true, bidirectional: bidir, bidirReason, revoked: false,
+  // 0.2-23：revoked 的清除由主进程在配对 200 时落盘，这里不再带这个字段
+  const devPatch = { name: friendly, host, paired: true, bidirectional: bidir, bidirReason,
                      peerUuid: (res && res.peerUuid) || '' };
   let list;
   if(devId){
@@ -3860,6 +3899,11 @@ async function submitAdd(){
   if(picked) S.cur = picked.id;
   S.view = 'host'; S.lastView = 'host';
   render();
+  /* 0.2-20 返工：配对返回 = 第二个读取时机。对端此刻也已经收到 core 推送，
+     两边都在 1 秒内各出一张卡，不靠任何轮询。 */
+  syncDeviceListFromCerts(false, 'pair');
+  // 0.2-23：配对返回也算一次接触（主进程排队，冷却照旧；结果走 devices:peer）
+  if(picked) probeDevice(picked.id, 'pair');
   if(bidir){
     toast('已配对，这台机器也能被它访问');
   } else {
@@ -4500,6 +4544,18 @@ document.addEventListener('click', async e=>{
 
   if(act==='setnav'){ S.set = el.dataset.k; S.lastView = 'settings'; render(); return; }
 
+  /* 0.2-23：手动清 AV1 解码记忆（只此一处，任何自动逻辑都不清）。 */
+  if(act==='resetAv1'){
+    try{
+      const res = await window.sunmoon.config.set({ av1_decode_unsupported:false, av1_decode_checked_at: Date.now() });
+      S.av1Bad = !!(res && res.av1_decode_unsupported);
+      S.av1At = res ? (Number(res.av1_decode_checked_at) || 0) : 0;
+      toast('已清除记录，下次连接会重新尝试 AV1');
+      render();
+    }catch(_){ toast('清除失败，稍后再试'); }
+    return;
+  }
+
   if(act==='device'){ openDevice(el.dataset.id); return; }
 
   if(act==='mode'){ S.mode = el.dataset.k; render(); return; }
@@ -5011,6 +5067,8 @@ try{
   const api = window.sunmoon;
   const cfg = api && api.config && api.config.getSync ? api.config.getSync() : null;
   if(cfg && cfg.streamPrefs && typeof cfg.streamPrefs === 'object') S.streamPrefs = cfg.streamPrefs;
+  if(cfg && typeof cfg.av1_decode_unsupported === 'boolean') S.av1Bad = cfg.av1_decode_unsupported;
+  if(cfg) S.av1At = Number(cfg.av1_decode_checked_at) || 0;
 }catch(_){ /* 读不到就当没有 */ }
 /* 0.2-15：启动拉一次本机授权名单（左栏单向对端用），拉完重画左栏 */
 if (typeof loadHostClients === 'function') {
@@ -5035,8 +5093,10 @@ window.addEventListener('focus', ()=>{ refreshScaleAvail(); });
 render();
 loadSelfHardware();
 
-/* 0.2-20：页面可见时每 5 秒同步一次「本机信任名单 ⇄ 设备卡」。
-   只打 127.0.0.1:47990（单次 <5ms），有变化才重绘左栏；不启动 PowerShell、不探活对端。 */
+/* 0.2-20 返工：设备列表只认「core 推送 + 四个时机」，没有任何定时器。
+   四个读取时机 = 启动一次、配对请求返回后一次、收到 devices:changed 一次、窗口 focus 一次。
+   core 用长连接推 {"kind":"devicesChanged"}（只推"变了"，不带 IP / 名字 / 证书 / 数量）；
+   15 秒一条 ": ping" 保活由主进程直接丢掉，绝不触发刷新。 */
 let DEV_SYNC_BUSY = false;
 let DEV_SYNC_SIG = '';
 function devSyncSig(list){
@@ -5045,12 +5105,12 @@ function devSyncSig(list){
     Array.isArray(d.screensList) ? d.screensList.length : 0
   ].join('~')).sort().join('|');
 }
-async function syncDeviceListFromCerts(force){
+async function syncDeviceListFromCerts(force, source){
   if(DEV_SYNC_BUSY || !window.sunmoon || !window.sunmoon.devices || !window.sunmoon.devices.sync) return;
   if(document.visibilityState !== 'visible') return;
   DEV_SYNC_BUSY = true;
   try{
-    const res = await window.sunmoon.devices.sync();
+    const res = await window.sunmoon.devices.sync(source || 'sync');
     const list = Array.isArray(res) ? res : (res && Array.isArray(res.list) ? res.list : null);
     if(!list) return;
     const sig = devSyncSig(list);
@@ -5061,14 +5121,16 @@ async function syncDeviceListFromCerts(force){
     /* 正在串流时只重绘左栏，绝不整页 render（会卸掉原生画面窗口） */
     if(S.remote) renderPane();
     else { render(); }
-  }catch(_){ /* 服务没起：下一轮再试 */ }
+  }catch(_){ /* 服务没起：等下一次时机，不自己另起周期 */ }
   finally{ DEV_SYNC_BUSY = false; }
 }
-syncDeviceListFromCerts(true);
-setInterval(()=>syncDeviceListFromCerts(false), 5000);
-document.addEventListener('visibilitychange', ()=>{
-  if(document.visibilityState === 'visible') syncDeviceListFromCerts(false);
-});
+syncDeviceListFromCerts(true, 'startup');
+if(window.sunmoon && window.sunmoon.devices){
+  if(window.sunmoon.devices.onChanged) window.sunmoon.devices.onChanged(()=>syncDeviceListFromCerts(false, 'push'));
+  if(window.sunmoon.devices.onFocus) window.sunmoon.devices.onFocus(()=>syncDeviceListFromCerts(false, 'focus'));
+  // 0.2-23 通道 B：探活结果只更新对应那一行，不整页重绘、不 toast
+  if(window.sunmoon.devices.onPeerPush) window.sunmoon.devices.onPeerPush((p)=>{ if(p && p.id) paintDeviceRow(p.id, p.status); });
+}
 
 /* 0.2-20：旧版配对留下的「只有证书、从未产生会话」条目，只提示一次，不自动删除。 */
 try{
@@ -5108,6 +5170,15 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onReconn
   window.sunmoon.renderer.onReconnect(onReconnectEvent);
 }
 
+/* 0.2-23：非致命提示（AV1 首帧超时但判定是链路抖动）。只提示，不停会话、不改记忆，
+   断开与否交给 0.2-04 的心跳/重连判断。 */
+if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onNotice){
+  window.sunmoon.renderer.onNotice((n)=>{
+    if(!n || !n.message) return;
+    toast(n.message, 6000);
+  });
+}
+
 /* T06 任务 6：smcore 的真实状态回显（预算 / 实际视频码率 / 实测 / 帧尺寸）。
  * 任务 2 的老教训：请求尺寸高于主机采集尺寸时 Sunshine 会放大编码，白烧带宽，
  * 所以这里对不上就必须说出来，不能让用户以为选了 4K 就是 4K。
@@ -5120,6 +5191,16 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
     if(st.fatal){
       const tid = s ? s.tabId : null;
       if(tid != null){ VIDEO.dead.add(tid); if(s) VIDEO.sessions.delete(tid); }
+      /* 0.2-23：协商到 AV1、5 秒没出首帧 → 主进程已判解码不可用并停了会话。
+         这里退出黑屏、给明确文案；不弹重连按钮，也不自动换参数再连。 */
+      if(st.code === 'av1_unsupported'){
+        S.av1Bad = true;
+        S.av1At = Date.now();
+        if(S.remote){ S.remote = false; S.full = false; S.menu = null; S.menu2 = null; clearInterval(S.timerId); render(); }
+        toast('本机不支持 AV1 解码，请改用 H.264', 8000);
+        paintStats();
+        return;
+      }
       if(tid != null && curTab() && curTab().id === tid) toast('未启动：' + (st.reason || '主机同一时刻只允许一路桌面串流'), 4000);
       paintStats();
       return;
