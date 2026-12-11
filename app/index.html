@@ -1384,7 +1384,7 @@ const S = {
   rd:{ statWin:false, statWinOp:100, statFull:false, statFullOp:50, statPos:null, watch:false, winMode:'自适应', winAlpha:75, vol:100, ballPos:null, ballEdge:null, ballPeek:false },
   ballMenu:false,
   ft:{ open:false, selL:[], selR:[], tasks:[] },
-  quality:'2K', fps:'144', codec:['AV1','H.265','H.264'],
+  quality:'2K', fps:'144', codec:['H.264'],
   // 0.2-15：控制端按设备记住的串流画面偏好 [devId] = { resMode, res, fpsMode, fps }，只存本机
   streamPrefs:{},
   // 0.2-15：本机授权名单（47990 /api/clients/list），用于左栏「其它设备」里的单向对端
@@ -1890,7 +1890,7 @@ const SET_DEFS = {
     ${S.codec.map((c,i)=>`
       <div class="codec">
         <span class="n ${i===0?'top':''}">${i+1}</span>
-        <span class="nm"><span>${c}</span><em class="${i===0?'hw':''}">${i===0?'硬件解码 · 优先':'备用'}</em></span>
+        <span class="nm"><span>${/^AV1/.test(c)?'AV1（实验功能）':c}</span><em class="${i===0?'hw':''}">${i===0?'硬件解码 · 优先':'备用'}</em></span>
         <div class="mv">
           <button data-act="ctop" data-i="${i}" title="上移"><svg class="ic"><use href="#i-chev"/></svg></button>
           <button data-act="cbot" data-i="${i}" title="下移" style="transform:rotate(180deg)"><svg class="ic"><use href="#i-chev"/></svg></button>
@@ -2251,7 +2251,7 @@ const RMENUS = {
     ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
     <div class="rhint">4:2:2 / 4:4:4 暂不支持：本机硬解只能出 4:2:0，444 解不出画面、422 会被主机静默当 420。</div>
     ${rSelGpu()}
-    ${rSel('解码器','dec',['自动','AV1 硬解','H.265 硬解','H.264 硬解','软件解码'],'自动')}`,
+    ${rSel('解码器','dec',['自动','AV1 硬解（实验功能）','H.265 硬解','H.264 硬解','软件解码'],'H.264 硬解')}`,
 
   win: () => `<div class="mt">窗口</div>
     ${rChips('窗口模式',['自适应','实际大小','小窗模式'],S.rd.winMode,'@winMode')}
@@ -2804,7 +2804,8 @@ function setStreamPref(id, key, val){
   else toast(`${name}已改为本设备单独设：${val}`);
 }
 const BPS_MAP = { '2 Mbps':2000, '8 Mbps':8000, '20 Mbps':20000, '50 Mbps':50000 };
-const DEC_MAP = { 'AV1 硬解':'av1', 'H.265 硬解':'hevc', 'H.264 硬解':'h264' };
+// 0.2-19 步骤0：AV1 文案改成「AV1 硬解（实验功能）」，键必须同步，否则会悄悄退化成「自动」
+const DEC_MAP = { 'AV1 硬解（实验功能）':'av1', 'H.265 硬解':'hevc', 'H.264 硬解':'h264' };
 
 function videoRequestOptions(dev){
   /* 0.2-15：分辨率与帧率两维独立，各自三态（沿用设置 / 本设备单独设 / 跟随被控端）。
@@ -2819,7 +2820,7 @@ function videoRequestOptions(dev){
     : pref.fps.mode === PREF_INHERIT ? gFps : PREF_FOLLOW;
   const bps = opt('bps','自动');
   const chroma = opt('chroma','4:2:0');
-  const dec = opt('dec','自动');
+  const dec = opt('dec','H.264 硬解');
   const o = {};
   if(RES_MAP[res]){ o.width = RES_MAP[res][0]; o.height = RES_MAP[res][1]; o.label = res; }
   else if(res === '跟随控制端'){

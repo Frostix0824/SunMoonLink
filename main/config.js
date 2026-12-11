@@ -21,7 +21,10 @@ const DEFAULT_CONFIG = {
   opts: {},
   tg: {},
   rd: {},
-  codec: ['AV1', 'H.265', 'H.264'],
+  /* 0.2-19 步骤0：本版默认 H.264。AV1 只在界面标「实验功能」，不锁死，用户手选仍生效。
+     旧配置里的 AV1/HEVC 在 load() 里一次性迁移到 H.264，codecMigrated 记「只迁一次」。 */
+  codec: ['H.264'],
+  codecMigrated: true,
   accent: 'blue',
   accentCustom: '#7c5cff',
   selfPerm: 'paired',
@@ -204,6 +207,8 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (Array.isArray(patch.codec) && patch.codec.length > 0) {
     base.codec = patch.codec.filter((c) => typeof c === 'string').slice(0, 3);
   }
+  // 0.2-19：编码一次性迁移标记，迁移后用户手动改回 AV1/HEVC 也不允许再被覆盖
+  if (typeof patch.codecMigrated === 'boolean') base.codecMigrated = patch.codecMigrated;
   if (typeof patch.accent === 'string') base.accent = patch.accent;
   if (typeof patch.accentCustom === 'string') base.accentCustom = patch.accentCustom;
   if (typeof patch.selfPerm === 'string') base.selfPerm = patch.selfPerm;
@@ -255,7 +260,36 @@ function createConfigStore(userDataDir) {
         raw.devices = seedDevices();
         raw.devicesSeeded = true;
       }
+      // 0.2-19 步骤0：旧配置 AV1/HEVC 一次性迁移到 H.264，只迁一次。
+      // 标记 codecMigrated=true 之后，用户手动改回 AV1/HEVC 也绝不覆盖。
+      if (isPlainObject(raw) && raw.codecMigrated !== true) {
+        const legacy = [];
+        const note = (v) => {
+          const k = String(v || '').trim();
+          if (k && !legacy.includes(k)) legacy.push(k);
+        };
+        // 1) 设置页「解码器优先级」数组（历史落盘是中文文案 AV1/H.265/H.264，也兼容小写核心值）
+        if (Array.isArray(raw.codec)) {
+          for (const c of raw.codec) {
+            if (/^(av1|hevc|h\.?265)$/i.test(String(c || '').trim())) note(c);
+          }
+        }
+        // 2) 会话弹窗解码器下拉（opts.dec，历史值可能是「AV1 硬解」或核心值 av1/hevc）
+        const decRaw = isPlainObject(raw.opts) ? String(raw.opts.dec || '') : '';
+        if (/av1/i.test(decRaw)) note('AV1');
+        else if (/hevc|h\.?265/i.test(decRaw)) note('H.265');
+        if (legacy.length) {
+          raw.codec = ['H.264'];
+          if (isPlainObject(raw.opts) && /av1|hevc|h\.?265/i.test(String(raw.opts.dec || ''))) {
+            raw.opts.dec = 'H.264 硬解';
+          }
+          for (const old of legacy) console.log(`SMLCodec: migrated ${old}→h264`);
+        }
+        raw.codecMigrated = true;
+      }
       data = normalize(raw);
+      // 迁移结果立刻落盘，避免渲染层还没保存就退出、下次启动重复判定
+      if (isPlainObject(raw) && raw.codecMigrated === true) writeNow(true);
     } catch (err) {
       if (err && err.code === 'ENOENT') {
         // 全新安装：不给假设备，列表空着等用户添加
