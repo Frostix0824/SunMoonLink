@@ -36,8 +36,8 @@ body{
     radial-gradient(40% 45% at 100% 100%,#e8e6fb 0%,rgba(232,230,251,0) 58%),
     #eef1f6;
   color:var(--ink);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased;
-  /* 0.2-14：窗口本身就是布局基准（100% 时客户区 1200×806），不再居中一块 1200×806 的假窗口 */
-  display:block;min-height:100%;padding:0;overflow:auto;
+  /* 0.2-18：窗口本身就是布局基准；页面（body）永不整页滚动，纵向滚动只允许在 .dp-list/.mbody/.set-page 等内部容器里 */
+  display:block;min-height:100%;padding:0;overflow:hidden;
 }
 .ic{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -45,12 +45,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 /* ===================== 窗口 ===================== */
 .win{
-  /* 0.2-14：宽高交给窗口（主进程按缩放给尺寸），min-* 保证被屏幕工作区钳住时按 1200×806 排版、页面自己滚动，不挤压内容 */
-  width:100%;height:100%;min-width:1200px;min-height:806px;background:#fff;border-radius:14px;overflow:hidden;position:relative;
+  /* 0.2-18：宽高交给窗口（主进程按缩放给尺寸并设最小尺寸）；min-* 归 0，布局按 960×600 最小视口弹性收缩，
+     整页不滚动，纵向滚动只在内部容器（.dp-list/.mbody/.set-page）里 */
+  width:100%;height:100%;min-width:0;min-height:0;background:#fff;border-radius:14px;overflow:hidden;position:relative;
   display:flex;flex-direction:column;
   box-shadow:0 34px 80px -22px rgba(16,24,40,.32),0 0 0 1px rgba(16,24,40,.06),0 2px 8px rgba(16,24,40,.05);
 }
-/* 0.2-14：窗口被屏幕工作区钳住时由页面自己滚动（布局仍按 1200×806 排），滚动条跟应用内的细条一致 */
+/* 0.2-18：body 已 overflow:hidden；以下滚动条样式只作用于内部容器 */
 body::-webkit-scrollbar{width:10px;height:10px}
 body::-webkit-scrollbar-track{background:transparent}
 body::-webkit-scrollbar-thumb{background:rgba(16,24,40,.13);border-radius:10px;border:2.5px solid transparent;background-clip:content-box}
@@ -146,7 +147,8 @@ html[data-theme=dark] body::-webkit-scrollbar-thumb{background:rgba(255,255,255,
 
 /* ---------- 设备列表 ---------- */
 .devpane{
-  width:214px;flex:none;background:#fff;border-right:1px solid var(--line);
+  /* 0.2-18：左栏设备列表给 min/max 宽度（214–260），右侧 .main flex:1 min-width:0 吃剩余空间 */
+  width:214px;min-width:214px;max-width:260px;flex:0 1 214px;background:#fff;border-right:1px solid var(--line);
   display:flex;flex-direction:column;min-height:0;
 }
 .dp-head{display:flex;align-items:center;gap:4px;padding:16px 12px 10px 18px}
@@ -162,7 +164,7 @@ html[data-theme=dark] body::-webkit-scrollbar-thumb{background:rgba(255,255,255,
 .chip:hover{background:#eceff5}
 .chip.on{background:#e9edf5;color:var(--ink);font-weight:600}
 .chip b{font-weight:600}
-.dp-list{flex:1;overflow-y:auto;padding:0 10px 12px}
+.dp-list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 10px 12px}
 .grp{color:#a3aab6;font-size:11px;padding:12px 8px 6px;display:flex;align-items:center;gap:6px}
 .dev{
   display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:11px;cursor:pointer;
@@ -277,7 +279,7 @@ html[data-theme=dark] .smenu button.danger:hover{background:#2c2024}
 html[data-theme=dark] .filegroup .fcaret{background:#1e242e;border-color:#2c3440;color:#9aa4b4}
 html[data-theme=dark] .filegroup .fcaret:hover{background:#252d38;color:#cfe0ff}
 
-.mbody{flex:1;overflow-y:auto;padding:18px 30px 26px}
+.mbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px 30px 26px}
 
 /* 模式卡片 */
 .mode{
@@ -361,7 +363,7 @@ html[data-theme=dark] .filegroup .fcaret:hover{background:#252d38;color:#cfe0ff}
 .sitem .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- 设置 ---------- */
-.set-page{flex:1;overflow-y:auto;padding:22px 30px 28px;background:var(--bg)}
+.set-page{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:22px 30px 28px;background:var(--bg)}
 .set-brand{display:flex;align-items:center;gap:11px;margin-bottom:16px}
 .set-brand .big2{
   width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;
@@ -995,12 +997,12 @@ html[data-anim=off] *,
 html[data-anim=off] *::before,
 html[data-anim=off] *::after{transition:none!important;animation:none!important}
 
-/* 界面缩放 */
-body{overflow:auto}
+/* 界面缩放（0.2-18：body 整页不滚动，纵向滚动交给内部容器） */
+body{overflow:hidden}
 /* ===== T03：Electron 窗口壳适配（新增，未改动上方任何原有样式） ===== */
 html{overflow:hidden}
-body{display:block;padding:0;overflow:auto}
-.win{width:100%;height:100%;border-radius:0;box-shadow:none}
+body{display:block;padding:0;overflow:hidden}
+.win{width:100%;height:100%;min-width:0;min-height:0;border-radius:0;box-shadow:none}
 .tbar{-webkit-app-region:drag;user-select:none}
 .tbar .wc button,.tbar .tbtn{-webkit-app-region:no-drag}
 .wc #btnMax .i-restore{display:none}
