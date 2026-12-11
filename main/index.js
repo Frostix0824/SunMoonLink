@@ -13,7 +13,7 @@ const os = require('node:os');
 const https = require('node:https');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
-const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, screen } = require('electron');
 const { createConfigStore } = require('./config');
 const { HostManager } = require('./host');
 const systemInfo = require('./system-info');
@@ -850,10 +850,116 @@ async function reconnectSession(key, payload = {}, opts = {}) {
   return mountSessionImpl(mountOpts);
 }
 
+/* ---------- 0.2-14：界面缩放 = 整体放大窗口 ----------
+ * 以前渲染层用 CSS zoom：容器还是 1200×806，元素被放大，175% 时 1200px 里塞 2100px 的内容，必然挤压竖排。
+ * 现在页面只报百分比，主进程按下面两步做：
+ *   1. webContents.setZoomFactor(v/100)  —— 一个 CSS 像素变成 v% 个物理像素
+ *   2. setContentSize(1200×806 同比放大) —— 客户区一起变大，CSS 视口仍是 1200×806
+ * 两步一起做，布局宽度不变、字号图标等比变大，等于整扇窗口放大。
+ * 尺寸两个维度各自钳到窗口所在屏的工作区：宽超钳宽、高超钳高，不按比例硬缩。
+ * 只在启动、松手改档、窗口跨屏时各调一次，不轮询、不加定时器。 */
+const UI_BASE_W = 1200;          // 100% 时的客户区宽度（DIP）
+const UI_BASE_H = 806;           // 100% 时的客户区高度（DIP）
+const UI_SCALE_MIN = 100;
+const UI_SCALE_MAX = 175;
+let uiScale = UI_SCALE_MIN;
+let uiScaleDisplayId = null;
+
+function clampUiScale(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return UI_SCALE_MIN;
+  return Math.max(UI_SCALE_MIN, Math.min(UI_SCALE_MAX, n));
+}
+
+/** 100% 的 1200×806 同比放大 → 再分别钳到该屏工作区 */
+function uiSizeFor(scale, display) {
+  let width = Math.round((UI_BASE_W * scale) / 100);
+  let height = Math.round((UI_BASE_H * scale) / 100);
+  const wa = display && display.workArea;
+  if (wa) {
+    width = Math.min(width, wa.width);
+    height = Math.min(height, wa.height);
+  }
+  return { width, height };
+}
+
+/** 设客户区尺寸；跨屏时会先做一次 DPI 过渡、把第一次的结果吞掉，再补一次（只补一次，不循环） */
+function applyContentSize(win, target) {
+  const set = () => {
+    win.setContentSize(target.width, target.height, false);
+    return win.getContentSize();
+  };
+  let got = win.getContentSize();
+  if (got[0] === target.width && got[1] === target.height) return got;
+  got = set();
+  if (got[0] !== target.width || got[1] !== target.height) got = set();
+  return got;
+}
+
+/** 把窗口整体挪进该屏工作区（只挪不改大小；按客户区算，无边框窗口的阴影不算在内） */
+function fitIntoWorkArea(win, display) {
+  const wa = display && display.workArea;
+  if (!wa) return;
+  const move = () => {
+    const b = win.getBounds();
+    const cb = win.getContentBounds();
+    const dx = cb.x - b.x;   // 无边框窗口外框与客户区的偏移（阴影）
+    const dy = cb.y - b.y;
+    const cx = Math.max(wa.x, Math.min(cb.x, wa.x + wa.width - cb.width));
+    const cy = Math.max(wa.y, Math.min(cb.y, wa.y + wa.height - cb.height));
+    if (cx === cb.x && cy === cb.y) return true;
+    win.setPosition(cx - dx, cy - dy, false);
+    return false;
+  };
+  // 跨屏的 DPI 过渡会把位置再改回去一次，所以最多校正两遍；已在框内就直接返回
+  if (move()) return;
+  move();
+}
+
+/** 唯一入口：启动 / 松手改档 / 跨屏 都走这里 */
+function applyUiScale(value, reason = '') {
+  const scale = clampUiScale(value);
+  uiScale = scale;
+  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+  if (!win) return { ok: false, scale };
+
+  const display = screen.getDisplayMatching(win.getBounds());
+  uiScaleDisplayId = display ? display.id : null;
+
+  // 1) 先改缩放比：CSS 视口 = 客户区 / 缩放比，所以下面按比例放大客户区后视口仍是 1200×806
+  if (win.webContents && !win.webContents.isDestroyed()) {
+    win.webContents.setZoomFactor(scale / 100);
+  }
+
+  // 2) 再改客户区：最大化/全屏时尺寸由系统接管，硬改会把窗口弹回窗口模式
+  const target = uiSizeFor(scale, display);
+  if (!win.isMaximized() && !win.isFullScreen()) {
+    applyContentSize(win, target);
+    fitIntoWorkArea(win, display);
+  }
+
+  const got = win.getContentSize();
+  appLog('INFO', `ui-scale ${scale}% reason=${reason || '-'} display=${uiScaleDisplayId} content=${got[0]}x${got[1]} zoom=${scale / 100}`);
+  return { ok: true, scale, width: target.width, height: target.height, content: got, displayId: uiScaleDisplayId };
+}
+
+/** 启动时从配置里读一次档位（老配置存着 200 也按 175） */
+function bootUiScale() {
+  try {
+    const cfg = configStore ? configStore.get() : null;
+    return clampUiScale(cfg && cfg.opts ? cfg.opts.scale : UI_SCALE_MIN);
+  } catch {
+    return UI_SCALE_MIN;
+  }
+}
+
 function createMainWindow() {
+  const bootScale = bootUiScale();
+  const bootSize = uiSizeFor(bootScale, screen.getPrimaryDisplay());
+  uiScale = bootScale;
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 760,
+    width: bootSize.width,
+    height: bootSize.height,
     minWidth: 960,
     minHeight: 600,
     title: APP_TITLE,
@@ -878,6 +984,20 @@ function createMainWindow() {
     mainWindow = null;
   });
   attachRendererLogging(mainWindow, 'main');
+
+  // 0.2-14：创建即按配置档位设缩放比与客户区，加载完成后按同一档位再收一次（只这一次，不轮询）
+  mainWindow.webContents.setZoomFactor(bootScale / 100);
+  mainWindow.webContents.once('did-finish-load', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) applyUiScale(uiScale, 'startup');
+  });
+
+  // 0.2-14：只在「窗口挪到另一块屏」时才重算一次工作区钳制；同一屏内拖动什么都不做
+  mainWindow.on('move', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const d = screen.getDisplayMatching(mainWindow.getBounds());
+    if (!d || d.id === uiScaleDisplayId) return;
+    applyUiScale(uiScale, 'display-change');
+  });
 
   // 最大化状态变化 → 通知渲染层换图标
   const pushMaxState = () => {
@@ -1038,6 +1158,27 @@ function registerIpc() {
   ipcMain.handle('win:is-maximized', () => {
     const w = win();
     return !!(w && w.isMaximized());
+  });
+
+  /* ---------- 0.2-14：界面缩放（页面只报百分比，这里改缩放比 + 客户区） ---------- */
+  ipcMain.handle('ui:set-scale', (_event, payload) => {
+    const raw = payload && typeof payload === 'object' ? payload.scale : payload;
+    return applyUiScale(raw, 'slider');
+  });
+
+  ipcMain.handle('ui:get-scale', () => {
+    const w = win();
+    if (!w) return { scale: uiScale, base: { width: UI_BASE_W, height: UI_BASE_H }, content: null };
+    const d = screen.getDisplayMatching(w.getBounds());
+    return {
+      scale: uiScale,
+      base: { width: UI_BASE_W, height: UI_BASE_H },
+      content: w.getContentSize(),
+      contentBounds: w.getContentBounds(),
+      windowBounds: w.getBounds(),
+      display: d ? { id: d.id, workArea: d.workArea, bounds: d.bounds, scaleFactor: d.scaleFactor } : null,
+      maximized: w.isMaximized()
+    };
   });
 
   /* ---------- T05 阶段 C：串流画面挂进卡片 ---------- */
