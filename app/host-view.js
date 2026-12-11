@@ -44,7 +44,7 @@
      0.2-15：数据源就是 47990 /api/clients/list 的 streaming（证书级状态，和授权名单是同一个对象，
      所以「谁在连」不会出现 UUID 对不上的情况）。
      core 没有「只掐断这一路会话」的接口（实测 /api/stop 返回 444），按裁决降级：
-     按钮叫「停止服务」，横幅上写明会断开所有正在连的设备，验收文档记一笔。
+     按钮叫「停止服务」，横幅上写明会立刻断开所有正在连接的设备（实测：服务停止过程中 core 主动通知客户端终止，客户端立刻收到断连，不是等超时），验收文档记一笔。
      触发只有三处：进本机页、点刷新、窗口重获焦点 / 从最小化恢复。不加轮询、不加定时器。
      没有会话时容器是空 div（display:none），不占位。 */
   const SESS = { count: 0, names: [], at: 0 };
@@ -68,7 +68,7 @@
       <div class="panel host-block host-banner" style="border-color:#6b3a2b;background:#2a1712">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <span style="font-weight:600;color:#ffd7c4">正在被其他设备控制${who ? '（' + esc(who) + '）' : ''}</span>
-          <span class="host-mute" style="flex:1;min-width:200px">core 没有只断这一路的接口：点「停止服务」会断开所有正在连的设备</span>
+          <span class="host-mute" style="flex:1;min-width:200px">core 没有只断这一路的接口：点「停止服务」会立刻断开所有正在连接的设备</span>
           <button class="btn-mini" data-host-act="sess-stop">停止服务</button>
           <button class="btn-mini" data-host-act="sess-dismiss">了解</button>
         </div>
@@ -101,7 +101,7 @@
     <div class="host-blocks" id="hostSelfBlocks">
       ${bannerBlock()}
       <div class="panel host-block">
-        ${row('服务状态', 'core 以 Windows 服务运行；停止服务 = 断开所有正在连的设备；这里不轮询，点「刷新」才更新', `
+        ${row('服务状态', 'core 以 Windows 服务运行；停止服务会立刻断开所有正在连接的设备；这里不轮询，点「刷新」才更新', `
           <div class="host-svc">
             <span class="host-dot" id="hostSvcDot"></span>
             <span class="host-svc-state" id="hostSvcState">读取中…</span>
