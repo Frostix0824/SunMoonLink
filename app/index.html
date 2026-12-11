@@ -1301,11 +1301,13 @@ function smlDevicePayload(d){
 async function smlDeviceApi(kind, arg){
   if(!window.sunmoon || !window.sunmoon.devices) return null;
   try{
-    const list = kind === 'update'
+    const res = kind === 'update'
       ? await window.sunmoon.devices.update(arg.id, arg.patch)
       : await window.sunmoon.devices[kind](arg);
-    if(Array.isArray(list)) smlSetDevices(list);
-    return list;
+    /* 0.2-20：devices:remove 现在回 { ok, list, peerNotified }，其余仍回数组 */
+    const list = Array.isArray(res) ? res : (res && Array.isArray(res.list) ? res.list : null);
+    if(list) smlSetDevices(list);
+    return res;
   }catch(err){
     console.error('[SunMoonLink] 设备列表操作失败', kind, err);
     toast('设备列表保存失败');
@@ -1448,39 +1450,22 @@ function renderPane(){
   const me = all.filter(d=>d.self);
   const others = all.filter(d=>!d.self);
 
-  /* 0.2-15：只允许对方连本机的单向对端——本机授权名单里有、本机没有它那张卡。
-     去重只认 uuid：devices 的 peerUuid 与 /api/clients/list 的 uuid 是同一个值，
-     不按名字匹配（重名分不清，宁可多出一条也不误杀）。 */
-  const pairedUuids = new Set(others.map(d=>String(d.peerUuid||'').toUpperCase()).filter(Boolean));
-  const granted = (S.hostClients || []).filter(c=>c && c.uuid && !pairedUuids.has(String(c.uuid).toUpperCase()));
-
-  const hostItem = c => `
-    <div class="dev" data-uuid="${esc(c.uuid)}">
-      <div class="dev-ic"><svg class="ic"><use href="#i-shield"/></svg></div>
-      <div class="dev-info">
-        <div class="dev-nm"><span>${esc(c.name || '未知设备')}</span></div>
-        <div class="dev-st">
-          <i class="dot ${c.streaming?'ok':'off'}"></i>
-          <span>可用于连接本机</span>
-          <span class="dev-bidir one">单向</span>
-        </div>
-      </div>
-      <button class="dev-x" data-act="delhostclient" data-uuid="${esc(c.uuid)}" data-name="${esc(c.name||'')}"
-        style="flex:none;background:none;border:1px solid #3a4a6b;border-radius:5px;color:#8a94a6;padding:1px 6px;cursor:pointer;font:inherit;font-size:11px">删除</button>
-    </div>`;
-
+  /* 0.2-20：不再渲染「授权名单里有、卡片里没有」的单独一行。
+     名单与卡片由主进程互为镜像重建（重建完就是一张卡），界面上只有三种状态。 */
   const item = d => {
     const open = S.tabs.some(t=>t.dev===d.id);
     const on = S.cur === d.id && S.view === 'host';
+    const state = d.self
+      ? (S.tg.allowSelf ? '可被控制 · ' + d.screens + ' 屏' : '已关闭被控')
+      : (d.revoked ? '对方已删除' : '已配对 · ' + d.screens + ' 屏');
     return `
     <div class="dev ${on?'on':''} ${open?'open':''}" data-act="device" data-id="${d.id}">
       <div class="dev-ic"><svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg></div>
       <div class="dev-info">
         <div class="dev-nm"><span>${esc(d.name)}</span></div>
         <div class="dev-st">
-          <i class="dot ${d.online?'ok':'off'}"></i>
-          <span>${d.self ? (S.tg.allowSelf ? '可被控制 · ' + d.screens + ' 屏' : '已关闭被控') : ('已配对 · ' + d.screens + ' 屏')}</span>
-          ${d.self ? '' : (d.bidirectional ? '<span class="dev-bidir ok">双向</span>' : '<span class="dev-bidir one">单向</span>')}
+          <i class="dot ${(d.online && !d.revoked)?'ok':'off'}"></i>
+          <span>${state}</span>
         </div>
       </div>
       <i class="dev-open"></i>
@@ -1495,7 +1480,7 @@ function renderPane(){
     </div>
     <div class="dp-list">
       <div class="grp">本机</div>${me.map(item).join('')}
-      <div class="grp">其它设备</div>${(others.length || granted.length) ? (others.map(item).join('') + granted.map(hostItem).join(''))
+      <div class="grp">其它设备</div>${others.length ? others.map(item).join('')
         : '<div class="dp-empty">还没有设备。点右上角 + ，填对方 IP 和配对密码配对一台。</div>'}
     </div>`;
   putScroll([{ sel:'#devpane .dp-list', y: paneY }]);
@@ -1631,10 +1616,8 @@ function viewHost(){
     <div class="mt">
       <h1>${esc(d.name)}<button class="namemini" data-act="rename" title="修改名称"><svg class="ic"><use href="#i-pen"/></svg></button></h1>
       <div class="meta">
-        <span class="${d.paired?'on':'off'}"><i></i><span>${d.paired?'已配对':'未配对'}</span></span>
-        ${d.paired && !d.self ? (d.bidirectional ? '<span class="meta-bidir ok">双向配对</span>' : '<span class="meta-bidir one">单向配对</span>') : ''}
-        ${d.revoked ? '<span class="meta-bidir one" style="color:#ff9a8a">对方已删除本机</span>'
-          : (d.probed === 'offline' ? '<span class="meta-bidir one">离线</span>' : '')}
+        <span class="${(d.paired && !d.revoked)?'on':'off'}"><i></i><span>${d.revoked ? '对方已删除' : (d.paired ? '已配对' : '未配对')}</span></span>
+        ${d.revoked ? '' : (d.probed === 'offline' ? '<span class="meta-bidir one">离线</span>' : '')}
         <span class="sep"></span>
         <span>${d.host || '未填 IP'}</span>
         <span class="sep"></span>
@@ -1655,9 +1638,9 @@ function viewHost(){
     </span>
     <span class="splitwrap streamgroup">
       ${d.revoked
-        ? `<button class="stream" disabled title="对方把本机从它的信任名单里删掉了，两个按钮都不再动作">
-             <svg class="ic"><use href="#i-trash"/></svg><span>对方已删除</span></button>
-           <button class="caret" data-act="deldev" title="删除设备"><svg class="ic"><use href="#i-trash"/></svg></button>`
+        ? `<button class="stream" data-act="deldev" title="对方已把本机从它的信任名单里删掉了">
+             <svg class="ic"><use href="#i-trash"/></svg><span>从列表移除</span><span class="cm">（对方已删除我）</span></button>
+           <button class="caret" data-act="repair" title="重新配对"><svg class="ic"><use href="#i-plus"/></svg></button>`
         : `<button class="stream" data-act="${d.paired?'stream':'repair'}">
              <svg class="ic"><use href="#${d.paired?'i-play':'i-plus'}"/></svg><span>${d.paired?'开始串流':'配对'}</span>
            </button>
@@ -4751,10 +4734,11 @@ document.addEventListener('click', async e=>{
     return;
   }
   if(act==='refreshList'){
+    /* 0.2-20：刷新只做「名单 ⇄ 卡片」镜像 + 左栏重绘。
+       不再顺手 loadSelfHardware(true)（那会同步拉起 PowerShell，冷启动 0.5–1.5 秒），
+       也不再让 HostView.refreshAll 去逐台探活。硬件只在启动和进「设备信息」时查。 */
     await smlDeviceApi('list');
-    await loadHostClients();        // 0.2-15：单向对端也跟着刷新
-    if(window.HostView && window.HostView.refreshAll) window.HostView.refreshAll();
-    await loadSelfHardware(true);   // 硬件只在手动刷新时重查
+    await loadHostClients();
     render();
     toast('设备列表已刷新');
     return;
@@ -4775,24 +4759,38 @@ document.addEventListener('click', async e=>{
     S.fold[f] = !S.fold[f];
     const foldEl = el.closest('.fold');
     if(foldEl) foldEl.classList.toggle('open', !!S.fold[f]);
+    /* 0.2-20：硬件信息只在真正打开「本机 → 设备信息」时重查，30 秒节流；
+       平时刷新列表不再碰 PowerShell。 */
+    if(f === 'selfInfo' && S.fold[f]) loadSelfHardware(true);
     return;
   }
   if(act==='deldev'){
     const d = curDev();
     if(!d || d.self) return;
     const nm = d.name;
+    const alreadyRevoked = !!d.revoked;
     askConfirm({
       title:'删除这台设备？',
-      desc:'删除后需要重新配对才能再连上，只影响本机的设备列表。',
+      desc: alreadyRevoked
+        ? '这台设备已经把本机删掉了。从列表移除只是清掉本机这张卡。'
+        : '两边会一起删除：本机会通知对方移除本机，对方下次连你也会被拒。',
       ok:'删除',
       onOk: async ()=>{
         S.tabs = S.tabs.filter(t=>t.dev !== d.id);
         if(S.active !== null && !S.tabs.some(t=>t.id === S.active)){ S.active = null; S.remote = false; }
-        await smlDeviceApi('remove', d.id);
+        const res = await smlDeviceApi('remove', d.id);
         const rest = Object.keys(DEVICES).filter(k=>!DEVICES[k].self);
         S.cur = rest[0] || 'me';
         render();
-        toast('已删除 ' + nm);
+        if(!res || res.ok === false){
+          toast('删除失败：' + ((res && res.error) || '接口没返回原因'), 4000);
+        } else if(alreadyRevoked){
+          toast('已从列表移除 ' + nm);
+        } else if(res.peerNotified === false){
+          toast('已删除 ' + nm + '。对方当前离线，没能通知到它，它下次连你会被拒', 5000);
+        } else {
+          toast('已删除 ' + nm + '，对方也已移除');
+        }
       }
     });
     return;
@@ -4969,15 +4967,23 @@ function bidirReasonText(code){
 }
 function showBidirReason(code){
   askConfirm({
-    title: '为什么是单向配对？',
-    desc: bidirReasonText(code) + '<br><br>单向也能正常使用：这台电脑可以连对方，只是对方连回来时还要再配一次。',
+    title: '配对已完成，对方证书没导入',
+    desc: bidirReasonText(code) + '<br><br>这台电脑可以先连对方；等上面的问题解决后，再点一次「重新配对」即可双向直连。',
     ok: '知道了'
   });
 }
 
 /* 0.2-10：本机信息（名称/系统/CPU/显卡/屏幕/IP）只在启动和点「刷新」时取一次；
    主进程内部缓存，不进轮询。取不到就给空值，界面上显示「—」。 */
+/* 0.2-20：硬件信息（CPU/GPU/屏幕）走 PowerShell 查询，冷启动 0.5–1.5 秒。
+   只在启动取一次，之后仅进「本机 → 设备信息」时重查，30 秒节流；刷新列表不再触发。 */
+let SELF_HW_AT = 0;
 async function loadSelfHardware(refresh){
+  if(refresh){
+    const now = Date.now();
+    if(now - SELF_HW_AT < 30000) return;
+  }
+  SELF_HW_AT = Date.now();
   if(!window.sunmoon || !window.sunmoon.system || !window.sunmoon.system.info) return;
   let hw = null;
   try { hw = await window.sunmoon.system.info({ refresh: !!refresh }); } catch(_) { hw = null; }
@@ -5028,6 +5034,54 @@ window.addEventListener('resize', ()=>{ refreshScaleAvail(); });
 window.addEventListener('focus', ()=>{ refreshScaleAvail(); });
 render();
 loadSelfHardware();
+
+/* 0.2-20：页面可见时每 5 秒同步一次「本机信任名单 ⇄ 设备卡」。
+   只打 127.0.0.1:47990（单次 <5ms），有变化才重绘左栏；不启动 PowerShell、不探活对端。 */
+let DEV_SYNC_BUSY = false;
+let DEV_SYNC_SIG = '';
+function devSyncSig(list){
+  return (list || []).filter(d=>d && d.id !== 'me').map(d => [
+    d.id, d.name, d.host, d.paired?1:0, d.revoked?1:0, d.peerUuid || '',
+    Array.isArray(d.screensList) ? d.screensList.length : 0
+  ].join('~')).sort().join('|');
+}
+async function syncDeviceListFromCerts(force){
+  if(DEV_SYNC_BUSY || !window.sunmoon || !window.sunmoon.devices || !window.sunmoon.devices.sync) return;
+  if(document.visibilityState !== 'visible') return;
+  DEV_SYNC_BUSY = true;
+  try{
+    const res = await window.sunmoon.devices.sync();
+    const list = Array.isArray(res) ? res : (res && Array.isArray(res.list) ? res.list : null);
+    if(!list) return;
+    const sig = devSyncSig(list);
+    if(!force && sig === DEV_SYNC_SIG) return;
+    DEV_SYNC_SIG = sig;
+    smlSetDevices(list);
+    if(!DEVICES[S.cur]) S.cur = 'me';
+    /* 正在串流时只重绘左栏，绝不整页 render（会卸掉原生画面窗口） */
+    if(S.remote) renderPane();
+    else { render(); }
+  }catch(_){ /* 服务没起：下一轮再试 */ }
+  finally{ DEV_SYNC_BUSY = false; }
+}
+syncDeviceListFromCerts(true);
+setInterval(()=>syncDeviceListFromCerts(false), 5000);
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'visible') syncDeviceListFromCerts(false);
+});
+
+/* 0.2-20：旧版配对留下的「只有证书、从未产生会话」条目，只提示一次，不自动删除。 */
+try{
+  const hintKey = 'sml-orphan-hint-0.2.20';
+  if(window.sunmoon && window.sunmoon.devices && window.sunmoon.devices.orphans && !localStorage.getItem(hintKey)){
+    window.sunmoon.devices.orphans().then(list=>{
+      if(Array.isArray(list) && list.length){
+        toast(`检测到 ${list.length} 条旧版配对留下的证书，从未产生过会话，建议点一次重新配对`, 7000);
+      }
+      try{ localStorage.setItem(hintKey, '1'); }catch(_){}
+    }).catch(()=>{});
+  }
+}catch(_){}
 
 /* 自动化验证：主进程带 SML_RENDER_AUTOMOUNT=1 时替我们点一次「开始串流」——
  * 现在画面只在标签页里有，所以先开标签再挂载，直连挂载会挂到 0×0 上。 */
