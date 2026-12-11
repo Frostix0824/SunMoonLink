@@ -243,8 +243,10 @@
     if (!box) return;
     const list = (a && a.list) || [];
     if (!list.length) { box.innerHTML = '<span class="host-mute">没有找到网卡地址</span>'; return; }
+    // 真实网卡排前面，虚拟网卡统一沉底；sort 稳定，同类内部保持系统返回顺序
+    const ordered = list.slice().sort((x, y) => (x.virtual ? 1 : 0) - (y.virtual ? 1 : 0));
     const masked = box.classList.contains('masked');
-    box.innerHTML = list.map((x) => {
+    box.innerHTML = ordered.map((x) => {
       const shown = masked ? '_._._._' : String(x.ip || '');
       const tag = x.virtual ? ' · 虚拟网卡' : '';
       return `<div class="add2-ip" data-ip="${esc(x.ip || '')}">` +
@@ -272,14 +274,19 @@
 
   function onDialogOpen() {
     updateHide();
-    // 每次打开都回到「遮住」状态，密码框留空不预填
+    // 每次打开都回到「遮住」状态；密码框预填当前值并强制打码
     const box = $('addIpList');
     if (box) {
       box.classList.add('masked');
       box.innerHTML = '<span class="host-mute">读取中…</span>';
     }
     const ipw = $('pairPwdNew');
-    if (ipw) ipw.value = '';
+    if (ipw) { ipw.type = 'password'; ipw.value = '0000'; }
+    if (window.sunmoon && window.sunmoon.config) {
+      window.sunmoon.config.get().then((c) => {
+        if (ipw && (!ipw.value || ipw.value === '0000')) ipw.value = (c && c.pairingPassword) || '0000';
+      }).catch(() => {});
+    }
     refreshDialog();
   }
   function onDialogClose() {

@@ -867,18 +867,24 @@ html[data-theme=dark] .sec-t h3{color:var(--ink)}
 
 .rowx{display:flex;align-items:center;gap:10px}
 /* 0.2-09b：「+」弹窗两页（左栏目 + 右内容），视觉沿用设备页 */
-.cdlg.add2{width:640px;max-width:94vw;padding:0;display:flex;overflow:hidden;align-items:stretch}
+.cdlg.add2{width:640px;max-width:94vw;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.add2-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;height:44px;flex:none;padding:0 8px 0 20px;border-bottom:1px solid var(--line)}
+.add2-hd .t{font-size:13.5px;font-weight:600;color:var(--ink);white-space:nowrap}
+.add2-body{display:flex;align-items:stretch;flex:1;min-height:0;overflow:hidden}
 .add2-side{width:182px;flex:none;padding:14px 8px;border-right:1px solid var(--line);background:#fafbfd;display:flex;flex-direction:column;gap:2px}
 .add2-t{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;font-size:12px;color:var(--ink-2);cursor:pointer;transition:background .15s,color .15s}
 .add2-t:hover{background:#f1f3f7}
 .add2-t.on{background:var(--brand-weak);color:var(--brand);font-weight:600}
 .add2-t .ic{width:15px;height:15px;flex:none}
 .add2-main{flex:1;min-width:0;padding:20px 20px 16px;position:relative}
-.add2-x{position:absolute;right:10px;top:10px;width:26px;height:26px;border:0;background:transparent;color:var(--sub);cursor:pointer;display:grid;place-items:center;border-radius:7px}
+.add2-x{width:28px;height:28px;border:0;background:transparent;color:var(--ink-2);cursor:pointer;display:grid;place-items:center;border-radius:7px;padding:0}
 .add2-x:hover{background:#f1f3f7;color:var(--ink)}
 .add2-x svg{width:13px;height:13px}
 .add2-pwd{display:flex;gap:8px;margin-top:12px;align-items:center}
 .add2-pwd .pwdin{margin:0;flex:1}
+.pwd-wrap{position:relative;flex:1;min-width:0;display:flex;align-items:center}
+.pwd-wrap .pwdin{margin:0;flex:1;padding-right:36px}
+.pwd-wrap .mini-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%)}
 .add2-iph{display:flex;align-items:center;gap:8px;margin-top:18px;font-size:11.5px;color:var(--sub)}
 .mini-eye{width:24px;height:24px;border:1px solid var(--line);background:#fff;border-radius:6px;display:grid;place-items:center;cursor:pointer;color:var(--sub)}
 .mini-eye .ic{width:14px;height:14px}
@@ -887,6 +893,7 @@ html[data-theme=dark] .sec-t h3{color:var(--ink)}
 .add2-ipv{font-family:ui-monospace,Consolas,monospace;color:var(--ink);letter-spacing:.5px}
 .add2-ipn{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-theme=dark] .add2-side{background:#171c24;border-color:#262d39}
+html[data-theme=dark] .add2-hd{border-color:#262d39}
 html[data-theme=dark] .add2-t:hover,html[data-theme=dark] .add2-x:hover{background:#232a35}
 html[data-theme=dark] .mini-eye{background:#1e242e;border-color:#2c3440}
 html[data-theme=dark] .add2-ip{border-color:#262d39}
@@ -3598,12 +3605,16 @@ function askAdd(dev){
   if(!m){ m = document.createElement('div'); m.id='addbox'; m.className='cmask'; document.body.appendChild(m); }
   m.dataset.dev = d ? d.id : '';
   m.innerHTML = `<div class="cdlg add2">
+    <div class="add2-hd">
+      <span class="t">配对设备</span>
+      <button class="add2-x" data-act="addClose" title="关闭" aria-label="关闭"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="add2-body">
     <div class="add2-side">
       <div class="add2-t on" data-act="addtab" data-t="client"><svg class="ic"><use href="#i-screens"/></svg><span>连接其他设备</span></div>
       <div class="add2-t" data-act="addtab" data-t="host"><svg class="ic"><use href="#i-monitor"/></svg><span>被其他设备连接</span></div>
     </div>
     <div class="add2-main">
-      <button class="add2-x" data-act="addClose" title="关闭"><svg><use href="#i-x"/></svg></button>
       <div class="add2-page" id="addPageClient">
         <div class="ct">连接其他设备</div>
         <div class="cd">填对方在「被其他设备连接」里设过的配对密码。</div>
@@ -3619,8 +3630,11 @@ function askAdd(dev){
         <div class="ct">被其他设备连接</div>
         <div class="cd">对方在「连接其他设备」里填下面这些地址之一，再加上这里的配对密码。</div>
         <div class="add2-pwd">
-          <input class="pwdin" id="pairPwdNew" type="password" maxlength="16" placeholder="新的配对密码（空着就不改）" autocomplete="new-password">
-          <button class="cbtn pri" data-act="pairPwdSave">确定</button>
+          <div class="pwd-wrap">
+            <input class="pwdin" id="pairPwdNew" type="password" maxlength="16" placeholder="设置配对密码（默认 0000）" autocomplete="new-password">
+            <button class="mini-eye" data-act="pwdEye" title="显示 / 隐藏密码" aria-label="显示或隐藏密码"><svg class="ic"><use href="#i-eye"/></svg></button>
+          </div>
+          <button class="cbtn pri" data-act="pairPwdSave">保存</button>
         </div>
         <div class="add2-iph">
           <span>本机地址</span>
@@ -3633,6 +3647,7 @@ function askAdd(dev){
           <button class="cbtn" data-host-act="go-self">去本机页看服务</button>
         </div>
       </div>
+    </div>
     </div>
   </div>`;
   m.classList.add('show');
@@ -4426,14 +4441,20 @@ document.addEventListener('click', async e=>{
     }
     return;
   }
+  if(act==='pwdEye'){
+    const i = document.getElementById('pairPwdNew');
+    if(i){ i.type = i.type === 'password' ? 'text' : 'password'; if(i.focus) i.focus(); }
+    return;
+  }
   if(act==='pairPwdSave'){
     const i = document.getElementById('pairPwdNew');
     const pw = (i ? i.value : '').trim();
+    if(!pw){ toast('配对密码不能为空'); return; }
     if(!/^[A-Za-z0-9]{4,16}$/.test(pw)){ toast('配对密码是 4–16 位字母或数字'); return; }
     if(!window.sunmoon || !window.sunmoon.config){ toast('当前环境不能保存配置'); return; }
     await window.sunmoon.config.set({ pairingPassword: pw });
-    if(i) i.value = '';
-    toast('配对密码已更新，新设备可以立刻用新密码配对');
+    if(i){ i.type = 'password'; i.value = pw; }
+    toast('配对密码已保存，新设备可以立刻用新密码配对');
     return;
   }
   if(act==='selfNameSave'){
