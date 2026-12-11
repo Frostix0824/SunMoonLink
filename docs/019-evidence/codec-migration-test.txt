@@ -1,0 +1,14 @@
+PASS 旧配置 codec 迁成 [H.264]
+PASS 旧 opts.dec 迁成 H.264 硬解
+PASS codecMigrated=true
+PASS 打印 SMLCodec 迁移日志
+PASS 迁移结果已落盘
+PASS 二次启动不重复迁移（codec 仍 H.264）
+PASS 用户手选 AV1 后重启不被覆盖
+PASS 全新安装默认 codec=[H.264]
+PASS 全新安装 codecMigrated=true
+PASS H.264-only 旧配置不打迁移日志
+PASS H.264-only 旧配置盖 codecMigrated
+PASS 小写 av1/hevc 被迁移
+
+12 passed, 0 failed
