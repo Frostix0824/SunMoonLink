@@ -246,6 +246,9 @@ html[data-theme=dark] .dev-bidir.one,html[data-theme=dark] .meta-bidir.one{backg
 .streamgroup.off .stream{background:#cfd6e3;box-shadow:none;cursor:not-allowed}
 .streamgroup.off .stream:hover{transform:none;filter:none;box-shadow:none}
 .streamgroup.off .caret:hover{filter:none}
+/* 0.2-18 复测：revoked（对方已删除）态右侧 caret 仍可点开详情，去掉蓝色高亮，改灰底 + 手型 */
+.streamgroup .caret.revoked-caret{background:#cfd6e3;color:#8a93a3;box-shadow:none;cursor:pointer}
+.streamgroup .caret.revoked-caret:hover{filter:none;background:#c3cad6}
 .streamgroup .caret .ic,.filegroup .fcaret .ic{width:12px;height:12px;transform:none;transition:transform .2s cubic-bezier(.2,.9,.3,1)}
 .splitwrap.open .caret .ic,.splitwrap.open .fcaret .ic{transform:rotate(180deg)}
 .splitwrap.open .caret{filter:brightness(.92)}
@@ -622,6 +625,17 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .rball.peek.awake{transform:none}
 .remote.full{inset:0;z-index:70}
 .remote.full .rtop{background:#0e1118}
+/* 0.2-18 复测：浅色模式下串流顶部功能栏跟随浅色（原先写死深色 #0e1118） */
+html[data-theme=light] .rtop,
+html[data-theme=light] .remote.full .rtop{background:#f4f6fa;border-bottom-color:#e2e7ef}
+html[data-theme=light] .rf{color:#3c4658}
+html[data-theme=light] .rf:hover{background:#e4e9f2;color:#1c2433}
+html[data-theme=light] .rf.on{background:rgba(47,107,245,.14);color:#2456d6}
+html[data-theme=light] .rf.on .ic{color:#2f6bf5}
+html[data-theme=light] .rstat{background:#fff;border-color:#e2e7ef;color:#2a3342}
+html[data-theme=light] .rstat .sep{background:#d8dee8}
+html[data-theme=light] .rstat .k{color:#7a8496}
+html[data-theme=light] #rFps{color:#1f6fe5 !important}
 .remote.full .rball{display:grid}
 .remote.noball .rball{display:none}
 .remote.nostat .rstat{display:none}
@@ -652,11 +666,7 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .rmenu.show{display:block}
 .rmenu.narrow{width:186px;padding:6px 8px 8px}
 .ritem{display:flex;align-items:center;justify-content:space-between;gap:8px;height:28px;line-height:28px;padding:0 8px;border-radius:7px;color:#cfd6e2;font-size:12px;cursor:default}
-/* 0.2-18 §4：外设/功能一级菜单两列网格，5 个二级项拍平成两列，高度减半；.mt/.rr 跨整行 */
-.rmenu.menu-grid2.show,.fmenu.menu-grid2.show{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-content:start}
-.rmenu.menu-grid2 .mt,.fmenu.menu-grid2 .mt{grid-column:1/-1;margin-bottom:2px}
-.rmenu.menu-grid2 .ritem,.fmenu.menu-grid2 .ritem{height:28px;min-height:28px;padding:0 8px}
-.rmenu.menu-grid2 .rr,.fmenu.menu-grid2 .rr{grid-column:1/-1}
+/* 0.2-18 复测：外设/功能一级菜单恢复单列（两列被真机否决）；28px 行高/紧凑内边距保留，960×600 不滚动 */
 .ritem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ritem .ic{width:11px;height:11px;color:#8b93a1;transform:rotate(-90deg);flex:none}
 .ritem:hover,.ritem.on{background:rgba(255,255,255,.1);color:#fff}
@@ -871,6 +881,8 @@ html[data-theme=dark] .cbtn.danger:hover{background:#d43a3f;border-color:#d43a3f
 html[data-theme=dark] .cbtn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
 html[data-theme=dark] .cbtn.pri:hover{background:#3b74ff;border-color:#3b74ff}
 html[data-theme=dark] .stream.off{background:#2a313d}
+html[data-theme=dark] .streamgroup .caret.revoked-caret{background:#2a313d;color:#9aa4b4}
+html[data-theme=dark] .streamgroup .caret.revoked-caret:hover{background:#333c49}
 html[data-theme=dark] .tab-add:hover{background:#20262f;color:var(--ink)}
 html[data-theme=dark] .tab .x:hover{background:#2b3340;color:var(--ink-2)}
 html[data-theme=dark] .sitem{color:var(--ink-2)}
@@ -1027,6 +1039,10 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
 .vcard-body #videoSlots{width:100%;height:100%;display:flex;gap:8px}
 .vcard-body .vslot{flex:1 1 0;min-width:0;height:100%;background:#000;border-radius:10px;border:2px solid #26303f;box-sizing:border-box;transition:box-shadow .12s ease,border-color .12s ease;position:relative}
 .vcard-body .vslot .vtag{position:absolute;left:8px;top:6px;font-size:11px;color:#9fb0c6;background:rgba(8,12,18,.6);padding:1px 6px;border-radius:6px;pointer-events:none}
+/* 0.2-18 复测：串流全屏时画面贴边，去掉卡片 10px 内边距 / 2px 描边 / 圆角，消除“嵌在框里”的外圈边 */
+.win.streaming .vcard-body{padding:0}
+.win.streaming #videoSlots{gap:0}
+.win.streaming .vcard-body .vslot{border-width:0;border-radius:0}
 .vcard-body .vslot.solo .vtag{display:none}
 .vcard-foot{display:flex;align-items:center;gap:8px;padding:0 14px 6px;font-size:12px;color:#9fb0c6;line-height:20px}
 .vcard-foot .vsep{color:#3a4658}
@@ -1666,7 +1682,7 @@ function viewHost(){
       ${d.revoked
         ? `<button class="stream off" disabled title="对方已把本机从它的信任名单里删掉了；点右侧箭头打开详情，删除入口在详情页底部">
              <svg class="ic"><use href="#i-trash"/></svg><span>对方已删除</span></button>
-           <button class="caret" data-act="device" data-id="${d.id}" title="选中并打开设备详情"><svg class="ic"><use href="#i-chev"/></svg></button>`
+           <button class="caret revoked-caret" data-act="device" data-id="${d.id}" title="选中并打开设备详情"><svg class="ic"><use href="#i-chev"/></svg></button>`
         : `<button class="stream" data-act="${d.paired?'stream':'repair'}">
              <svg class="ic"><use href="#${d.paired?'i-play':'i-plus'}"/></svg><span>${d.paired?'开始串流':'配对'}</span>
            </button>
@@ -2096,17 +2112,15 @@ function renderFloatMenus(){
     const m = win.querySelector('.fmenu'), sub = win.querySelector('.fsub');
     if(!m || !sub) return;
     if(!f.menu){
-      m.classList.remove('show','menu-grid2','narrow'); m.innerHTML = '';
+      m.classList.remove('show','narrow'); m.innerHTML = '';
       sub.classList.remove('show'); sub.innerHTML = '';
       return;
     }
     const gs = SUB_MAP[f.menu];
     if(gs && (!f.menu2 || gs.indexOf(f.menu2) < 0)) f.menu2 = null;
     m.classList.add('show');
-    // 0.2-18 §4：浮窗里的外设/功能同样走两列网格，与会话页一套样式
-    const grid2f = f.menu === 'periph' || f.menu === 'tools';
-    m.classList.toggle('menu-grid2', grid2f);
-    m.classList.toggle('narrow', !grid2f && !!gs);
+    // 0.2-18 复测：浮窗外设/功能同样恢复单列
+    m.classList.toggle('narrow', !!gs);
     m.innerHTML = (RMENUS[f.menu] || RMENUS.quality)();
     const open = !!gs && !!f.menu2 && gs.indexOf(f.menu2) >= 0;
     sub.classList.toggle('show', open);
@@ -2458,10 +2472,8 @@ function renderMenu(){
   if(!box || !rem) return;
   const open = !!S.menu && S.remote;
   box.classList.toggle('show', open);
-  // 0.2-18 §4：外设/功能一级菜单走两列网格（376 宽），不再用 186 narrow 竖排
-  const grid2 = S.menu === 'periph' || S.menu === 'tools';
-  box.classList.toggle('menu-grid2', grid2);
-  box.classList.toggle('narrow', !grid2 && !!SUB_MAP[S.menu]);
+  // 0.2-18 复测：外设/功能恢复单列 narrow；紧凑行高保留，保证 960×600 无滚动条
+  box.classList.toggle('narrow', !!SUB_MAP[S.menu]);
   if(!open){ box.innerHTML = ''; renderSub(); return; }
   const gs = SUB_MAP[S.menu];
   if(gs && (!S.menu2 || gs.indexOf(S.menu2) < 0)) S.menu2 = null;
@@ -2631,10 +2643,19 @@ const tabIdByKey = (key) => {
 function reconnectBtn(show, text){
   const btn = document.getElementById('videoReconnect');
   if(btn){ btn.style.display = show ? '' : 'none'; if(text) btn.textContent = text; }
+  updateReconnectFoot();
 }
 function reconnectCancelBtn(show){
   const btn = document.getElementById('videoReconnectCancel');
   if(btn) btn.style.display = show ? '' : 'none';
+  updateReconnectFoot();
+}
+/* 0.2-18 复测：两个重连按钮都隐藏时，把空的 .vcard-foot 也收起，避免串流画面底部留 6px 黑边 */
+function updateReconnectFoot(){
+  const foot = document.querySelector('#remote .vcard-foot');
+  if(!foot) return;
+  const any = [...foot.querySelectorAll('button')].some(b => getComputedStyle(b).display !== 'none');
+  foot.style.display = any ? 'flex' : 'none';
 }
 
 function slotElOf(tabId){
@@ -2650,7 +2671,9 @@ let slotGeomObserver = null;
 function markSlotGeomDirty(){ slotGeomVersion++; }
 function readSlotGeom(el){
   const r = el.getBoundingClientRect();
-  return { css:{ x:r.left, y:r.top, w:r.width, h:r.height }, topInset:chromeTopInset(), dpr:window.devicePixelRatio || 1 };
+  const cs = getComputedStyle(el);
+  return { css:{ x:r.left, y:r.top, w:r.width, h:r.height }, topInset:chromeTopInset(), dpr:window.devicePixelRatio || 1,
+    border:{ l:parseFloat(cs.borderLeftWidth)||0, t:parseFloat(cs.borderTopWidth)||0, r:parseFloat(cs.borderRightWidth)||0, b:parseFloat(cs.borderBottomWidth)||0 } };
 }
 function slotGeomOf(el){
   if(!el) return null;
@@ -2688,23 +2711,51 @@ function rectOfEl(el){
   const topPx = Math.round(g.topInset * dpr);
   const natY = Math.round(g.css.y * dpr);
   const cut = Math.max(0, topPx - natY);   // 槽位本来就低于工具栏时让位量为 0，不重复扣
-  const x = Math.round(g.css.x * dpr);
-  const y = natY + cut;
-  const w = Math.max(1, Math.round(g.css.w * dpr));
-  const h = Math.round(g.css.h * dpr) - cut;
-  // 0.2-13：工具条菜单/子菜单/悬浮球菜单/文件传输都是 HTML，原生 overlay 会盖在上面。
-  // 这些面板开着时把 overlay 报成 0×0 让 core 收起，关掉后下一拍自动回来。
-  if(htmlSurfaceOpen()) return { x:0, y:0, w:0, h:0 };
+  let x = Math.round(g.css.x * dpr);
+  let y = natY + cut;
+  let w = Math.max(1, Math.round(g.css.w * dpr));
+  let h = Math.round(g.css.h * dpr) - cut;
+  // 0.2-18 复测：overlay 对齐内容盒，扣掉 .vslot 描边，避免盖住边框/圆角
+  x += Math.round(g.border.l * dpr);
+  y += Math.round(g.border.t * dpr);
+  w -= Math.round((g.border.l + g.border.r) * dpr);
+  h -= Math.round((g.border.t + g.border.b) * dpr);
+  // 全屏模态（文件传输）/悬浮球菜单：原生 overlay 会盖住 HTML，直接报 0×0 让 core 收起。
+  if(S.ft && S.ft.open) return { x:0, y:0, w:0, h:0 };
+  if(S.ballMenu) return { x:0, y:0, w:0, h:0 };
+  // 0.2-18 复测：顶部功能菜单（画质/窗口/音频/外设/功能）不再整屏隐藏，
+  // overlay 顶部让到菜单底边之下，菜单与串流画面同屏显示；菜单关闭后下一拍自动恢复。
+  const avoidCss = menuAvoidBottomCss(el, g);
+  if(avoidCss > 0){
+    const avoidPx = Math.round(avoidCss * dpr);
+    if(avoidPx > y){
+      const bottom = y + h;
+      y = avoidPx;
+      h = bottom - y;
+    }
+  }
   // 让位后只剩一条薄片就别挂了：core 收到 0×0 会 SW_HIDE
-  if(h < 200) return { x:0, y:0, w:0, h:0 };
+  if(h < 200 || w < 200) return { x:0, y:0, w:0, h:0 };
   return { x, y, w, h };
 }
 
-/* 有必须画在画面之上的 HTML 面板在显示（工具条菜单/子菜单/悬浮球菜单/文件传输） */
-function htmlSurfaceOpen(){
-  if(S.menu || S.menu2 || S.ballMenu) return true;
-  if(S.ft && S.ft.open) return true;
-  return false;
+/* 顶部下拉菜单（会话页 #rmenu/#rsub、浮窗 .fmenu/.fsub）底边的视口 CSS 坐标。
+   只统计与本槽位纵向相交的菜单，避免别的浮窗里的菜单误伤主会话。 */
+function menuAvoidBottomCss(el, g){
+  const scope = (el && el.closest && el.closest('.floatwin')) || document.getElementById('remote') || document;
+  const sels = ['#rmenu.show', '#rsub.show', '.fmenu.show', '.fsub.show'];
+  const slotTop = g ? g.css.y : 0;
+  const slotBottom = g ? g.css.y + g.css.h : Infinity;
+  let bottom = 0;
+  for(const sel of sels){
+    scope.querySelectorAll(sel).forEach(m=>{
+      const r = m.getBoundingClientRect();
+      if(r.width < 2 || r.height < 2) return;
+      if(r.bottom <= slotTop + 1 || r.top >= slotBottom - 1) return;
+      if(r.bottom > bottom) bottom = r.bottom;
+    });
+  }
+  return bottom;
 }
 
 /* 顶部功能栏底边（窗口内坐标，CSS px）。真全屏 / 未渲染时返回 0 */function chromeTopInset(){
@@ -2737,6 +2788,7 @@ function syncSlots(){
   const sc = t.screen;
   const nm = (sc !== null && sc !== undefined && d.screensList && d.screensList[sc]) ? d.screensList[sc].n : '画面';
   el.querySelector('.vtag').textContent = nm;
+  updateReconnectFoot();
 }
 
 /* 给测试脚本用的实时回显：CSS 矩形 + dpr + 页面尺寸，和送到渲染端的物理矩形同源，
