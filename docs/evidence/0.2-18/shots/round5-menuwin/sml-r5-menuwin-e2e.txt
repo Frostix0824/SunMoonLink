@@ -1,0 +1,54 @@
+0.2-18 第五轮 · 独立置顶菜单窗 CDP E2E 原始输出
+实例：CDP 127.0.0.1:9333，profile %TEMP%\sml-dev-profile，分支 main，代码提交 306e12d
+说明：菜单窗 E2E 用强制 S.remote=true + #remote.show 验证桥接/窗口/动作（无真实 core）；
+      真实串流矩形稳定性见文末 live rect 段（真实拉流，tab1 mounted）。
+
+=== 1) sml-menuwin.cjs：音频/画质/外设 + 点击/下拉/Esc/重开 ===
+main menuWin bridge: true
+IS_MENU_WIN(main): false
+main menuWinShown: true
+menu window panel: {
+  "cls": "rmenu show",
+  "text": "音频 音量 100% 被控端静音 音质 高 中 低",
+  "mids": 5,
+  "rect": { "x": 14, "y": 14, "w": 376, "h": 125 }
+}
+after click 中 -> main S.opts.aQuality = 中
+after select 1080P -> main S.opts.res = 1080P
+avoid when standalone = 0
+after Esc -> main menuWinShown: false  S.menu: null
+reopen periph menuWinShown: true
+final menuWinShown: false
+DONE
+
+=== 2) sml-slider.cjs：滑块拖动本地同步 + 开关回传 + 关闭 ===
+slider before: {"mid":"m1_4esr3","val":"100","p":"100%","b":"100%"}
+slider after menu: {"val":"42","p":"42%","b":"42%"}  main: {"vol":42}
+toggle before: {"mute":false}  after: {"mute":true}  switchClass: rsw on
+close: main rmenu.show = false
+
+=== 3) sml-twopanel.cjs：外设一级 + 鼠标二级并排几何 + 二级芯片点击 ===
+TWO-PANEL {
+  "win": { "iw": 611, "ih": 206, "ow": 611, "oh": 206 },
+  "panels": [
+    { "cls": "rmenu show narrow", "left": 14,  "top": 43, "w": 248, "h": 178, "text": "外设 鼠标 键盘 手柄 麦克风 设备转发" },
+    { "cls": "rsub show",         "left": 251, "top": 43, "w": 346, "h": 141, "text": "鼠标 鼠标模式 自动 绝对 相对 指针速度 点击锁定鼠标" }
+  ],
+  "overflow": false
+}
+click chip: clicked
+main state after click: {"mouse":"自动","menu2":"mouse"}
+
+=== 4) sml-rectlive.cjs：真实串流，开菜单前后 core 下发矩形（rectOfEl）===
+（真实拉流：主机 10.126.126.22，smcore.exe --host 10.126.126.22 --pin 1234
+  --child-of 0x9D0F32 --slot-rect 0,134,1200,672 --seconds 0 --width 1920 --height 1080）
+DUMP slotRect(.vslot/#remote getBoundingClientRect, CSS px dpr=1):
+  { "x": 0, "y": 82, "width": 1200, "height": 724, "top": 82, "bottom": 806 }
+rectOfEl BASE  = { "x": 0, "y": 134, "w": 1200, "h": 672 }
+rectOfEl OPEN  = { "x": 0, "y": 134, "w": 1200, "h": 672 }
+rectOfEl CLOSE = { "x": 0, "y": 134, "w": 1200, "h": 672 }
+CORE_RECT_IDENTICAL = true
+
+注：rectOfEl 比 .vslot 顶边多 52px（82->134）是 0.2-13 既有的「原生 overlay 让开顶部功能栏」
+cut 逻辑（#remote .rtop 工具栏底边），属设计行为；独立菜单窗开启后 menuAvoidBottomCss 归零，
+不再为顶部菜单额外下移/缩高。
