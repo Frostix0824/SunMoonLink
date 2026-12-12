@@ -217,6 +217,11 @@ contextBridge.exposeInMainWorld('sunmoon', {
       ipcRenderer.on('menu:closed', handler);
       return () => ipcRenderer.removeListener('menu:closed', handler);
     },
+    onHoverLeave: (cb) => {
+      const handler = (_e, p) => cb(p);
+      ipcRenderer.on('menu:hover-leave', handler);
+      return () => ipcRenderer.removeListener('menu:hover-leave', handler);
+    },
     onShow: (cb) => {
       const handler = (_e, p) => cb(p);
       ipcRenderer.on('menu:show', handler);
@@ -224,6 +229,7 @@ contextBridge.exposeInMainWorld('sunmoon', {
     },
     sendAction: (p) => ipcRenderer.send('menu:action', p),
     sendControl: (p) => ipcRenderer.send('menu:control', p),
+    sendHoverLeave: () => ipcRenderer.send('menu:hover-leave'),
     requestClose: () => ipcRenderer.send('menu:close-request'),
     ready: () => ipcRenderer.send('menu:ready')
   }

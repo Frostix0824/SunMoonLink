@@ -668,7 +668,9 @@ html[data-theme=light] #rFps{color:#1f6fe5 !important}
 /* 0.2-18 第三轮：单列窄菜单真机横向滚动条根治——行内控件允许换行，不撑出横向溢出 */
 .rmenu.narrow .rr{flex-wrap:wrap;row-gap:4px}
 .rmenu.narrow .rr .rc{justify-content:flex-end;flex-wrap:wrap}
-.ritem{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;line-height:30px;padding:0 8px;border-radius:7px;color:#cfd6e2;font-size:12px;cursor:default}
+/* 0.2-18 第七轮：.ritem 去掉左右 8px 内边距，与 .rr .rl 左缘对齐（功能列表混排时不再缩进）；
+   悬停底色仍由面板 padding 10px 内缩，不会贴到面板边框 */
+.ritem{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;line-height:30px;padding:0;border-radius:7px;color:#cfd6e2;font-size:12px;cursor:default}
 /* 0.2-18 复测：外设/功能一级菜单恢复单列（两列被真机否决）；30px 行高/紧凑内边距保留，960×600 不滚动 */
 .ritem span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ritem .ic{width:11px;height:11px;color:#8b93a1;transform:rotate(-90deg);flex:none}
@@ -695,12 +697,11 @@ html[data-theme=light] #rFps{color:#1f6fe5 !important}
  .chip2.dis:hover{background:rgba(255,255,255,.045);color:#cfd6e2}
 .rsel{height:25px;min-width:126px;max-width:200px;border-radius:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e9edf5;font-size:11.5px;padding:0 6px;outline:none}
 .rsel option{background:#1a1f2a;color:#e9edf5}
-/* 0.2-18 第六轮：编码显卡在画质菜单里做成高亮卡片，最突出 */
-.rr.gpu-card{flex-direction:column;align-items:stretch;gap:7px;padding:9px 10px 10px;margin:5px 0 2px;border-top:0;border:1px solid rgba(47,107,245,.45);border-radius:10px;background:linear-gradient(135deg,rgba(47,107,245,.17),rgba(47,107,245,.06))}
-.rr.gpu-card .rl{display:flex;align-items:center;gap:7px;color:#a9c1ff;font-weight:600;font-size:11.5px}
-.rr.gpu-card .rl::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--brand);box-shadow:0 0 8px var(--brand);flex:none}
-.rr.gpu-card .rc{width:100%}
-.rr.gpu-card .rsel{width:100%;max-width:none;height:30px;font-weight:600;background:rgba(255,255,255,.1);border-color:rgba(47,107,245,.55)}
+/* 0.2-18 第七轮：画质菜单（非 narrow）里分辨率/帧率/码率/编码显卡/解码器下拉统一宽度，
+   不再因选项长短出现 126/151/200 参差；外设/功能 narrow 面板不受影响。
+   用 class 选择器：独立菜单窗克隆的面板只有 .rmenu 类、没有 id="rmenu"。 */
+.rmenu:not(.narrow) .rsel{width:190px;max-width:190px}
+/* 0.2-18 第七轮：编码显卡回归普通 .rr/.rsel 行，与分辨率/帧率/码率同尺寸（不再做高亮大卡片） */
 .rhint{font-size:10.5px;color:#77808f;padding:0 0 4px 82px;line-height:1.55}
 .rsw{position:relative;width:34px;height:19px;border-radius:99px;background:rgba(255,255,255,.17);flex:none;transition:background .16s}
 .rsw i{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:left .16s}
@@ -735,9 +736,7 @@ html[data-theme=light] .chip2.on:hover{background:rgba(47,107,245,.18);border-co
 html[data-theme=light] .chip2.dis:hover{background:#f4f6fa;color:#3c4658}
 html[data-theme=light] .rsel{background:#fff;border-color:#d8dee8;color:#2a3342}
 html[data-theme=light] .rsel option{background:#fff;color:#2a3342}
-html[data-theme=light] .rr.gpu-card{border-color:rgba(47,107,245,.4);background:linear-gradient(135deg,rgba(47,107,245,.1),rgba(47,107,245,.04))}
-html[data-theme=light] .rr.gpu-card .rl{color:#2456d6}
-html[data-theme=light] .rr.gpu-card .rsel{background:#fff;border-color:rgba(47,107,245,.5);color:#1c2433}
+/* 0.2-18 第七轮：浅色 gpu-card 覆盖随高亮卡片一并移除，编码显卡用普通 .rsel */
 html[data-theme=light] .rhint{color:#8a94a6}
 html[data-theme=light] .rsw{background:#d3dae6}
 html[data-theme=light] .rsw.on{background:var(--brand)}
@@ -1320,6 +1319,31 @@ const menuMidMap = new Map();
 let menuWinShown = false;
 let menuPushRaf = 0;
 
+/* 0.2-18 第七轮：独立菜单窗打开期间，临时让 core 停发键鼠/手柄输入（watch 1，画面照收），
+   避免在菜单里拖滑块/点开关时误控远端画面；关闭菜单时按用户原本的「仅观看」状态恢复。 */
+let menuInputGated = false;
+function activeMenuSession(){
+  try{
+    const t = curTab();
+    const s = t && typeof sessOf === 'function' ? sessOf(t.id) : null;
+    if(s && s.mounted && window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.watch){
+      return { t, s };
+    }
+  }catch(e){}
+  return null;
+}
+function gateMenuInput(on){
+  const a = activeMenuSession();
+  if(!a) return;
+  try{ window.sunmoon.renderer.watch({ key:a.s.key, on:!!on }).catch(()=>{}); }catch(e){}
+}
+function restoreMenuInput(){
+  const a = activeMenuSession();
+  if(!a) return;
+  const want = !!(a.t && a.t.onlyView);
+  try{ window.sunmoon.renderer.watch({ key:a.s.key, on:want }).catch(()=>{}); }catch(e){}
+}
+
 function standaloneMenuActive(){
   return !IS_MENU_WIN && !!S.remote && !S.full && !!(window.sunmoon && window.sunmoon.menuWin);
 }
@@ -1334,6 +1358,7 @@ function stampMenuInteractive(root){
 function closeStandaloneMenu(){
   if(!menuWinShown) return;
   menuWinShown = false;
+  if(menuInputGated){ menuInputGated = false; restoreMenuInput(); }
   try{ window.sunmoon.menuWin.close(); }catch(e){}
 }
 function schedulePushMenu(){
@@ -1361,6 +1386,7 @@ function pushMenuToWindow(){
   const ux2 = Math.max(...panels.map(p=>p.rect.x + p.rect.w));
   const uy2 = Math.max(...panels.map(p=>p.rect.y + p.rect.h));
   menuWinShown = true;
+  if(!menuInputGated){ menuInputGated = true; gateMenuInput(true); }
   window.sunmoon.menuWin.open({
     theme: document.documentElement.dataset.theme || 'light',
     union: { x:ux, y:uy, w:ux2-ux, h:uy2-uy },
@@ -1382,7 +1408,12 @@ if(!IS_MENU_WIN && window.sunmoon && window.sunmoon.menuWin){
   });
   window.sunmoon.menuWin.onClosed(()=>{
     menuWinShown = false;
+    if(menuInputGated){ menuInputGated = false; restoreMenuInput(); }
     if(S.menu){ S.menu = null; S.menu2 = null; renderMenu(); }
+  });
+  /* 菜单窗鼠标移出二级菜单：只收起 S.menu2，不关闭整个菜单窗 */
+  window.sunmoon.menuWin.onHoverLeave(()=>{
+    if(S.menu2){ S.menu2 = null; renderMenu(); }
   });
 }
 
@@ -1395,8 +1426,11 @@ function initMenuWin(){
   document.body.appendChild(host);
   const mw = window.sunmoon && window.sunmoon.menuWin;
   if(!mw) return;
+  let hoverG = null; // 0.2-18 第七轮：当前 hover 展开的二级项，避免重复回传
   mw.onShow((p)=>{
     document.documentElement.dataset.theme = (p && p.theme) || 'light';
+    // 注意：不在此清空 hoverG——展开二级后主窗会回推重建面板，鼠标仍停在原项上，
+    // 清空会让随后的 mouseout 收拢判断失效；切换项时 mouseover 会自行更新。
     host.innerHTML = '';
     (p.panels || []).forEach(pn=>{
       const d = document.createElement('div');
@@ -1414,6 +1448,37 @@ function initMenuWin(){
       return;
     }
     if(e.target === host) mw.requestClose();
+  });
+  /* 0.2-18 第七轮：划过一级里带二级的行（鼠标/键盘/隐私屏…）自动展开；
+     展开复用 sendAction→主窗 el.click() 的 rsubgo 路径，不另写一套。
+     移到一级面板的普通行（开关/按钮）或移出菜单窗时收拢。 */
+  host.addEventListener('mouseover', e=>{
+    const t = e.target;
+    const it = t && t.closest ? t.closest('[data-act="rsubgo"][data-g]') : null;
+    if(it){
+      const g = it.dataset.g;
+      if(g && g !== hoverG){
+        hoverG = g;
+        const mid = it.getAttribute('data-mid');
+        if(mid) mw.sendAction({ mid });
+      }
+      return;
+    }
+    if(hoverG && t && t.closest && t.closest('#rmenu') && !t.closest('#rsub')){
+      hoverG = null;
+      mw.sendHoverLeave();
+    }
+  });
+  let hoverLeaveTimer = 0;
+  document.addEventListener('mouseout', e=>{
+    const to = e.relatedTarget;
+    if(to && host.contains(to)) return; // 仍在菜单窗内（含面板间隙），不收
+    clearTimeout(hoverLeaveTimer);
+    hoverLeaveTimer = setTimeout(()=>{
+      // 只要当前有展开的三级面板，移出窗口就收起（不依赖 hoverG，面板重建后状态可能已变）
+      if(host.querySelector('.rsub.show')) mw.sendHoverLeave();
+      hoverG = null;
+    }, 160);
   });
   host.addEventListener('change', e=>{
     const s = e.target.closest('select[data-opt]');
@@ -2354,9 +2419,10 @@ function rSel(label,key,list,def){
     + list.map(o=>`<option${cur===o?' selected':''}>${o}</option>`).join('')
     + `</select></div></div>`;
 }
-/* 编码显卡在菜单里也要用同一份真实选项（gpuOptions / gpuCur），不能另写一套 */
+/* 编码显卡在菜单里也要用同一份真实选项（gpuOptions / gpuCur），不能另写一套。
+   0.2-18 第七轮：与分辨率/帧率/码率同为普通 .rr + .rsel 行，不再用高亮大卡片。 */
 function rSelGpu(){
-  return `<div class="rr gpu-card"><span class="rl">编码显卡</span><div class="rc">`
+  return `<div class="rr"><span class="rl">编码显卡</span><div class="rc">`
     + `<select class="rsel" data-opt="gpu">`
     + gpuOptions().map(o=>`<option${gpuCur()===o?' selected':''}>${esc(o)}</option>`).join('')
     + `</select></div></div>`;

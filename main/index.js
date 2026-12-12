@@ -1244,7 +1244,9 @@ function ensureMenuWindow() {
     show: false,
     frame: false,
     transparent: true,
-    alwaysOnTop: true,
+    // 0.2-18 第七轮：不再全局置顶（screen-saver），菜单窗只作为主窗的 owned 子窗浮在主窗之上，
+    // 切到其它软件时会被盖住，不会压在别的应用窗口上。
+    alwaysOnTop: false,
     skipTaskbar: true,
     resizable: false,
     maximizable: false,
@@ -1261,8 +1263,8 @@ function ensureMenuWindow() {
       spellcheck: false
     }
   });
-  // 置顶层级提到 screen-saver 带，确保压在 core 的 WS_CHILD 子窗口之上
-  menuWin.setAlwaysOnTop(true, 'screen-saver');
+  // 0.2-18 第七轮：不调用 setAlwaysOnTop；parent=mainWindow 的 owned 顶层窗天然在主窗及其
+  // WS_CHILD（core 画面）之上，但不会越过其它应用的窗口。
   menuWin.loadFile(path.join(__dirname, '..', 'app', 'index.html'), { query: { menu: '1' } });
   menuWin.webContents.once('did-finish-load', () => {
     menuWinReady = true;
@@ -1568,6 +1570,10 @@ function registerIpc() {
   });
   ipcMain.on('menu:control', (_e, p) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:control', p);
+  });
+  // 菜单窗里鼠标移出二级菜单：通知主窗口收起 S.menu2（不关闭整个菜单窗）
+  ipcMain.on('menu:hover-leave', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:hover-leave');
   });
   // 菜单窗里按 Esc / 点空白：收起并通知主窗口清菜单状态
   ipcMain.on('menu:close-request', () => {
