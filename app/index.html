@@ -719,7 +719,10 @@ html[data-theme=light] .rr .rl{color:#3c4658}
 html[data-theme=light] .rg{color:#9aa4b6}
 html[data-theme=light] .chip2{background:#f4f6fa;border-color:#dde3ec;color:#3c4658}
 html[data-theme=light] .chip2:hover{background:#e9eef6;color:#1c2433}
-html[data-theme=light] .chip2.on{background:var(--brand-glow-2);border-color:var(--brand);color:#fff}
+/* 0.2-18 第五轮：浅色下选中胶囊不能用 8% 透蓝底+白字（叠白底近乎白、字看不见），
+   改成浅蓝底 + 深蓝字，与设备详情页选中胶囊一致 */
+html[data-theme=light] .chip2.on{background:rgba(47,107,245,.12);border-color:rgba(47,107,245,.45);color:#2456d6}
+html[data-theme=light] .chip2.on:hover{background:rgba(47,107,245,.18);border-color:var(--brand);color:#1d4fc4}
 html[data-theme=light] .chip2.dis:hover{background:#f4f6fa;color:#3c4658}
 html[data-theme=light] .rsel{background:#fff;border-color:#d8dee8;color:#2a3342}
 html[data-theme=light] .rsel option{background:#fff;color:#2a3342}
