@@ -192,5 +192,39 @@ contextBridge.exposeInMainWorld('sunmoon', {
     const handler = (_e, payload) => cb(payload || {});
     ipcRenderer.on('ui:open-pair', handler);
     return () => ipcRenderer.removeListener('ui:open-pair', handler);
+  },
+
+  /**
+   * 0.2-18 第五轮：独立置顶菜单窗（主进程创建的透明 alwaysOnTop BrowserWindow）。
+   * 主窗口用 open/close/onAction/onControl/onClosed；菜单窗用 onShow/sendAction/sendControl/requestClose/ready。
+   * 菜单窗里的点击/改值经主进程转发回主窗口，主窗口在原元素上 click()/派发事件复用既有动作。
+   */
+  menuWin: {
+    open: (payload) => ipcRenderer.invoke('menu:open', payload),
+    close: () => ipcRenderer.invoke('menu:close'),
+    onAction: (cb) => {
+      const handler = (_e, p) => cb(p);
+      ipcRenderer.on('menu:action', handler);
+      return () => ipcRenderer.removeListener('menu:action', handler);
+    },
+    onControl: (cb) => {
+      const handler = (_e, p) => cb(p);
+      ipcRenderer.on('menu:control', handler);
+      return () => ipcRenderer.removeListener('menu:control', handler);
+    },
+    onClosed: (cb) => {
+      const handler = () => cb();
+      ipcRenderer.on('menu:closed', handler);
+      return () => ipcRenderer.removeListener('menu:closed', handler);
+    },
+    onShow: (cb) => {
+      const handler = (_e, p) => cb(p);
+      ipcRenderer.on('menu:show', handler);
+      return () => ipcRenderer.removeListener('menu:show', handler);
+    },
+    sendAction: (p) => ipcRenderer.send('menu:action', p),
+    sendControl: (p) => ipcRenderer.send('menu:control', p),
+    requestClose: () => ipcRenderer.send('menu:close-request'),
+    ready: () => ipcRenderer.send('menu:ready')
   }
 });

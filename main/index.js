@@ -164,6 +164,13 @@ const startToTray = process.argv.includes('--tray');
 let mainWindow = null;
 let configStore = null;
 
+/* 0.2-18 第五轮：串流菜单独立置顶小窗（透明 alwaysOnTop，浮在 core 原生子窗口之上）。
+   主进程只负责建窗/定位/转发，菜单内容与动作仍在主渲染层复用既有逻辑。 */
+let menuWin = null;
+let menuWinReady = false;
+let menuWinPending = null;
+const MENU_WIN_MARGIN = 14; // 菜单阴影/圆角留白（CSS px，随主窗 zoom 缩放）
+
 /**
  * 写/删 Windows 开机自启（HKCU Run，键名由 Electron 取 app.getName()=SunMoonLink）。
  * 只在打包态落注册表：开发态 process.execPath 是 electron.exe，写进去会污染安装版的 Run 项。
@@ -1225,6 +1232,64 @@ function bootUiScale() {
   }
 }
 
+/* 0.2-18 第五轮：懒创建置顶菜单窗。复用同一个 index.html?menu=1，
+   菜单窗渲染层只负责把主窗口发来的面板 HTML 显示出来并回传交互。 */
+function ensureMenuWindow() {
+  if (menuWin && !menuWin.isDestroyed()) return menuWin;
+  menuWinReady = false;
+  menuWinPending = null;
+  menuWin = new BrowserWindow({
+    width: 120,
+    height: 80,
+    show: false,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    hasShadow: false,
+    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      spellcheck: false
+    }
+  });
+  // 置顶层级提到 screen-saver 带，确保压在 core 的 WS_CHILD 子窗口之上
+  menuWin.setAlwaysOnTop(true, 'screen-saver');
+  menuWin.loadFile(path.join(__dirname, '..', 'app', 'index.html'), { query: { menu: '1' } });
+  menuWin.webContents.once('did-finish-load', () => {
+    menuWinReady = true;
+    if (menuWinPending) {
+      const p = menuWinPending;
+      menuWinPending = null;
+      sendMenuShow(p);
+    }
+  });
+  menuWin.on('closed', () => {
+    menuWin = null;
+    menuWinReady = false;
+    menuWinPending = null;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:closed');
+  });
+  return menuWin;
+}
+
+function sendMenuShow(payload) {
+  if (!menuWin || menuWin.isDestroyed()) return;
+  menuWin.webContents.send('menu:show', payload);
+}
+
+function hideMenuWindow() {
+  if (menuWin && !menuWin.isDestroyed() && menuWin.isVisible()) menuWin.hide();
+}
+
 function createMainWindow() {
   const bootScale = bootUiScale();
   const bootSize = uiSizeFor(bootScale, screen.getPrimaryDisplay());
@@ -1252,6 +1317,8 @@ function createMainWindow() {
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => {
     stopAllSessions('window closed');
+    if (menuWin && !menuWin.isDestroyed()) menuWin.destroy();
+    menuWin = null;
     mainWindow = null;
   });
   attachRendererLogging(mainWindow, 'main');
@@ -1278,6 +1345,10 @@ function createMainWindow() {
   mainWindow.on('maximize', pushMaxState);
   mainWindow.on('unmaximize', pushMaxState);
   mainWindow.on('restore', pushMaxState);
+  // 0.2-18 第五轮：主窗移动/缩放/最小化时菜单窗不再跟随，直接收起（菜单是瞬时浮层）
+  mainWindow.on('move', hideMenuWindow);
+  mainWindow.on('resize', hideMenuWindow);
+  mainWindow.on('minimize', hideMenuWindow);
 
   // 托盘状态跟事件走：用户回到主界面时顺手刷一次（不是定时器）
   mainWindow.on('show', () => refreshTray());
@@ -1451,6 +1522,65 @@ function registerIpc() {
   ipcMain.handle('win:is-maximized', () => {
     const w = win();
     return !!(w && w.isMaximized());
+  });
+
+  /* ---------- 0.2-18 第五轮：串流菜单独立置顶窗 ----------
+     主渲染层报主窗 CSS 坐标的 union/panels；这里按主窗 zoom 换算 DIP 定位，
+     菜单窗 zoom 与主窗一致，回传面板坐标用 CSS px（菜单窗视口 = union + 2M）。 */
+  ipcMain.handle('menu:open', (_event, payload) => {
+    try {
+      if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
+      const win = ensureMenuWindow();
+      const zf = mainWindow.webContents.getZoomFactor() || 1;
+      const cb = mainWindow.getContentBounds();
+      const u = (payload && payload.union) || { x: 0, y: 0, w: 0, h: 0 };
+      const M = MENU_WIN_MARGIN;
+      const wDip = Math.round((u.w + 2 * M) * zf);
+      const hDip = Math.round((u.h + 2 * M) * zf);
+      const xDip = Math.round(cb.x + (u.x - M) * zf);
+      const yDip = Math.round(cb.y + (u.y - M) * zf);
+      win.webContents.setZoomFactor(zf);
+      win.setBounds({ x: xDip, y: yDip, width: wDip, height: hDip });
+      const panels = ((payload && payload.panels) || []).map((p) => ({
+        cls: p.cls,
+        html: p.html,
+        x: Math.round(p.rect.x - u.x + M),
+        y: Math.round(p.rect.y - u.y + M),
+        w: Math.round(p.rect.w),
+        h: Math.round(p.rect.h)
+      }));
+      const showPayload = { theme: payload.theme, panels };
+      if (menuWinReady) sendMenuShow(showPayload);
+      else menuWinPending = showPayload;
+      win.showInactive();
+      return { ok: true };
+    } catch (err) {
+      appLog('ERROR', `menu:open 失败: ${err.message}`);
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('menu:close', () => { hideMenuWindow(); return { ok: true }; });
+
+  // 菜单窗 → 主窗口：点击动作 / 控件改值（主窗口在原元素上 click()/派发事件复用逻辑）
+  ipcMain.on('menu:action', (_e, p) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:action', p);
+  });
+  ipcMain.on('menu:control', (_e, p) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:control', p);
+  });
+  // 菜单窗里按 Esc / 点空白：收起并通知主窗口清菜单状态
+  ipcMain.on('menu:close-request', () => {
+    hideMenuWindow();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:closed');
+  });
+  ipcMain.on('menu:ready', () => {
+    menuWinReady = true;
+    if (menuWinPending) {
+      const p = menuWinPending;
+      menuWinPending = null;
+      sendMenuShow(p);
+    }
   });
 
   /* ---------- 0.2-14：界面缩放（页面只报百分比，这里改缩放比 + 客户区） ---------- */
