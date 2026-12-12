@@ -1244,9 +1244,10 @@ function ensureMenuWindow() {
     show: false,
     frame: false,
     transparent: true,
-    // 0.2-18 第七轮：不再全局置顶（screen-saver），菜单窗只作为主窗的 owned 子窗浮在主窗之上，
-    // 切到其它软件时会被盖住，不会压在别的应用窗口上。
-    alwaysOnTop: false,
+    // 0.2-18 第八轮：菜单窗必须 topmost 才能压过 core 的 WS_CHILD 原生子窗（第七轮去掉后，
+    // 二级菜单进入视频区就被 core 遮住）。全局置顶会压在其它软件上的副作用，由 mainWindow
+    // 的 blur/focus 动态解除/恢复（见 createMainWindow 末尾）。
+    alwaysOnTop: true,
     skipTaskbar: true,
     resizable: false,
     maximizable: false,
@@ -1263,8 +1264,9 @@ function ensureMenuWindow() {
       spellcheck: false
     }
   });
-  // 0.2-18 第七轮：不调用 setAlwaysOnTop；parent=mainWindow 的 owned 顶层窗天然在主窗及其
-  // WS_CHILD（core 画面）之上，但不会越过其它应用的窗口。
+  // 置顶层级提到 screen-saver 带，确保压在 core 的 WS_CHILD 子窗口之上；
+  // 切到其它软件时由 mainWindow blur 临时 setAlwaysOnTop(false)，回到主窗 focus 再恢复。
+  menuWin.setAlwaysOnTop(true, 'screen-saver');
   menuWin.loadFile(path.join(__dirname, '..', 'app', 'index.html'), { query: { menu: '1' } });
   menuWin.webContents.once('did-finish-load', () => {
     menuWinReady = true;
@@ -1351,6 +1353,18 @@ function createMainWindow() {
   mainWindow.on('move', hideMenuWindow);
   mainWindow.on('resize', hideMenuWindow);
   mainWindow.on('minimize', hideMenuWindow);
+
+  // 0.2-18 第八轮：菜单窗要压 core 必须 topmost，但不能一直压在其它软件窗口上。
+  // 主窗失焦且焦点不在菜单窗自身（即用户切到了别的应用）时取消置顶；回到主窗 focus 再恢复。
+  mainWindow.on('blur', () => {
+    if (!menuWin || menuWin.isDestroyed() || !menuWin.isVisible()) return;
+    if (BrowserWindow.getFocusedWindow() === menuWin) return; // 点菜单窗导致的失焦，保持置顶
+    try { menuWin.setAlwaysOnTop(false); } catch (e) { /* 窗口已销毁 */ }
+  });
+  mainWindow.on('focus', () => {
+    if (!menuWin || menuWin.isDestroyed() || !menuWin.isVisible()) return;
+    try { menuWin.setAlwaysOnTop(true, 'screen-saver'); } catch (e) { /* 忽略 */ }
+  });
 
   // 托盘状态跟事件走：用户回到主界面时顺手刷一次（不是定时器）
   mainWindow.on('show', () => refreshTray());
