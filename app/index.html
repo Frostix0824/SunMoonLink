@@ -551,7 +551,7 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .ftop .fmerge{color:#9fc2ff}
 .ftop .fclose{color:#98a2b3;padding:0 7px}
 .ftop .fclose:hover{background:rgba(229,72,77,.22);color:#ffb4b6}
-.fmenu,.fsub{position:absolute;top:44px;left:8px;width:376px;max-height:calc(100% - 54px);overflow:auto;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.97);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:8}
+.fmenu,.fsub{position:absolute;top:44px;left:8px;width:376px;max-height:calc(100% - 54px);overflow-y:auto;overflow-x:hidden;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.97);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:8}
 .fmenu.narrow{width:186px;padding:9px 8px 10px}
 .fsub{width:346px;z-index:9}
 .fmenu.show,.fsub.show{display:block}
@@ -662,16 +662,19 @@ html[data-theme=light] #rFps{color:#1f6fe5 !important}
 /* ---------- 串流功能菜单 ---------- */
 #rPriv{display:none;align-items:center;padding:2px 8px;border-radius:999px;background:rgba(122,167,255,.18);color:#9cc4ff;font-size:10.5px;letter-spacing:.2px}
 #remote.priv #rPriv{display:inline-flex}
-.rmenu{position:absolute;top:50px;width:376px;max-height:calc(100% - 74px);overflow:auto;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.58);color:#e9edf5;font-size:12px;display:none;z-index:6}
+.rmenu{position:absolute;top:50px;width:376px;max-height:calc(100% - 74px);overflow-y:auto;overflow-x:hidden;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.58);color:#e9edf5;font-size:12px;display:none;z-index:6}
 .rmenu.show{display:block}
-.rmenu.narrow{width:186px;padding:6px 8px 8px}
+.rmenu.narrow{width:248px;padding:6px 10px 8px}
+/* 0.2-18 第三轮：单列窄菜单真机横向滚动条根治——行内控件允许换行，不撑出横向溢出 */
+.rmenu.narrow .rr{flex-wrap:wrap;row-gap:4px}
+.rmenu.narrow .rr .rc{justify-content:flex-start;flex-wrap:wrap}
 .ritem{display:flex;align-items:center;justify-content:space-between;gap:8px;height:28px;line-height:28px;padding:0 8px;border-radius:7px;color:#cfd6e2;font-size:12px;cursor:default}
 /* 0.2-18 复测：外设/功能一级菜单恢复单列（两列被真机否决）；28px 行高/紧凑内边距保留，960×600 不滚动 */
 .ritem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ritem .ic{width:11px;height:11px;color:#8b93a1;transform:rotate(-90deg);flex:none}
 .ritem:hover,.ritem.on{background:rgba(255,255,255,.1);color:#fff}
 .ritem.on .ic{color:#fff}
-.rsub{position:absolute;width:346px;max-height:calc(100% - 74px);overflow:auto;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:7}
+.rsub{position:absolute;width:346px;max-height:calc(100% - 74px);overflow-y:auto;overflow-x:hidden;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:7}
 .rsub.show{display:block}
 .rsub::-webkit-scrollbar{width:8px}
 .rsub::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px;border:2.5px solid transparent;background-clip:content-box}
@@ -699,6 +702,40 @@ html[data-theme=light] #rFps{color:#1f6fe5 !important}
 .rsld input[type=range]{flex:1;height:4px;-webkit-appearance:none;appearance:none;border-radius:99px;background:linear-gradient(90deg,var(--brand) var(--p,60%),rgba(255,255,255,.2) var(--p,60%));outline:none;cursor:pointer}
 .rsld input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(47,107,245,.35)}
 .rsld b{width:42px;text-align:right;color:#e9edf5;font-weight:500;font-size:11.5px;font-variant-numeric:tabular-nums}
+
+/* 0.2-18 第三轮：浅色模式下串流顶部下拉/二级/右键菜单跟随浅色（原先整族写死深色）。
+   注意：.fmenu/.fsub 属于深色悬浮球小窗（.fw-bar/.fw-body 本就深色），不在此覆盖。 */
+html[data-theme=light] .rmenu,
+html[data-theme=light] .rsub,
+html[data-theme=light] .rbmenu{background:#ffffff;border-color:#e2e7ef;color:#2a3342;box-shadow:0 22px 54px rgba(31,45,74,.18)}
+html[data-theme=light] .rmenu .mt{color:#8a94a6}
+html[data-theme=light] .ritem{color:#3c4658}
+html[data-theme=light] .ritem .ic{color:#8a94a6}
+html[data-theme=light] .ritem:hover,
+html[data-theme=light] .ritem.on{background:#eef2f8;color:#1c2433}
+html[data-theme=light] .ritem.on .ic{color:#2f6bf5}
+html[data-theme=light] .rr{border-top-color:#eef1f6}
+html[data-theme=light] .rr .rl{color:#3c4658}
+html[data-theme=light] .rg{color:#9aa4b6}
+html[data-theme=light] .chip2{background:#f4f6fa;border-color:#dde3ec;color:#3c4658}
+html[data-theme=light] .chip2:hover{background:#e9eef6;color:#1c2433}
+html[data-theme=light] .chip2.on{background:var(--brand-glow-2);border-color:var(--brand);color:#fff}
+html[data-theme=light] .chip2.dis:hover{background:#f4f6fa;color:#3c4658}
+html[data-theme=light] .rsel{background:#fff;border-color:#d8dee8;color:#2a3342}
+html[data-theme=light] .rsel option{background:#fff;color:#2a3342}
+html[data-theme=light] .rhint{color:#8a94a6}
+html[data-theme=light] .rsw{background:#d3dae6}
+html[data-theme=light] .rsw.on{background:var(--brand)}
+html[data-theme=light] .rsld b{color:#2a3342}
+html[data-theme=light] .rsld input[type=range]{background:linear-gradient(90deg,var(--brand) var(--p,60%),#dde3ec var(--p,60%))}
+html[data-theme=light] #rPriv{background:rgba(47,107,245,.1);color:#2456d6}
+html[data-theme=light] .rbmenu button{color:#3c4658}
+html[data-theme=light] .rbmenu button:hover{background:#eef2f8;color:#1c2433}
+html[data-theme=light] .rbmenu .sv{background:#e6eaf1}
+html[data-theme=light] .rbmenu button.dg{color:#d9484f}
+html[data-theme=light] .rbmenu button.dg:hover{background:#fdecec;color:#c93a41}
+html[data-theme=light] .rmenu::-webkit-scrollbar-thumb,
+html[data-theme=light] .rsub::-webkit-scrollbar-thumb{background:rgba(60,70,88,.22)}
 
 /* ---------- 文件传输窗口 ---------- */
 .ftmask{position:fixed;inset:0;background:rgba(3,5,10,.52);display:none;z-index:80}
@@ -2729,9 +2766,9 @@ function rectOfEl(el){
   if(avoidCss > 0){
     const avoidPx = Math.round(avoidCss * dpr);
     if(avoidPx > y){
-      const bottom = y + h;
+      // 0.2-18 第三轮：只下移 y、保持 w/h 不变。core 收到相同 w/h 不会重新 fit，
+      // 视频缩放保持不变（不缩小）；overlay 下移后超出父客户区的部分由 WS_CHILD 裁剪，菜单关闭即恢复。
       y = avoidPx;
-      h = bottom - y;
     }
   }
   // 让位后只剩一条薄片就别挂了：core 收到 0×0 会 SW_HIDE
