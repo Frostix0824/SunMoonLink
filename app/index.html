@@ -667,13 +667,15 @@ html[data-theme=light] #rFps{color:#1f6fe5 !important}
 .rmenu.narrow{width:248px;padding:6px 10px 8px}
 /* 0.2-18 第三轮：单列窄菜单真机横向滚动条根治——行内控件允许换行，不撑出横向溢出 */
 .rmenu.narrow .rr{flex-wrap:wrap;row-gap:4px}
-.rmenu.narrow .rr .rc{justify-content:flex-start;flex-wrap:wrap}
-.ritem{display:flex;align-items:center;justify-content:space-between;gap:8px;height:28px;line-height:28px;padding:0 8px;border-radius:7px;color:#cfd6e2;font-size:12px;cursor:default}
-/* 0.2-18 复测：外设/功能一级菜单恢复单列（两列被真机否决）；28px 行高/紧凑内边距保留，960×600 不滚动 */
-.ritem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rmenu.narrow .rr .rc{justify-content:flex-end;flex-wrap:wrap}
+.ritem{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;line-height:30px;padding:0 8px;border-radius:7px;color:#cfd6e2;font-size:12px;cursor:default}
+/* 0.2-18 复测：外设/功能一级菜单恢复单列（两列被真机否决）；30px 行高/紧凑内边距保留，960×600 不滚动 */
+.ritem span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ritem .ic{width:11px;height:11px;color:#8b93a1;transform:rotate(-90deg);flex:none}
 .ritem:hover,.ritem.on{background:rgba(255,255,255,.1);color:#fff}
 .ritem.on .ic{color:#fff}
+/* 0.2-18 第六轮：二级列表行与三级设置行统一细分隔线节奏，按钮（箭头）稳定靠右 */
+.rmenu .ritem{border-top:1px solid rgba(255,255,255,.055)}
 .rsub{position:absolute;width:346px;max-height:calc(100% - 74px);overflow-y:auto;overflow-x:hidden;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:7}
 .rsub.show{display:block}
 .rsub::-webkit-scrollbar{width:8px}
@@ -693,6 +695,12 @@ html[data-theme=light] #rFps{color:#1f6fe5 !important}
  .chip2.dis:hover{background:rgba(255,255,255,.045);color:#cfd6e2}
 .rsel{height:25px;min-width:126px;max-width:200px;border-radius:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#e9edf5;font-size:11.5px;padding:0 6px;outline:none}
 .rsel option{background:#1a1f2a;color:#e9edf5}
+/* 0.2-18 第六轮：编码显卡在画质菜单里做成高亮卡片，最突出 */
+.rr.gpu-card{flex-direction:column;align-items:stretch;gap:7px;padding:9px 10px 10px;margin:5px 0 2px;border-top:0;border:1px solid rgba(47,107,245,.45);border-radius:10px;background:linear-gradient(135deg,rgba(47,107,245,.17),rgba(47,107,245,.06))}
+.rr.gpu-card .rl{display:flex;align-items:center;gap:7px;color:#a9c1ff;font-weight:600;font-size:11.5px}
+.rr.gpu-card .rl::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--brand);box-shadow:0 0 8px var(--brand);flex:none}
+.rr.gpu-card .rc{width:100%}
+.rr.gpu-card .rsel{width:100%;max-width:none;height:30px;font-weight:600;background:rgba(255,255,255,.1);border-color:rgba(47,107,245,.55)}
 .rhint{font-size:10.5px;color:#77808f;padding:0 0 4px 82px;line-height:1.55}
 .rsw{position:relative;width:34px;height:19px;border-radius:99px;background:rgba(255,255,255,.17);flex:none;transition:background .16s}
 .rsw i{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:left .16s}
@@ -714,6 +722,7 @@ html[data-theme=light] .ritem .ic{color:#8a94a6}
 html[data-theme=light] .ritem:hover,
 html[data-theme=light] .ritem.on{background:#eef2f8;color:#1c2433}
 html[data-theme=light] .ritem.on .ic{color:#2f6bf5}
+html[data-theme=light] .rmenu .ritem{border-top-color:#eef1f6}
 html[data-theme=light] .rr{border-top-color:#eef1f6}
 html[data-theme=light] .rr .rl{color:#3c4658}
 html[data-theme=light] .rg{color:#9aa4b6}
@@ -726,6 +735,9 @@ html[data-theme=light] .chip2.on:hover{background:rgba(47,107,245,.18);border-co
 html[data-theme=light] .chip2.dis:hover{background:#f4f6fa;color:#3c4658}
 html[data-theme=light] .rsel{background:#fff;border-color:#d8dee8;color:#2a3342}
 html[data-theme=light] .rsel option{background:#fff;color:#2a3342}
+html[data-theme=light] .rr.gpu-card{border-color:rgba(47,107,245,.4);background:linear-gradient(135deg,rgba(47,107,245,.1),rgba(47,107,245,.04))}
+html[data-theme=light] .rr.gpu-card .rl{color:#2456d6}
+html[data-theme=light] .rr.gpu-card .rsel{background:#fff;border-color:rgba(47,107,245,.5);color:#1c2433}
 html[data-theme=light] .rhint{color:#8a94a6}
 html[data-theme=light] .rsw{background:#d3dae6}
 html[data-theme=light] .rsw.on{background:var(--brand)}
@@ -1559,7 +1571,7 @@ const DEF_TG = {
   autoBitrate:true, dynamicRes:true, hdr:false, vrr:true, c444:false,
   confirm:true, privacy:false, lan:true,
   boot:true, tray:true, nosleep:true, audioOn:true, mic:false, volSync:true, udp:true, reconnect:true,
-  winKey:true, sticky:false, wheelAccel:true, lockPointer:true, rumble:true, sbtnShow:true, sbtnAuto:true,
+  winKey:true, sticky:false, wheelAccel:true, lockPointer:false, rumble:true, sbtnShow:true, sbtnAuto:true,
   resume:true, clip:true, anim:true, telemetry:false, crashLog:true, vlock:false, micNs:true, autoBackup:true,
   allowSelf:true, pwdLock:false, muteRemote:false, fwdOn:false, privScreen:false, privAuto:true, micOn:false
 };
@@ -2047,7 +2059,7 @@ function askFwd(){
    客户端 D3D11VA 零拷贝池只吃 NV12/P010，4:4:4 要 AYUV → 解不出画面（黑屏）；
    4:2:2 主机会静默当 4:2:0 编，形同没选。所以界面标灰，但 --color 444 的命令行路径保留。 */
 const CHROMA_UNSUP = { '4:2:2':'暂不支持', '4:4:4':'暂不支持' };
-const chromaText = (o) => CHROMA_UNSUP[o] ? o + '（暂不支持）' : o;
+const chromaText = (o) => o; // 0.2-18 第六轮：菜单/下拉不再追加「（暂不支持）」后缀，禁用态 + title 已表达不可选
 const chromaCur = () => { const c = opt('chroma','4:2:0'); return CHROMA_UNSUP[c] ? '4:2:0' : c; };
 
 /* 0.2-23：AV1 解码记忆的界面说明。状态落盘在主进程，这里只读 S.av1Bad/S.av1At。 */
@@ -2344,7 +2356,7 @@ function rSel(label,key,list,def){
 }
 /* 编码显卡在菜单里也要用同一份真实选项（gpuOptions / gpuCur），不能另写一套 */
 function rSelGpu(){
-  return `<div class="rr"><span class="rl">编码显卡</span><div class="rc">`
+  return `<div class="rr gpu-card"><span class="rl">编码显卡</span><div class="rc">`
     + `<select class="rsel" data-opt="gpu">`
     + gpuOptions().map(o=>`<option${gpuCur()===o?' selected':''}>${esc(o)}</option>`).join('')
     + `</select></div></div>`;
@@ -2374,7 +2386,7 @@ const RSUB = {
   mouse: () => `<div class="mt">鼠标</div>
     ${rChips('鼠标模式',['自动','绝对','相对'],opt('mouseMode','自动'),'mouseMode')}
     ${rSld('指针速度','mouseSpeed',10,200,Number(opt('mouseSpeed',100)),'%')}
-    ${rSw('点击锁定鼠标','lockPointer',S.tg.lockPointer,'点画面锁定，Esc 退出')}`,
+    ${rSw('点击锁定鼠标','lockPointer',S.tg.lockPointer)}`,
 
   keyboard: () => `<div class="mt">键盘</div>
     ${rChips('键盘布局',['跟随被控端','跟随本机'],opt('kb','跟随被控端'),'kb')}
@@ -2431,7 +2443,6 @@ const RMENUS = {
     ${rSw('HDR','hdr',S.tg.hdr)}
     ${rSw('可变刷新率','vrr',S.tg.vrr)}
     ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
-    <div class="rhint">4:2:2 / 4:4:4 暂不支持：本机硬解只能出 4:2:0，444 解不出画面、422 会被主机静默当 420。</div>
     ${rSelGpu()}
     ${rSel('解码器','dec',['自动','AV1 硬解（实验功能）','H.265 硬解','H.264 硬解','软件解码'],'H.264 硬解')}`,
 
