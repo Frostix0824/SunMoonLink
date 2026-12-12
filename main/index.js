@@ -679,6 +679,102 @@ function parseStreamStatus(text) {
   return out;
 }
 
+/* ================= 0.3-02b T02：自动档起播按历史实收中位数选档 =================
+ * 只作用于「自动」档（opts.bitrate 为空/0）。手动档/自定义档（opts.bitrate>0）是红线：
+ * 永不介入、不封顶、原值透传。自动档只在起播时选一次，会话内不调整
+ * （会话中改码率=重 ANNOUNCE 重连约 2s，频繁自降比不调更糟）。
+ * 历史只存成功会话（出过首帧且有 VSTAT）的中位数 recv，按 被控IP+分辨率+帧率 分 key，最近 3 条。
+ */
+const BW_TIERS = [2000, 5000, 10000, 20000, 40000, 80000]; // 只能用 UI 已有档位，不得新增
+const BW_HISTORY_FILE = () => path.join(app.getPath('userData'), 'bw-autopick-history.json');
+
+function bwMedian(nums) {
+  const a = (nums || []).map(Number).filter((n) => Number.isFinite(n)).sort((x, y) => x - y);
+  if (!a.length) return 0;
+  const mid = a.length >> 1;
+  return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
+}
+function bwLargestTierLE(candidate) {
+  let chosen = BW_TIERS[0]; // 候选低于最小档时兜底 2Mbps，不落 0
+  for (const t of BW_TIERS) if (t <= candidate) chosen = t;
+  return chosen;
+}
+function bwNearestTier(candidate) {
+  let chosen = BW_TIERS[0];
+  let best = Infinity;
+  for (const t of BW_TIERS) {
+    const d = Math.abs(t - candidate);
+    if (d < best) { best = d; chosen = t; }
+  }
+  return chosen;
+}
+function bwKeyOf(host, width, height, fps) {
+  return `${host}|${Number(width) || 0}x${Number(height) || 0}@${Number(fps) || 0}`;
+}
+function loadBwHistory() {
+  try {
+    const j = JSON.parse(fs.readFileSync(BW_HISTORY_FILE(), 'utf8'));
+    if (j && typeof j === 'object' && j.entries) return j;
+  } catch { /* 无文件或损坏都按空历史处理 */ }
+  return { version: 1, entries: {} };
+}
+function saveBwHistory(hist) {
+  try {
+    fs.mkdirSync(path.dirname(BW_HISTORY_FILE()), { recursive: true });
+    fs.writeFileSync(BW_HISTORY_FILE(), JSON.stringify(hist, null, 2));
+  } catch (e) {
+    appLog('WARN', `AUTOPICK 历史落盘失败: ${e && e.message}`);
+  }
+}
+// 纯选档逻辑：输入 host/分辨率/帧率 + 历史对象，输出 {key,hist,M,chosen,reason}。
+function pickAutoBitrate({ host, width, height, fps, history }) {
+  const key = bwKeyOf(host, width, height, fps);
+  const rows = (history && history.entries && history.entries[key]) || [];
+  const hist = rows.length ? rows.map((r) => r.recv).join(',') : 'none';
+  if (!rows.length) {
+    return { key, hist, M: 0, chosen: 10000, reason: 'no_history_default_10M' };
+  }
+  const M = Math.round(bwMedian(rows.map((r) => r.recv)));
+  const ratioMed = bwMedian(rows.map((r) => (r.req > 0 ? r.recv / r.req : 1)));
+  let candidate;
+  let reason;
+  let chosen;
+  if (ratioMed >= 0.90) {
+    candidate = Math.min(M * 1.2, 80000);
+    chosen = bwLargestTierLE(candidate);
+    reason = `ratio>=0.90_cand=min(M*1.2,80M)=${Math.round(candidate)}`;
+  } else if (ratioMed < 0.85) {
+    candidate = M * 0.9;
+    chosen = bwLargestTierLE(candidate);
+    reason = `ratio<0.85_cand=M*0.9=${Math.round(candidate)}`;
+  } else {
+    candidate = M;
+    chosen = bwNearestTier(candidate);
+    reason = `mid_0.85_0.90_cand=M=${Math.round(candidate)}`;
+  }
+  return { key, hist, M, chosen, reason };
+}
+// 成功会话退出时把本路 VSTAT 中位数追加进历史（每个 key 最近 3 条）。
+function recordBwHistory(sess) {
+  try {
+    const vs = sess.vstats || [];
+    if (!sess.readySeen || !vs.length) return; // 只存成功会话（出过首帧且有 VSTAT）
+    const recvMed = bwMedian(vs.map((v) => v.recv));
+    const reqMed = bwMedian(vs.map((v) => v.req));
+    if (recvMed <= 0) return;
+    const ratio = reqMed > 0 ? recvMed / reqMed : 1;
+    const hist = loadBwHistory();
+    const key = sess.bwKey || 'unknown';
+    const arr = Array.isArray(hist.entries[key]) ? hist.entries[key] : [];
+    arr.push({ recv: Math.round(recvMed), req: Math.round(reqMed), ratio: Number(ratio.toFixed(3)), ts: Date.now() });
+    hist.entries[key] = arr.slice(-3);
+    saveBwHistory(hist);
+    writeRenderLog(`AUTOPICK history-saved key=${key} recv=${Math.round(recvMed)} req=${Math.round(reqMed)} ratio=${ratio.toFixed(3)} n=${hist.entries[key].length}`);
+  } catch (e) {
+    appLog('WARN', `AUTOPICK 历史记录异常: ${e && e.message}`);
+  }
+}
+
 function stopStatusWatch(key) {
   const s = sessions.get(key);
   if (s && s.statusTimer) clearInterval(s.statusTimer);
@@ -1711,6 +1807,17 @@ function registerIpc() {
       bitrate = Math.max(1000, Math.floor(totalKbps / screens));
       share = { totalKbps, screens, perKbps: bitrate };
     }
+    // 0.3-02b T02：自动档起播按历史实收中位数选档（仅起播一次，会话内不调）。
+    // 手动档/自定义档 opts.bitrate>0：红线，永不介入、不封顶，原值透传。
+    const manualBitrate = Number(opts.bitrate || 0);
+    const bwKey = bwKeyOf(host, vw, vh, fps);
+    if (manualBitrate > 0) {
+      writeRenderLog(`AUTOPICK skipped=manual key=${key} bitrate=${manualBitrate}`);
+    } else {
+      const pick = pickAutoBitrate({ host, width: vw, height: vh, fps, history: loadBwHistory() });
+      bitrate = pick.chosen;
+      writeRenderLog(`AUTOPICK key=${pick.key} hist=${pick.hist} M=${pick.M} chosen=${pick.chosen} reason=${pick.reason}`);
+    }
     if (bitrate > 0) args.push('--bitrate', String(Math.round(bitrate)));
     /* 0.2-23：本机记录过「AV1 解码不可用」就不再 offer AV1。
        显式选 AV1 → 直落 H.264（验收口径就是这一条）；自动 → 走 HEVC，
@@ -1773,6 +1880,8 @@ function registerIpc() {
       av1Armed: false,    // 0.2-23：日志里出现过「协商结果 … AV1」
       av1Timer: null,     // 0.2-23：5 秒内没出首帧 → 判解码不可用
       codecNote,          // 0.2-23：参数被替换时给界面的一句说明
+      bwKey,              // 0.3-02b T02：本路历史分 key（被控IP+分辨率+帧率）
+      vstats: [],         // 0.3-02b T01：本路 VSTAT 行，退出时聚合落历史
       opts: { ...opts, bitrate: bitrate || opts.bitrate, noAudio, share }
     };
     sess.readyPromise = new Promise((resolve, reject) => {
@@ -1797,6 +1906,11 @@ function registerIpc() {
         if (m) {
           sess.hud = { mouse: m[1] === '1', keyboard: m[2] === '1' };
           pushRenderHud(sess);
+        }
+        // 0.3-02b T01：捕获 smcore 的 VSTAT 统计行（只收集，不触发任何码率变化）。
+        const vm = /^VSTAT recv=(\d+) req=(\d+) err=(\d+) gap=(\d+) ses=(\d+)$/.exec(line);
+        if (vm) {
+          sess.vstats.push({ recv: Number(vm[1]), req: Number(vm[2]), err: Number(vm[3]), gap: Number(vm[4]), ses: Number(vm[5]) });
         }
         // 0.2-03：锁定态只认 core 自己打印的行（stdin 确认 / Esc / 前台切换 / 5s 统计行），
         // 主进程不根据"我发过 lock"自己猜——Esc、Alt+Tab 都是 core 侧先退出锁定。
@@ -1852,6 +1966,7 @@ function registerIpc() {
       const cur = sessions.get(key);
       if (cur !== sess) return;   // 已被 stopSession 摘掉，别二次清理
       sessions.delete(key);
+      recordBwHistory(sess); // 0.3-02b T02：成功会话才落历史（内部判 readySeen + vstats）
       if (sess.statusTimer) clearInterval(sess.statusTimer);
       if (sess.av1Timer) { clearTimeout(sess.av1Timer); sess.av1Timer = null; }
       if (sess.readyReject) { try { sess.readyReject(new Error(`exit code ${code}`)); } catch { /* ignore */ } sess.readyReject = null; }
