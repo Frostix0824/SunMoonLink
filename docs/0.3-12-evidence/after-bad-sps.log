@@ -1,0 +1,715 @@
+smcore replay  C:\Users\Administrator\SML\streams\sps_bad_1080.264  1920x1080@60
+[init] T2 开始初始化（就绪口径 = 显示第 1 帧；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+[init] +  0.005s 完成 overlay 创建，耗时 4 ms
+[init] +  0.005s 开始 D3D11 设备创建
+[   0.011] I ---- DXGI adapters ----
+[   0.011] I adapter[0] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00E7F6BA flags=0x0
+[   0.011] I     output[0] "\\.\DISPLAY20" monitor=0x000000001A4604C5 rect=(0,0)-(1920,1080) attached=1
+[   0.011] I adapter[1] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016B22 flags=0x0
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I adapter[2] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016224 flags=0x0
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFC1 flags=0x0
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I adapter[4] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFFA flags=0x2
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I ---- end adapters ----
+[   0.012] I monitor 0x000000001A4604C5 is driven by the selected adapter
+  replay: 3600 个访问单元, 11537947 字节, 按 60 fps 喂入
+[   0.037] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.037] I selected adapter: "AMD Radeon RX 5700" vendor=0x1002 vram=8151MB luid=00000000:00E7F6BA
+[init] +  0.037s 完成 D3D11 设备创建，耗时 31 ms
+[init] +  0.037s 开始 adapter 选择
+[init]   选中的 adapter: "AMD Radeon RX 5700" LUID=00000000:00E7F6BA VRAM=8151 MB vendor=0x1002 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:00E7F6BA）
+[init] +  0.037s 完成 adapter 选择，耗时 0 ms
+[init] +  0.037s 开始 渲染器初始化
+[   0.046] I video processor available on this device
+[   0.047] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.047s 完成 渲染器初始化，耗时 9 ms
+[init] +  0.047s 开始 解码器初始化
+[   0.049] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.049] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[init] +  0.048s 完成 解码器初始化，耗时 1 ms
+[init] +  0.048s 初始化设备完成，等首帧（到这里为止 48 ms）
+  画面输出就绪: 1920x1080 | 解码 h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.050] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000008E081A
+[   0.050] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000008E081A
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+[   0.051] I host dpi=96 (scale 100%)
+[   0.052] I overlay placed: 18,41 1280x720 (host client 1304x741 at screen 8,31, dpi 96)
+[   0.052] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+[   0.053] I ResizeBuffers ok: 1280x720
+  [探测] 整 AU 软解 12595 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   0.059] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.059] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   0.059] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   0.069] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   0.069] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[   0.069] W CreateShaderResourceView(mode=0 plane=0 slice=27 first=54 fmt=103) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.069] W CreateShaderResourceView(mode=1 plane=0 slice=27 first=54 fmt=61) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.069] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   0.074] I video processor conversion ready: NV12 1920x1080 -> BGRA (video engine, no CPU copy)
+[   0.075] I 画幅映射: 缓冲 1280x720 视频 1920x1080 -> 矩形 0,0 1280x720（等比系数 0.6667）
+[init] 就绪：第 1 帧已显示，T2 起 77 ms（收到 5 / 解码 1 / 显示 1）
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=118318 q=1 fps=150.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=50905 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47690 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=43616 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42095 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29854 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=43596 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41783 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[   2.052] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=42115 q=0 fps=60.0
+[   2.273] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.273] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.273] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.273] I ffmpeg[16] sps_id 0 out of range
+[   2.273] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.273] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.273] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.273] I ffmpeg[16] sps_id 0 out of range
+[   2.273] I ffmpeg[16] non-existing PPS 0 referenced
+[   2.273] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 12910 字节 -> 0x0，耗时 0.00 ms
+  [重建] 第 2 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 9 B / PPS 9 B）
+[   2.276] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   2.276] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   2.276] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.276] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.276] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.276] I ffmpeg[16] sps_id 0 out of range
+[   2.276] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.276] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.276] I ffmpeg[16] log2_max_frame_num_minus4 out of range (0-12): 32
+[   2.276] I ffmpeg[16] sps_id 0 out of range
+[   2.276] I ffmpeg[16] non-existing PPS 0 referenced
+[   2.276] I ffmpeg[16] no frame!
+  送包失败: avcodec_send_packet: Invalid data found when processing input
+recv: lastPktAgo=-1ms bytes=41689 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29888 q=0 fps=60.0
+  [探测] 整 AU 软解 13315 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 3 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   2.529] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   2.529] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   2.529] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   2.559] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   2.559] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=45734 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47950 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41972 q=0 fps=55.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47581 q=0 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44693 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=39828 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=50431 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[   4.054] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=50110 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=49965 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=49508 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=41638 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=53455 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+  [  5s] 收到 302 帧 / 解码 283 / 显示 283 / 平均每帧 3734 字节 / 60.4 fps / 渲染 0.27 ms / 队列 0 (峰值 2) / 帧 1920x1080 / SPS 到达 21 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 18  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[   5.052] I [输入] 绝对模式 | 采样 116/s | 位置 0/s | 最大间隔 采样 16.2ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[   5.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=-1ms bytes=49747 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=49799 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=49352 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=35586 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47832 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[   6.054] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=43788 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42563 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42259 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=34640 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=45858 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41600 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38465 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37729 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=26338 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39194 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[   8.056] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=32357 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=33690 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34874 q=1 fps=60.0
+recv: lastPktAgo=-1ms bytes=20672 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34788 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34121 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34733 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=36068 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=23028 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=36770 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+  [ 10s] 收到 602 帧 / 解码 583 / 显示 583 / 平均每帧 3425 字节 / 60.0 fps / 渲染 0.20 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 41 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 38  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  10.052] I [输入] 绝对模式 | 采样 116/s | 位置 0/s | 最大间隔 采样 16.5ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  10.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  10.056] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=34532 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37034 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38313 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=24687 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=40019 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37826 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39366 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=45045 q=1 fps=65.0
+recv: lastPktAgo=-1ms bytes=30983 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=45415 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  12.057] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=44071 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=48157 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44964 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=30041 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47136 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42612 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=46759 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44305 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29301 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=46838 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  14.057] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=41994 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47006 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44207 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=27886 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44862 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+  [ 15s] 收到 902 帧 / 解码 883 / 显示 883 / 平均每帧 3400 字节 / 60.0 fps / 渲染 0.13 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 61 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 58  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  15.052] I [输入] 绝对模式 | 采样 115/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  15.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=-1ms bytes=42648 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37254 q=0 fps=55.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39748 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=33557 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=26085 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  16.058] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=36238 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35181 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=31734 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=31996 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=24237 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34951 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=33231 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=33189 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=32182 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=25157 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  18.059] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=36771 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34666 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35517 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=36242 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=28472 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39928 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38842 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39442 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=40665 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=36644 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+  [ 20s] 收到 1202 帧 / 解码 1183 / 显示 1183 / 平均每帧 3267 字节 / 60.0 fps / 渲染 0.19 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 81 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 78  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  20.051] I [输入] 绝对模式 | 采样 116/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  20.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  20.061] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=44908 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41619 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=40775 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=43287 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29860 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41124 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38139 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38493 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41408 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=27383 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  22.061] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=40327 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37200 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=36710 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38366 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=24535 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38415 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35850 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38402 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34669 q=1 fps=60.0
+recv: lastPktAgo=-1ms bytes=22602 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  24.061] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=35518 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34185 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35080 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34730 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=24327 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+  [ 25s] 收到 1502 帧 / 解码 1483 / 显示 1483 / 平均每帧 3209 字节 / 60.0 fps / 渲染 0.13 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 101 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 98  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  25.052] I [输入] 绝对模式 | 采样 113/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  25.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=-1ms bytes=35814 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34574 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35895 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35443 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=25064 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  26.063] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=37704 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35706 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38553 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37488 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38668 q=1 fps=65.0
+recv: lastPktAgo=-1ms bytes=31626 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41439 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41946 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=43577 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=43765 q=0 fps=60.0
+[  28.064] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=38032 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=49371 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47556 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=48221 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47500 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=41128 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=52286 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=49646 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=51100 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=51849 q=1 fps=60.0
+  [ 30s] 收到 1802 帧 / 解码 1783 / 显示 1783 / 平均每帧 3240 字节 / 60.0 fps / 渲染 0.17 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 121 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 118  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  30.051] I [输入] 绝对模式 | 采样 113/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  30.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  30.065] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=38324 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=52539 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=46691 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=45831 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=48109 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29973 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=45003 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39039 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38583 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35157 q=0 fps=60.0
+[  32.065] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=26611 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37505 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=40354 q=0 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=36451 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34879 q=1 fps=60.0
+recv: lastPktAgo=-1ms bytes=24931 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38786 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37864 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=36092 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37569 q=0 fps=60.0
+[  34.067] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=26060 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=40557 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39043 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42340 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+  [ 35s] 收到 2102 帧 / 解码 2083 / 显示 2083 / 平均每帧 3233 字节 / 60.0 fps / 渲染 0.22 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 141 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 138  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  35.051] I [输入] 绝对模式 | 采样 114/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  35.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=-1ms bytes=39560 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29353 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=43540 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42869 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=46355 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  36.069] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=45356 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44600 q=1 fps=65.0
+recv: lastPktAgo=-1ms bytes=35701 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47710 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44169 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=43213 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42444 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=34196 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47670 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44006 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  38.070] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=42803 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=43167 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=35529 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=46145 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44226 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41363 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38354 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=31727 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38102 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38211 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+  [ 40s] 收到 2402 帧 / 解码 2383 / 显示 2383 / 平均每帧 3256 字节 / 60.0 fps / 渲染 0.21 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 161 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 158  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  40.052] I [输入] 绝对模式 | 采样 115/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  40.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  40.070] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=38355 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=36551 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29127 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35929 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35073 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34091 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=33129 q=1 fps=60.0
+recv: lastPktAgo=-1ms bytes=22824 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37085 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34869 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  42.072] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=36555 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=32817 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=23335 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37490 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35224 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=36905 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=40710 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=27462 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42548 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39683 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  44.072] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=41014 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42779 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=31632 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42593 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39257 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+  [ 45s] 收到 2702 帧 / 解码 2683 / 显示 2683 / 平均每帧 3222 字节 / 60.0 fps / 渲染 0.22 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 181 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 178  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  45.051] I [输入] 绝对模式 | 采样 116/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  45.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=-1ms bytes=42416 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41231 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=28635 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42096 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38632 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  46.073] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=41309 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38436 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=25611 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39662 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37011 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38702 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34703 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=21962 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34721 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=33093 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  48.073] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=33273 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=32002 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=23633 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35340 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=33387 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34233 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34171 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=23671 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35183 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=33731 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+  [ 50s] 收到 3002 帧 / 解码 2983 / 显示 2983 / 平均每帧 3184 字节 / 60.0 fps / 渲染 0.16 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 201 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 198  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  50.051] I [输入] 绝对模式 | 采样 116/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  50.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  50.075] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=38654 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=34846 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35245 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29425 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39941 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38065 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39157 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38556 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=34984 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44605 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  52.075] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=45941 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=45950 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=45646 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=39472 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=50109 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=48932 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=49449 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=48554 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=39047 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=49895 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  54.077] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=46962 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47722 q=1 fps=65.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=49365 q=1 fps=60.0
+recv: lastPktAgo=-1ms bytes=33148 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=47758 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+  [ 55s] 收到 3302 帧 / 解码 3283 / 显示 3283 / 平均每帧 3216 字节 / 60.0 fps / 渲染 0.15 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 221 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 218  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  55.050] I [输入] 绝对模式 | 采样 115/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  55.050] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=-1ms bytes=42151 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41745 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=44706 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29692 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=43252 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  56.079] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=36690 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37234 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38274 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=23507 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37937 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=35322 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37732 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=40808 q=1 fps=65.0
+recv: lastPktAgo=-1ms bytes=23822 q=1 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=37880 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+[  58.079] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=37916 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=39287 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=41932 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=24998 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42075 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=38846 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=43232 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=42186 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=30652 q=0 fps=60.0
+  [跳过重建] 参数集语义未变（1920x1080 high 8bit），仅刷新
+recv: lastPktAgo=-1ms bytes=45881 q=0 fps=60.0
+  replay: 已喂完 3600 个单元
+  [ 60s] 收到 3600 帧 / 解码 3581 / 显示 3581 / 平均每帧 3204 字节 / 59.6 fps / 渲染 0.18 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 240 / 探测 2.7 ms(最大 4.0, 3 次) / 重建 3 / 跳过 237  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  60.051] I [输入] 绝对模式 | 采样 114/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  60.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  60.081] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=6155 q=0 fps=15.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+replay 结束: 收到 3600 帧 / 显示 3581 / 解码错误 1 / 重建 3 次 / 跳过 237 次

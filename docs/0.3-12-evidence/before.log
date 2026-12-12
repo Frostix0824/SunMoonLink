@@ -1,0 +1,2118 @@
+smcore replay  C:\Users\Administrator\SML\streams\sps_alt_1080.264  1920x1080@60
+[init] T2 开始初始化（就绪口径 = 显示第 1 帧；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+[init] +  0.005s 完成 overlay 创建，耗时 4 ms
+[init] +  0.005s 开始 D3D11 设备创建
+[   0.012] I ---- DXGI adapters ----
+[   0.012] I adapter[0] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00E7F6BA flags=0x0
+[   0.012] I     output[0] "\\.\DISPLAY20" monitor=0x000000001A4604C5 rect=(0,0)-(1920,1080) attached=1
+[   0.012] I adapter[1] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016B22 flags=0x0
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I adapter[2] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016224 flags=0x0
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFC1 flags=0x0
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I adapter[4] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFFA flags=0x2
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I ---- end adapters ----
+[   0.012] I monitor 0x000000001A4604C5 is driven by the selected adapter
+  replay: 3600 个访问单元, 11537972 字节, 按 60 fps 喂入
+[   0.038] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.038] I selected adapter: "AMD Radeon RX 5700" vendor=0x1002 vram=8151MB luid=00000000:00E7F6BA
+[init] +  0.037s 完成 D3D11 设备创建，耗时 31 ms
+[init] +  0.037s 开始 adapter 选择
+[init]   选中的 adapter: "AMD Radeon RX 5700" LUID=00000000:00E7F6BA VRAM=8151 MB vendor=0x1002 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:00E7F6BA）
+[init] +  0.038s 完成 adapter 选择，耗时 1 ms
+[init] +  0.038s 开始 渲染器初始化
+[   0.046] I video processor available on this device
+[   0.047] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.047s 完成 渲染器初始化，耗时 9 ms
+[init] +  0.047s 开始 解码器初始化
+[   0.049] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.049] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[init] +  0.049s 完成 解码器初始化，耗时 2 ms
+[init] +  0.049s 初始化设备完成，等首帧（到这里为止 49 ms）
+  画面输出就绪: 1920x1080 | 解码 h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.050] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000001F0C22
+[   0.050] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000001F0C22
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+[   0.052] I host dpi=96 (scale 100%)
+[   0.053] I overlay placed: 18,41 1280x720 (host client 1304x741 at screen 8,31, dpi 96)
+[   0.053] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+[   0.053] I ResizeBuffers ok: 1280x720
+  [探测] 整 AU 软解 12595 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   0.059] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.059] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   0.059] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   0.071] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   0.071] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[   0.071] W CreateShaderResourceView(mode=0 plane=0 slice=27 first=54 fmt=103) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.071] W CreateShaderResourceView(mode=1 plane=0 slice=27 first=54 fmt=61) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.071] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   0.075] I video processor conversion ready: NV12 1920x1080 -> BGRA (video engine, no CPU copy)
+[   0.075] I 画幅映射: 缓冲 1280x720 视频 1920x1080 -> 矩形 0,0 1280x720（等比系数 0.6667）
+[init] 就绪：第 1 帧已显示，T2 起 77 ms（收到 5 / 解码 1 / 显示 1）
+  [探测] 整 AU 软解 12601 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 2 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   0.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   0.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   0.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   0.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=118318 q=1 fps=150.0
+  [探测] 整 AU 软解 15089 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 3 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   0.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   0.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   0.559] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   0.559] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=50905 q=0 fps=60.0
+  [探测] 整 AU 软解 15089 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 4 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   0.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   0.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   0.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   0.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=47690 q=0 fps=60.0
+  [探测] 整 AU 软解 14010 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 5 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   1.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   1.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   1.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   1.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   1.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=43616 q=0 fps=60.0
+  [探测] 整 AU 软解 14010 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 6 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   1.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   1.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   1.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   1.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   1.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42095 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29854 q=0 fps=60.0
+  [探测] 整 AU 软解 12974 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 7 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   1.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   1.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   1.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   1.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   1.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=43596 q=0 fps=60.0
+  [探测] 整 AU 软解 12974 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 8 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   1.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   1.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   1.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   1.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   1.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=41783 q=0 fps=60.0
+  [探测] 整 AU 软解 12960 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 9 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   2.030] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   2.030] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   2.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   2.054] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+[   2.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   2.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42115 q=0 fps=60.0
+  [探测] 整 AU 软解 12960 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 10 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   2.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   2.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   2.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   2.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   2.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=41714 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29888 q=0 fps=60.0
+  [探测] 整 AU 软解 13315 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 11 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   2.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   2.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   2.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   2.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   2.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=45734 q=0 fps=60.0
+  [探测] 整 AU 软解 13315 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 12 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   2.783] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   2.783] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   2.783] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   2.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   2.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=43546 q=0 fps=60.0
+  [探测] 整 AU 软解 13003 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 13 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   3.030] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   3.030] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   3.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   3.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   3.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=46376 q=0 fps=60.0
+  [探测] 整 AU 软解 13003 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 14 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   3.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   3.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   3.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   3.306] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   3.306] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=45031 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=34235 q=0 fps=60.0
+  [探测] 整 AU 软解 13051 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 15 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   3.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   3.530] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   3.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   3.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   3.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=52836 q=1 fps=65.0
+  [探测] 整 AU 软解 13051 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 16 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   3.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   3.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   3.783] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   3.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   3.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=50431 q=0 fps=60.0
+  [探测] 整 AU 软解 13543 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 17 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   4.033] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   4.033] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   4.033] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   4.055] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+[   4.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   4.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=50110 q=0 fps=60.0
+  [探测] 整 AU 软解 13543 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 18 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   4.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   4.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   4.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   4.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   4.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=49965 q=0 fps=60.0
+  [探测] 整 AU 软解 14205 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 19 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   4.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   4.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   4.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=55375 q=1 fps=65.0
+[   4.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   4.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38801 q=0 fps=60.0
+  [探测] 整 AU 软解 14205 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 20 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   4.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   4.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   4.783] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   4.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   4.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=53654 q=0 fps=60.0
+  [探测] 整 AU 软解 13891 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 21 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   5.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   5.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   5.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+  [  5s] 收到 302 帧 / 解码 260 / 显示 260 / 平均每帧 3734 字节 / 60.4 fps / 渲染 0.54 ms / 队列 0 (峰值 2) / 帧 1920x1080 / SPS 到达 21 / 探测 4.8 ms(最大 5.0, 21 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[   5.052] I [输入] 绝对模式 | 采样 115/s | 位置 0/s | 最大间隔 采样 16.3ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[   5.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[   5.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   5.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=49246 q=0 fps=60.0
+  [探测] 整 AU 软解 13891 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 22 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   5.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   5.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   5.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   5.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   5.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=49423 q=0 fps=60.0
+  [探测] 整 AU 软解 13744 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 23 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   5.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   5.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   5.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=52706 q=0 fps=60.0
+[   5.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   5.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=32647 q=0 fps=60.0
+  [探测] 整 AU 软解 13744 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 24 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   5.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   5.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   5.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   5.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   5.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=47819 q=0 fps=60.0
+  [探测] 整 AU 软解 13268 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 25 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   6.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   6.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   6.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   6.056] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+[   6.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   6.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42725 q=0 fps=60.0
+  [探测] 整 AU 软解 13268 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 26 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   6.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   6.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   6.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   6.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   6.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42336 q=0 fps=60.0
+  [探测] 整 AU 软解 13130 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 27 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   6.533] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   6.533] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   6.533] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=46252 q=0 fps=60.0
+[   6.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   6.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=31707 q=0 fps=60.0
+  [探测] 整 AU 软解 13130 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 28 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   6.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   6.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   6.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   6.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   6.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=46303 q=0 fps=60.0
+  [探测] 整 AU 软解 12699 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 29 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   7.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   7.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   7.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   7.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   7.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=41994 q=0 fps=65.0
+  [探测] 整 AU 软解 12699 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 30 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   7.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   7.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   7.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   7.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   7.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=41394 q=1 fps=60.0
+  [探测] 整 AU 软解 12682 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 31 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   7.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   7.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   7.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   7.556] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   7.556] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37452 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=23196 q=0 fps=60.0
+  [探测] 整 AU 软解 12682 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 32 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   7.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   7.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   7.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   7.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   7.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37722 q=0 fps=60.0
+  [探测] 整 AU 软解 12477 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 33 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   8.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   8.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   8.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   8.058] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+[   8.059] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   8.059] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34143 q=0 fps=60.0
+  [探测] 整 AU 软解 12477 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 34 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   8.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   8.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   8.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   8.306] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   8.306] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33347 q=0 fps=60.0
+  [探测] 整 AU 软解 12450 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 35 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   8.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   8.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   8.533] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   8.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   8.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33821 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=20431 q=0 fps=60.0
+  [探测] 整 AU 软解 12450 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 36 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   8.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   8.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   8.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   8.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   8.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34679 q=0 fps=60.0
+  [探测] 整 AU 软解 12247 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 37 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   9.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   9.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   9.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   9.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   9.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34110 q=0 fps=60.0
+  [探测] 整 AU 软解 12247 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 38 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   9.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   9.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   9.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   9.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   9.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=36398 q=0 fps=60.0
+  [探测] 整 AU 软解 12314 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 39 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   9.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   9.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   9.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   9.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   9.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35262 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=22228 q=0 fps=60.0
+  [探测] 整 AU 软解 12314 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 40 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   9.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   9.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[   9.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   9.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   9.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=36741 q=0 fps=60.0
+  [探测] 整 AU 软解 12824 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 41 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  10.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  10.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  10.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+  [ 10s] 收到 602 帧 / 解码 520 / 显示 520 / 平均每帧 3425 字节 / 60.0 fps / 渲染 0.51 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 41 / 探测 4.8 ms(最大 5.0, 41 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  10.051] I [输入] 绝对模式 | 采样 114/s | 位置 0/s | 最大间隔 采样 16.5ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  10.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  10.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  10.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  10.061] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=35478 q=0 fps=60.0
+  [探测] 整 AU 软解 12824 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 42 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  10.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  10.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  10.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  10.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  10.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37856 q=1 fps=65.0
+  [探测] 整 AU 软解 13620 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 43 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  10.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  10.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  10.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  10.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  10.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39057 q=1 fps=60.0
+  [探测] 整 AU 软解 13620 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 44 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  10.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  10.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  10.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=40558 q=1 fps=65.0
+[  10.809] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  10.809] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=24687 q=0 fps=60.0
+  [探测] 整 AU 软解 13032 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 45 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  11.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  11.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  11.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  11.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  11.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42037 q=0 fps=60.0
+  [探测] 整 AU 软解 13032 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 46 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  11.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  11.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  11.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  11.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  11.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38980 q=0 fps=60.0
+  [探测] 整 AU 软解 12926 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 47 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  11.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  11.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  11.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  11.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  11.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40054 q=0 fps=60.0
+  [探测] 整 AU 软解 12926 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 48 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  11.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  11.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  11.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=45884 q=0 fps=60.0
+[  11.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  11.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=31556 q=0 fps=60.0
+  [探测] 整 AU 软解 13624 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 49 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  12.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  12.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  12.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  12.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  12.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  12.062] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=48208 q=0 fps=60.0
+  [探测] 整 AU 软解 13624 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 50 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  12.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  12.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  12.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  12.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  12.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=43784 q=0 fps=60.0
+  [探测] 整 AU 软解 13923 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 51 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  12.533] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  12.533] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  12.533] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  12.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  12.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=43738 q=0 fps=60.0
+  [探测] 整 AU 软解 13923 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 52 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  12.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  12.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  12.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=47137 q=0 fps=60.0
+[  12.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  12.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=31217 q=0 fps=60.0
+  [探测] 整 AU 软解 13804 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 53 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  13.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  13.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  13.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  13.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  13.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=46754 q=0 fps=60.0
+  [探测] 整 AU 软解 13804 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 54 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  13.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  13.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  13.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  13.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  13.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42643 q=0 fps=60.0
+  [探测] 整 AU 软解 13889 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 55 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  13.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  13.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  13.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  13.559] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  13.559] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42874 q=0 fps=60.0
+  [探测] 整 AU 软解 13889 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 56 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  13.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  13.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  13.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=46710 q=0 fps=60.0
+[  13.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  13.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=30582 q=0 fps=60.0
+  [探测] 整 AU 软解 13524 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 57 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  14.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  14.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  14.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  14.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  14.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  14.063] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=46794 q=0 fps=60.0
+  [探测] 整 AU 软解 13524 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 58 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  14.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  14.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  14.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  14.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  14.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42406 q=0 fps=60.0
+  [探测] 整 AU 软解 13461 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 59 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  14.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  14.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  14.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  14.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  14.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=43186 q=0 fps=60.0
+  [探测] 整 AU 软解 13461 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 60 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  14.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  14.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  14.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=44181 q=0 fps=60.0
+[  14.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  14.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=29478 q=0 fps=60.0
+  [探测] 整 AU 软解 13260 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 61 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  15.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  15.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  15.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+  [ 15s] 收到 902 帧 / 解码 780 / 显示 780 / 平均每帧 3400 字节 / 60.0 fps / 渲染 0.45 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 61 / 探测 4.8 ms(最大 5.0, 61 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  15.051] I [输入] 绝对模式 | 采样 116/s | 位置 0/s | 最大间隔 采样 16.5ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  15.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  15.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  15.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42355 q=1 fps=65.0
+  [探测] 整 AU 软解 13260 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 62 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  15.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  15.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  15.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  15.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  15.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39036 q=1 fps=60.0
+  [探测] 整 AU 软解 12510 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 63 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  15.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  15.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  15.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  15.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  15.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38488 q=0 fps=60.0
+  [探测] 整 AU 软解 12510 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 64 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  15.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  15.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  15.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  15.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  15.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=36503 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=22495 q=0 fps=60.0
+  [探测] 整 AU 软解 12123 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 65 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  16.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  16.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  16.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  16.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  16.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  16.063] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=36379 q=0 fps=60.0
+  [探测] 整 AU 软解 12123 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 66 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  16.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  16.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  16.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  16.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  16.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34104 q=0 fps=60.0
+  [探测] 整 AU 软解 12394 字节 -> 0x0，耗时 6.00 ms
+  [重建] 第 67 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  16.535] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  16.535] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  16.535] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  16.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  16.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33420 q=0 fps=60.0
+  [探测] 整 AU 软解 12394 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 68 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  16.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  16.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  16.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  16.806] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  16.806] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33376 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=20905 q=0 fps=60.0
+  [探测] 整 AU 软解 11606 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 69 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  17.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  17.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  17.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  17.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  17.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35653 q=0 fps=60.0
+  [探测] 整 AU 软解 11606 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 70 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  17.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  17.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  17.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  17.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  17.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34749 q=0 fps=60.0
+  [探测] 整 AU 软解 11404 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 71 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  17.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  17.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  17.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  17.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  17.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34033 q=0 fps=60.0
+  [探测] 整 AU 软解 11404 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 72 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  17.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  17.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  17.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  17.809] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  17.809] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33068 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=22077 q=0 fps=60.0
+  [探测] 整 AU 软解 11484 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 73 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  18.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  18.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  18.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  18.059] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  18.059] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  18.065] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=36673 q=0 fps=60.0
+  [探测] 整 AU 软解 11484 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 74 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  18.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  18.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  18.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  18.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  18.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34437 q=0 fps=60.0
+  [探测] 整 AU 软解 12253 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 75 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  18.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  18.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  18.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  18.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  18.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38070 q=0 fps=60.0
+  [探测] 整 AU 软解 12253 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 76 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  18.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  18.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  18.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  18.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  18.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39102 q=1 fps=65.0
+recv: lastPktAgo=-1ms bytes=35895 q=1 fps=60.0
+  [探测] 整 AU 软解 11906 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 77 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  19.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  19.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  19.033] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  19.059] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  19.059] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=30311 q=0 fps=60.0
+  [探测] 整 AU 软解 11906 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 78 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  19.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  19.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  19.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  19.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  19.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40480 q=0 fps=60.0
+  [探测] 整 AU 软解 11573 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 79 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  19.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  19.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  19.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  19.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  19.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40855 q=0 fps=60.0
+  [探测] 整 AU 软解 11573 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 80 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  19.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  19.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  19.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  19.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  19.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=41242 q=0 fps=60.0
+  [探测] 整 AU 软解 12098 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 81 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  20.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  20.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  20.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=46418 q=1 fps=65.0
+  [ 20s] 收到 1202 帧 / 解码 1040 / 显示 1040 / 平均每帧 3267 字节 / 60.0 fps / 渲染 0.48 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 81 / 探测 4.8 ms(最大 6.0, 81 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  20.052] I [输入] 绝对模式 | 采样 114/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  20.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  20.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  20.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  20.066] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=31714 q=0 fps=60.0
+  [探测] 整 AU 软解 12098 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 82 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  20.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  20.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  20.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  20.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  20.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=44578 q=0 fps=60.0
+  [探测] 整 AU 软解 12611 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 83 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  20.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  20.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  20.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  20.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  20.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40874 q=0 fps=60.0
+  [探测] 整 AU 软解 12611 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 84 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  20.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  20.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  20.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  20.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  20.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39631 q=0 fps=60.0
+  [探测] 整 AU 软解 12441 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 85 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  21.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  21.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  21.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=43191 q=0 fps=60.0
+[  21.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  21.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=27593 q=0 fps=60.0
+  [探测] 整 AU 软解 12441 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 86 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  21.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  21.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  21.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  21.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  21.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=41154 q=0 fps=60.0
+  [探测] 整 AU 软解 12590 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 87 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  21.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  21.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  21.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  21.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  21.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38603 q=0 fps=60.0
+  [探测] 整 AU 软解 12590 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 88 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  21.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  21.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  21.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  21.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  21.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37977 q=0 fps=60.0
+  [探测] 整 AU 软解 12573 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 89 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  22.033] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  22.033] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  22.033] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=41168 q=0 fps=60.0
+[  22.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  22.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  22.067] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=26397 q=0 fps=60.0
+  [探测] 整 AU 软解 12573 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 90 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  22.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  22.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  22.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  22.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  22.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40343 q=0 fps=60.0
+  [探测] 整 AU 软解 12330 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 91 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  22.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  22.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  22.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  22.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  22.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=36941 q=1 fps=65.0
+  [探测] 整 AU 软解 12330 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 92 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  22.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  22.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  22.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  22.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  22.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39271 q=0 fps=60.0
+  [探测] 整 AU 软解 12055 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 93 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  23.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  23.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  23.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=35699 q=1 fps=60.0
+[  23.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  23.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=24608 q=0 fps=60.0
+  [探测] 整 AU 软解 12055 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 94 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  23.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  23.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  23.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  23.309] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  23.309] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39174 q=0 fps=60.0
+  [探测] 整 AU 软解 12006 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 95 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  23.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  23.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  23.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  23.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  23.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33554 q=0 fps=60.0
+  [探测] 整 AU 软解 12006 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 96 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  23.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  23.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  23.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  23.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  23.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35427 q=0 fps=60.0
+  [探测] 整 AU 软解 11803 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 97 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  24.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  24.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  24.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  24.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  24.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34214 q=0 fps=60.0
+[  24.068] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=23143 q=0 fps=60.0
+  [探测] 整 AU 软解 11803 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 98 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  24.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  24.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  24.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  24.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  24.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35518 q=0 fps=60.0
+  [探测] 整 AU 软解 11930 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 99 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  24.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  24.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  24.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  24.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  24.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33953 q=0 fps=60.0
+  [探测] 整 AU 软解 11930 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 100 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  24.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  24.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  24.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  24.805] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  24.805] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35894 q=0 fps=60.0
+  [探测] 整 AU 软解 11686 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 101 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  25.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  25.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  25.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+  [ 25s] 收到 1502 帧 / 解码 1300 / 显示 1300 / 平均每帧 3209 字节 / 60.0 fps / 渲染 0.43 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 101 / 探测 4.8 ms(最大 6.0, 101 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  25.051] I [输入] 绝对模式 | 采样 115/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  25.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  25.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  25.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34747 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=24424 q=0 fps=60.0
+  [探测] 整 AU 软解 11686 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 102 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  25.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  25.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  25.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  25.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  25.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35814 q=0 fps=60.0
+  [探测] 整 AU 软解 11181 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 103 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  25.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  25.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  25.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  25.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  25.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35070 q=0 fps=60.0
+  [探测] 整 AU 软解 11181 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 104 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  25.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  25.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  25.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  25.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  25.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=36064 q=0 fps=60.0
+  [探测] 整 AU 软解 11412 字节 -> 0x0，耗时 6.00 ms
+  [重建] 第 105 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  26.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  26.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  26.033] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  26.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  26.059] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35543 q=0 fps=60.0
+[  26.070] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=26081 q=0 fps=60.0
+  [探测] 整 AU 软解 11412 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 106 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  26.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  26.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  26.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  26.306] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  26.306] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39383 q=1 fps=65.0
+  [探测] 整 AU 软解 12065 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 107 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  26.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  26.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  26.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  26.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  26.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38829 q=1 fps=60.0
+  [探测] 整 AU 软解 12065 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 108 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  26.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  26.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  26.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  26.809] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  26.809] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37840 q=0 fps=60.0
+  [探测] 整 AU 软解 12010 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 109 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  27.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  27.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  27.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  27.056] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  27.056] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37511 q=0 fps=60.0
+  [探测] 整 AU 软解 12010 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 110 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  27.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  27.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  27.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=43767 q=1 fps=65.0
+[  27.309] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  27.309] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=30103 q=0 fps=60.0
+  [探测] 整 AU 软解 12067 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 111 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  27.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  27.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  27.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  27.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  27.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=44923 q=0 fps=60.0
+  [探测] 整 AU 软解 12067 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 112 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  27.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  27.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  27.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  27.809] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  27.809] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42417 q=0 fps=60.0
+  [探测] 整 AU 软解 12977 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 113 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  28.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  28.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  28.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  28.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  28.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  28.072] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=45416 q=0 fps=60.0
+  [探测] 整 AU 软解 12977 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 114 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  28.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  28.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  28.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=49248 q=0 fps=60.0
+[  28.309] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  28.309] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35210 q=0 fps=60.0
+  [探测] 整 AU 软解 13611 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 115 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  28.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  28.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  28.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  28.559] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  28.559] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=51151 q=0 fps=60.0
+  [探测] 整 AU 软解 13611 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 116 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  28.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  28.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  28.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  28.809] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  28.809] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=47791 q=0 fps=60.0
+  [探测] 整 AU 软解 13413 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 117 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  29.033] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  29.033] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  29.034] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  29.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  29.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=47987 q=0 fps=60.0
+  [探测] 整 AU 软解 13413 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 118 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  29.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  29.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  29.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=52530 q=0 fps=60.0
+[  29.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  29.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38473 q=0 fps=60.0
+  [探测] 整 AU 软解 13318 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 119 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  29.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  29.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  29.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  29.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  29.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=54818 q=1 fps=65.0
+  [探测] 整 AU 软解 13318 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 120 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  29.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  29.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  29.780] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  29.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  29.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=48663 q=0 fps=60.0
+  [探测] 整 AU 软解 13332 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 121 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  30.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  30.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  30.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+  [ 30s] 收到 1802 帧 / 解码 1560 / 显示 1560 / 平均每帧 3240 字节 / 60.0 fps / 渲染 0.45 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 121 / 探测 4.8 ms(最大 6.0, 121 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  30.051] I [输入] 绝对模式 | 采样 114/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  30.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  30.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  30.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  30.072] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=51986 q=1 fps=60.0
+  [探测] 整 AU 软解 13332 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 122 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  30.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  30.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  30.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  30.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  30.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=49333 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=37470 q=0 fps=60.0
+  [探测] 整 AU 软解 13372 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 123 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  30.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  30.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  30.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  30.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  30.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=49512 q=0 fps=60.0
+  [探测] 整 AU 软解 13372 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 124 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  30.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  30.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  30.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  30.809] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  30.809] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=45223 q=0 fps=60.0
+  [探测] 整 AU 软解 13024 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 125 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  31.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  31.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  31.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  31.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  31.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=46809 q=0 fps=60.0
+  [探测] 整 AU 软解 13024 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 126 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  31.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  31.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  31.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  31.309] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  31.309] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42142 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29420 q=0 fps=60.0
+  [探测] 整 AU 软解 12835 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 127 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  31.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  31.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  31.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  31.556] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  31.556] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40494 q=0 fps=60.0
+  [探测] 整 AU 软解 12835 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 128 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  31.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  31.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  31.780] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  31.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  31.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38663 q=0 fps=60.0
+  [探测] 整 AU 软解 12293 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 129 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  32.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  32.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  32.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  32.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  32.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  32.073] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=35297 q=0 fps=60.0
+  [探测] 整 AU 软解 12293 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 130 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  32.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  32.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  32.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  32.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  32.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37904 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=25114 q=0 fps=60.0
+  [探测] 整 AU 软解 12848 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 131 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  32.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  32.530] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  32.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  32.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  32.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37898 q=0 fps=60.0
+  [探测] 整 AU 软解 12848 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 132 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  32.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  32.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  32.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  32.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  32.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=36668 q=0 fps=60.0
+  [探测] 整 AU 软解 12352 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 133 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  33.033] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  33.033] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  33.033] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  33.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  33.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35342 q=0 fps=60.0
+  [探测] 整 AU 软解 12352 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 134 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  33.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  33.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  33.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  33.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  33.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39424 q=1 fps=65.0
+  [探测] 整 AU 软解 12511 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 135 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  33.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  33.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  33.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=40344 q=1 fps=65.0
+[  33.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  33.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=24437 q=0 fps=60.0
+  [探测] 整 AU 软解 12511 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 136 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  33.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  33.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  33.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  33.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  33.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38428 q=0 fps=60.0
+  [探测] 整 AU 软解 12860 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 137 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  34.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  34.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  34.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  34.059] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  34.059] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  34.074] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=37558 q=0 fps=60.0
+  [探测] 整 AU 软解 12860 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 138 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  34.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  34.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  34.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  34.306] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  34.306] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38958 q=0 fps=60.0
+  [探测] 整 AU 软解 13657 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 139 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  34.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  34.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  34.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=40437 q=0 fps=60.0
+[  34.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  34.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=27278 q=0 fps=60.0
+  [探测] 整 AU 软解 13657 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 140 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  34.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  34.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  34.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  34.806] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  34.806] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42342 q=0 fps=60.0
+  [探测] 整 AU 软解 13142 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 141 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  35.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  35.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  35.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+  [ 35s] 收到 2102 帧 / 解码 1820 / 显示 1820 / 平均每帧 3233 字节 / 60.0 fps / 渲染 0.47 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 141 / 探测 4.8 ms(最大 6.0, 141 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  35.052] I [输入] 绝对模式 | 采样 114/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  35.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  35.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  35.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39262 q=0 fps=60.0
+  [探测] 整 AU 软解 13142 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 142 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  35.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  35.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  35.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  35.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  35.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=41599 q=0 fps=60.0
+  [探测] 整 AU 软解 12994 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 143 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  35.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  35.530] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  35.530] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=44120 q=0 fps=60.0
+[  35.556] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  35.556] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=32629 q=0 fps=60.0
+  [探测] 整 AU 软解 12994 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 144 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  35.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  35.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  35.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  35.805] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  35.805] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=46783 q=0 fps=60.0
+  [探测] 整 AU 软解 13374 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 145 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  36.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  36.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  36.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  36.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  36.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  36.075] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=43802 q=0 fps=60.0
+  [探测] 整 AU 软解 13374 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 146 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  36.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  36.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  36.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  36.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  36.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=49679 q=1 fps=65.0
+  [探测] 整 AU 软解 13963 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 147 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  36.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  36.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  36.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=44631 q=1 fps=60.0
+[  36.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  36.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=30352 q=0 fps=60.0
+  [探测] 整 AU 软解 13963 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 148 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  36.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  36.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  36.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  36.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  36.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=47365 q=0 fps=60.0
+  [探测] 整 AU 软解 14028 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 149 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  37.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  37.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  37.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  37.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  37.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42667 q=0 fps=60.0
+  [探测] 整 AU 软解 14028 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 150 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  37.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  37.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  37.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  37.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  37.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=47301 q=0 fps=60.0
+  [探测] 整 AU 软解 13782 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 151 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  37.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  37.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  37.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  37.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  37.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=43918 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=30175 q=0 fps=60.0
+  [探测] 整 AU 软解 13782 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 152 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  37.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  37.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  37.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  37.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  37.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=47450 q=0 fps=60.0
+  [探测] 整 AU 软解 13784 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 153 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  38.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  38.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  38.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  38.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  38.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  38.075] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=42692 q=0 fps=60.0
+  [探测] 整 AU 软解 13784 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 154 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  38.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  38.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  38.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  38.309] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  38.309] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=47845 q=0 fps=60.0
+  [探测] 整 AU 软解 13576 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 155 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  38.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  38.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  38.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  38.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  38.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=44587 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=29797 q=0 fps=60.0
+  [探测] 整 AU 软解 13576 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 156 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  38.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  38.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  38.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  38.806] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  38.806] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=46162 q=0 fps=60.0
+  [探测] 整 AU 软解 12993 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 157 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  39.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  39.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  39.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  39.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  39.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=41148 q=0 fps=60.0
+  [探测] 整 AU 软解 12993 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 158 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  39.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  39.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  39.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  39.309] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  39.309] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42092 q=0 fps=60.0
+  [探测] 整 AU 软解 12651 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 159 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  39.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  39.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  39.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  39.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  39.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39405 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=37552 q=1 fps=65.0
+  [探测] 整 AU 软解 12651 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 160 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  39.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  39.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  39.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  39.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  39.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=29876 q=0 fps=60.0
+  [探测] 整 AU 软解 12520 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 161 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  40.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  40.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  40.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+  [ 40s] 收到 2402 帧 / 解码 2080 / 显示 2080 / 平均每帧 3256 字节 / 60.0 fps / 渲染 0.49 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 161 / 探测 4.8 ms(最大 6.0, 161 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  40.051] I [输入] 绝对模式 | 采样 115/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  40.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  40.059] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  40.059] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  40.077] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=38034 q=0 fps=60.0
+  [探测] 整 AU 软解 12520 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 162 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  40.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  40.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  40.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  40.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  40.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38567 q=0 fps=60.0
+  [探测] 整 AU 软解 12581 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 163 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  40.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  40.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  40.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  40.556] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  40.556] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35263 q=0 fps=60.0
+  [探测] 整 AU 软解 12581 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 164 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  40.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  40.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  40.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=37348 q=1 fps=65.0
+[  40.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  40.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=22296 q=0 fps=60.0
+  [探测] 整 AU 软解 11859 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 165 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  41.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  41.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  41.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  41.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  41.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35148 q=0 fps=60.0
+  [探测] 整 AU 软解 11859 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 166 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  41.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  41.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  41.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  41.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  41.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=32597 q=0 fps=60.0
+  [探测] 整 AU 软解 11523 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 167 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  41.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  41.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  41.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  41.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  41.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33329 q=0 fps=60.0
+  [探测] 整 AU 软解 11523 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 168 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  41.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  41.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  41.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=36792 q=0 fps=60.0
+[  41.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  41.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=25538 q=0 fps=60.0
+  [探测] 整 AU 软解 11603 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 169 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  42.030] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  42.030] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  42.030] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  42.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  42.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  42.077] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=35924 q=0 fps=60.0
+  [探测] 整 AU 软解 11603 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 170 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  42.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  42.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  42.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  42.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  42.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33145 q=0 fps=60.0
+  [探测] 整 AU 软解 11756 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 171 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  42.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  42.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  42.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  42.556] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  42.556] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33336 q=0 fps=60.0
+  [探测] 整 AU 软解 11756 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 172 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  42.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  42.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  42.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=37907 q=0 fps=60.0
+[  42.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  42.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=25734 q=0 fps=60.0
+  [探测] 整 AU 软解 11877 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 173 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  43.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  43.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  43.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  43.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  43.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40115 q=0 fps=60.0
+  [探测] 整 AU 软解 11877 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 174 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  43.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  43.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  43.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  43.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  43.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=38994 q=1 fps=65.0
+  [探测] 整 AU 软解 11646 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 175 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  43.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  43.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  43.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  43.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  43.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37204 q=0 fps=55.0
+  [探测] 整 AU 软解 11646 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 176 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  43.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  43.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  43.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=45553 q=1 fps=65.0
+[  43.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  43.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=29301 q=0 fps=60.0
+  [探测] 整 AU 软解 12121 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 177 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  44.030] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  44.030] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  44.030] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  44.059] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  44.059] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  44.079] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=43395 q=0 fps=60.0
+  [探测] 整 AU 软解 12121 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 178 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  44.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  44.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  44.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  44.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  44.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40290 q=0 fps=60.0
+  [探测] 整 AU 软解 12581 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 179 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  44.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  44.530] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  44.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  44.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  44.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42736 q=0 fps=60.0
+  [探测] 整 AU 软解 12581 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 180 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  44.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  44.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  44.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  44.809] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  44.809] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40224 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=27775 q=0 fps=60.0
+  [探测] 整 AU 软解 12437 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 181 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  45.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  45.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  45.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+  [ 45s] 收到 2702 帧 / 解码 2340 / 显示 2340 / 平均每帧 3222 字节 / 60.0 fps / 渲染 0.39 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 181 / 探测 4.8 ms(最大 6.0, 181 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  45.052] I [输入] 绝对模式 | 采样 114/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  45.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  45.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  45.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42723 q=0 fps=60.0
+  [探测] 整 AU 软解 12437 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 182 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  45.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  45.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  45.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  45.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  45.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40112 q=0 fps=60.0
+  [探测] 整 AU 软解 12485 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 183 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  45.532] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  45.532] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  45.532] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  45.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  45.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=43763 q=0 fps=60.0
+  [探测] 整 AU 软解 12485 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 184 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  45.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  45.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  45.780] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  45.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  45.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39167 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=26505 q=0 fps=60.0
+  [探测] 整 AU 软解 12536 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 185 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  46.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  46.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  46.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  46.059] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  46.059] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  46.080] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=40837 q=0 fps=60.0
+  [探测] 整 AU 软解 12536 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 186 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  46.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  46.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  46.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  46.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  46.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37710 q=0 fps=60.0
+  [探测] 整 AU 软解 12497 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 187 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  46.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  46.530] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  46.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  46.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  46.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42556 q=1 fps=65.0
+  [探测] 整 AU 软解 12497 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 188 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  46.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  46.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  46.780] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  46.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  46.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=36337 q=1 fps=60.0
+recv: lastPktAgo=-1ms bytes=35972 q=1 fps=60.0
+  [探测] 整 AU 软解 12131 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 189 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  47.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  47.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  47.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  47.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  47.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=26024 q=0 fps=60.0
+  [探测] 整 AU 软解 12131 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 190 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  47.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  47.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  47.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  47.306] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  47.306] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=36718 q=0 fps=60.0
+  [探测] 整 AU 软解 11863 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 191 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  47.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  47.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  47.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  47.556] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  47.556] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33853 q=0 fps=60.0
+  [探测] 整 AU 软解 11863 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 192 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  47.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  47.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  47.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  47.806] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  47.806] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=32581 q=0 fps=60.0
+  [探测] 整 AU 软解 11396 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 193 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  48.030] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  48.030] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  48.030] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=34255 q=1 fps=65.0
+[  48.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  48.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  48.081] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=23074 q=0 fps=60.0
+  [探测] 整 AU 软解 11396 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 194 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  48.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  48.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  48.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  48.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  48.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=32547 q=0 fps=60.0
+  [探测] 整 AU 软解 11736 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 195 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  48.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  48.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  48.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  48.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  48.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35204 q=0 fps=60.0
+  [探测] 整 AU 软解 11736 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 196 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  48.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  48.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  48.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  48.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  48.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33063 q=0 fps=60.0
+  [探测] 整 AU 软解 11394 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 197 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  49.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  49.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  49.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=34732 q=0 fps=60.0
+[  49.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  49.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=24188 q=0 fps=60.0
+  [探测] 整 AU 软解 11394 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 198 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  49.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  49.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  49.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  49.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  49.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34807 q=0 fps=60.0
+  [探测] 整 AU 软解 11268 字节 -> 0x0，耗时 3.00 ms
+  [重建] 第 199 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  49.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  49.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  49.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  49.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  49.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34015 q=0 fps=60.0
+  [探测] 整 AU 软解 11268 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 200 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  49.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  49.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  49.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  49.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  49.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=33526 q=0 fps=60.0
+  [探测] 整 AU 软解 11256 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 201 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  50.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  50.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  50.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=35209 q=0 fps=60.0
+  [ 50s] 收到 3002 帧 / 解码 2600 / 显示 2600 / 平均每帧 3184 字节 / 60.0 fps / 渲染 0.45 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 201 / 探测 4.7 ms(最大 6.0, 201 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  50.052] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  50.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  50.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  50.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  50.081] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=25641 q=0 fps=60.0
+  [探测] 整 AU 软解 11256 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 202 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  50.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  50.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  50.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  50.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  50.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37026 q=0 fps=60.0
+  [探测] 整 AU 软解 11928 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 203 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  50.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  50.530] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  50.530] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  50.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  50.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37583 q=0 fps=60.0
+  [探测] 整 AU 软解 11928 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 204 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  50.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  50.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  50.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  50.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  50.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37712 q=0 fps=60.0
+  [探测] 整 AU 软解 11683 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 205 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  51.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  51.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  51.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=39042 q=0 fps=60.0
+[  51.056] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  51.056] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=29280 q=0 fps=60.0
+  [探测] 整 AU 软解 11683 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 206 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  51.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  51.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  51.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  51.307] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  51.307] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42790 q=1 fps=65.0
+  [探测] 整 AU 软解 11724 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 207 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  51.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  51.530] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  51.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  51.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  51.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=41134 q=1 fps=60.0
+  [探测] 整 AU 软解 11724 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 208 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  51.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  51.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  51.780] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  51.806] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  51.806] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=44854 q=0 fps=60.0
+  [探测] 整 AU 软解 12457 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 209 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  52.030] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  52.030] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  52.030] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  52.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  52.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=44944 q=0 fps=60.0
+[  52.083] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=35050 q=0 fps=60.0
+  [探测] 整 AU 软解 12457 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 210 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  52.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  52.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  52.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  52.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  52.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=48497 q=0 fps=60.0
+  [探测] 整 AU 软解 13072 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 211 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  52.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  52.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  52.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  52.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  52.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=46846 q=0 fps=60.0
+  [探测] 整 AU 软解 13072 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 212 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  52.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  52.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  52.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  52.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  52.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=50331 q=0 fps=60.0
+  [探测] 整 AU 软解 13133 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 213 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  53.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  53.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  53.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  53.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  53.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=48688 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=38001 q=0 fps=60.0
+  [探测] 整 AU 软解 13133 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 214 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  53.281] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  53.281] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  53.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  53.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  53.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=52088 q=0 fps=60.0
+  [探测] 整 AU 软解 13078 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 215 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  53.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  53.530] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  53.530] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  53.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  53.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=47401 q=0 fps=60.0
+  [探测] 整 AU 软解 13078 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 216 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  53.782] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  53.782] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  53.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  53.809] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  53.809] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=49503 q=0 fps=60.0
+  [探测] 整 AU 软解 13070 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 217 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  54.030] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  54.030] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  54.030] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  54.059] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  54.059] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=47564 q=0 fps=60.0
+[  54.084] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=34444 q=0 fps=60.0
+  [探测] 整 AU 软解 13070 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 218 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  54.282] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  54.282] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  54.282] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  54.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  54.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=49426 q=0 fps=60.0
+  [探测] 整 AU 软解 13211 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 219 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  54.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  54.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  54.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  54.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  54.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=49687 q=1 fps=65.0
+  [探测] 整 AU 软解 13211 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 220 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  54.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  54.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  54.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  54.808] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  54.808] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=44956 q=1 fps=60.0
+  [探测] 整 AU 软解 12962 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 221 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  55.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  55.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  55.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+  [ 55s] 收到 3302 帧 / 解码 2860 / 显示 2860 / 平均每帧 3216 字节 / 60.0 fps / 渲染 0.47 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 221 / 探测 4.7 ms(最大 6.0, 221 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  55.052] I [输入] 绝对模式 | 采样 116/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  55.052] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  55.056] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  55.056] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42570 q=0 fps=60.0
+  [探测] 整 AU 软解 12962 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 222 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  55.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  55.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  55.281] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=47336 q=1 fps=65.0
+[  55.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  55.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=31065 q=0 fps=60.0
+  [探测] 整 AU 软解 12532 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 223 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  55.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  55.530] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  55.530] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  55.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  55.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=43960 q=0 fps=60.0
+  [探测] 整 AU 软解 12532 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 224 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  55.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  55.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  55.780] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  55.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  55.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40379 q=0 fps=60.0
+  [探测] 整 AU 软解 12523 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 225 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  56.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  56.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  56.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  56.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  56.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  56.085] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=38007 q=0 fps=60.0
+  [探测] 整 AU 软解 12523 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 226 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  56.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  56.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  56.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=38473 q=0 fps=60.0
+[  56.309] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  56.309] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=25717 q=0 fps=60.0
+  [探测] 整 AU 软解 13023 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 227 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  56.530] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  56.530] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  56.530] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  56.557] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  56.557] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=37538 q=0 fps=60.0
+  [探测] 整 AU 软解 13023 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 228 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  56.780] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  56.780] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  56.780] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  56.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  56.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=35746 q=0 fps=60.0
+  [探测] 整 AU 软解 12530 字节 -> 0x0，耗时 5.00 ms
+  [重建] 第 229 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  57.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  57.032] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  57.032] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  57.057] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  57.057] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=34887 q=0 fps=60.0
+  [探测] 整 AU 软解 12530 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 230 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  57.283] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  57.283] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  57.283] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=38964 q=0 fps=60.0
+[  57.306] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  57.306] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=26231 q=0 fps=60.0
+  [探测] 整 AU 软解 12481 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 231 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  57.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  57.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  57.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  57.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  57.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39365 q=1 fps=65.0
+  [探测] 整 AU 软解 12481 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 232 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  57.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  57.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  57.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  57.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  57.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=36668 q=1 fps=60.0
+  [探测] 整 AU 软解 13011 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 233 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  58.034] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  58.034] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  58.034] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  58.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  58.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[  58.086] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=36894 q=1 fps=60.0
+  [探测] 整 AU 软解 13011 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 234 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  58.280] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  58.280] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  58.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+recv: lastPktAgo=-1ms bytes=39784 q=1 fps=60.0
+[  58.308] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  58.308] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=26280 q=0 fps=60.0
+  [探测] 整 AU 软解 14178 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 235 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  58.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  58.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  58.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  58.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  58.559] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42075 q=0 fps=60.0
+  [探测] 整 AU 软解 14178 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 236 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  58.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  58.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  58.782] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  58.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  58.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=39243 q=0 fps=60.0
+  [探测] 整 AU 软解 13205 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 237 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  59.031] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  59.031] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  59.031] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  59.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  59.058] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=40956 q=0 fps=60.0
+  [探测] 整 AU 软解 13205 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 238 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  59.279] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  59.279] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  59.280] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  59.309] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  59.309] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=41461 q=0 fps=60.0
+recv: lastPktAgo=-1ms bytes=28275 q=0 fps=60.0
+  [探测] 整 AU 软解 12899 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 239 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  59.531] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  59.531] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  59.531] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  59.558] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  59.558] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=45887 q=0 fps=60.0
+  [探测] 整 AU 软解 12893 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 240 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[  59.781] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  59.781] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+[  59.781] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[  59.807] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  59.807] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+recv: lastPktAgo=-1ms bytes=42733 q=0 fps=60.0
+  replay: 已喂完 3600 个单元
+  [ 60s] 收到 3600 帧 / 解码 3120 / 显示 3120 / 平均每帧 3204 字节 / 59.6 fps / 渲染 0.46 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 240 / 探测 4.7 ms(最大 6.0, 240 次)  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  60.051] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1413,749
+[  60.051] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  60.087] I rectcheck page=(10,10 1280x720) client=(8,31 1304x741) ours=(18,41 1280x720) expect=(18,41) ok
+recv: lastPktAgo=-1ms bytes=15460 q=0 fps=30.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=-1ms bytes=0 q=0 fps=0.0
+replay 结束: 收到 3600 帧 / 显示 3120 / 解码错误 0 / 重建 240 次
