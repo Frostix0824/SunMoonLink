@@ -45,6 +45,7 @@ bool LogOpenConsole();
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 using namespace sml;
@@ -1984,6 +1985,238 @@ static ProbeResult TcpProbe(const std::string& host, int port, int timeoutMs, in
     closesocket(s);
     return ProbeResult::Ok;
 }
+
+// ---- 0.3-02b T01：会话建立前带宽探测（只打印，不接码率）----
+// 视频流方向是 主机->客户端。客户端发 ICMP echo request，reply 沿主机->客户端 回传，
+// 回包速率/丢包用于估计视频上行趋势。注意：实验 A 的 1.6 Mbps 是 TCP 单流在 25% 丢包下的
+// 假象；真实 UDP 8M 档实收约 5.9 Mbps、20M 档约 15 Mbps（恒定 25% 丢包）。
+// 且 ICMP 与视频 UDP(47998) 可能被中继/路由差别对待，探测值仅作趋势参考；T02 封顶前必须用
+// 真实视频流丢包交叉校验。判定：p25 5–15 Mbps 可用；p25 仅 1–2 Mbps 视为 ICMP 被限速，
+// 该方案不可用，需换协议或放弃。多轮爬坡 + 滑动窗口保守分位数(P25)；失败返回 0，T02 按 2000 兜底。
+namespace {
+struct BwStep {
+    int targetKbps = 0;
+    int sent = 0, recv = 0;
+    int lossPct = 0;
+    long long rttMedMs = 0;
+    int replyKbps = 0;
+};
+
+static unsigned short BwIcmpChecksum(const unsigned char* p, int len) {
+    unsigned long sum = 0;
+    for (int i = 0; i + 1 < len; i += 2) sum += static_cast<unsigned short>((p[i] << 8) | p[i + 1]);
+    if (len & 1) sum += p[len - 1];
+    while (sum >> 16) sum = (sum & 0xffff) + (sum >> 16);
+    return static_cast<unsigned short>(~sum);
+}
+
+static long long BwMedianMs(std::vector<long long> v) {
+    if (v.empty()) return 0;
+    std::sort(v.begin(), v.end());
+    return v[v.size() / 2];
+}
+
+// raw ICMP 在部分机器/策略下需要管理员；非管理员也可能被放行（本机实测可建），
+// 所以这里只做状态上报，真正的权限不足在 socket 创建失败时按 WSAEACCES 明确报错。
+static bool BwIsElevated() {
+    BOOL elevated = FALSE;
+    HANDLE hToken = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {
+        BYTE buf[1024];
+        DWORD len = 0;
+        if (GetTokenInformation(hToken, TokenElevation, buf, sizeof(buf), &len)) {
+            elevated = reinterpret_cast<TOKEN_ELEVATION*>(buf)->TokenIsElevated;
+        }
+        CloseHandle(hToken);
+    }
+    return elevated != FALSE;
+}
+
+// 单轮爬坡。返回该轮保守估计 kbps（丢包<=15%、RTT 未明显恶化的最高档回包吞吐），0=没测到。
+static int ProbeBwOneRound(SOCKET s, const sockaddr_in& dst, int roundIdx, std::vector<BwStep>* outSteps) {
+    static const int kLadder[] = {1000, 2000, 4000, 8000, 16000, 24000};
+    const int kPayload = 1200;          // ICMP payload；+28 IP/ICMP 头=1228 < 路径 MTU 1352，不分片
+    const int kStepMs = 400;            // 每档发送时长
+    const int kDrainMs = 180;           // 档末等在途回包
+    const unsigned short kId = 0x534D;   // 'SM'
+    std::vector<long long> baselineRtt;
+    int roundEst = 0;
+
+    for (int li = 0; li < static_cast<int>(sizeof(kLadder) / sizeof(kLadder[0])); ++li) {
+        const int target = kLadder[li];
+        BwStep st;
+        st.targetKbps = target;
+        const int pktBytes = kPayload + 8;
+        const long long intervalUs = static_cast<long long>(pktBytes) * 8 * 1000 / target;
+        std::mutex pendMtx;
+        std::unordered_map<int, long long> pending;  // seq -> 发送时刻 ms
+        std::vector<long long> rtts;
+        std::atomic<long long> recvBytes{0};
+        std::atomic<int> sentCnt{0}, recvCnt{0};
+        std::atomic<bool> stopRecv{false};
+
+        // 接收线程：select 等回包，和发送 pacing 解耦，避免收包拖住发包。
+        std::thread reader([&]() {
+            unsigned char buf[1500];
+            while (!stopRecv.load()) {
+                fd_set rf;
+                FD_ZERO(&rf);
+                FD_SET(s, &rf);
+                timeval tv{0, 50000};
+                if (select(0, &rf, nullptr, nullptr, &tv) <= 0) continue;
+                sockaddr_in from{};
+                int fromLen = sizeof(from);
+                int n = recvfrom(s, reinterpret_cast<char*>(buf), sizeof(buf), 0,
+                                 reinterpret_cast<sockaddr*>(&from), &fromLen);
+                if (n < 28) continue;
+                const int ipHdr = (buf[0] & 0x0f) * 4;
+                if (ipHdr + 8 > n || buf[ipHdr] != 0) continue;  // 只要 ICMP echo reply
+                const unsigned short rid = static_cast<unsigned short>((buf[ipHdr + 4] << 8) | buf[ipHdr + 5]);
+                const unsigned short rseq = static_cast<unsigned short>((buf[ipHdr + 6] << 8) | buf[ipHdr + 7]);
+                if (rid != kId) continue;
+                long long rtt = -1;
+                {
+                    std::lock_guard<std::mutex> lk(pendMtx);
+                    auto it = pending.find(rseq);
+                    if (it == pending.end()) continue;
+                    rtt = NowMs() - it->second;
+                    pending.erase(it);
+                }
+                rtts.push_back(rtt);
+                recvBytes.fetch_add(n - ipHdr - 8);
+                recvCnt.fetch_add(1);
+            }
+        });
+
+        // 发送（本线程）：按 intervalUs 精确爬坡；长间隔 sleep，短间隔自旋保精度。
+        const auto stepStart = std::chrono::steady_clock::now();
+        auto nextSend = stepStart;
+        int seq = 0;
+        while (true) {
+            const auto now = std::chrono::steady_clock::now();
+            const long long elapsed =
+                std::chrono::duration_cast<std::chrono::milliseconds>(now - stepStart).count();
+            if (elapsed >= kStepMs) break;
+            if (now >= nextSend) {
+                unsigned char pkt[8 + kPayload];
+                std::memset(pkt, 0, sizeof(pkt));
+                pkt[0] = 8;
+                pkt[1] = 0;
+                pkt[4] = static_cast<unsigned char>(kId >> 8);
+                pkt[5] = static_cast<unsigned char>(kId & 0xff);
+                pkt[6] = static_cast<unsigned char>(seq >> 8);
+                pkt[7] = static_cast<unsigned char>(seq & 0xff);
+                for (int i = 8; i < 8 + kPayload; ++i) pkt[i] = static_cast<unsigned char>(i & 0xff);
+                const unsigned short cs = BwIcmpChecksum(pkt, sizeof(pkt));
+                pkt[2] = static_cast<unsigned char>(cs >> 8);
+                pkt[3] = static_cast<unsigned char>(cs & 0xff);
+                const int sr = sendto(s, reinterpret_cast<const char*>(pkt), sizeof(pkt), 0,
+                                      reinterpret_cast<const sockaddr*>(&dst), sizeof(dst));
+                if (sr != SOCKET_ERROR) {
+                    {
+                        std::lock_guard<std::mutex> lk(pendMtx);
+                        pending[seq] = NowMs();
+                    }
+                    sentCnt.fetch_add(1);
+                    ++seq;
+                }
+                nextSend = now + std::chrono::microseconds(intervalUs);
+            } else {
+                long long waitUs =
+                    std::chrono::duration_cast<std::chrono::microseconds>(nextSend - now).count();
+                if (waitUs > 1500) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                // 剩余 <1.5ms 自旋，保证高码率档 pacing 精度
+            }
+        }
+        Sleep(kDrainMs);  // 等在途回包
+        stopRecv.store(true);
+        reader.join();
+
+        st.sent = sentCnt.load();
+        st.recv = recvCnt.load();
+        st.lossPct = st.sent > 0 ? (100 * (st.sent - st.recv) / st.sent) : 100;
+        st.rttMedMs = BwMedianMs(rtts);
+        const long long totalMs = kStepMs + kDrainMs;
+        st.replyKbps = totalMs > 0 ? static_cast<int>(recvBytes.load() * 8 / totalMs) : 0;
+        if (li == 0) baselineRtt = rtts;
+        std::printf("    轮%d 档%5d kbps: 发%4d 收%4d 丢%3d%% RTT中位%4lldms 回包吞吐%5d kbps\n",
+                    roundIdx, target, st.sent, st.recv, st.lossPct, st.rttMedMs, st.replyKbps);
+        std::fflush(stdout);
+        if (outSteps) outSteps->push_back(st);
+
+        // 拐点：丢包<=15% 且 RTT 未超过首档中位 2.5 倍（首档无回包则不判 RTT）
+        const long long base = baselineRtt.empty() ? 0 : BwMedianMs(baselineRtt);
+        const bool rttOk = base <= 0 || st.rttMedMs <= base * 2.5 + 5;
+        if (st.recv > 0 && st.lossPct <= 15 && rttOk) {
+            roundEst = std::max(roundEst, std::min(st.replyKbps, target));
+        }
+    }
+    return roundEst;
+}
+
+static int ProbeBandwidthKbps(const std::string& host, int rounds) {
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+        std::printf("BWPROBE result=fail reason=wsa_startup\n");
+        return 0;
+    }
+    std::printf("  权限检测     : %s\n", BwIsElevated() ? "管理员（raw ICMP 可用）"
+                                                         : "非管理员（若 raw ICMP 被拒会明确报 need_admin）");
+    sockaddr_in dst{};
+    dst.sin_family = AF_INET;
+    dst.sin_port = 0;
+    if (inet_pton(AF_INET, host.c_str(), &dst.sin_addr) != 1) {
+        std::printf("BWPROBE result=fail reason=bad_address host=%s\n", host.c_str());
+        WSACleanup();
+        return 0;
+    }
+    SOCKET s = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
+    if (s == INVALID_SOCKET) {
+        const int e = WSAGetLastError();
+        if (e == WSAEACCES) {
+            std::printf("BWPROBE result=fail reason=need_admin detail=raw_icmp_denied_wsa_%d"
+                        "（raw ICMP 被系统拒绝，请以管理员身份运行 smcore；或改用其他探测协议）\n", e);
+        } else {
+            std::printf("BWPROBE result=fail reason=raw_socket_wsa_%d\n", e);
+        }
+        WSACleanup();
+        return 0;
+    }
+    u_long nb = 1;
+    ioctlsocket(s, FIONBIO, &nb);
+
+    std::vector<int> samples;
+    for (int r = 1; r <= rounds; ++r) {
+        std::printf("  带宽探测 第 %d/%d 轮（ICMP 爬坡，回包方向=主机->客户端）\n", r, rounds);
+        std::vector<BwStep> steps;
+        const int est = ProbeBwOneRound(s, dst, r, &steps);
+        if (est > 0) samples.push_back(est);
+        Sleep(200);
+    }
+    closesocket(s);
+    WSACleanup();
+
+    if (samples.empty()) {
+        std::printf("BWPROBE result=fail reason=no_reply（探测失败，T02 将按保守值 2000 kbps 兜底）\n");
+        std::fflush(stdout);
+        return 0;
+    }
+    std::sort(samples.begin(), samples.end());
+    // 滑动窗口保守分位数：P25（样本少取最小），绝不拿单次采样直接改码率。
+    int p25 = samples[samples.size() / 4];
+    if (samples.size() == 1) p25 = samples[0];
+    std::printf("BWPROBE result=ok rounds=%d samples=", static_cast<int>(samples.size()));
+    for (size_t i = 0; i < samples.size(); ++i) {
+        std::printf("%s%d", i ? "," : "", samples[i]);
+    }
+    std::printf(" p25=%d kbps（T01 只打印，尚未接入码率封顶）\n", p25);
+    std::fflush(stdout);
+    return p25;
+}
+// 0.3-02b T03：命令行入口已移除（ICMP 回显通道实测正反两向被压在 16.5Mbps，与链路容量无关）。
+// 实现保留但不再可调用；下面指针仅用于消除未引用静态函数告警，不提供任何入口。
+static const void* g_keepBwProbeImpl = reinterpret_cast<const void*>(&ProbeBandwidthKbps);
+}  // namespace
 
 // NoResponse = 连接建起来了（或探到了 47989），但配对握手没等到主机回话：
 // 和「PIN 不对」不是一回事，界面要分别提示。
