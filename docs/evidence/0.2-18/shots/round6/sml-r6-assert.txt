@@ -1,0 +1,32 @@
+0.2-18 第六轮 · 串流菜单视觉统一/精简 CDP 断言原始输出
+实例：CDP 127.0.0.1:9333，profile %TEMP%\sml-dev-profile，分支 main，代码提交 ccd0bc8
+脚本：%TEMP%\sml-round6.cjs（强制 S.remote=true + #remote.show，菜单窗 target 截图 + DOM 断言）
+
+main initial: {"lockPointer":false,"theme":"light"}
+
+r6-light-quality.png ASSERT {"hasGpuCard":true,"gpuOptions":3,"gpuW":354,"chromaChips":["4:2:0","4:2:2","4:4:4"],"hintCount":0}
+r6-dark-quality.png  ASSERT {"hasGpuCard":true,"gpuOptions":3,"gpuW":354,"chromaChips":["4:2:0","4:2:2","4:4:4"],"hintCount":0}
+r6-light-periph-mouse.png ASSERT {"hintCount":0,"lockClass":"rsw ","lockOn":false}
+r6-dark-periph-mouse.png  ASSERT {"hintCount":0,"lockClass":"rsw ","lockOn":false}
+r6-light-periph.png        shot
+r6-light-tools.png         shot
+r6-light-tools-priv.png    shot
+r6-light-audio.png         shot
+r6-light-keyboard.png      shot
+DONE
+
+干净重启后第五轮菜单窗 E2E 回归（sml-menuwin.cjs，提交 ccd0bc8 之后）：
+main menuWin bridge: true
+IS_MENU_WIN(main): false
+main menuWinShown: true
+menu window panel: {"cls":"rmenu show","text":"音频 音量 42% 被控端静音 音质 高 中 低","mids":5,"rect":{"x":14,"y":14,"w":376,"h":125}}
+after click 中 -> main S.opts.aQuality = 中
+after select 1080P -> main S.opts.res = 1080P
+avoid when standalone = 0
+after Esc -> main menuWinShown: false  S.menu: null
+reopen periph menuWinShown: true
+final menuWinShown: false
+DONE
+
+备注：在同一实例上连续重复跑 sml-menuwin.cjs 两次曾因残留菜单窗/强制状态导致 waitFor 超时；
+干净重启实例后单次运行全过，属测试脚本复用实例的状态污染，非产品代码回归。
