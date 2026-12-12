@@ -118,6 +118,8 @@ static std::vector<unsigned char> g_sps, g_pps;
 // AV1 走 OBU：没有 NAL SPS/PPS，别用 H.264 的解析器去猜（DrSetup 里按协商结果置位）。
 static std::atomic<bool> g_av1Stream{false};
 static bool g_paramsPending = false;  // params changed in a unit we could not queue
+// 0.3-12：SPS/PPS 字节变了但六项语义没变 -> 只刷新缓存，不重开解码器（可数证据）。
+static std::atomic<long long> g_paramsSkipRebuilds{0};
 static std::string g_dumpBackDir;     // --dump-back: read back the presented frame every 60 frames
 static long long g_probeCount = 0;    // ProbeAuSize calls (SPS/PPS change only), guarded by g_vmu
 static double g_probeSumMs = 0.0;     // total ms spent inside ProbeAuSize, guarded by g_vmu
@@ -639,6 +641,215 @@ static void ScanParamSets(const std::vector<unsigned char>& au, std::vector<unsi
     }
 }
 
+// 0.3-12：SPS 语义比较。
+// 为什么不能比字节：丢包后客户端请求 IDR，主机会把 SPS/PPS 跟着重发；25% 丢包下 AU 组包还会拼出
+// 残片，ScanParamSets 有可能把残片当成"新 SPS"，字节每帧都不一样。可解码真正在乎的只有六项：
+// profile、level、色度采样、亮度位深、宽、高。字节变了语义没变就只刷新缓存，不许重开解码器。
+struct SpsInfo {
+    int profileIdc = 0;
+    int levelIdc = 0;
+    int chromaFormatIdc = 1;  // 缺省 4:2:0
+    int bitDepthLuma = 8;
+    int width = 0;
+    int height = 0;
+    bool valid = false;
+};
+
+// Exp-Golomb 位读取：SPS 字段全是变长码，按固定宽度读一定错位。
+struct SpsBitReader {
+    const unsigned char* p;
+    size_t n;
+    size_t bit;
+    SpsBitReader(const unsigned char* d, size_t len) : p(d), n(len), bit(0) {}
+    bool ReadBits(int count, unsigned int* out) {
+        if (count < 1 || count > 32) return false;
+        unsigned int v = 0;
+        for (int i = 0; i < count; ++i) {
+            const size_t byte = bit >> 3;
+            if (byte >= n) return false;
+            v = (v << 1) | ((unsigned int)(p[byte] >> (7 - (bit & 7))) & 1u);
+            ++bit;
+        }
+        *out = v;
+        return true;
+    }
+    bool ReadUe(unsigned int* out) {
+        int zeros = 0;
+        unsigned int one = 0;
+        for (;;) {
+            if (!ReadBits(1, &one)) return false;
+            if (one) break;
+            if (++zeros > 31) return false;  // 残片/越界，直接判不可信
+        }
+        unsigned int rest = 0;
+        if (zeros > 0 && !ReadBits(zeros, &rest)) return false;
+        *out = (unsigned int)(((1ull << zeros) - 1) + rest);
+        return true;
+    }
+    bool ReadSe(int* out) {
+        unsigned int v = 0;
+        if (!ReadUe(&v)) return false;
+        *out = (v & 1) ? (int)((v + 1) >> 1) : -(int)(v >> 1);
+        return true;
+    }
+};
+
+static bool SkipScalingList(SpsBitReader* br, int size) {
+    int lastScale = 8, nextScale = 8;
+    for (int j = 0; j < size; ++j) {
+        if (nextScale != 0) {
+            int delta = 0;
+            if (!br->ReadSe(&delta)) return false;
+            nextScale = (lastScale + delta + 256) % 256;
+        }
+        lastScale = (nextScale == 0) ? lastScale : nextScale;
+    }
+    return true;
+}
+
+static bool IsHighProfile(int profileIdc) {
+    switch (profileIdc) {
+        case 100: case 110: case 122: case 244: case 44: case 83: case 86:
+        case 118: case 128: case 138: case 139: case 134: case 135:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// 解析失败（越界、宽高为 0 或超过 8192）一律 valid=false，调用方必须回退到旧的重建逻辑；
+// 静默跳过会把残片吞掉，画面直接花。
+static SpsInfo ParseSps(const std::vector<unsigned char>& nal) {
+    SpsInfo si;
+    size_t sc = 0;  // 起始码长度
+    if (nal.size() >= 4 && nal[0] == 0 && nal[1] == 0 && nal[2] == 0 && nal[3] == 1) {
+        sc = 4;
+    } else if (nal.size() >= 3 && nal[0] == 0 && nal[1] == 0 && nal[2] == 1) {
+        sc = 3;
+    }
+    if (!sc || nal.size() < sc + 2) return si;
+
+    // 先整段剥掉防竞争字节（00 00 03 -> 00 00），再去读位流；边读边剥会让后面全部错位。
+    std::vector<unsigned char> rbsp;
+    rbsp.reserve(nal.size());
+    for (size_t i = sc + 1; i < nal.size(); ++i) {
+        if (nal[i] == 3 && nal[i - 1] == 0 && nal[i - 2] == 0) continue;
+        rbsp.push_back(nal[i]);
+    }
+
+    SpsBitReader br(rbsp.data(), rbsp.size());
+    unsigned int profile = 0, level = 0, read = 0;
+    int readSe = 0;
+    if (!br.ReadBits(8, &profile)) return si;   // profile_idc
+    if (!br.ReadBits(8, &read)) return si;      // constraint_set flags + reserved
+    if (!br.ReadBits(8, &level)) return si;     // level_idc
+    if (!br.ReadUe(&read)) return si;           // seq_parameter_set_id
+
+    int chromaFormat = 1;
+    int bitDepthLuma = 8;
+    if (IsHighProfile((int)profile)) {
+        unsigned int chroma = 0;
+        if (!br.ReadUe(&chroma)) return si;     // chroma_format_idc
+        chromaFormat = (int)chroma;
+        if (chromaFormat == 3) {
+            if (!br.ReadBits(1, &read)) return si;  // separate_colour_plane_flag
+        }
+        unsigned int depthLuma = 0, depthChroma = 0;
+        if (!br.ReadUe(&depthLuma)) return si;     // bit_depth_luma_minus8
+        if (!br.ReadUe(&depthChroma)) return si;   // bit_depth_chroma_minus8
+        bitDepthLuma = (int)depthLuma + 8;
+        if (!br.ReadBits(1, &read)) return si;     // qpprime_y_zero_transform_bypass_flag
+        unsigned int scalingPresent = 0;
+        if (!br.ReadBits(1, &scalingPresent)) return si;
+        if (scalingPresent) {
+            const int lists = (chromaFormat != 3) ? 8 : 12;
+            for (int i = 0; i < lists; ++i) {
+                unsigned int present = 0;
+                if (!br.ReadBits(1, &present)) return si;
+                if (present && !SkipScalingList(&br, i < 6 ? 16 : 64)) return si;
+            }
+        }
+    }
+    if (!br.ReadUe(&read)) return si;           // log2_max_frame_num_minus4
+    unsigned int pocType = 0;
+    if (!br.ReadUe(&pocType)) return si;        // pic_order_cnt_type
+    if (pocType == 0) {
+        if (!br.ReadUe(&read)) return si;       // log2_max_pic_order_cnt_lsb_minus4
+    } else if (pocType == 1) {
+        if (!br.ReadBits(1, &read)) return si;  // delta_pic_order_always_zero_flag
+        if (!br.ReadSe(&readSe)) return si;     // offset_for_non_ref_pic
+        if (!br.ReadSe(&readSe)) return si;     // offset_for_top_to_bottom_field
+        unsigned int cycle = 0;
+        if (!br.ReadUe(&cycle)) return si;
+        if (cycle > 255) return si;
+        for (unsigned int i = 0; i < cycle; ++i) {
+            if (!br.ReadSe(&readSe)) return si;
+        }
+    } else if (pocType > 2) {
+        return si;
+    }
+    if (!br.ReadUe(&read)) return si;           // max_num_ref_frames
+    if (!br.ReadBits(1, &read)) return si;      // gaps_in_frame_num_value_allowed_flag
+    unsigned int wMbs = 0, hMapUnits = 0, frameMbsOnly = 0;
+    if (!br.ReadUe(&wMbs)) return si;           // pic_width_in_mbs_minus1
+    if (!br.ReadUe(&hMapUnits)) return si;      // pic_height_in_map_units_minus1
+    if (!br.ReadBits(1, &frameMbsOnly)) return si;
+    if (!frameMbsOnly) {
+        if (!br.ReadBits(1, &read)) return si;  // mb_adaptive_frame_field_flag
+    }
+    if (!br.ReadBits(1, &read)) return si;      // direct_8x8_inference_flag
+    unsigned int cropFlag = 0;
+    if (!br.ReadBits(1, &cropFlag)) return si;
+    int cropLeft = 0, cropRight = 0, cropTop = 0, cropBottom = 0;
+    if (cropFlag) {
+        unsigned int v = 0;
+        if (!br.ReadUe(&v)) return si; cropLeft = (int)v;
+        if (!br.ReadUe(&v)) return si; cropRight = (int)v;
+        if (!br.ReadUe(&v)) return si; cropTop = (int)v;
+        if (!br.ReadUe(&v)) return si; cropBottom = (int)v;
+    }
+
+    // 裁剪单位由色度采样决定：4:2:0 -> 2/2，4:2:2 -> 2/1，4:4:4/单色 -> 1/1。
+    // 1080p 的 coded 高度是 1088，不减掉底部裁剪 8 行就会和 ProbeAuSize 的 1080 对不上。
+    int subWidth = 1, subHeight = 1;
+    if (chromaFormat == 1 || chromaFormat == 2) subWidth = 2;
+    if (chromaFormat == 1) subHeight = 2;
+    const int cropUnitY = subHeight * (2 - (int)frameMbsOnly);
+
+    const long long w = ((long long)wMbs + 1) * 16 - (long long)(cropLeft + cropRight) * subWidth;
+    const long long h = (2 - (long long)frameMbsOnly) * ((long long)hMapUnits + 1) * 16 -
+                        (long long)(cropTop + cropBottom) * cropUnitY;
+    if (w <= 0 || h <= 0 || w > 8192 || h > 8192) return si;
+
+    si.profileIdc = (int)profile;
+    si.levelIdc = (int)level;
+    si.chromaFormatIdc = chromaFormat;
+    si.bitDepthLuma = bitDepthLuma;
+    si.width = (int)w;
+    si.height = (int)h;
+    si.valid = true;
+    return si;
+}
+
+static bool SameSps(const SpsInfo& a, const SpsInfo& b) {
+    return a.profileIdc == b.profileIdc && a.levelIdc == b.levelIdc &&
+           a.chromaFormatIdc == b.chromaFormatIdc && a.bitDepthLuma == b.bitDepthLuma &&
+           a.width == b.width && a.height == b.height;
+}
+
+static const char* SpsProfileName(int profileIdc) {
+    switch (profileIdc) {
+        case 66: return "baseline";
+        case 77: return "main";
+        case 88: return "extended";
+        case 100: return "high";
+        case 110: return "high10";
+        case 122: return "high422";
+        case 244: return "high444";
+        default: return "profile";
+    }
+}
+
 // One access unit into the decode queue. Shared by the live path (DrSubmit) and the offline
 // replay path (--replay), so both go through the same SPS/PPS comparison and rebuild bookkeeping.
 static int SubmitAu(const std::vector<unsigned char>& au, bool key) {
@@ -662,13 +873,25 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key) {
         // the decoder without SPS/PPS (that is the "Invalid data" failure).
         if (!sps.empty() && (g_sps.size() != sps.size() ||
                              std::memcmp(g_sps.data(), sps.data(), sps.size()) != 0)) {
-            g_sps = sps;
-            u.paramsChanged = true;
-            if (std::getenv("SML_DEBUG_SPS")) {
-                std::printf("  [sps] %zu B:", sps.size());
-                for (size_t k = 0; k < sps.size(); ++k) std::printf(" %02X", sps[k]);
-                std::printf("\n");
+            // 字节变了才继续查语义：丢包重发/残片都会让字节变，但六项没变就不该重开解码器。
+            // 解析不可信（残片、越界、宽高异常）时不能跳过，必须走旧的字节比较逻辑重建。
+            const SpsInfo cur = ParseSps(sps);
+            const SpsInfo prev = ParseSps(g_sps);
+            g_sps = sps;  // 跳过或重建，缓存字节都刷成最新的
+            if (cur.valid && prev.valid && SameSps(cur, prev)) {
+                // 语义未变：只刷新缓存。带 in-band 参数集的 AU 照常入队，解码器不动。
+                g_paramsSkipRebuilds++;
+                std::printf("  [跳过重建] 参数集语义未变（%dx%d %s %dbit），仅刷新\n", cur.width,
+                            cur.height, SpsProfileName(cur.profileIdc), cur.bitDepthLuma);
                 std::fflush(stdout);
+            } else {
+                u.paramsChanged = true;
+                if (std::getenv("SML_DEBUG_SPS")) {
+                    std::printf("  [sps] %zu B:", sps.size());
+                    for (size_t k = 0; k < sps.size(); ++k) std::printf(" %02X", sps[k]);
+                    std::printf("\n");
+                    std::fflush(stdout);
+                }
             }
         }
         if (!pps.empty() && (g_pps.size() != pps.size() ||
@@ -1327,14 +1550,15 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             }
             feed.insert(feed.end(), u.data.begin(), u.data.end());
             if (u.paramsChanged || paramsPending) {
-                // New SPS/PPS in-band: the old decoder keeps the old parameter sets and would
-                // smear the picture, so rebuild it. Rare (profile/resolution change), never per
-                // frame — the bytes are compared, not the presence.
+                // 只有语义真的变了才走到这里（0.3-12）：SubmitAu 先按六项 SPS 字段比，字节变了语义
+                // 没变的已经记成「跳过重建」并继续喂旧解码器。这里是 profile/分辨率/位深真的换了，
+                // 旧解码器会拿着旧参数集把画面抹花，必须重开。
                 //
                 // The size has to be right *before* the switch-point IDR is fed: decoding that IDR
                 // into a wrong-size pool means throwing it away, and then the whole GOP after the
                 // switch has no reference frame (that is the visible smear). So probe the size of
                 // the AU we are about to feed with a throwaway software decoder.
+                // 这一次整 AU 软解（约 5–7 ms）只在真重建时付；跳过路径不再调用它，稳态每帧省一次。
                 int nw = 0, nh = 0;
                 const double tProbe = NowMs();
                 const bool sized = Decoder::ProbeAuSize(feed.data(), (int)feed.size(), &nw, &nh);
@@ -1542,11 +1766,12 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             }
             std::printf("  [%3llds] 收到 %lld 帧 / 解码 %lld / 显示 %lld / 平均每帧 %lld 字节 / "
                         "%.1f fps / 渲染 %.2f ms / 队列 %d (峰值 %d) / 帧 %dx%d / SPS 到达 %lld / "
-                        "探测 %.1f ms(最大 %.1f, %lld 次)%s\n",
+                        "探测 %.1f ms(最大 %.1f, %lld 次) / 重建 %lld / 跳过 %lld%s\n",
                         (long long)elapsed, f, g_framesDecoded.load(), g_framesPresented.load(),
                         f > 0 ? g_videoBytes.load() / f : 0, (f - lastFrames) / 5.0,
                         presCount > 0 ? presSum / (double)presCount : 0.0, g_qDepth.load(),
                         g_qPeak.load(), curW, curH, g_spsSeen.load(), probeAvg, probeMax, probeN,
+                        g_paramsRebuilds.load(), g_paramsSkipRebuilds.load(),
                         g_connected ? "" : "  <已断开>");
             {
                 const long long tot = g_pairTotal.load();
@@ -2848,9 +3073,9 @@ int main(int argc, char** argv) {
         const bool r = VideoLoop(width, height, seconds, hostWindow, &embed);
         g_quit = true;
         feeder.join();
-        std::printf("replay 结束: 收到 %lld 帧 / 显示 %lld / 解码错误 %lld / 重建 %lld 次\n",
+        std::printf("replay 结束: 收到 %lld 帧 / 显示 %lld / 解码错误 %lld / 重建 %lld 次 / 跳过 %lld 次\n",
                     g_videoFrames.load(), g_framesPresented.load(), g_decodeErrs.load(),
-                    g_paramsRebuilds.load());
+                    g_paramsRebuilds.load(), g_paramsSkipRebuilds.load());
         return r ? 0 : 1;
     }
 
