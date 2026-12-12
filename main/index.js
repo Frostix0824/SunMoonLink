@@ -2393,8 +2393,14 @@ function peerHttps(host, pathName, { method = 'POST', body = null, timeout = CTL
           const text = Buffer.concat(chunks).toString('utf8');
           let json = null;
           try { json = text ? JSON.parse(text) : null; } catch { /* XML 门禁 */ }
-          const m = /<status_code>(\d+)<\/status_code>/.exec(text || '');
-          resolve({ reached: true, status: res.statusCode, json, text: text.slice(0, 400), xmlStatus: m ? Number(m[1]) : null });
+          // 0.2-27：门禁拒绝有两种 XML 形态——元素 <status_code>401</status_code>
+          // （部分路由/老版本）和属性 <root status_code="401" .../>（配对门 on_verify_failed
+          // 不写 HTTP 状态码，HTTP 仍是 200）；新 peercheck 端点用元素 <status>403</status>。
+          // 两种都要抓到，否则「HTTP 200 + XML 401」会被误判成 ok。
+          const xmlEl = /<status(?:_code)?>\s*(\d+)\s*<\/status(?:_code)?>/i.exec(text || '');
+          const xmlAttr = /\bstatus(?:_code)?\s*=\s*["'](\d+)["']/i.exec(text || '');
+          const xmlStatus = xmlEl ? Number(xmlEl[1]) : (xmlAttr ? Number(xmlAttr[1]) : null);
+          resolve({ reached: true, status: res.statusCode, json, text: text.slice(0, 400), xmlStatus });
         });
       });
     } catch (e) {
@@ -2416,8 +2422,14 @@ function peerHttps(host, pathName, { method = 'POST', body = null, timeout = CTL
  *  0.2-23：返回里带 verdict（ok/revoked/offline/unknown），由主进程统一落盘。 */
 async function peerClaim(host) {
   if (!host) return { ok: false, code: 'bad_host', verdict: 'unknown' };
-  const r = await peerHttps(host, '/sml/session/claim', { body: { action: 'claim' } });
-  const verdict = classifyPeer(r);
+  const claimPath = '/sml/session/claim';
+  const r = await peerHttps(host, claimPath, { body: { action: 'claim' } });
+  // 0.2-27：配对门拒绝 claim 的实测形态有两种——显式 HTTP 401/403，或 HTTP 200 +
+  // XML <root status_code="401" .../>（on_verify_failed 不写 HTTP 状态码，见基底
+  // src/nvhttp.cpp）。peerHttps 已把元素/属性两种 XML 状态解析成 xmlStatus，
+  // classifyPeer 据此落 revoked。若抓到其它不明形态，classifyPeer 只给 unknown，
+  // 绝不靠猜写 revoked；被删判定的唯一权威是 /sml/peercheck 探活。
+  const verdict = classifyPeer(r, claimPath);
   if (!r.reached) return { ok: false, code: r.code, detail: r.detail, verdict };
   if (r.status === 404) return { ok: false, code: 'peer_old_version', verdict }; // 老版本：unknown，不动 revoked
   if (verdict === 'revoked') return { ok: false, code: 'not_paired', verdict };
@@ -2442,9 +2454,16 @@ async function peerRelease(host) {
  *   revoked = 401/403（含 XML 401/403）：对方明确删了本机 → 标 revoked
  *   offline = 超时 / ECONNREFUSED / ECONNRESET / DNS 失败 → 只算离线，绝不标被删
  *   unknown = 500 / 404 / 200 但 XML 既非 200 也非 401/403 → 原样不动
+ *
+ * 0.2-27 硬约束（锁死，勿改）：/serverinfo 是免鉴权端点，配对门拒绝它时 HTTP 状态
+ * 仍是 200（body 为 XML status_code=401 属性）。它的任何「已到达」响应一律只能算
+ * unknown —— 禁止用它清 revoked，也禁止用它写 revoked。探活权威端点已改为
+ * /sml/peercheck（mTLS：名单内 200 / 不在名单显式 403 XML）。本分支只为锁住旧
+ * 调用点，任何人不得再把 /serverinfo 当权威判据。
  */
-function classifyPeer(r) {
+function classifyPeer(r, pathName) {
   if (!r || r.reached === false) return 'offline';
+  if (pathName === '/serverinfo') return 'unknown';
   const refused = r.status === 401 || r.status === 403 || r.xmlStatus === 401 || r.xmlStatus === 403;
   if (refused) return 'revoked';
   if (r.status === 200 || r.xmlStatus === 200) return 'ok';
@@ -2503,7 +2522,7 @@ function pumpProbes() {
     probeActive.add(job.id);
     probeAt.set(job.id, Date.now());
     probeRuns += 1;
-    runProbe(job.id)
+    peerProbe(job.id)
       .catch((e) => appLog('WARN', `SMLProbe 异常 id=${job.id} ${e && e.message}`))
       .then(() => {
         probeActive.delete(job.id);
@@ -2512,13 +2531,20 @@ function pumpProbes() {
   }
 }
 
-async function runProbe(id) {
+async function peerProbe(id) {
   const dev = configStore ? configStore.listDevices().find((d) => d.id === id) : null;
   if (!dev || !dev.host) return;
-  const r = await peerHttps(dev.host, '/serverinfo', { method: 'GET', timeout: PROBE_TIMEOUT_MS });
-  const kind = classifyPeer(r);
+  // 0.2-27：探活权威端点改为 /sml/peercheck（mTLS）。/serverinfo 免鉴权，其 200
+  // 不能证明本机仍在对方信任名单（配对门拒绝时也是 200 + XML 401），已在 classifyPeer
+  // 锁死为 unknown。peercheck：200→ok、403(含 XML403)→revoked、网络错误→offline 不动字段、
+  // 404→unknown 不动字段。
+  const probePath = '/sml/peercheck';
+  const r = await peerHttps(dev.host, probePath, { method: 'GET', timeout: PROBE_TIMEOUT_MS });
+  const kind = classifyPeer(r, probePath);
   const changed = applyPeerVerdictById(id, kind);
-  appLog('INFO', `SMLProbe id=${id} host=${dev.host} status=${kind} changed=${changed} code=${r.reached ? 'http_' + r.status : r.code}`);
+  // 原始状态码 + XML/body 片段入 app 日志，供 docs/evidence 逐条取证
+  const bodySnippet = String(r.text || '').replace(/\s+/g, ' ').slice(0, 160);
+  appLog('INFO', `SMLProbe id=${id} host=${dev.host} status=${kind} changed=${changed} code=${r.reached ? 'http_' + r.status : r.code} xml=${r.xmlStatus == null ? '-' : r.xmlStatus} body=${bodySnippet}`);
   // 只更新这一行：渲染层收到后做行级 DOM 修改，不整页 render、不 toast
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('devices:peer', { id, status: kind, changed, at: Date.now() });
