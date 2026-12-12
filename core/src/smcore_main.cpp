@@ -95,6 +95,25 @@ static std::atomic<long long> g_picRepeats{0};
 static int g_bitrate = 0;        // 用户要的码率（原样，用于显示）
 static int g_videoCapKbps = 0;   // 按 Sunshine 的记账规则算出来的主机侧视频上限
 
+// 0.3-02b T01：接收侧视频到达滑窗统计。只打印 VSTAT，不参与任何决策、不改 cfg.bitrate。
+// recv=解码前 AU 字节/窗口秒数*8/1000（不含 FEC 冗余与音频）；req 取 g_videoCapKbps（视频口径）。
+static std::atomic<long long> g_sessionSeq{0};
+struct VstatWindow {
+    std::mutex mtx;
+    long long startMs = 0;
+    long long lastAuMs = 0;
+    long long bytes = 0;
+    long long maxGapMs = 0;
+};
+static VstatWindow g_vstat;
+static void ResetVstatWindow() {
+    std::lock_guard<std::mutex> lk(g_vstat.mtx);
+    g_vstat.startMs = 0;
+    g_vstat.lastAuMs = 0;
+    g_vstat.bytes = 0;
+    g_vstat.maxGapMs = 0;
+}
+
 // ---- phase C: video out (decode + native window) ----
 struct VideoUnit {
     std::vector<unsigned char> data;  // one Annex-B access unit (SPS/PPS/IDR/slice)
@@ -853,6 +872,30 @@ static const char* SpsProfileName(int profileIdc) {
 // One access unit into the decode queue. Shared by the live path (DrSubmit) and the offline
 // replay path (--replay), so both go through the same SPS/PPS comparison and rebuild bookkeeping.
 static int SubmitAu(const std::vector<unsigned char>& au, bool key) {
+    // 0.3-02b T01：10s 滑窗统计到达视频字节与最大帧间隔，到点打印 VSTAT；纯观测，不影响入队/解码。
+    {
+        const long long nowMs = NowMs();
+        std::lock_guard<std::mutex> lk(g_vstat.mtx);
+        if (g_vstat.startMs == 0) { g_vstat.startMs = nowMs; g_vstat.lastAuMs = nowMs; }
+        g_vstat.bytes += static_cast<long long>(au.size());
+        if (g_vstat.lastAuMs > 0) {
+            const long long d = nowMs - g_vstat.lastAuMs;
+            if (d > g_vstat.maxGapMs) g_vstat.maxGapMs = d;
+        }
+        g_vstat.lastAuMs = nowMs;
+        const long long elapsed = nowMs - g_vstat.startMs;
+        if (elapsed >= 10000) {
+            const long long recvKbps = elapsed > 0 ? g_vstat.bytes * 8 / elapsed : 0;
+            std::printf("VSTAT recv=%lld req=%d err=%lld gap=%lld ses=%lld\n",
+                        recvKbps, g_videoCapKbps, g_decodeErrs.load(),
+                        g_vstat.maxGapMs, g_sessionSeq.load());
+            std::fflush(stdout);
+            g_vstat.startMs = nowMs;
+            g_vstat.bytes = 0;
+            g_vstat.maxGapMs = 0;
+            g_vstat.lastAuMs = nowMs;
+        }
+    }
     std::vector<unsigned char> sps, pps;
     // AV1 没有 NAL 参数集：序列头（sequence header OBU）就在访问单元里，FFmpeg 自己会解析。
     // 拿 H.264 的 NAL 类型去扫 AV1 字节会把普通 OBU 误判成"新 SPS"，每帧都重建解码器
@@ -2375,6 +2418,8 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                         int videoFormats, int controlBitrate, int runSeconds, int webPort, const WebAuth& web,
                         HWND hostWindow, sml::EmbedHost* embed,
                         int forcedPacketSize = 0, bool mtuProbe = true, bool noAudio = false) {
+    g_sessionSeq.fetch_add(1);
+    ResetVstatWindow();
     int appId = requestedAppId;
     if (appId < 0) {
         auto apps = FetchAppList(host, si.httpsPort, uid, id);
