@@ -740,6 +740,15 @@ html[data-theme=light] .rbmenu button.dg:hover{background:#fdecec;color:#c93a41}
 html[data-theme=light] .rmenu::-webkit-scrollbar-thumb,
 html[data-theme=light] .rsub::-webkit-scrollbar-thumb{background:rgba(60,70,88,.22)}
 
+/* 0.2-18 第五轮：独立置顶菜单窗（?menu=1）只保留 #menuHost，隐藏主应用 UI；
+   菜单面板在窗内按主窗坐标绝对定位，背景透明由主进程窗口承担。 */
+html.menu-win,html.menu-win body{background:transparent!important;overflow:hidden}
+html.menu-win body>*:not(#menuHost):not(svg){display:none!important}
+#menuHost{position:fixed;inset:0;overflow:visible}
+#menuHost .rmenu,#menuHost .rsub{position:absolute;display:block;max-height:none}
+/* 独立置顶窗开启时，主窗里的内联菜单只保留布局用于测量，视觉隐藏（避免在 core 之下闪） */
+#remote.standalone-menu #rmenu,#remote.standalone-menu #rsub{visibility:hidden}
+
 /* ---------- 文件传输窗口 ---------- */
 .ftmask{position:fixed;inset:0;background:rgba(3,5,10,.52);display:none;z-index:80}
 .ftmask.show{display:block}
@@ -1286,6 +1295,135 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
 <div class="ftw" id="ftw"></div>
 
 <script>
+/* 0.2-18 第五轮：独立置顶菜单窗（主进程以 index.html?menu=1 打开）。
+   该窗口只渲染主窗口发来的菜单面板并把交互回传，不跑主应用的菜单委托逻辑。 */
+const IS_MENU_WIN = new URLSearchParams(location.search).get('menu') === '1';
+
+/* ===================== 0.2-18 第五轮：菜单独立置顶小窗 =====================
+   主窗口（窗口化串流态）把 #rmenu/#rsub 的 HTML 与坐标发给主进程的置顶 BrowserWindow；
+   菜单窗点击/改值回传 mid，主窗口在原元素上 click()/派发事件，复用既有全部动作。
+   core 是独立 WS_CHILD 子窗口、永远盖在 Chromium 之上；置顶窗是独立顶层窗口（topmost），
+   能浮在 core 之上，因此不再让 core 矩形为菜单让位，彻底消除开菜单画面被压扁。 */
+const menuMidMap = new Map();
+let menuWinShown = false;
+let menuPushRaf = 0;
+
+function standaloneMenuActive(){
+  return !IS_MENU_WIN && !!S.remote && !S.full && !!(window.sunmoon && window.sunmoon.menuWin);
+}
+function stampMenuInteractive(root){
+  root.querySelectorAll('[data-act],select[data-opt],input[data-rk]').forEach(el=>{
+    if(!el.dataset.mid){
+      el.dataset.mid = 'm' + (menuMidMap.size + 1) + '_' + Math.random().toString(36).slice(2,7);
+      menuMidMap.set(el.dataset.mid, el);
+    }
+  });
+}
+function closeStandaloneMenu(){
+  if(!menuWinShown) return;
+  menuWinShown = false;
+  try{ window.sunmoon.menuWin.close(); }catch(e){}
+}
+function schedulePushMenu(){
+  if(menuPushRaf) cancelAnimationFrame(menuPushRaf);
+  menuPushRaf = requestAnimationFrame(()=>{ menuPushRaf = 0; pushMenuToWindow(); });
+}
+function pushMenuToWindow(){
+  if(!standaloneMenuActive()){ closeStandaloneMenu(); return; }
+  const box = document.getElementById('rmenu');
+  const sub = document.getElementById('rsub');
+  if(!box || !box.classList.contains('show')){ closeStandaloneMenu(); return; }
+  menuMidMap.clear();
+  const panels = [];
+  const collect = (el)=>{
+    if(!el || !el.classList.contains('show') || el.offsetWidth < 2) return;
+    stampMenuInteractive(el);
+    const r = el.getBoundingClientRect();
+    panels.push({ cls: el.className, html: el.innerHTML, rect:{ x:r.left, y:r.top, w:r.width, h:r.height } });
+  };
+  collect(box);
+  collect(sub);
+  if(!panels.length){ closeStandaloneMenu(); return; }
+  const ux = Math.min(...panels.map(p=>p.rect.x));
+  const uy = Math.min(...panels.map(p=>p.rect.y));
+  const ux2 = Math.max(...panels.map(p=>p.rect.x + p.rect.w));
+  const uy2 = Math.max(...panels.map(p=>p.rect.y + p.rect.h));
+  menuWinShown = true;
+  window.sunmoon.menuWin.open({
+    theme: document.documentElement.dataset.theme || 'light',
+    union: { x:ux, y:uy, w:ux2-ux, h:uy2-uy },
+    panels
+  });
+}
+if(!IS_MENU_WIN && window.sunmoon && window.sunmoon.menuWin){
+  window.sunmoon.menuWin.onAction((p)=>{
+    const el = p && menuMidMap.get(p.mid);
+    if(el){ try{ el.click(); }catch(e){} }
+  });
+  window.sunmoon.menuWin.onControl((p)=>{
+    const el = p && menuMidMap.get(p.mid);
+    if(!el) return;
+    try{
+      if(p.type === 'change'){ el.value = p.value; el.dispatchEvent(new Event('change',{bubbles:true})); }
+      else { el.value = p.value; el.dispatchEvent(new Event('input',{bubbles:true})); }
+    }catch(e){}
+  });
+  window.sunmoon.menuWin.onClosed(()=>{
+    menuWinShown = false;
+    if(S.menu){ S.menu = null; S.menu2 = null; renderMenu(); }
+  });
+}
+
+/* ---- 菜单窗自身（?menu=1）：渲染主窗口发来的面板并回传交互 ---- */
+function initMenuWin(){
+  if(!IS_MENU_WIN) return;
+  document.documentElement.classList.add('menu-win');
+  const host = document.createElement('div');
+  host.id = 'menuHost';
+  document.body.appendChild(host);
+  const mw = window.sunmoon && window.sunmoon.menuWin;
+  if(!mw) return;
+  mw.onShow((p)=>{
+    document.documentElement.dataset.theme = (p && p.theme) || 'light';
+    host.innerHTML = '';
+    (p.panels || []).forEach(pn=>{
+      const d = document.createElement('div');
+      d.className = pn.cls || 'rmenu show';
+      d.style.cssText = 'position:absolute;left:'+pn.x+'px;top:'+pn.y+'px;width:'+pn.w+'px;height:'+pn.h+'px;max-height:none;';
+      d.innerHTML = pn.html || '';
+      host.appendChild(d);
+    });
+  });
+  host.addEventListener('click', e=>{
+    const actEl = e.target.closest('[data-act]');
+    if(actEl){
+      const mid = actEl.getAttribute('data-mid');
+      if(mid) mw.sendAction({ mid });
+      return;
+    }
+    if(e.target === host) mw.requestClose();
+  });
+  host.addEventListener('change', e=>{
+    const s = e.target.closest('select[data-opt]');
+    if(s && s.dataset.mid) mw.sendControl({ mid:s.dataset.mid, type:'change', value:s.value });
+  });
+  host.addEventListener('input', e=>{
+    const r = e.target.closest('input[data-rk]');
+    if(!r || !r.dataset.mid) return;
+    mw.sendControl({ mid:r.dataset.mid, type:'input', value:r.value });
+    // 主窗 input 委托只更新状态、不回推菜单窗；这里本地同步滑块填充与数值，避免拖动时视觉不动
+    const p = Math.round((Number(r.value) - Number(r.min)) / (Number(r.max) - Number(r.min)) * 100);
+    r.style.setProperty('--p', p + '%');
+    const b = r.parentElement && r.parentElement.querySelector('b');
+    if(b) b.textContent = r.value + (r.dataset.unit || '%');
+  });
+  document.addEventListener('keydown', e=>{ if(e.key === 'Escape') mw.requestClose(); });
+  mw.ready();
+}
+if(IS_MENU_WIN){
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initMenuWin);
+  else initMenuWin();
+}
 /* ===================== 数据 ===================== */
 /* ===================== 设备 =====================
    真实设备来自 config.json 的 devices（主进程维护，增删改都落盘），页面里只留「本机」这张卡片。
@@ -2504,10 +2642,14 @@ function renderMenu(){
   const rem = document.getElementById('remote');
   if(!box || !rem) return;
   const open = !!S.menu && S.remote;
+  const standalone = standaloneMenuActive();
   box.classList.toggle('show', open);
   // 0.2-18 复测：外设/功能恢复单列 narrow；紧凑行高保留，保证 960×600 无滚动条
   box.classList.toggle('narrow', !!SUB_MAP[S.menu]);
-  if(!open){ box.innerHTML = ''; renderSub(); return; }
+  // 0.2-18 第五轮：独立置顶菜单窗开启时，主窗内联菜单隐藏（仍保留布局用于测量），
+  // 菜单由置顶窗承载；core overlay 不再为菜单让位，画面不会被压扁。
+  rem.classList.toggle('standalone-menu', standalone && open);
+  if(!open){ if(standalone) closeStandaloneMenu(); box.innerHTML = ''; renderSub(); return; }
   const gs = SUB_MAP[S.menu];
   if(gs && (!S.menu2 || gs.indexOf(S.menu2) < 0)) S.menu2 = null;
   box.innerHTML = (RMENUS[S.menu] || RMENUS.quality)();
@@ -2522,6 +2664,7 @@ function renderMenu(){
     }
   }
   renderSub();
+  if(standalone) schedulePushMenu();
 }
 
 function renderSub(){
@@ -2775,6 +2918,9 @@ function rectOfEl(el){
 /* 顶部下拉菜单（会话页 #rmenu/#rsub、浮窗 .fmenu/.fsub）底边的视口 CSS 坐标。
    只统计与本槽位纵向相交的菜单，避免别的浮窗里的菜单误伤主会话。 */
 function menuAvoidBottomCss(el, g){
+  // 0.2-18 第五轮：顶部菜单已改由独立置顶窗承载（浮在 core 之上），core 矩形不再让位，
+  // 开菜单时 w/h/y 都不变，画面不会被压扁。浮窗 .fmenu/.fsub 仍走旧避让。
+  if(typeof standaloneMenuActive === 'function' && standaloneMenuActive()) return 0;
   const scope = (el && el.closest && el.closest('.floatwin')) || document.getElementById('remote') || document;
   const sels = ['#rmenu.show', '#rsub.show', '.fmenu.show', '.fsub.show'];
   const slotTop = g ? g.css.y : 0;
@@ -3414,6 +3560,8 @@ function putScroll(list){
 }
 
 function render(){
+  // 0.2-18 第五轮：离开串流视图时兜底收起独立菜单窗
+  if(!S.remote && typeof closeStandaloneMenu === 'function') closeStandaloneMenu();
   const map = { host:viewHost, settings:viewSettings };
   const keep = LAST_VIEW === S.view;
   const slots = keep ? grabScroll() : null;
@@ -4194,6 +4342,7 @@ function applyAnim(){
 
 /* 滑块与下拉的即时保存 */
 document.addEventListener('input', e=>{
+  if(IS_MENU_WIN) return;
   const r = e.target;
   if(r.matches('input[type=color][data-act=accentCustom]')){
     S.accent = 'custom'; S.accentCustom = r.value;
@@ -4222,6 +4371,7 @@ document.addEventListener('input', e=>{
 });
 
 document.addEventListener('input', e=>{
+  if(IS_MENU_WIN) return;
   const t = e.target;
   if(!t.matches('input[data-rk]')) return;
   const k = t.dataset.rk, v = Number(t.value);
@@ -4237,6 +4387,7 @@ document.addEventListener('input', e=>{
 
 /* 外设三级菜单：悬停即切换 */
 document.addEventListener('mouseover', e=>{
+  if(IS_MENU_WIN) return; // 菜单窗的二级展开走点击回传，不在本地跑 hover 委托
   if(e.target.closest('.rball')){ unpeek(); ballAwake(); return; }
   if(e.target.closest('#fstat')){ fstatAwake(); return; }
   const it = e.target.closest('.ritem');
@@ -4264,6 +4415,7 @@ document.addEventListener('mouseout', e=>{
 });
 
 document.addEventListener('mouseout', e=>{
+  if(IS_MENU_WIN) return;
   const inMenu = e.target.closest('#rmenu, #rsub, .fmenu, .fsub');
   if(!inMenu) return;
   const to = e.relatedTarget;
@@ -4279,6 +4431,7 @@ document.addEventListener('mouseout', e=>{
 });
 
 document.addEventListener('change', e=>{
+  if(IS_MENU_WIN) return;
   const t = e.target;
   if(t.matches('input[type=color][data-act=accentCustom]')){ S.accent='custom'; S.accentCustom = t.value; applyAccent(); render(); return; }
   // 0.2-13：缩放松手才生效——拖动过程只动外观，这里才落值 + 缩放一次
@@ -4371,6 +4524,7 @@ function restoreBackup(){
 }
 
 document.addEventListener('click', async e=>{
+  if(IS_MENU_WIN) return; // 菜单窗的点击由 #menuHost 委托回传主窗口
   if(suppressClick){ suppressClick = false; return; }
   if(!e.target.closest('.splitwrap') && !e.target.closest('.smenu')){
     document.querySelectorAll('.smenu.show').forEach(m=>{ m.classList.remove('show'); if(m.parentElement) m.parentElement.classList.remove('open'); });

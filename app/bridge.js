@@ -11,6 +11,9 @@
  */
 
 (function () {
+  // 0.2-18 第五轮：独立置顶菜单窗（main 进程以 index.html?menu=1 打开）只做菜单面板渲染与交互回传，
+  // 不跑配置同步/写盘，避免第二个窗口重复落盘。
+  if (new URLSearchParams(location.search).get('menu') === '1') return;
   const api = window.sunmoon || null;
   const state = {
     config: null,     // 启动时同步读到的配置
