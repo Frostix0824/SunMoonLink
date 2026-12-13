@@ -837,6 +837,19 @@ html.menu-win body>*:not(#menuHost):not(svg){display:none!important}
 .lock-hint{position:absolute;left:50%;top:14px;transform:translateX(-50%) translateY(-6px);background:rgba(20,24,32,.92);color:#fff;font-size:12.5px;padding:8px 16px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.28);opacity:0;transition:opacity .25s ease,transform .25s ease;z-index:20;pointer-events:none;white-space:nowrap;backdrop-filter:blur(10px)}
 .lock-hint.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .lock-hint.fade{opacity:0;transform:translateX(-50%) translateY(-6px)}
+/* 0.3-15 超发提示：挂在会话页顶部功能栏里的一条轻提示，不进画面、不加遮罩、不拦操作。
+   只提示 + 「去调整」入口；没有任何自动改码率的动作。 */
+.bwhint{display:none;align-items:center;gap:9px;height:34px;padding:0 6px 0 10px;border-radius:9px;background:rgba(58,34,14,.92);border:1px solid rgba(255,190,120,.38);white-space:nowrap;backdrop-filter:blur(8px)}
+.bwhint.show{display:flex}
+.bwhint .bwt{display:flex;flex-direction:column;line-height:1.3}
+.bwhint .bwm{font-size:12px;color:#ffd9a8}
+.bwhint .bws{font-size:10.5px;color:#c9aa84}
+.bwhint .bwg{height:23px;padding:0 9px;border-radius:7px;background:rgba(255,190,120,.16);border:1px solid rgba(255,190,120,.42);color:#ffd9a8;font:inherit;font-size:12px;cursor:pointer}
+.bwhint .bwg:hover{background:rgba(255,190,120,.3);color:#fff}
+html[data-theme=light] .bwhint{background:rgba(255,247,236,.96);border-color:#f0c9a4}
+html[data-theme=light] .bwhint .bwm{color:#7a4a12}
+html[data-theme=light] .bwhint .bws{color:#9a7147}
+html[data-theme=light] .bwhint .bwg{background:rgba(240,201,164,.28);border-color:#e3b98d;color:#7a4a12}
 
 .mbody::-webkit-scrollbar,.dp-list::-webkit-scrollbar,.set-page::-webkit-scrollbar{width:9px}
 .mbody::-webkit-scrollbar-thumb,.dp-list::-webkit-scrollbar-thumb,.set-page::-webkit-scrollbar-thumb{background:rgba(16,24,40,.13);border-radius:9px;border:2.5px solid transparent;background-clip:content-box}
@@ -1247,6 +1260,14 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         <button class="rf" data-act="rmenu" data-m="audio">音频</button>
         <button class="rf" data-act="rmenu" data-m="periph">外设</button>
         <button class="rf" data-act="rmenu" data-m="tools">功能</button>
+        <!-- 0.3-15：超发提示（只提示，绝不自动降码率）。文案与「去调整」入口固定，用户不点就什么都不发生。 -->
+        <div class="bwhint" id="bwHint">
+          <div class="bwt">
+            <span class="bwm">当前网速较低，建议降低码率</span>
+            <span class="bws">调整后画面会短暂中断约 2 秒</span>
+          </div>
+          <button class="bwg" data-act="bpshint">去调整</button>
+        </div>
         <span class="k" id="rCtlHint" style="display:none;color:#8a94a6">仅观看</span>
         <div class="rsp"></div>
         <div class="rstat">
@@ -3505,6 +3526,43 @@ function lockHintPaint(){
   }
 }
 
+/* 0.3-15：超发提示。触发条件全在主进程里算（最近 60 秒 ≥3 个窗口受损率 ≥15%、有有效样本、
+   同一会话 120 秒冷却），这里只做两件事：把一条非阻塞的轻提示挂到会话页顶栏、点「去调整」跳到码率选择。
+   红线：这里没有任何改码率 / 重挂 / 自动优化的代码路径；用户不点，就什么都不发生。 */
+let bwHintPayload = null, bwHintTimer = 0;
+function bwHintShow(p){
+  bwHintPayload = p || {};
+  bwHintFlush();
+}
+/* 只提示眼前这一路：提示条长在会话页顶栏里，别路的数字不代表当前画面。
+   真全屏时顶栏是收起的（core 覆盖整块画面），这时先留着，回到窗口态再显示。 */
+function bwHintFlush(){
+  const el = document.getElementById('bwHint');
+  if(!el || !bwHintPayload) return;
+  const t = curTab();
+  const s = t ? sessByKey(bwHintPayload.key || '') : null;
+  if(!S.remote || !t || !s || s.tabId !== t.id) return;
+  const bar = document.querySelector('#remote .rtop');
+  if(!bar || getComputedStyle(bar).display === 'none') return;
+  el.classList.add('show');
+  bwHintPayload = null;
+  clearTimeout(bwHintTimer);
+  bwHintTimer = setTimeout(()=>{ el.classList.remove('show'); }, 15000);
+}
+function bwHintHide(){
+  bwHintPayload = null;
+  clearTimeout(bwHintTimer);
+  const el = document.getElementById('bwHint');
+  if(el) el.classList.remove('show');
+}
+/* 「去调整」：跳到会话页的画质菜单（码率就在那一排），由用户自己选。不预选、不改值、不重挂。 */
+function bwHintGotoBps(){
+  bwHintHide();
+  S.menu = 'quality';
+  S.menu2 = null;
+  renderMenu();
+}
+
 /* 设置里关掉「点击画面锁定鼠标」时，若当前路正锁着，立刻补一次 unlock。 */
 function unlockActiveSession(){
   const t = curTab();
@@ -3720,6 +3778,7 @@ function render(){
   } else if(VIDEO.sessions.size && !VIDEO.hostHide) videoUnmount();
   paintStats();
   lockHintPaint();
+  bwHintFlush();   // 0.3-15：真全屏/别的路时留着的提示，回到窗口态就补显示
   document.getElementById('win').classList.toggle('trufull', !!S.full && S.remote);
   document.getElementById('remote').classList.toggle('full', !!S.full);
   document.getElementById('remote').classList.toggle('nostat', !S.rd.statWin);
@@ -4657,7 +4716,8 @@ document.addEventListener('click', async e=>{
   if(!e.target.closest('.splitwrap') && !e.target.closest('.smenu')){
     document.querySelectorAll('.smenu.show').forEach(m=>{ m.classList.remove('show'); if(m.parentElement) m.parentElement.classList.remove('open'); });
   }
-  if(S.menu && !e.target.closest('.rmenu') && !e.target.closest('.rsub') && !e.target.closest('.rf[data-m]')){ S.menu = null; renderMenu(); }
+  /* 0.3-15：「去调整」本身是开菜单的按钮，别把它当成「点了别处」把菜单立刻关掉 */
+  if(S.menu && !e.target.closest('.rmenu') && !e.target.closest('.rsub') && !e.target.closest('.rf[data-m]') && !e.target.closest('#bwHint')){ S.menu = null; renderMenu(); }
   if(S.ballMenu && !e.target.closest('.rbmenu') && !e.target.closest('.rball')){ S.ballMenu = false; renderRBall(); ballAwake(); }
   if(!e.target.closest('.fmenu') && !e.target.closest('.fsub') && !e.target.closest('.ftop [data-m]')){
     let dirty = false;
@@ -4674,6 +4734,8 @@ document.addEventListener('click', async e=>{
   if(act==='reconnectcancel'){ videoReconnectCancel(); return; }
 
   if(act==='rmenu'){ const m = el.dataset.m; S.menu = (S.menu === m ? null : m); renderMenu(); return; }
+
+  if(act==='bpshint'){ bwHintGotoBps(); return; }
 
   if(act==='rballmenu'){ S.ballMenu = !S.ballMenu; renderRBall(); ballAwake(); if(!S.ballMenu) schedulePeek(); return; }
 
@@ -5583,6 +5645,12 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onNotice
     if(!n || !n.message) return;
     toast(n.message, 6000);
   });
+}
+
+/* 0.3-15：超发提示。主进程只在「最近 60 秒 ≥3 个窗口受损率 ≥15% 且冷却已过」时发一次；
+   payload = { key, windows, damageMed }。这里只显示提示条，不碰码率、不重挂。 */
+if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onBitrateHint){
+  window.sunmoon.renderer.onBitrateHint((p)=>bwHintShow(p));
 }
 
 /* T06 任务 6：smcore 的真实状态回显（预算 / 实际视频码率 / 实测 / 帧尺寸）。
