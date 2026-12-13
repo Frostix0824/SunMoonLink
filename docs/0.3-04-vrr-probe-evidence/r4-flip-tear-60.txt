@@ -1,0 +1,17 @@
+=== 环境 ===
+DXGI tearing support = 1
+output[0] adapter="NVIDIA GeForce RTX 4060 Laptop GPU" [NVIDIA] dev=\\.\DISPLAY1 rect=(0,0)-(2560,1440) cur=2560x1440@180Hz
+output[1] adapter="NVIDIA GeForce RTX 4060 Laptop GPU" [NVIDIA] dev=\\.\DISPLAY2 rect=(-2560,0)-(0,1600) cur=2560x1600@180Hz
+selected output[0] dev=\\.\DISPLAY1 2560x1440@180Hz adapter="NVIDIA GeForce RTX 4060 Laptop GPU"
+shaders=1
+=== 跑 ===
+mode=flip swapEffect=4 syncInterval=0 tearFlag=1 target=60fps panel=180Hz period=5.5556ms window=1280x720
+
+=== 结果 ===
+frames=601 elapsed=10.00s achievedFps=60.00 presentFail=0 lastHr=S_OK
+delta ms: min=1.145 p5=16.631 p50=16.666 p95=16.701 max=17.490 mean=16.642
+Present 内耗时: mean=0.179ms max=0.472ms
+面板周期=5.5556ms  落在网格上(残差<0.12周期)=598/600 = 99.7%  平均残差=0.003周期
+间隔折成 N 个面板周期的分布: [3]=599
+前 60 个帧间隔(ms): 1.14 17.49 16.38 16.67 16.65 16.68 16.66 16.67 16.69 16.64 16.66 16.67 16.67 16.67 16.65 16.67 16.68 16.66 16.67 16.68 16.81 16.51 16.67 16.68 16.65 16.67 16.68 16.67 16.65 16.67 16.67 16.66 16.68 16.65 16.66 16.67 16.67 16.66 16.68 16.66 16.70 16.63 16.68 16.67 16.67 16.66 16.66 16.66 16.69 16.65 16.68 16.66 16.66 16.68 16.65 16.67 16.68 16.67 16.66 16.66
+VERDICT GRID_LOCKED（帧间隔被钉在面板刷新网格上 → 面板固定刷新，未跟随）  gridHit=99.7%

@@ -1,0 +1,9 @@
+=== 环境 ===
+panel refresh=180Hz dev=\\.\DISPLAY1
+mode=flip syncInterval=1 tear=0 target=60fps window=1280x720
+DWM rateRefresh(composition) = 180.01Hz
+WaitForVBlank: n=721 mean=5.549ms -> 180.22Hz p5=5.537 p50=5.554 p95=5.578 min=0.871 max=5.592
+WaitForVBlank 间隔直方图(0.5ms/档): [1.0ms]=1 [5.5ms]=720
+DwmFlush: n=720 mean=5.557ms -> 179.95Hz p5=4.811 p50=5.561 p95=6.286 min=4.298 max=6.765
+DwmFlush 间隔直方图(0.5ms/档): [4.5ms]=22 [5.0ms]=107 [5.5ms]=437 [6.0ms]=113 [6.5ms]=40 [7.0ms]=1
+DWM rateRefresh(after) = 180.01Hz

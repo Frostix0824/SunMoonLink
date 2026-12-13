@@ -1,0 +1,11 @@
+=== 环境 ===
+panel refresh=180Hz dev=\\.\DISPLAY1
+SetFullscreenState -> 0x00000000
+mode=exclusive syncInterval=1 tear=0 target=60fps window=2560x1440
+DWM rateRefresh(composition) = 180.00Hz
+WaitForVBlank: n=241 mean=16.622ms -> 60.16Hz p5=16.339 p50=16.663 p95=16.985 min=5.925 max=17.282
+WaitForVBlank 间隔直方图(0.5ms/档): [6.0ms]=1 [16.0ms]=5 [16.5ms]=191 [17.0ms]=43 [17.5ms]=1
+DwmFlush: n=481 mean=8.317ms -> 120.24Hz p5=5.121 p50=7.541 p95=11.473 min=0.796 max=12.225
+DwmFlush 间隔直方图(0.5ms/档): [1.0ms]=1 [4.5ms]=3 [5.0ms]=30 [5.5ms]=56 [6.0ms]=68 [6.5ms]=58 [7.0ms]=19 [7.5ms]=6 [9.5ms]=8 [10.0ms]=54 [10.5ms]=65 [11.0ms]=66 [11.5ms]=36 [12.0ms]=11
+DWM rateRefresh(after) = 61.84Hz
+system mode during run = 2560x1440@180Hz
