@@ -808,6 +808,12 @@ function pickAutoBitrate({ host, width, height, fps, history }) {
 // 成功会话退出时把本路统计追加进历史（每个 key 最近 3 条）。
 function recordBwHistory(sess) {
   try {
+    // 0.3-21 S1.1：同一个 session 只落一条历史。历史只留 3 条，
+    // 两条路径各记一次的话，三条里两条是同场重复，AUTOPICK 的判据就被自己的样本稀释了。
+    if (sess.bwHistoryWritten) {
+      writeRenderLog(`AUTOPICK history-skip reason=already_recorded key=${sess.bwKey || 'unknown'}`);
+      return;
+    }
     const vs = sess.vstats || [];
     if (!sess.readySeen || !vs.length) return; // 只存成功会话（出过首帧且有 VSTAT）
     // 0.3-15 S0.1：退化 key 的样本丢弃，不写历史（见 bwKeyDegenerate）。
@@ -860,6 +866,7 @@ function recordBwHistory(sess) {
     });
     hist.entries[key] = arr.slice(-3);
     saveBwHistory(hist);
+    sess.bwHistoryWritten = true; // 落盘成功才算写过，跳过（无 vstats / 退化 key）不占这条
     writeRenderLog(`AUTOPICK history-saved key=${key} asked=${asked} recvEsKbps=${Math.round(recvMed)} reqCapKbps=${Math.round(reqMed)} damage=${damage === null ? 'na' : damage.toFixed(3)} lost=${withFrames.length ? lostSum : 'na'} n=${hist.entries[key].length}`);
   } catch (e) {
     appLog('WARN', `AUTOPICK 历史记录异常: ${e && e.message}`);

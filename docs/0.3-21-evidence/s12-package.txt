@@ -1,0 +1,54 @@
+===== S1.2 swscale 随包发布 =====
+
+[1] 打包清单（package.json build.extraResources）
+    from: core/build/Release  ->  to: resources/core
+    filter: ["smcore.exe", "*.dll"]
+  也就是说 Release 目录里的每个 DLL 都会被打进 resources/core；没有单独维护的 DLL 白名单。
+
+[2] DLL 从哪来（core/CMakeLists.txt:122-131）
+    file(GLOB FFMPEG_DLLS "${FFMPEG_ROOT}/bin/*.dll")
+    add_custom_command(TARGET smcore POST_BUILD COMMAND copy_if_different ... COMMENT "Copying FFmpeg runtime DLLs next to smcore.exe")
+  FFMPEG_ROOT = C:/dev/ffmpeg，所以 C:/dev/ffmpeg/bin 下全部 DLL 每次编译都会拷到 core/build/Release。
+  本次 0.3-04 引入 swscale 是这里的"全量 glob"自动覆盖的，不需要额外改清单。
+
+[3] 实际打出来的包（npx electron-builder --dir，2026-12-13 19:3x）
+  dist/win-unpacked/resources/core 里：
+    avcodec-63.dll      123415040
+    avdevice-63.dll       4950528
+    avfilter-12.dll      38181888
+    avformat-63.dll      23326208
+    avutil-61.dll         3063808
+    smcore.exe            1192960
+    swresample-7.dll       754688
+    swscale-10.dll        2528768
+
+
+  依赖链（按 import 需要）：
+    smcore.exe -> avcodec-63 / avformat-63 / avutil-61 / swscale-10
+    avformat -> avcodec, avutil
+    swscale  -> avutil
+    swresample-7 为 FFmpeg 运行期常规依赖，一并随包（avdevice/avfilter 也顺带打进去了，不影响运行）
+
+[4] 干净安装形态验证（不用这台编译过的机器上的 DLL，也不靠 PATH 里的 ffmpeg）
+  做法：把 resources/core 整个复制到 $env:TEMP\sml-clean-0.3-21\core（仓库/编译目录之外），
+        PATH 砍成只有 C:\Windows\System32;C:\Windows（去掉 D:\software\ffmpeg-9.0.1... 和 C:\dev\ffmpeg\bin），
+        从那个目录直接起 smcore：
+  输出：
+    smcore T05-B  host=10.126.126.22 pin=1234  1920x1080@60 20000 kbps H.264
+    协商结果: 1920x1080 60fps H.264 请求 20000 kbps（主机侧视频上限 14988 kbps）
+    DECODER try=software result=ok reason=- -> next=none
+    DECODER selected=software hw=0
+      画面输出就绪: 1920x1080 | 解码 h264 | 渲染 unknown | 挂载方式 overlay(child-of)
+    [init] 就绪：第 1 帧已显示，T2 起 246 ms（收到 13 / 解码 1 / 显示 1）
+    [  5s] 收到 306 帧 / 解码 306 / 显示 306 / 平均每帧 8964 字节 / 61.2 fps / 渲染 0.48 ms / 队列 0 / SPS 到达 1 / 重建 1
+  结论：只用包里那 8 个文件就能软件解码，画面正常出。
+
+[5] 反向验证：swscale 真的必需（不是"恰好有也行"）
+  在同一份干净目录里把 swscale-10.dll 改名为 swscale-10.dll.off 再起：
+    exit=-1073741515   （0xC0000135 STATUS_DLL_NOT_FOUND，加载期就失败）
+  说明少了 swscale 这个包根本起不来 —— 所以它必须在清单里，现在已经在了（[3]）。验证后已把文件改回原名。
+
+[6] 安装包层面
+   electron-builder 的 win.target 只有 nsis，NSIS 不另写文件清单，安装内容 = win-unpacked 这棵树；
+   installer.nsh 只做服务/配置/备份，不删 resources/core 里的任何文件。
+  → "软件解码可用" 列为安装包验收项：装完后检查 resources\core 里 swscale-10.dll 存在，并起一次 --decoder-force software。
