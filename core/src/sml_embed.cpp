@@ -1,8 +1,8 @@
 #include "sml_embed.h"
 
-#include <dwmapi.h>
-
 #include <chrono>
+
+#include <dwmapi.h>
 
 #include "sml_log.h"
 
@@ -59,8 +59,77 @@ HWND EmbedHost::CreateOverlay(HWND host, const wchar_t* className, WNDPROC proc,
     return self;
 }
 
+void EmbedHost::SetExclusive(bool on) {
+    if (!self_ || !IsWindow(self_)) return;
+    if (on == pinned_) return;
+    if (on) {
+        const auto t0 = std::chrono::steady_clock::now();
+        auto ms = [&]() {
+            return std::chrono::duration<double, std::milli>(
+                       std::chrono::steady_clock::now() - t0).count();
+        };
+        savedOwner_ = GetWindowLongPtrW(self_, GWLP_HWNDPARENT);
+        savedStyle_ = GetWindowLongPtrW(self_, GWL_STYLE);
+        savedExStyle_ = GetWindowLongPtrW(self_, GWL_EXSTYLE);
+        HWND ref = (host_ && IsWindow(host_)) ? host_ : self_;
+        HMONITOR mon = MonitorFromWindow(ref, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        if (!GetMonitorInfoW(mon, &mi)) return;
+        // 摘掉 owner 才能成为真正独立的顶层窗；样式改成 WS_POPUP（无边框、无标题栏）。
+        SetWindowLongPtrW(self_, GWLP_HWNDPARENT, 0);
+        SetWindowLongPtrW(self_, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+        // DXGI 只在窗口是「活动窗口」时才允许进独占；NOACTIVATE 留着永远抢不到前台。
+        // 鼠标穿透（TRANSPARENT）保留，点击依旧落到页面，输入路径不变。
+        SetWindowLongPtrW(self_, GWL_EXSTYLE, (savedExStyle_ & ~WS_EX_NOACTIVATE) | WS_EX_TOPMOST);
+        SetWindowPos(self_, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top,
+                     mi.rcMonitor.right - mi.rcMonitor.left,
+                     mi.rcMonitor.bottom - mi.rcMonitor.top,
+                     SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        // 后台进程直接 SetForegroundWindow 会被前台锁挡掉；挂到当前前台线程上再抢一次。
+        {
+            HWND fg = GetForegroundWindow();
+            DWORD fgThread = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+            DWORD meThread = GetCurrentThreadId();
+            if (fgThread && fgThread != meThread) AttachThreadInput(fgThread, meThread, TRUE);
+            SetForegroundWindow(self_);
+            if (fgThread && fgThread != meThread) AttachThreadInput(fgThread, meThread, FALSE);
+            LOGI("disp: 独占窗口抢前台 -> %s（%.0f ms，累计 %.0f ms）",
+                 GetForegroundWindow() == self_ ? "拿到" : "没拿到", ms(), ms());
+        }
+        pinned_ = true;
+        appliedX_ = appliedY_ = -99999;
+        appliedW_ = appliedH_ = -1;
+        LOGI("disp: overlay 摘出宿主 -> 独占 %ld,%ld %ldx%ld（%.0f ms）", (long)mi.rcMonitor.left,
+             (long)mi.rcMonitor.top, (long)(mi.rcMonitor.right - mi.rcMonitor.left),
+             (long)(mi.rcMonitor.bottom - mi.rcMonitor.top), ms());
+    } else {
+        pinned_ = false;
+        SetWindowLongPtrW(self_, GWL_STYLE, savedStyle_);
+        SetWindowLongPtrW(self_, GWL_EXSTYLE, savedExStyle_);
+        SetWindowLongPtrW(self_, GWLP_HWNDPARENT, savedOwner_);
+        SetWindowPos(self_, HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        if (host_ && IsWindow(host_)) SetForegroundWindow(host_);   // 焦点还给页面，Esc/快捷键继续可用
+        appliedX_ = appliedY_ = -99999;
+        appliedW_ = appliedH_ = -1;   // 逼下一次 Sync 重新摆回槽位
+        LOGI("disp: overlay 挂回宿主 -> 窗口化");
+    }
+}
+
 EmbedHost::State EmbedHost::Sync(Placement* out) {
     Placement p;
+    // 独占态：宿主在被独占面盖住，这里什么都不动，免得每帧把画面拽回槽位。
+    if (pinned_ && self_ && IsWindow(self_)) {
+        RECT wr{};
+        GetWindowRect(self_, &wr);
+        p.x = (int)wr.left;
+        p.y = (int)wr.top;
+        p.w = (int)(wr.right - wr.left);
+        p.h = (int)(wr.bottom - wr.top);
+        if (out) *out = p;
+        return State::Placed;
+    }
     if (!host_ || !IsWindow(host_)) {
         if (!gone_) {
             gone_ = true;

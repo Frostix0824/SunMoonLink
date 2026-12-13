@@ -13,7 +13,7 @@ const os = require('node:os');
 const https = require('node:https');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
-const { app, BrowserWindow, Menu, ipcMain, shell, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, screen, globalShortcut } = require('electron');
 const { createConfigStore } = require('./config');
 const { HostManager } = require('./host');
 const systemInfo = require('./system-info');
@@ -1911,6 +1911,54 @@ function registerIpc() {
     return !!(w && w.isMaximized());
   });
 
+  /* ---------- 0.3-07 屏幕模式：只换窗口形态，不重启会话 ----------
+     window     : 普通无边框窗口（自绘标题栏），可拖可改大小
+     borderless : 窗口铺满所在显示器（setBounds，不调 setFullScreen），无边框
+     exclusive  : 画面窗自己独占输出（core 的 SetFullscreenState）；Electron 窗原样留在下面
+     actual     : 窗口形态不变 + core 按 1:1 像素画（不缩放）
+     这里绝不 stopSession / 不重挂：会话参数（分辨率/帧率/码率）一个字都不改。 */
+  const DISP_MODES = ['window', 'borderless', 'exclusive', 'actual'];
+  let winFormSaved = null;
+
+  function applyDisplayMode(raw) {
+    const mode = DISP_MODES.includes(String(raw || '')) ? String(raw) : 'window';
+    const w = win();
+    if (!w) return { ok: false, error: 'no window' };
+    if (mode === 'borderless') {
+      if (!winFormSaved) {
+        winFormSaved = { bounds: w.getBounds(), maximized: w.isMaximized(), resizable: w.isResizable() };
+      }
+      if (w.isMaximized()) w.unmaximize();
+      const d = screen.getDisplayMatching(w.getBounds());
+      w.setResizable(false);
+      w.setBounds(d.bounds);
+    } else if (winFormSaved) {
+      const s = winFormSaved;
+      winFormSaved = null;
+      w.setResizable(s.resizable !== false);
+      if (s.maximized) w.maximize();
+      else w.setBounds(s.bounds);
+    }
+    if (mode === 'exclusive') {
+      // 独占要活动窗口；先把主窗提到前台，core 再挂前台线程抢一次
+      try { w.show(); w.focus(); } catch { /* 已在前台 */ }
+    }
+    // core 只收一行 stdin；会话对象、进程、管道都不变
+    for (const [key, sess] of sessions) {
+      try {
+        if (sess && sess.proc && sess.proc.stdin && sess.proc.stdin.writable) {
+          sess.proc.stdin.write(`disp ${mode}\n`);
+        }
+      } catch { /* 管道已关，下次重挂自然带不进来 */ }
+    }
+    writeRenderLog(`DISP mode=${mode} sessions=${[...sessions.keys()].join(',') || '-'} remount=0`);
+    appLog('INFO', `屏幕模式 -> ${mode}（只改窗口形态，不重启会话）`);
+    return { ok: true, mode };
+  }
+
+  ipcMain.handle('win:display-mode', (_event, payload) =>
+    applyDisplayMode(payload && payload.mode));
+
   /* ---------- 0.2-18 第五轮：串流菜单独立置顶窗 ----------
      主渲染层报主窗 CSS 坐标的 union/panels；这里按主窗 zoom 换算 DIP 定位，
      菜单窗 zoom 与主窗一致，回传面板坐标用 CSS px（菜单窗视口 = union + 2M）。 */
@@ -3247,6 +3295,18 @@ if (!app.requestSingleInstanceLock()) {
     pushPairingSecret('启动');
     Menu.setApplicationMenu(null); // 无边框窗口不需要系统菜单
 
+    /* 0.3-07：独占全屏时画面窗在前台，页面的 keydown 收不到按键。
+       Ctrl+Alt+F 用系统级快捷键兜底，保证任何情况下都能退回窗口模式。 */
+    try {
+      const okReg = globalShortcut.register('Control+Alt+F', () => {
+        const w = win();
+        if (w && !w.isDestroyed()) w.webContents.send('hotkey:full');
+      });
+      if (!okReg) appLog('WARN', '全局快捷键 Ctrl+Alt+F 注册失败（可能被别的程序占用）');
+    } catch (e) {
+      appLog('WARN', `全局快捷键注册异常: ${e && e.message}`);
+    }
+
     // 首次启动按配置写一次自启（默认开）；setLoginItemSettings 幂等且会自动纠正安装路径
     applyLoginItem(configStore.get().autoStart !== false);
 
@@ -3270,6 +3330,7 @@ if (!app.requestSingleInstanceLock()) {
   let quitReady = false;
   app.on('before-quit', (event) => {
     appLog('INFO', '应用退出 before-quit');
+    try { globalShortcut.unregisterAll(); } catch { /* 已注销 */ }
     devEventsStop();
     if (quitReady) {
       if (configStore) configStore.flush();
