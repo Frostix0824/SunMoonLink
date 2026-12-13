@@ -51,3 +51,18 @@
 **修法要点**：统计行把「收到帧数 / 去重后帧数 / 合并帧数 / 缺失帧数」分开输出，界面只展示「有效刷新 fps」，并在合并占比高时标注「帧合并」而非降低 fps 展示。
 
 **证据**：`docs/0.3-01-延迟实测.md` §6、`docs/0.3-01-evidence/20261212-定位实验ABC.md` §5–6。
+
+## 0.3-09 · 每次串流在被控端弹一个空 cmd（已修并实测）
+
+**谁加的 / 为什么**：不是 Git 提交带进来的——`host/`（打包输入）整个目录被 `.gitignore` 第 45 行 `/host/` 排除，`git log -S "start cmd.exe"`、`git log --all -- "*apps.json"` 全空。文件时间线显示这条 `"detached": ["cmd","/c","start","cmd.exe"]` 最早出现在 2026-12-09 18:28 的出包/安装环节，2026-12-09 22:16 又在 0.2-07 出包验收的临时目录 `%TEMP%\smk-accept\hostdir\config\apps.json` 复现，之后随安装包进 `Program Files` 的 `config-template` 与 `config`。定性：**0.2-07 验收时拿它当「detached 能不能拉起进程」的探针，后来被当成默认模板发出去**，不是防锁屏/保休眠（`docs/功能完成度.md` 已写明防休眠只是 UI + 存配置，代码里没有 powercfg / SetThreadExecutionState 手段）。
+
+**真实机制**（比卡片描述更糟）：`src/process.cpp:329` 是 `for (auto &cmd : _app.detached)`，数组里每个元素各 spawn 一次，所以 `["cmd","/c","start","cmd.exe"]` 是 4 次启动：`cmd` 成功（弹出交互式控制台且不随会话关闭）、`/c` 与 `start` 找不到（`Unable to find executable [x]` + `Invalid argument`）、`cmd.exe` 偶尔再报一次错。原意「暗中 start cmd.exe」一次也没成功过。
+
+**现在怎么处理**：三处全部删掉 `detached`，只留「桌面」的 `name` + `image-path`——
+
+1. 模板 `host/config-template/apps.json`（141 字节，无 detached；下次出包就不会再带这个坑）；
+2. A(FROSTIX) / B(TC572) / C(PC-20260803HECV) 三台已装机的 `config\apps.json`（A/B 走 host 本地 token API `POST /api/apps` 写入并自动重载内存应用表，C 直接改文件+重启 SunshineService）。
+
+不做保活替代：实测串流期间 `powercfg /requests` 里 `DISPLAY` 已由 `sunshine.exe` 自己持有，弹窗保活本就多余。
+
+**验收证据（C 机被控端，A 机客户端，两次真机流）**：09:30:51 与 09:32:05 两场，日志只有 `Executing [Desktop]`，`Spawning [` 出现 0 次、`Unable to find executable` 出现 0 次；两场期间 `cmd` 空壳进程数恒为 0；画面正常（`New streaming session started` / `CLIENT CONNECTED` / `First video packet sent: frame 1` / 1920x1080@60）。改前对照见 B 机 2026-12-13 00:25:20 段（`Spawning [cmd]` → `Unable to find executable [/c]` → `Couldn't spawn [/c]: System: Invalid argument` → …）。
