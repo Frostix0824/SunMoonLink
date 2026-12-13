@@ -148,6 +148,44 @@ try {
   Write-Log "WARN: set sml_client_cert failed: $($_.Exception.Message)"
 }
 
+# 0.2-28（0.2-27 安装包审计第 12 条）：卸载项的 InstallLocation 一直是空值——
+# electron-builder 只把 InstallLocation 写进 Software\<APP_GUID>，不写进 Uninstall 项。
+# 这里在注册表里按 DisplayName 找到本产品的卸载项补写真实安装路径，
+# 保证「设置 → 应用」里能看到安装位置、也便于后续排查。
+$hives = @{ LocalMachine = [Microsoft.Win32.RegistryHive]::LocalMachine; CurrentUser = [Microsoft.Win32.RegistryHive]::CurrentUser }
+$views = @{ Registry64 = [Microsoft.Win32.RegistryView]::Registry64; Registry32 = [Microsoft.Win32.RegistryView]::Registry32; Default = [Microsoft.Win32.RegistryView]::Default }
+$uninstallRoots = @(
+  @{ Hive = 'LocalMachine'; View = 'Registry64'; Path = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' },
+  @{ Hive = 'LocalMachine'; View = 'Registry32'; Path = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' },
+  @{ Hive = 'CurrentUser'; View = 'Default'; Path = 'Software\Microsoft\Windows\CurrentVersion\Uninstall' }
+)
+$uninstallFixCount = 0
+foreach ($r in $uninstallRoots) {
+  try {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hives[$r.Hive], $views[$r.View])
+    $key = $base.OpenSubKey($r.Path)
+    if ($key) {
+      foreach ($name in $key.GetSubKeyNames()) {
+        $sub = $key.OpenSubKey($name, $true)
+        if (-not $sub) { continue }
+        try {
+          $dn = [string]$sub.GetValue('DisplayName')
+          if ($dn -like 'SunMoonLink*') {
+            $sub.SetValue('InstallLocation', $InstallDir, 'String')
+            $uninstallFixCount++
+            Write-Log "uninstall key InstallLocation set: $($r.Hive)/$($r.View)/$name"
+          }
+        } finally { $sub.Close() }
+      }
+      $key.Close()
+    }
+    $base.Close()
+  } catch {
+    Write-Log "WARN: set InstallLocation failed ($($r.Hive)/$($r.View)): $($_.Exception.Message)"
+  }
+}
+Write-Log "uninstall InstallLocation patched on $uninstallFixCount key(s)"
+
 for ($i = 1; $i -le 2; $i++) {
   & sc.exe start $ServiceName | Out-Null
   if ($LASTEXITCODE -eq 0) { break }
