@@ -1,0 +1,81 @@
+===== 0.3-04 第三刀 T3：真机历史回放（修前 vs 修后）=====
+修前源码: index.js.bak-20261213-2025
+修后源码: index.js
+
+【a0) 真机第 2 场（0.3-21 S1.1 原始记录 asked=10000 damage=0.002 lost=3，关标签停在窗口中途）】
+  修前·历史输入  [{"asked":10000,"damage":0.002,"lost":3,"mx":0}]
+  修前·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=5356 recvEsKbps=5356 askedTier=10000 damage=0.002 chosen=5000 reason=lost>0_step_down_from=10000
+  修前·起播参数   --bitrate 5000
+  修后·历史输入  [{"asked":10000,"damage":0.002,"lost":3,"mx":0}]
+  修后·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=5356 recvEsKbps=5356 askedTier=10000 damage=0.002 chosen=10000 reason=healthy_keep=10000
+  修后·起播参数   --bitrate 10000
+
+【r) 真机现存历史文件原样回放（%APPDATA%\SunMoonLink\bw-autopick-history.json 全部 3 条）】
+  修前·历史输入  [{"asked":5000,"damage":0.001,"lost":0,"mx":0},{"asked":10000,"damage":0.001,"lost":0,"mx":0},{"asked":10000,"damage":0,"lost":0,"mx":0}]
+  修前·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=3975,5592,5589 recvEsKbps=5589 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+  修前·起播参数   --bitrate 10000
+  修后·历史输入  [{"asked":5000,"damage":0.001,"lost":0,"mx":0},{"asked":10000,"damage":0.001,"lost":0,"mx":0},{"asked":10000,"damage":0,"lost":0,"mx":0}]
+  修后·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=3975,5592,5589 recvEsKbps=5589 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+  修后·起播参数   --bitrate 10000
+
+【a) 正常关标签：2 个满窗 + 1 个 4.2s 半窗（au=300 fr=297 lost=3），上一场 asked=10000】
+  修前·历史输入  [{"asked":10000,"damage":0.004,"lost":3,"mx":0}]
+  修前·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=998 recvEsKbps=998 askedTier=10000 damage=0.004 chosen=5000 reason=lost>0_step_down_from=10000
+  修前·起播参数   --bitrate 5000
+  修后·历史输入  [{"asked":10000,"damage":0,"lost":0,"mx":0}]
+  修后·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=998 recvEsKbps=998 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+  修后·起播参数   --bitrate 10000
+
+【b) 真丢包 16.7%：au=500 lost=100（(500+100−500)/600=0.167），上一场 asked=20000】
+  修前·历史输入  [{"asked":20000,"damage":0.167,"lost":100,"mx":0}]
+  修前·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=2200 recvEsKbps=2200 askedTier=20000 damage=0.167 chosen=10000 reason=lost>0_step_down_from=20000
+  修前·起播参数   --bitrate 10000
+  修后·历史输入  [{"asked":20000,"damage":0.167,"lost":100,"mx":0}]
+  修后·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=2200 recvEsKbps=2200 askedTier=20000 damage=0.167 chosen=10000 reason=damage>=0.15_step_down_from=20000
+  修后·起播参数   --bitrate 10000
+
+【c) 满帧流：6 个满窗 lost=0，上一场 asked=20000】
+  修前·历史输入  [{"asked":20000,"damage":0,"lost":0,"mx":0}]
+  修前·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=998 recvEsKbps=998 askedTier=20000 damage=0.000 chosen=20000 reason=healthy_keep=20000
+  修前·起播参数   --bitrate 20000
+  修后·历史输入  [{"asked":20000,"damage":0,"lost":0,"mx":0}]
+  修后·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=998 recvEsKbps=998 askedTier=20000 damage=0.000 chosen=20000 reason=healthy_keep=20000
+  修后·起播参数   --bitrate 20000
+
+【d) 无历史：直接起播（自动档）】
+  修前·历史输入  （空）
+  修前·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=none recvEsKbps=0 askedTier=0 damage=na chosen=10000 reason=no_history_default_10M
+  修前·起播参数   --bitrate 10000
+  修后·历史输入  （空）
+  修后·AUTOPICK   AUTOPICK key=10.126.126.22|1280x720@60 hist=none recvEsKbps=0 askedTier=0 damage=na chosen=10000 reason=no_history_default_10M
+  修后·起播参数   --bitrate 10000
+
+【e) 手动档：用户选 40000】
+  修前·历史输入  （空）
+  修前·AUTOPICK   AUTOPICK skipped=manual key=k bitrate=40000
+  修前·起播参数   --bitrate 40000
+  修后·历史输入  （空）
+  修后·AUTOPICK   AUTOPICK skipped=manual key=k bitrate=40000
+  修后·起播参数   --bitrate 40000
+
+【a2) 连打 4 场，每场都以「关标签半窗 lost=3」结束】
+  修前·第 1 场  AUTOPICK key=10.126.126.22|1280x720@60 hist=none recvEsKbps=0 askedTier=0 damage=na chosen=10000 reason=no_history_default_10M
+  修前·落盘历史  [{"asked":10000,"damage":0.004,"lost":3}]
+  修前·第 2 场  AUTOPICK key=10.126.126.22|1280x720@60 hist=998 recvEsKbps=998 askedTier=10000 damage=0.004 chosen=5000 reason=lost>0_step_down_from=10000
+  修前·落盘历史  [{"asked":10000,"damage":0.004,"lost":3},{"asked":5000,"damage":0.004,"lost":3}]
+  修前·第 3 场  AUTOPICK key=10.126.126.22|1280x720@60 hist=998,998 recvEsKbps=998 askedTier=5000 damage=0.004 chosen=2000 reason=lost>0_step_down_from=5000
+  修前·落盘历史  [{"asked":10000,"damage":0.004,"lost":3},{"asked":5000,"damage":0.004,"lost":3},{"asked":2000,"damage":0.004,"lost":3}]
+  修前·第 4 场  AUTOPICK key=10.126.126.22|1280x720@60 hist=998,998,998 recvEsKbps=998 askedTier=5000 damage=0.004 chosen=2000 reason=lost>0_step_down_from=5000
+  修前·落盘历史  [{"asked":5000,"damage":0.004,"lost":3},{"asked":2000,"damage":0.004,"lost":3},{"asked":2000,"damage":0.004,"lost":3}]
+  修后·第 1 场  AUTOPICK key=10.126.126.22|1280x720@60 hist=none recvEsKbps=0 askedTier=0 damage=na chosen=10000 reason=no_history_default_10M
+  修后·落盘历史  [{"asked":10000,"damage":0,"lost":0}]
+  修后·第 2 场  AUTOPICK key=10.126.126.22|1280x720@60 hist=998 recvEsKbps=998 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+  修后·落盘历史  [{"asked":10000,"damage":0,"lost":0},{"asked":10000,"damage":0,"lost":0}]
+  修后·第 3 场  AUTOPICK key=10.126.126.22|1280x720@60 hist=998,998 recvEsKbps=998 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+  修后·落盘历史  [{"asked":10000,"damage":0,"lost":0},{"asked":10000,"damage":0,"lost":0},{"asked":10000,"damage":0,"lost":0}]
+  修后·第 4 场  AUTOPICK key=10.126.126.22|1280x720@60 hist=998,998,998 recvEsKbps=998 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+  修后·落盘历史  [{"asked":10000,"damage":0,"lost":0},{"asked":10000,"damage":0,"lost":0},{"asked":10000,"damage":0,"lost":0}]
+
+  修前 4 场档位：10000 → 5000 → 2000 → 2000
+  修后 4 场档位：10000 → 10000 → 10000 → 10000
+

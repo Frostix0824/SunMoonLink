@@ -729,14 +729,25 @@ function parseStreamStatus(text) {
  * 所以 recv/req 量的是「内容占了多少预算」，不是「链路够不够」：静止桌面 720p60 只要 ~1 Mbps，
  * 比值恒 7%，旧判据（<0.85 就降档）会把每一场自动档都压到最低档。这是 0.3-20 要修的病。
  *
- * 新判据只用两个事实，不用任何经验系数（不再出现 0.85 / 60% 这类拍出来的系数）：
+ * 新判据（0.3-04 第三刀统一口径后）只用两个事实，不用任何经验系数（不再出现 0.85 / 60% 这类拍出来的系数）：
  *   1) asked：上一场真正请求的档位（自动档=上次选出来的档，手动档=用户选的值）；
- *   2) lost：上一场有没有真缺帧（0.3-17 按帧序号断档判出来的数，不拿 recv 与 req 相减去猜）。
- * 上一场 lost=0（满帧到手）→ 沿用 asked 档，不降；lost>0 → 只降一档，降到底就停。
+ *   2) damage：上一场的受损率 = (au + mx + lost − fr) / (au + mx + lost)，与 0.3-15 提示**同一条式子、同一个阈值**。
+ * 上一场受损率 < 15% → 沿用 asked 档，不降；≥ 15%（含等于）→ 只降一档，降到底就停。
+ * 丢掉「lost>0 就降」的老判据：丢 1 帧是一次瞬时抖动，不构成"链路不足"，3/600 = 0.5% 远够不上 15%。
+ * 另外，时长不足一个完整统计窗口 80% 的半窗不进历史、也不参与判定（见 splitVstatWindows）：
+ * 关标签几乎都停在半窗上，拿那半截数据拽下一场，才会一场一场降到底。
  * 历史只存成功会话（出过首帧且有 VSTAT），按 被控IP+分辨率+帧率 分 key，最近 3 条。
  */
 const BW_TIERS = [2000, 5000, 10000, 20000, 40000, 80000]; // 只能用 UI 已有档位，不得新增
 const BW_HISTORY_FILE = () => path.join(app.getPath('userData'), 'bw-autopick-history.json');
+/* 降档阈值：恰好等于 0.3-15 那条超发提示的阈值（HINT_DAMAGE 引这个常量，不另写一个 0.15）。
+   比较符写死为 >=（含等于）：受损率 0.150 就降档，不留"大概 15%"的余地。 */
+const DAMAGE_THRESHOLD = 0.15;
+/* 一个完整统计窗口的长度：core 侧 `elapsed >= 10000` 才打印一行 VSTAT（smcore_main.cpp），
+   所以窗口时长是 10 秒，加载/起播的第一窗会略长于 10 秒，退流时的尾巴会明显短于 10 秒。 */
+const VSTAT_WIN_MS = 10000;
+/* 短于整窗的这个比例就算「半窗」：丢掉那一段，而不是把它当有效样本。 */
+const VSTAT_FULL_WIN_RATIO = 0.8;
 
 function bwMedian(nums) {
   const a = (nums || []).map(Number).filter((n) => Number.isFinite(n)).sort((x, y) => x - y);
@@ -812,7 +823,8 @@ function pickAutoBitrate({ host, width, height, fps, history }) {
   const askedRaw = askedRows.length ? bwMedian(askedRows) : 0;
   const askedTier = askedRaw > 0 ? bwNearestTier(askedRaw) : 0;
   const last = rows[rows.length - 1] || {};
-  // damage 可能是 null（老记录没有 fr/lost，不猜）；Number(null)=0 会把它当「没受损」，所以先单独判。
+  // 受损率只认 0.3-15 定稿的那一条式子（写进历史时已经算好存在 damage 里，见 recordBwHistory）。
+  // 可能是 null（老记录没有 au/fr/mx/lost，不猜）；Number(null)=0 会把它当「没受损」，所以先单独判。
   const damage = (last.damage === null || last.damage === undefined || last.damage === '')
     ? null
     : (Number.isFinite(Number(last.damage)) ? Number(last.damage) : null);
@@ -820,24 +832,49 @@ function pickAutoBitrate({ host, width, height, fps, history }) {
     // 历史里连请求值都没有（例如只留下 req=0 的离线回放）—— 不拿实收去猜能力，回到 10M 默认。
     return { key, hist, recvEsKbps, askedTier: 0, damage, chosen: 10000, reason: 'no_asked_tier_default_10M' };
   }
-  // 真缺帧 = 0.3-17 的 lost > 0（按帧序号断档，不是 recv 与 req 的差）。
-  // 老记录没有 lost 字段时退回 damage（整场 lost/(fr+lost)），两者都没有就当没证据、不降。
-  const lostFrames = Number(last.lost);
-  const hadLost = Number.isFinite(lostFrames) ? lostFrames > 0 : (damage !== null && damage > 0);
   const idx = BW_TIERS.indexOf(askedTier);
-  if (hadLost && idx > 0) {
-    return {
-      key, hist, recvEsKbps, askedTier, damage,
-      chosen: BW_TIERS[idx - 1],
-      reason: `lost>0_step_down_from=${askedTier}`
-    };
+  /* 0.3-04 第三刀：判据只看受损率，阈值与 0.3-15 提示同一个常量、同一条式子。
+     >= （含等于）：0.150 也算「链路不足」。不再看 lost>0——3 帧 / 600 帧 = 0.5% 只是一次瞬时抖动。 */
+  if (damage !== null && damage >= DAMAGE_THRESHOLD) {
+    if (idx > 0) {
+      return {
+        key, hist, recvEsKbps, askedTier, damage,
+        chosen: BW_TIERS[idx - 1],
+        reason: `damage>=${DAMAGE_THRESHOLD}_step_down_from=${askedTier}`
+      };
+    }
+    return { key, hist, recvEsKbps, askedTier, damage, chosen: askedTier, reason: `damage>=${DAMAGE_THRESHOLD}_at_floor=${askedTier}` };
   }
-  if (hadLost) {
-    return { key, hist, recvEsKbps, askedTier, damage, chosen: askedTier, reason: `lost>0_at_floor=${askedTier}` };
-  }
-  // 满帧到手（lost=0）：上一场这个档位跑得通，就照旧，不因为实收小去降档。
-  return { key, hist, recvEsKbps, askedTier, damage, chosen: askedTier, reason: `healthy_keep=${askedTier}` };
+  /* 受损率没到 15%（或历史里根本没有可用证据）：上一场这个档位跑得通，就照旧，
+     不因为实收小、也不因为丢过 1-2 帧去降档。 */
+  return {
+    key, hist, recvEsKbps, askedTier, damage,
+    chosen: askedTier,
+    reason: damage === null ? `no_damage_keep=${askedTier}` : `healthy_keep=${askedTier}`
+  };
 }
+/* 0.3-04 第三刀：把「半窗」挑出来。
+   VSTAT 行本身不带时长（0.3-16 之后字段顺序定死，本卡也不许动 VSTAT 字段），
+   所以窗口时长只能在主进程按到达时刻算：
+     第 0 行覆盖 (会话起播时刻, at0]，第 i 行覆盖 (at[i-1], at[i]]。
+   短于整窗 80% 的那一段算半窗：不进历史、不参与判定。
+   没有 at 的行（老版本落盘的样本 / 手写单测行）当成完整窗口——不拿猜出来的时长去否掉样本。 */
+function splitVstatWindows(sess, rows) {
+  const startAt = Number(sess && sess.vstatStartAt) || 0;
+  const usable = [];
+  const partial = [];
+  let prev = startAt;
+  for (const r of rows) {
+    const at = Number(r && r.at) || 0;
+    let ms = VSTAT_WIN_MS;
+    if (at > 0 && prev > 0) ms = at - prev;
+    if (at > 0 && ms > 0 && ms < VSTAT_WIN_MS * VSTAT_FULL_WIN_RATIO) partial.push({ row: r, ms });
+    else usable.push(r);
+    if (at > 0) prev = at;
+  }
+  return { usable, partial };
+}
+
 // 成功会话退出时把本路统计追加进历史（每个 key 最近 3 条）。
 function recordBwHistory(sess) {
   try {
@@ -847,13 +884,25 @@ function recordBwHistory(sess) {
       writeRenderLog(`AUTOPICK history-skip reason=already_recorded key=${sess.bwKey || 'unknown'}`);
       return;
     }
-    const vs = sess.vstats || [];
-    if (!sess.readySeen || !vs.length) return; // 只存成功会话（出过首帧且有 VSTAT）
+    const raw = sess.vstats || [];
+    if (!sess.readySeen || !raw.length) return; // 只存成功会话（出过首帧且有 VSTAT）
     // 0.3-15 S0.1：退化 key 的样本丢弃，不写历史（见 bwKeyDegenerate）。
     if (bwKeyDegenerate(sess.bwKey)) {
       writeRenderLog(`AUTOPICK history-skip reason=degenerate_key key=${sess.bwKey || 'unknown'}`);
       return;
     }
+    /* 0.3-04 第三刀：半窗先丢掉。关标签几乎每场都停在窗口中途，
+       那一段带着退流时断掉的那几帧（lost=3 这种），拿它拽下一场就是「一场一场降到底」。 */
+    const split = splitVstatWindows(sess, raw);
+    const vs = split.usable;
+    if (split.partial.length) {
+      const tail = split.partial[split.partial.length - 1];
+      writeRenderLog(`AUTOPICK history-skip reason=partial_window key=${sess.bwKey || 'unknown'}`
+        + ` win_ms=${tail.ms} nominal_ms=${VSTAT_WIN_MS} rows=${raw.length} usable=${vs.length}`
+        + ` lost=${Number.isFinite(Number(tail.row && tail.row.lost)) ? Number(tail.row.lost) : 'na'}`);
+    }
+    // 整场只有半窗（会话不足一个完整窗口）：宁可少一条历史，也不拿半截数据影响下次选档。
+    if (!vs.length) return;
     const recvMed = bwMedian(vs.map((v) => v.recv));
     const reqMed = bwMedian(vs.map((v) => v.req));
     if (recvMed <= 0) return;
@@ -913,7 +962,7 @@ function recordBwHistory(sess) {
  */
 const HINT_WIN_MS = 60000;        // 最近 60 秒
 const HINT_MIN_WINDOWS = 3;       // 其中至少 3 个统计窗口达到阈值
-const HINT_DAMAGE = 0.15;         // 受损率阈值 15%
+const HINT_DAMAGE = DAMAGE_THRESHOLD;  // 15%：与自动档降档判据共用一个常量，两处门槛永远是同一个数
 const HINT_COOLDOWN_MS = 120000;  // 同一会话 120 秒内最多弹一次
 
 /* 单窗口受损率（0.3-15 v2）= (au + mx + lost − fr) / (au + mx + lost)。
@@ -2133,6 +2182,7 @@ function registerIpc() {
       codecNote,          // 0.2-23：参数被替换时给界面的一句说明
       bwKey,              // 0.3-02b T02：本路历史分 key（被控IP+分辨率+帧率）
       vstats: [],         // 0.3-02b T01：本路 VSTAT 行，退出时聚合落历史
+      vstatStartAt: Date.now(), // 0.3-04 第三刀：第一窗的起点（量首窗时长用，判半窗）
       opts: { ...opts, bitrate: bitrate || opts.bitrate, noAudio, share }
     };
     sess.readyPromise = new Promise((resolve, reject) => {
@@ -2176,6 +2226,9 @@ function registerIpc() {
           // 0.3-15：mx 是 VSTAT 行尾新加的一个字段（合并多出来的帧数），单独抠，不动上面那条既有正则。
           const vx = /\bmx=(-?\d+)/.exec(line);
           if (vx) row.mx = Number(vx[1]);
+          /* 0.3-04 第三刀：到达时刻只记在主进程内存里，用来量「这一行覆盖了多长的窗口」，
+             绝不写进 VSTAT 行、也不改 core 的输出格式。 */
+          row.at = Date.now();
           sess.vstats.push(row);
           // 0.3-15：超发提示只看这条窗口的受损率，只决定要不要提示，绝不改码率。
           noteVstatDamage(sess, row);

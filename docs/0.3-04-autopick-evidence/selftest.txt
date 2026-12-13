@@ -1,0 +1,29 @@
+被测源码: D:\dev\SunMoonLink\main\index.js
+DAMAGE_THRESHOLD=0.15 HINT_DAMAGE=0.15 VSTAT_WIN_MS=10000
+--- 选档判据（判据只看受损率，阈值 >= 15%）---
+PASS  1 无历史→默认 10M  chosen=10000 reason=no_history_default_10M
+PASS  2 满帧流→保持 20000  chosen=20000 reason=healthy_keep=20000 damage=0
+PASS  3 lost=1 不降（0.3% 远不到 15%）  damage=0.003 chosen=20000 reason=healthy_keep=20000
+PASS  4 damage 恰好 0.15→降一档（>= 含等于）  damage=0.15 chosen=10000 reason=damage>=0.15_step_down_from=20000
+PASS  5 damage 0.149→不降（边界另一侧）  damage=0.149 chosen=20000 reason=healthy_keep=20000
+PASS  6 受损 16.7%→降一档到 10000  damage=0.167 chosen=10000 reason=damage>=0.15_step_down_from=20000
+PASS  7 最低档受损→停在 2000 不落 0  chosen=2000 reason=damage>=0.15_at_floor=2000
+PASS  8 一档一档降（40000→20000）  chosen=20000 reason=damage>=0.15_step_down_from=40000
+PASS  9 老记录 0.001→保持 20000  askedTier=20000 chosen=20000 reason=healthy_keep=20000
+PASS  10 老记录无 damage→不降（askedTier=10000）  askedTier=10000 chosen=10000 reason=no_damage_keep=10000
+PASS  11 无请求值→默认 10M  chosen=10000 reason=no_asked_tier_default_10M
+PASS  12 降档阈值与提示阈值同一个常量 0.15  DAMAGE_THRESHOLD=0.15 HINT_DAMAGE=0.15
+--- 半窗（窗口时长 < 80% 整窗）：不进历史、不参与判定 ---
+PASS  13 half_window_skip：落盘的那条里没有 lost=3  历史行 lost=0 damage=0
+PASS  14 half_window_skip：日志打 history-skip reason=partial_window  log="AUTOPICK history-skip reason=partial_window key=10.126.126.22|1280x720@60 win_ms=4200 nominal_ms=10000 rows=3 usable=2 lost=3"
+PASS  15 半窗之后下一场不降档  chosen=10000 reason=healthy_keep=10000 damage=0
+PASS  16 只有半窗→不落盘（entries 为空）  entries=0 log=AUTOPICK history-skip reason=partial_window key=10.126.126.22|1280x720@60 win_ms=4200 nominal_ms=10000 rows=1 usable=0 lost=3
+PASS  17 全满窗→正常落盘且无 skip 行  n=1 log=AUTOPICK history-saved key=10.126.126.22|1280x720@60 asked=20000 recvEsKbps=998 reqCapKbps=14988 damage=0.000 lost=0 n=1
+PASS  18 无 at 的老样本→当完整窗口  usable=1 partial=0
+--- 手动档红线 + 起播只选一次（mount 里的真实分支，原文切出来跑）---
+PASS  19 手动 20M→skipped=manual 且 --bitrate 20000 原样  log="AUTOPICK skipped=manual key=k bitrate=20000" args="--bitrate 20000"
+PASS  20 手动 40M→原样透传，不被封顶  log="AUTOPICK skipped=manual key=k bitrate=40000" args="--bitrate 40000"
+PASS  21 手动档一次都没调选档函数  pickCalls=0
+PASS  22 自动档起播只选一次（pickCalls===1）  pickCalls=1 bitrate=20000
+
+结果: 22 过 / 0 败 / 共 22 项
