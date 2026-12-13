@@ -214,6 +214,11 @@ static bool g_paramsPending = false;  // params changed in a unit we could not q
 // 0.3-12：SPS/PPS 字节变了但六项语义没变 -> 只刷新缓存，不重开解码器（可数证据）。
 static std::atomic<long long> g_paramsSkipRebuilds{0};
 static std::string g_dumpBackDir;     // --dump-back: read back the presented frame every 60 frames
+/* 0.3-04 解码器优先级：候选顺序来自 --decoder-priority（app 侧「解码器优先级」列表），
+   --decoder-force 只用于「软件解码」这种明确强制；选中的后端记在这里，SPS 变化重开时沿用。 */
+static std::string g_decoderPriority = "d3d11va,software";
+static std::string g_decoderForce;
+static std::string g_decoderBackend;  // 本路实际选中（空 = 还没选）
 static long long g_probeCount = 0;    // ProbeAuSize calls (SPS/PPS change only), guarded by g_vmu
 static double g_probeSumMs = 0.0;     // total ms spent inside ProbeAuSize, guarded by g_vmu
 static double g_probeMaxMs = 0.0;     // worst single call, guarded by g_vmu
@@ -1411,6 +1416,92 @@ static void ReplayFile(const std::string& path, int fps, int dropEvery = 0) {
     std::fflush(stdout);
 }
 
+/* 0.3-04：把 "d3d11va,software" 拆成候选表。空串按默认（硬解优先）。
+   未知名字不在这里拦，交给尝试环节报 unknown_backend，日志上能看见到底试过什么。 */
+static std::vector<std::string> SplitDecoderList(const std::string& s) {
+    std::vector<std::string> out;
+    std::string cur;
+    for (size_t i = 0; i <= s.size(); ++i) {
+        if (i == s.size() || s[i] == ',') {
+            // trim
+            size_t b = 0, e = cur.size();
+            while (b < e && (cur[b] == ' ' || cur[b] == '\t')) ++b;
+            while (e > b && (cur[e - 1] == ' ' || cur[e - 1] == '\t')) --e;
+            if (e > b) out.push_back(cur.substr(b, e - b));
+            cur.clear();
+        } else {
+            cur.push_back(s[i]);
+        }
+    }
+    return out;
+}
+
+/* 测试钩子（只在设了环境变量时生效）：SML_DECODER_FAIL=d3d11va[,software] 让这些候选
+   在尝试环节直接失败，用来验证「首选不可用 -> 回退下一个」。正常启动没有这个变量。 */
+static bool DecoderFailInjected(const std::string& backend) {
+    static bool loaded = false;
+    static std::vector<std::string> list;
+    if (!loaded) {
+        loaded = true;
+        const char* v = std::getenv("SML_DECODER_FAIL");
+        if (v) list = SplitDecoderList(v);
+    }
+    for (const auto& x : list) {
+        if (x == backend) return true;
+    }
+    return false;
+}
+
+/* 按候选顺序依次尝试，失败回退下一个；每个候选一行 try，成功再一行 selected。
+   强制（force 非空）时候选表只有它一个：失败就明确 selected=none，绝不静默换别的。 */
+static bool OpenDecoderChain(Gpu* gpu, int w, int h, AVCodecID cid, bool tenBit, Decoder* dec,
+                             const std::string& list, const std::string& force,
+                             std::string* err) {
+    std::vector<std::string> cands = SplitDecoderList(force.empty() ? list : force);
+    if (cands.empty()) cands.push_back("d3d11va");
+    *err = "";
+    for (size_t i = 0; i < cands.size(); ++i) {
+        const std::string& be = cands[i];
+        const std::string next = (i + 1 < cands.size()) ? cands[i + 1] : "none";
+        std::string e;
+        bool ok = false;
+        if (be != "d3d11va" && be != "software") {
+            e = "unknown_backend";
+        } else if (DecoderFailInjected(be)) {
+            e = "injected(SML_DECODER_FAIL)";
+        } else {
+            ok = dec->OpenStreamWith(gpu, w, h, cid, tenBit, be, &e);
+        }
+        std::printf("DECODER try=%s result=%s reason=%s -> next=%s\n", be.c_str(),
+                    ok ? "ok" : "fail", ok ? "-" : e.c_str(), next.c_str());
+        std::fflush(stdout);
+        if (ok) {
+            std::printf("DECODER selected=%s hw=%d\n", be.c_str(), dec->hardware() ? 1 : 0);
+            std::fflush(stdout);
+            g_decoderBackend = be;
+            return true;
+        }
+        *err = e;
+    }
+    std::printf("DECODER selected=none forced=%s reason=%s\n",
+                force.empty() ? "-" : force.c_str(), err->empty() ? "all_candidates_failed"
+                                                                  : err->c_str());
+    std::fflush(stdout);
+    return false;
+}
+
+/* SPS 变化重开解码器：先沿用它，再按优先级表补上后面的候选。 */
+static std::string DecoderListStartingWith(const std::string& list, const std::string& first) {
+    if (first.empty()) return list;
+    std::vector<std::string> cands = SplitDecoderList(list);
+    std::string out = first;
+    for (const auto& c : cands) {
+        if (c == first) continue;
+        out += "," + c;
+    }
+    return out;
+}
+
 // Decodes the queued access units and presents them through the shared overlay mount (T04
 // Renderer + EmbedHost). Runs on the main thread so the message pump, decode and present are
 // all on one thread. There is no standalone-window path any more, by design.
@@ -1508,7 +1599,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         InitEnd(kInitRenderer, tRen);
 
         const double tDec = InitBegin(kInitDecoder);
-        if (!dec.OpenStream(&gpu, width, height, codecId, tenBit, &err)) {
+        if (!OpenDecoderChain(&gpu, width, height, codecId, tenBit, &dec, g_decoderPriority,
+                              g_decoderForce, &err)) {
             std::printf("  解码器初始化失败: %s\n", err.c_str());
             break;
         }
@@ -1824,7 +1916,9 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 std::fflush(stdout);
                 dec.Close();
                 std::string rerr;
-                if (!dec.OpenStream(&gpu, curW, curH, codecId, tenBit, &rerr)) {
+                if (!OpenDecoderChain(&gpu, curW, curH, codecId, tenBit, &dec,
+                                      DecoderListStartingWith(g_decoderPriority, g_decoderBackend),
+                                      g_decoderForce, &rerr)) {
                     std::printf("  重建解码器失败: %s\n", rerr.c_str());
                     break;
                 }
@@ -1986,7 +2080,9 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 std::fflush(stdout);
                 dec.Close();
                 std::string rerr;
-                if (!dec.OpenStream(&gpu, curW, curH, codecId, tenBit, &rerr)) {
+                if (!OpenDecoderChain(&gpu, curW, curH, codecId, tenBit, &dec,
+                                      DecoderListStartingWith(g_decoderPriority, g_decoderBackend),
+                                      g_decoderForce, &rerr)) {
                     std::printf("  重建解码器失败: %s\n", rerr.c_str());
                     break;
                 }
@@ -3275,6 +3371,8 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--bitrate")) bitrate = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--bitrate-video")) bitrateAsVideo = true;
         else if (!std::strcmp(a, "--codec")) codec = next();
+        else if (!std::strcmp(a, "--decoder-priority")) g_decoderPriority = next();
+        else if (!std::strcmp(a, "--decoder-force")) g_decoderForce = next();
         else if (!std::strcmp(a, "--color")) colorBits = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
         else if (!std::strcmp(a, "--no-audio")) noAudio = true;

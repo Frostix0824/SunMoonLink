@@ -2032,6 +2032,21 @@ function registerIpc() {
       }
     }
     if (codec) args.push('--codec', codec);
+    // 0.3-04 解码器优先级：列表是全局设置，落盘在 config.decPriority；opts 里带了就用 opts
+    // （会话级临时覆盖），否则按配置（数组顺序原样下发，不在这里排/删）。
+    // 强制只在「软件解码」这种明确选项下发生，失败要由 core 明报，不许静默换后端。
+    let listSrc = Array.isArray(opts.decPriority) ? opts.decPriority : null;
+    if (!listSrc && configStore) {
+      const c = configStore.get();
+      if (c && Array.isArray(c.decPriority)) listSrc = c.decPriority;
+    }
+    const decPriority = Array.isArray(listSrc)
+      ? listSrc.filter((d) => d === 'd3d11va' || d === 'software')
+      : [];
+    if (decPriority.length > 0) args.push('--decoder-priority', decPriority.join(','));
+    if (opts.decoderForce === 'software' || opts.decoderForce === 'd3d11va') {
+      args.push('--decoder-force', opts.decoderForce);
+    }
     if (Number(opts.color) === 444) args.push('--color', '444');
     if (opts.hdr) args.push('--hdr', 'on');
 

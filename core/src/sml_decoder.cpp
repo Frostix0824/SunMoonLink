@@ -7,6 +7,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 namespace sml {
 
@@ -146,6 +147,7 @@ bool Decoder::CreateFramesContext(int w, int h, bool tenBit, std::string* err) {
 bool Decoder::OpenCodec(Gpu* gpu, int codecId, std::string* err) {
     gpuDevice_ = gpu->dev();
     gpuContext_ = gpu->ctx();
+    if (backend_ == "software") return OpenCodecSoftware(gpu, codecId, err);
 
     // libdav1d 是 FFmpeg 给 AV1 的默认首选，但它只有软件解码；支持 d3d11va 的是原生 "av1"
     // 解码器（Ada 及以后有 AV1 硬件解码单元）。所以 AV1 先按名字点名，再退回通用查找。
@@ -200,8 +202,177 @@ bool Decoder::OpenCodec(Gpu* gpu, int codecId, std::string* err) {
     return true;
 }
 
+/* 0.3-04：软件解码。只是换了解码后端，不改画面路径——CPU 解出的帧在这里转成
+   NV12 / P010 再写进一张 D3D11 纹理，渲染器拿到的还是 texture + slice，
+   所以分辨率、帧率、码率、上屏逻辑一行都不用动。 */
+bool Decoder::OpenCodecSoftware(Gpu* gpu, int codecId, std::string* err) {
+    (void)gpu;  // 纹理用的是同一个 device，创建时才需要
+    const AVCodec* dec = nullptr;
+    if ((AVCodecID)codecId == AV_CODEC_ID_AV1) dec = avcodec_find_decoder_by_name("libdav1d");
+    if (!dec) dec = avcodec_find_decoder((AVCodecID)codecId);
+    if (!dec) {
+        *err = std::string("no software decoder for codec id ") + std::to_string(codecId) +
+               " in this FFmpeg build";
+        LOGE("%s", err->c_str());
+        return false;
+    }
+    codec_ = avcodec_alloc_context3(dec);
+    if (!codec_) {
+        *err = "avcodec_alloc_context3(software) failed";
+        return false;
+    }
+    // 软件解码可以用多线程；硬解那一路必须单线程，这里不设 thread_count=1。
+    codec_->thread_count = 0;
+    codec_->thread_type = FF_THREAD_SLICE | FF_THREAD_FRAME;
+    codec_->flags |= AV_CODEC_FLAG_LOW_DELAY;
+    codec_->flags |= AV_CODEC_FLAG_OUTPUT_CORRUPT;
+    codec_->flags2 |= AV_CODEC_FLAG2_SHOW_ALL;
+    codec_->pkt_timebase.num = 1;
+    codec_->pkt_timebase.den = 90000;
+    const int ret = avcodec_open2(codec_, dec, nullptr);
+    if (ret < 0) {
+        *err = "avcodec_open2(software): " + AvErr(ret);
+        LOGE("%s", err->c_str());
+        return false;
+    }
+    codecName_ = std::string(dec->name ? dec->name : "?") +
+                 (dec->long_name ? std::string(" (") + dec->long_name + ")" : "");
+    hwName_ = "software (CPU decode -> NV12/P010 upload)";
+    frame_ = av_frame_alloc();
+    pkt_ = av_packet_alloc();
+    lastSent_ = av_packet_alloc();
+    if (!frame_ || !pkt_ || !lastSent_) {
+        *err = "allocation failed";
+        return false;
+    }
+    return true;
+}
+
+void Decoder::ReleaseSwTextures() {
+    for (int i = 0; i < kSwTexCount; ++i) {
+        if (swTex_[i]) {
+            swTex_[i]->Release();
+            swTex_[i] = nullptr;
+        }
+    }
+    swTexW_ = swTexH_ = 0;
+    swTexTenBit_ = false;
+    if (sws_) {
+        sws_freeContext(sws_);
+        sws_ = nullptr;
+    }
+}
+
+/* 0.3-04 软件解码的纹理池：BGRA。
+   为什么不是 NV12：NV12/P010 是"视频格式"，它的平面不是普通 subresource，
+   直接 UpdateSubresource 写单平面会被驱动按整幅（1.5 倍）读，实测直接崩在驱动里。
+   软件解码本来就是 CPU 出帧，这里顺手用 sws 转成 BGRA 再当普通纹理上传——
+   不碰任何硬解路径，也不改分辨率/帧率/码率。 */
+bool Decoder::EnsureSwTextures(int w, int h, bool /*tenBit*/, std::string* err) {
+    if (w <= 0 || h <= 0) {
+        *err = "software upload got an empty size";
+        return false;
+    }
+    if (swTex_[0] && swTexW_ == w && swTexH_ == h) return true;
+    ReleaseSwTextures();
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = (UINT)w;
+    td.Height = (UINT)h;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    for (int i = 0; i < kSwTexCount; ++i) {
+        const HRESULT hr = gpuDevice_->CreateTexture2D(&td, nullptr, &swTex_[i]);
+        if (FAILED(hr)) {
+            ReleaseSwTextures();
+            *err = "software upload CreateTexture2D failed (hr=" + std::to_string((long)hr) + ")";
+            return false;
+        }
+    }
+    swTexW_ = w;
+    swTexH_ = h;
+    swTexTenBit_ = false;
+    LOGI("software upload pool: %dx%d BGRA, %d textures", w, h, kSwTexCount);
+    return true;
+}
+
+namespace {
+void FreeUploadedTexture(void* opaque, uint8_t* /*data*/) {
+    if (opaque) ((ID3D11Texture2D*)opaque)->Release();
+}
+}  // namespace
+
+bool Decoder::UploadSoftwareFrame(AVFrame* src, AVFrame** out, std::string* err) {
+    *out = nullptr;
+    if (!src || src->width <= 0 || src->height <= 0) {
+        *err = "software frame has no size";
+        return false;
+    }
+    const int w = src->width;
+    const int h = src->height;
+    if (!EnsureSwTextures(w, h, false, err)) return false;
+    ID3D11Texture2D* tex = swTex_[swTexIdx_];
+    swTexIdx_ = (swTexIdx_ + 1) % kSwTexCount;
+    if (!tex) {
+        *err = "software upload has no texture";
+        return false;
+    }
+
+    sws_ = sws_getCachedContext(sws_, src->width, src->height, (AVPixelFormat)src->format, w, h,
+                                AV_PIX_FMT_BGRA, SWS_BILINEAR, nullptr, nullptr, nullptr);
+    if (!sws_) {
+        *err = "sws_getCachedContext failed";
+        return false;
+    }
+    std::vector<uint8_t> buf((size_t)w * h * 4);
+    uint8_t* dstData[4] = {buf.data(), nullptr, nullptr, nullptr};
+    int dstLines[4] = {w * 4, 0, 0, 0};
+    const int scaled = sws_scale(sws_, src->data, src->linesize, 0, h, dstData, dstLines);
+    if (scaled <= 0) {
+        *err = "sws_scale to BGRA failed";
+        return false;
+    }
+
+    gpuContext_->UpdateSubresource(tex, 0, nullptr, buf.data(), (UINT)(w * 4), 0);
+
+    AVFrame* f = av_frame_alloc();
+    if (!f) {
+        *err = "av_frame_alloc(upload) failed";
+        return false;
+    }
+    f->format = AV_PIX_FMT_D3D11;
+    f->width = w;
+    f->height = h;
+    f->colorspace = src->colorspace;
+    f->color_range = src->color_range;
+    f->color_primaries = src->color_primaries;
+    f->color_trc = src->color_trc;
+    tex->AddRef();  // 帧释放时由 buf[0] 的释放回调归还
+    f->buf[0] = av_buffer_create((uint8_t*)tex, 1, FreeUploadedTexture, tex, 0);
+    if (!f->buf[0]) {
+        tex->Release();
+        av_frame_free(&f);
+        *err = "av_buffer_create(texture) failed";
+        return false;
+    }
+    f->data[0] = (uint8_t*)tex;
+    // -2 = 软件解码已经转成 BGRA 上传好了，渲染器直接按 BGRA 画，别走 NV12 平面视图。
+    f->data[1] = (uint8_t*)(intptr_t)(-2);
+    f->extended_data = f->data;
+    *out = f;
+    return true;
+}
+
 bool Decoder::OpenStream(Gpu* gpu, int hintW, int hintH, AVCodecID codecId, bool tenBit,
                          std::string* err) {
+    return OpenStreamWith(gpu, hintW, hintH, codecId, tenBit, "d3d11va", err);
+}
+
+bool Decoder::OpenStreamWith(Gpu* gpu, int hintW, int hintH, AVCodecID codecId, bool tenBit,
+                             const std::string& backend, std::string* err) {
     Close();
     *err = "";
     g_logLevel = getenv("SML_FFDEBUG") ? AV_LOG_DEBUG : AV_LOG_WARNING;
@@ -212,6 +383,11 @@ bool Decoder::OpenStream(Gpu* gpu, int hintW, int hintH, AVCodecID codecId, bool
         *err = "stream mode needs a non-zero size hint";
         return false;
     }
+    if (backend != "d3d11va" && backend != "software") {
+        *err = "unknown decoder backend: " + backend;
+        return false;
+    }
+    backend_ = backend;
     tenBit_ = tenBit;
     w_ = hintW;
     h_ = hintH;
@@ -278,6 +454,15 @@ AVFrame* Decoder::PullFrame(std::string* err, double* decodeMs) {
     failStreak_ = 0;
     *decodeMs = NowMs() - t0;
     if (!CheckFirstFrame(err)) return nullptr;
+    if (backend_ == "software") {
+        AVFrame* up = nullptr;
+        if (!UploadSoftwareFrame(frame_, &up, err)) {
+            av_frame_unref(frame_);
+            return nullptr;
+        }
+        av_frame_unref(frame_);
+        return up;
+    }
 
     AVFrame* out = av_frame_alloc();
     if (!out) {
@@ -291,6 +476,17 @@ AVFrame* Decoder::PullFrame(std::string* err, double* decodeMs) {
 bool Decoder::CheckFirstFrame(std::string* err) {
     if (checkedFirstFrame_) return true;
     checkedFirstFrame_ = true;
+    if (backend_ == "software") {
+        if (frame_->format == AV_PIX_FMT_D3D11) {
+            *err = "software backend got a d3d11 frame: backend labelling is wrong";
+            LOGE("%s", err->c_str());
+            return false;
+        }
+        const char* pf = av_get_pix_fmt_name((AVPixelFormat)frame_->format);
+        LOGI("software decode ENGAGED: pix_fmt=%s, frame %dx%d", pf ? pf : "?", frame_->width,
+             frame_->height);
+        return true;
+    }
     if (frame_->format != AV_PIX_FMT_D3D11) {
         const char* pf = av_get_pix_fmt_name((AVPixelFormat)frame_->format);
         *err = std::string("first frame decoded as ") + (pf ? pf : "?") +
@@ -428,6 +624,7 @@ void Decoder::Close() {
     }
     if (framesRef_) av_buffer_unref(&framesRef_);
     if (devRef_) av_buffer_unref(&devRef_);
+    ReleaseSwTextures();
     if (fmt_) avformat_close_input(&fmt_);
     vs_ = -1;
     w_ = h_ = 0;
@@ -448,6 +645,16 @@ bool Decoder::Reconfigure(int w, int h, std::string* err) {
     }
     codedW_ = codec_->coded_width > 0 ? codec_->coded_width : w;
     codedH_ = codec_->coded_height > 0 ? codec_->coded_height : h;
+    if (backend_ == "software") {
+        // 软件解码没有硬解池；纹理按帧尺寸在 UploadSoftwareFrame 里按需重建。
+        avcodec_flush_buffers(codec_);
+        w_ = w;
+        h_ = h;
+        eofSent_ = false;
+        eof_ = false;
+        ++reconfigures_;
+        return true;
+    }
     av_buffer_unref(&framesRef_);
     if (!CreateFramesContext(codedW_, codedH_, tenBit_, err)) return false;
     av_buffer_unref(&codec_->hw_frames_ctx);
