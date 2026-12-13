@@ -113,7 +113,7 @@
   StrCpy $7 "0"
   ${IfNot} ${Silent}
     MessageBox MB_YESNO|MB_ICONQUESTION \
-      "要一并删除配置和身份文件吗？$\r$\n$\r$\n包括：$INSTDIR\config（配对记录、证书、PIN 状态、日志）$\r$\n$\r$\n选「否」= 保留，重装后已配对的设备不用重新配。" \
+      "要一并删除用户配置吗？（证书、私钥、配对记录无论如何都会清除）$\r$\n$\r$\n包括：$INSTDIR\config 下的 apps.json、sunshine.conf 等用户配置$\r$\n$\r$\n选「否」= 保留这两份用户配置，重装后应用清单和 host 配置不用重填；$\r$\n证书、私钥、配对信任名单一律不保留，重装后需要重新配对一次。" \
       IDNO sml_keep_config
     StrCpy $7 "1"
     sml_keep_config:
