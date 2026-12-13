@@ -679,11 +679,28 @@ function parseStreamStatus(text) {
   return out;
 }
 
-/* ================= 0.3-02b T02：自动档起播按历史实收中位数选档 =================
+/* ================= 0.3-20：自动档选档判据（0.3-02b T02 的判据修正） =================
  * 只作用于「自动」档（opts.bitrate 为空/0）。手动档/自定义档（opts.bitrate>0）是红线：
  * 永不介入、不封顶、原值透传。自动档只在起播时选一次，会话内不调整
  * （会话中改码率=重 ANNOUNCE 重连约 2s，频繁自降比不调更糟）。
- * 历史只存成功会话（出过首帧且有 VSTAT）的中位数 recv，按 被控IP+分辨率+帧率 分 key，最近 3 条。
+ *
+ * 先把 VSTAT 两个数的口径写死（0.3-20 T01 查证，详见 docs/0.3-20-recv口径与选档判据.md）：
+ *   recv = 本窗口「解码前视频 AU 字节」× 8 / 窗口毫秒 = kbps。数的是客户端真正到手的
+ *          Annex-B 视频载荷，不含 FEC 冗余、RTP/UDP 头、音频，比线上真实占用略低几个百分点。
+ *          （不是字节当比特，也不是按秒/按 10 秒的窗口错位：同一场的 5 s 行「平均每帧 2014 字节」
+ *           与 recv=1044 kbps 完全对得上。）
+ *   req  = g_videoCapKbps = --bitrate 经 Sunshine 记账（×0.8 −512 −500）后的「主机侧视频上限」。
+ *          它是「最多允许编码器用多少」，不是「这一场应该收到多少」：主机编码器是 CBR 但
+ *          cbr_padding=false（Sunshine-Foundation src/video.cpp），内容简单时只发需要的字节，
+ *          不补齐到上限。
+ * 所以 recv/req 量的是「内容占了多少预算」，不是「链路够不够」：静止桌面 720p60 只要 ~1 Mbps，
+ * 比值恒 7%，旧判据（<0.85 就降档）会把每一场自动档都压到最低档。这是 0.3-20 要修的病。
+ *
+ * 新判据只用两个事实，不用任何经验系数（不再出现 0.85 / 60% 这类拍出来的系数）：
+ *   1) asked：上一场真正请求的档位（自动档=上次选出来的档，手动档=用户选的值）；
+ *   2) lost：上一场有没有真缺帧（0.3-17 按帧序号断档判出来的数，不拿 recv 与 req 相减去猜）。
+ * 上一场 lost=0（满帧到手）→ 沿用 asked 档，不降；lost>0 → 只降一档，降到底就停。
+ * 历史只存成功会话（出过首帧且有 VSTAT），按 被控IP+分辨率+帧率 分 key，最近 3 条。
  */
 const BW_TIERS = [2000, 5000, 10000, 20000, 40000, 80000]; // 只能用 UI 已有档位，不得新增
 const BW_HISTORY_FILE = () => path.join(app.getPath('userData'), 'bw-autopick-history.json');
@@ -708,6 +725,11 @@ function bwNearestTier(candidate) {
   }
   return chosen;
 }
+// 不小于 candidate 的最小已有档；候选超过 80M 就取 80M（只用来把记账上限反推回原档位）。
+function bwSmallestTierGE(candidate) {
+  for (const t of BW_TIERS) if (t >= candidate) return t;
+  return BW_TIERS[BW_TIERS.length - 1];
+}
 function bwKeyOf(host, width, height, fps) {
   return `${host}|${Number(width) || 0}x${Number(height) || 0}@${Number(fps) || 0}`;
 }
@@ -726,35 +748,56 @@ function saveBwHistory(hist) {
     appLog('WARN', `AUTOPICK 历史落盘失败: ${e && e.message}`);
   }
 }
-// 纯选档逻辑：输入 host/分辨率/帧率 + 历史对象，输出 {key,hist,M,chosen,reason}。
+// 纯选档逻辑：输入 host/分辨率/帧率 + 历史对象，输出 {key,hist,recvEsKbps,askedTier,damage,chosen,reason}。
+// 0.3-20：判据不再是 recv/req 的比值，改用「上一场真正要的档位 asked」+「上一场有没有真缺帧 lost」。
 function pickAutoBitrate({ host, width, height, fps, history }) {
   const key = bwKeyOf(host, width, height, fps);
   const rows = (history && history.entries && history.entries[key]) || [];
   const hist = rows.length ? rows.map((r) => r.recv).join(',') : 'none';
   if (!rows.length) {
-    return { key, hist, M: 0, chosen: 10000, reason: 'no_history_default_10M' };
+    return { key, hist, recvEsKbps: 0, askedTier: 0, damage: null, chosen: 10000, reason: 'no_history_default_10M' };
   }
-  const M = Math.round(bwMedian(rows.map((r) => r.recv)));
-  const ratioMed = bwMedian(rows.map((r) => (r.req > 0 ? r.recv / r.req : 1)));
-  let candidate;
-  let reason;
-  let chosen;
-  if (ratioMed >= 0.90) {
-    candidate = Math.min(M * 1.2, 80000);
-    chosen = bwLargestTierLE(candidate);
-    reason = `ratio>=0.90_cand=min(M*1.2,80M)=${Math.round(candidate)}`;
-  } else if (ratioMed < 0.85) {
-    candidate = M * 0.9;
-    chosen = bwLargestTierLE(candidate);
-    reason = `ratio<0.85_cand=M*0.9=${Math.round(candidate)}`;
-  } else {
-    candidate = M;
-    chosen = bwNearestTier(candidate);
-    reason = `mid_0.85_0.90_cand=M=${Math.round(candidate)}`;
+  // 只做诊断用的实收中位数（kbps，解码前视频 AU 字节）。它代表「内容用了多少」，不代表链路能力。
+  const recvEsKbps = Math.round(bwMedian(rows.map((r) => r.recv)));
+  // 上一场真正请求的档位。新记录直接有 asked；老记录只有 req（主机侧记账上限），
+  // 按「不小于 req 的最小档」反推——上限只会比请求值小，反推回去就是原来那个档，不需要系数。
+  const askedOf = (r) => {
+    const a = Number(r.asked);
+    if (a > 0) return a;
+    const q = Number(r.req);
+    return q > 0 ? bwSmallestTierGE(q) : 0;
+  };
+  const askedRows = rows.map(askedOf).filter((n) => n > 0);
+  const askedRaw = askedRows.length ? bwMedian(askedRows) : 0;
+  const askedTier = askedRaw > 0 ? bwNearestTier(askedRaw) : 0;
+  const last = rows[rows.length - 1] || {};
+  // damage 可能是 null（老记录没有 fr/lost，不猜）；Number(null)=0 会把它当「没受损」，所以先单独判。
+  const damage = (last.damage === null || last.damage === undefined || last.damage === '')
+    ? null
+    : (Number.isFinite(Number(last.damage)) ? Number(last.damage) : null);
+  if (!askedTier) {
+    // 历史里连请求值都没有（例如只留下 req=0 的离线回放）—— 不拿实收去猜能力，回到 10M 默认。
+    return { key, hist, recvEsKbps, askedTier: 0, damage, chosen: 10000, reason: 'no_asked_tier_default_10M' };
   }
-  return { key, hist, M, chosen, reason };
+  // 真缺帧 = 0.3-17 的 lost > 0（按帧序号断档，不是 recv 与 req 的差）。
+  // 老记录没有 lost 字段时退回 damage（整场 lost/(fr+lost)），两者都没有就当没证据、不降。
+  const lostFrames = Number(last.lost);
+  const hadLost = Number.isFinite(lostFrames) ? lostFrames > 0 : (damage !== null && damage > 0);
+  const idx = BW_TIERS.indexOf(askedTier);
+  if (hadLost && idx > 0) {
+    return {
+      key, hist, recvEsKbps, askedTier, damage,
+      chosen: BW_TIERS[idx - 1],
+      reason: `lost>0_step_down_from=${askedTier}`
+    };
+  }
+  if (hadLost) {
+    return { key, hist, recvEsKbps, askedTier, damage, chosen: askedTier, reason: `lost>0_at_floor=${askedTier}` };
+  }
+  // 满帧到手（lost=0）：上一场这个档位跑得通，就照旧，不因为实收小去降档。
+  return { key, hist, recvEsKbps, askedTier, damage, chosen: askedTier, reason: `healthy_keep=${askedTier}` };
 }
-// 成功会话退出时把本路 VSTAT 中位数追加进历史（每个 key 最近 3 条）。
+// 成功会话退出时把本路统计追加进历史（每个 key 最近 3 条）。
 function recordBwHistory(sess) {
   try {
     const vs = sess.vstats || [];
@@ -762,14 +805,29 @@ function recordBwHistory(sess) {
     const recvMed = bwMedian(vs.map((v) => v.recv));
     const reqMed = bwMedian(vs.map((v) => v.req));
     if (recvMed <= 0) return;
-    const ratio = reqMed > 0 ? recvMed / reqMed : 1;
+    // 本场真正请求的档位（自动档=选出来的档，手动档=用户值）：选档判据的锚点。
+    const asked = Number(sess.opts && sess.opts.bitrate) || 0;
+    // 受损率只留作诊断：整场 lost/(fr+lost)（0.3-17 定的口径）。老格式没有这两列 → null，不猜。
+    const withFrames = vs.filter((v) => Number.isFinite(v.fr) && Number.isFinite(v.lost));
+    const frSum = withFrames.reduce((a, v) => a + v.fr, 0);
+    const lostSum = withFrames.reduce((a, v) => a + v.lost, 0);
+    const damage = withFrames.length && frSum + lostSum > 0 ? lostSum / (frSum + lostSum) : null;
     const hist = loadBwHistory();
+    hist.unit = 'recv=kbps 解码前视频AU字节(不含FEC/RTP/音频)；req=kbps 主机侧记账上限(上限不是应收)；asked=kbps 本场真正请求的档位';
     const key = sess.bwKey || 'unknown';
     const arr = Array.isArray(hist.entries[key]) ? hist.entries[key] : [];
-    arr.push({ recv: Math.round(recvMed), req: Math.round(reqMed), ratio: Number(ratio.toFixed(3)), ts: Date.now() });
+    arr.push({
+      asked,
+      recv: Math.round(recvMed),
+      req: Math.round(reqMed),
+      ratio: reqMed > 0 ? Number((recvMed / reqMed).toFixed(3)) : 1, // 只做诊断（预算占用率），不参与选档
+      damage: damage === null ? null : Number(damage.toFixed(3)),
+      lost: lostSum,
+      ts: Date.now()
+    });
     hist.entries[key] = arr.slice(-3);
     saveBwHistory(hist);
-    writeRenderLog(`AUTOPICK history-saved key=${key} recv=${Math.round(recvMed)} req=${Math.round(reqMed)} ratio=${ratio.toFixed(3)} n=${hist.entries[key].length}`);
+    writeRenderLog(`AUTOPICK history-saved key=${key} asked=${asked} recvEsKbps=${Math.round(recvMed)} reqCapKbps=${Math.round(reqMed)} damage=${damage === null ? 'na' : damage.toFixed(3)} lost=${withFrames.length ? lostSum : 'na'} n=${hist.entries[key].length}`);
   } catch (e) {
     appLog('WARN', `AUTOPICK 历史记录异常: ${e && e.message}`);
   }
@@ -1831,7 +1889,7 @@ function registerIpc() {
     } else {
       const pick = pickAutoBitrate({ host, width: vw, height: vh, fps, history: loadBwHistory() });
       bitrate = pick.chosen;
-      writeRenderLog(`AUTOPICK key=${pick.key} hist=${pick.hist} M=${pick.M} chosen=${pick.chosen} reason=${pick.reason}`);
+      writeRenderLog(`AUTOPICK key=${pick.key} hist=${pick.hist} recvEsKbps=${pick.recvEsKbps} askedTier=${pick.askedTier} damage=${pick.damage === null ? 'na' : pick.damage.toFixed(3)} chosen=${pick.chosen} reason=${pick.reason}`);
     }
     if (bitrate > 0) args.push('--bitrate', String(Math.round(bitrate)));
     /* 0.2-23：本机记录过「AV1 解码不可用」就不再 offer AV1。
@@ -1927,7 +1985,17 @@ function registerIpc() {
         // 否则锚定一收紧，自动档历史采集就会悄悄停摆。
         const vm = /^VSTAT recv=(\d+) req=(\d+) err=(\d+) gap=(\d+) ses=(\d+)/.exec(line);
         if (vm) {
-          sess.vstats.push({ recv: Number(vm[1]), req: Number(vm[2]), err: Number(vm[3]), gap: Number(vm[4]), ses: Number(vm[5]) });
+          // 0.3-20：再把尾部的 au / fr / lost 单独抠出来（0.3-17 的 4 个字段，前缀正则不动）。
+          // 选档只看 lost（真缺帧），au/fr 留档做交叉核对；老格式没有这一段时这三项就是 undefined。
+          const vt = /\bau=(\d+)\s+fr=(\d+)\s+mg=(-?\d+)\s+lost=(\d+)/.exec(line);
+          const row = { recv: Number(vm[1]), req: Number(vm[2]), err: Number(vm[3]), gap: Number(vm[4]), ses: Number(vm[5]) };
+          if (vt) {
+            row.au = Number(vt[1]);
+            row.fr = Number(vt[2]);
+            row.mg = Number(vt[3]);
+            row.lost = Number(vt[4]);
+          }
+          sess.vstats.push(row);
         }
         // 0.2-03：锁定态只认 core 自己打印的行（stdin 确认 / Esc / 前台切换 / 5s 统计行），
         // 主进程不根据"我发过 lock"自己猜——Esc、Alt+Tab 都是 core 侧先退出锁定。
