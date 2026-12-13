@@ -4,7 +4,6 @@
 #include "sml_log.h"
 
 #include <algorithm>
-#include <chrono>
 #include <d3dcompiler.h>
 #include <cstring>
 #include <vector>
@@ -227,17 +226,6 @@ bool Renderer::CreateSwapChain(std::string* err) {
     unsigned h = (unsigned)(rc.bottom - rc.top);
     if (w < 8) w = 8;
     if (h < 8) h = 8;
-    // 0.3-07：独占全屏的交换链按整块输出算尺寸（窗口此刻已被铺到监视器上，
-    // 这里只是兜一层，避免客户区还没跟上时建出一个错误的缓冲尺寸）。
-    if (fullscreen_) {
-        HMONITOR mon = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
-        MONITORINFO mi{};
-        mi.cbSize = sizeof(mi);
-        if (GetMonitorInfoW(mon, &mi)) {
-            w = (unsigned)(mi.rcMonitor.right - mi.rcMonitor.left);
-            h = (unsigned)(mi.rcMonitor.bottom - mi.rcMonitor.top);
-        }
-    }
 
     DXGI_SWAP_CHAIN_DESC1 d{};
     d.Width = w;
@@ -248,21 +236,15 @@ bool Renderer::CreateSwapChain(std::string* err) {
     d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     d.BufferCount = 2;
     d.Scaling = DXGI_SCALING_STRETCH;
-    // 独占走 blt 模型（flip + SetFullscreenState 在 Windows 上不受支持），窗口走原来的
-    // flip-discard + 可等待对象。两条路只是呈现形态不同，解码/上屏内容完全一样。
-    d.SwapEffect = fullscreen_ ? DXGI_SWAP_EFFECT_DISCARD : DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    // 全屏由主进程把窗口铺到整块输出实现（无边框窗口），呈现层始终是同一个
+    // flip-discard + 可等待对象交换链，不碰 SetFullscreenState。
+    d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
     d.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
-    d.Flags = fullscreen_ ? 0 : kSwapFlags;
-
-    DXGI_SWAP_CHAIN_FULLSCREEN_DESC fs{};
-    fs.Windowed = FALSE;
-    fs.Scaling = DXGI_MODE_SCALING_UNSPECIFIED;
-    fs.ScanlineOrdering = DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
+    d.Flags = kSwapFlags;
 
     HRESULT hr = gpu_->factory()->CreateSwapChainForHwnd(gpu_->dev(), hwnd_, &d,
                                                          nullptr, nullptr,
                                                          &swap_);
-    LOGI("disp: CreateSwapChainForHwnd -> %s", HrText(hr).c_str());
     if (FAILED(hr)) {
         *err = "CreateSwapChainForHwnd failed: " + HrText(hr);
         LOGE("%s", err->c_str());
@@ -271,73 +253,20 @@ bool Renderer::CreateSwapChain(std::string* err) {
     gpu_->factory()->MakeWindowAssociation(hwnd_, DXGI_MWA_NO_ALT_ENTER);
     flags_ = d.Flags;
 
-    if (fullscreen_) {
-        // 先把窗口/交换链钉到输出当前的显示模式，再进独占。不钉的话 DXGI 会自己挑一个
-        // 「最近似」的模式，180Hz 屏上会真的去改一次显示模式，画面要黑一秒多。
-        IDXGIOutput* out = nullptr;
-        if (SUCCEEDED(swap_->GetContainingOutput(&out)) && out) {
-            DXGI_OUTPUT_DESC od{};
-            out->GetDesc(&od);
-            DEVMODEW dm{};
-            dm.dmSize = sizeof(dm);
-            if (EnumDisplaySettingsW(od.DeviceName, ENUM_CURRENT_SETTINGS, &dm)) {
-                DXGI_MODE_DESC md{};
-                md.Width = dm.dmPelsWidth;
-                md.Height = dm.dmPelsHeight;
-                md.RefreshRate.Numerator = dm.dmDisplayFrequency;
-                md.RefreshRate.Denominator = 1;
-                md.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-                md.ScanlineOrdering = DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
-                md.Scaling = DXGI_MODE_SCALING_UNSPECIFIED;
-                const auto tr = std::chrono::steady_clock::now();
-                swap_->ResizeTarget(&md);
-                LOGI("disp: 独占目标模式 %ux%u@%uHz（ResizeTarget %.0f ms）", md.Width, md.Height,
-                     md.RefreshRate.Numerator,
-                     std::chrono::duration<double, std::milli>(
-                         std::chrono::steady_clock::now() - tr).count());
-            }
-        }
-        const auto t0 = std::chrono::steady_clock::now();
-        HRESULT fhr = swap_->SetFullscreenState(TRUE, out);
-        const double fsMs = std::chrono::duration<double, std::milli>(
-                                std::chrono::steady_clock::now() - t0).count();
-        LOGI("disp: SetFullscreenState(TRUE) -> %s（%.0f ms）", HrText(fhr).c_str(), fsMs);
-        if (out) out->Release();
-        if (FAILED(fhr)) LOGW("SetFullscreenState(TRUE) 失败，呈现面仍是全屏尺寸的窗口");
-    }
-
-    if (!fullscreen_ && SUCCEEDED(swap_->QueryInterface(IID_PPV_ARGS(&swap2_))) && swap2_) {
+    if (SUCCEEDED(swap_->QueryInterface(IID_PPV_ARGS(&swap2_))) && swap2_) {
         hr = swap2_->SetMaximumFrameLatency(1);
         if (FAILED(hr)) LOGW("SetMaximumFrameLatency(1) failed: %s", HrText(hr).c_str());
         waitable_ = swap2_->GetFrameLatencyWaitableObject();
         if (!waitable_) LOGW("no frame latency waitable object (pacing falls back to timestamps)");
-    } else if (!fullscreen_) {
+    } else {
         LOGW("IDXGISwapChain2 unavailable");
     }
 
     bufW_ = w;
     bufH_ = h;
-    LOGI("swapchain created: %ux%u %s, buffers=2, latency=%s", w, h,
-         fullscreen_ ? "blt/fullscreen" : "flip-discard",
+    LOGI("swapchain created: %ux%u flip-discard, buffers=2, latency=%s", w, h,
          waitable_ ? "waitable/1" : "default");
     return CreateRTV(err);
-}
-
-/* 0.3-07：切屏幕模式只重建交换链，不动解码器、不重发 ANNOUNCE、不改分辨率/帧率/码率。
-   这就是「切模式不断流」的实现口径：会话层完全不知道这件事发生过。 */
-bool Renderer::SetFullscreen(bool on, std::string* err) {
-    err->clear();
-    if (on == fullscreen_) return true;
-    if (fullscreen_ && swap_) {
-        const auto t0 = std::chrono::steady_clock::now();
-        const HRESULT hr = swap_->SetFullscreenState(FALSE, nullptr);
-        LOGI("disp: SetFullscreenState(FALSE) -> %s（%.0f ms）", HrText(hr).c_str(),
-             std::chrono::duration<double, std::milli>(
-                 std::chrono::steady_clock::now() - t0).count());
-    }
-    fullscreen_ = on;
-    RecreateSwapChain(err);
-    return swap_ != nullptr && rtv_ != nullptr;
 }
 
 bool Renderer::CreateRTV(std::string* err) {
@@ -370,11 +299,6 @@ void Renderer::DestroySwapChain() {
         swap2_ = nullptr;
     }
     if (swap_) {
-        // 独占态必须先退出来再释放，否则 DXGI 留着整块输出不放
-        BOOL isFs = FALSE;
-        if (SUCCEEDED(swap_->GetFullscreenState(&isFs, nullptr)) && isFs) {
-            swap_->SetFullscreenState(FALSE, nullptr);
-        }
         swap_->Release();
         swap_ = nullptr;
     }
@@ -417,15 +341,8 @@ void Renderer::Shutdown() {
 
 void Renderer::RecreateSwapChain(std::string* err) {
     LOGW("rebuilding the whole swapchain");
-    const auto t0 = std::chrono::steady_clock::now();
     DestroySwapChain();
-    const double dMs = std::chrono::duration<double, std::milli>(
-                           std::chrono::steady_clock::now() - t0).count();
-    const auto t1 = std::chrono::steady_clock::now();
     if (!CreateSwapChain(err)) LOGE("swapchain rebuild failed: %s", err->c_str());
-    LOGI("disp: 重建交换链 销毁 %.0f ms / 建链 %.0f ms", dMs,
-         std::chrono::duration<double, std::milli>(
-             std::chrono::steady_clock::now() - t1).count());
 }
 
 bool Renderer::SyncToClientArea(bool* skipped, std::string* err) {

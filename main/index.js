@@ -169,6 +169,69 @@ let configStore = null;
 let menuWin = null;
 let menuWinReady = false;
 let menuWinPending = null;
+/* 0.3-07 修订：全屏浮层小窗（透明置顶），专门画状态栏和悬浮球——全屏画面是 core 的原生
+   画面窗，页面元素浮不上去，只能另开一窗。开关仍只听用户自己的设置。 */
+let chromeWin = null;
+let chromeReady = false;
+
+  /* ---------- 0.3-07 修订：全屏退出的唯一入口 =「切换全屏」快捷键 ----------
+     键位来自设置页那一份配置（opt('kFull')），页面每次加载/改键都会把最终键位推过来，
+     这里按它注册系统级快捷键：独占（已删）以外的场景也能在任意焦点下退出全屏，
+     改键立即生效，不需要重启。 */
+  let fullHotkeyAccel = null;
+  const FULL_HOTKEY_DEFAULT = 'Control+Alt+F';
+
+  function accelFromHotkey(expr) {
+    const toks = String(expr || '').split('+').map((s) => s.trim()).filter(Boolean);
+    if (toks.length < 2) return null;
+    const key = toks.pop();
+    const mods = [];
+    for (const t of toks) {
+      const s = t.toLowerCase();
+      if ((s === 'ctrl' || s === 'control') && !mods.includes('Control')) mods.push('Control');
+      else if (s === 'alt' && !mods.includes('Alt')) mods.push('Alt');
+      else if (s === 'shift' && !mods.includes('Shift')) mods.push('Shift');
+      else if ((s === 'win' || s === 'meta') && !mods.includes('Super')) mods.push('Super');
+      else return null;
+    }
+    const named = {
+      space: 'Space', tab: 'Tab', backspace: 'Backspace', delete: 'Delete', insert: 'Insert',
+      home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown',
+      up: 'Up', down: 'Down', left: 'Left', right: 'Right', enter: 'Enter', escape: 'Escape'
+    };
+    let k = null;
+    if (/^[a-z0-9]$/i.test(key)) k = key.toUpperCase();
+    else if (/^f([1-9]|1[0-9]|2[0-4])$/i.test(key)) k = key.toUpperCase();
+    else if (named[key.toLowerCase()]) k = named[key.toLowerCase()];
+    if (!k) return null;
+    return [...mods, k].join('+');
+  }
+
+  function registerFullHotkey(expr, source) {
+    const accel = accelFromHotkey(expr);
+    for (const a of [fullHotkeyAccel, FULL_HOTKEY_DEFAULT]) {
+      if (!a) continue;
+      try { globalShortcut.unregister(a); } catch { /* 未注册 */ }
+    }
+    fullHotkeyAccel = null;
+    if (!accel) {
+      appLog('WARN', `切换全屏快捷键不可用（配置值「${expr || ''}」无法解析），已停用全局注册`);
+      return { ok: false, accel: null, reason: 'invalid' };
+    }
+    let ok = false;
+    try {
+      ok = globalShortcut.register(accel, () => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('hotkey:full');
+      });
+    } catch (e) {
+      appLog('WARN', `全局快捷键 ${accel} 注册异常: ${e && e.message}`);
+    }
+    if (ok) fullHotkeyAccel = accel;
+    else appLog('WARN', `全局快捷键 ${accel} 注册失败（可能被别的程序占用）`);
+    appLog('INFO', `切换全屏快捷键 -> ${accel}（${ok ? '已注册' : '注册失败'}，来源 ${source || 'page'}）`);
+    return { ok, accel, reason: ok ? '' : 'occupied' };
+  }
+
 const MENU_WIN_MARGIN = 14; // 菜单阴影/圆角留白（CSS px，随主窗 zoom 缩放）
 
 /**
@@ -1679,6 +1742,9 @@ function createMainWindow() {
     stopAllSessions('window closed');
     if (menuWin && !menuWin.isDestroyed()) menuWin.destroy();
     menuWin = null;
+    if (chromeWin && !chromeWin.isDestroyed()) chromeWin.destroy();
+    chromeWin = null;
+    chromeReady = false;
     mainWindow = null;
   });
   attachRendererLogging(mainWindow, 'main');
@@ -1913,11 +1979,11 @@ function registerIpc() {
 
   /* ---------- 0.3-07 屏幕模式：只换窗口形态，不重启会话 ----------
      window     : 普通无边框窗口（自绘标题栏），可拖可改大小
-     borderless : 窗口铺满所在显示器（setBounds，不调 setFullScreen），无边框
-     exclusive  : 画面窗自己独占输出（core 的 SetFullscreenState）；Electron 窗原样留在下面
+     borderless : 全屏 = 窗口铺满所在显示器（setBounds，不调 setFullScreen），无边框
      actual     : 窗口形态不变 + core 按 1:1 像素画（不缩放）
-     这里绝不 stopSession / 不重挂：会话参数（分辨率/帧率/码率）一个字都不改。 */
-  const DISP_MODES = ['window', 'borderless', 'exclusive', 'actual'];
+     这里绝不 stopSession / 不重挂：会话参数（分辨率/帧率/码率）一个字都不改。
+     真实独占（SetFullscreenState）在 0.3-07 修订卡里整体删除，见 docs/0.3-07-屏幕模式.md。 */
+  const DISP_MODES = ['window', 'borderless', 'actual'];
   let winFormSaved = null;
 
   function applyDisplayMode(raw) {
@@ -1939,10 +2005,6 @@ function registerIpc() {
       if (s.maximized) w.maximize();
       else w.setBounds(s.bounds);
     }
-    if (mode === 'exclusive') {
-      // 独占要活动窗口；先把主窗提到前台，core 再挂前台线程抢一次
-      try { w.show(); w.focus(); } catch { /* 已在前台 */ }
-    }
     // core 只收一行 stdin；会话对象、进程、管道都不变
     for (const [key, sess] of sessions) {
       try {
@@ -1958,6 +2020,86 @@ function registerIpc() {
 
   ipcMain.handle('win:display-mode', (_event, payload) =>
     applyDisplayMode(payload && payload.mode));
+
+
+  ipcMain.handle('win:full-hotkey', (_event, expr) => registerFullHotkey(expr, 'page'));
+
+  /* ---------- 0.3-07 修订：全屏浮层窗 ----------
+     全屏画面是 core 的原生画面窗，永远盖在页面之上；页面里的状态栏/悬浮球要「浮在画面上」
+     就只能另开一个透明置顶窗来画。开关仍然只听用户自己的设置（全屏模式显示 / 显示悬浮球）。 */
+
+  function ensureChromeWindow() {
+    if (chromeWin && !chromeWin.isDestroyed()) return chromeWin;
+    chromeReady = false;
+    const d = mainWindow && !mainWindow.isDestroyed()
+      ? screen.getDisplayMatching(mainWindow.getBounds())
+      : screen.getPrimaryDisplay();
+    chromeWin = new BrowserWindow({
+      x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height,
+      show: false,
+      frame: false,
+      transparent: true,
+      backgroundColor: '#00000000',
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      resizable: false,
+      movable: false,
+      maximizable: false,
+      minimizable: false,
+      fullscreenable: false,
+      focusable: false,
+      hasShadow: false,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webSecurity: true,
+        spellcheck: false
+      }
+    });
+    chromeWin.setAlwaysOnTop(true, 'screen-saver');
+    // 默认整窗不吃鼠标（穿透到画面），只有指针落在小件上时由浮层窗自己打开可点状态
+    chromeWin.setIgnoreMouseEvents(true, { forward: true });
+    chromeWin.loadFile(path.join(__dirname, '..', 'app', 'chrome.html'));
+    chromeWin.webContents.once('did-finish-load', () => { chromeReady = true; });
+    chromeWin.on('closed', () => { chromeWin = null; chromeReady = false; });
+    return chromeWin;
+  }
+
+  function hideChromeWindow() {
+    if (chromeWin && !chromeWin.isDestroyed()) {
+      chromeWin.setIgnoreMouseEvents(true, { forward: true });
+      chromeWin.hide();
+    }
+  }
+
+  ipcMain.handle('chrome:sync', (_event, payload) => {
+    const s = payload || {};
+    if (!s.on) { hideChromeWindow(); return { ok: true, on: false }; }
+    const w = ensureChromeWindow();
+    if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
+    const d = screen.getDisplayMatching(mainWindow.getBounds());
+    if (w.getBounds().width !== d.bounds.width || w.getBounds().height !== d.bounds.height ||
+        w.getBounds().x !== d.bounds.x || w.getBounds().y !== d.bounds.y) {
+      w.setBounds(d.bounds);
+    }
+    if (!w.isVisible()) w.showInactive();
+    if (chromeReady) w.webContents.send('chrome:state', s);
+    else w.webContents.once('did-finish-load', () => w.webContents.send('chrome:state', s));
+    return { ok: true, on: true };
+  });
+
+  ipcMain.on('chrome:hover', (_event, over) => {
+    if (chromeWin && !chromeWin.isDestroyed()) {
+      chromeWin.setIgnoreMouseEvents(!over, { forward: true });
+    }
+  });
+
+  ipcMain.on('chrome:ball-click', () => {
+    const w = win();
+    if (w) w.webContents.send('chrome:ball-click');
+  });
 
   /* ---------- 0.2-18 第五轮：串流菜单独立置顶窗 ----------
      主渲染层报主窗 CSS 坐标的 union/panels；这里按主窗 zoom 换算 DIP 定位，
@@ -3295,17 +3437,9 @@ if (!app.requestSingleInstanceLock()) {
     pushPairingSecret('启动');
     Menu.setApplicationMenu(null); // 无边框窗口不需要系统菜单
 
-    /* 0.3-07：独占全屏时画面窗在前台，页面的 keydown 收不到按键。
-       Ctrl+Alt+F 用系统级快捷键兜底，保证任何情况下都能退回窗口模式。 */
-    try {
-      const okReg = globalShortcut.register('Control+Alt+F', () => {
-        const w = win();
-        if (w && !w.isDestroyed()) w.webContents.send('hotkey:full');
-      });
-      if (!okReg) appLog('WARN', '全局快捷键 Ctrl+Alt+F 注册失败（可能被别的程序占用）');
-    } catch (e) {
-      appLog('WARN', `全局快捷键注册异常: ${e && e.message}`);
-    }
+    /* 0.3-07 修订：全屏的默认快捷键先按出厂值注册一次，页面加载后用配置里的实际键位覆盖。
+      退出全屏只认这一个入口（Esc 之类的误触路径已移除）。 */
+    registerFullHotkey('Ctrl + Alt + F', 'startup');
 
     // 首次启动按配置写一次自启（默认开）；setLoginItemSettings 幂等且会自动纠正安装路径
     applyLoginItem(configStore.get().autoStart !== false);
