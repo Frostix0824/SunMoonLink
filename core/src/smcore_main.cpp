@@ -126,7 +126,10 @@ struct VstatWindow {
     // 0.3-17：AU / 帧 / 合并 / 真缺帧。口径见 docs/0.3-17-帧合并与真缺帧.md。
     long long au = 0;           // 本窗口收到的、带画面数据的 AU 数
     long long mg = 0;           // 其中「一个 AU 装了 >1 个画面」的 AU 数（按 AU 计一次）
-    long long picsParsed = 0;   // 成功数出画面个数的 AU 数；为 0 时 mg 输出 -1（没样本）
+    long long picsParsed = 0;   // 成功数出画面个数的 AU 数；为 0 时 mg/mx 输出 -1（没样本）
+    // 0.3-15：本窗口「数出来的画面总数」= Σ(每个 AU 的画面数)。mx = picsSum - picsParsed
+    // 就是合并多出来的帧数（口径见 docs/0.3-15-超发提示与受损率.md）。
+    long long picsSum = 0;
     long long lost = 0;         // 本窗口按帧序号断档判出的真缺帧数
     long long lastFrameNo = -1; // 上一个 AU 的帧序号（跨窗口连续；新会话才清 -1）
     long long frBase = -1;      // 窗口起点的解码出帧计数（fr = 现计数 - 它；-1=窗口还没开）
@@ -178,6 +181,7 @@ static void ResetVstatWindow() {
     g_vstat.au = 0;
     g_vstat.mg = 0;
     g_vstat.picsParsed = 0;
+    g_vstat.picsSum = 0;
     g_vstat.lost = 0;
     g_vstat.lastFrameNo = -1;  // 新会话：序号重新从 1 开始，别拿上一场的尾号来比
     g_vstat.frBase = -1;       // 由窗口里第一个 AU 现取（解码计数在下面才声明）
@@ -1016,6 +1020,7 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostM
             g_vstat.au++;
             if (pics > 1) g_vstat.mg++;
             g_vstat.picsParsed++;
+            g_vstat.picsSum += pics;  // 0.3-15：画面总数累加，mx = picsSum - picsParsed
         } else if (pics < 0) {
             g_vstat.au++;  // 数不出画面（AV1，或 slice 头没读懂）：AU 照数，但不算进 mg 样本
         }  // pics == 0：纯参数集 AU，既不是一帧也不是一个合并单元
@@ -1039,15 +1044,18 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostM
             LatTriple(g_vstat.dec, decBuf, sizeof(decBuf));
             LatTriple(g_vstat.queue, queueBuf, sizeof(queueBuf));
             // 0.3-17：帧统计追加在 q 之后。mg 没有样本（AV1 / 一个 AU 都没数出来）时输出 -1。
+            // 0.3-15：mx = picsSum - picsParsed，即「合并多出来的帧数」（不是合并 AU 的个数）。
+            // 既有字段一律不重排，mx 接在 lost 之后；没有样本时同样输出 -1。
             const long long fr = g_framesDecoded.load() > g_vstat.frBase
                                      ? g_framesDecoded.load() - g_vstat.frBase
                                      : 0;
             const long long mg = g_vstat.picsParsed > 0 ? g_vstat.mg : -1;
+            const long long mx = g_vstat.picsParsed > 0 ? (g_vstat.picsSum - g_vstat.picsParsed) : -1;
             std::printf("VSTAT recv=%lld req=%d err=%lld gap=%lld ses=%lld host=%s dec=%s q=%s "
-                        "au=%lld fr=%lld mg=%lld lost=%lld\n",
+                        "au=%lld fr=%lld mg=%lld lost=%lld mx=%lld\n",
                         recvKbps, g_videoCapKbps, g_decodeErrs.load(),
                         g_vstat.maxGapMs, g_sessionSeq.load(), hostBuf, decBuf, queueBuf,
-                        g_vstat.au, fr, mg, g_vstat.lost);
+                        g_vstat.au, fr, mg, g_vstat.lost, mx);
             std::fflush(stdout);
             g_vstat.startMs = nowMs;
             g_vstat.bytes = 0;
@@ -1056,6 +1064,7 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostM
             g_vstat.au = 0;
             g_vstat.mg = 0;
             g_vstat.picsParsed = 0;
+            g_vstat.picsSum = 0;
             g_vstat.lost = 0;
             g_vstat.frBase = g_framesDecoded.load();
             LatReset(g_vstat.host);
