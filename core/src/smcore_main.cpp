@@ -32,6 +32,7 @@ bool LogOpenConsole();
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>   // 0.3-16：p95 取整用 ceil
 #include <ctime>
 #include <cstdarg>
 #include <cstdio>
@@ -53,6 +54,11 @@ using namespace sml;
 static const auto g_t0 = std::chrono::steady_clock::now();
 static long long NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now() - g_t0).count();
+}
+// 0.3-16：queue/decode 都在毫秒以下，毫秒粒度会把 1.2 ms 记成 1 或 2，统一用微秒取差值。
+static long long NowUs() {
+    return std::chrono::duration_cast<std::chrono::microseconds>(
                std::chrono::steady_clock::now() - g_t0).count();
 }
 static std::atomic<bool> g_quit{false};
@@ -99,20 +105,69 @@ static int g_videoCapKbps = 0;   // 按 Sunshine 的记账规则算出来的主�
 // 0.3-02b T01：接收侧视频到达滑窗统计。只打印 VSTAT，不参与任何决策、不改 cfg.bitrate。
 // recv=解码前 AU 字节/窗口秒数*8/1000（不含 FEC 冗余与音频）；req 取 g_videoCapKbps（视频口径）。
 static std::atomic<long long> g_sessionSeq{0};
+// 0.3-16：三段耗时的滑窗，口径见 docs/0.3-16-统计插桩口径.md。只采样、只聚合，不参与任何决策。
+// 样本上限 4096：240 fps 跑满 10 s 也只有 2400 个，够算 p95；超出的样本直接丢，不再进窗口。
+struct LatWindow {
+    static constexpr size_t kCap = 4096;
+    double samples[kCap] = {};
+    double sumMs = 0.0;
+    double maxMs = 0.0;
+    size_t n = 0;
+};
 struct VstatWindow {
     std::mutex mtx;
     long long startMs = 0;
     long long lastAuMs = 0;
     long long bytes = 0;
     long long maxGapMs = 0;
+    LatWindow host;   // 主机侧处理（采集就绪 -> 可发出）
+    LatWindow dec;    // 客户端一次解码调用（送入 -> 出帧）
+    LatWindow queue;  // 客户端队列等待（收到 AU -> 送进解码器）
 };
 static VstatWindow g_vstat;
+
+// 负值 / 离谱值（> 65.5 s）不采：宁可这窗口输出 -1，也不让一个坏样本把 p95 带偏。
+static void LatAdd(LatWindow& w, double ms) {
+    if (!(ms >= 0.0) || ms > 65535.0) return;
+    if (w.n >= LatWindow::kCap) return;
+    w.samples[w.n++] = ms;
+    w.sumMs += ms;
+    if (ms > w.maxMs) w.maxMs = ms;
+}
+static void VstatAddQueue(double ms) {
+    std::lock_guard<std::mutex> lk(g_vstat.mtx);
+    LatAdd(g_vstat.queue, ms);
+}
+static void VstatAddDec(double ms) {
+    std::lock_guard<std::mutex> lk(g_vstat.mtx);
+    LatAdd(g_vstat.dec, ms);
+}
+// avg/p95/max 三个数，单位 ms，一位小数；没采到样输出 -1（不能输出 0）。
+static void LatTriple(const LatWindow& w, char* out, size_t outLen) {
+    if (w.n == 0) {
+        std::snprintf(out, outLen, "-1");
+        return;
+    }
+    double avg = w.sumMs / (double)w.n;
+    std::vector<double> sorted(w.samples, w.samples + w.n);  // 每 10 s 才排一次，4096 个以内
+    std::sort(sorted.begin(), sorted.end());
+    const size_t p95 = (size_t)(std::ceil((double)sorted.size() * 0.95)) - 1u;
+    std::snprintf(out, outLen, "%.1f/%.1f/%.1f", avg, sorted[p95], w.maxMs);
+}
+static void LatReset(LatWindow& w) {
+    w.sumMs = 0.0;
+    w.maxMs = 0.0;
+    w.n = 0;
+}
 static void ResetVstatWindow() {
     std::lock_guard<std::mutex> lk(g_vstat.mtx);
     g_vstat.startMs = 0;
     g_vstat.lastAuMs = 0;
     g_vstat.bytes = 0;
     g_vstat.maxGapMs = 0;
+    LatReset(g_vstat.host);
+    LatReset(g_vstat.dec);
+    LatReset(g_vstat.queue);
 }
 
 // ---- phase C: video out (decode + native window) ----
@@ -120,6 +175,7 @@ struct VideoUnit {
     std::vector<unsigned char> data;  // one Annex-B access unit (SPS/PPS/IDR/slice)
     bool key = false;                 // IDR
     bool paramsChanged = false;       // SPS/PPS differ from the last ones we decoded
+    double enqUs = 0.0;               // 0.3-16：入队时刻（微秒），用于算 queue 等待
 };
 static std::mutex g_vmu;
 static std::deque<VideoUnit> g_vq;
@@ -872,11 +928,14 @@ static const char* SpsProfileName(int profileIdc) {
 
 // One access unit into the decode queue. Shared by the live path (DrSubmit) and the offline
 // replay path (--replay), so both go through the same SPS/PPS comparison and rebuild bookkeeping.
-static int SubmitAu(const std::vector<unsigned char>& au, bool key) {
+// hostMs：0.3-16 主机侧处理耗时（ms），来自帧头扩展；离线回放/主机没给时传 -1（不采样）。
+static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostMs = -1.0) {
     // 0.3-02b T01：10s 滑窗统计到达视频字节与最大帧间隔，到点打印 VSTAT；纯观测，不影响入队/解码。
     {
         const long long nowMs = NowMs();
         std::lock_guard<std::mutex> lk(g_vstat.mtx);
+        // 0.3-16：主机侧处理只在这里累加（值 0 = 主机没给或重复帧，不采样）。
+        LatAdd(g_vstat.host, hostMs);
         if (g_vstat.startMs == 0) { g_vstat.startMs = nowMs; g_vstat.lastAuMs = nowMs; }
         g_vstat.bytes += static_cast<long long>(au.size());
         if (g_vstat.lastAuMs > 0) {
@@ -887,14 +946,22 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key) {
         const long long elapsed = nowMs - g_vstat.startMs;
         if (elapsed >= 10000) {
             const long long recvKbps = elapsed > 0 ? g_vstat.bytes * 8 / elapsed : 0;
-            std::printf("VSTAT recv=%lld req=%d err=%lld gap=%lld ses=%lld\n",
+            // 0.3-16：三段耗时接在同一行、追加在尾部；既有字段顺序不动。
+            char hostBuf[64], decBuf[64], queueBuf[64];
+            LatTriple(g_vstat.host, hostBuf, sizeof(hostBuf));
+            LatTriple(g_vstat.dec, decBuf, sizeof(decBuf));
+            LatTriple(g_vstat.queue, queueBuf, sizeof(queueBuf));
+            std::printf("VSTAT recv=%lld req=%d err=%lld gap=%lld ses=%lld host=%s dec=%s q=%s\n",
                         recvKbps, g_videoCapKbps, g_decodeErrs.load(),
-                        g_vstat.maxGapMs, g_sessionSeq.load());
+                        g_vstat.maxGapMs, g_sessionSeq.load(), hostBuf, decBuf, queueBuf);
             std::fflush(stdout);
             g_vstat.startMs = nowMs;
             g_vstat.bytes = 0;
             g_vstat.maxGapMs = 0;
             g_vstat.lastAuMs = nowMs;
+            LatReset(g_vstat.host);
+            LatReset(g_vstat.dec);
+            LatReset(g_vstat.queue);
         }
     }
     std::vector<unsigned char> sps, pps;
@@ -909,6 +976,7 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key) {
     VideoUnit u;
     u.key = key;
     u.data = au;
+    u.enqUs = (double)NowUs();   // 0.3-16：queue 的起点（AU 入队的一刻）
 
     {
         std::lock_guard<std::mutex> g(g_vmu);
@@ -1033,7 +1101,11 @@ static int DrSubmit(PDECODE_UNIT du) {
         const unsigned char* p = (const unsigned char*)e->data;
         au.insert(au.end(), p, p + e->length);
     }
-    return SubmitAu(au, key);
+    // 0.3-16：主机把「采集就绪 -> 可发出」写进帧头（1/10 ms 单位）；0 = 主机没给或重复帧，
+    // 这种情况不采样（输出 -1），绝不当成「零延迟」。
+    const double hostMs =
+        du->frameHostProcessingLatency > 0 ? (double)du->frameHostProcessingLatency / 10.0 : -1.0;
+    return SubmitAu(au, key, hostMs);
 }
 
 // The picture lives in an owned popup pinned onto a slot of the host window (see sml_embed.h).
@@ -1574,6 +1646,9 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         if (!have) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         } else {
+            // 0.3-16：queue = 出队时刻 - 入队时刻，即「收到 AU → 真正送进解码器」的等待。
+            // 只记我方队列积压，不是发送侧；样本进 10s 窗口，不逐帧打日志。
+            VstatAddQueue(((double)NowUs() - u.enqUs) / 1000.0);
             std::string ferr;
             // Always hand the decoder the parameter sets: the host may send them only once, in a
             // unit of their own, while the frame that needs them follows separately.
@@ -1636,6 +1711,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 }
                 g_paramsRebuilds++;
             }
+            // 0.3-16：decode = 送进解码器 -> 第一帧出帧。计时从这里起（重建/探测不算解码本身）。
+            const long long tDecUs = NowUs();
             if (!dec.FeedPacket(feed.data(), (int)feed.size(), u.key, &ferr)) {
                 g_decodeErrs++;
                 // A rejected access unit means the decoder state is out of sync: ask for a new IDR
@@ -1653,11 +1730,17 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             // Drain everything this AU produced; keep only the newest (a stall must not queue up).
             AVFrame* keep = nullptr;
             double dms = 0.0;
+            double decSampleMs = -1.0;
             while (AVFrame* f = dec.PullFrame(&ferr, &dms)) {
+                if (decSampleMs < 0.0) {
+                    // 0.3-16：只取这一 AU 的第一帧出帧时刻，后续补帧不重复计入「一次解码调用」。
+                    decSampleMs = ((double)NowUs() - (double)tDecUs) / 1000.0;
+                }
                 if (keep) Decoder::ReleaseFrame(keep);
                 keep = f;
                 g_framesDecoded++;
             }
+            if (decSampleMs >= 0.0) VstatAddDec(decSampleMs);
             if (!ferr.empty()) {
                 g_decodeErrs++;
                 {
