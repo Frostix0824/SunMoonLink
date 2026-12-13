@@ -202,7 +202,11 @@ static std::deque<VideoUnit> g_vq;
 static const int kMaxQueuedUnits = 24;  // absorbs the burst that lands while the window opens
 static std::atomic<bool> g_videoOut{false};
 static std::atomic<long long> g_framesDecoded{0};
-static std::atomic<long long> g_framesPresented{0};
+static std::atomic<long long> g_framesPresented{0};   // 真显示到屏幕上（Present 返回 S_OK）
+// 显示相关的观测计数（0.3-24：可见性只作观测，不参与成功判据）
+static std::atomic<long long> g_framesOccluded{0};    // Present 返回 DXGI_STATUS_OCCLUDED：被遮挡，流照跑
+static std::atomic<long long> g_framesNotShown{0};    // 窗口最小化 / 客户区为 0：跳过显示，解码照跑
+static std::atomic<int> g_visible{1};                 // 画面当前是否可见：1=可见 0=最小化/不可见
 static std::atomic<long long> g_unitsDropped{0};
 static std::atomic<long long> g_paramsRebuilds{0};
 static std::atomic<long long> g_decodeErrs{0};
@@ -229,9 +233,12 @@ static double g_probeMaxMs = 0.0;     // worst single call, guarded by g_vmu
 // ---------------------------------------------------------------- 初始化观测 + 超时
 // 这一整段只做观测和超时判定，不参与任何视频链路决策（除了"超时就放弃这次初始化"）。
 // 统一口径（别再改，否则日志读不懂）：
-//   就绪 = 收到第 1 帧并完成显示，即 g_framesPresented 由 0 变 1。
-//          不是"窗口出现"，不是"收到包"。收发/解码/显示三个计数器是唯一准绳。
-//   卡住 = 从 T2（进 CreateOverlay / D3D 设备创建）起 15 秒仍未就绪。
+//   就绪 = 解码出第 1 帧，即 g_framesDecoded 由 0 变 1。
+//          不是"窗口出现"，不是"收到包"，也【不是】"已经显示到屏幕上"。
+//          0.3-24 起与可见性解耦：窗口最小化 / occluded 只让 visible=0，
+//          解码与统计照跑，就绪照样成立——"看不到"不等于"起不来"。
+//          显示与否单独统计（g_framesPresented / g_framesOccluded / g_framesNotShown / g_visible）。
+//   卡住 = 从 T2（进 CreateOverlay / D3D 设备创建）起 15 秒仍未解码出帧。
 //   T1   = 会话已建立（LiStartConnection 返回 0）。卡在 T1 之前是在等主机
 //          （例如"主机上还有应用没结束"），走已有的连接超时，不算初始化超时。
 static const long long kInitTimeoutMs = 15000;  // 判定"卡住"
@@ -330,8 +337,11 @@ static void DumpInitContext(const char* reason, FILE* out) {
     std::fprintf(out, "就绪       : %s\n", rd < 0 ? "(未就绪)" : std::to_string(rd / 1000.0).c_str());
     std::fprintf(out, "当前阶段   : %s\n", InitStageName(g_initStage.load()));
     std::fprintf(out, "距 T2      : %.0f ms（超时阈值 %lld ms）\n", InitSinceT2(), kInitTimeoutMs);
-    std::fprintf(out, "计数器     : 收到=%lld 解码=%lld 显示=%lld（就绪口径 = 显示>0）\n",
-                 g_videoFrames.load(), g_framesDecoded.load(), g_framesPresented.load());
+    std::fprintf(out, "计数器     : 收到=%lld 解码=%lld 显示=%lld 遮挡=%lld 不可见跳过=%lld（就绪口径 = 解码>0）\n",
+                 g_videoFrames.load(), g_framesDecoded.load(), g_framesPresented.load(),
+                 g_framesOccluded.load(), g_framesNotShown.load());
+    std::fprintf(out, "可见性     : visible=%d（0=窗口最小化/客户区为 0，只影响显示，不影响就绪）\n",
+                 g_visible.load());
     std::fprintf(out, "队列       : 深度 %d / 峰值 %d\n", g_qDepth.load(), g_qPeak.load());
     std::fprintf(out, "线程数     : %d\n", CurrentThreadCount());
     {
@@ -393,23 +403,42 @@ static void InitWatchdogLoop(double t2) {
     while (!g_watchStop.load()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         if (g_watchStop.load()) return;
-        if (g_framesPresented.load() > 0) return;  // 已经就绪，看门狗收工
+        if (g_framesDecoded.load() > 0) return;  // 解码出帧 = 就绪（显示与否不参与），看门狗收工
         const double el = (double)NowMs() - t2;
         if (!fired && el >= (double)kInitTimeoutMs) {
             fired = true;
             g_initTimeout.store(true);
-            std::printf("\n[init] 画面初始化失败：卡在「%s」，%.1f 秒还没有第 1 帧显示\n",
-                        InitStageName(g_initStage.load()), el / 1000.0);
-            DumpInitContext("timeout_15s", stdout);
+            /* 超时必须说清是哪一段断的（0.3-24 T2.3）：
+               no_data   = 一个视频包都没收到 -> 网络/主机没在发；
+               no_decode = 包到了、解码器一帧没吐出 -> 解码器/参数集；
+               都不是的那一档很少见（收到也解了但看门狗抢在前面），仍标 timeout_15s。 */
+            const long long recv = g_videoFrames.load();
+            const long long dec = g_framesDecoded.load();
+            const char* detail = recv <= 0 ? "no_data" : (dec <= 0 ? "no_decode" : "timeout_15s");
+            const char* why =
+                recv <= 0
+                    ? "网络没到数据：一个视频包都没收到（主机没发，或 UDP 47998/47999 没通）；"
+                      "若上面「卡在」不是「等待首帧」，说明初始化在更早阶段就停住了，不是解码问题"
+                    : (dec <= 0
+                           ? "解码没出帧：视频包收到了，但解码器一帧都没吐出来（解码器初始化/参数集问题）"
+                           : "15 秒内没完成初始化");
+            std::printf("\n[init] 画面初始化失败：卡在「%s」，%.1f 秒仍没有解码出第 1 帧\n"
+                        "[init] 原因：%s\n"
+                        "[init] 计数器：收到=%lld 解码=%lld 显示=%lld 遮挡=%lld 不可见跳过=%lld visible=%d\n",
+                        InitStageName(g_initStage.load()), el / 1000.0, why, recv, dec,
+                        g_framesPresented.load(), g_framesOccluded.load(), g_framesNotShown.load(),
+                        g_visible.load());
+            DumpInitContext(detail, stdout);
             char name[128];
             std::snprintf(name, sizeof(name), "init-timeout-%lu.txt",
                           (unsigned long)GetCurrentProcessId());
             if (FILE* f = std::fopen(name, "w")) {
-                DumpInitContext("timeout_15s", f);
+                DumpInitContext(detail, f);
                 std::fclose(f);
                 std::printf("[init] 现场已写到 %s\n", name);
             }
-            std::printf("SMLINIT result=failed stage=%d detail=timeout_15s\n", g_initStage.load());
+            std::printf("SMLINIT result=failed stage=%d detail=%s recv=%lld dec=%lld\n",
+                        g_initStage.load(), detail, recv, dec);
             std::fflush(stdout);
             g_quit.store(true);  // 让主循环退出，交给上层决定重试
         }
@@ -1530,7 +1559,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     g_readyMs.store(-1.0);
     g_initTimeout.store(false);
     g_initStage.store(kInitNone);
-    std::printf("[init] T2 开始初始化（就绪口径 = 显示第 1 帧；超时 %lld ms）\n", kInitTimeoutMs);
+    std::printf("[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 %lld ms）\n",
+                kInitTimeoutMs);
     std::fflush(stdout);
     InitWatchStart(initT2);
 
@@ -1550,8 +1580,9 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             // VideoLoop 会返回 false，StartStream 统一收尾并以 21 退出（0.1.3-07 起不再自动重试）。
             InitWatchStop();
             g_lastInitResult.store(g_initTimeout.load() ? 2 : 3);
-            std::printf("[init] stall 期间被中断（阶段：%s，收到 %lld 帧 / 显示 %lld）\n",
-                        InitStageName(g_initStage.load()), g_videoFrames.load(), g_framesPresented.load());
+            std::printf("[init] stall 期间被中断（阶段：%s，收到 %lld 帧 / 解码 %lld / 显示 %lld）\n",
+                        InitStageName(g_initStage.load()), g_videoFrames.load(),
+                        g_framesDecoded.load(), g_framesPresented.load());
             std::fflush(stdout);
             return false;
         }
@@ -1871,6 +1902,9 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
             }
         }
+        /* 0.3-24：可见性每帧先定下来，就绪日志和统计行读的就是这一帧的真实状态。
+           只作观测，不参与就绪判据（就绪只看解码）。 */
+        g_visible.store((hostHidden || clientSkipped) ? 0 : 1);
 
         VideoUnit u;
         bool have = false;
@@ -1981,6 +2015,34 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 if (keep) Decoder::ReleaseFrame(keep);
                 keep = f;
                 g_framesDecoded++;
+                /* 0.3-24 T2.1：就绪判据 = 解码出第 1 帧。这里只看解码，不看这一帧有没有显示到屏幕上。
+                   窗口最小化 / occluded 时 present 会被跳掉，旧口径（等「已显示」）就永远不成立，
+                   于是条条命撞 15 秒超时、以 21 退出。就绪与可见性解耦后，最小化起流也能正常回来。 */
+                if (g_framesDecoded.load() == 1 && g_readyMs.load() < 0) {
+                    const double rd = (double)NowMs();
+                    g_readyMs.store(rd);
+                    g_initStage.store(kInitReady);
+                    InitWatchStop();
+                    const long long ms = (long long)(rd - g_t2Ms.load());
+                    g_lastInitMs.store(ms);
+                    g_lastInitResult.store(1);
+                    std::printf("[init] 就绪：第 1 帧已解码，T2 起 %lld ms"
+                                "（收到 %lld / 解码 %lld / 显示 %lld / visible=%d）\n",
+                                ms, g_videoFrames.load(), g_framesDecoded.load(),
+                                g_framesPresented.load(), g_visible.load());
+                    std::fflush(stdout);
+                    if (g_stressMode && ms > 2000) {
+                        char name[128];
+                        std::snprintf(name, sizeof(name), "init-slow-%lldms-%lu.txt", ms,
+                                      (unsigned long)GetCurrentProcessId());
+                        if (FILE* f = std::fopen(name, "w")) {
+                            DumpInitContext("slow_init_over_2000ms", f);
+                            std::fclose(f);
+                            std::printf("[init] 初始化超过 2 秒，现场已写到 %s\n", name);
+                            std::fflush(stdout);
+                        }
+                    }
+                }
             }
             if (decSampleMs >= 0.0) VstatAddDec(decSampleMs);
             if (!ferr.empty()) {
@@ -2010,41 +2072,21 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                 ID3D11Texture2D* tex = (ID3D11Texture2D*)keep->data[0];
                 const int slice = (int)(intptr_t)keep->data[1];
                 std::string rerr;
-                if (tex && !hostHidden && !clientSkipped) {
+                if (tex) {
+                    if (hostHidden || clientSkipped) {
+                        /* 0.3-24 T2.2：窗口最小化 / 客户区为 0 —— 不显示，但这不是错误。
+                           这一帧照常解码、照常计入解码统计，只把 visible 记成 0；
+                           队列、VSTAT、心跳全部继续，还原窗口后下一帧立刻可见（丢帧数为 0）。 */
+                        g_framesNotShown++;
+                    } else {
                     const ColorParams cp =
                         ColorParams::FromFrame(keep->colorspace, keep->color_range, keep->height);
                     renderer.WaitForFrameSlot(15);
                     const double tPres = NowMs();
                     if (renderer.Render(tex, slice, keep->width, keep->height, cp, &rerr)) {
                         const HRESULT hr = renderer.Present();
-                        if (hr == S_OK || hr == DXGI_STATUS_OCCLUDED) {
+                        if (hr == S_OK) {
                             g_framesPresented++;
-                // 就绪 = 显示第 1 帧。这一段只打日志、停看门狗，不改任何呈现逻辑。
-                if (g_framesPresented.load() == 1 && g_readyMs.load() < 0) {
-                    const double rd = (double)NowMs();
-                    g_readyMs.store(rd);
-                    g_initStage.store(kInitReady);
-                    InitWatchStop();
-                    const long long ms = (long long)(rd - g_t2Ms.load());
-                    g_lastInitMs.store(ms);
-                    g_lastInitResult.store(1);
-                    std::printf("[init] 就绪：第 1 帧已显示，T2 起 %lld ms"
-                                "（收到 %lld / 解码 %lld / 显示 %lld）\n",
-                                ms, g_videoFrames.load(), g_framesDecoded.load(),
-                                g_framesPresented.load());
-                    std::fflush(stdout);
-                    if (g_stressMode && ms > 2000) {
-                        char name[128];
-                        std::snprintf(name, sizeof(name), "init-slow-%lldms-%lu.txt",
-                                      (long long)ms, (unsigned long)GetCurrentProcessId());
-                        if (FILE* f = std::fopen(name, "w")) {
-                            DumpInitContext("slow_init_over_2000ms", f);
-                            std::fclose(f);
-                            std::printf("[init] 初始化超过 2 秒，现场已写到 %s\n", name);
-                            std::fflush(stdout);
-                        }
-                    }
-                }
                             presSum += NowMs() - tPres;
                             presCount++;
                             // 画面重复检测（SML_HASH_FRAMES=1 时开）：拿缩放前的解码画面做 8x8 分块
@@ -2093,11 +2135,22 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                                 std::string derr;
                                 renderer.DumpBackBmp(p, &derr);
                             }
+                        } else if (hr == DXGI_STATUS_OCCLUDED) {
+                            /* 0.3-24 T2.2：DXGI 说「画面被遮住/不可见」，这是正常语义不是失败。
+                               present 没成功就如实计入 occluded，visible=0，流照跑；
+                               等它重新可见时下一帧自然回到 S_OK，计数不会卡死。 */
+                            g_visible.store(0);
+                            g_framesOccluded++;
+                        } else if (lastDecErrLog < 3) {
+                            std::printf("  显示失败: hr=0x%08X\n", (unsigned)hr);
+                            std::fflush(stdout);
+                            ++lastDecErrLog;
                         }
                     } else if (lastDecErrLog < 3) {
                         std::printf("  渲染失败: %s\n", rerr.c_str());
                         std::fflush(stdout);
                         ++lastDecErrLog;
+                    }
                     }
                 }
                 Decoder::ReleaseFrame(keep);
@@ -2137,12 +2190,14 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             }
             std::printf("  [%3llds] 收到 %lld 帧 / 解码 %lld / 显示 %lld / 平均每帧 %lld 字节 / "
                         "%.1f fps / 渲染 %.2f ms / 队列 %d (峰值 %d) / 帧 %dx%d / SPS 到达 %lld / "
-                        "探测 %.1f ms(最大 %.1f, %lld 次) / 重建 %lld / 跳过 %lld%s\n",
+                        "探测 %.1f ms(最大 %.1f, %lld 次) / 重建 %lld / 跳过 %lld / 可见 %d"
+                        "（遮挡 %lld / 最小化跳过 %lld）%s\n",
                         (long long)elapsed, f, g_framesDecoded.load(), g_framesPresented.load(),
                         f > 0 ? g_videoBytes.load() / f : 0, (f - lastFrames) / 5.0,
                         presCount > 0 ? presSum / (double)presCount : 0.0, g_qDepth.load(),
                         g_qPeak.load(), curW, curH, g_spsSeen.load(), probeAvg, probeMax, probeN,
-                        g_paramsRebuilds.load(), g_paramsSkipRebuilds.load(),
+                        g_paramsRebuilds.load(), g_paramsSkipRebuilds.load(), g_visible.load(),
+                        g_framesOccluded.load(), g_framesNotShown.load(),
                         g_connected ? "" : "  <已断开>");
             {
                 const long long tot = g_pairTotal.load();
@@ -2178,8 +2233,9 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     const bool wasReady = g_readyMs.load() >= 0;
     if (!wasReady) {
         g_lastInitResult.store(g_initTimeout.load() ? 2 : 3);
-        std::printf("[init] 本次没到就绪就结束了（阶段：%s，收到 %lld 帧 / 显示 %lld）\n",
-                    InitStageName(g_initStage.load()), g_videoFrames.load(), g_framesPresented.load());
+        std::printf("[init] 本次没到就绪就结束了（阶段：%s，收到 %lld 帧 / 解码 %lld / 显示 %lld / visible=%d）\n",
+                    InitStageName(g_initStage.load()), g_videoFrames.load(),
+                    g_framesDecoded.load(), g_framesPresented.load(), g_visible.load());
         std::fflush(stdout);
     }
     dec.Close();
@@ -3685,7 +3741,8 @@ int main(int argc, char** argv) {
         std::printf("replay 结束: 收到 %lld 帧 / 显示 %lld / 解码错误 %lld / 重建 %lld 次 / 跳过 %lld 次\n",
                     g_videoFrames.load(), g_framesPresented.load(), g_decodeErrs.load(),
                     g_paramsRebuilds.load(), g_paramsSkipRebuilds.load());
-        return r ? 0 : 1;
+        // 0.3-24：回放路径也按同一口径带出退出码——初始化超时=21，别让离线用例和真机用例说法不一致。
+        return r ? 0 : (g_initTimeout.load() ? 21 : 1);
     }
 
     const BitratePlan bplan = PlanBitrate(bitrate, bitrateAsVideo);
@@ -3745,6 +3802,9 @@ int main(int argc, char** argv) {
             g_videoBytes.store(0);
             g_framesDecoded.store(0);
             g_framesPresented.store(0);
+            g_framesOccluded.store(0);
+            g_framesNotShown.store(0);
+            g_visible.store(1);
             g_lastFrameMs.store(-1);
             g_prevFrameMs.store(-1);
             g_gap500Count.store(0);

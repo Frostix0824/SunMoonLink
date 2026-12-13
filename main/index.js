@@ -602,6 +602,28 @@ const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statu
 // 串流子进程退出码 → 界面 reason（0.1.3-07）。21=初始化超时/未出帧，主进程据此给界面发 init_timeout。
 const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout' };
 
+/* 0.3-24：初始化超时的原因（core 的 detail= 字段）。退出码 21 只说"超时"，
+   但"网络没到数据"和"解码没出帧"要能分开，否则用户和我们都不知道去查哪一头。 */
+const STREAM_INIT_DETAIL_TEXT = {
+  no_data: '没收到任何视频数据（网络没到数据）',
+  no_decode: '视频包收到了，但解码没出帧（解码器侧）',
+  timeout_15s: '15 秒内没完成初始化'
+};
+/** 从 core 日志里把 detail= 抠出来。退出码 21 时 core 后面还要打十几行收尾，3 行尾巴不够。 */
+function readCoreInitDetail(logPath) {
+  const tail = readCoreLogTail(logPath, 40);
+  const m = tail.match(/detail=(no_data|no_decode|timeout_15s)/);
+  const detail = m ? m[1] : '';
+  return { detail, text: STREAM_INIT_DETAIL_TEXT[detail] || '' };
+}
+
+/* 0.3-24：core 的就绪口径改成「解码出第 1 帧」（不再要求已经显示）。
+   两行都认，是为了让装着的旧 core 也能被正确识别；新 core 只会打「第 1 帧已解码」。 */
+const STREAM_READY_MARKS = ['就绪：第 1 帧已解码', '就绪：第 1 帧已显示'];
+function coreSaysReady(text) {
+  return STREAM_READY_MARKS.some((m) => text.includes(m));
+}
+
 /* ---------- 0.2-04：自动重连状态机 ----------
  * 分类先于重试：sess.stopReason 只在主进程主动停会话时打（user/reconnect），
  * 意外丢失由退出码 + core 日志显式标记（心跳「连接中断」、主机优雅终止「连接断开 (code 0)」）判定，
@@ -1185,13 +1207,13 @@ function startStatusWatch(key) {
         if (text === null) return;
         // 读的过程中这一路可能已经被换掉/关掉了
         if (sessions.get(key) !== cur) return;
-        // 自动重连单次尝试的成功口径：core 打印「就绪：第 1 帧已显示」。
-        if (cur.readyResolve && text.includes('就绪：第 1 帧已显示')) {
+        // 自动重连单次尝试的成功口径：core 打印「就绪：第 1 帧已解码」（0.3-24 起不再等显示）。
+        if (cur.readyResolve && coreSaysReady(text)) {
           cur.readyResolve(true);
           cur.readyResolve = null;
         }
-        /* 0.2-23：AV1 判死窗口。协商结果里出现 AV1 就开始倒计时；先看到「第 1 帧已显示」
-           就撤销。计时器只在出现 AV1 协商结果时才起，H.264/HEVC 会话完全不受影响。 */
+        /* 0.2-23：AV1 判死窗口。协商结果里出现 AV1 就开始倒计时；先看到首帧就绪就撤销。
+           计时器只在出现 AV1 协商结果时才起，H.264/HEVC 会话完全不受影响。 */
         /* 0.2-28 T2.2(a)：串流成功是「对端明确接受本机」的最强正面证据。
            /launch OK 一出现就清 —— 不等首帧，因为 launch 被接受已经说明证书在对方名单里；
            首帧那行再做一次兜底（两条都幂等，清完就不会重复落盘）。 */
@@ -1199,7 +1221,7 @@ function startStatusWatch(key) {
         if (text.includes('/launch OK')) {
           clearRevokedByHost(sessHost, 'stream_ok');
         }
-        if (text.includes('就绪：第 1 帧已显示')) {
+        if (coreSaysReady(text)) {
           cur.readySeen = true;
           clearRevokedByHost(sessHost, 'stream_ok');
           if (cur.av1Timer) { clearTimeout(cur.av1Timer); cur.av1Timer = null; }
@@ -1349,6 +1371,16 @@ let mountSessionImpl = null; // registerIpc 内把 doMount 赋进来，reconnect
 
 function humanReconnectFailMessage(errMsg) {
   const m = String(errMsg || '');
+  /* 0.3-24：初始化超时不再只甩一个退出码。核心进程已经把原因写在 detail= 里
+     （no_data=网络没到数据 / no_decode=解码没出帧），这里原样翻成人话。 */
+  const init = m.match(/init_timeout:(no_data|no_decode|timeout_15s)/);
+  if (init) {
+    return init[1] === 'no_data'
+      ? '没收到任何视频数据，已停止自动重连（网络/主机发送侧）'
+      : init[1] === 'no_decode'
+        ? '视频包到了但解码没出帧，已停止自动重连（解码器侧）'
+        : '15 秒内没完成初始化，已停止自动重连';
+  }
   if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|超时|连不上|没有主机|没有上一次/i.test(m)) {
     return '主机没响应，已停止自动重连';
   }
@@ -1439,15 +1471,21 @@ function startAutoReconnect(key, reason) {
       if (res && res.ok) {
         const sess = attemptSess;
         if (sess && sess.readyPromise) {
+          /* 0.3-24：失败时要留下 core 那句原因（init_timeout:no_data / no_decode），
+             否则终态只剩「等待画面超时」，界面又退回「主机没响应」这种不对的归因。 */
+          let rejectMsg = '';
           const ready = await new Promise((resolve) => {
             let settled = false;
             const done = (v) => { if (!settled) { settled = true; resolve(v); } };
-            sess.readyPromise.then(() => done(true)).catch(() => done(false));
+            sess.readyPromise.then(() => done(true)).catch((e) => {
+              rejectMsg = String((e && e.message) || e || '');
+              done(false);
+            });
             job.readyTimer = setTimeout(() => done(false), RECONNECT_READY_TIMEOUT_MS);
             job.cancelWait = () => done(false);
           });
           ok = !!ready;
-          if (!ok) errMsg = '等待画面超时';
+          if (!ok) errMsg = rejectMsg || '等待画面超时';
         } else {
           ok = true; // 没有就绪钩子（理论上不会），按挂载成功处理
         }
@@ -2375,7 +2413,7 @@ function registerIpc() {
       readyPromise: null, // 自动重连单次尝试等首帧；手动重连不竞速
       readyResolve: null,
       readyReject: null,
-      readySeen: false,   // 0.2-23：日志里已经出现「第 1 帧已显示」
+      readySeen: false,   // 0.2-23：日志里已经出现「就绪：第 1 帧已解码」
       av1Armed: false,    // 0.2-23：日志里出现过「协商结果 … AV1」
       av1Timer: null,     // 0.2-23：5 秒内没出首帧 → 判解码不可用
       codecNote,          // 0.2-23：参数被替换时给界面的一句说明
@@ -2489,12 +2527,22 @@ function registerIpc() {
       recordBwHistory(sess); // 0.3-02b T02：成功会话才落历史（内部判 readySeen + vstats）
       if (sess.statusTimer) clearInterval(sess.statusTimer);
       if (sess.av1Timer) { clearTimeout(sess.av1Timer); sess.av1Timer = null; }
-      if (sess.readyReject) { try { sess.readyReject(new Error(`exit code ${code}`)); } catch { /* ignore */ } sess.readyReject = null; }
+      // 0.3-24：初始化超时（21）先把原因读出来，随退出事件一起给界面/重连流程。
+      const initFail = code === 21 ? readCoreInitDetail(sess.logPath) : { detail: '', text: '' };
+      sess.initDetail = initFail.detail;
+      if (sess.readyReject) {
+        const msg = code === 21 ? `init_timeout:${initFail.detail || 'timeout_15s'}` : `exit code ${code}`;
+        try { sess.readyReject(new Error(msg)); } catch { /* ignore */ }
+        sess.readyReject = null;
+      }
       // 非 0 退出：把 core 日志最后 3 行摘要写进 app 日志，用户只交一份 app 日志就能看到原因。
       let tail = '';
       if (code) {
         tail = readCoreLogTail(sess.logPath, 3);
         if (tail) appLog('WARN', `core: ${tail}`);
+      }
+      if (code === 21) {
+        appLog('WARN', `初始化未就绪 key=${key} detail=${initFail.detail || '(未标)'} ${initFail.text}`);
       }
       /* 0.2-23：AV1 协商成功但没出首帧就退了（没有 AV1 解码器的机器会直接「解码器初始化失败」）。
          单独读 8 行日志再判，别动 handleUnexpectedExit 用的 3 行摘要，避免误伤它的分类。 */
@@ -2512,7 +2560,9 @@ function registerIpc() {
       if (!handled && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('render:status', {
           key, connected: false, exited: true, code,
-          reason: STREAM_EXIT_REASON_BY_CODE[code] || ''
+          reason: STREAM_EXIT_REASON_BY_CODE[code] || '',
+          detail: initFail.detail,
+          detailText: initFail.text
         });
       }
     });

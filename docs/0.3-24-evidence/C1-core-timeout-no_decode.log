@@ -1,0 +1,225 @@
+smcore T05-B  host=10.126.126.22 pin=****  1920x1080@60 10000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=10000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 6988 kbps
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-34e5b3da5ed31716）
+  uniqueid     : 34e5b3da5ed31716
+  设备名       : SunMoonLink-FROSTIX
+  证书 CN      : SunMoonLink-34e5b3da5ed31716
+  证书指纹     : 84:B2:34:B5:A3:07:87:07:34:F7:45:23:62:10:EB:82:45:82:38:22:D4:57:10:1F:27:BF:A8:11:71:B0:5C:82（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+  ipc rect -> 0,134 1200x636
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  已配对       : 是
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554
+  MTU 探测     : 接口 MTU=65535，实测路径 MTU=1352（ICMP+DF）-> packetSize=1312（总包 1352 字节）
+  /launch OK，sessionUrl0=rtspenc://10.126.126.22:48010
+  发起 LiStartConnection ...
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 1920x1080 60fps H.264 请求 10000 kbps（主机侧视频上限 6988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] T1 会话已建立（进程内 0.346s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] stall injected 20000 ms
+    ml: Received first video packet after 100 ms
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+VSTAT recv=5284 req=6988 err=0 gap=72 ses=1 host=7.8/7.7/30.2 dec=-1 q=-1 au=602 fr=0 mg=0 lost=24 mx=0
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+
+[init] 画面初始化失败：卡在「未开始」，15.1 秒仍没有解码出第 1 帧
+[init] 原因：解码没出帧：视频包收到了，但解码器一帧都没吐出来（解码器初始化/参数集问题）
+[init] 计数器：收到=899 解码=0 显示=0 遮挡=0 不可见跳过=0 visible=1
+===== smcore init dump =====
+原因       : no_decode
+进程内时刻 : 15.423s
+T1 会话建立: 0.346000
+T2 开始初始化: 0.346000
+就绪       : (未就绪)
+当前阶段   : 未开始
+距 T2      : 15077 ms（超时阈值 15000 ms）
+计数器     : 收到=899 解码=0 显示=0 遮挡=0 不可见跳过=0（就绪口径 = 解码>0）
+可见性     : visible=1（0=窗口最小化/客户区为 0，只影响显示，不影响就绪）
+队列       : 深度 24 / 峰值 24
+线程数     : 27
+使用中 GPU : (还没选出来)
+---- DXGI 适配器 / 输出 / 当前模式 ----
+adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:000131CE flags=0x0
+  output[0] \\.\DISPLAY1 monitor=0000000000010001 rect=(0,0)-(2560,1440) attached=1 当前模式=2560x1440@180Hz
+  output[1] \\.\DISPLAY2 monitor=0000000000010003 rect=(-2560,0)-(0,1600) attached=1 当前模式=2560x1600@180Hz
+adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00028182 flags=0x0
+adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00027C02 flags=0x0
+adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:000157F5 flags=0x2
+===== end dump =====
+[init] 现场已写到 init-timeout-44084.txt
+SMLINIT result=failed stage=0 detail=no_decode recv=899 dec=0
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+[init] stall 期间被中断（阶段：未开始，收到 910 帧 / 解码 0 / 显示 0）
+SMLINIT result=failed detail=init_timeout stage=0
+  画面初始化失败（阶段：未开始），停止串流
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...    ml: No audio traffic was ever received from the host!
+    ml: Waiting for IDR frame
+    ml: ENet wait interrupted
+    ml: Control stream connection failed: 10004
+    ml: done
+    ml: Stopping video stream...    ml: done
+    ml: Stopping control stream...    ml: ENet peer acknowledged disconnection
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+通知主机结束应用 (/cancel) ...
+  /cancel 第 1 次 -> status=200 cancel=1
+已停止，共收到 915 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 851 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮
+主机状态: SUNSHINE_SERVER_BUSY
