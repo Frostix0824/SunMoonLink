@@ -1,0 +1,13 @@
+peercheck 探针（本机 client.crt 打对端 47984，只读）：
+host=10.126.126.22 path=/sml/peercheck status=404 body=<?xml version=""1.0"" encoding=""utf-8""?> <root status_code=""404""/>
+host=10.126.126.22 path=/serverinfo    status=200（版本串里的 SunshineVersion 是官方 0.2.0 基线）
+host=10.126.126.22 path=/cancel        status=200 <cancel>1</cancel>（释放挂起应用）
+
+core 首帧（开发态日志 core/build/stream-ui.tab*.log）：
+tab1: /launch OK，sessionUrl0=rtspenc://10.126.126.22:48010
+tab1: [init] 就绪：第 1 帧已显示，T2 起 218 ms
+tab2: /launch OK，sessionUrl0=rtspenc://10.126.126.22:48010
+tab2: [init] 就绪：第 1 帧已显示，T2 起 221 ms
+
+单测：node main/peerstate-selftest.js → 39 passed, 0 failed
+回归：config-vrr 19/19、history-idem 8/8、bitrate-hint 27/27
