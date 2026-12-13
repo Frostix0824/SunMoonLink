@@ -1923,7 +1923,9 @@ function registerIpc() {
           pushRenderHud(sess);
         }
         // 0.3-02b T01：捕获 smcore 的 VSTAT 统计行（只收集，不触发任何码率变化）。
-        const vm = /^VSTAT recv=(\d+) req=(\d+) err=(\d+) gap=(\d+) ses=(\d+)$/.exec(line);
+        // 0.3-16：尾部追加了 host/dec/q 三段耗时，这里不再锚整行，只取前五个字段；
+        // 否则锚定一收紧，自动档历史采集就会悄悄停摆。
+        const vm = /^VSTAT recv=(\d+) req=(\d+) err=(\d+) gap=(\d+) ses=(\d+)/.exec(line);
         if (vm) {
           sess.vstats.push({ recv: Number(vm[1]), req: Number(vm[2]), err: Number(vm[3]), gap: Number(vm[4]), ses: Number(vm[5]) });
         }
