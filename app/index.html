@@ -648,13 +648,13 @@ html[data-theme=light] #rFps{color:#1f6fe5 !important}
 .remote.full .fstat.show{display:flex}
 .cguide{position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,.3);box-shadow:0 0 12px rgba(255,255,255,.18);opacity:0;transition:opacity .14s;pointer-events:none;z-index:4}
 .cguide.show{opacity:1}
-/* 0.3-07 屏幕模式：无边框全屏只藏标题栏/标签栏，顶部功能栏留着（它是浮层）；
-   独占全屏连功能栏一起看不见——独占面盖住了整个输出，这是预期，不是 bug。 */
-.win.trufull .tbar,.win.trufull .tabs{display:none}
-.win.trufull .rtop{background:rgba(16,20,28,.72)}
+/* 0.3-07 修订 全屏：画面铺满整块输出——标题栏、标签栏、顶部功能栏全部不显示，
+   画面从 0,0 铺到整屏（页面算槽位时 chromeTopInset() 会因此返回 0，不留 52px）。
+   状态栏与悬浮球浮不到原生画面窗之上，改由主进程的透明置顶浮层窗画，开关只听用户设置。 */
+.win.trufull .tbar,.win.trufull .tabs,.win.trufull .rtop{display:none}
 .win.trufull .remote{inset:0;border-radius:0}
-.win.exclfull .rtop{display:none}
-/* 独占全屏时窗口本身已经铺满整屏，标签栏/标题栏都不该再占位 */
+.win.trufull #fstat,.win.trufull .rball{display:none !important}
+/* 全屏时窗口本身已经铺满整屏，标签栏/标题栏都不该再占位 */
 .rbmenu{position:absolute;width:154px;padding:6px;border-radius:11px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.13);box-shadow:0 18px 44px rgba(0,0,0,.55);display:none;z-index:6}
 .rbmenu.show{display:block}
 .rbmenu button{width:100%;height:30px;padding:0 9px;border-radius:7px;display:flex;align-items:center;gap:8px;color:#cfd6e2;font-size:12px}
@@ -1292,7 +1292,7 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         <div class="rsp"></div>
         <button class="rf micoff" id="rMicBtn" title="麦克风" data-act="rtog" data-k="micOn"><span class="icw"><svg class="ic"><use href="#i-mic"/></svg></span><span>麦克风</span></button>
         <button class="rf" title="文件传输" data-act="ftopen"><svg class="ic"><use href="#i-folder"/></svg><span>文件传输</span></button>
-        <button class="rf" title="全屏 / 退回窗口" data-act="fullscreen"><svg class="ic"><use href="#i-full"/></svg><span>全屏</span></button>
+        <button class="rf" title="进入全屏（退出用设置里的「切换全屏」快捷键）" data-act="fullscreen"><svg class="ic"><use href="#i-full"/></svg><span>全屏</span></button>
       </div>
 
       <div class="rmenu" id="rmenu"></div>
@@ -1709,21 +1709,41 @@ const S = {
 const curTab = () => S.tabs.find(t=>t.id===S.active) || null;
 const curDev = () => DEVICES[S.cur] || null;
 
-/* ===================== 0.3-07 屏幕模式 =====================
-   四种，名字就是行为，不许再有「存了不读」的假开关：
-     窗口       —— 无边框自绘窗口：有标题栏，可拖动、可改大小，顶部功能栏照常可见
-     无边框全屏 —— 窗口铺满所在显示器（setBounds，不调 setFullScreen），无边框，功能栏浮在画面上
-     独占全屏   —— core 真 SetFullscreenState(TRUE)，独占输出；浮层不可见属预期
+/* ===================== 0.3-07 修订 屏幕模式 =====================
+   三种，名字就是行为，不许再有「存了不读」的假开关：
+     窗口       —— 无边框自绘窗口：可拖动、可改大小，顶部功能栏照常可见
+     无边框全屏 —— 画面铺满整块输出：无边框、无标题栏、不显示功能栏；状态栏与悬浮球
+                   只听用户自己的开关（全屏模式显示 / 显示悬浮球），不由全屏强制
      实际大小   —— 窗口形态不变，画面按 1:1 像素画（不缩放，超出部分居中裁掉）
-   切换只换呈现形态：不 stopSession、不重挂、不改分辨率/帧率/码率。 */
-const DISP_MODES = ['窗口','无边框全屏','独占全屏','实际大小'];
-const DISP_KEY = { '窗口':'window', '无边框全屏':'borderless', '独占全屏':'exclusive', '实际大小':'actual' };
+   退出全屏只留一个入口：「切换全屏」快捷键（设置页 opt('kFull')，默认 Ctrl+Alt+F）。
+   切换只换呈现形态：不 stopSession、不重挂、不改分辨率/帧率/码率；不做最大化。 */
+const DISP_MODES = ['窗口','无边框全屏','实际大小'];
+const DISP_KEY = { '窗口':'window', '无边框全屏':'borderless', '实际大小':'actual' };
 const dispLabel = () => (DISP_MODES.includes(S.rd.dispMode) ? S.rd.dispMode : '窗口');
-const dispIsFull = () => { const d = dispLabel(); return d === '无边框全屏' || d === '独占全屏'; };
+const dispIsFull = () => dispLabel() === '无边框全屏';
+/* 「切换全屏」的当前键位（设置页那一份，不另造一套）；空/非法值回落到默认并明确告警 */
+const FULL_KEY_DEFAULT = 'Ctrl + Alt + F';
+function fullKeyText(){
+  const raw = String(opt('kFull', FULL_KEY_DEFAULT) || '').trim();
+  return raw || FULL_KEY_DEFAULT;
+}
+async function pushFullHotkey(){
+  if(!(window.sunmoon && window.sunmoon.win && window.sunmoon.win.setFullHotkey)) return null;
+  try{
+    const r = await window.sunmoon.win.setFullHotkey(fullKeyText());
+    if(r && r.ok === false){
+      toast(r.reason === 'occupied'
+        ? `快捷键 ${fullKeyText()} 被别的程序占用，全屏退出会失效，请到设置里换一个`
+        : `快捷键「${fullKeyText()}」不可用，全屏退出会失效，请到设置里换一个`);
+    }
+    return r;
+  }catch(_){ return null; }
+}
 
 async function setDispMode(label){
   const want = DISP_MODES.includes(label) ? label : '窗口';
   if(want !== '窗口' && !S.remote){ toast('先打开一路串流，再切屏幕模式'); return; }
+  const wasFull = dispIsFull();
   S.rd.dispMode = want;
   S.full = dispIsFull();
   if(S.full){ S.rd.ballPos = null; S.rd.ballPeek = false; S.rd.ballEdge = null; }
@@ -1734,8 +1754,14 @@ async function setDispMode(label){
       r = await window.sunmoon.win.setDisplayMode(DISP_KEY[want]);
     }
   }catch(err){ r = { ok:false, error:String((err && err.message) || err) }; }
-  if(r && r.ok === false) toast('切屏幕模式失败：' + (r.error || '未知错误'));
-  else toast('屏幕模式：' + want);
+  if(r && r.ok === false){ toast('切屏幕模式失败：' + (r.error || '未知错误')); return; }
+  if(S.full && !wasFull){
+    // 进入全屏：轻提示约 2 秒，键位从当前配置动态生成，绝不写死
+    toast(`按 ${fullKeyText()} 退出全屏`);
+  }else if(!S.full && wasFull){
+    toast('已回到窗口模式');
+  }
+  syncChrome();
 }
 
 /* ===================== 标签栏 ===================== */
@@ -2589,7 +2615,7 @@ const RMENUS = {
 
   win: () => `<div class="mt">窗口</div>
     ${rChips('屏幕模式',DISP_MODES,S.rd.dispMode,'@dispMode')}
-    ${rHint('独占全屏时浮层（顶部功能栏/提示条/悬浮球）不可见，属预期；按 Esc 或 Ctrl+Alt+F 退回窗口。')}
+    ${rHint(`无边框全屏：画面铺满整屏、不显示功能栏；退出只认「切换全屏」快捷键（当前 ${fullKeyText()}）。`)}
     ${rBtn('打开小窗', '@openMini')}
     ${rSld('小窗不透明度','@winAlpha',20,100,S.rd.winAlpha,'%')}`,
 
@@ -2759,6 +2785,30 @@ function applyStat(){
   f.classList.toggle('show', on);
   if(on){ placeFStat(); fstatAwake(); }
   else { clearTimeout(statTimer); f.classList.remove('awake'); }
+  syncChrome();
+}
+
+/* 0.3-07 修订：全屏浮层窗（透明置顶）同步。
+   全屏画面是 core 的原生画面窗，页面元素浮不上去，所以状态栏与悬浮球由主进程另开一个
+   透明置顶窗来画。显示与否只读用户自己的开关（@statFull / sbtnShow），全屏不强制任何一边。 */
+function syncChrome(){
+  const api = window.sunmoon && window.sunmoon.chrome;
+  if(!api || !api.sync) return;
+  const on = !!(S.full && S.remote);
+  if(!on){ api.sync({ on:false }).catch(()=>{}); return; }
+  const txt = id => { const el = document.getElementById(id); return el ? el.textContent : ''; };
+  api.sync({
+    on: true,
+    statFull: !!S.rd.statFull,
+    statFullOp: Number(S.rd.statFullOp) || 50,
+    sbtnShow: !!S.tg.sbtnShow,
+    sbtnSize: opt('sbtnSize','中'),
+    sbtnAlpha: Number(opt('sbtnAlpha',50)) || 50,
+    sbtnPos: opt('sbtnPos','右上角'),
+    name: txt('rName') || '当前会话',
+    mode: txt('rMode') || '',
+    time: txt('rTime') || '00:00:00'
+  }).catch(()=>{});
 }
 
 /* 拖动 / 悬停时恢复不透明，停下 2 秒后淡回「静止时透明度」 */
@@ -2807,7 +2857,14 @@ function renderMenu(){
   const gs = SUB_MAP[S.menu];
   if(gs && (!S.menu2 || gs.indexOf(S.menu2) < 0)) S.menu2 = null;
   box.innerHTML = (RMENUS[S.menu] || RMENUS.quality)();
-  if(S.full){ placeNearBall(box, 12); }
+  if(S.full){
+    // 全屏时页面里的悬浮球被隐藏（由置顶浮层窗画），这里不再按球定位，直接靠右上角摆
+    const w = box.offsetWidth || 376;
+    box.style.left = Math.max(12, rem.clientWidth - w - 24) + 'px';
+    box.style.top = '24px';
+    box.style.right = 'auto';
+    box.style.bottom = 'auto';
+  }
   else {
     const btn = rem.querySelector('.rf[data-m="'+S.menu+'"]');
     if(btn){
@@ -2854,9 +2911,7 @@ function renderRBall(){
     <button data-act="rballitem" data-m="win">窗口</button>
     <button data-act="rballitem" data-m="audio">音频</button>
     <button data-act="rballitem" data-m="periph">外设</button>
-    <button data-act="rballitem" data-m="tools">功能</button>
-    <div class="sv"></div>
-    <button class="dg" data-act="exitfull">退出全屏</button>`;
+    <button data-act="rballitem" data-m="tools">功能</button>`;
   placeNearBall(box, 10);
 }
 
@@ -3882,7 +3937,6 @@ function render(){
   paintStats();
   lockHintPaint();
   document.getElementById('win').classList.toggle('trufull', !!S.full && !!S.remote);
-  document.getElementById('win').classList.toggle('exclfull', dispLabel()==='独占全屏' && !!S.remote);
   document.getElementById('remote').classList.toggle('full', !!S.full);
   /* 0.3-15 S1.3：先按新状态把「是否全屏」报给主进程，再补显示——
      这两步顺序不能反：退出全屏那一次 render 必须在顶栏恢复之后才判断能不能显示。 */
@@ -3945,6 +3999,7 @@ function startTimer(){
     if(el) el.textContent = `${h}:${m}:${s}`;
     const ft = document.getElementById('fTime');
     if(ft) ft.textContent = `${h}:${m}:${s}`;
+    if(S.full) syncChrome();
   },1000);
 }
 
@@ -4344,6 +4399,8 @@ function askKey(key, title, def){
     S.opts[key] = full;
     closeKey(); render();
     toast(title + '快捷键已设为 ' + full);
+    // 0.3-07 修订：「切换全屏」改键后立刻按新键位重注册，不用重启；提示文案也随之变
+    if(key === 'kFull') pushFullHotkey();
   };
   document.addEventListener('keydown', keyCb, true);
 }
@@ -4956,8 +5013,6 @@ document.addEventListener('click', async e=>{
     return;
   }
 
-  if(act==='exitfull'){ S.full = false; S.ballMenu = false; S.menu = null; render(); return; }
-
   if(act==='fmenu'){
     const win = el.closest('.floatwin');
     const f = S.floats.find(x=>x.id===Number(win.dataset.fid));
@@ -5063,9 +5118,9 @@ document.addEventListener('click', async e=>{
   if(act==='home'){ if(dispLabel()!=='窗口') await setDispMode('窗口'); S.remote = false; S.menu = null; clearInterval(S.timerId); S.view = S.lastView || 'host'; render(); return; }
 
   if(act==='fullscreen'){
-    // 0.3-07：这个按钮就是「窗口 ⇄ 无边框全屏」的快捷方式，统一走 setDispMode，
-    // 不再自己改 S.full —— 否则又会出现「按钮说全屏、窗口没铺满屏」的名不符实。
-    await setDispMode(dispIsFull() ? '窗口' : '无边框全屏');
+    // 0.3-07 修订：工具栏这个按钮只负责「进入全屏」；退出全屏只认设置里那条快捷键，
+    // 免得屏幕上多出好几个能退出全屏的入口被误触。
+    await setDispMode('无边框全屏');
     return;
   }
 
@@ -5661,10 +5716,9 @@ document.addEventListener('keydown', e=>{
   const tg = e.target;
   if(tg && tg.closest && tg.closest('input,textarea,select')) return;   // 正在输入框里打字就不抢
   if(document.querySelector('.cmask.show')) return;                     // 弹窗开着也不抢
-  /* 0.3-07：独占全屏下功能栏看不见，Esc 是唯一稳的退出口（键盘焦点还在页面上） */
-  if(e.key === 'Escape' && dispLabel() === '独占全屏'){ e.preventDefault(); setDispMode('窗口'); return; }
-  /* 0.3-07：Ctrl+Alt+F 原来只在设置页写着、没有任何地方真读，现在接到屏幕模式上 */
-  if(hotkeyHit(e, opt('kFull','Ctrl + Alt + F'))){
+  /* 0.3-07 修订：退出全屏只留「切换全屏」这一个入口（键位来自设置页 opt('kFull')）。
+     Esc 之类的旧路径已移除，避免误触退出；这条快捷键页面和主进程注册的是同一个键。 */
+  if(hotkeyHit(e, fullKeyText())){
     e.preventDefault();
     setDispMode(dispIsFull() ? '窗口' : '无边框全屏');
     return;
@@ -5920,9 +5974,20 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onBitrat
  * 所以这里对不上就必须说出来，不能让用户以为选了 4K 就是 4K。
  * T07 带宽平分：状态按会话回，每路各自一行（两个屏就是两行）。 */
 if(window.sunmoon && window.sunmoon.win && window.sunmoon.win.onHotkeyFull){
-  // 0.3-07：独占全屏时画面窗在前台，页面的 keydown 收不到，快捷键由主进程转发过来
+  // 0.3-07 修订：全屏时页面的 keydown 可能收不到，同一个快捷键由主进程转回来
   window.sunmoon.win.onHotkeyFull(()=>{ if(S.remote) setDispMode(dispIsFull() ? '窗口' : '无边框全屏'); });
 }
+/* 全屏浮层窗里的悬浮球被点了：把「悬浮球菜单」开起来。
+   画面上有置顶浮层时菜单会盖住画面，rectOfEl 会主动把画面收起（既有逻辑，不改）。 */
+if(window.sunmoon && window.sunmoon.chrome && window.sunmoon.chrome.onBallClick){
+  window.sunmoon.chrome.onBallClick(()=>{
+    if(!S.remote) return;
+    S.ballMenu = !S.ballMenu;
+    render();
+  });
+}
+/* 启动时把设置页现有的「切换全屏」键位推给主进程注册（同一份配置，不新造一套） */
+pushFullHotkey();
 
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus){
   window.sunmoon.renderer.onStatus((st)=>{

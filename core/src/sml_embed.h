@@ -64,21 +64,10 @@ public:
     static HWND CreateOverlay(HWND host, const wchar_t* className, WNDPROC proc, int x, int y, int w,
                               int h);
 
-    // 0.3-07 独占全屏：把画面窗从宿主里摘出来（去 owner、改成独立顶层窗）铺满整块输出。
-    // 只改窗口形态，SetFullscreenState 那一步归 Renderer 管；退出时恢复 owner 与样式，
-    // 下一次 Sync 会把画面重新摆回槽位。
-    void SetExclusive(bool on);
-    bool Pinned() const { return pinned_; }
-
-private:
+    private:
     HWND host_ = nullptr;
     HWND self_ = nullptr;
     bool overlay_ = false;
-
-    bool pinned_ = false;                 // 独占态：Sync 不再摆位
-    LONG_PTR savedOwner_ = 0;
-    LONG_PTR savedStyle_ = 0;
-    LONG_PTR savedExStyle_ = 0;
 
     int slotX_ = 0, slotY_ = 0, slotW_ = 0, slotH_ = 0;
     bool slotSet_ = false;

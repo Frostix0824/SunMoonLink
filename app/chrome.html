@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SunMoonLink 全屏浮层</title>
+<!-- 0.3-07 修订：全屏时画面由 core 的原生画面窗承载，它永远盖在页面之上，
+     所以状态栏和悬浮球这两个「要浮在画面上」的小件单独跑在这个透明置顶窗里。
+     开关完全听用户自己的设置：全屏模式显示 / 显示悬浮球，开了就画，关了就不画。 -->
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; background:transparent; overflow:hidden;
+    font-family:"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif; user-select:none; }
+  .fstat { position:absolute; display:none; align-items:center; gap:10px; height:32px; padding:0 12px;
+    box-sizing:border-box; border-radius:10px; background:rgba(14,18,26,.72);
+    border:1px solid rgba(255,255,255,.10); color:#dfe7f5; font-size:12px; white-space:nowrap;
+    cursor:grab; backdrop-filter:blur(6px); }
+  .fstat.show { display:flex; }
+  .fstat .dot { width:7px; height:7px; border-radius:50%; background:#19d39a; }
+  .fstat .sep { width:1px; height:12px; background:rgba(255,255,255,.16); }
+  .fstat .k { color:#9fb0c6; }
+  .fstat.awake { opacity:1 !important; }
+  .rball { position:absolute; display:none; place-items:center; border-radius:50%;
+    background:rgba(24,32,46,.72); border:1px solid rgba(255,255,255,.14); color:#dfe7f5;
+    cursor:grab; backdrop-filter:blur(6px); }
+  .rball.show { display:grid; }
+  .rball.awake { opacity:1 !important; }
+  .rball svg { width:44%; height:44%; }
+</style>
+</head>
+<body>
+<div class="fstat" id="cstat">
+  <span class="dot"></span>
+  <span id="cName">—</span>
+  <span class="sep"></span>
+  <span class="k" id="cMode">—</span>
+  <span class="sep"></span>
+  <span id="cTime" style="font-variant-numeric:tabular-nums">00:00:00</span>
+</div>
+<div class="rball" id="cball">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+    <path d="M4 5.5h16M4 12h16M4 18.5h16"/>
+  </svg>
+</div>
+<script>
+  const S = window.sunmoon && window.sunmoon.chrome;
+  const statEl = document.getElementById('cstat');
+  const ballEl = document.getElementById('cball');
+  const last = { stat:null, ball:null };
+  let st = null;
+  let awakeTimer = null;
+
+  function place(el, pos, keep){
+    if(!pos) return;
+    el.style.left = Math.round(pos.x) + 'px';
+    el.style.top = Math.round(pos.y) + 'px';
+  }
+  function clampInto(el, pos){
+    const w = el.offsetWidth || 40, h = el.offsetHeight || 40;
+    pos.x = Math.max(8, Math.min(pos.x, window.innerWidth - w - 8));
+    pos.y = Math.max(8, Math.min(pos.y, window.innerHeight - h - 8));
+  }
+  function awake(){
+    statEl.classList.add('awake'); ballEl.classList.add('awake');
+    clearTimeout(awakeTimer);
+    awakeTimer = setTimeout(()=>{ statEl.classList.remove('awake'); ballEl.classList.remove('awake'); }, 2000);
+  }
+
+  function apply(s){
+    if(!s) return;
+    st = s;
+    // 状态栏
+    statEl.classList.toggle('show', !!s.statFull);
+    statEl.style.opacity = String((Number(s.statFullOp) || 50) / 100);
+    document.getElementById('cName').textContent = s.name || '—';
+    document.getElementById('cMode').textContent = s.mode || '—';
+    document.getElementById('cTime').textContent = s.time || '00:00:00';
+    if(last.stat === null && s.statFull){
+      last.stat = { x: Math.round((window.innerWidth - (statEl.offsetWidth || 320)) / 2), y: 14 };
+    }
+    if(last.stat){ clampInto(statEl, last.stat); place(statEl, last.stat); }
+    // 悬浮球
+    ballEl.classList.toggle('show', !!s.sbtnShow);
+    const sz = s.sbtnSize === '小' ? 40 : (s.sbtnSize === '大' ? 56 : 46);
+    ballEl.style.width = sz + 'px'; ballEl.style.height = sz + 'px';
+    ballEl.style.opacity = String((Number(s.sbtnAlpha) || 50) / 100);
+    if(last.ball === null && s.sbtnShow){
+      const gap = 26;
+      const corner = s.sbtnPos || '右上角';
+      last.ball = {
+        x: corner.indexOf('左') === 0 ? gap : window.innerWidth - sz - gap,
+        y: corner.indexOf('下') === 0 ? window.innerHeight - sz - gap : gap
+      };
+    }
+    if(last.ball){ clampInto(ballEl, last.ball); place(ballEl, last.ball); }
+  }
+
+  // 拖动（状态栏 / 悬浮球都能拖）
+  let dragging = null;
+  function startDrag(e, el, key){
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    dragging = { key, el, dx: e.clientX - r.left, dy: e.clientY - r.top, moved:false };
+    el.style.cursor = 'grabbing';
+    if(S && S.hover) S.hover(true);
+    awake();
+  }
+  [[statEl,'stat'],[ballEl,'ball']].forEach(([el,key])=>{
+    el.addEventListener('pointerdown', e => startDrag(e, el, key));
+  });
+  window.addEventListener('pointermove', e=>{
+    if(dragging){
+      const pos = { x: e.clientX - dragging.dx, y: e.clientY - dragging.dy };
+      clampInto(dragging.el, pos);
+      last[dragging.key] = pos;
+      place(dragging.el, pos);
+      dragging.moved = true;
+      return;
+    }
+    // 透明区不吃鼠标：只有落在小件上才把窗口切成可点
+    const over = !!(e.target.closest && e.target.closest('.fstat, .rball'));
+    if(S && S.hover) S.hover(over);
+  });
+  window.addEventListener('pointerup', e=>{
+    if(!dragging) return;
+    const wasBall = dragging.key === 'ball';
+    const moved = dragging.moved;
+    dragging.el.style.cursor = 'grab';
+    dragging = null;
+    if(wasBall && !moved && S && S.ballClick) S.ballClick();
+  });
+  document.addEventListener('mouseleave', ()=>{ if(S && S.hover) S.hover(false); });
+
+  if(S && S.onState) S.onState(apply);
+</script>
+</body>
+</html>

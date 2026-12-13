@@ -86,7 +86,7 @@ static std::atomic<bool> g_paused{false};
 // 任务 B 悬停接管：网页层判断光标在不在画面矩形里（CSS 值它自己比，坐标不给我们），
 // 只把布尔值经 IPC 递过来；位置依旧由 C++ 用 GetCursorPos 取物理像素。
 static std::atomic<bool> g_hover{false};
-// 0.3-07 屏幕模式：0=窗口 1=无边框全屏 2=独占全屏 3=实际大小（1:1）。
+// 0.3-07 屏幕模式：0=窗口 1=无边框全屏 2=实际大小（1:1）。独占（SetFullscreenState）已整体删除。
 // 只控制呈现形态：解码器、解码队列、会话与码率一概不动，切换时连 ANNOUNCE 都不重发。
 static std::atomic<int> g_dispWant{0};
 // Repeat-frame accounting. When the capture source has nothing new, Sunshine re-sends the previous
@@ -1316,12 +1316,11 @@ static void IpcReader(sml::EmbedHost* embed) {
             std::printf("  ipc hover -> %s\n", on ? "在画面里（悬停接管）" : "离开画面");
             std::fflush(stdout);
         } else if (line.rfind("disp", 0) == 0) {
-            // 0.3-07：disp window|borderless|exclusive|actual —— 只换呈现形态，不动会话
+            // 0.3-07 修订：disp window|borderless|actual —— 只换呈现形态，不动会话
             const std::string v = line.substr(4);
             int m = 0;
             const char* name = "window";
-            if (v.find("exclusive") != std::string::npos) { m = 2; name = "exclusive"; }
-            else if (v.find("actual") != std::string::npos) { m = 3; name = "actual"; }
+            if (v.find("actual") != std::string::npos) { m = 2; name = "actual"; }
             else if (v.find("borderless") != std::string::npos) { m = 1; name = "borderless"; }
             g_dispWant.store(m);
             std::printf("  ipc disp -> %s（只换呈现形态，会话不变）\n", name);
@@ -1850,31 +1849,18 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         const bool hostHidden =
             (st == sml::EmbedHost::State::Hidden) || embed->HiddenByRect();
 
-        /* 0.3-07 屏幕模式：这里只动「呈现形态」——交换链怎么建、窗口铺多大、缩放是不是 1:1。
+        /* 0.3-07 修订 屏幕模式：只动「呈现形态」——窗口铺多大、缩放是不是 1:1。
+           窗口形态归主进程（铺满整屏），这里只切 1:1 缩放；交换链始终是同一个 flip-discard，
            解码器、解码队列、网络会话、码率与分辨率参数一概不碰，所以切模式不会断流、不会重挂。 */
         {
             static int appliedDisp = -1;
             const int wantDisp = g_dispWant.load();
             if (wantDisp != appliedDisp) {
-                const int prev = appliedDisp;
                 appliedDisp = wantDisp;
-                const bool wantExcl = (wantDisp == 2);
-                const bool wasExcl = (prev == 2);
-                if (wantExcl != wasExcl) {
-                    if (wantExcl) embed->SetExclusive(true);
-                    std::string derr;
-                    const bool dok = renderer.SetFullscreen(wantExcl, &derr);
-                    if (!wantExcl) embed->SetExclusive(false);
-                    std::printf("  disp -> %s 独占=%d %s（会话不变：ses 不重建、参数不动）\n",
-                                wantExcl ? "独占全屏" : "退出独占", wantExcl ? 1 : 0,
-                                dok ? "ok" : "失败");
-                    if (!dok) std::printf("  disp 失败原因: %s\n", derr.c_str());
-                    std::fflush(stdout);
-                }
-                renderer.SetScaleActual(wantDisp == 3);
-                static const char* kDispName[] = {"窗口", "无边框全屏", "独占全屏", "实际大小"};
-                const int idx = (wantDisp >= 0 && wantDisp <= 3) ? wantDisp : 0;
-                std::printf("  disp applied=%s\n", kDispName[idx]);
+                renderer.SetScaleActual(wantDisp == 2);
+                static const char* kDispName[] = {"窗口", "无边框全屏", "实际大小"};
+                const int idx = (wantDisp >= 0 && wantDisp <= 2) ? wantDisp : 0;
+                std::printf("  disp applied=%s（会话不变：ses 不重建、参数不动）\n", kDispName[idx]);
                 std::fflush(stdout);
             }
         }

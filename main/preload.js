@@ -40,9 +40,12 @@ contextBridge.exposeInMainWorld('sunmoon', {
     toggleMaximize: () => ipcRenderer.invoke('win:toggle-maximize'),
     close: () => ipcRenderer.invoke('win:close'),
     isMaximized: () => ipcRenderer.invoke('win:is-maximized'),
-    // 0.3-07 屏幕模式：window / borderless / exclusive / actual，只换窗口形态不重启会话
+    // 0.3-07 屏幕模式：window / borderless / actual，只换窗口形态不重启会话
     setDisplayMode: (mode) => ipcRenderer.invoke('win:display-mode', { mode }),
-    // 独占全屏时页面拿不到按键，退回窗口靠主进程的系统级快捷键
+    // 0.3-07 修订：全屏退出只认这一个系统级快捷键，键位由设置页的 opt('kFull') 决定，
+    // 页面加载/改键时推过来，主进程按它重新注册（改键立即生效，不用重启）
+    setFullHotkey: (expr) => ipcRenderer.invoke('win:full-hotkey', expr),
+    // 全屏时页面可能拿不到按键，退出靠主进程转发的同一个快捷键
     onHotkeyFull: (cb) => {
       const handler = () => cb();
       ipcRenderer.on('hotkey:full', handler);
@@ -216,6 +219,27 @@ contextBridge.exposeInMainWorld('sunmoon', {
     const handler = (_e, payload) => cb(payload || {});
     ipcRenderer.on('ui:open-pair', handler);
     return () => ipcRenderer.removeListener('ui:open-pair', handler);
+  },
+
+  /**
+   * 0.3-07 修订：全屏浮层窗（透明置顶，专门画状态栏和悬浮球）。
+   * 主窗口用 sync(payload) 推状态；浮层窗用 onState/hover/ballClick。
+   * 之所以要单开一个窗：全屏画面是 core 的原生画面窗，永远盖在页面上，页面里的元素浮不上去。
+   */
+  chrome: {
+    sync: (payload) => ipcRenderer.invoke('chrome:sync', payload),
+    onState: (cb) => {
+      const handler = (_e, p) => cb(p || {});
+      ipcRenderer.on('chrome:state', handler);
+      return () => ipcRenderer.removeListener('chrome:state', handler);
+    },
+    hover: (over) => ipcRenderer.send('chrome:hover', !!over),
+    ballClick: () => ipcRenderer.send('chrome:ball-click'),
+    onBallClick: (cb) => {
+      const handler = () => cb();
+      ipcRenderer.on('chrome:ball-click', handler);
+      return () => ipcRenderer.removeListener('chrome:ball-click', handler);
+    }
   },
 
   /**
