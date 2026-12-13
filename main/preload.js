@@ -195,6 +195,8 @@ contextBridge.exposeInMainWorld('sunmoon', {
     savePin: (pin, name) => ipcRenderer.invoke('host:pin', { pin, name }),
     displays: () => ipcRenderer.invoke('host:displays'),
     saveDisplay: (payload) => ipcRenderer.invoke('host:save-display', payload),
+    encoderStatus: () => ipcRenderer.invoke('host:encoder-status'),
+    applyEncoder: (family) => ipcRenderer.invoke('host:encoder-apply', family),
     openClient: () => ipcRenderer.invoke('host:open-client'),
     close: () => ipcRenderer.invoke('host:close'),
     openLogs: () => ipcRenderer.invoke('logs:open'),

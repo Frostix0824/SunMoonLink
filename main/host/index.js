@@ -15,6 +15,25 @@ const displays = require('./displays');
 
 const GUI_AGENT_LINE = /GUI agent is not running/i;
 
+/* ===== 0.3-04 第二刀：编码加速（本机被控端）=====
+   这个开关原先叫「编码显卡」但什么都不控制（只在渲染层内存里躺着）。现在它落到本机被控端
+   （core 的 sunshine.conf `encoder`）上，粒度是「编码家族」：
+     - 选家族 = 让本人当被控端时这一族编码器上场；
+     - 选自动 = 按 nvenc → amdvce → quicksync → 软件 的顺序逐个实测，第一个能初始化的就用。
+   为什么不能叫「编码显卡」：core 的 `encoder` 只认家族（nvenc/amdvce/quicksync/software），
+   没有 device index 这种「第几块卡」的说法；同一家族里有多块卡时它也自己挑。
+   名字必须跟能力对上，所以界面上叫「编码加速」。 */
+const ENC_FAMILIES = [
+  { id: 'nvenc', label: 'NVENC', h264: 'h264_nvenc', doctor: 'encoder.nvenc' },
+  { id: 'amdvce', label: 'AMF', h264: 'h264_amf', doctor: 'encoder.amdvce' },
+  { id: 'quicksync', label: 'QSV', h264: 'h264_qsv', doctor: 'encoder.quicksync' },
+  { id: 'software', label: '软件编码（CPU）', h264: 'libx264', doctor: 'encoder.software' }
+];
+const ENC_AUTO_CHAIN = ['nvenc', 'amdvce', 'quicksync', 'software'];
+const encFamilyOf = (id) => ENC_FAMILIES.find((f) => f.id === id) || null;
+const ENC_PROBE_TTL_MS = 5 * 60 * 1000;
+
+
 /** 读安装器写的 HKCU\Software\SunMoonLink\InstallDir；要求该目录下 sunshine.exe 与 config\ 都存在才采用。 */
 function readInstallDirFromRegistry() {
   try {
@@ -57,6 +76,9 @@ class HostManager {
     this.configStore = configStore; // 0.2-06：选屏持久化记录写进 Electron config.json
     this.lastError = '';
     this._statusCache = null;
+    // 0.3-04 第二刀：编码器探测缓存（5 分钟，键含适配器名单）
+    this._encProbe = null;
+    this._encProbeInFlight = null;
     this.seedConfig();
     this.cleanTelemetryIfStopped();
   }
@@ -328,6 +350,220 @@ class HostManager {
     }
     return { ok: true, patch, saved, record };
   }
+
+  /* ===================== 0.3-04 第二刀：编码加速 ===================== */
+
+  /** 探测结果缓存：5 分钟内复用，避免每点一次下拉都真的去初始化一遍编码器。
+   *  缓存键带上 adapters 摘要，换显卡 / 换驱动后会自然失效。 */
+  _encCacheKey(cfg) {
+    const names = Array.isArray(cfg && cfg.adapters) ? cfg.adapters.map((a) => a && a.name).filter(Boolean) : [];
+    return names.join('|');
+  }
+
+  /**
+   * 真正探测：GET /api/doctor?only=encoder。
+   * core 侧对每个后端都是「建一个私有编码器实例」的实初始化，不是看名字配不配；
+   * 失败会带一句人话原因（如 This GPU does not support it）。
+   * 返回 { at, key, results: { nvenc: {ok, reason, detail}, ... }, error }
+   */
+  async probeEncoders({ force = false } = {}) {
+    if (this._encProbe && !force && this._encProbe.at && Date.now() - this._encProbe.at < ENC_PROBE_TTL_MS) {
+      return this._encProbe;
+    }
+    if (this._encProbeInFlight) return this._encProbeInFlight;
+    this._encProbeInFlight = (async () => {
+      const cfg = await this.api.getConfig();
+      const key = this._encCacheKey(cfg);
+      if (!force && this._encProbe && this._encProbe.at && this._encProbe.key === key
+          && Date.now() - this._encProbe.at < ENC_PROBE_TTL_MS) {
+        return this._encProbe;
+      }
+      let json = null;
+      let error = '';
+      try {
+        json = await this.api.doctorEncoders();
+      } catch (e) {
+        error = String((e && e.message) || e);
+      }
+      const results = {};
+      for (const fam of ENC_FAMILIES) {
+        results[fam.id] = { ok: false, reason: error || '未探测', detail: '' };
+      }
+      for (const item of ((json && json.items) || [])) {
+        const hit = ENC_FAMILIES.find((f) => f.doctor === item.id);
+        if (!hit) continue;
+        const text = String(item.detail || '');
+        // doctor 的 detail 里，能用的后端写的是能力摘要（H.264 ✓ …）；
+        // 不能用的写的是「Not available here: <原因>」。
+        const unavailable = /not available|does not support|could not|failed|unknown/i.test(text) && !/✓/.test(text);
+        results[hit.id] = {
+          ok: item.status === 'pass' && !unavailable,
+          reason: unavailable ? text.replace(/^Not available here:\s*/i, '') : '-',
+          detail: text
+        };
+      }
+      this._encProbe = { at: Date.now(), key, results, error, raw: json };
+      return this._encProbe;
+    })().finally(() => { this._encProbeInFlight = null; });
+    return this._encProbeInFlight;
+  }
+
+  /** 本机被控端当前编码状态：conf 里要求的家族 + core 运行时实际在用的 + 适配器名单。 */
+  async encoderStatus() {
+    const out = {
+      ok: false,
+      configured: '',
+      active: '',
+      adapters: [],
+      device: '',
+      streaming: false,
+      families: ENC_FAMILIES.map((f) => ({ id: f.id, label: f.label })),
+      error: ''
+    };
+    try {
+      const cfg = await this.api.getConfig();
+      const adapters = Array.isArray(cfg.adapters) ? cfg.adapters.map((a) => (a && a.name) || '').filter(Boolean) : [];
+      out.adapters = Array.from(new Set(adapters));
+      out.device = out.adapters.find((n) => !/basic render|software adapter/i.test(n)) || '';
+      out.configured = String(cfg.encoder || '');
+      out.active = String(cfg.active_encoder || '');
+      out.ok = true;
+    } catch (e) {
+      out.error = String((e && e.message) || e);
+      return out;
+    }
+    try {
+      const r = await this.api.clients();
+      const list = (r && (r.named_certs || r.named_devices || r.clients)) || [];
+      out.streaming = list.some((c) => !!(c && c.streaming));
+    } catch { /* 名单读不到就当没人在连，后面写配置那步还有一次 real 校验 */ }
+    return out;
+  }
+
+  /** 停一次再起一次 core，让 conf 里的 encoder 真正进到运行时。
+   *  token 会轮换，所以起来后要等 /api/config 真的能读通再返回。 */
+  async restartCore() {
+    const s = await svc.query(undefined, { fresh: true });
+    if (!s.exists) return { ok: true, restarted: false, note: '服务未安装，写进 conf 后下次启动生效' };
+    if (s.state !== 'running') return { ok: true, restarted: false, note: '服务当前没在跑，写进 conf 后下次启动生效' };
+    const stop = await svc.stop();
+    if (stop.code !== 0 && !/not started|已停止/i.test(stop.out)) {
+      return { ok: false, restarted: false, error: `停止服务失败：${stop.out}` };
+    }
+    // sc stop 只是发起停止：要等它真的从 running 退下来，否则紧接 sc start 会撞 1056（已在运行）
+    const stopDeadline = Date.now() + 15000;
+    let st = null;
+    while (Date.now() < stopDeadline) {
+      st = await svc.query(undefined, { fresh: true });
+      if (st.state === 'stopped' || st.state === 'not-installed') break;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    if (!st || st.state !== 'stopped') {
+      return { ok: false, restarted: false, error: `服务没停下来（当前 ${st ? st.state : 'unknown'}）` };
+    }
+    const start = await svc.start();
+    if (start.code !== 0 && !/already/i.test(start.out)) {
+      return { ok: false, restarted: false, error: `启动服务失败：${start.out}` };
+    }
+    this._statusCache = null;
+    const deadline = Date.now() + 12000;
+    while (Date.now() < deadline) {
+      try {
+        await this.api.getConfig();
+        return { ok: true, restarted: true, note: '服务已重启，新编码器已生效' };
+      } catch {
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    }
+    return { ok: false, restarted: true, error: '服务已重启但 12 秒内接口没回来' };
+  }
+
+  /**
+   * 套用编码家族。requested: 'auto' | 'nvenc' | 'amdvce' | 'quicksync' | 'software'。
+   * 流程：有人正在串流就直接拒（重启会掐断别人的会话）→ 真探测 → 按顺序挑第一个能用的
+   * → 写 conf（先读全量键再整体提交，避免抹掉别的键）→ 回读确认 → 需要时重启 core。
+   * 每一步都产出一行 ENCODER 日志（由主进程落盘），不静默换家族。
+   */
+  async applyEncoderFamily(requested) {
+    const want = String(requested || 'auto');
+    if (want !== 'auto' && !encFamilyOf(want)) return { ok: false, error: `未知的编码家族：${want}`, logLines: [] };
+    const logLines = [];
+    const status = await this.encoderStatus();
+    if (!status.ok) return { ok: false, error: `读不到本机被控端配置：${status.error}`, logLines };
+    if (status.streaming) {
+      return { ok: false, error: '有人正在串流这台电脑，改编码要先等他断开（会重启被控端服务）', logLines };
+    }
+
+    const probe = await this.probeEncoders({ force: true });
+    const chain = want === 'auto' ? ENC_AUTO_CHAIN.slice() : [want, ...ENC_AUTO_CHAIN.filter((f) => f !== want)];
+    let selected = '';
+    let selectedReason = '';
+    for (let i = 0; i < chain.length; i++) {
+      const fam = encFamilyOf(chain[i]);
+      const r = (probe.results && probe.results[fam.id]) || { ok: false, reason: '未探测' };
+      const next = r.ok ? 'none' : (chain[i + 1] ? encFamilyOf(chain[i + 1]).h264 : 'none');
+      logLines.push(`ENCODER try=${fam.h264} family=${fam.id} result=${r.ok ? 'ok' : 'fail'} reason=${r.ok ? '-' : (r.reason || 'unknown')} -> next=${next}`);
+      if (r.ok) {
+        selected = fam.id;
+        break;
+      }
+      if (!selectedReason) selectedReason = r.reason || 'unknown';
+    }
+    if (!selected) {
+      logLines.push(`ENCODER selected=none requested=${want} reason=所有候选实测都不可用`);
+      return { ok: false, error: '所有候选编码器实测都不可用，配置没动', chain, logLines, probe };
+    }
+
+    const fam = encFamilyOf(selected);
+    // 软件编码跑在 CPU 上，把显卡名写成「device」会误导人（日志里出现 device=NVIDIA 却其实是 libx264）
+    const device = selected === 'software' ? 'CPU（不走显卡）' : (status.device || '（未知）');
+    const fellBack = want !== 'auto' && selected !== want;
+    logLines.push(`ENCODER selected=${fam.h264} family=${fam.id} device=${device} requested=${want}${fellBack ? ` fallback_reason=${selectedReason}` : ''}`);
+
+    const before = displays.readConfMap(this.configDir);
+    const needRestart = String(before.encoder || '') !== selected
+      || !!(status.active && status.active !== selected);
+    if (String(before.encoder || '') !== selected) {
+      try {
+        await this.api.setConfig({ ...before, encoder: selected });
+      } catch (e) {
+        return { ok: false, error: `写 /api/config 失败：${(e && e.message) || e}`, chain, logLines, probe };
+      }
+    }
+    const after = displays.readConfMap(this.configDir);
+    if (String(after.encoder || '') !== selected) {
+      return {
+        ok: false,
+        error: `写回后 conf encoder 仍是 ${after.encoder || '（空）'}，没变成 ${selected}`,
+        chain, logLines, probe
+      };
+    }
+
+    const restart = needRestart
+      ? await this.restartCore()
+      : { ok: true, restarted: false, note: 'conf 里已经是这一族，运行时也在用，不用重启' };
+    if (!restart.ok) logLines.push(`ENCODER restart=fail reason=${restart.error || 'unknown'}`);
+    else if (restart.restarted) logLines.push('ENCODER restart=ok 被控端服务已重启，新编码器已生效');
+
+    return {
+      ok: true,
+      requested: want,
+      selected,
+      family: fam.id,
+      label: fam.label,
+      encoderName: fam.h264,
+      device,
+      fellBack,
+      fallbackReason: fellBack ? selectedReason : '',
+      configuredBefore: String(before.encoder || ''),
+      restarted: !!restart.restarted,
+      restartNote: restart.note || '',
+      chain,
+      probe: probe.results,
+      logLines
+    };
+  }
+
 }
 
 module.exports = { HostManager, resolveInstallDir };

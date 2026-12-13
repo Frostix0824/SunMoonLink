@@ -461,6 +461,39 @@ function registerHostIpc() {
   });
   ipcMain.handle('host:displays', () => hostManager.displayStatus());
   ipcMain.handle('host:save-display', (_e, payload) => hostManager.saveDisplaySelection(payload));
+
+  /* ---------- 0.3-04 第二刀：编码加速（本机被控端） ----------
+     这个设置控制的是本机当被控端时 core 用哪一族编码器（写进 sunshine.conf 的 encoder）。
+     每一步的 ENCODER try/selected 都由主进程落盘（logs\*.log），不静默换家族。 */
+  ipcMain.handle('host:encoder-status', async () => {
+    try {
+      const st = await hostManager.encoderStatus();
+      return st;
+    } catch (e) {
+      appLog('ERROR', `host:encoder-status 失败 ${e && e.message}`);
+      return { ok: false, error: String(e && e.message) };
+    }
+  });
+
+  ipcMain.handle('host:encoder-apply', async (_e, family) => {
+    try {
+      const r = await hostManager.applyEncoderFamily(String(family || 'auto'));
+      for (const line of (r.logLines || [])) appLog('INFO', line);
+      if (r.ok) {
+        /* 记住的永远是「现在实际在用的那一族」：选 AMF 实测不可用、回退到 NVENC 时，
+           配置里就记 nvenc —— 界面下次打开显示的是现实，不是当初点的那个。回退过程已在
+           toast 与 ENCODER 日志里写清，不需要靠下拉框再表达一次。 */
+        if (configStore) configStore.set({ encFamily: r.fellBack ? r.selected : String(family || 'auto') });
+        appLog('INFO', `ENCODER apply requested=${r.requested} selected=${r.selected} fallback=${r.fellBack} restarted=${r.restarted}`);
+      } else {
+        appLog('ERROR', `ENCODER apply 失败 requested=${family} ${r.error}`);
+      }
+      return r;
+    } catch (e) {
+      appLog('ERROR', `host:encoder-apply 异常 ${e && e.message}`);
+      return { ok: false, error: String(e && e.message), logLines: [] };
+    }
+  });
   ipcMain.handle('host:open-client', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show();

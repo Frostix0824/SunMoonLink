@@ -1,0 +1,21 @@
+# installDir=C:\Program Files\SunMoonLink
+# configDir=C:\Program Files\SunMoonLink\config
+--- ENCODER log lines ---
+ENCODER try=h264_amf family=amdvce result=fail reason=This GPU does not support it -> next=h264_nvenc
+ENCODER try=h264_nvenc family=nvenc result=ok reason=- -> next=none
+ENCODER selected=h264_nvenc family=nvenc device=NVIDIA GeForce RTX 4060 Laptop GPU requested=amdvce fallback_reason=This GPU does not support it
+--- result ---
+{
+  "ok": true,
+  "requested": "amdvce",
+  "selected": "nvenc",
+  "family": "nvenc",
+  "encoderName": "h264_nvenc",
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "fellBack": true,
+  "fallbackReason": "This GPU does not support it",
+  "configuredBefore": "nvenc",
+  "restarted": false,
+  "restartNote": "conf 里已经是这一族，运行时也在用，不用重启",
+  "error": ""
+}
