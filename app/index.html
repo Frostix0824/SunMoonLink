@@ -1689,6 +1689,11 @@ const S = {
   /* 0.3-04：解码器优先级列表的唯一数据源。硬解在前、软件在后是默认；
      顺序由用户上/下移，原样下发 --decoder-priority，core 按顺序尝试、失败回退。 */
   decPriority:['d3d11va','software'],
+  /* 0.3-04 第二刀：本机被控端的编码家族（落盘在主进程 config.encFamily，真值在 core 的
+     sunshine.conf encoder 里）。encNow 是回读的「主机实际在用哪个」，只用于界面显示。 */
+  encFamily:'auto',
+  encNow:null,
+  encApplying:false,   // 正在实测/切换编码器（界面等结果，别当已经生效）
   hz:0,   // 0.3-13：本屏刷新率（主进程 sys:screenHz 回值）。0 = 没探测到，一律不置灰
   // 0.2-15：控制端按设备记住的串流画面偏好 [devId] = { resMode, res, fpsMode, fps }，只存本机
   streamPrefs:{},
@@ -2072,32 +2077,40 @@ const selfScreensDesc = (d) => (d.screensList || [])
   .map(s => esc(s.n + ' ' + String(s.d || '').replace(/^物理显示器\s*·\s*/, '')))
   .join('；');
 
-/* ===== 编码显卡：两处下拉（设置页 / 串流画质菜单）共用这一份数据源 =====
-   选项只来自本机真实硬件：NVIDIA→NVENC、AMD→AMF、Intel→QSV，外加软件编码（CPU）。
-   当前选中的卡在这台机器上不存在（换机器 / 换驱动）时，回落到「自动（推荐）」并提示一次，不静默。 */
-const GPU_AUTO = '自动（推荐）';
-const GPU_SW = '软件编码（CPU）';
-function gpuOptions(){
-  const list = [GPU_AUTO];
-  ((SELF_HW && SELF_HW.gpus) || []).forEach(g=>{
-    const label = g.encoder ? `${g.name}（${g.encoder}）` : g.name;
-    if(list.indexOf(label) < 0) list.push(label);
-  });
-  list.push(GPU_SW);
-  return list;
+/* ===== 0.3-04 第二刀：编码加速（本机被控端）=====
+   这一项控制的是「这台电脑当被控端时，core 用哪一族编码器」——落点是本机 core 的
+   sunshine.conf `encoder`，不是控制端的画面参数。
+   只能选家族（nvenc / amdvce / quicksync / software）：core 的 encoder 没有「第几块卡」
+   这种说法，同一家族里有多块卡时它自己挑。名字必须跟能力对上，所以叫「编码加速」，
+   不叫「编码显卡」。选自动时按 NVENC → AMF → QSV → 软件 的顺序逐族实测，
+   失败自动退下一个，并把 try/selected/回退原因写进日志（logs 目录里的 ENCODER 行）。 */
+const ENC_OPTS = [
+  { v:'auto',      t:'自动（按 NVENC → AMF → QSV → 软件 逐族实测）' },
+  { v:'nvenc',     t:'NVENC（NVIDIA）' },
+  { v:'amdvce',    t:'AMF（AMD）' },
+  { v:'quicksync', t:'QSV（Intel）' },
+  { v:'software',  t:'软件编码（CPU）' }
+];
+const ENC_LABEL = { nvenc:'NVENC', amdvce:'AMF', quicksync:'QSV', software:'软件编码（CPU）' };
+/* 四个家族全部列出（外加自动）：列表只决定「能点什么」，能不能真跑起来一律由 core 的实测
+   探测决定——名字配得上但驱动不支持，一样会被退掉并写日志。不按本机显卡预筛，
+   免得出现「界面只给 NVENC、机器其实还有 Intel 核显」这种按名字拍脑袋的漏项。 */
+function encOptions(){
+  return ENC_OPTS.slice();
 }
-let gpuFallbackShown = false;
-function gpuCur(){
-  if(!SELF_HW) return GPU_AUTO;   // 硬件还没回来：先按自动显示，回来后再按真实值判
-  const want = opt('gpu', GPU_AUTO);
-  if(gpuOptions().indexOf(want) >= 0) return want;
-  S.opts.gpu = GPU_AUTO;
-  if(!gpuFallbackShown){
-    gpuFallbackShown = true;
-    setTimeout(()=>toast(`这台电脑上没有「${want}」，编码显卡已回落到「${GPU_AUTO}」`), 0);
-  }
-  return GPU_AUTO;
+function encCur(){
+  const want = S.encFamily || 'auto';
+  return encOptions().some(o=>o.v===want) ? want : 'auto';
 }
+/* 主机实际在用的编码器（主进程回读 /api/config 的 active_encoder）。拿不到就直说拿不到。 */
+function encNowText(){
+  const n = S.encNow;
+  if(!n || !n.ok) return '当前：读不到被控端状态';
+  const fam = n.active || n.configured || '';
+  if(!fam) return '当前：还没定（下次串流时按顺序实测）';
+  return `当前实际：${esc(ENC_LABEL[fam] || fam)}${n.device ? ' · 卡 ' + esc(n.device) : ''}`;
+}
+
 /* 0.2-15：缩放可用档表。主进程按当前屏工作区算，页面只读；开屏先乐观全开，问到结果再落灰 */
 const SCALE_TIERS = [100,125,150,175];
 let scaleAvail = {100:true,125:true,150:true,175:true};
@@ -2170,7 +2183,7 @@ const SET_DEFS = {
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
     ${row('可变刷新率 VRR','画面与刷新同步，减少画面撕裂', sw('vrr',S.tg.vrr))}
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
-    ${row('编码显卡（未接入）','只列出本机识别到的编码器；这一项目前不参与串流，选哪个都不改变实际编码', `<select class="sel" data-opt="gpu">${gpuOptions().map(o=>`<option${gpuCur()===o?' selected':''}>${esc(o)}</option>`).join('')}</select>`)}
+    ${row('编码加速（本机被控端）',`只影响这台电脑当被控端时用哪一族编码器；选「自动」会按 NVENC → AMF → QSV → 软件 的顺序逐族实测，失败自动退下一个并写日志。不能指定同一族里的具体哪块显卡。<span id="encNow">${encNowText()}</span>`, `<select class="sel" data-encfamily>${encOptions().map(o=>`<option value="${o.v}"${encCur()===o.v?' selected':''}>${esc(o.t)}</option>`).join('')}</select>`)}
     <div class="row" style="min-height:34px"><div class="rt"><span class="t">解码器优先级</span><span class="d">自上而下依次尝试，不支持时自动回退下一个</span></div></div>
     ${(Array.isArray(S.decPriority)&&S.decPriority.length?S.decPriority:['d3d11va','software']).map((c,i)=>`
       <div class="codec">
@@ -2451,14 +2464,9 @@ function rSel(label,key,list,def,dis){
     + list.map(o=>`<option${cur===o?' selected':''}${disOpt(dis?dis(o):'')}>${o}</option>`).join('')
     + `</select></div></div>`;
 }
-/* 编码显卡在菜单里也要用同一份真实选项（gpuOptions / gpuCur），不能另写一套。
-   0.2-18 第七轮：与分辨率/帧率/码率同为普通 .rr + .rsel 行，不再用高亮大卡片。 */
-function rSelGpu(){
-  return `<div class="rr"><span class="rl">编码显卡（未接入）</span><div class="rc">`
-    + `<select class="rsel" data-opt="gpu">`
-    + gpuOptions().map(o=>`<option${gpuCur()===o?' selected':''}>${esc(o)}</option>`).join('')
-    + `</select></div></div>`;
-}
+/* 0.3-04 第二刀：串流画质菜单里删掉「编码显卡」这一行。
+   编码家族是被控端的全局设置（改完要重启被控端服务才生效），不可能在一次串流中途改；
+   它现在只放在设置页「视频」里，名字叫「编码加速（本机被控端）」。 */
 function rSld(label,key,min,max,val,unit){
   const p = Math.round((val-min)/(max-min)*100);
   return `<div class="rr"><span class="rl">${label}</span><div class="rc"><div class="rsld">`
@@ -2542,7 +2550,6 @@ const RMENUS = {
     ${rSw('HDR','hdr',S.tg.hdr)}
     ${rSw('可变刷新率','vrr',S.tg.vrr)}
     ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
-    ${rSelGpu()}
     ${rSel('编码格式 / 解码器','dec',['自动','AV1 编码（实验功能）','H.265 编码','H.264 编码','软件解码（CPU）'],'H.264 编码')}`,
 
   win: () => `<div class="mt">窗口</div>
@@ -4761,6 +4768,17 @@ document.addEventListener('change', e=>{
     applyScale();
     return;
   }
+  if(t.matches('select[data-encfamily]')){
+    /* 0.3-04 第二刀：改的是被控端的编码家族——主进程会先真探测再写 conf、必要时重启被控端，
+       所以这里不做「先改界面再说」，等结果回来按实测结论提示，失败/回退都写清楚。 */
+    const v = t.value;
+    // 配置只在主进程「真探测成功」后才落盘（见 main/index.js 的 host:encoder-apply），
+    // 这里不提前写：写早了会留下「界面记着 AMF、实际在跑 NVENC」的假记录。
+    S.encFamily = v;
+    toast('正在探测并切换编码器（要重启被控端，约 5–15 秒）');
+    applyEncFamily(v);
+    return;
+  }
   if(t.matches('select[data-opt]')){
     /* 0.3-14：码率选中「自定义…」先不改值——弹数字输入，确定后才生效。
        选择器当场退回当前值，取消就什么都不变（不是静默回落默认档）。 */
@@ -4789,6 +4807,31 @@ document.addEventListener('change', e=>{
     if(rg.dataset.key === 'scale') applyScale();
   }
 });
+
+/* 0.3-04 第二刀：把用户选的编码家族交给主进程去实测 + 写 conf + 重启被控端。
+   结论一律按实测说话：失败、回退都把原因写进 toast 与日志，不静默换家族。 */
+async function applyEncFamily(v){
+  const api = window.sunmoon && window.sunmoon.host;
+  if(!api || !api.applyEncoder){ toast('当前版本没接上编码切换接口'); return; }
+  S.encApplying = true;
+  try{
+    const r = await api.applyEncoder(v);
+    S.encNow = { ok: !!(r && r.ok), active: (r && r.selected) || '', configured: (r && r.selected) || '', device: (r && r.device) || '' };
+    if(!r || !r.ok){ toast('切换失败：' + ((r && r.error) || '未知原因')); render(); return; }
+    // 回退时把下拉也落到「实际在用的那一族」，别让界面停在用户点的那一项上
+    if(r.fellBack) S.encFamily = r.selected;
+    if(r.fellBack){
+      toast(`你选的「${ENC_LABEL[v] || v}」实测不可用（${r.fallbackReason || '原因见日志'}），已回退到「${ENC_LABEL[r.selected] || r.selected}」${r.restarted ? '，被控端已重启' : ''}`);
+    } else {
+      toast(`编码器已切到「${ENC_LABEL[r.selected] || r.selected}」${r.restarted ? '（被控端已重启）' : ''}`);
+    }
+    render();
+  }catch(e){
+    toast('切换失败：' + ((e && e.message) || e));
+  }finally{
+    S.encApplying = false;
+  }
+}
 
 function backupJSON(){
   const b = S.bk;
@@ -5667,6 +5710,9 @@ try{
   if(cfg && cfg.streamPrefs && typeof cfg.streamPrefs === 'object') S.streamPrefs = cfg.streamPrefs;
   if(cfg && typeof cfg.av1_decode_unsupported === 'boolean') S.av1Bad = cfg.av1_decode_unsupported;
   if(cfg) S.av1At = Number(cfg.av1_decode_checked_at) || 0;
+  // 0.3-04 第二刀：编码加速选择的家族（配置项）。老版本留下来的 opts.gpu 文案与这里无关，丢掉。
+  if(cfg && typeof cfg.encFamily === 'string') S.encFamily = cfg.encFamily;
+  if(S.opts && S.opts.gpu !== undefined) delete S.opts.gpu;
   // 0.3-04：解码器优先级是配置项，重启后按上次的顺序显示（只认两个后端名）
   if(cfg && Array.isArray(cfg.decPriority)){
     const ok = cfg.decPriority.filter(d=>d==='d3d11va'||d==='software');
@@ -5679,6 +5725,17 @@ try{
     try{ api.config.set({opts:S.opts}); }catch(_){}
   }
 }catch(_){ /* 读不到就当没有 */ }
+/* 0.3-04 第二刀：开屏问一次被控端实际在用哪个编码器（只用于显示，不触发任何写入）。 */
+try{
+  const h = window.sunmoon && window.sunmoon.host;
+  if(h && h.encoderStatus){
+    h.encoderStatus().then(st=>{
+      if(!st) return;
+      S.encNow = st;
+      if(S.view === 'settings' && S.set === 'video') render();
+    }).catch(()=>{});
+  }
+}catch(_){}
 if (typeof normScale === 'function') normScale();   // 0.2-13：老配置 scale=200 先钳到 175，滑块才不会停在档位外
 /* 0.2-15：开屏先问一次本屏哪几档装得下（首屏那时窗口尺寸已由主进程定好） */
 if (typeof refreshScaleAvail === 'function') refreshScaleAvail();

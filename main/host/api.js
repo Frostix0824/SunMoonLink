@@ -83,13 +83,13 @@ class HostApi {
     return this.token;
   }
 
-  async call(method, reqPath, body) {
+  async call(method, reqPath, body, timeout = 8000) {
     this.refreshToken();
-    let res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body });
+    let res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body, timeout });
     // token 轮换瞬间可能撞上 401：重读一次再试
     if (res.status === 401) {
       this.refreshToken(true);
-      res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body });
+      res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body, timeout });
     }
     if (res.status >= 400) {
       const err = new Error(`${method} ${reqPath} -> ${res.status}`);
@@ -129,6 +129,17 @@ class HostApi {
 
   async setConfig(patch) {
     const r = await this.call('POST', '/api/config', patch);
+    return r.json;
+  }
+
+  /**
+   * 0.3-04 第二刀：真的探测编码器能不能初始化。
+   * 走 core 的 /api/doctor?only=encoder —— 它内部对每个后端做一次真实 init（不是名字比对），
+   * 每个后端最多 15 秒，5 个后端最坏 75 秒，所以单独给一个长超时。
+   * 返回 items[]：{ id:'encoder.nvenc', status:'pass'|'fail'|'warn', detail:'...' }
+   */
+  async doctorEncoders(timeout = 90000) {
+    const r = await this.call('GET', '/api/doctor?only=encoder', undefined, timeout);
     return r.json;
   }
 

@@ -39,6 +39,11 @@ const DEFAULT_CONFIG = {
   pairingPassword: '0000',
   // 开机自启总开关（应用侧 setLoginItemSettings 据此写 HKCU Run），默认开
   autoStart: true,
+  /* 0.3-04 第二刀：本机被控端用哪一族编码器（写进 core 的 sunshine.conf `encoder`）。
+     auto = 按 nvenc → amdvce → quicksync → 软件 的顺序逐个实测，第一个能初始化的就用；
+     其余四档 = 指定家族，实测不可用时回退到后面的档，并把回退原因写进日志。
+     只是「家族」，不是「第几块卡」——所以界面上叫「编码加速」，不叫编码显卡。 */
+  encFamily: 'auto',
   fwdDev: [],
   bk: { settings: true, devices: true },
   ui: { set: 'general', filter: 'all' },
@@ -235,6 +240,11 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (typeof patch.accentCustom === 'string') base.accentCustom = patch.accentCustom;
   if (typeof patch.selfPerm === 'string') base.selfPerm = patch.selfPerm;
   if (typeof patch.autoStart === 'boolean') base.autoStart = patch.autoStart;
+  /* 0.3-04 第二刀：编码加速只认五个家族名，脏值一律回 auto（宁可自动也不留个界面选不中的值）。 */
+  if (typeof patch.encFamily === 'string') {
+    const ok = ['auto', 'nvenc', 'amdvce', 'quicksync', 'software'];
+    base.encFamily = ok.includes(patch.encFamily) ? patch.encFamily : 'auto';
+  }
   if (typeof patch.pwd === 'string') base.pwd = patch.pwd;
 
   // 设备名：空的就回落「本机」，超长截断；纯空白不算名字

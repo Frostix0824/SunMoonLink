@@ -1,0 +1,161 @@
+[2026-12-13 20:00:16.618]: Warning: Unable to find MAC address for 127.0.0.1
+[2026-12-13 20:00:16.644]: Info: Launch request from IP: 127.0.0.1, Port: 3253
+[2026-12-13 20:00:16.646]: Info: Session lock check - Locked: false
+[2026-12-13 20:00:16.650]: Info: Applying configuration to the display device.
+[2026-12-13 20:00:16.650]: Info: Display device preparation mode is set to no_operation, topology will not be changed
+[2026-12-13 20:00:16.653]: Info: Available display devices: 
+DEVICE ID: {01b1941b-215c-5aee-9e2f-195a315c6fa6}
+DISPLAY NAME: \\.\DISPLAY2
+FRIENDLY NAME: \\.\DISPLAY2
+DEVICE STATE: ACTIVE
+HDR STATE: DISABLED
+-----------------------
+DEVICE ID: {a5606abe-2051-5249-8799-1d4f1584fc84}
+DISPLAY NAME: \\.\DISPLAY1
+FRIENDLY NAME: H27T22C
+DEVICE STATE: PRIMARY
+HDR STATE: DISABLED
+[2026-12-13 20:00:16.655]: Info: Changing display modes to: 
+{01b1941b-215c-5aee-9e2f-195a315c6fa6} -> 2560x1600x180
+{a5606abe-2051-5249-8799-1d4f1584fc84} -> 1280x720x30
+[2026-12-13 20:00:16.928]: Info: Failed to change display modes using Windows recommended modes, trying to set modes more strictly!
+[2026-12-13 20:00:16.991]: Error: [code: 1610, message: 这个产品的配置数据已损坏。请与技术支持人员联系。] failed to set display mode! [src/platform/windows/display_device/device_modes.cpp:194:do_set_modes]
+[2026-12-13 20:00:17.301]: Error: Failed to set display mode(-s) completely! [src/platform/windows/display_device/device_modes.cpp:335:set_display_modes]
+[2026-12-13 20:00:17.301]: Error: Failed to configure display:
+Failed to set new display modes (resolution + refresh rate) [src/platform/windows/display_device/settings.cpp:1104:apply_config]
+[2026-12-13 20:00:17.301]: Warning: Display mode/HDR configuration failed; deferring cleanup so startup can probe the current display state
+[2026-12-13 20:00:17.301]: Info: Skipping automatic VDD fallback: display preparation is no_operation
+[2026-12-13 20:00:17.301]: Warning: Display configuration failed; continuing with current display settings if encoder probing succeeds
+[2026-12-13 20:00:17.314]: Info: NvEnc: driver supports API 13.1, selecting SDK 13.1
+[2026-12-13 20:00:17.330]: Info: Probing encoders: the chosen encoder is probed on every start
+[2026-12-13 20:00:17.330]: Info: Trying encoder [software]
+[2026-12-13 20:00:17.330]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-13 20:00:17.494]: Info: SMLTick: n=8 clients=2 blocked_ms=0
+[2026-12-13 20:00:17.935]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 2560x1440, Offset: 2560x0
+[2026-12-13 20:00:17.936]: Info: HAGS: enabled, GPU priority: realtime
+[2026-12-13 20:00:17.936]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 10, Luminance: 0.0005/374.864/243.056 nits
+[2026-12-13 20:00:17.936]: Info: Capture gamma: sRGB (G22)
+[2026-12-13 20:00:17.940]: Info: Desktop resolution [2560x1440], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [180Hz], Requested frame rate [60fps]
+[2026-12-13 20:00:17.940]: Info: Creating encoder [libx264], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: JPEG
+[2026-12-13 20:00:17.940]: Info: Streaming bitrate is 1000000
+[2026-12-13 20:00:17.940]: Info: [libx264 @ 000001dff1310f40] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-13 20:00:17.941]: Info: [libx264 @ 000001dff1310f40] profile High, level 4.2, 4:2:0, 8-bit
+[2026-12-13 20:00:17.956]: Info: [libx264 @ 000001dff1310f40] frame I:1     Avg QP:31.00  size:  1203
+[2026-12-13 20:00:17.956]: Info: [libx264 @ 000001dff1310f40] mb I  I16..4: 99.9%  0.0%  0.0%
+[2026-12-13 20:00:17.956]: Info: [libx264 @ 000001dff1310f40] 8x8 transform intra:0.0%
+[2026-12-13 20:00:17.956]: Info: [libx264 @ 000001dff1310f40] coded y,uvDC,uvAC intra: 0.0% 0.0% 0.0%
+[2026-12-13 20:00:17.956]: Info: [libx264 @ 000001dff1310f40] i16 v,h,dc,p: 97%  0%  3%  0%
+[2026-12-13 20:00:17.956]: Info: [libx264 @ 000001dff1310f40] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0%  0% 75% 12%  0%  0%  0%  0% 12%
+[2026-12-13 20:00:17.956]: Info: [libx264 @ 000001dff1310f40] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0%  0% 100%  0%  0%  0%  0%  0%  0%
+[2026-12-13 20:00:17.956]: Info: [libx264 @ 000001dff1310f40] i8c dc,h,v,p: 100%  0%  0%  0%
+[2026-12-13 20:00:17.956]: Info: [libx264 @ 000001dff1310f40] kb/s:577.44
+[2026-12-13 20:00:17.958]: Info: Creating encoder [libx264], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-13 20:00:17.958]: Info: Streaming bitrate is 1000000
+[2026-12-13 20:00:17.958]: Info: [libx264 @ 000001dff1310f40] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-13 20:00:17.959]: Info: [libx264 @ 000001dff1310f40] profile High 4:4:4 Predictive, level 4.2, 4:4:4, 8-bit
+[2026-12-13 20:00:17.981]: Info: [libx264 @ 000001dff1310f40] frame I:1     Avg QP:31.00  size:  1314
+[2026-12-13 20:00:17.981]: Info: [libx264 @ 000001dff1310f40] mb I  I16..4: 99.9%  0.1%  0.0%
+[2026-12-13 20:00:17.981]: Info: [libx264 @ 000001dff1310f40] 8x8 transform intra:0.1%
+[2026-12-13 20:00:17.981]: Info: [libx264 @ 000001dff1310f40] coded y,u,v intra: 0.0% 0.0% 0.0%
+[2026-12-13 20:00:17.981]: Info: [libx264 @ 000001dff1310f40] i16 v,h,dc,p: 97%  0%  3%  0%
+[2026-12-13 20:00:17.981]: Info: [libx264 @ 000001dff1310f40] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0%  0% 92%  8%  0%  0%  0%  0%  0%
+[2026-12-13 20:00:17.981]: Info: [libx264 @ 000001dff1310f40] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0%  0% 100%  0%  0%  0%  0%  0%  0%
+[2026-12-13 20:00:17.981]: Info: [libx264 @ 000001dff1310f40] kb/s:630.72
+[2026-12-13 20:00:17.995]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-13 20:00:18.286]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 2560x1440, Offset: 2560x0
+[2026-12-13 20:00:18.286]: Info: HAGS: enabled, GPU priority: realtime
+[2026-12-13 20:00:18.287]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 10, Luminance: 0.0005/374.864/243.056 nits
+[2026-12-13 20:00:18.287]: Info: Capture gamma: sRGB (G22)
+[2026-12-13 20:00:18.312]: Info: Desktop resolution [2560x1440], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [180Hz], Requested frame rate [60fps]
+[2026-12-13 20:00:18.369]: Info: Testing for available encoders - Errors during this phase can be ignored (测试可用编码器 - 此阶段的错误可以忽略)
+[2026-12-13 20:00:18.369]: Info: Ignore any errors, Encoder testing completed (忽略任何错误，编码器测试完成)
+[2026-12-13 20:00:18.369]: Info: Found H.264 encoder: libx264 [software]
+[2026-12-13 20:00:18.370]: Info: Mouse mode set to: auto
+[2026-12-13 20:00:18.370]: Info: Gamepad mode set to: global
+[2026-12-13 20:00:18.371]: Info: Mouse mode set to: auto
+[2026-12-13 20:00:18.371]: Info: Gamepad mode set to: global
+[2026-12-13 20:00:18.371]: Info: Executing [Desktop]
+[2026-12-13 20:00:18.371]: Info: Launch timing: display and encoder setup 1725 ms, application start 1 ms, total before the answer 1726 ms
+[2026-12-13 20:00:18.376]: Info: RTSP OPTIONS rtsp://0.0.0.0:48010: handled in 0 ms, 1731 ms after the previous step, 1731 ms after the launch request
+[2026-12-13 20:00:18.376]: Warning: Touchpad input requires Windows 11 CreateSyntheticPointerDevice2 support
+[2026-12-13 20:00:18.376]: Info: Clipboard sync is not offered to this client: no_agent, the Panel agent has not checked in since the service started
+[2026-12-13 20:00:18.377]: Info: RTSP DESCRIBE encryption flags: supported=0xd, requested=0x1 (CONTROL_V2=1, VIDEO=0, AUDIO=0, MIC=0)
+[2026-12-13 20:00:18.377]: Info: RTSP DESCRIBE rtsp://0.0.0.0:48010: handled in 0 ms, 0 ms after the previous step, 1732 ms after the launch request
+[2026-12-13 20:00:18.377]: Info: RTSP SETUP streamid=audio/0/0: handled in 0 ms, 0 ms after the previous step, 1733 ms after the launch request
+[2026-12-13 20:00:18.378]: Info: RTSP SETUP streamid=video/0/0: handled in 0 ms, 0 ms after the previous step, 1733 ms after the launch request
+[2026-12-13 20:00:18.378]: Info: RTSP SETUP streamid=control/13/0: handled in 0 ms, 0 ms after the previous step, 1734 ms after the launch request
+[2026-12-13 20:00:18.379]: Info: Client requested stream resolution (clientViewport): 1280x720
+[2026-12-13 20:00:18.379]: Info: Client framerate: 30 fps (30/1)
+[2026-12-13 20:00:18.379]: Info: New streaming session started [active sessions: 1]
+[2026-12-13 20:00:18.495]: Info: SMLTick: n=9 clients=2 blocked_ms=0
+[2026-12-13 20:00:18.543]: Info: nvprefs: No need to modify application profile settings
+[2026-12-13 20:00:18.543]: Info: nvprefs: No need to modify global profile settings
+[2026-12-13 20:00:18.559]: Info: WLAN interface 0 is now in low latency mode
+[2026-12-13 20:00:18.559]: Info: RTSP ANNOUNCE streamid=control/13/0: handled in 180 ms, 0 ms after the previous step, 1734 ms after the launch request
+[2026-12-13 20:00:18.560]: Info: RTSP PLAY /: handled in 0 ms, 0 ms after the previous step, 1915 ms after the launch request
+[2026-12-13 20:00:18.562]: Info: CLIENT CONNECTED
+[2026-12-13 20:00:18.564]: Warning: QOSAddSocketToFlow() failed: 1168
+[2026-12-13 20:00:18.853]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-13 20:00:18.917]: Warning: QOSAddSocketToFlow() failed: 1168
+[2026-12-13 20:00:18.944]: Info: Virtual audio device will use 24-bit to match default device
+[2026-12-13 20:00:18.977]: Info: Changed virtual audio sink format to [S24 48000 2.0]
+[2026-12-13 20:00:19.111]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-13 20:00:19.119]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-13 20:00:19.120]: Info: Audio capture initialized successfully, entering sampling loop
+[2026-12-13 20:00:19.120]: Info: Reinitializing audio capture
+[2026-12-13 20:00:19.121]: Info: Opus DRED enabled: 100ms redundancy
+[2026-12-13 20:00:19.121]: Info: Opus initialized: 48 kHz, 2 channels, 96 kbps (total), LOWDELAY
+[2026-12-13 20:00:19.124]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 2560x1440, Offset: 2560x0
+[2026-12-13 20:00:19.124]: Info: HAGS: enabled, GPU priority: realtime
+[2026-12-13 20:00:19.124]: Info: Fractional framerate: 30/1 (30 fps)
+[2026-12-13 20:00:19.124]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 10, Luminance: 0.0005/374.864/243.056 nits
+[2026-12-13 20:00:19.124]: Info: Capture gamma: sRGB (G22)
+[2026-12-13 20:00:19.124]: Info: Desktop resolution [2560x1440], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [180Hz], Requested frame rate [30fps]
+[2026-12-13 20:00:19.132]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-13 20:00:19.135]: Info: Initial display: 2560x1440, encoding: 1280x720, scale: 0.5x0.5
+[2026-12-13 20:00:19.135]: Info: Creating encoder [libx264], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-13 20:00:19.135]: Info: Streaming bitrate is 6090000
+[2026-12-13 20:00:19.135]: Info: [libx264 @ 000001dff11440c0] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-13 20:00:19.136]: Info: [libx264 @ 000001dff11440c0] profile High, level 3.1, 4:2:0, 8-bit
+[2026-12-13 20:00:19.138]: Info: Minimum frame time set to 66.6667ms, based on client-requested target framerate 30.
+[2026-12-13 20:00:19.140]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-13 20:00:19.154]: Info: First video packet sent: frame 1 (key frame), 774 ms after the session was created
+[2026-12-13 20:00:19.158]: Info: Capture format [DXGI_FORMAT_B8G8R8A8_UNORM]
+[2026-12-13 20:00:19.495]: Info: SMLTick: n=10 clients=2 blocked_ms=0
+[2026-12-13 20:00:20.496]: Info: SMLTick: n=11 clients=2 blocked_ms=0
+[2026-12-13 20:00:21.497]: Info: SMLTick: n=12 clients=2 blocked_ms=0
+[2026-12-13 20:00:22.497]: Info: SMLTick: n=13 clients=2 blocked_ms=0
+[2026-12-13 20:00:23.497]: Info: SMLTick: n=14 clients=2 blocked_ms=0
+[2026-12-13 20:00:24.498]: Info: SMLTick: n=15 clients=2 blocked_ms=0
+[2026-12-13 20:00:25.499]: Info: SMLTick: n=16 clients=2 blocked_ms=0
+[2026-12-13 20:00:26.499]: Info: SMLTick: n=17 clients=2 blocked_ms=0
+[2026-12-13 20:00:27.500]: Info: SMLTick: n=18 clients=2 blocked_ms=0
+[2026-12-13 20:00:28.500]: Info: SMLTick: n=19 clients=2 blocked_ms=0
+[2026-12-13 20:00:29.500]: Info: SMLTick: n=20 clients=2 blocked_ms=0
+[2026-12-13 20:00:30.500]: Info: SMLTick: n=21 clients=2 blocked_ms=0
+[2026-12-13 20:00:31.501]: Info: SMLTick: n=22 clients=2 blocked_ms=0
+[2026-12-13 20:00:32.502]: Info: SMLTick: n=23 clients=2 blocked_ms=0
+[2026-12-13 20:00:33.503]: Info: SMLTick: n=24 clients=2 blocked_ms=0
+[2026-12-13 20:00:33.907]: Info: CLIENT DISCONNECTED
+[2026-12-13 20:00:33.907]: Info: Stopping streaming session 1 [client_uuid=C948B0C0-D1B4-442D-95A2-961922FBAFDC, reason=control_disconnect]
+[2026-12-13 20:00:33.938]: Info: [libx264 @ 000001dff11440c0] frame I:1     Avg QP: 0.01  size:  1121
+[2026-12-13 20:00:33.938]: Info: [libx264 @ 000001dff11440c0] frame P:443   Avg QP: 2.71  size:  1596
+[2026-12-13 20:00:33.939]: Info: [libx264 @ 000001dff11440c0] mb I  I16..4: 99.9%  0.0%  0.1%
+[2026-12-13 20:00:33.939]: Info: [libx264 @ 000001dff11440c0] mb P  I16..4:  0.3%  0.0%  0.0%  P16..4:  6.1%  0.0%  0.0%  0.0%  0.0%    skip:93.6%
+[2026-12-13 20:00:33.939]: Info: [libx264 @ 000001dff11440c0] 8x8 transform intra:0.6% inter:2.6%
+[2026-12-13 20:00:33.939]: Info: [libx264 @ 000001dff11440c0] coded y,uvDC,uvAC intra: 8.6% 4.8% 4.4% inter: 2.1% 0.6% 0.6%
+[2026-12-13 20:00:33.939]: Info: [libx264 @ 000001dff11440c0] i16 v,h,dc,p: 85% 11%  4%  0%
+[2026-12-13 20:00:33.939]: Info: [libx264 @ 000001dff11440c0] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 21% 30% 18%  3%  4%  2%  1%  3% 18%
+[2026-12-13 20:00:33.939]: Info: [libx264 @ 000001dff11440c0] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 28% 42%  7%  3%  4%  3%  4%  2%  7%
+[2026-12-13 20:00:33.939]: Info: [libx264 @ 000001dff11440c0] i8c dc,h,v,p: 95%  4%  1%  0%
+[2026-12-13 20:00:33.939]: Info: [libx264 @ 000001dff11440c0] Weighted P-Frames: Y:0.0% UV:0.0%
+[2026-12-13 20:00:33.939]: Info: [libx264 @ 000001dff11440c0] kb/s:382.71
+[2026-12-13 20:00:33.960]: Info: Cancel request from IP: 127.0.0.1, Port: 11893
+[2026-12-13 20:00:33.960]: Info: Global app cancel accepted; stopping all streaming sessions asynchronously
+[2026-12-13 20:00:33.979]: Info: Audio capture sampling loop ended (shutdown requested)
+[2026-12-13 20:00:34.039]: Info: ABR disabled for client "FROSTIX"
+[2026-12-13 20:00:34.059]: Info: Mouse mode set to: auto
+[2026-12-13 20:00:34.059]: Info: Gamepad mode set to: global
+[2026-12-13 20:00:34.062]: Info: apply_config 从未执行成功，跳过拓扑恢复
+[2026-12-13 20:00:34.063]: Info: Global app cancel cleanup finished
+

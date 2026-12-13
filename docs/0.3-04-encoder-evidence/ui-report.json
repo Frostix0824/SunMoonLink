@@ -1,0 +1,27 @@
+{
+  "rowLabel": "编码加速（本机被控端）",
+  "rowDesc": "只影响这台电脑当被控端时用哪一族编码器；选「自动」会按 NVENC → AMF → QSV → 软件 的顺序逐族实测，失败自动退下一个并写日志。不能指定同一族里的具体哪块显卡。当前实际：NVENC · 卡 NVIDIA GeForce RTX 4060 Laptop GPU",
+  "options": [
+    "auto | 自动（按 NVENC → AMF → QSV → 软件 逐族实测）",
+    "nvenc | NVENC（NVIDIA）",
+    "amdvce | AMF（AMD）",
+    "quicksync | QSV（Intel）",
+    "software | 软件编码（CPU）"
+  ],
+  "encFamilyInState": "auto",
+  "shotA": "D:\\dev\\SunMoonLink\\docs\\0.3-04-encoder-evidence\\ui-a-settings-encoder.png",
+  "toasts": [
+    "正在探测并切换编码器（要重启被控端，约 5–15 秒）",
+    "你选的「AMF」实测不可用（This GPU does not support it），已回退到「NVENC」"
+  ],
+  "encFamilyAfter": "nvenc",
+  "encNowAfter": {
+    "ok": true,
+    "active": "nvenc",
+    "configured": "nvenc",
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+  },
+  "selectValueAfter": "nvenc",
+  "selectTextAfter": "NVENC（NVIDIA）",
+  "shotB": "D:\\dev\\SunMoonLink\\docs\\0.3-04-encoder-evidence\\ui-b-after-amf-fallback.png"
+}
