@@ -1078,24 +1078,8 @@ function noteVstatDamage(sess, row) {
   while (arr.length && now - arr[0].t > HINT_WIN_MS) arr.shift();
   const hits = arr.filter((x) => x.d >= HINT_DAMAGE);
   if (hits.length < HINT_MIN_WINDOWS) return;
-  /* 0.3-15 S1.3：真全屏时顶栏收着，提示条写不出来。这时不弹，只留一个「待提示」标志，
-     并且不受 120 秒冷却拦（因为屏幕上什么都没出现，冷却不该被消耗）。
-     同一会话只留一个待提示（hintPending），退出全屏后由界面补显示一次，不会连弹。 */
-  if (sess.hintFs) {
-    if (sess.hintPending) return;
-    sess.hintPending = true;
-    const medF = bwMedian(hits.map((x) => x.d));
-    writeRenderLog(`BW-HINT defer=fullscreen key=${sess.key} windows=${hits.length}/${arr.length} damageMed=${medF.toFixed(3)}`);
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('render:bitrate-hint', {
-        key: sess.key,
-        windows: hits.length,
-        damageMed: Number(medF.toFixed(3)),
-        deferred: true
-      });
-    }
-    return;
-  }
+  /* 0.3-25：真全屏时不再「不弹、只留 pending」。提示条现在由全屏浮层窗画（主窗顶栏虽然收着，
+     浮层窗在画面之上），所以全屏和窗口态走同一条显示路径，冷却也一视同仁。 */
   const lastAt = Number(sess.hintAt) || 0;
   if (lastAt && now - lastAt < HINT_COOLDOWN_MS) {   // lastAt=0 = 这场还没提示过
     writeRenderLog(`BW-HINT skip=cooldown key=${sess.key} windows=${hits.length}/${arr.length} sinceLastMs=${now - lastAt}`);
@@ -2123,13 +2107,28 @@ function registerIpc() {
 
   ipcMain.handle('chrome:sync', (_event, payload) => {
     const s = payload || {};
-    if (!s.on) { hideChromeWindow(); return { ok: true, on: false }; }
+    /* 0.3-25：这一层窗不再只画状态栏/悬浮球，也画「当前网速较低」提示条。
+       所以只要提示条要显示，就算状态栏和悬浮球都关着，也不能把窗藏起来。 */
+    const want = !!s.on || !!s.hint;
+    if (!want) { hideChromeWindow(); return { ok: true, on: false }; }
     const w = ensureChromeWindow();
     if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
-    const d = screen.getDisplayMatching(mainWindow.getBounds());
-    if (w.getBounds().width !== d.bounds.width || w.getBounds().height !== d.bounds.height ||
-        w.getBounds().x !== d.bounds.x || w.getBounds().y !== d.bounds.y) {
-      w.setBounds(d.bounds);
+    if (s.compact && s.rect) {
+      // 窗口模式：只在主窗顶部压一条窄带画提示，不整屏铺一层透明窗。
+      const zf = mainWindow.webContents.getZoomFactor() || 1;
+      const cb = mainWindow.getContentBounds();
+      w.setBounds({
+        x: Math.round(cb.x + (Number(s.rect.x) || 0) * zf),
+        y: Math.round(cb.y + (Number(s.rect.y) || 0) * zf),
+        width: Math.max(1, Math.round((Number(s.rect.w) || 0) * zf)),
+        height: Math.max(1, Math.round((Number(s.rect.h) || 0) * zf))
+      });
+    } else {
+      const d = screen.getDisplayMatching(mainWindow.getBounds());
+      if (w.getBounds().width !== d.bounds.width || w.getBounds().height !== d.bounds.height ||
+          w.getBounds().x !== d.bounds.x || w.getBounds().y !== d.bounds.y) {
+        w.setBounds(d.bounds);
+      }
     }
     if (!w.isVisible()) w.showInactive();
     if (chromeReady) w.webContents.send('chrome:state', s);

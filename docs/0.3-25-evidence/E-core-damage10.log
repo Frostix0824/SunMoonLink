@@ -1,0 +1,653 @@
+smcore replay  D:\dev\SunMoonLink\core\build\t15\clean3.264  1920x1080@60
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+  ipc watch -> 恢复输入
+  ipc rect -> 0,134 1200x672
+[init] +  0.006s 完成 overlay 创建，耗时 6 ms
+[init] +  0.006s 开始 D3D11 设备创建
+[   0.011] I ---- DXGI adapters ----
+[   0.011] I adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:000131CE flags=0x0
+[   0.011] I     output[0] "\\.\DISPLAY1" monitor=0x0000000000010001 rect=(0,0)-(2560,1440) attached=1
+[   0.011] I     output[1] "\\.\DISPLAY2" monitor=0x0000000000010003 rect=(-2560,0)-(0,1600) attached=1
+[   0.011] I adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00028182 flags=0x0
+[   0.011] I     (no outputs: not driving a display)
+[   0.011] I adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00027C02 flags=0x0
+[   0.011] I     (no outputs: not driving a display)
+[   0.011] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:000157F5 flags=0x2
+[   0.011] I     (no outputs: not driving a display)
+[   0.011] I ---- end adapters ----
+[   0.011] I monitor 0x0000000000010001 is driven by the selected adapter
+  replay: 5400 个访问单元, 17306976 字节, 按 60 fps 喂入
+  replay: 人为丢包，每 10 个 AU 丢 1 个（序号照走）
+[   0.163] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.163] I selected adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE vram=7956MB luid=00000000:000131CE
+[init] +  0.163s 完成 D3D11 设备创建，耗时 157 ms
+[init] +  0.163s 开始 adapter 选择
+[init]   选中的 adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" LUID=00000000:000131CE VRAM=7956 MB vendor=0x10DE 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:000131CE）
+[init] +  0.163s 完成 adapter 选择，耗时 0 ms
+[init] +  0.163s 开始 渲染器初始化
+[   0.170] I video processor available on this device
+[   0.172] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.171s 完成 渲染器初始化，耗时 8 ms
+[init] +  0.171s 开始 解码器初始化
+[   0.172] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.172] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[init] +  0.172s 完成 解码器初始化，耗时 1 ms
+[init] +  0.172s 初始化设备完成，等首帧（到这里为止 172 ms）
+  画面输出就绪: 1920x1080 | 解码 h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.175] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x000000000130062C
+[   0.175] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x000000000130062C
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+[   0.175] I host dpi=96 (scale 100%)
+[   0.176] I overlay placed: 680,427 1200x672 (host client 1200x806 at screen 680,293, dpi 96)
+[   0.176] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+[   0.176] I ResizeBuffers ok: 1200x672
+  [探测] 整 AU 软解 12601 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   0.181] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.181] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[   0.181] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   0.207] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   0.207] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[init] 就绪：第 1 帧已解码，T2 起 207 ms（收到 16 / 解码 1 / 显示 0 / visible=1）
+[   0.302] W CreateShaderResourceView(mode=0 plane=0 slice=27 first=54 fmt=103) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.302] W CreateShaderResourceView(mode=1 plane=0 slice=27 first=54 fmt=61) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.302] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   0.303] I video processor conversion ready: NV12 1920x1080 -> BGRA (video engine, no CPU copy)
+[   0.303] I 画幅映射: 缓冲 1200x672 视频 1920x1080 -> 矩形 2,0 1195x672（等比系数 0.6222）
+[   0.325] I ffmpeg[16] reference picture missing during reorder
+[   0.325] I ffmpeg[16] reference picture missing during reorder
+[   0.325] I ffmpeg[16] Missing reference picture, default is 65556
+[   0.325] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=126999 q=1 fps=150.0
+[   0.748] I ffmpeg[16] reference picture missing during reorder
+[   0.748] I ffmpeg[16] reference picture missing during reorder
+[   0.748] I ffmpeg[16] Missing reference picture, default is 65556
+[   0.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=26267 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=41300 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=38899 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=39985 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=41779 q=0 fps=55.0
+[   1.749] I ffmpeg[16] reference picture missing during reorder
+[   1.749] I ffmpeg[16] reference picture missing during reorder
+[   1.749] I ffmpeg[16] Missing reference picture, default is 65556
+[   1.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=29445 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=48126 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=46774 q=0 fps=55.0
+[   2.177] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[   2.250] I ffmpeg[16] reference picture missing during reorder
+[   2.250] I ffmpeg[16] reference picture missing during reorder
+[   2.250] I ffmpeg[16] Missing reference picture, default is 65556
+[   2.250] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=44886 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=47422 q=0 fps=55.0
+[   2.749] I ffmpeg[16] reference picture missing during reorder
+[   2.749] I ffmpeg[16] reference picture missing during reorder
+[   2.749] I ffmpeg[16] Missing reference picture, default is 65556
+[   2.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=33047 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=46111 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=40913 q=0 fps=55.0
+[   3.249] I ffmpeg[16] reference picture missing during reorder
+[   3.249] I ffmpeg[16] reference picture missing during reorder
+[   3.249] I ffmpeg[16] Missing reference picture, default is 65556
+[   3.249] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=39290 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=40589 q=0 fps=55.0
+[   3.733] I ffmpeg[16] reference picture missing during reorder
+[   3.733] I ffmpeg[16] reference picture missing during reorder
+[   3.733] I ffmpeg[16] Missing reference picture, default is 65554
+[   3.733] I ffmpeg[16] Missing reference picture, default is 65554
+recv: lastPktAgo=-1ms bytes=22487 q=0 fps=55.0
+[   3.915] I ffmpeg[16] reference picture missing during reorder
+[   3.915] I ffmpeg[16] reference picture missing during reorder
+[   3.915] I ffmpeg[16] Missing reference picture, default is 65546
+[   3.915] I ffmpeg[16] Missing reference picture, default is 65546
+recv: lastPktAgo=-1ms bytes=34064 q=0 fps=55.0
+[   3.981] I ffmpeg[16] reference picture missing during reorder
+[   3.981] I ffmpeg[16] Missing reference picture, default is 65554
+[   3.999] I ffmpeg[16] mmco: unref short failure
+[   4.178] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=-1ms bytes=32684 q=0 fps=55.0
+[   4.231] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=30775 q=1 fps=55.0
+[   4.416] I ffmpeg[16] reference picture missing during reorder
+[   4.416] I ffmpeg[16] reference picture missing during reorder
+[   4.416] I ffmpeg[16] Missing reference picture, default is 65546
+[   4.416] I ffmpeg[16] Missing reference picture, default is 65546
+[   4.483] I ffmpeg[16] reference picture missing during reorder
+[   4.483] I ffmpeg[16] Missing reference picture, default is 65554
+[   4.499] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=31554 q=0 fps=55.0
+[   4.749] I ffmpeg[16] reference picture missing during reorder
+[   4.749] I ffmpeg[16] reference picture missing during reorder
+[   4.749] I ffmpeg[16] Missing reference picture, default is 65556
+[   4.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=29973 q=0 fps=55.0
+[   4.917] I ffmpeg[16] reference picture missing during reorder
+[   4.917] I ffmpeg[16] reference picture missing during reorder
+[   4.917] I ffmpeg[16] Missing reference picture, default is 65546
+[   4.917] I ffmpeg[16] Missing reference picture, default is 65546
+[   4.981] I ffmpeg[16] reference picture missing during reorder
+[   4.981] I ffmpeg[16] Missing reference picture, default is 65554
+recv: lastPktAgo=-1ms bytes=22581 q=0 fps=55.0
+[   4.999] I ffmpeg[16] mmco: unref short failure
+  [  5s] 收到 279 帧 / 解码 277 / 显示 277 / 平均每帧 3472 字节 / 55.8 fps / 渲染 0.16 ms / 队列 0 (峰值 13) / 帧 1920x1080 / SPS 到达 21 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[   5.177] I [输入] 绝对模式 | 采样 102/s | 位置 0/s | 最大间隔 采样 24.6ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1867,1439
+[   5.177] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=-1ms bytes=32739 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=38548 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=35428 q=0 fps=55.0
+[   5.748] I ffmpeg[16] reference picture missing during reorder
+[   5.748] I ffmpeg[16] reference picture missing during reorder
+[   5.748] I ffmpeg[16] Missing reference picture, default is 65556
+[   5.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=34052 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=32613 q=0 fps=55.0
+[   6.180] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=-1ms bytes=40494 q=0 fps=50.0
+[   6.248] I ffmpeg[16] reference picture missing during reorder
+[   6.248] I ffmpeg[16] reference picture missing during reorder
+[   6.248] I ffmpeg[16] Missing reference picture, default is 65556
+[   6.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=43343 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=40838 q=0 fps=55.0
+[   6.749] I ffmpeg[16] reference picture missing during reorder
+[   6.749] I ffmpeg[16] reference picture missing during reorder
+[   6.749] I ffmpeg[16] Missing reference picture, default is 65556
+[   6.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=36775 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=32984 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=39115 q=0 fps=50.0
+[   7.249] I ffmpeg[16] reference picture missing during reorder
+[   7.249] I ffmpeg[16] reference picture missing during reorder
+[   7.249] I ffmpeg[16] Missing reference picture, default is 65556
+[   7.249] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=42021 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=39264 q=1 fps=60.0
+[   7.750] I ffmpeg[16] reference picture missing during reorder
+[   7.750] I ffmpeg[16] reference picture missing during reorder
+[   7.750] I ffmpeg[16] Missing reference picture, default is 65556
+[   7.750] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=36100 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=22628 q=0 fps=55.0
+[   8.180] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=-1ms bytes=31532 q=0 fps=50.0
+[   8.216] I ffmpeg[16] reference picture missing during reorder
+[   8.216] I ffmpeg[16] reference picture missing during reorder
+[   8.216] I ffmpeg[16] Missing reference picture, default is 65548
+[   8.216] I ffmpeg[16] Missing reference picture, default is 65548
+[   8.267] I ffmpeg[16] reference picture missing during reorder
+[   8.267] I ffmpeg[16] Missing reference picture, default is 65558
+recv: lastPktAgo=-1ms bytes=32088 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=32529 q=0 fps=55.0
+[   8.748] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=30816 q=0 fps=55.0
+[   8.915] I ffmpeg[16] reference picture missing during reorder
+[   8.915] I ffmpeg[16] reference picture missing during reorder
+[   8.915] I ffmpeg[16] Missing reference picture, default is 65546
+[   8.915] I ffmpeg[16] Missing reference picture, default is 65546
+[   8.982] I ffmpeg[16] reference picture missing during reorder
+[   8.982] I ffmpeg[16] Missing reference picture, default is 65554
+[   8.998] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=20426 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=31063 q=0 fps=50.0
+[   9.249] I ffmpeg[16] reference picture missing during reorder
+[   9.249] I ffmpeg[16] reference picture missing during reorder
+[   9.249] I ffmpeg[16] Missing reference picture, default is 65556
+[   9.249] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=34725 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=35558 q=0 fps=55.0
+[   9.748] I ffmpeg[16] reference picture missing during reorder
+[   9.748] I ffmpeg[16] reference picture missing during reorder
+[   9.748] I ffmpeg[16] Missing reference picture, default is 65556
+[   9.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=36940 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=29581 q=0 fps=55.0
+VSTAT recv=1448 req=0 err=0 gap=35 ses=0 host=-1 dec=0.2/0.2/0.6 q=5.2/2.2/225.4 au=541 fr=538 mg=0 lost=60 mx=0
+  [ 10s] 收到 549 帧 / 解码 547 / 显示 547 / 平均每帧 3339 字节 / 54.0 fps / 渲染 0.19 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 41 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  10.176] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 24.6ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1867,1439
+[  10.176] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  10.181] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=-1ms bytes=37825 q=0 fps=50.0
+[  10.249] I ffmpeg[16] reference picture missing during reorder
+[  10.249] I ffmpeg[16] reference picture missing during reorder
+[  10.249] I ffmpeg[16] Missing reference picture, default is 65556
+[  10.249] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=39263 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=37326 q=0 fps=55.0
+[  10.748] I ffmpeg[16] reference picture missing during reorder
+[  10.748] I ffmpeg[16] reference picture missing during reorder
+[  10.748] I ffmpeg[16] Missing reference picture, default is 65556
+[  10.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=37280 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=26087 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=34575 q=0 fps=50.0
+[  11.248] I ffmpeg[16] reference picture missing during reorder
+[  11.248] I ffmpeg[16] reference picture missing during reorder
+[  11.248] I ffmpeg[16] Missing reference picture, default is 65556
+[  11.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=34531 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=34147 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=36569 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=21561 q=0 fps=55.0
+[  12.183] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=-1ms bytes=32591 q=1 fps=55.0
+[  12.248] I ffmpeg[16] reference picture missing during reorder
+[  12.249] I ffmpeg[16] reference picture missing during reorder
+[  12.249] I ffmpeg[16] Missing reference picture, default is 65556
+[  12.249] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=32351 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=34324 q=0 fps=55.0
+[  12.748] I ffmpeg[16] reference picture missing during reorder
+[  12.748] I ffmpeg[16] reference picture missing during reorder
+[  12.748] I ffmpeg[16] Missing reference picture, default is 65556
+[  12.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=31707 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=21670 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=36098 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=34693 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=38050 q=0 fps=55.0
+[  13.749] I ffmpeg[16] reference picture missing during reorder
+[  13.749] I ffmpeg[16] reference picture missing during reorder
+[  13.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  13.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=37356 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=28955 q=0 fps=50.0
+[  14.184] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=-1ms bytes=43587 q=0 fps=55.0
+[  14.248] I ffmpeg[16] reference picture missing during reorder
+[  14.248] I ffmpeg[16] reference picture missing during reorder
+[  14.248] I ffmpeg[16] Missing reference picture, default is 65556
+[  14.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=45393 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=48478 q=0 fps=55.0
+[  14.749] I ffmpeg[16] reference picture missing during reorder
+[  14.749] I ffmpeg[16] reference picture missing during reorder
+[  14.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  14.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=44460 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=32688 q=0 fps=50.0
+  [ 15s] 收到 819 帧 / 解码 817 / 显示 817 / 平均每帧 3322 字节 / 54.0 fps / 渲染 0.20 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 61 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  15.175] I [输入] 绝对模式 | 采样 120/s | 位置 0/s | 最大间隔 采样 24.6ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1867,1439
+[  15.175] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=-1ms bytes=47143 q=0 fps=55.0
+[  15.250] I ffmpeg[16] reference picture missing during reorder
+[  15.250] I ffmpeg[16] reference picture missing during reorder
+[  15.250] I ffmpeg[16] Missing reference picture, default is 65556
+[  15.250] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=44482 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=44746 q=0 fps=55.0
+[  15.733] I ffmpeg[16] reference picture missing during reorder
+[  15.733] I ffmpeg[16] reference picture missing during reorder
+[  15.733] I ffmpeg[16] Missing reference picture, default is 65554
+[  15.733] I ffmpeg[16] Missing reference picture, default is 65554
+recv: lastPktAgo=-1ms bytes=37103 q=0 fps=55.0
+[  15.916] I ffmpeg[16] reference picture missing during reorder
+[  15.916] I ffmpeg[16] reference picture missing during reorder
+[  15.916] I ffmpeg[16] Missing reference picture, default is 65546
+[  15.916] I ffmpeg[16] Missing reference picture, default is 65546
+[  15.982] I ffmpeg[16] reference picture missing during reorder
+[  15.982] I ffmpeg[16] Missing reference picture, default is 65554
+[  15.999] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=18655 q=0 fps=50.0
+[  16.186] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=-1ms bytes=36532 q=0 fps=55.0
+[  16.232] I ffmpeg[16] mmco: unref short failure
+[  16.415] I ffmpeg[16] reference picture missing during reorder
+[  16.415] I ffmpeg[16] reference picture missing during reorder
+[  16.415] I ffmpeg[16] Missing reference picture, default is 65546
+[  16.415] I ffmpeg[16] Missing reference picture, default is 65546
+recv: lastPktAgo=-1ms bytes=34769 q=0 fps=55.0
+[  16.483] I ffmpeg[16] reference picture missing during reorder
+[  16.483] I ffmpeg[16] Missing reference picture, default is 65554
+[  16.498] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=36266 q=1 fps=60.0
+[  16.749] I ffmpeg[16] reference picture missing during reorder
+[  16.749] I ffmpeg[16] reference picture missing during reorder
+[  16.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  16.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=33446 q=1 fps=55.0
+recv: lastPktAgo=-1ms bytes=31442 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=28646 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=39819 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=38450 q=0 fps=55.0
+[  17.747] I ffmpeg[16] reference picture missing during reorder
+[  17.747] I ffmpeg[16] reference picture missing during reorder
+[  17.747] I ffmpeg[16] Missing reference picture, default is 65556
+[  17.747] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=37567 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=39590 q=0 fps=50.0
+[  18.187] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=-1ms bytes=29881 q=0 fps=55.0
+[  18.248] I ffmpeg[16] reference picture missing during reorder
+[  18.248] I ffmpeg[16] reference picture missing during reorder
+[  18.248] I ffmpeg[16] Missing reference picture, default is 65556
+[  18.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=46411 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=42374 q=0 fps=55.0
+[  18.749] I ffmpeg[16] reference picture missing during reorder
+[  18.749] I ffmpeg[16] reference picture missing during reorder
+[  18.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  18.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=37181 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=39373 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=29659 q=0 fps=55.0
+[  19.248] I ffmpeg[16] reference picture missing during reorder
+[  19.248] I ffmpeg[16] reference picture missing during reorder
+[  19.248] I ffmpeg[16] Missing reference picture, default is 65556
+[  19.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=44671 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=40305 q=0 fps=55.0
+[  19.748] I ffmpeg[16] reference picture missing during reorder
+[  19.748] I ffmpeg[16] reference picture missing during reorder
+[  19.748] I ffmpeg[16] Missing reference picture, default is 65556
+[  19.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=33801 q=0 fps=55.0
+VSTAT recv=1435 req=0 err=0 gap=35 ses=0 host=-1 dec=0.1/0.2/0.4 q=1.3/2.0/2.5 au=540 fr=540 mg=0 lost=60 mx=0
+recv: lastPktAgo=-1ms bytes=33045 q=0 fps=50.0
+  [ 20s] 收到 1089 帧 / 解码 1087 / 显示 1087 / 平均每帧 3327 字节 / 54.0 fps / 渲染 0.22 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 81 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  20.176] I [输入] 绝对模式 | 采样 120/s | 位置 0/s | 最大间隔 采样 24.6ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1867,1439
+[  20.176] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  20.187] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[  20.232] I ffmpeg[16] reference picture missing during reorder
+[  20.232] I ffmpeg[16] reference picture missing during reorder
+[  20.232] I ffmpeg[16] Missing reference picture, default is 65554
+[  20.232] I ffmpeg[16] Missing reference picture, default is 65554
+recv: lastPktAgo=-1ms bytes=25336 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=37321 q=1 fps=60.0
+recv: lastPktAgo=-1ms bytes=30487 q=0 fps=55.0
+[  20.748] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=29489 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=35344 q=0 fps=55.0
+[  21.250] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=21312 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=36138 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=35433 q=0 fps=55.0
+[  21.749] I ffmpeg[16] reference picture missing during reorder
+[  21.749] I ffmpeg[16] reference picture missing during reorder
+[  21.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  21.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=32657 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=41624 q=0 fps=55.0
+[  22.188] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[  22.249] I ffmpeg[16] reference picture missing during reorder
+[  22.249] I ffmpeg[16] reference picture missing during reorder
+[  22.249] I ffmpeg[16] Missing reference picture, default is 65556
+[  22.249] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=25137 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=41337 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=37928 q=0 fps=55.0
+[  22.749] I ffmpeg[16] reference picture missing during reorder
+[  22.749] I ffmpeg[16] reference picture missing during reorder
+[  22.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  22.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=33937 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=39794 q=0 fps=55.0
+[  23.250] I ffmpeg[16] reference picture missing during reorder
+[  23.250] I ffmpeg[16] reference picture missing during reorder
+[  23.250] I ffmpeg[16] Missing reference picture, default is 65556
+[  23.250] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=22465 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=38452 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=33828 q=0 fps=55.0
+[  23.748] I ffmpeg[16] reference picture missing during reorder
+[  23.748] I ffmpeg[16] reference picture missing during reorder
+[  23.748] I ffmpeg[16] Missing reference picture, default is 65556
+[  23.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=28281 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=31606 q=0 fps=55.0
+[  24.189] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=-1ms bytes=21940 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=34129 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=31355 q=0 fps=55.0
+[  24.750] I ffmpeg[16] reference picture missing during reorder
+[  24.750] I ffmpeg[16] reference picture missing during reorder
+[  24.750] I ffmpeg[16] Missing reference picture, default is 65556
+[  24.750] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=29197 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=33554 q=0 fps=55.0
+  [ 25s] 收到 1359 帧 / 解码 1357 / 显示 1357 / 平均每帧 3258 字节 / 54.0 fps / 渲染 0.19 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 101 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  25.175] I [输入] 绝对模式 | 采样 120/s | 位置 0/s | 最大间隔 采样 24.6ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1867,1439
+[  25.175] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  25.249] I ffmpeg[16] reference picture missing during reorder
+[  25.249] I ffmpeg[16] reference picture missing during reorder
+[  25.249] I ffmpeg[16] Missing reference picture, default is 65556
+[  25.249] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=22244 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=39224 q=1 fps=60.0
+recv: lastPktAgo=-1ms bytes=36639 q=0 fps=55.0
+[  25.749] I ffmpeg[16] reference picture missing during reorder
+[  25.749] I ffmpeg[16] reference picture missing during reorder
+[  25.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  25.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=36683 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=42492 q=0 fps=55.0
+[  26.190] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[  26.249] I ffmpeg[16] reference picture missing during reorder
+[  26.249] I ffmpeg[16] reference picture missing during reorder
+[  26.249] I ffmpeg[16] Missing reference picture, default is 65556
+[  26.249] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=29836 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=47927 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=46098 q=0 fps=55.0
+[  26.748] I ffmpeg[16] reference picture missing during reorder
+[  26.748] I ffmpeg[16] reference picture missing during reorder
+[  26.748] I ffmpeg[16] Missing reference picture, default is 65556
+[  26.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=43196 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=45116 q=0 fps=55.0
+[  27.248] I ffmpeg[16] reference picture missing during reorder
+[  27.248] I ffmpeg[16] reference picture missing during reorder
+[  27.248] I ffmpeg[16] Missing reference picture, default is 65556
+[  27.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=29152 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=45991 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=40123 q=0 fps=55.0
+[  27.749] I ffmpeg[16] reference picture missing during reorder
+[  27.749] I ffmpeg[16] reference picture missing during reorder
+[  27.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  27.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=37697 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=38670 q=0 fps=55.0
+[  28.191] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[  28.232] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=22563 q=0 fps=55.0
+[  28.416] I ffmpeg[16] reference picture missing during reorder
+[  28.416] I ffmpeg[16] reference picture missing during reorder
+[  28.416] I ffmpeg[16] Missing reference picture, default is 65546
+[  28.416] I ffmpeg[16] Missing reference picture, default is 65546
+recv: lastPktAgo=-1ms bytes=34881 q=0 fps=55.0
+[  28.482] I ffmpeg[16] reference picture missing during reorder
+[  28.482] I ffmpeg[16] Missing reference picture, default is 65554
+[  28.499] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=33579 q=0 fps=55.0
+[  28.748] I ffmpeg[16] reference picture missing during reorder
+[  28.748] I ffmpeg[16] reference picture missing during reorder
+[  28.748] I ffmpeg[16] Missing reference picture, default is 65556
+[  28.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=32303 q=0 fps=50.0
+[  28.916] I ffmpeg[16] reference picture missing during reorder
+[  28.916] I ffmpeg[16] reference picture missing during reorder
+[  28.916] I ffmpeg[16] Missing reference picture, default is 65546
+[  28.916] I ffmpeg[16] Missing reference picture, default is 65546
+[  28.982] I ffmpeg[16] reference picture missing during reorder
+[  28.982] I ffmpeg[16] Missing reference picture, default is 65554
+[  28.999] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=36731 q=1 fps=60.0
+recv: lastPktAgo=-1ms bytes=37378 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=27838 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=36118 q=0 fps=50.0
+[  29.748] I ffmpeg[16] reference picture missing during reorder
+[  29.748] I ffmpeg[16] reference picture missing during reorder
+[  29.748] I ffmpeg[16] Missing reference picture, default is 65556
+[  29.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=41406 q=0 fps=55.0
+VSTAT recv=1377 req=0 err=0 gap=35 ses=0 host=-1 dec=0.1/0.2/0.3 q=1.3/2.0/2.3 au=540 fr=540 mg=0 lost=60 mx=0
+recv: lastPktAgo=-1ms bytes=41206 q=0 fps=55.0
+  [ 30s] 收到 1629 帧 / 解码 1627 / 显示 1627 / 平均每帧 3286 字节 / 54.0 fps / 渲染 0.17 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 121 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  30.175] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 24.6ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1867,1439
+[  30.175] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  30.191] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[  30.248] I ffmpeg[16] reference picture missing during reorder
+[  30.248] I ffmpeg[16] reference picture missing during reorder
+[  30.248] I ffmpeg[16] Missing reference picture, default is 65556
+[  30.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=45230 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=35285 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=37454 q=0 fps=50.0
+[  30.750] I ffmpeg[16] reference picture missing during reorder
+[  30.750] I ffmpeg[16] reference picture missing during reorder
+[  30.750] I ffmpeg[16] Missing reference picture, default is 65556
+[  30.750] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=39876 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=38581 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=39146 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=32727 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=39786 q=0 fps=50.0
+[  31.749] I ffmpeg[16] reference picture missing during reorder
+[  31.749] I ffmpeg[16] reference picture missing during reorder
+[  31.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  31.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=44089 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=49630 q=1 fps=60.0
+[  32.193] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[  32.248] I ffmpeg[16] reference picture missing during reorder
+[  32.248] I ffmpeg[16] reference picture missing during reorder
+[  32.248] I ffmpeg[16] Missing reference picture, default is 65556
+[  32.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=47464 q=1 fps=55.0
+recv: lastPktAgo=-1ms bytes=36281 q=1 fps=55.0
+recv: lastPktAgo=-1ms bytes=44775 q=0 fps=50.0
+[  32.749] I ffmpeg[16] reference picture missing during reorder
+[  32.749] I ffmpeg[16] reference picture missing during reorder
+[  32.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  32.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=44972 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=40780 q=0 fps=55.0
+[  33.248] I ffmpeg[16] reference picture missing during reorder
+[  33.248] I ffmpeg[16] reference picture missing during reorder
+[  33.248] I ffmpeg[16] Missing reference picture, default is 65556
+[  33.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=41083 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=30073 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=36336 q=0 fps=50.0
+[  33.732] I ffmpeg[16] reference picture missing during reorder
+[  33.732] I ffmpeg[16] reference picture missing during reorder
+[  33.732] I ffmpeg[16] Missing reference picture, default is 65554
+[  33.732] I ffmpeg[16] Missing reference picture, default is 65554
+recv: lastPktAgo=-1ms bytes=32280 q=0 fps=55.0
+[  33.916] I ffmpeg[16] reference picture missing during reorder
+[  33.916] I ffmpeg[16] reference picture missing during reorder
+[  33.916] I ffmpeg[16] Missing reference picture, default is 65546
+[  33.916] I ffmpeg[16] Missing reference picture, default is 65546
+[  33.982] I ffmpeg[16] reference picture missing during reorder
+[  33.982] I ffmpeg[16] Missing reference picture, default is 65554
+[  33.998] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=32257 q=0 fps=55.0
+[  34.194] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[  34.232] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=33089 q=0 fps=55.0
+[  34.416] I ffmpeg[16] reference picture missing during reorder
+[  34.416] I ffmpeg[16] reference picture missing during reorder
+[  34.416] I ffmpeg[16] Missing reference picture, default is 65546
+[  34.416] I ffmpeg[16] Missing reference picture, default is 65546
+[  34.482] I ffmpeg[16] reference picture missing during reorder
+[  34.482] I ffmpeg[16] Missing reference picture, default is 65554
+[  34.499] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=17878 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=32201 q=0 fps=50.0
+[  34.749] I ffmpeg[16] reference picture missing during reorder
+[  34.749] I ffmpeg[16] reference picture missing during reorder
+[  34.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  34.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=30959 q=0 fps=55.0
+[  34.915] I ffmpeg[16] reference picture missing during reorder
+[  34.915] I ffmpeg[16] reference picture missing during reorder
+[  34.915] I ffmpeg[16] Missing reference picture, default is 65546
+[  34.915] I ffmpeg[16] Missing reference picture, default is 65546
+[  34.982] I ffmpeg[16] reference picture missing during reorder
+[  34.982] I ffmpeg[16] Missing reference picture, default is 65554
+[  34.998] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=33989 q=0 fps=55.0
+  [ 35s] 收到 1899 帧 / 解码 1897 / 显示 1897 / 平均每帧 3308 字节 / 54.0 fps / 渲染 0.16 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 141 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  35.175] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 24.6ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1867,1439
+[  35.175] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=-1ms bytes=37003 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=23507 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=35836 q=0 fps=50.0
+[  35.749] I ffmpeg[16] reference picture missing during reorder
+[  35.749] I ffmpeg[16] reference picture missing during reorder
+[  35.749] I ffmpeg[16] Missing reference picture, default is 65556
+[  35.749] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=40981 q=1 fps=60.0
+recv: lastPktAgo=-1ms bytes=46362 q=0 fps=55.0
+[  36.194] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[  36.248] I ffmpeg[16] reference picture missing during reorder
+[  36.248] I ffmpeg[16] reference picture missing during reorder
+[  36.248] I ffmpeg[16] Missing reference picture, default is 65556
+[  36.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=39158 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=27084 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=40946 q=0 fps=55.0
+[  36.748] I ffmpeg[16] reference picture missing during reorder
+[  36.748] I ffmpeg[16] reference picture missing during reorder
+[  36.748] I ffmpeg[16] Missing reference picture, default is 65556
+[  36.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=41370 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=44722 q=0 fps=55.0
+[  37.248] I ffmpeg[16] reference picture missing during reorder
+[  37.248] I ffmpeg[16] reference picture missing during reorder
+[  37.248] I ffmpeg[16] Missing reference picture, default is 65556
+[  37.248] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=38578 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=24936 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=36913 q=0 fps=55.0
+[  37.748] I ffmpeg[16] reference picture missing during reorder
+[  37.748] I ffmpeg[16] reference picture missing during reorder
+[  37.748] I ffmpeg[16] Missing reference picture, default is 65556
+[  37.748] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=34990 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=35239 q=0 fps=55.0
+[  38.195] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[  38.215] I ffmpeg[16] reference picture missing during reorder
+[  38.215] I ffmpeg[16] reference picture missing during reorder
+[  38.215] I ffmpeg[16] Missing reference picture, default is 65548
+[  38.215] I ffmpeg[16] Missing reference picture, default is 65548
+[  38.266] I ffmpeg[16] reference picture missing during reorder
+[  38.266] I ffmpeg[16] Missing reference picture, default is 65558
+recv: lastPktAgo=-1ms bytes=30808 q=0 fps=55.0
+recv: lastPktAgo=-1ms bytes=18495 q=0 fps=50.0
+recv: lastPktAgo=-1ms bytes=33348 q=0 fps=55.0
+[  38.750] I ffmpeg[16] mmco: unref short failure
+[  38.916] I ffmpeg[16] reference picture missing during reorder
+[  38.916] I ffmpeg[16] reference picture missing during reorder
+[  38.916] I ffmpeg[16] Missing reference picture, default is 65546
+[  38.916] I ffmpeg[16] Missing reference picture, default is 65546
+recv: lastPktAgo=-1ms bytes=31877 q=0 fps=55.0
+[  38.982] I ffmpeg[16] reference picture missing during reorder
+[  38.982] I ffmpeg[16] Missing reference picture, default is 65554
+[  38.999] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=32151 q=0 fps=55.0
+[  39.249] I ffmpeg[16] reference picture missing during reorder
+[  39.249] I ffmpeg[16] reference picture missing during reorder
+[  39.249] I ffmpeg[16] Missing reference picture, default is 65556
+[  39.249] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=32280 q=0 fps=55.0

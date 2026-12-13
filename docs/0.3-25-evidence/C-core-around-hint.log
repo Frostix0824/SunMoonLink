@@ -1,0 +1,1613 @@
+smcore replay  D:\dev\SunMoonLink\core\build\t15\merged6.264  1920x1080@60
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+  ipc watch -> 恢复输入
+  ipc rect -> 0,134 1200x672
+[init] +  0.006s 完成 overlay 创建，耗时 6 ms
+[init] +  0.006s 开始 D3D11 设备创建
+[   0.011] I ---- DXGI adapters ----
+[   0.011] I adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:000131CE flags=0x0
+[   0.011] I     output[0] "\\.\DISPLAY1" monitor=0x0000000000010001 rect=(0,0)-(2560,1440) attached=1
+[   0.012] I     output[1] "\\.\DISPLAY2" monitor=0x0000000000010003 rect=(-2560,0)-(0,1600) attached=1
+[   0.012] I adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00028182 flags=0x0
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00027C02 flags=0x0
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:000157F5 flags=0x2
+[   0.012] I     (no outputs: not driving a display)
+[   0.012] I ---- end adapters ----
+[   0.012] I monitor 0x0000000000010001 is driven by the selected adapter
+  replay: 5760 个访问单元, 34581540 字节, 按 60 fps 喂入
+  replay: 人为丢包，每 6 个 AU 丢 1 个（序号照走）
+[   0.164] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.164] I selected adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE vram=7956MB luid=00000000:000131CE
+[init] +  0.163s 完成 D3D11 设备创建，耗时 157 ms
+[init] +  0.163s 开始 adapter 选择
+[init]   选中的 adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" LUID=00000000:000131CE VRAM=7956 MB vendor=0x10DE 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:000131CE）
+[init] +  0.163s 完成 adapter 选择，耗时 0 ms
+[init] +  0.163s 开始 渲染器初始化
+[   0.170] I video processor available on this device
+[   0.172] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.172s 完成 渲染器初始化，耗时 9 ms
+[init] +  0.172s 开始 解码器初始化
+[   0.173] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.173] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[init] +  0.173s 完成 解码器初始化，耗时 1 ms
+[init] +  0.173s 初始化设备完成，等首帧（到这里为止 173 ms）
+  画面输出就绪: 1920x1080 | 解码 h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.176] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000016C208A
+[   0.176] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000016C208A
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+[   0.176] I host dpi=96 (scale 100%)
+[   0.177] I overlay placed: 680,427 1200x672 (host client 1200x806 at screen 680,293, dpi 96)
+[   0.177] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+[   0.177] I ResizeBuffers ok: 1200x672
+[   0.181] I ffmpeg[16] Frame num change from 0 to 1
+  [探测] 整 AU 软解 17830 字节 -> 0x0，耗时 4.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 34 B / PPS 9 B）
+[   0.182] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.182] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[   0.182] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   0.192] I ffmpeg[16] Frame num change from 0 to 1
+[   0.208] I ffmpeg[16] Frame num change from 2 to 3
+[   0.209] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   0.209] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[init] 就绪：第 1 帧已解码，T2 起 209 ms（收到 14 / 解码 1 / 显示 0 / visible=1）
+[   0.303] W CreateShaderResourceView(mode=0 plane=0 slice=27 first=54 fmt=103) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.303] W CreateShaderResourceView(mode=1 plane=0 slice=27 first=54 fmt=61) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.303] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   0.303] I video processor conversion ready: NV12 1920x1080 -> BGRA (video engine, no CPU copy)
+[   0.303] I 画幅映射: 缓冲 1200x672 视频 1920x1080 -> 矩形 2,0 1195x672（等比系数 0.6222）
+[   0.306] I ffmpeg[16] Frame num change from 4 to 5
+[   0.316] I ffmpeg[16] Frame num change from 1 to 2
+[   0.323] I ffmpeg[16] reference picture missing during reorder
+[   0.323] I ffmpeg[16] reference picture missing during reorder
+[   0.323] I ffmpeg[16] Missing reference picture, default is 65548
+[   0.323] I ffmpeg[16] Missing reference picture, default is 65548
+[   0.323] I ffmpeg[16] Frame num change from 5 to 6
+[   0.327] I ffmpeg[16] reference picture missing during reorder
+[   0.327] I ffmpeg[16] Missing reference picture, default is 65562
+[   0.327] I ffmpeg[16] Frame num change from 7 to 8
+[   0.327] I ffmpeg[16] mmco: unref short failure
+[   0.327] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[   0.329] I ffmpeg[16] Frame num change from 0 to 1
+[   0.368] I ffmpeg[16] Frame num change from 4 to 5
+[   0.400] I ffmpeg[16] Missing reference picture, default is 65548
+[   0.400] I ffmpeg[16] Frame num change from 6 to 7
+[   0.417] I ffmpeg[16] Missing reference picture, default is 65556
+[   0.467] I ffmpeg[16] Frame num change from 1 to 2
+[   0.501] I ffmpeg[16] Frame num change from 3 to 4
+[   0.567] I ffmpeg[16] reference picture missing during reorder
+[   0.567] I ffmpeg[16] reference picture missing during reorder
+[   0.567] I ffmpeg[16] Missing reference picture, default is 65556
+[   0.567] I ffmpeg[16] Missing reference picture, default is 65556
+[   0.567] I ffmpeg[16] Frame num change from 7 to 8
+[   0.585] I ffmpeg[16] Frame num change from 0 to 1
+[   0.600] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=217786 q=1 fps=150.0
+[   0.617] I ffmpeg[16] Frame num change from 3 to 4
+[   0.651] I ffmpeg[16] Frame num change from 5 to 6
+[   0.669] I ffmpeg[16] Frame num change from 6 to 7
+[   0.768] I ffmpeg[16] Frame num change from 3 to 4
+[   0.800] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=58712 q=1 fps=50.0
+[   0.850] I ffmpeg[16] Frame num change from 0 to 1
+[   0.866] I ffmpeg[16] Frame num change from 2 to 3
+[   0.902] I ffmpeg[16] Frame num change from 4 to 5
+[   1.000] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=75287 q=0 fps=50.0
+[   1.067] I ffmpeg[16] reference picture missing during reorder
+[   1.067] I ffmpeg[16] reference picture missing during reorder
+[   1.067] I ffmpeg[16] Missing reference picture, default is 65548
+[   1.067] I ffmpeg[16] Missing reference picture, default is 65548
+[   1.067] I ffmpeg[16] Frame num change from 5 to 6
+[   1.101] I ffmpeg[16] reference picture missing during reorder
+[   1.101] I ffmpeg[16] Missing reference picture, default is 65562
+[   1.101] I ffmpeg[16] Frame num change from 7 to 8
+[   1.101] I ffmpeg[16] mmco: unref short failure
+[   1.101] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[   1.119] I ffmpeg[16] Frame num change from 0 to 1
+[   1.167] I ffmpeg[16] Frame num change from 4 to 5
+[   1.201] I ffmpeg[16] Missing reference picture, default is 65548
+[   1.201] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=76714 q=1 fps=50.0
+[   1.219] I ffmpeg[16] Missing reference picture, default is 65556
+[   1.269] I ffmpeg[16] Frame num change from 1 to 2
+[   1.301] I ffmpeg[16] Frame num change from 3 to 4
+[   1.367] I ffmpeg[16] reference picture missing during reorder
+[   1.367] I ffmpeg[16] reference picture missing during reorder
+[   1.367] I ffmpeg[16] Missing reference picture, default is 65556
+[   1.367] I ffmpeg[16] Missing reference picture, default is 65556
+[   1.367] I ffmpeg[16] Frame num change from 7 to 8
+[   1.384] I ffmpeg[16] Frame num change from 0 to 1
+[   1.400] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=85671 q=0 fps=50.0
+[   1.468] I ffmpeg[16] Frame num change from 6 to 7
+[   1.568] I ffmpeg[16] Frame num change from 3 to 4
+[   1.602] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=62647 q=0 fps=50.0
+[   1.651] I ffmpeg[16] Frame num change from 0 to 1
+[   1.668] I ffmpeg[16] Frame num change from 2 to 3
+[   1.701] I ffmpeg[16] Frame num change from 4 to 5
+[   1.802] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=72753 q=0 fps=50.0
+[   1.867] I ffmpeg[16] reference picture missing during reorder
+[   1.867] I ffmpeg[16] reference picture missing during reorder
+[   1.867] I ffmpeg[16] Missing reference picture, default is 65548
+[   1.867] I ffmpeg[16] Missing reference picture, default is 65548
+[   1.867] I ffmpeg[16] Frame num change from 5 to 6
+[   1.901] I ffmpeg[16] reference picture missing during reorder
+[   1.901] I ffmpeg[16] Missing reference picture, default is 65562
+[   1.901] I ffmpeg[16] Frame num change from 7 to 8
+[   1.901] I ffmpeg[16] mmco: unref short failure
+[   1.901] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[   1.918] I ffmpeg[16] Frame num change from 0 to 1
+[   1.968] I ffmpeg[16] Frame num change from 4 to 5
+[   2.000] I ffmpeg[16] Missing reference picture, default is 65548
+[   2.000] I ffmpeg[16] Frame num change from 6 to 7
+[   2.018] I ffmpeg[16] reference picture missing during reorder
+[   2.018] I ffmpeg[16] reference picture missing during reorder
+[   2.018] I ffmpeg[16] reference picture missing during reorder
+[   2.018] I ffmpeg[16] Missing reference picture, default is 65554
+[   2.018] I ffmpeg[16] Missing reference picture, default is 65554
+[   2.018] I ffmpeg[16] Missing reference picture, default is 65554
+[   2.018] I ffmpeg[16] Frame num change from 7 to 8
+recv: lastPktAgo=-1ms bytes=60270 q=0 fps=50.0
+[   2.065] I ffmpeg[16] Frame num change from 1 to 2
+[   2.101] I ffmpeg[16] Frame num change from 4 to 5
+[   2.169] I ffmpeg[16] Frame num change from 8 to 9
+[   2.169] I ffmpeg[16] mmco: unref short failure
+[   2.179] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[   2.185] I ffmpeg[16] Frame num change from 0 to 1
+[   2.201] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=61713 q=0 fps=50.0
+[   2.250] I ffmpeg[16] reference picture missing during reorder
+[   2.250] I ffmpeg[16] reference picture missing during reorder
+[   2.250] I ffmpeg[16] Missing reference picture, default is 65542
+[   2.250] I ffmpeg[16] Missing reference picture, default is 65542
+[   2.250] I ffmpeg[16] Frame num change from 5 to 6
+[   2.284] I ffmpeg[16] Frame num change from 8 to 9
+[   2.284] I ffmpeg[16] mmco: unref short failure
+[   2.301] I ffmpeg[16] reference picture missing during reorder
+[   2.301] I ffmpeg[16] reference picture missing during reorder
+[   2.301] I ffmpeg[16] Missing reference picture, default is 65558
+[   2.301] I ffmpeg[16] Missing reference picture, default is 65558
+[   2.367] I ffmpeg[16] Frame num change from 4 to 5
+[   2.400] I ffmpeg[16] Missing reference picture, default is 65546
+[   2.400] I ffmpeg[16] Frame num change from 6 to 7
+[   2.418] I ffmpeg[16] Missing reference picture, default is 65554
+recv: lastPktAgo=-1ms bytes=42443 q=0 fps=50.0
+[   2.452] I ffmpeg[16] Frame num change from 0 to 1
+[   2.467] I ffmpeg[16] Frame num change from 2 to 3
+[   2.502] I ffmpeg[16] Frame num change from 4 to 5
+[   2.530] I overlay placed: 0,134 1200x672 (host client 2560x1440 at screen 0,0, dpi 96)
+  ipc disp -> borderless（只换呈现形态，会话不变）
+  disp applied=无边框全屏（会话不变：ses 不重建、参数不动）
+  ipc rect -> 0,0 1200x806
+  ipc rect -> 0,0 2560x1440
+[   2.538] I overlay placed: 0,0 2560x1440 (host client 2560x1440 at screen 0,0, dpi 96)
+[   2.540] I ResizeBuffers ok: 2560x1440
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+[   2.551] I 画幅映射: 缓冲 2560x1440 视频 1920x1080 -> 矩形 0,0 2560x1440（等比系数 1.3333）
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+hud mouse=1 keyboard=0
+[   2.600] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=60728 q=0 fps=50.0
+[   2.667] I ffmpeg[16] Frame num change from 6 to 7
+[   2.701] I ffmpeg[16] Frame num change from 8 to 9
+[   2.701] I ffmpeg[16] mmco: unref short failure
+[   2.718] I ffmpeg[16] Frame num change from 0 to 1
+[   2.751] I ffmpeg[16] Frame num change from 3 to 4
+[   2.784] I ffmpeg[16] Frame num change from 6 to 7
+[   2.818] I ffmpeg[16] Frame num change from 8 to 9
+recv: lastPktAgo=-1ms bytes=52034 q=0 fps=50.0
+[   2.867] I ffmpeg[16] Frame num change from 1 to 2
+[   2.901] I ffmpeg[16] Frame num change from 3 to 4
+[   2.968] I ffmpeg[16] Frame num change from 8 to 9
+[   2.984] I ffmpeg[16] Frame num change from 0 to 1
+[   3.001] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=65345 q=0 fps=50.0
+[   3.068] I ffmpeg[16] Frame num change from 6 to 7
+[   3.169] I ffmpeg[16] Frame num change from 3 to 4
+[   3.201] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=55147 q=0 fps=50.0
+[   3.251] I ffmpeg[16] Frame num change from 0 to 1
+[   3.268] I ffmpeg[16] Frame num change from 2 to 3
+[   3.300] I ffmpeg[16] Frame num change from 4 to 5
+[   3.401] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=75372 q=0 fps=50.0
+[   3.466] I ffmpeg[16] reference picture missing during reorder
+[   3.467] I ffmpeg[16] reference picture missing during reorder
+[   3.467] I ffmpeg[16] Missing reference picture, default is 65548
+[   3.467] I ffmpeg[16] Missing reference picture, default is 65548
+[   3.467] I ffmpeg[16] Frame num change from 5 to 6
+[   3.500] I ffmpeg[16] reference picture missing during reorder
+[   3.500] I ffmpeg[16] Missing reference picture, default is 65562
+[   3.500] I ffmpeg[16] Frame num change from 7 to 8
+[   3.500] I ffmpeg[16] mmco: unref short failure
+[   3.500] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[   3.518] I ffmpeg[16] Frame num change from 0 to 1
+[   3.568] I ffmpeg[16] Frame num change from 4 to 5
+[   3.600] I ffmpeg[16] Missing reference picture, default is 65548
+[   3.600] I ffmpeg[16] Frame num change from 6 to 7
+[   3.618] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=65315 q=0 fps=50.0
+[   3.666] I ffmpeg[16] Frame num change from 1 to 2
+[   3.700] I ffmpeg[16] Frame num change from 3 to 4
+[   3.767] I ffmpeg[16] reference picture missing during reorder
+[   3.767] I ffmpeg[16] reference picture missing during reorder
+[   3.767] I ffmpeg[16] Missing reference picture, default is 65556
+[   3.767] I ffmpeg[16] Missing reference picture, default is 65556
+[   3.767] I ffmpeg[16] Frame num change from 7 to 8
+[   3.786] I ffmpeg[16] Frame num change from 0 to 1
+[   3.802] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=74701 q=0 fps=50.0
+[   3.868] I ffmpeg[16] Frame num change from 6 to 7
+[   3.967] I ffmpeg[16] Frame num change from 3 to 4
+[   4.000] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=54920 q=0 fps=50.0
+[   4.052] I ffmpeg[16] Frame num change from 0 to 1
+[   4.069] I ffmpeg[16] Frame num change from 2 to 3
+[   4.100] I ffmpeg[16] Frame num change from 4 to 5
+[   4.179] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[   4.200] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=65283 q=0 fps=50.0
+[   4.250] I ffmpeg[16] reference picture missing during reorder
+[   4.250] I ffmpeg[16] reference picture missing during reorder
+[   4.250] I ffmpeg[16] Missing reference picture, default is 65546
+[   4.250] I ffmpeg[16] Missing reference picture, default is 65546
+[   4.250] I ffmpeg[16] Frame num change from 4 to 5
+[   4.267] I ffmpeg[16] reference picture missing during reorder
+[   4.267] I ffmpeg[16] Missing reference picture, default is 65552
+[   4.267] I ffmpeg[16] Frame num change from 5 to 6
+[   4.301] I ffmpeg[16] Frame num change from 7 to 8
+[   4.317] I ffmpeg[16] Frame num change from 0 to 1
+[   4.367] I ffmpeg[16] Frame num change from 4 to 5
+[   4.417] I ffmpeg[16] Missing reference picture, default is 65548
+[   4.417] I ffmpeg[16] Frame num change from 7 to 8
+[   4.417] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=50701 q=0 fps=50.0
+[   4.468] I ffmpeg[16] Frame num change from 1 to 2
+[   4.502] I ffmpeg[16] Frame num change from 3 to 4
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+[   4.568] I ffmpeg[16] reference picture missing during reorder
+[   4.568] I ffmpeg[16] reference picture missing during reorder
+[   4.568] I ffmpeg[16] Missing reference picture, default is 65556
+[   4.568] I ffmpeg[16] Missing reference picture, default is 65556
+[   4.568] I ffmpeg[16] Frame num change from 7 to 8
+[   4.584] I ffmpeg[16] Frame num change from 0 to 1
+[   4.601] I ffmpeg[16] Frame num change from 2 to 3
+[   4.617] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=57315 q=0 fps=50.0
+[   4.651] I ffmpeg[16] Frame num change from 5 to 6
+[   4.683] I ffmpeg[16] Frame num change from 7 to 8
+[   4.768] I ffmpeg[16] Frame num change from 4 to 5
+[   4.800] I ffmpeg[16] Missing reference picture, default is 65546
+[   4.800] I ffmpeg[16] Frame num change from 6 to 7
+[   4.817] I ffmpeg[16] Missing reference picture, default is 65554
+recv: lastPktAgo=-1ms bytes=43077 q=0 fps=50.0
+[   4.850] I ffmpeg[16] Frame num change from 0 to 1
+[   4.868] I ffmpeg[16] Frame num change from 2 to 3
+[   4.900] I ffmpeg[16] Frame num change from 4 to 5
+[   5.000] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=60302 q=0 fps=50.0
+[   5.069] I ffmpeg[16] reference picture missing during reorder
+[   5.069] I ffmpeg[16] reference picture missing during reorder
+[   5.069] I ffmpeg[16] Missing reference picture, default is 65548
+[   5.069] I ffmpeg[16] Missing reference picture, default is 65548
+[   5.069] I ffmpeg[16] Frame num change from 5 to 6
+[   5.101] I ffmpeg[16] reference picture missing during reorder
+[   5.101] I ffmpeg[16] Missing reference picture, default is 65562
+[   5.101] I ffmpeg[16] Frame num change from 7 to 8
+[   5.101] I ffmpeg[16] mmco: unref short failure
+[   5.101] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[   5.118] I ffmpeg[16] Frame num change from 0 to 1
+[   5.167] I ffmpeg[16] Frame num change from 4 to 5
+  [  5s] 收到 257 帧 / 解码 255 / 显示 255 / 平均每帧 6369 字节 / 51.4 fps / 渲染 0.23 ms / 队列 0 (峰值 11) / 帧 1920x1080 / SPS 到达 39 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[   5.176] I [输入] 绝对模式 | 采样 110/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 1920x1080 矩形 0,0 2560x1440, x34.1506) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 287 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1867,1439
+[   5.176] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[   5.201] I ffmpeg[16] Missing reference picture, default is 65548
+[   5.201] I ffmpeg[16] Frame num change from 6 to 7
+[   5.219] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=57367 q=0 fps=50.0
+[   5.267] I ffmpeg[16] Frame num change from 1 to 2
+[   5.301] I ffmpeg[16] Frame num change from 3 to 4
+[   5.367] I ffmpeg[16] reference picture missing during reorder
+[   5.367] I ffmpeg[16] reference picture missing during reorder
+[   5.367] I ffmpeg[16] Missing reference picture, default is 65556
+[   5.367] I ffmpeg[16] Missing reference picture, default is 65556
+[   5.367] I ffmpeg[16] Frame num change from 7 to 8
+[   5.385] I ffmpeg[16] Frame num change from 0 to 1
+[   5.403] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=72000 q=0 fps=50.0
+[   5.468] I ffmpeg[16] Frame num change from 6 to 7
+[   5.568] I ffmpeg[16] Frame num change from 3 to 4
+[   5.601] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=54781 q=0 fps=50.0
+[   5.651] I ffmpeg[16] Frame num change from 0 to 1
+[   5.669] I ffmpeg[16] Frame num change from 2 to 3
+[   5.700] I ffmpeg[16] Frame num change from 4 to 5
+[   5.801] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=65766 q=0 fps=50.0
+[   5.868] I ffmpeg[16] reference picture missing during reorder
+[   5.868] I ffmpeg[16] reference picture missing during reorder
+[   5.868] I ffmpeg[16] Missing reference picture, default is 65548
+[   5.868] I ffmpeg[16] Missing reference picture, default is 65548
+[   5.868] I ffmpeg[16] Frame num change from 5 to 6
+[   5.902] I ffmpeg[16] reference picture missing during reorder
+[   5.902] I ffmpeg[16] Missing reference picture, default is 65562
+[   5.902] I ffmpeg[16] Frame num change from 7 to 8
+[   5.902] I ffmpeg[16] mmco: unref short failure
+[   5.902] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[   5.918] I ffmpeg[16] Frame num change from 0 to 1
+[   5.967] I ffmpeg[16] Frame num change from 4 to 5
+[   6.000] I ffmpeg[16] Missing reference picture, default is 65548
+[   6.000] I ffmpeg[16] Frame num change from 6 to 7
+[   6.017] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=56490 q=0 fps=50.0
+[   6.069] I ffmpeg[16] Frame num change from 1 to 2
+[   6.101] I ffmpeg[16] Frame num change from 3 to 4
+[   6.168] I ffmpeg[16] reference picture missing during reorder
+[   6.168] I ffmpeg[16] reference picture missing during reorder
+[   6.168] I ffmpeg[16] Missing reference picture, default is 65556
+[   6.168] I ffmpeg[16] Missing reference picture, default is 65556
+[   6.168] I ffmpeg[16] Frame num change from 7 to 8
+[   6.180] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[   6.184] I ffmpeg[16] Frame num change from 0 to 1
+[   6.201] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=61950 q=0 fps=50.0
+[   6.251] I ffmpeg[16] reference picture missing during reorder
+[   6.251] I ffmpeg[16] reference picture missing during reorder
+[   6.251] I ffmpeg[16] Missing reference picture, default is 65542
+[   6.251] I ffmpeg[16] Missing reference picture, default is 65542
+[   6.251] I ffmpeg[16] Frame num change from 5 to 6
+[   6.267] I ffmpeg[16] reference picture missing during reorder
+[   6.267] I ffmpeg[16] Missing reference picture, default is 65554
+[   6.267] I ffmpeg[16] Frame num change from 6 to 7
+[   6.367] I ffmpeg[16] Frame num change from 3 to 4
+[   6.402] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=45274 q=0 fps=50.0
+[   6.452] I ffmpeg[16] Frame num change from 0 to 1
+[   6.468] I ffmpeg[16] Frame num change from 2 to 3
+[   6.502] I ffmpeg[16] Frame num change from 4 to 5
+[   6.601] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=57454 q=0 fps=50.0
+[   6.668] I ffmpeg[16] reference picture missing during reorder
+[   6.668] I ffmpeg[16] reference picture missing during reorder
+[   6.668] I ffmpeg[16] Missing reference picture, default is 65548
+[   6.668] I ffmpeg[16] Missing reference picture, default is 65548
+[   6.668] I ffmpeg[16] Frame num change from 5 to 6
+[   6.701] I ffmpeg[16] reference picture missing during reorder
+[   6.701] I ffmpeg[16] Missing reference picture, default is 65562
+[   6.701] I ffmpeg[16] Frame num change from 7 to 8
+[   6.701] I ffmpeg[16] mmco: unref short failure
+[   6.701] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[   6.718] I ffmpeg[16] Frame num change from 0 to 1
+[   6.767] I ffmpeg[16] Frame num change from 4 to 5
+[   6.801] I ffmpeg[16] Missing reference picture, default is 65548
+[   6.801] I ffmpeg[16] Frame num change from 6 to 7
+[   6.818] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=51665 q=0 fps=50.0
+[   6.868] I ffmpeg[16] Frame num change from 1 to 2
+[   6.901] I ffmpeg[16] Frame num change from 3 to 4
+[   6.968] I ffmpeg[16] Frame num change from 8 to 9
+[   6.984] I ffmpeg[16] Frame num change from 0 to 1
+[   7.002] I ffmpeg[16] Frame num change from 2 to 3
+[   7.018] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=60598 q=0 fps=50.0
+[   7.051] I ffmpeg[16] Frame num change from 5 to 6
+[   7.067] I ffmpeg[16] Frame num change from 6 to 7
+[   7.166] I ffmpeg[16] Frame num change from 3 to 4
+[   7.200] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=49924 q=0 fps=50.0
+[   7.250] I ffmpeg[16] Frame num change from 0 to 1
+[   7.268] I ffmpeg[16] Frame num change from 2 to 3
+[   7.301] I ffmpeg[16] Frame num change from 4 to 5
+[   7.400] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=67022 q=0 fps=50.0
+[   7.467] I ffmpeg[16] reference picture missing during reorder
+[   7.467] I ffmpeg[16] reference picture missing during reorder
+[   7.467] I ffmpeg[16] Missing reference picture, default is 65548
+[   7.467] I ffmpeg[16] Missing reference picture, default is 65548
+[   7.467] I ffmpeg[16] Frame num change from 5 to 6
+[   7.501] I ffmpeg[16] reference picture missing during reorder
+[   7.501] I ffmpeg[16] Missing reference picture, default is 65562
+[   7.501] I ffmpeg[16] Frame num change from 7 to 8
+[   7.501] I ffmpeg[16] mmco: unref short failure
+[   7.501] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[   7.517] I ffmpeg[16] Frame num change from 0 to 1
+[   7.567] I ffmpeg[16] Frame num change from 4 to 5
+[   7.601] I ffmpeg[16] Missing reference picture, default is 65548
+[   7.601] I ffmpeg[16] Frame num change from 6 to 7
+[   7.618] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=70468 q=0 fps=50.0
+[   7.668] I ffmpeg[16] Frame num change from 1 to 2
+[   7.700] I ffmpeg[16] Frame num change from 3 to 4
+[   7.769] I ffmpeg[16] reference picture missing during reorder
+[   7.769] I ffmpeg[16] reference picture missing during reorder
+[   7.769] I ffmpeg[16] Missing reference picture, default is 65556
+[   7.769] I ffmpeg[16] Missing reference picture, default is 65556
+[   7.769] I ffmpeg[16] Frame num change from 7 to 8
+[   7.784] I ffmpeg[16] Frame num change from 0 to 1
+[   7.800] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=82693 q=0 fps=50.0
+[   7.867] I ffmpeg[16] Frame num change from 6 to 7
+[   7.968] I ffmpeg[16] Frame num change from 3 to 4
+[   8.001] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=67893 q=0 fps=50.0
+[   8.050] I ffmpeg[16] Frame num change from 0 to 1
+[   8.067] I ffmpeg[16] Frame num change from 2 to 3
+[   8.100] I ffmpeg[16] Frame num change from 4 to 5
+[   8.181] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[   8.201] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=80748 q=0 fps=50.0
+[   8.268] I ffmpeg[16] reference picture missing during reorder
+[   8.268] I ffmpeg[16] reference picture missing during reorder
+[   8.268] I ffmpeg[16] Missing reference picture, default is 65548
+[   8.268] I ffmpeg[16] Missing reference picture, default is 65548
+[   8.268] I ffmpeg[16] Frame num change from 5 to 6
+[   8.302] I ffmpeg[16] reference picture missing during reorder
+[   8.302] I ffmpeg[16] Missing reference picture, default is 65562
+[   8.302] I ffmpeg[16] Frame num change from 7 to 8
+[   8.302] I ffmpeg[16] mmco: unref short failure
+[   8.302] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[   8.318] I ffmpeg[16] Frame num change from 0 to 1
+[   8.367] I ffmpeg[16] Frame num change from 4 to 5
+[   8.400] I ffmpeg[16] Missing reference picture, default is 65548
+[   8.400] I ffmpeg[16] Frame num change from 6 to 7
+[   8.417] I ffmpeg[16] reference picture missing during reorder
+[   8.417] I ffmpeg[16] reference picture missing during reorder
+[   8.417] I ffmpeg[16] reference picture missing during reorder
+[   8.417] I ffmpeg[16] Missing reference picture, default is 65554
+[   8.417] I ffmpeg[16] Missing reference picture, default is 65554
+[   8.417] I ffmpeg[16] Missing reference picture, default is 65554
+[   8.417] I ffmpeg[16] Frame num change from 7 to 8
+recv: lastPktAgo=-1ms bytes=65449 q=0 fps=50.0
+[   8.467] I ffmpeg[16] Frame num change from 1 to 2
+[   8.501] I ffmpeg[16] Frame num change from 4 to 5
+[   8.568] I ffmpeg[16] Frame num change from 8 to 9
+[   8.568] I ffmpeg[16] mmco: unref short failure
+[   8.584] I ffmpeg[16] Frame num change from 0 to 1
+[   8.602] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=65695 q=0 fps=50.0
+[   8.650] I ffmpeg[16] reference picture missing during reorder
+[   8.650] I ffmpeg[16] reference picture missing during reorder
+[   8.650] I ffmpeg[16] Missing reference picture, default is 65542
+[   8.650] I ffmpeg[16] Missing reference picture, default is 65542
+[   8.650] I ffmpeg[16] Frame num change from 5 to 6
+[   8.684] I ffmpeg[16] Frame num change from 8 to 9
+[   8.684] I ffmpeg[16] mmco: unref short failure
+[   8.701] I ffmpeg[16] reference picture missing during reorder
+[   8.701] I ffmpeg[16] reference picture missing during reorder
+[   8.701] I ffmpeg[16] Missing reference picture, default is 65558
+[   8.701] I ffmpeg[16] Missing reference picture, default is 65558
+[   8.768] I ffmpeg[16] Frame num change from 4 to 5
+[   8.801] I ffmpeg[16] Missing reference picture, default is 65546
+[   8.801] I ffmpeg[16] Frame num change from 6 to 7
+[   8.817] I ffmpeg[16] Missing reference picture, default is 65554
+recv: lastPktAgo=-1ms bytes=63582 q=1 fps=55.0
+[   8.850] I ffmpeg[16] Frame num change from 0 to 1
+[   8.868] I ffmpeg[16] Frame num change from 2 to 3
+[   8.902] I ffmpeg[16] Frame num change from 4 to 5
+[   9.002] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=51103 q=1 fps=50.0
+[   9.067] I ffmpeg[16] Frame num change from 6 to 7
+[   9.103] I ffmpeg[16] Frame num change from 8 to 9
+[   9.103] I ffmpeg[16] mmco: unref short failure
+[   9.118] I ffmpeg[16] Frame num change from 0 to 1
+[   9.152] I ffmpeg[16] Frame num change from 3 to 4
+[   9.186] I ffmpeg[16] Frame num change from 6 to 7
+[   9.218] I ffmpeg[16] Frame num change from 8 to 9
+recv: lastPktAgo=-1ms bytes=64730 q=1 fps=50.0
+[   9.268] I ffmpeg[16] Frame num change from 1 to 2
+[   9.301] I ffmpeg[16] Frame num change from 3 to 4
+[   9.369] I ffmpeg[16] Frame num change from 8 to 9
+[   9.384] I ffmpeg[16] Frame num change from 0 to 1
+[   9.400] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=62004 q=0 fps=50.0
+[   9.468] I ffmpeg[16] Frame num change from 6 to 7
+[   9.567] I ffmpeg[16] Frame num change from 3 to 4
+[   9.600] I ffmpeg[16] Frame num change from 5 to 6
+[   9.651] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=70506 q=0 fps=50.0
+[   9.668] I ffmpeg[16] Frame num change from 2 to 3
+[   9.700] I ffmpeg[16] Frame num change from 4 to 5
+[   9.802] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=58493 q=0 fps=50.0
+[   9.868] I ffmpeg[16] reference picture missing during reorder
+[   9.868] I ffmpeg[16] reference picture missing during reorder
+[   9.868] I ffmpeg[16] Missing reference picture, default is 65548
+[   9.868] I ffmpeg[16] Missing reference picture, default is 65548
+[   9.868] I ffmpeg[16] Frame num change from 5 to 6
+[   9.902] I ffmpeg[16] reference picture missing during reorder
+[   9.902] I ffmpeg[16] Missing reference picture, default is 65562
+[   9.902] I ffmpeg[16] Frame num change from 7 to 8
+[   9.902] I ffmpeg[16] mmco: unref short failure
+[   9.902] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[   9.917] I ffmpeg[16] Frame num change from 0 to 1
+[   9.967] I ffmpeg[16] Frame num change from 4 to 5
+[  10.001] I ffmpeg[16] Missing reference picture, default is 65548
+[  10.001] I ffmpeg[16] Frame num change from 6 to 7
+[  10.017] I ffmpeg[16] Missing reference picture, default is 65556
+VSTAT recv=2539 req=0 err=0 gap=34 ses=0 host=-1 dec=0.2/0.2/0.7 q=4.7/2.0/206.8 au=501 fr=498 mg=438 lost=100 mx=438
+recv: lastPktAgo=-1ms bytes=76524 q=0 fps=50.0
+[  10.067] I ffmpeg[16] Frame num change from 1 to 2
+[  10.101] I ffmpeg[16] Frame num change from 3 to 4
+[  10.168] I ffmpeg[16] reference picture missing during reorder
+[  10.168] I ffmpeg[16] reference picture missing during reorder
+[  10.168] I ffmpeg[16] Missing reference picture, default is 65556
+[  10.168] I ffmpeg[16] Missing reference picture, default is 65556
+[  10.168] I ffmpeg[16] Frame num change from 7 to 8
+  [ 10s] 收到 507 帧 / 解码 505 / 显示 505 / 平均每帧 6321 字节 / 50.0 fps / 渲染 0.23 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 76 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  10.176] I [输入] 绝对模式 | 采样 111/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 1920x1080 矩形 0,0 2560x1440, x34.1506) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 841 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1867,1439
+[  10.176] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  10.182] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  10.184] I ffmpeg[16] Frame num change from 0 to 1
+[  10.200] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=69743 q=0 fps=50.0
+[  10.268] I ffmpeg[16] Frame num change from 6 to 7
+[  10.368] I ffmpeg[16] Frame num change from 3 to 4
+[  10.402] I ffmpeg[16] Frame num change from 5 to 6
+[  10.451] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=67546 q=0 fps=50.0
+[  10.469] I ffmpeg[16] Frame num change from 2 to 3
+[  10.501] I ffmpeg[16] Frame num change from 4 to 5
+[  10.601] I ffmpeg[16] Frame num change from 1 to 2
+[  10.650] I ffmpeg[16] reference picture missing during reorder
+[  10.650] I ffmpeg[16] reference picture missing during reorder
+[  10.650] I ffmpeg[16] Missing reference picture, default is 65546
+[  10.650] I ffmpeg[16] Missing reference picture, default is 65546
+[  10.650] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=54215 q=0 fps=50.0
+[  10.683] I ffmpeg[16] reference picture missing during reorder
+[  10.683] I ffmpeg[16] Missing reference picture, default is 65558
+[  10.683] I ffmpeg[16] Frame num change from 6 to 7
+[  10.717] I ffmpeg[16] Frame num change from 0 to 1
+[  10.767] I ffmpeg[16] Frame num change from 4 to 5
+[  10.801] I ffmpeg[16] Missing reference picture, default is 65548
+[  10.801] I ffmpeg[16] Frame num change from 6 to 7
+[  10.818] I ffmpeg[16] reference picture missing during reorder
+[  10.818] I ffmpeg[16] reference picture missing during reorder
+[  10.818] I ffmpeg[16] reference picture missing during reorder
+[  10.818] I ffmpeg[16] Missing reference picture, default is 65554
+[  10.818] I ffmpeg[16] Missing reference picture, default is 65554
+[  10.818] I ffmpeg[16] Missing reference picture, default is 65554
+[  10.818] I ffmpeg[16] Frame num change from 7 to 8
+recv: lastPktAgo=-1ms bytes=64034 q=0 fps=50.0
+[  10.867] I ffmpeg[16] Frame num change from 1 to 2
+[  10.901] I ffmpeg[16] Frame num change from 3 to 4
+[  10.967] I ffmpeg[16] reference picture missing during reorder
+[  10.967] I ffmpeg[16] reference picture missing during reorder
+[  10.967] I ffmpeg[16] Missing reference picture, default is 65556
+[  10.967] I ffmpeg[16] Missing reference picture, default is 65556
+[  10.967] I ffmpeg[16] Frame num change from 7 to 8
+[  10.984] I ffmpeg[16] Frame num change from 0 to 1
+[  11.002] I ffmpeg[16] Frame num change from 2 to 3
+[  11.017] I ffmpeg[16] Frame num change from 3 to 4
+[  11.050] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=50688 q=0 fps=50.0
+[  11.085] I ffmpeg[16] Frame num change from 7 to 8
+[  11.167] I ffmpeg[16] Frame num change from 3 to 4
+[  11.200] I ffmpeg[16] Frame num change from 5 to 6
+[  11.250] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=54528 q=0 fps=50.0
+[  11.267] I ffmpeg[16] Frame num change from 2 to 3
+[  11.283] I ffmpeg[16] Frame num change from 3 to 4
+[  11.317] I ffmpeg[16] Frame num change from 5 to 6
+[  11.351] I ffmpeg[16] Frame num change from 7 to 8
+[  11.401] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=45893 q=0 fps=50.0
+[  11.468] I ffmpeg[16] reference picture missing during reorder
+[  11.468] I ffmpeg[16] reference picture missing during reorder
+[  11.468] I ffmpeg[16] Missing reference picture, default is 65548
+[  11.468] I ffmpeg[16] Missing reference picture, default is 65548
+[  11.468] I ffmpeg[16] Frame num change from 5 to 6
+[  11.501] I ffmpeg[16] reference picture missing during reorder
+[  11.501] I ffmpeg[16] Missing reference picture, default is 65562
+[  11.501] I ffmpeg[16] Frame num change from 7 to 8
+[  11.501] I ffmpeg[16] mmco: unref short failure
+[  11.501] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  11.517] I ffmpeg[16] Frame num change from 0 to 1
+[  11.567] I ffmpeg[16] Frame num change from 4 to 5
+[  11.601] I ffmpeg[16] Missing reference picture, default is 65548
+[  11.601] I ffmpeg[16] Frame num change from 6 to 7
+[  11.617] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=65444 q=0 fps=50.0
+[  11.669] I ffmpeg[16] Frame num change from 1 to 2
+[  11.701] I ffmpeg[16] Frame num change from 3 to 4
+[  11.769] I ffmpeg[16] reference picture missing during reorder
+[  11.769] I ffmpeg[16] reference picture missing during reorder
+[  11.769] I ffmpeg[16] Missing reference picture, default is 65556
+[  11.769] I ffmpeg[16] Missing reference picture, default is 65556
+[  11.769] I ffmpeg[16] Frame num change from 7 to 8
+[  11.785] I ffmpeg[16] Frame num change from 0 to 1
+[  11.801] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=65045 q=0 fps=50.0
+[  11.867] I ffmpeg[16] Frame num change from 6 to 7
+[  11.966] I ffmpeg[16] Frame num change from 3 to 4
+[  12.001] I ffmpeg[16] Frame num change from 5 to 6
+[  12.051] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=63539 q=0 fps=50.0
+[  12.069] I ffmpeg[16] Frame num change from 2 to 3
+[  12.101] I ffmpeg[16] Frame num change from 4 to 5
+[  12.182] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  12.202] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=53722 q=0 fps=50.0
+[  12.268] I ffmpeg[16] reference picture missing during reorder
+[  12.268] I ffmpeg[16] reference picture missing during reorder
+[  12.268] I ffmpeg[16] Missing reference picture, default is 65548
+[  12.268] I ffmpeg[16] Missing reference picture, default is 65548
+[  12.268] I ffmpeg[16] Frame num change from 5 to 6
+[  12.301] I ffmpeg[16] reference picture missing during reorder
+[  12.301] I ffmpeg[16] Missing reference picture, default is 65562
+[  12.301] I ffmpeg[16] Frame num change from 7 to 8
+[  12.301] I ffmpeg[16] mmco: unref short failure
+[  12.301] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  12.317] I ffmpeg[16] Frame num change from 0 to 1
+[  12.369] I ffmpeg[16] Frame num change from 4 to 5
+[  12.400] I ffmpeg[16] Missing reference picture, default is 65548
+[  12.400] I ffmpeg[16] Frame num change from 6 to 7
+[  12.417] I ffmpeg[16] Missing reference picture, default is 65556
+recv: lastPktAgo=-1ms bytes=66534 q=0 fps=50.0
+[  12.468] I ffmpeg[16] Frame num change from 1 to 2
+[  12.501] I ffmpeg[16] Frame num change from 3 to 4
+[  12.568] I ffmpeg[16] reference picture missing during reorder
+[  12.568] I ffmpeg[16] reference picture missing during reorder
+[  12.568] I ffmpeg[16] Missing reference picture, default is 65556
+[  12.568] I ffmpeg[16] Missing reference picture, default is 65556
+[  12.568] I ffmpeg[16] Frame num change from 7 to 8
+[  12.586] I ffmpeg[16] Frame num change from 0 to 1
+[  12.602] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=59380 q=1 fps=55.0
+[  12.668] I ffmpeg[16] Frame num change from 6 to 7
+[  12.767] I ffmpeg[16] Frame num change from 3 to 4
+[  12.801] I ffmpeg[16] Frame num change from 5 to 6
+[  12.851] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=52622 q=0 fps=50.0
+[  12.884] I ffmpeg[16] Frame num change from 3 to 4
+[  12.918] I ffmpeg[16] Missing reference picture, default is 65544
+[  12.918] I ffmpeg[16] Frame num change from 5 to 6
+[  12.950] I ffmpeg[16] Missing reference picture, default is 65554
+[  12.950] I ffmpeg[16] Frame num change from 7 to 8
+[  12.950] I ffmpeg[16] mmco: unref short failure
+[  12.968] I ffmpeg[16] reference picture missing during reorder
+[  12.968] I ffmpeg[16] Missing reference picture, default is 65558
+[  13.001] I ffmpeg[16] Frame num change from 1 to 2
+[  13.068] I ffmpeg[16] reference picture missing during reorder
+[  13.068] I ffmpeg[16] reference picture missing during reorder
+[  13.068] I ffmpeg[16] Missing reference picture, default is 65548
+[  13.068] I ffmpeg[16] Missing reference picture, default is 65548
+[  13.068] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=44718 q=0 fps=50.0
+[  13.101] I ffmpeg[16] reference picture missing during reorder
+[  13.101] I ffmpeg[16] Missing reference picture, default is 65562
+[  13.101] I ffmpeg[16] Frame num change from 7 to 8
+[  13.101] I ffmpeg[16] mmco: unref short failure
+[  13.101] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  13.118] I ffmpeg[16] Frame num change from 0 to 1
+[  13.169] I ffmpeg[16] Frame num change from 4 to 5
+[  13.201] I ffmpeg[16] Missing reference picture, default is 65548
+[  13.201] I ffmpeg[16] Frame num change from 6 to 7
+[  13.218] I ffmpeg[16] Missing reference picture, default is 65556
+[  13.267] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=58180 q=0 fps=50.0
+[  13.301] I ffmpeg[16] Frame num change from 3 to 4
+[  13.367] I ffmpeg[16] Frame num change from 8 to 9
+[  13.384] I ffmpeg[16] Frame num change from 0 to 1
+[  13.401] I ffmpeg[16] Frame num change from 2 to 3
+[  13.467] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=51961 q=0 fps=50.0
+[  13.569] I ffmpeg[16] Frame num change from 3 to 4
+[  13.601] I ffmpeg[16] Frame num change from 5 to 6
+[  13.651] I ffmpeg[16] Frame num change from 0 to 1
+[  13.668] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=60446 q=0 fps=50.0
+[  13.701] I ffmpeg[16] Frame num change from 4 to 5
+[  13.801] I ffmpeg[16] Frame num change from 1 to 2
+[  13.868] I ffmpeg[16] reference picture missing during reorder
+[  13.868] I ffmpeg[16] reference picture missing during reorder
+[  13.868] I ffmpeg[16] Missing reference picture, default is 65548
+[  13.868] I ffmpeg[16] Missing reference picture, default is 65548
+[  13.868] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=57823 q=0 fps=50.0
+[  13.901] I ffmpeg[16] reference picture missing during reorder
+[  13.901] I ffmpeg[16] Missing reference picture, default is 65562
+[  13.901] I ffmpeg[16] Frame num change from 7 to 8
+[  13.901] I ffmpeg[16] mmco: unref short failure
+[  13.901] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  13.917] I ffmpeg[16] Frame num change from 0 to 1
+[  13.967] I ffmpeg[16] Frame num change from 4 to 5
+[  14.001] I ffmpeg[16] Missing reference picture, default is 65548
+[  14.001] I ffmpeg[16] Frame num change from 6 to 7
+[  14.017] I ffmpeg[16] Missing reference picture, default is 65556
+[  14.069] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=78959 q=0 fps=50.0
+[  14.100] I ffmpeg[16] Frame num change from 3 to 4
+[  14.169] I ffmpeg[16] reference picture missing during reorder
+[  14.169] I ffmpeg[16] reference picture missing during reorder
+[  14.169] I ffmpeg[16] Missing reference picture, default is 65556
+[  14.169] I ffmpeg[16] Missing reference picture, default is 65556
+[  14.169] I ffmpeg[16] Frame num change from 7 to 8
+[  14.183] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  14.185] I ffmpeg[16] Frame num change from 0 to 1
+[  14.201] I ffmpeg[16] Frame num change from 2 to 3
+[  14.269] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=74462 q=0 fps=50.0
+[  14.368] I ffmpeg[16] Frame num change from 3 to 4
+[  14.402] I ffmpeg[16] Frame num change from 5 to 6
+[  14.452] I ffmpeg[16] Frame num change from 0 to 1
+[  14.468] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=75553 q=0 fps=50.0
+[  14.501] I ffmpeg[16] Frame num change from 4 to 5
+[  14.601] I ffmpeg[16] Frame num change from 1 to 2
+[  14.667] I ffmpeg[16] reference picture missing during reorder
+[  14.667] I ffmpeg[16] reference picture missing during reorder
+[  14.667] I ffmpeg[16] Missing reference picture, default is 65548
+[  14.667] I ffmpeg[16] Missing reference picture, default is 65548
+[  14.667] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=65062 q=0 fps=50.0
+[  14.700] I ffmpeg[16] reference picture missing during reorder
+[  14.700] I ffmpeg[16] Missing reference picture, default is 65562
+[  14.700] I ffmpeg[16] Frame num change from 7 to 8
+[  14.700] I ffmpeg[16] mmco: unref short failure
+[  14.700] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  14.717] I ffmpeg[16] Frame num change from 0 to 1
+[  14.769] I ffmpeg[16] Frame num change from 4 to 5
+[  14.801] I ffmpeg[16] Missing reference picture, default is 65548
+[  14.801] I ffmpeg[16] Frame num change from 6 to 7
+[  14.817] I ffmpeg[16] Missing reference picture, default is 65556
+[  14.867] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=74184 q=0 fps=50.0
+[  14.900] I ffmpeg[16] Frame num change from 3 to 4
+[  14.968] I ffmpeg[16] reference picture missing during reorder
+[  14.968] I ffmpeg[16] reference picture missing during reorder
+[  14.968] I ffmpeg[16] Missing reference picture, default is 65556
+[  14.968] I ffmpeg[16] Missing reference picture, default is 65556
+[  14.968] I ffmpeg[16] Frame num change from 7 to 8
+[  14.984] I ffmpeg[16] Frame num change from 0 to 1
+[  15.002] I ffmpeg[16] Frame num change from 2 to 3
+[  15.052] I ffmpeg[16] reference picture missing during reorder
+[  15.052] I ffmpeg[16] reference picture missing during reorder
+[  15.052] I ffmpeg[16] Missing reference picture, default is 65542
+[  15.052] I ffmpeg[16] Missing reference picture, default is 65542
+[  15.052] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=56801 q=0 fps=50.0
+[  15.084] I ffmpeg[16] Frame num change from 8 to 9
+[  15.084] I ffmpeg[16] mmco: unref short failure
+[  15.101] I ffmpeg[16] reference picture missing during reorder
+[  15.101] I ffmpeg[16] reference picture missing during reorder
+[  15.101] I ffmpeg[16] Missing reference picture, default is 65558
+[  15.101] I ffmpeg[16] Missing reference picture, default is 65558
+[  15.166] I ffmpeg[16] Frame num change from 4 to 5
+  [ 15s] 收到 757 帧 / 解码 755 / 显示 755 / 平均每帧 6250 字节 / 50.0 fps / 渲染 0.25 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 114 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  15.177] I [输入] 绝对模式 | 采样 108/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 1920x1080 矩形 0,0 2560x1440, x34.1506) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 1383 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1867,1439
+[  15.177] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  15.201] I ffmpeg[16] Missing reference picture, default is 65546
+[  15.201] I ffmpeg[16] Frame num change from 6 to 7
+[  15.217] I ffmpeg[16] Missing reference picture, default is 65554
+[  15.251] I ffmpeg[16] Frame num change from 0 to 1
+[  15.268] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=57891 q=0 fps=50.0
+[  15.301] I ffmpeg[16] Frame num change from 4 to 5
+[  15.401] I ffmpeg[16] Frame num change from 1 to 2
+[  15.467] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=51623 q=0 fps=50.0
+[  15.501] I ffmpeg[16] Frame num change from 8 to 9
+[  15.501] I ffmpeg[16] mmco: unref short failure
+[  15.517] I ffmpeg[16] Frame num change from 0 to 1
+[  15.550] I ffmpeg[16] Frame num change from 3 to 4
+[  15.584] I ffmpeg[16] Frame num change from 6 to 7
+[  15.617] I ffmpeg[16] Frame num change from 8 to 9
+[  15.669] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=68904 q=0 fps=50.0
+[  15.700] I ffmpeg[16] Frame num change from 3 to 4
+[  15.768] I ffmpeg[16] reference picture missing during reorder
+[  15.768] I ffmpeg[16] reference picture missing during reorder
+[  15.768] I ffmpeg[16] Missing reference picture, default is 65556
+[  15.768] I ffmpeg[16] Missing reference picture, default is 65556
+[  15.768] I ffmpeg[16] Frame num change from 7 to 8
+[  15.784] I ffmpeg[16] Frame num change from 0 to 1
+[  15.802] I ffmpeg[16] Frame num change from 2 to 3
+[  15.867] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=57774 q=0 fps=50.0
+[  15.968] I ffmpeg[16] Frame num change from 3 to 4
+[  16.000] I ffmpeg[16] Frame num change from 5 to 6
+[  16.050] I ffmpeg[16] Frame num change from 0 to 1
+[  16.068] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=69120 q=0 fps=50.0
+[  16.101] I ffmpeg[16] Frame num change from 4 to 5
+[  16.184] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  16.200] I ffmpeg[16] Frame num change from 1 to 2
+[  16.268] I ffmpeg[16] reference picture missing during reorder
+[  16.268] I ffmpeg[16] reference picture missing during reorder
+[  16.268] I ffmpeg[16] Missing reference picture, default is 65548
+[  16.268] I ffmpeg[16] Missing reference picture, default is 65548
+[  16.268] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=69548 q=0 fps=50.0
+[  16.300] I ffmpeg[16] reference picture missing during reorder
+[  16.300] I ffmpeg[16] Missing reference picture, default is 65562
+[  16.300] I ffmpeg[16] Frame num change from 7 to 8
+[  16.300] I ffmpeg[16] mmco: unref short failure
+[  16.300] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  16.318] I ffmpeg[16] Frame num change from 0 to 1
+[  16.367] I ffmpeg[16] Frame num change from 4 to 5
+[  16.400] I ffmpeg[16] Missing reference picture, default is 65548
+[  16.400] I ffmpeg[16] Frame num change from 6 to 7
+[  16.417] I ffmpeg[16] Missing reference picture, default is 65556
+[  16.467] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=77674 q=1 fps=55.0
+[  16.500] I ffmpeg[16] Frame num change from 3 to 4
+[  16.568] I ffmpeg[16] reference picture missing during reorder
+[  16.568] I ffmpeg[16] reference picture missing during reorder
+[  16.568] I ffmpeg[16] Missing reference picture, default is 65556
+[  16.568] I ffmpeg[16] Missing reference picture, default is 65556
+[  16.568] I ffmpeg[16] Frame num change from 7 to 8
+[  16.584] I ffmpeg[16] Frame num change from 0 to 1
+[  16.600] I ffmpeg[16] Frame num change from 2 to 3
+[  16.618] I ffmpeg[16] Frame num change from 3 to 4
+[  16.652] I ffmpeg[16] Frame num change from 5 to 6
+[  16.666] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=62426 q=1 fps=50.0
+[  16.766] I ffmpeg[16] Frame num change from 3 to 4
+[  16.802] I ffmpeg[16] Frame num change from 5 to 6
+[  16.852] I ffmpeg[16] Frame num change from 0 to 1
+[  16.867] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=72528 q=1 fps=50.0
+[  16.901] I ffmpeg[16] Frame num change from 4 to 5
+[  17.001] I ffmpeg[16] Frame num change from 1 to 2
+[  17.066] I ffmpeg[16] reference picture missing during reorder
+[  17.066] I ffmpeg[16] reference picture missing during reorder
+[  17.066] I ffmpeg[16] Missing reference picture, default is 65548
+[  17.066] I ffmpeg[16] Missing reference picture, default is 65548
+[  17.066] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=64489 q=0 fps=50.0
+[  17.102] I ffmpeg[16] reference picture missing during reorder
+[  17.102] I ffmpeg[16] Missing reference picture, default is 65562
+[  17.102] I ffmpeg[16] Frame num change from 7 to 8
+[  17.102] I ffmpeg[16] mmco: unref short failure
+[  17.102] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  17.118] I ffmpeg[16] Frame num change from 0 to 1
+[  17.167] I ffmpeg[16] Frame num change from 4 to 5
+[  17.200] I ffmpeg[16] Missing reference picture, default is 65548
+[  17.200] I ffmpeg[16] Frame num change from 6 to 7
+[  17.218] I ffmpeg[16] Missing reference picture, default is 65556
+[  17.267] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=86011 q=0 fps=50.0
+[  17.301] I ffmpeg[16] Frame num change from 3 to 4
+[  17.368] I ffmpeg[16] reference picture missing during reorder
+[  17.368] I ffmpeg[16] reference picture missing during reorder
+[  17.368] I ffmpeg[16] Missing reference picture, default is 65556
+[  17.368] I ffmpeg[16] Missing reference picture, default is 65556
+[  17.368] I ffmpeg[16] Frame num change from 7 to 8
+[  17.385] I ffmpeg[16] Frame num change from 0 to 1
+[  17.401] I ffmpeg[16] Frame num change from 2 to 3
+[  17.468] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=76876 q=0 fps=50.0
+[  17.569] I ffmpeg[16] Frame num change from 3 to 4
+[  17.600] I ffmpeg[16] Frame num change from 5 to 6
+[  17.652] I ffmpeg[16] Frame num change from 0 to 1
+[  17.667] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=73415 q=0 fps=50.0
+[  17.701] I ffmpeg[16] Frame num change from 4 to 5
+[  17.801] I ffmpeg[16] Frame num change from 1 to 2
+[  17.867] I ffmpeg[16] reference picture missing during reorder
+[  17.867] I ffmpeg[16] reference picture missing during reorder
+[  17.867] I ffmpeg[16] Missing reference picture, default is 65548
+[  17.867] I ffmpeg[16] Missing reference picture, default is 65548
+[  17.867] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=57310 q=0 fps=50.0
+[  17.901] I ffmpeg[16] reference picture missing during reorder
+[  17.901] I ffmpeg[16] Missing reference picture, default is 65562
+[  17.901] I ffmpeg[16] Frame num change from 7 to 8
+[  17.901] I ffmpeg[16] mmco: unref short failure
+[  17.901] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  17.917] I ffmpeg[16] Frame num change from 0 to 1
+[  17.968] I ffmpeg[16] Frame num change from 4 to 5
+[  18.002] I ffmpeg[16] Missing reference picture, default is 65548
+[  18.002] I ffmpeg[16] Frame num change from 6 to 7
+[  18.017] I ffmpeg[16] reference picture missing during reorder
+[  18.017] I ffmpeg[16] reference picture missing during reorder
+[  18.017] I ffmpeg[16] reference picture missing during reorder
+[  18.017] I ffmpeg[16] Missing reference picture, default is 65554
+[  18.017] I ffmpeg[16] Missing reference picture, default is 65554
+[  18.017] I ffmpeg[16] Missing reference picture, default is 65554
+[  18.017] I ffmpeg[16] Frame num change from 7 to 8
+[  18.067] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=69234 q=0 fps=50.0
+[  18.100] I ffmpeg[16] Frame num change from 4 to 5
+[  18.167] I ffmpeg[16] Frame num change from 8 to 9
+[  18.167] I ffmpeg[16] mmco: unref short failure
+[  18.184] I ffmpeg[16] Frame num change from 0 to 1
+[  18.184] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  18.201] I ffmpeg[16] Frame num change from 2 to 3
+[  18.252] I ffmpeg[16] reference picture missing during reorder
+[  18.252] I ffmpeg[16] reference picture missing during reorder
+[  18.252] I ffmpeg[16] Missing reference picture, default is 65542
+[  18.252] I ffmpeg[16] Missing reference picture, default is 65542
+[  18.252] I ffmpeg[16] Frame num change from 5 to 6
+[  18.286] I ffmpeg[16] Frame num change from 8 to 9
+[  18.286] I ffmpeg[16] mmco: unref short failure
+recv: lastPktAgo=-1ms bytes=49636 q=0 fps=50.0
+[  18.302] I ffmpeg[16] reference picture missing during reorder
+[  18.302] I ffmpeg[16] reference picture missing during reorder
+[  18.302] I ffmpeg[16] Missing reference picture, default is 65558
+[  18.302] I ffmpeg[16] Missing reference picture, default is 65558
+[  18.367] I ffmpeg[16] Frame num change from 4 to 5
+[  18.401] I ffmpeg[16] Missing reference picture, default is 65546
+[  18.401] I ffmpeg[16] Frame num change from 6 to 7
+[  18.419] I ffmpeg[16] Missing reference picture, default is 65554
+[  18.451] I ffmpeg[16] Frame num change from 0 to 1
+[  18.468] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=55692 q=0 fps=50.0
+[  18.501] I ffmpeg[16] Frame num change from 4 to 5
+[  18.602] I ffmpeg[16] Frame num change from 1 to 2
+[  18.668] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=46974 q=0 fps=50.0
+[  18.700] I ffmpeg[16] Frame num change from 8 to 9
+[  18.700] I ffmpeg[16] mmco: unref short failure
+[  18.718] I ffmpeg[16] Frame num change from 0 to 1
+[  18.752] I ffmpeg[16] Frame num change from 3 to 4
+[  18.784] I ffmpeg[16] Frame num change from 6 to 7
+[  18.818] I ffmpeg[16] Frame num change from 8 to 9
+[  18.868] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=64332 q=0 fps=50.0
+[  18.902] I ffmpeg[16] Frame num change from 3 to 4
+[  18.967] I ffmpeg[16] Frame num change from 8 to 9
+[  18.985] I ffmpeg[16] Frame num change from 0 to 1
+[  19.001] I ffmpeg[16] Frame num change from 2 to 3
+[  19.067] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=56307 q=0 fps=50.0
+[  19.167] I ffmpeg[16] Frame num change from 3 to 4
+[  19.201] I ffmpeg[16] Frame num change from 5 to 6
+[  19.251] I ffmpeg[16] Frame num change from 0 to 1
+[  19.267] I ffmpeg[16] Frame num change from 2 to 3
+recv: lastPktAgo=-1ms bytes=72647 q=0 fps=50.0
+[  19.299] I ffmpeg[16] Frame num change from 4 to 5
+[  19.401] I ffmpeg[16] Frame num change from 1 to 2
+[  19.469] I ffmpeg[16] reference picture missing during reorder
+[  19.469] I ffmpeg[16] reference picture missing during reorder
+[  19.469] I ffmpeg[16] Missing reference picture, default is 65548
+[  19.469] I ffmpeg[16] Missing reference picture, default is 65548
+[  19.469] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=62075 q=1 fps=55.0
+[  19.501] I ffmpeg[16] reference picture missing during reorder
+[  19.501] I ffmpeg[16] Missing reference picture, default is 65562
+[  19.501] I ffmpeg[16] Frame num change from 7 to 8
+[  19.501] I ffmpeg[16] mmco: unref short failure
+[  19.501] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  19.518] I ffmpeg[16] Frame num change from 0 to 1
+[  19.566] I ffmpeg[16] Frame num change from 4 to 5
+[  19.602] I ffmpeg[16] Missing reference picture, default is 65548
+[  19.602] I ffmpeg[16] Frame num change from 6 to 7
+[  19.618] I ffmpeg[16] Missing reference picture, default is 65556
+[  19.668] I ffmpeg[16] Frame num change from 1 to 2
+recv: lastPktAgo=-1ms bytes=80540 q=1 fps=50.0
+[  19.701] I ffmpeg[16] Frame num change from 3 to 4
+[  19.769] I ffmpeg[16] reference picture missing during reorder
+[  19.769] I ffmpeg[16] reference picture missing during reorder
+[  19.769] I ffmpeg[16] Missing reference picture, default is 65556
+[  19.769] I ffmpeg[16] Missing reference picture, default is 65556
+[  19.769] I ffmpeg[16] Frame num change from 7 to 8
+[  19.785] I ffmpeg[16] Frame num change from 0 to 1
+[  19.800] I ffmpeg[16] Frame num change from 2 to 3
+[  19.867] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=58618 q=0 fps=50.0
+[  19.967] I ffmpeg[16] Frame num change from 3 to 4
+[  20.002] I ffmpeg[16] Frame num change from 5 to 6
+VSTAT recv=2518 req=0 err=0 gap=35 ses=0 host=-1 dec=0.2/0.2/0.3 q=1.4/2.0/2.3 au=500 fr=500 mg=438 lost=100 mx=438
+[  20.052] I ffmpeg[16] Frame num change from 0 to 1
+[  20.069] I ffmpeg[16] Frame num change from 2 to 3
+[  20.101] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=68988 q=0 fps=50.0
+  [ 20s] 收到 1007 帧 / 解码 1005 / 显示 1005 / 平均每帧 6303 字节 / 50.0 fps / 渲染 0.20 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 151 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  20.176] I [输入] 绝对模式 | 采样 109/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 1920x1080 矩形 0,0 2560x1440, x34.1506) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 1928 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1867,1439
+[  20.176] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  20.184] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  20.200] I ffmpeg[16] Frame num change from 1 to 2
+[  20.251] I ffmpeg[16] reference picture missing during reorder
+[  20.251] I ffmpeg[16] reference picture missing during reorder
+[  20.251] I ffmpeg[16] Missing reference picture, default is 65546
+[  20.251] I ffmpeg[16] Missing reference picture, default is 65546
+[  20.251] I ffmpeg[16] Frame num change from 4 to 5
+[  20.267] I ffmpeg[16] reference picture missing during reorder
+[  20.267] I ffmpeg[16] Missing reference picture, default is 65552
+[  20.267] I ffmpeg[16] Frame num change from 5 to 6
+[  20.301] I ffmpeg[16] Frame num change from 7 to 8
+recv: lastPktAgo=-1ms bytes=48975 q=0 fps=50.0
+[  20.317] I ffmpeg[16] Frame num change from 0 to 1
+[  20.369] I ffmpeg[16] Frame num change from 4 to 5
+[  20.417] I ffmpeg[16] Missing reference picture, default is 65548
+[  20.417] I ffmpeg[16] Frame num change from 7 to 8
+[  20.417] I ffmpeg[16] mmco: unref short failure
+[  20.467] I ffmpeg[16] Frame num change from 1 to 2
+[  20.502] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=60946 q=0 fps=50.0
+[  20.567] I ffmpeg[16] reference picture missing during reorder
+[  20.567] I ffmpeg[16] reference picture missing during reorder
+[  20.567] I ffmpeg[16] Missing reference picture, default is 65556
+[  20.567] I ffmpeg[16] Missing reference picture, default is 65556
+[  20.567] I ffmpeg[16] Frame num change from 7 to 8
+[  20.583] I ffmpeg[16] Frame num change from 0 to 1
+[  20.602] I ffmpeg[16] Frame num change from 2 to 3
+[  20.618] I ffmpeg[16] Frame num change from 3 to 4
+[  20.651] I ffmpeg[16] Frame num change from 5 to 6
+[  20.683] I ffmpeg[16] Frame num change from 7 to 8
+recv: lastPktAgo=-1ms bytes=44482 q=0 fps=50.0
+[  20.768] I ffmpeg[16] Frame num change from 4 to 5
+[  20.801] I ffmpeg[16] Missing reference picture, default is 65546
+[  20.801] I ffmpeg[16] Frame num change from 6 to 7
+[  20.818] I ffmpeg[16] Missing reference picture, default is 65554
+[  20.851] I ffmpeg[16] Frame num change from 0 to 1
+[  20.869] I ffmpeg[16] Frame num change from 2 to 3
+[  20.900] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=58215 q=0 fps=50.0
+[  21.000] I ffmpeg[16] Frame num change from 1 to 2
+[  21.067] I ffmpeg[16] reference picture missing during reorder
+[  21.067] I ffmpeg[16] reference picture missing during reorder
+[  21.067] I ffmpeg[16] Missing reference picture, default is 65548
+[  21.067] I ffmpeg[16] Missing reference picture, default is 65548
+[  21.067] I ffmpeg[16] Frame num change from 5 to 6
+[  21.102] I ffmpeg[16] reference picture missing during reorder
+[  21.102] I ffmpeg[16] Missing reference picture, default is 65562
+[  21.102] I ffmpeg[16] Frame num change from 7 to 8
+[  21.102] I ffmpeg[16] mmco: unref short failure
+[  21.102] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+recv: lastPktAgo=-1ms bytes=48703 q=0 fps=50.0
+[  21.118] I ffmpeg[16] Frame num change from 0 to 1
+[  21.168] I ffmpeg[16] Frame num change from 4 to 5
+[  21.201] I ffmpeg[16] Missing reference picture, default is 65548
+[  21.201] I ffmpeg[16] Frame num change from 6 to 7
+[  21.216] I ffmpeg[16] Missing reference picture, default is 65556
+[  21.267] I ffmpeg[16] Frame num change from 1 to 2
+[  21.300] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=71315 q=0 fps=50.0
+[  21.368] I ffmpeg[16] reference picture missing during reorder
+[  21.368] I ffmpeg[16] reference picture missing during reorder
+[  21.368] I ffmpeg[16] Missing reference picture, default is 65556
+[  21.368] I ffmpeg[16] Missing reference picture, default is 65556
+[  21.368] I ffmpeg[16] Frame num change from 7 to 8
+[  21.383] I ffmpeg[16] Frame num change from 0 to 1
+[  21.400] I ffmpeg[16] Frame num change from 2 to 3
+[  21.468] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=59046 q=0 fps=50.0
+[  21.568] I ffmpeg[16] Frame num change from 3 to 4
+[  21.601] I ffmpeg[16] Frame num change from 5 to 6
+[  21.652] I ffmpeg[16] Frame num change from 0 to 1
+[  21.667] I ffmpeg[16] Frame num change from 2 to 3
+[  21.700] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=68509 q=0 fps=50.0
+[  21.800] I ffmpeg[16] Frame num change from 1 to 2
+[  21.866] I ffmpeg[16] reference picture missing during reorder
+[  21.866] I ffmpeg[16] reference picture missing during reorder
+[  21.866] I ffmpeg[16] Missing reference picture, default is 65548
+[  21.866] I ffmpeg[16] Missing reference picture, default is 65548
+[  21.866] I ffmpeg[16] Frame num change from 5 to 6
+[  21.900] I ffmpeg[16] reference picture missing during reorder
+[  21.900] I ffmpeg[16] Missing reference picture, default is 65562
+[  21.900] I ffmpeg[16] Frame num change from 7 to 8
+[  21.900] I ffmpeg[16] mmco: unref short failure
+[  21.900] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+recv: lastPktAgo=-1ms bytes=50951 q=0 fps=50.0
+[  21.918] I ffmpeg[16] Frame num change from 0 to 1
+[  21.969] I ffmpeg[16] Frame num change from 4 to 5
+[  22.000] I ffmpeg[16] Missing reference picture, default is 65548
+[  22.000] I ffmpeg[16] Frame num change from 6 to 7
+[  22.017] I ffmpeg[16] Missing reference picture, default is 65556
+[  22.068] I ffmpeg[16] Frame num change from 1 to 2
+[  22.101] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=68280 q=0 fps=50.0
+[  22.168] I ffmpeg[16] reference picture missing during reorder
+[  22.168] I ffmpeg[16] reference picture missing during reorder
+[  22.168] I ffmpeg[16] Missing reference picture, default is 65556
+[  22.168] I ffmpeg[16] Missing reference picture, default is 65556
+[  22.168] I ffmpeg[16] Frame num change from 7 to 8
+[  22.184] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  22.184] I ffmpeg[16] Frame num change from 0 to 1
+[  22.201] I ffmpeg[16] Frame num change from 2 to 3
+[  22.250] I ffmpeg[16] reference picture missing during reorder
+[  22.250] I ffmpeg[16] reference picture missing during reorder
+[  22.250] I ffmpeg[16] Missing reference picture, default is 65542
+[  22.250] I ffmpeg[16] Missing reference picture, default is 65542
+[  22.250] I ffmpeg[16] Frame num change from 5 to 6
+[  22.268] I ffmpeg[16] reference picture missing during reorder
+[  22.268] I ffmpeg[16] Missing reference picture, default is 65554
+[  22.268] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=60292 q=1 fps=55.0
+[  22.366] I ffmpeg[16] Frame num change from 3 to 4
+[  22.401] I ffmpeg[16] Frame num change from 5 to 6
+[  22.452] I ffmpeg[16] Frame num change from 0 to 1
+[  22.466] I ffmpeg[16] Frame num change from 2 to 3
+[  22.500] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=50759 q=1 fps=50.0
+[  22.601] I ffmpeg[16] Frame num change from 1 to 2
+[  22.669] I ffmpeg[16] reference picture missing during reorder
+[  22.669] I ffmpeg[16] reference picture missing during reorder
+[  22.669] I ffmpeg[16] Missing reference picture, default is 65548
+[  22.669] I ffmpeg[16] Missing reference picture, default is 65548
+[  22.669] I ffmpeg[16] Frame num change from 5 to 6
+[  22.700] I ffmpeg[16] reference picture missing during reorder
+[  22.700] I ffmpeg[16] Missing reference picture, default is 65562
+[  22.700] I ffmpeg[16] Frame num change from 7 to 8
+[  22.700] I ffmpeg[16] mmco: unref short failure
+[  22.700] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  22.717] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=56304 q=0 fps=50.0
+[  22.767] I ffmpeg[16] Frame num change from 4 to 5
+[  22.801] I ffmpeg[16] Missing reference picture, default is 65548
+[  22.801] I ffmpeg[16] Frame num change from 6 to 7
+[  22.818] I ffmpeg[16] Missing reference picture, default is 65556
+[  22.867] I ffmpeg[16] Frame num change from 1 to 2
+[  22.901] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=50373 q=1 fps=50.0
+[  22.967] I ffmpeg[16] Frame num change from 8 to 9
+[  22.984] I ffmpeg[16] Frame num change from 0 to 1
+[  23.001] I ffmpeg[16] Frame num change from 2 to 3
+[  23.017] I ffmpeg[16] Frame num change from 3 to 4
+[  23.051] I ffmpeg[16] Frame num change from 5 to 6
+[  23.067] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=58693 q=0 fps=50.0
+[  23.168] I ffmpeg[16] Frame num change from 3 to 4
+[  23.201] I ffmpeg[16] Frame num change from 5 to 6
+[  23.250] I ffmpeg[16] Frame num change from 0 to 1
+[  23.267] I ffmpeg[16] Frame num change from 2 to 3
+[  23.301] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=59206 q=0 fps=50.0
+[  23.401] I ffmpeg[16] Frame num change from 1 to 2
+[  23.467] I ffmpeg[16] reference picture missing during reorder
+[  23.467] I ffmpeg[16] reference picture missing during reorder
+[  23.467] I ffmpeg[16] Missing reference picture, default is 65548
+[  23.467] I ffmpeg[16] Missing reference picture, default is 65548
+[  23.467] I ffmpeg[16] Frame num change from 5 to 6
+[  23.501] I ffmpeg[16] reference picture missing during reorder
+[  23.501] I ffmpeg[16] Missing reference picture, default is 65562
+[  23.501] I ffmpeg[16] Frame num change from 7 to 8
+[  23.501] I ffmpeg[16] mmco: unref short failure
+[  23.501] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  23.518] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=70591 q=0 fps=50.0
+[  23.567] I ffmpeg[16] Frame num change from 4 to 5
+[  23.601] I ffmpeg[16] Missing reference picture, default is 65548
+[  23.601] I ffmpeg[16] Frame num change from 6 to 7
+[  23.618] I ffmpeg[16] Missing reference picture, default is 65556
+[  23.667] I ffmpeg[16] Frame num change from 1 to 2
+[  23.702] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=70149 q=0 fps=50.0
+[  23.767] I ffmpeg[16] reference picture missing during reorder
+[  23.767] I ffmpeg[16] reference picture missing during reorder
+[  23.767] I ffmpeg[16] Missing reference picture, default is 65556
+[  23.767] I ffmpeg[16] Missing reference picture, default is 65556
+[  23.767] I ffmpeg[16] Frame num change from 7 to 8
+[  23.785] I ffmpeg[16] Frame num change from 0 to 1
+[  23.801] I ffmpeg[16] Frame num change from 2 to 3
+[  23.869] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=78205 q=0 fps=50.0
+[  23.966] I ffmpeg[16] Frame num change from 3 to 4
+[  24.002] I ffmpeg[16] Frame num change from 5 to 6
+[  24.051] I ffmpeg[16] Frame num change from 0 to 1
+[  24.068] I ffmpeg[16] Frame num change from 2 to 3
+[  24.102] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=79086 q=0 fps=50.0
+[  24.186] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  24.202] I ffmpeg[16] Frame num change from 1 to 2
+[  24.269] I ffmpeg[16] reference picture missing during reorder
+[  24.269] I ffmpeg[16] reference picture missing during reorder
+[  24.269] I ffmpeg[16] Missing reference picture, default is 65548
+[  24.269] I ffmpeg[16] Missing reference picture, default is 65548
+[  24.269] I ffmpeg[16] Frame num change from 5 to 6
+[  24.300] I ffmpeg[16] reference picture missing during reorder
+[  24.300] I ffmpeg[16] Missing reference picture, default is 65562
+[  24.300] I ffmpeg[16] Frame num change from 7 to 8
+[  24.300] I ffmpeg[16] mmco: unref short failure
+[  24.300] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  24.317] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=73681 q=0 fps=50.0
+[  24.368] I ffmpeg[16] Frame num change from 4 to 5
+[  24.400] I ffmpeg[16] Missing reference picture, default is 65548
+[  24.400] I ffmpeg[16] Frame num change from 6 to 7
+[  24.418] I ffmpeg[16] reference picture missing during reorder
+[  24.418] I ffmpeg[16] reference picture missing during reorder
+[  24.418] I ffmpeg[16] reference picture missing during reorder
+[  24.418] I ffmpeg[16] Missing reference picture, default is 65554
+[  24.418] I ffmpeg[16] Missing reference picture, default is 65554
+[  24.418] I ffmpeg[16] Missing reference picture, default is 65554
+[  24.418] I ffmpeg[16] Frame num change from 7 to 8
+[  24.468] I ffmpeg[16] Frame num change from 1 to 2
+[  24.502] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=60340 q=0 fps=50.0
+[  24.567] I ffmpeg[16] Frame num change from 8 to 9
+[  24.567] I ffmpeg[16] mmco: unref short failure
+[  24.584] I ffmpeg[16] Frame num change from 0 to 1
+[  24.600] I ffmpeg[16] Frame num change from 2 to 3
+[  24.651] I ffmpeg[16] reference picture missing during reorder
+[  24.651] I ffmpeg[16] reference picture missing during reorder
+[  24.651] I ffmpeg[16] Missing reference picture, default is 65542
+[  24.651] I ffmpeg[16] Missing reference picture, default is 65542
+[  24.651] I ffmpeg[16] Frame num change from 5 to 6
+[  24.685] I ffmpeg[16] Frame num change from 8 to 9
+[  24.685] I ffmpeg[16] mmco: unref short failure
+[  24.701] I ffmpeg[16] reference picture missing during reorder
+[  24.701] I ffmpeg[16] reference picture missing during reorder
+[  24.701] I ffmpeg[16] Missing reference picture, default is 65558
+[  24.701] I ffmpeg[16] Missing reference picture, default is 65558
+recv: lastPktAgo=-1ms bytes=58621 q=0 fps=50.0
+[  24.769] I ffmpeg[16] Frame num change from 4 to 5
+[  24.801] I ffmpeg[16] Missing reference picture, default is 65546
+[  24.801] I ffmpeg[16] Frame num change from 6 to 7
+[  24.818] I ffmpeg[16] Missing reference picture, default is 65554
+[  24.852] I ffmpeg[16] Frame num change from 0 to 1
+[  24.868] I ffmpeg[16] Frame num change from 2 to 3
+[  24.900] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=54369 q=0 fps=50.0
+[  25.001] I ffmpeg[16] Frame num change from 1 to 2
+[  25.068] I ffmpeg[16] Frame num change from 6 to 7
+[  25.102] I ffmpeg[16] Frame num change from 8 to 9
+[  25.102] I ffmpeg[16] mmco: unref short failure
+[  25.118] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=60580 q=0 fps=50.0
+[  25.152] I ffmpeg[16] Frame num change from 3 to 4
+  [ 25s] 收到 1257 帧 / 解码 1255 / 显示 1255 / 平均每帧 6258 字节 / 50.0 fps / 渲染 0.23 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 189 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  25.177] I [输入] 绝对模式 | 采样 111/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 1920x1080 矩形 0,0 2560x1440, x34.1506) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 2481 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1867,1439
+[  25.177] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  25.183] I ffmpeg[16] Frame num change from 6 to 7
+[  25.218] I ffmpeg[16] Frame num change from 8 to 9
+[  25.267] I ffmpeg[16] Frame num change from 1 to 2
+[  25.301] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=56917 q=0 fps=50.0
+[  25.367] I ffmpeg[16] Frame num change from 8 to 9
+[  25.384] I ffmpeg[16] Frame num change from 0 to 1
+[  25.402] I ffmpeg[16] Frame num change from 2 to 3
+[  25.467] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=65666 q=0 fps=50.0
+[  25.568] I ffmpeg[16] Frame num change from 3 to 4
+[  25.600] I ffmpeg[16] Frame num change from 5 to 6
+[  25.650] I ffmpeg[16] Frame num change from 0 to 1
+[  25.668] I ffmpeg[16] Frame num change from 2 to 3
+[  25.701] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=70515 q=0 fps=50.0
+[  25.801] I ffmpeg[16] Frame num change from 1 to 2
+[  25.868] I ffmpeg[16] reference picture missing during reorder
+[  25.868] I ffmpeg[16] reference picture missing during reorder
+[  25.868] I ffmpeg[16] Missing reference picture, default is 65548
+[  25.868] I ffmpeg[16] Missing reference picture, default is 65548
+[  25.868] I ffmpeg[16] Frame num change from 5 to 6
+[  25.901] I ffmpeg[16] reference picture missing during reorder
+[  25.901] I ffmpeg[16] Missing reference picture, default is 65562
+[  25.901] I ffmpeg[16] Frame num change from 7 to 8
+[  25.901] I ffmpeg[16] mmco: unref short failure
+[  25.901] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  25.918] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=70860 q=0 fps=50.0
+[  25.967] I ffmpeg[16] Frame num change from 4 to 5
+[  26.002] I ffmpeg[16] Missing reference picture, default is 65548
+[  26.002] I ffmpeg[16] Frame num change from 6 to 7
+[  26.018] I ffmpeg[16] Missing reference picture, default is 65556
+[  26.066] I ffmpeg[16] Frame num change from 1 to 2
+[  26.102] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=64065 q=0 fps=50.0
+[  26.167] I ffmpeg[16] reference picture missing during reorder
+[  26.167] I ffmpeg[16] reference picture missing during reorder
+[  26.167] I ffmpeg[16] Missing reference picture, default is 65556
+[  26.167] I ffmpeg[16] Missing reference picture, default is 65556
+[  26.167] I ffmpeg[16] Frame num change from 7 to 8
+[  26.185] I ffmpeg[16] Frame num change from 0 to 1
+[  26.187] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  26.201] I ffmpeg[16] Frame num change from 2 to 3
+[  26.267] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=70097 q=0 fps=50.0
+[  26.367] I ffmpeg[16] Frame num change from 3 to 4
+[  26.401] I ffmpeg[16] Frame num change from 5 to 6
+[  26.450] I ffmpeg[16] Frame num change from 0 to 1
+[  26.467] I ffmpeg[16] Frame num change from 2 to 3
+[  26.501] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=64291 q=0 fps=50.0
+[  26.600] I ffmpeg[16] Frame num change from 1 to 2
+[  26.650] I ffmpeg[16] reference picture missing during reorder
+[  26.650] I ffmpeg[16] reference picture missing during reorder
+[  26.650] I ffmpeg[16] Missing reference picture, default is 65546
+[  26.650] I ffmpeg[16] Missing reference picture, default is 65546
+[  26.650] I ffmpeg[16] Frame num change from 4 to 5
+[  26.684] I ffmpeg[16] reference picture missing during reorder
+[  26.684] I ffmpeg[16] Missing reference picture, default is 65558
+[  26.684] I ffmpeg[16] Frame num change from 6 to 7
+[  26.719] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=62202 q=0 fps=50.0
+[  26.768] I ffmpeg[16] Frame num change from 4 to 5
+[  26.802] I ffmpeg[16] Missing reference picture, default is 65548
+[  26.802] I ffmpeg[16] Frame num change from 6 to 7
+[  26.817] I ffmpeg[16] reference picture missing during reorder
+[  26.817] I ffmpeg[16] reference picture missing during reorder
+[  26.817] I ffmpeg[16] reference picture missing during reorder
+[  26.817] I ffmpeg[16] Missing reference picture, default is 65554
+[  26.817] I ffmpeg[16] Missing reference picture, default is 65554
+[  26.817] I ffmpeg[16] Missing reference picture, default is 65554
+[  26.817] I ffmpeg[16] Frame num change from 7 to 8
+[  26.866] I ffmpeg[16] Frame num change from 1 to 2
+[  26.901] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=51688 q=0 fps=50.0
+[  26.968] I ffmpeg[16] reference picture missing during reorder
+[  26.968] I ffmpeg[16] reference picture missing during reorder
+[  26.968] I ffmpeg[16] Missing reference picture, default is 65556
+[  26.968] I ffmpeg[16] Missing reference picture, default is 65556
+[  26.968] I ffmpeg[16] Frame num change from 7 to 8
+[  26.985] I ffmpeg[16] Frame num change from 0 to 1
+[  27.001] I ffmpeg[16] Frame num change from 2 to 3
+[  27.019] I ffmpeg[16] Frame num change from 3 to 4
+[  27.051] I ffmpeg[16] Frame num change from 5 to 6
+[  27.084] I ffmpeg[16] Frame num change from 7 to 8
+recv: lastPktAgo=-1ms bytes=52928 q=0 fps=50.0
+[  27.168] I ffmpeg[16] Frame num change from 3 to 4
+[  27.201] I ffmpeg[16] Frame num change from 5 to 6
+[  27.251] I ffmpeg[16] Frame num change from 0 to 1
+[  27.267] I ffmpeg[16] Frame num change from 2 to 3
+[  27.285] I ffmpeg[16] Frame num change from 3 to 4
+[  27.318] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=53667 q=0 fps=50.0
+[  27.352] I ffmpeg[16] Frame num change from 7 to 8
+[  27.401] I ffmpeg[16] Frame num change from 1 to 2
+[  27.468] I ffmpeg[16] reference picture missing during reorder
+[  27.468] I ffmpeg[16] reference picture missing during reorder
+[  27.468] I ffmpeg[16] Missing reference picture, default is 65548
+[  27.468] I ffmpeg[16] Missing reference picture, default is 65548
+[  27.468] I ffmpeg[16] Frame num change from 5 to 6
+[  27.502] I ffmpeg[16] reference picture missing during reorder
+[  27.502] I ffmpeg[16] Missing reference picture, default is 65562
+[  27.502] I ffmpeg[16] Frame num change from 7 to 8
+[  27.502] I ffmpeg[16] mmco: unref short failure
+[  27.502] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  27.517] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=58381 q=0 fps=50.0
+[  27.567] I ffmpeg[16] Frame num change from 4 to 5
+[  27.600] I ffmpeg[16] Missing reference picture, default is 65548
+[  27.600] I ffmpeg[16] Frame num change from 6 to 7
+[  27.618] I ffmpeg[16] Missing reference picture, default is 65556
+[  27.668] I ffmpeg[16] Frame num change from 1 to 2
+[  27.700] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=57171 q=0 fps=50.0
+[  27.769] I ffmpeg[16] reference picture missing during reorder
+[  27.769] I ffmpeg[16] reference picture missing during reorder
+[  27.769] I ffmpeg[16] Missing reference picture, default is 65556
+[  27.769] I ffmpeg[16] Missing reference picture, default is 65556
+[  27.769] I ffmpeg[16] Frame num change from 7 to 8
+[  27.785] I ffmpeg[16] Frame num change from 0 to 1
+[  27.801] I ffmpeg[16] Frame num change from 2 to 3
+[  27.867] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=65436 q=0 fps=50.0
+[  27.969] I ffmpeg[16] Frame num change from 3 to 4
+[  28.000] I ffmpeg[16] Frame num change from 5 to 6
+[  28.050] I ffmpeg[16] Frame num change from 0 to 1
+[  28.068] I ffmpeg[16] Frame num change from 2 to 3
+[  28.101] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=62271 q=0 fps=50.0
+[  28.188] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  28.200] I ffmpeg[16] Frame num change from 1 to 2
+[  28.267] I ffmpeg[16] reference picture missing during reorder
+[  28.267] I ffmpeg[16] reference picture missing during reorder
+[  28.267] I ffmpeg[16] Missing reference picture, default is 65548
+[  28.267] I ffmpeg[16] Missing reference picture, default is 65548
+[  28.267] I ffmpeg[16] Frame num change from 5 to 6
+[  28.301] I ffmpeg[16] reference picture missing during reorder
+[  28.301] I ffmpeg[16] Missing reference picture, default is 65562
+[  28.301] I ffmpeg[16] Frame num change from 7 to 8
+[  28.301] I ffmpeg[16] mmco: unref short failure
+[  28.301] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  28.317] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=63812 q=0 fps=50.0
+[  28.367] I ffmpeg[16] Frame num change from 4 to 5
+[  28.402] I ffmpeg[16] Missing reference picture, default is 65548
+[  28.402] I ffmpeg[16] Frame num change from 6 to 7
+[  28.418] I ffmpeg[16] Missing reference picture, default is 65556
+[  28.469] I ffmpeg[16] Frame num change from 1 to 2
+[  28.502] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=54835 q=0 fps=50.0
+[  28.569] I ffmpeg[16] reference picture missing during reorder
+[  28.569] I ffmpeg[16] reference picture missing during reorder
+[  28.569] I ffmpeg[16] Missing reference picture, default is 65556
+[  28.569] I ffmpeg[16] Missing reference picture, default is 65556
+[  28.569] I ffmpeg[16] Frame num change from 7 to 8
+[  28.585] I ffmpeg[16] Frame num change from 0 to 1
+[  28.601] I ffmpeg[16] Frame num change from 2 to 3
+[  28.667] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=56165 q=0 fps=50.0
+[  28.766] I ffmpeg[16] Frame num change from 3 to 4
+[  28.802] I ffmpeg[16] Frame num change from 5 to 6
+[  28.850] I ffmpeg[16] Frame num change from 0 to 1
+[  28.884] I ffmpeg[16] Frame num change from 3 to 4
+[  28.917] I ffmpeg[16] Missing reference picture, default is 65544
+[  28.917] I ffmpeg[16] Frame num change from 5 to 6
+recv: lastPktAgo=-1ms bytes=47397 q=0 fps=50.0
+[  28.952] I ffmpeg[16] Missing reference picture, default is 65554
+[  28.952] I ffmpeg[16] Frame num change from 7 to 8
+[  28.952] I ffmpeg[16] mmco: unref short failure
+[  28.969] I ffmpeg[16] reference picture missing during reorder
+[  28.969] I ffmpeg[16] Missing reference picture, default is 65558
+[  29.001] I ffmpeg[16] Frame num change from 1 to 2
+[  29.068] I ffmpeg[16] reference picture missing during reorder
+[  29.068] I ffmpeg[16] reference picture missing during reorder
+[  29.068] I ffmpeg[16] Missing reference picture, default is 65548
+[  29.068] I ffmpeg[16] Missing reference picture, default is 65548
+[  29.068] I ffmpeg[16] Frame num change from 5 to 6
+[  29.101] I ffmpeg[16] reference picture missing during reorder
+[  29.101] I ffmpeg[16] Missing reference picture, default is 65562
+[  29.101] I ffmpeg[16] Frame num change from 7 to 8
+[  29.101] I ffmpeg[16] mmco: unref short failure
+[  29.101] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  29.118] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=54621 q=0 fps=50.0
+[  29.167] I ffmpeg[16] Frame num change from 4 to 5
+[  29.201] I ffmpeg[16] Missing reference picture, default is 65548
+[  29.201] I ffmpeg[16] Frame num change from 6 to 7
+[  29.218] I ffmpeg[16] Missing reference picture, default is 65556
+[  29.267] I ffmpeg[16] Frame num change from 1 to 2
+[  29.300] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=49111 q=0 fps=50.0
+[  29.366] I ffmpeg[16] Frame num change from 8 to 9
+[  29.384] I ffmpeg[16] Frame num change from 0 to 1
+[  29.400] I ffmpeg[16] Frame num change from 2 to 3
+[  29.469] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=61491 q=1 fps=55.0
+[  29.567] I ffmpeg[16] Frame num change from 3 to 4
+[  29.602] I ffmpeg[16] Frame num change from 5 to 6
+[  29.650] I ffmpeg[16] Frame num change from 0 to 1
+[  29.668] I ffmpeg[16] Frame num change from 2 to 3
+[  29.700] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=59821 q=1 fps=50.0
+[  29.800] I ffmpeg[16] Frame num change from 1 to 2
+[  29.866] I ffmpeg[16] reference picture missing during reorder
+[  29.866] I ffmpeg[16] reference picture missing during reorder
+[  29.866] I ffmpeg[16] Missing reference picture, default is 65548
+[  29.866] I ffmpeg[16] Missing reference picture, default is 65548
+[  29.866] I ffmpeg[16] Frame num change from 5 to 6
+[  29.901] I ffmpeg[16] reference picture missing during reorder
+[  29.901] I ffmpeg[16] Missing reference picture, default is 65562
+[  29.901] I ffmpeg[16] Frame num change from 7 to 8
+[  29.901] I ffmpeg[16] mmco: unref short failure
+[  29.901] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  29.919] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=71921 q=1 fps=50.0
+[  29.968] I ffmpeg[16] Frame num change from 4 to 5
+[  30.000] I ffmpeg[16] Missing reference picture, default is 65548
+[  30.000] I ffmpeg[16] Frame num change from 6 to 7
+[  30.017] I ffmpeg[16] Missing reference picture, default is 65556
+VSTAT recv=2412 req=0 err=0 gap=35 ses=0 host=-1 dec=0.2/0.2/0.3 q=1.3/2.0/2.3 au=500 fr=500 mg=437 lost=100 mx=437
+[  30.069] I ffmpeg[16] Frame num change from 1 to 2
+[  30.100] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=66739 q=1 fps=50.0
+[  30.167] I ffmpeg[16] reference picture missing during reorder
+[  30.167] I ffmpeg[16] reference picture missing during reorder
+[  30.167] I ffmpeg[16] Missing reference picture, default is 65556
+[  30.167] I ffmpeg[16] Missing reference picture, default is 65556
+[  30.167] I ffmpeg[16] Frame num change from 7 to 8
+  [ 30s] 收到 1507 帧 / 解码 1505 / 显示 1505 / 平均每帧 6220 字节 / 50.0 fps / 渲染 0.25 ms / 队列 0 (峰值 1) / 帧 1920x1080 / SPS 到达 226 / 探测 4.0 ms(最大 4.0, 1 次) / 重建 1 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  30.177] I [输入] 绝对模式 | 采样 111/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 1920x1080 矩形 0,0 2560x1440, x34.1506) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 3037 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1867,1439
+[  30.177] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  30.185] I ffmpeg[16] Frame num change from 0 to 1
+[  30.189] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  30.202] I ffmpeg[16] Frame num change from 2 to 3
+[  30.266] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=77317 q=0 fps=50.0
+[  30.368] I ffmpeg[16] Frame num change from 3 to 4
+[  30.401] I ffmpeg[16] Frame num change from 5 to 6
+[  30.450] I ffmpeg[16] Frame num change from 0 to 1
+[  30.466] I ffmpeg[16] Frame num change from 2 to 3
+[  30.501] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=74841 q=0 fps=50.0
+[  30.601] I ffmpeg[16] Frame num change from 1 to 2
+[  30.669] I ffmpeg[16] reference picture missing during reorder
+[  30.669] I ffmpeg[16] reference picture missing during reorder
+[  30.669] I ffmpeg[16] Missing reference picture, default is 65548
+[  30.669] I ffmpeg[16] Missing reference picture, default is 65548
+[  30.669] I ffmpeg[16] Frame num change from 5 to 6
+[  30.701] I ffmpeg[16] reference picture missing during reorder
+[  30.701] I ffmpeg[16] Missing reference picture, default is 65562
+[  30.701] I ffmpeg[16] Frame num change from 7 to 8
+[  30.701] I ffmpeg[16] mmco: unref short failure
+[  30.701] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  30.718] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=73536 q=0 fps=50.0
+[  30.768] I ffmpeg[16] Frame num change from 4 to 5
+[  30.801] I ffmpeg[16] Missing reference picture, default is 65548
+[  30.801] I ffmpeg[16] Frame num change from 6 to 7
+[  30.817] I ffmpeg[16] Missing reference picture, default is 65556
+[  30.869] I ffmpeg[16] Frame num change from 1 to 2
+[  30.901] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=58839 q=0 fps=50.0
+[  30.968] I ffmpeg[16] reference picture missing during reorder
+[  30.968] I ffmpeg[16] reference picture missing during reorder
+[  30.968] I ffmpeg[16] Missing reference picture, default is 65556
+[  30.968] I ffmpeg[16] Missing reference picture, default is 65556
+[  30.968] I ffmpeg[16] Frame num change from 7 to 8
+[  30.975] I overlay placed: 680,293 1200x806 (host client 1200x806 at screen 680,293, dpi 96)
+[  30.977] I ResizeBuffers ok: 1200x806
+  ipc disp -> window（只换呈现形态，会话不变）
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+  ipc rect -> 0,134 2560x1306
+[  30.983] I overlay placed: 680,427 1200x672 (host client 1200x806 at screen 680,293, dpi 96)
+  ipc rect -> 0,134 1200x672
+[  30.984] I ResizeBuffers ok: 1200x672
+[  30.985] I ffmpeg[16] Frame num change from 0 to 1
+[  30.985] I 画幅映射: 缓冲 1200x672 视频 1920x1080 -> 矩形 2,0 1195x672（等比系数 0.6222）
+hud mouse=0 keyboard=0
+[  31.001] I ffmpeg[16] Frame num change from 2 to 3
+[  31.052] I ffmpeg[16] reference picture missing during reorder
+[  31.052] I ffmpeg[16] reference picture missing during reorder
+[  31.052] I ffmpeg[16] Missing reference picture, default is 65542
+[  31.052] I ffmpeg[16] Missing reference picture, default is 65542
+[  31.052] I ffmpeg[16] Frame num change from 5 to 6
+[  31.084] I ffmpeg[16] Frame num change from 8 to 9
+[  31.084] I ffmpeg[16] mmco: unref short failure
+[  31.102] I ffmpeg[16] reference picture missing during reorder
+[  31.102] I ffmpeg[16] reference picture missing during reorder
+[  31.102] I ffmpeg[16] Missing reference picture, default is 65558
+[  31.102] I ffmpeg[16] Missing reference picture, default is 65558
+recv: lastPktAgo=-1ms bytes=61159 q=0 fps=50.0
+[  31.168] I ffmpeg[16] Frame num change from 4 to 5
+[  31.201] I ffmpeg[16] Missing reference picture, default is 65546
+[  31.201] I ffmpeg[16] Frame num change from 6 to 7
+[  31.218] I ffmpeg[16] Missing reference picture, default is 65554
+[  31.251] I ffmpeg[16] Frame num change from 0 to 1
+[  31.268] I ffmpeg[16] Frame num change from 2 to 3
+[  31.301] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=53773 q=0 fps=50.0
+[  31.400] I ffmpeg[16] Frame num change from 1 to 2
+[  31.467] I ffmpeg[16] Frame num change from 6 to 7
+[  31.501] I ffmpeg[16] Frame num change from 8 to 9
+[  31.501] I ffmpeg[16] mmco: unref short failure
+[  31.519] I ffmpeg[16] Frame num change from 0 to 1
+[  31.551] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=61958 q=0 fps=50.0
+[  31.584] I ffmpeg[16] Frame num change from 6 to 7
+[  31.617] I ffmpeg[16] Frame num change from 8 to 9
+[  31.667] I ffmpeg[16] Frame num change from 1 to 2
+[  31.702] I ffmpeg[16] Frame num change from 3 to 4
+recv: lastPktAgo=-1ms bytes=55441 q=0 fps=50.0
+[  31.767] I ffmpeg[16] reference picture missing during reorder
+[  31.767] I ffmpeg[16] reference picture missing during reorder
+[  31.767] I ffmpeg[16] Missing reference picture, default is 65556
+[  31.767] I ffmpeg[16] Missing reference picture, default is 65556
+[  31.767] I ffmpeg[16] Frame num change from 7 to 8
+[  31.785] I ffmpeg[16] Frame num change from 0 to 1
+[  31.801] I ffmpeg[16] Frame num change from 2 to 3
+[  31.867] I ffmpeg[16] Frame num change from 6 to 7
+recv: lastPktAgo=-1ms bytes=65096 q=0 fps=50.0
+[  31.968] I ffmpeg[16] Frame num change from 3 to 4
+[  32.001] I ffmpeg[16] Frame num change from 5 to 6
+[  32.052] I ffmpeg[16] Frame num change from 0 to 1
+[  32.068] I ffmpeg[16] Frame num change from 2 to 3
+[  32.099] I ffmpeg[16] Frame num change from 4 to 5
+recv: lastPktAgo=-1ms bytes=73449 q=0 fps=50.0
+[  32.190] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[  32.200] I ffmpeg[16] Frame num change from 1 to 2
+[  32.268] I ffmpeg[16] reference picture missing during reorder
+[  32.268] I ffmpeg[16] reference picture missing during reorder
+[  32.268] I ffmpeg[16] Missing reference picture, default is 65548
+[  32.268] I ffmpeg[16] Missing reference picture, default is 65548
+[  32.268] I ffmpeg[16] Frame num change from 5 to 6
+[  32.301] I ffmpeg[16] reference picture missing during reorder
+[  32.301] I ffmpeg[16] Missing reference picture, default is 65562
+[  32.301] I ffmpeg[16] Frame num change from 7 to 8
+[  32.301] I ffmpeg[16] mmco: unref short failure
+[  32.301] I ffmpeg[16] number of reference frames (0+5) exceeds max (4; probably corrupt input), discarding one
+[  32.317] I ffmpeg[16] Frame num change from 0 to 1
+recv: lastPktAgo=-1ms bytes=75758 q=0 fps=50.0
+[  32.367] I ffmpeg[16] Frame num change from 4 to 5
+[  32.401] I ffmpeg[16] Missing reference picture, default is 65548
+[  32.401] I ffmpeg[16] Frame num change from 6 to 7
+[  32.418] I ffmpeg[16] Missing reference picture, default is 65556
+[  32.467] I ffmpeg[16] Frame num change from 1 to 2
+[  32.501] I ffmpeg[16] Frame num change from 3 to 4
