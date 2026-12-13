@@ -820,11 +820,20 @@ function recordBwHistory(sess) {
     if (recvMed <= 0) return;
     // 本场真正请求的档位（自动档=选出来的档，手动档=用户值）：选档判据的锚点。
     const asked = Number(sess.opts && sess.opts.bitrate) || 0;
-    // 受损率只留作诊断：整场 lost/(fr+lost)（0.3-17 定的口径）。老格式没有这两列 → null，不猜。
+    // 受损率只留作诊断。0.3-15 起统一成一条式子：
+    //   受损率 = (au + mx − fr) / (au + mx)
+    // mx = 合并多出来的帧数（0.3-15 新加的 VSTAT 尾字段），au + mx 才是「本窗口本该出多少帧」。
+    // 老日志没有 mx（0.3-17 那批）时退回旧式 lost / (fr + lost)：两者在 mx=0 时等价。
     const withFrames = vs.filter((v) => Number.isFinite(v.fr) && Number.isFinite(v.lost));
-    const frSum = withFrames.reduce((a, v) => a + v.fr, 0);
     const lostSum = withFrames.reduce((a, v) => a + v.lost, 0);
-    const damage = withFrames.length && frSum + lostSum > 0 ? lostSum / (frSum + lostSum) : null;
+    const frSum = withFrames.reduce((a, v) => a + v.fr, 0);
+    const withMx = vs.filter((v) => Number.isFinite(v.au) && Number.isFinite(v.mx) && v.mx >= 0 && Number.isFinite(v.fr));
+    const auSum = withMx.reduce((a, v) => a + v.au, 0);
+    const mxSum = withMx.reduce((a, v) => a + v.mx, 0);
+    const frMxSum = withMx.reduce((a, v) => a + v.fr, 0);
+    let damage = null;
+    if (withMx.length && auSum + mxSum > 0) damage = (auSum + mxSum - frMxSum) / (auSum + mxSum);
+    else if (withFrames.length && frSum + lostSum > 0) damage = lostSum / (frSum + lostSum);
     const hist = loadBwHistory();
     hist.unit = 'recv=kbps 解码前视频AU字节(不含FEC/RTP/音频)；req=kbps 主机侧记账上限(上限不是应收)；asked=kbps 本场真正请求的档位';
     const key = sess.bwKey || 'unknown';
@@ -836,6 +845,7 @@ function recordBwHistory(sess) {
       ratio: reqMed > 0 ? Number((recvMed / reqMed).toFixed(3)) : 1, // 只做诊断（预算占用率），不参与选档
       damage: damage === null ? null : Number(damage.toFixed(3)),
       lost: lostSum,
+      mx: withMx.length ? mxSum : null,
       ts: Date.now()
     });
     hist.entries[key] = arr.slice(-3);
@@ -843,6 +853,57 @@ function recordBwHistory(sess) {
     writeRenderLog(`AUTOPICK history-saved key=${key} asked=${asked} recvEsKbps=${Math.round(recvMed)} reqCapKbps=${Math.round(reqMed)} damage=${damage === null ? 'na' : damage.toFixed(3)} lost=${withFrames.length ? lostSum : 'na'} n=${hist.entries[key].length}`);
   } catch (e) {
     appLog('WARN', `AUTOPICK 历史记录异常: ${e && e.message}`);
+  }
+}
+
+/* ---------- 0.3-15：超发提示（只提示，绝不自动降码率） ----------
+ * 红线：这一段只产出「要不要提示」这一个布尔值。它不写 opts.bitrate、不重挂、不调 core 参数、
+ * 不影响手动档透传，也没有任何「自动优化」的入口。用户不点「去调整」，就什么都不发生。
+ * 手动档同样提示：手动 40M 拉不动时提示正是兜底手段，红线针对的是「自动改」，不是「不许提醒」。
+ */
+const HINT_WIN_MS = 60000;        // 最近 60 秒
+const HINT_MIN_WINDOWS = 3;       // 其中至少 3 个统计窗口达到阈值
+const HINT_DAMAGE = 0.15;         // 受损率阈值 15%
+const HINT_COOLDOWN_MS = 120000;  // 同一会话 120 秒内最多弹一次
+
+/* 单窗口受损率 = (au + mx − fr) / (au + mx)。mx<0 或 au<=0 表示这一行没有有效样本（AV1 / 全 -1），
+   返回 null，不参与任何判定。 */
+function vstatDamage(row) {
+  const au = Number(row && row.au);
+  const mx = Number(row && row.mx);
+  const fr = Number(row && row.fr);
+  if (!Number.isFinite(au) || !Number.isFinite(mx) || !Number.isFinite(fr)) return null;
+  if (au <= 0 || mx < 0 || fr < 0) return null;
+  const total = au + mx;
+  if (total <= 0) return null;
+  return (total - fr) / total;
+}
+
+/* 每收到一行 VSTAT 调一次：维护本路最近 60 秒的窗口序列，满足三条（≥3 窗 / ≥15% / 冷却已过）才提示。 */
+function noteVstatDamage(sess, row) {
+  const d = vstatDamage(row);
+  if (d === null) return;                       // 无样本行不进序列，也不清旧序列
+  if (!sess) return;
+  const now = Date.now();
+  const arr = sess.dmgWindows || (sess.dmgWindows = []);
+  arr.push({ t: now, d });
+  while (arr.length && now - arr[0].t > HINT_WIN_MS) arr.shift();
+  const hits = arr.filter((x) => x.d >= HINT_DAMAGE);
+  if (hits.length < HINT_MIN_WINDOWS) return;
+  const lastAt = Number(sess.hintAt) || 0;
+  if (lastAt && now - lastAt < HINT_COOLDOWN_MS) {   // lastAt=0 = 这场还没提示过
+    writeRenderLog(`BW-HINT skip=cooldown key=${sess.key} windows=${hits.length}/${arr.length} sinceLastMs=${now - lastAt}`);
+    return;
+  }
+  sess.hintAt = now;
+  const med = bwMedian(hits.map((x) => x.d));
+  writeRenderLog(`BW-HINT show key=${sess.key} windows=${hits.length}/${arr.length} damageMed=${med.toFixed(3)} bitrateUnchanged=1`);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('render:bitrate-hint', {
+      key: sess.key,
+      windows: hits.length,
+      damageMed: Number(med.toFixed(3))
+    });
   }
 }
 
@@ -1875,6 +1936,10 @@ function registerIpc() {
     if (web) args.push('--web', web);
     const seconds = Number(opts.seconds || process.env.SML_STREAM_SECONDS || 0);
     if (seconds > 0) args.push('--seconds', String(seconds));
+    // 0.3-15 验证口（默认关闭）：SML_STREAM_REPLAY=<file.264> 时让 smcore 走 --replay 离线回放，
+    // 真实设备不排队抢带宽也能造出「受损率高位 / 干净」两类流。正常启动没有这个变量，一个参数都不加。
+    const replayPath = process.env.SML_STREAM_REPLAY;
+    if (replayPath) args.push('--replay', replayPath);
 
     // T06 任务 6：界面上的「分辨率 / 帧率 / 码率 / 色彩采样 / 解码器 / HDR」原样交给 smcore。
     // 0 或空 = 不传，用 smcore 自己的默认值（1920x1080 / 60fps / 20000 kbps / 4:2:0 / auto / SDR）。
@@ -2012,7 +2077,12 @@ function registerIpc() {
             row.mg = Number(vt[3]);
             row.lost = Number(vt[4]);
           }
+          // 0.3-15：mx 是 VSTAT 行尾新加的一个字段（合并多出来的帧数），单独抠，不动上面那条既有正则。
+          const vx = /\bmx=(-?\d+)/.exec(line);
+          if (vx) row.mx = Number(vx[1]);
           sess.vstats.push(row);
+          // 0.3-15：超发提示只看这条窗口的受损率，只决定要不要提示，绝不改码率。
+          noteVstatDamage(sess, row);
         }
         // 0.2-03：锁定态只认 core 自己打印的行（stdin 确认 / Esc / 前台切换 / 5s 统计行），
         // 主进程不根据"我发过 lock"自己猜——Esc、Alt+Tab 都是 core 侧先退出锁定。
