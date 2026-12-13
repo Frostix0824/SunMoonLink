@@ -7,9 +7,10 @@
  *
  * 关键点：**函数体是从 main/index.js 里按原文切出来的**（HINT_* 常量 + vstatDamage + noteVstatDamage），
  * 测的是线上真正在跑的那段判定，不是另写一份副本。
- * 判据只有一条式子：受损率 = (au + mx − fr) / (au + mx)；这里同时确认——
+ * 判据只有一条式子：受损率 = (au + mx + lost − fr) / (au + mx + lost)；这里同时确认——
  *   · 干净流 / 手动 40M + 干净链路 / 全 -1 无样本行 → 一次都不发事件；
  *   · 合并流（mx>0，受损率 ~47%）→ 第 3 个窗口起发一次，120 秒冷却内不再发；
+ *   · 全屏期间命中只发 deferred 事件、不消耗冷却，退出全屏补一次、不连弹；
  *   · 整个过程没有一行代码碰 bitrate。
  */
 
@@ -57,16 +58,20 @@ function feed(sess, rows, stepMs = 10000) {
   }
 }
 
-console.log('--- 0. 单窗口受损率式子 ---');
+console.log('--- 0. 单窗口受损率式子（v2，三条校验逐条套）---');
 {
-  const d1 = vstatDamage(row(601, 590, 525));  // c 合并流
-  const d2 = vstatDamage(row(601, 584, 0));    // 干净流首个窗口（解码流水线还没追上）
-  const d3 = vstatDamage(row(601, 601, 0));    // 干净流稳态
-  check('0a 合并流能算出 ~47%', Math.abs(d1 - 536 / 1126) < 1e-9, `damage=${d1.toFixed(4)}`);
-  check('0b 干净流稳态 = 0', d3 === 0, `damage=${d3}`);
-  check('0c 无样本(mx=-1) → null', vstatDamage(row(600, 600, -1)) === null);
-  check('0d 缺字段(老格式) → null', vstatDamage({ recv: 998, req: 14988 }) === null);
-  console.log(`      参考：干净流首窗 (601-584)/601 = ${d2.toFixed(4)}（启动期解码流水线，不是丢帧）`);
+  const a = row(601, 601, 0, 0);      // a) 干净流（稳态）
+  const b = row(541, 526, 0, 60);     // b) 丢包流（每 10 个 AU 丢 1 个）
+  const c = row(601, 590, 525, 0);    // c) 合并流（每个 AU 装 2 个画面）
+  const d0 = vstatDamage(a), d1 = vstatDamage(b), d2 = vstatDamage(c);
+  check('0a 干净流 au=601 fr=601 mx=0 lost=0 → 0.000', d0 === 0, `damage=${d0}`);
+  check('0b 丢包流 au=541 fr=526 mx=0 lost=60 → 75/601 = 12.5%',
+    Math.abs(d1 - 75 / 601) < 1e-9, `damage=${d1.toFixed(4)}`);
+  check('0c 合并流 au=601 fr=590 mx=525 lost=0 → 536/1126 = 47.6%',
+    Math.abs(d2 - 536 / 1126) < 1e-9, `damage=${d2.toFixed(4)}`);
+  check('0d 无样本(mx=-1) → null', vstatDamage(row(600, 600, -1)) === null);
+  check('0e 缺字段(老格式) → null', vstatDamage({ recv: 998, req: 14988 }) === null);
+  console.log(`      退化式：mx=0、lost=0 时 = (au−fr)/au；干净流首窗 (601-584)/601 = ${vstatDamage(row(601, 584, 0, 0)).toFixed(4)}（启动期解码流水线，不是丢帧）`);
 }
 
 console.log('--- 1. b) 干净流 60 秒 → 一次都不弹 ---');
@@ -121,7 +126,7 @@ console.log('--- 4. a) 合并流（受损率 ~47%）→ 3 个窗口后弹一次�
   check('4d 冷却过后可以再弹', sent.length === 2, `sent=${sent.length}`);
 }
 
-console.log('--- 5. 边界：阈值 15% 是「≥」；丢包单独不入分母（卡面式子的已知边界）---');
+console.log('--- 5. 边界：阈值 15% 是「≥」；丢包现在进分母（v2）---');
 {
   sent.length = 0; fakeNow = 0;
   const sess = { key: 'tab1' };
@@ -133,13 +138,21 @@ console.log('--- 5. 边界：阈值 15% 是「≥」；丢包单独不入分母�
   feed(sess2, [row(600, 511, 0), row(600, 511, 0), row(600, 511, 0)]);  // 14.83%
   check('5b 14.8% 不触发', sent.length === 0, `sent=${sent.length}`);
 
+  // 回放 b 情形：每 10 个 AU 丢 1 个（lost=60），v2 算出 75/601 = 12.5%，仍在 15% 线下
   sent.length = 0; fakeNow = 0;
   const sess3 = { key: 'tab3' };
-  const dropRow = row(541, 526, 0, 60);   // 0.3-15 回放 b 情形：10% 的 AU 被丢，lost=60
+  const dropRow = row(541, 526, 0, 60);
   feed(sess3, [dropRow, dropRow, dropRow]);
-  console.log(`      回放 b 情形：au=541 fr=526 lost=60 mx=0 → 卡面式子算 ${vstatDamage(dropRow).toFixed(3)}，`
-    + `不触发（纯丢包没有进分母，见 docs 的「实测边界」）`);
-  check('5c 纯丢包不因 lost 触发（与卡面式子一致）', sent.length === 0, `sent=${sent.length}`);
+  check('5c 丢包 10%（实际算出 12.5%）不触发，且不为凑阈值改公式', sent.length === 0,
+    `sent=${sent.length} damage=${vstatDamage(dropRow).toFixed(3)} 阈值=${HINT_DAMAGE}`);
+
+  // 丢到 v2 真的越线：lost=100（约 16.7% 的 AU 被丢）→ (501+100−486)/601 = 19.1%
+  sent.length = 0; fakeNow = 0;
+  const sess4 = { key: 'tab4' };
+  const heavy = row(501, 486, 0, 100);
+  feed(sess4, [heavy, heavy, heavy]);
+  check('5d 丢包越线（19.1%）会触发——lost 确实进了分母', sent.length === 1,
+    `sent=${sent.length} damage=${vstatDamage(heavy).toFixed(3)}`);
 }
 
 console.log('--- 6. 全程没有任何改码率的动作 ---');
@@ -149,6 +162,29 @@ console.log('--- 6. 全程没有任何改码率的动作 ---');
   check('6b 判定段不调度重挂/重连', !/doMount|reconnectSession|stopSession|render:mount/.test(hintText));
   check('6c 判定段只发一个只读事件', sent.every((s) => s.ch === 'render:bitrate-hint') && typeof HINT_DAMAGE === 'number');
   console.log(`      cooldown=${HINT_COOLDOWN_MS}ms 事件通道=${[...new Set(sent.map((s) => s.ch))].join(',')}`);
+}
+
+console.log('--- 8. S1.3 全屏：命中也只留 pending，退全屏补一次、不连弹 ---');
+{
+  sent.length = 0; logs.length = 0; fakeNow = 0;
+  const sess = { key: 'tab1', hintFs: true };
+  const merged = row(601, 590, 525);
+  feed(sess, [merged, merged, merged]);
+  const first = sent[0] && sent[0].p;
+  check('8a 全屏命中 → 事件标 deferred、留 pending、不消耗 120 秒冷却',
+    sent.length === 1 && first && first.deferred === true && sess.hintPending === true && !sess.hintAt,
+    `sent=${sent.length} payload=${JSON.stringify(first)} pending=${sess.hintPending} hintAt=${sess.hintAt}`);
+  feed(sess, [merged, merged, merged]);
+  check('8b 全屏期间只留一个 pending，不重复推', sent.length === 1 && sess.hintPending === true,
+    `sent=${sent.length} logs=${JSON.stringify(logs.slice(-2))}`);
+
+  // 界面退出全屏：主进程 render:hint-fullscreen 走的就是这两步（清 pending + 记一次 hintAt）
+  sess.hintFs = false; sess.hintPending = false; sess.hintAt = fakeNow;
+  sent.length = 0; logs.length = 0;
+  feed(sess, [merged, merged, merged]);   // 退出后 30 秒内又一轮高受损窗口
+  check('8c 退全屏后同一会话不再连弹（冷却内被挡）',
+    sent.length === 0 && logs.some((l) => l.includes('skip=cooldown')),
+    `sent=${sent.length} logs=${JSON.stringify(logs.slice(-1))}`);
 }
 
 console.log('--- 7. T1.3 回归：VSTAT 尾部长了 mx，采集与 AUTOPICK 还能正常取数 ---');

@@ -1,0 +1,14 @@
+0.3-15 v2 回归证据 — a′) 纯丢包越线（--replay-drop 6，每 6 个 AU 丢 1 个）
+采集：SML_STREAM_REPLAY=clean3.264 SML_STREAM_REPLAY_DROP=6 SML_STREAM_SECONDS=40（自动档 10M）
+
+VSTAT：
+au=501 fr=498 lost=100 mx=0 → (501+100−498)/601 = 103/601 = 0.171
+au=500 fr=500 lost=100 mx=0 → 100/600 = 0.167
+au=500 fr=500 lost=100 mx=0 → 0.167
+
+render：
+2026-12-13T06:36:24.038Z [render] BW-HINT show key=tab1 windows=3/3 damageMed=0.167 bitrateUnchanged=1
+
+界面：hintShown=true
+结论：纯丢包 16.7% 越过 15% 线，提示弹一次；bitrateUnchanged=1 说明没有偷偷改码率。
+截图：E-drop6-hint-show.png

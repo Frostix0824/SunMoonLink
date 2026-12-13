@@ -1,0 +1,18 @@
+0.3-15 v2 回归证据 — a) 丢包回放（--replay-drop 10，clean3.264，45 秒）
+采集：SML_STREAM_REPLAY=clean3.264 SML_STREAM_REPLAY_DROP=10 SML_STREAM_SECONDS=45
+（应用是真机启动，回放走 core/build/Release/smcore.exe；下面 VSTAT 为 stream-ui.tab1.log 原文）
+
+VSTAT recv=1448 req=0 err=0 gap=35 ses=0 host=-1 dec=0.2/0.2/0.6 q=5.1/2.0/220.7 au=541 fr=538 mg=0 lost=60 mx=0
+VSTAT recv=1435 req=0 err=0 gap=35 ses=0 host=-1 dec=0.2/0.2/0.6 q=1.4/2.0/2.5 au=540 fr=540 mg=0 lost=60 mx=0
+VSTAT recv=1377 req=0 err=0 gap=35 ses=0 host=-1 dec=0.1/0.2/0.4 q=1.4/2.0/2.5 au=540 fr=540 mg=0 lost=60 mx=0
+VSTAT recv=1438 req=0 err=0 gap=35 ses=0 host=-1 dec=0.1/0.2/0.3 q=1.4/2.0/2.5 au=540 fr=540 mg=0 lost=60 mx=0
+
+v2 算式（逐窗口）：
+  (541+60−538)/(541+60) = 63/601  = 0.1048
+  (540+60−540)/(540+60) = 60/600  = 0.1000
+  (540+60−540)/600      = 0.1000
+  (540+60−540)/600      = 0.1000
+
+结论：lost 已进分母（v1 同一样本算出 0.6% / 0），但 10% 丢包读出来是 10.0%，
+低于 15% 阈值 → 不弹。两个数：受损率 10.0% / HINT_DAMAGE 0.15。
+渲染日志（同一次运行）BW-HINT 零条。
