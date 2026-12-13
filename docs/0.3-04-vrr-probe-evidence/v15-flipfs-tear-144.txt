@@ -1,0 +1,10 @@
+=== 环境 ===
+panel refresh=180Hz dev=\\.\DISPLAY1
+mode=flipfs syncInterval=0 tear=1 target=144fps window=2560x1440
+DWM rateRefresh(composition) = 180.01Hz
+WaitForVBlank: n=577 mean=6.935ms -> 144.20Hz p5=6.588 p50=6.942 p95=7.286 min=1.582 max=7.860
+WaitForVBlank 间隔直方图(0.5ms/档): [1.5ms]=1 [6.0ms]=1 [6.5ms]=85 [7.0ms]=447 [7.5ms]=42 [8.0ms]=1
+DwmFlush: n=576 mean=6.945ms -> 143.98Hz p5=6.110 p50=6.893 p95=7.771 min=5.428 max=8.336
+DwmFlush 间隔直方图(0.5ms/档): [5.5ms]=4 [6.0ms]=36 [6.5ms]=143 [7.0ms]=254 [7.5ms]=110 [8.0ms]=28 [8.5ms]=1
+DWM rateRefresh(after) = 152.54Hz
+system mode during run = 2560x1440@180Hz
