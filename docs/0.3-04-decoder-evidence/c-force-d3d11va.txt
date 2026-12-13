@@ -1,0 +1,183 @@
+提示：没有 --slot-rect，等 stdin 发 rect x y w h
+smcore T05-B  host=10.126.126.22 pin=1234  1920x1080@60 20000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=20000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 14988 kbps
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-34e5b3da5ed31716）
+  uniqueid     : 34e5b3da5ed31716
+  设备名       : SunMoonLink-FROSTIX
+  证书 CN      : SunMoonLink-34e5b3da5ed31716
+  证书指纹     : 84:B2:34:B5:A3:07:87:07:34:F7:45:23:62:10:EB:82:45:82:38:22:D4:57:10:1F:27:BF:A8:11:71:B0:5C:82（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+
+===== init-stress：共 1 次，每次串流 6 秒 =====
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554
+  MTU 探测     : 接口 MTU=65535，实测路径 MTU=1352（ICMP+DF）-> packetSize=1312（总包 1352 字节）
+  /launch OK，sessionUrl0=rtspenc://10.126.126.22:48010
+  发起 LiStartConnection ...
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 1920x1080 60fps H.264 请求 20000 kbps（主机侧视频上限 14988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] T1 会话已建立（进程内 0.344s）
+[init] T2 开始初始化（就绪口径 = 显示第 1 帧；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+[init] +  0.004s 完成 overlay 创建，耗时 4 ms
+[init] +  0.004s 开始 D3D11 设备创建
+[   0.352] I ---- DXGI adapters ----
+[   0.352] I adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:000131CE flags=0x0
+[   0.352] I     output[0] "\\.\DISPLAY1" monitor=0x0000000000010001 rect=(0,0)-(2560,1440) attached=1
+[   0.352] I     output[1] "\\.\DISPLAY2" monitor=0x0000000000010003 rect=(-2560,0)-(0,1600) attached=1
+[   0.352] I adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00028182 flags=0x0
+[   0.352] I     (no outputs: not driving a display)
+[   0.352] I adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00027C02 flags=0x0
+[   0.352] I     (no outputs: not driving a display)
+[   0.352] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:000157F5 flags=0x2
+[   0.352] I     (no outputs: not driving a display)
+[   0.352] I ---- end adapters ----
+[   0.352] I monitor 0x0000000000010001 is driven by the selected adapter
+    ml: Received first video packet after 100 ms
+[   0.513] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.513] I selected adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE vram=7956MB luid=00000000:000131CE
+[init] +  0.169s 完成 D3D11 设备创建，耗时 165 ms
+[init] +  0.169s 开始 adapter 选择
+[init]   选中的 adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" LUID=00000000:000131CE VRAM=7956 MB vendor=0x10DE 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:000131CE）
+[init] +  0.169s 完成 adapter 选择，耗时 0 ms
+[init] +  0.169s 开始 渲染器初始化
+[   0.521] I video processor available on this device
+[   0.523] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.178s 完成 渲染器初始化，耗时 9 ms
+[init] +  0.178s 开始 解码器初始化
+[   0.523] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.523] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=none
+DECODER selected=d3d11va hw=1
+[init] +  0.179s 完成 解码器初始化，耗时 1 ms
+[init] +  0.179s 初始化设备完成，等首帧（到这里为止 179 ms）
+  画面输出就绪: 1920x1080 | 解码 h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.526] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000000F60DC4
+[   0.526] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000000F60DC4
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+[   0.526] I host dpi=96 (scale 100%)
+[   0.527] I overlay placed: 88,111 1264x681 (host client 1264x681 at screen 88,111, dpi 96)
+[   0.527] I rectcheck page=(0,0 1920x1080) client=(88,111 1264x681) ours=(88,111 1264x681) expect=(88,111) CLAMPED
+[   0.528] I ResizeBuffers ok: 1264x681
+  [探测] 整 AU 软解 187951 字节 -> 1920x1080，耗时 13.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 37 B / PPS 8 B）
+[   0.542] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.542] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=none
+DECODER selected=d3d11va hw=1
+[   0.542] I decoder offered pixel formats: vulkan cuda cuarray dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p 
+[   0.567] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   0.567] I hw frames context: 1920x1088, sw_format=nv12, is NOT our pool
+[   0.567] W CreateShaderResourceView(mode=0 plane=0 slice=27 first=54 fmt=103) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.567] W CreateShaderResourceView(mode=1 plane=0 slice=27 first=54 fmt=61) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1088 array=28 bind=0x208]
+[   0.567] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   0.567] I video processor conversion ready: NV12 1920x1080 -> BGRA (video engine, no CPU copy)
+[   0.567] I 画幅映射: 缓冲 1264x681 视频 1920x1080 -> 矩形 26,0 1211x681（等比系数 0.6306）
+[init] 就绪：第 1 帧已显示，T2 起 226 ms（收到 13 / 解码 1 / 显示 1）
+recv: lastPktAgo=2ms bytes=372828 q=1 fps=150.0
+recv: lastPktAgo=3ms bytes=82776 q=0 fps=60.0
+recv: lastPktAgo=3ms bytes=104808 q=0 fps=60.0
+recv: lastPktAgo=5ms bytes=139800 q=0 fps=60.0
+recv: lastPktAgo=6ms bytes=152760 q=0 fps=60.0
+recv: lastPktAgo=6ms bytes=169608 q=0 fps=60.0
+recv: lastPktAgo=6ms bytes=157944 q=0 fps=60.0
+recv: lastPktAgo=5ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=7ms bytes=155352 q=0 fps=60.0
+[   2.529] I rectcheck page=(0,0 1920x1080) client=(88,111 1264x681) ours=(88,111 1264x681) expect=(88,111) CLAMPED
+recv: lastPktAgo=11ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=10ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=13ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=12ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=14ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=16ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=1ms bytes=168298 q=1 fps=65.0
+recv: lastPktAgo=2ms bytes=155352 q=1 fps=60.0
+recv: lastPktAgo=4ms bytes=155352 q=0 fps=60.0
+[   4.530] I rectcheck page=(0,0 1920x1080) client=(88,111 1264x681) ours=(88,111 1264x681) expect=(88,111) CLAMPED
+recv: lastPktAgo=5ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=5ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=7ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=6ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=8ms bytes=155352 q=0 fps=60.0
+  [  5s] 收到 305 帧 / 解码 305 / 显示 305 / 平均每帧 12487 字节 / 61.0 fps / 渲染 0.48 ms / 队列 0 (峰值 12) / 帧 1920x1080 / SPS 到达 1 / 探测 13.0 ms(最大 13.0, 1 次) / 重建 1 / 跳过 0
+       重复帧: 同字节数 277/304 = 91.1% ，完全同内容 0.0%
+[   5.527] I [输入] 绝对模式 | 采样 116/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=2065,1156
+[   5.527] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=8ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=9ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=8ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=11ms bytes=155352 q=0 fps=60.0
+recv: lastPktAgo=13ms bytes=155352 q=0 fps=60.0
+SMLINIT result=ok init_ms=226
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...    ml: No audio traffic was ever received from the host!
+    ml: done
+    ml: Stopping video stream...    ml: ENet wait interrupted
+    ml: Control stream connection failed: 10004
+    ml: done
+    ml: Stopping control stream...    ml: ENet peer acknowledged disconnection
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+通知主机结束应用 (/cancel) ...
+  /cancel 第 1 次 -> status=200 cancel=1
+已停止，共收到 368 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮
+主机状态: SUNSHINE_SERVER_BUSY
+[stress] #1 就绪 226 ms
+
+===== init-stress 汇总 =====
+共 1 次、成功 1、超时 0、失败 0、最慢 226 ms、中位数 226 ms

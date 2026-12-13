@@ -810,6 +810,26 @@ bool Renderer::Render(ID3D11Texture2D* tex, int arraySlice, int videoW, int vide
         return false;
     }
 
+    /* 0.3-04：软件解码后端已经把帧转成 BGRA 上传，约定的切片号是 -2。
+       这条分支只负责把 BGRA 纹理直接画出来，不参与任何 NV12/视频处理器逻辑。 */
+    if (arraySlice == -2) {
+        D3D11_TEXTURE2D_DESC td{};
+        tex->GetDesc(&td);
+        D3D11_SHADER_RESOURCE_VIEW_DESC sd{};
+        sd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+        sd.Texture2D.MostDetailedMip = 0;
+        sd.Texture2D.MipLevels = 1;
+        sd.Format = td.Format;
+        ID3D11ShaderResourceView* srv = nullptr;
+        if (FAILED(gpu_->dev()->CreateShaderResourceView(tex, &sd, &srv))) {
+            *err = "SRV creation failed for a software (BGRA) frame";
+            return false;
+        }
+        DrawQuad(srv, nullptr, true, videoW, videoH, cp, 1.0f, 1.0f);
+        srv->Release();
+        return true;
+    }
+
     if (useVideoProcessor_) {
         ID3D11ShaderResourceView* srv = nullptr;
         if (!ConvertToBgra(tex, arraySlice, videoW, videoH, cp, &srv, err)) return false;

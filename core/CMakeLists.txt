@@ -67,6 +67,7 @@ target_link_libraries(sml_core PUBLIC
     ${FFMPEG_ROOT}/lib/avcodec.lib
     ${FFMPEG_ROOT}/lib/avformat.lib
     ${FFMPEG_ROOT}/lib/avutil.lib
+    ${FFMPEG_ROOT}/lib/swscale.lib
     d3d11.lib
     dxgi.lib
     d3dcompiler.lib
@@ -128,3 +129,4 @@ if(FFMPEG_DLLS)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_DLLS} $<TARGET_FILE_DIR:smcore>
         COMMENT "Copying FFmpeg runtime DLLs next to smcore.exe")
 endif()
+

@@ -1,0 +1,27 @@
+0.3-04 解码器优先级：界面侧证据（真实界面点击，没有 SML_RENDER_AUTOMOUNT 钩子）
+
+1) 设置页「视频」tab 的「解码器优先级」列表（改后）
+   items: ["D3D11VA 硬解（零拷贝）","软件解码（CPU 解码后转纹理）"]
+   S.decPriority: ["d3d11va","software"]
+
+2) 点第一项下方「上移」后再读
+   S.decPriority: ["software","d3d11va"]
+   items: ["软件解码（CPU 解码后转纹理）","D3D11VA 硬解（零拷贝）"]
+   %APPDATA%\SunMoonLink\config.json 立即落盘：
+     "decPriority": ["software","d3d11va"]
+   （关掉重开客户端后读到的仍是这个顺序，说明写的是配置不是内存）
+
+3) 用这个顺序真实起流（点设备卡片 → 串流），core/build/stream-ui.tab1.log：
+   smcore T05-B  host=10.126.126.22 pin=****  1920x1080@60 10000 kbps H.264
+   DECODER try=software result=ok reason=- -> next=d3d11va
+   DECODER selected=software hw=0
+   DECODER try=software result=ok reason=- -> next=d3d11va
+   DECODER selected=software hw=0
+   （第二组是流内 SPS 变化后重开解码器，沿用已选后端）
+
+4) 会话页「解码器」下拉选「软件解码」时 videoRequestOptions() 的返回（CDP 实测）：
+   {"width":1920,"height":1080,"label":"1080P","fps":60,"decoderForce":"software"}
+   → 主进程下发 --decoder-force software（改前这个选项不在 DEC_MAP 里，等于静默失效）
+
+5) 恢复默认顺序后配置为：
+   "decPriority": ["d3d11va","software"]

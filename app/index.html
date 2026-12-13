@@ -1686,6 +1686,9 @@ const S = {
   /* 0.3-13：原来这里写着 quality:'2K', fps:'144'。全文件没有一处读过这两个字段，
      属于死默认值，已删——档位唯一来源是 RES_MAP / FPS_MAP / BPS_MAP 与 RES_LIST / FPS_LIST / BPS_LIST。 */
   codec:['H.264'],
+  /* 0.3-04：解码器优先级列表的唯一数据源。硬解在前、软件在后是默认；
+     顺序由用户上/下移，原样下发 --decoder-priority，core 按顺序尝试、失败回退。 */
+  decPriority:['d3d11va','software'],
   hz:0,   // 0.3-13：本屏刷新率（主进程 sys:screenHz 回值）。0 = 没探测到，一律不置灰
   // 0.2-15：控制端按设备记住的串流画面偏好 [devId] = { resMode, res, fpsMode, fps }，只存本机
   streamPrefs:{},
@@ -2168,11 +2171,11 @@ const SET_DEFS = {
     ${row('可变刷新率 VRR','画面与刷新同步，减少画面撕裂', sw('vrr',S.tg.vrr))}
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
     ${row('编码显卡','只列本机实际有的编码器，多显卡机器用它指定由谁编码', `<select class="sel" data-opt="gpu">${gpuOptions().map(o=>`<option${gpuCur()===o?' selected':''}>${esc(o)}</option>`).join('')}</select>`)}
-    <div class="row" style="min-height:34px"><div class="rt"><span class="t">解码器优先级</span><span class="d">自上而下依次尝试，不支持时自动降级</span></div></div>
-    ${S.codec.map((c,i)=>`
+    <div class="row" style="min-height:34px"><div class="rt"><span class="t">解码器优先级</span><span class="d">自上而下依次尝试，不支持时自动回退下一个</span></div></div>
+    ${(Array.isArray(S.decPriority)&&S.decPriority.length?S.decPriority:['d3d11va','software']).map((c,i)=>`
       <div class="codec">
         <span class="n ${i===0?'top':''}">${i+1}</span>
-        <span class="nm"><span>${/^AV1/.test(c)?'AV1（实验功能）':c}</span><em class="${i===0?'hw':''}">${i===0?'硬件解码 · 优先':'备用'}</em></span>
+        <span class="nm"><span>${esc(DEC_BACKEND_LABEL[c]||c)}</span><em class="${i===0?'hw':''}">${i===0?'优先尝试':'失败时回退'}</em></span>
         <div class="mv">
           <button data-act="ctop" data-i="${i}" title="上移"><svg class="ic"><use href="#i-chev"/></svg></button>
           <button data-act="cbot" data-i="${i}" title="下移" style="transform:rotate(180deg)"><svg class="ic"><use href="#i-chev"/></svg></button>
@@ -3241,6 +3244,11 @@ function setStreamPref(id, key, val){
 /* 0.3-13：BPS_MAP 已上移到 RES_MAP / FPS_MAP 旁边（档位三张映射表放一处），这里不再重复定义 */
 // 0.2-19 步骤0：AV1 文案改成「AV1 硬解（实验功能）」，键必须同步，否则会悄悄退化成「自动」
 const DEC_MAP = { 'AV1 硬解（实验功能）':'av1', 'H.265 硬解':'hevc', 'H.264 硬解':'h264' };
+/* 0.3-04：解码器优先级列表的显示名。d3d11va / software 是 core 真正认的两个后端名，
+   界面在这里翻译，别在两处各写一遍。 */
+const DEC_BACKEND_LABEL = { d3d11va:'D3D11VA 硬解（零拷贝）', software:'软件解码（CPU 解码后转纹理）' };
+// 「软件解码」不是编码家族，它是强制后端：走 --decoder-force software，失败明报不回退
+const DEC_FORCE = { '软件解码':'software' };
 
 function videoRequestOptions(dev){
   /* 0.2-15：分辨率与帧率两维独立，各自三态（沿用设置 / 本设备单独设 / 跟随被控端）。
@@ -3269,6 +3277,9 @@ function videoRequestOptions(dev){
   // 0.3-14：自定义档直接取用户填的 Mbps ×1000，原值透传，不套 min(...) 也不取整
   else if(bps === BPS_CUSTOM && bpsCustomMbps()) o.bitrate = bpsCustomKbps();
   if(DEC_MAP[dec]) o.codec = DEC_MAP[dec];
+  /* 0.3-04：「软件解码」以前不在 DEC_MAP 里，选了等于什么都不传，core 照样硬解——静默换了后端。
+     现在把它翻成明确的强制项：core 收到 --decoder-force software，失败要明报，不许偷偷换回去。 */
+  if(DEC_FORCE[dec]) o.decoderForce = DEC_FORCE[dec];
   // 4:2:2 / 4:4:4 界面已标灰；老配置里若还存着 444 也不往下传，代码路径保留（命令行 --color 444 仍可用）
   if(chroma === '4:4:4' && !CHROMA_UNSUP[chroma]) o.color = 444;
   if(S.tg && S.tg.hdr) o.hdr = true;
@@ -5290,8 +5301,15 @@ document.addEventListener('click', async e=>{
 
   if(act==='ctop' || act==='cbot'){
     const i = Number(el.dataset.i), j = act==='ctop' ? i-1 : i+1;
-    if(j<0 || j>=S.codec.length) return;
-    [S.codec[i], S.codec[j]] = [S.codec[j], S.codec[i]];
+    if(!Array.isArray(S.decPriority)) S.decPriority = ['d3d11va','software'];
+    if(j<0 || j>=S.decPriority.length) return;
+    [S.decPriority[i], S.decPriority[j]] = [S.decPriority[j], S.decPriority[i]];
+    /* 0.3-04：顺序要落盘（老版本只改内存数组，从来没写回配置，重启就回到默认，
+       这就是"假开关"的一半原因）。写盘失败不影响当前这次串流。 */
+    try{
+      const api = window.sunmoon;
+      if(api && api.config && api.config.set) api.config.set({ decPriority: S.decPriority.slice() }).catch(()=>{});
+    }catch(_){}
     render(); return;
   }
 
@@ -5643,6 +5661,11 @@ try{
   if(cfg && cfg.streamPrefs && typeof cfg.streamPrefs === 'object') S.streamPrefs = cfg.streamPrefs;
   if(cfg && typeof cfg.av1_decode_unsupported === 'boolean') S.av1Bad = cfg.av1_decode_unsupported;
   if(cfg) S.av1At = Number(cfg.av1_decode_checked_at) || 0;
+  // 0.3-04：解码器优先级是配置项，重启后按上次的顺序显示（只认两个后端名）
+  if(cfg && Array.isArray(cfg.decPriority)){
+    const ok = cfg.decPriority.filter(d=>d==='d3d11va'||d==='software');
+    if(ok.length) S.decPriority = ok.slice(0,2);
+  }
 }catch(_){ /* 读不到就当没有 */ }
 if (typeof normScale === 'function') normScale();   // 0.2-13：老配置 scale=200 先钳到 175，滑块才不会停在档位外
 /* 0.2-15：开屏先问一次本屏哪几档装得下（首屏那时窗口尺寸已由主进程定好） */

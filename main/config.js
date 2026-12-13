@@ -25,6 +25,10 @@ const DEFAULT_CONFIG = {
      旧配置里的 AV1/HEVC 在 load() 里一次性迁移到 H.264，codecMigrated 记「只迁一次」。 */
   codec: ['H.264'],
   codecMigrated: true,
+  /* 0.3-04：解码器优先级（实际下发给 core 的 --decoder-priority）。
+     硬解在前、软件在后是默认，不是"调优"，别为了看起来快把顺序改掉。
+     codec 数组是编码家族的老开关，保留但不再当解码器优先级用。 */
+  decPriority: ['d3d11va', 'software'],
   accent: 'blue',
   accentCustom: '#7c5cff',
   selfPerm: 'paired',
@@ -209,6 +213,12 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   }
   // 0.2-19：编码一次性迁移标记，迁移后用户手动改回 AV1/HEVC 也不允许再被覆盖
   if (typeof patch.codecMigrated === 'boolean') base.codecMigrated = patch.codecMigrated;
+  /* 0.3-04 解码器优先级：只认两个后端名；全被过滤掉就回默认（硬解优先）。
+     这里只做名字合法性，不做"少一个候选就补一个"之类的隐式改写。 */
+  if (Array.isArray(patch.decPriority)) {
+    const ok = patch.decPriority.filter((d) => d === 'd3d11va' || d === 'software');
+    if (ok.length > 0) base.decPriority = ok.slice(0, 2);
+  }
   if (typeof patch.accent === 'string') base.accent = patch.accent;
   if (typeof patch.accentCustom === 'string') base.accentCustom = patch.accentCustom;
   if (typeof patch.selfPerm === 'string') base.selfPerm = patch.selfPerm;
