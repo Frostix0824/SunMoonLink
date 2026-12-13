@@ -6029,7 +6029,9 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
         const timedOut = st.reason === 'init_timeout';
         const btn = document.getElementById('videoReconnect');
         if(btn){ btn.style.display = ''; btn.textContent = '重试'; }
-        toast(timedOut ? '连接未建立（初始化超时）' : ('连接失败（退出码 ' + code + '）'), 4000);
+        // 0.3-24：超时要说清是哪一头没通（core 给 detailText：网络没到数据 / 解码没出帧）
+        toast(timedOut ? ('连接未建立（' + (st.detailText || '初始化超时') + '）')
+                       : ('连接失败（退出码 ' + code + '）'), 4000);
       }
       if(s0) s0.status = st;
       paintStats();
