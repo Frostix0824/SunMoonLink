@@ -1134,6 +1134,12 @@ function stopSession(key, reason, graceMs = 6000) {
   // 0.2-04：主动停会话先打标记再摘表。exit 处理器看到 sessions 里已没有自己会直接返回，
   // 不会误触发自动重连；日志里的 stopReason 是验收「关标签不重连」的硬证据。
   s.stopReason = stopReasonFor(reason);
+  /* 0.3-04 第一段查出：主动停流（关标签 / 断开 / 切标签 / 关窗）以前不落历史。
+     这一路先在这里摘表，proc 的 exit 处理器看到 sessions 里没有自己就直接 return，
+     于是 recordBwHistory 只在「自己断掉」的路径上被执行——正常用完关掉的那一场永远不写历史，
+     下一场必定 no_history_default_10M，日志上跟「确实没历史」一模一样。
+     所以摘表之前补一次落历史；exit 那条路仍然只对自己的会话生效，不会重复记。 */
+  recordBwHistory(s);
   sessions.delete(key);
   if (s.statusTimer) clearInterval(s.statusTimer);
   // 0.2-23：会话一停，AV1 判死计时器立刻作废，别在停了之后再触发第二次
