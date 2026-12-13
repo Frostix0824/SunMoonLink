@@ -1,0 +1,12 @@
+0.3-14 T3 验证 — d) 重启客户端 → 仍是 37
+落盘（config.json opts）：{"scale":100,"bps":"自定义…","lang":"简体中文","bpsCustom":37}
+
+重启后（未做任何操作，直接读界面状态）：
+{bps:"自定义…", custom:37, req:"已请求 37 Mbps（自定义，37000 kbps）"}
+
+重启后建流：
+2026-12-13T06:45:52.830Z [render] AUTOPICK skipped=manual key=tab1 bitrate=37000
+2026-12-13T06:45:52.853Z [render] args(tab1)=... --bitrate 37000 --codec h264
+
+结论：自定义值写进配置（bridge.js 的 opts 落盘），重启后还在、直接生效。
+后来切回「自动」时 bpsCustom 仍保留（300），再点「自定义…」会回填上次的值。

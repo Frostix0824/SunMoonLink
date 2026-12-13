@@ -2534,6 +2534,7 @@ const RMENUS = {
     ${rSel('分辨率','res',RES_LIST,'跟随被控端',resDis)}
     ${rSel('帧率','fpsSel',FPS_LIST,'跟随被控端',fpsDis)}
     ${rSel('码率','bps',BPS_LIST,'自动')}
+    ${opt('bps','自动') === BPS_CUSTOM && bpsCustomMbps() ? `<div class="rhint">自定义 ${bpsCustomMbps()} Mbps = ${bpsCustomKbps()} kbps（原值透传，不封顶）</div>` : ''}
     ${rSw('HDR','hdr',S.tg.hdr)}
     ${rSw('可变刷新率','vrr',S.tg.vrr)}
     ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
@@ -3131,11 +3132,14 @@ const BPS_MAP = { '2 Mbps':2000, '5 Mbps':5000, '10 Mbps':10000, '20 Mbps':20000
    增删档位只改这三行，不许再写 inline 数组（2394 行那张会话菜单专用表已删）。
    RES_MAP / FPS_MAP 同时是「档位 → smcore 参数」的唯一翻译表：表里没有的键
    根本不会出现在下拉里，也就不会再有「选了但查不到、于是静默不传参」的死选项。
-   本轮三个列表都不含「自定义」：留一个选了不生效的项等于造新假开关；
-   真自定义输入要配输入框、校验、越界提示、与 0.2-15 三态联动，已单开 0.3-14。 */
+   0.3-14：码率在七个固定档后面加「自定义…」。它不是第十二个档位，而是一个入口：
+   选中就弹数字输入（单位 Mbps，内部 ×1000 转 kbps，与 --bitrate 20000 = 20 Mbps 一致），
+   校验只拒绝非法输入，不做产品封顶（红线：手动码率完全由用户自调）。 */
 const RES_LIST = ['跟随被控端','跟随控制端','720P','1080P','2K','4K'];
 const FPS_LIST = ['跟随被控端','跟随控制端','30 帧','60 帧','90 帧','120 帧','144 帧','165 帧','180 帧','240 帧'];
-const BPS_LIST = ['自动','2 Mbps','5 Mbps','10 Mbps','20 Mbps','40 Mbps','80 Mbps'];
+const BPS_CUSTOM = '自定义…';
+const BPS_MAX_MBPS = 1000;   // 1000 Mbps 只是防溢出的技术保护（1000000 kbps 仍在 int 范围），不是产品封顶
+const BPS_LIST = ['自动','2 Mbps','5 Mbps','10 Mbps','20 Mbps','40 Mbps','80 Mbps', BPS_CUSTOM];
 
 /* ===== 0.3-13：置灰（分辨率 + 帧率）=====
    分辨率按「本机物理像素」判断，不能拿 CSS 像素：150% 缩放下 screen.width 是 2560，
@@ -3152,16 +3156,33 @@ const fpsDis = (v) => fpsOver(v) ? '超出当前屏幕刷新率' : '';
 const disOpt = (why) => why ? ` disabled title="${why}"` : '';
 
 /* 0.3-13：码率那一行显示的是「已请求」值，不是实测值。
-   BWCAP 落地后（0.3-15 接客户端停帧 / SPS 统计）再换成真实算出来的数。 */
-const bpsReqText = () => { const v = opt('bps','自动'); return v === '自动' ? '已请求（自动）' : `已请求 ${v}`; };
+   BWCAP 落地后（0.3-15 接客户端停帧 / SPS 统计）再换成真实算出来的数。
+   0.3-14：自定义档的读数是用户自己填的 Mbps，原样回显，不做任何取整/封顶。 */
+const bpsCustomMbps = () => {
+  const n = Number(S.opts.bpsCustom);
+  return Number.isInteger(n) && n >= 1 && n <= BPS_MAX_MBPS ? n : 0;
+};
+const bpsCustomKbps = () => bpsCustomMbps() * 1000;
+const bpsReqText = () => {
+  const v = opt('bps','自动');
+  if(v === BPS_CUSTOM){
+    const m = bpsCustomMbps();
+    return m ? `已请求 ${m} Mbps（自定义，${m * 1000} kbps）` : '已请求（自定义，未填写）';
+  }
+  return v === '自动' ? '已请求（自动）' : `已请求 ${v}`;
+};
 
-/* 0.3-13：老配置里可能存着本轮已删掉的档位（比如 bps='8 Mbps'）。
+/* 0.3-13 / 0.3-14：老配置里可能存着本轮已删掉的档位（比如 bps='8 Mbps'）。
    不能让这种值继续留在 S.opts 里：下拉里没有它，界面会显示成第一项、实际仍按旧值走，
-   那又是一个假开关。启动时统一收敛到默认项。 */
+   那又是一个假开关。启动时统一收敛到默认项。
+   自定义档也一样：没有合法 bpsCustom（1–1000 整数）就回自动档——
+   这是「配置坏了」的启动收敛，不是用户输入时的静默回落（输入框里非法值当场拒绝、原值不动）。 */
 function normTierOpts(){
   if(S.opts.res !== undefined && RES_LIST.indexOf(S.opts.res) < 0) S.opts.res = '跟随被控端';
   if(S.opts.fpsSel !== undefined && FPS_LIST.indexOf(S.opts.fpsSel) < 0) S.opts.fpsSel = '跟随被控端';
   if(S.opts.bps !== undefined && BPS_LIST.indexOf(S.opts.bps) < 0) S.opts.bps = '自动';
+  if(S.opts.bps === BPS_CUSTOM && !bpsCustomMbps()) S.opts.bps = '自动';
+  if(S.opts.bpsCustom !== undefined && !bpsCustomMbps()) delete S.opts.bpsCustom;
 }
 
 /* ---- 0.2-15：按设备记住的串流画面（分辨率 / 帧率两维独立，各三态） ---- */
@@ -3245,6 +3266,8 @@ function videoRequestOptions(dev){
   } else { o.label = '跟随被控端'; }   // 跟随：width/height 一个都不传，落哪块屏由被控端决定
   if(FPS_MAP[fpsSel]) o.fps = FPS_MAP[fpsSel];   // 否则（跟随 / 跟随控制端）不传 --fps
   if(BPS_MAP[bps]) o.bitrate = BPS_MAP[bps];
+  // 0.3-14：自定义档直接取用户填的 Mbps ×1000，原值透传，不套 min(...) 也不取整
+  else if(bps === BPS_CUSTOM && bpsCustomMbps()) o.bitrate = bpsCustomKbps();
   if(DEC_MAP[dec]) o.codec = DEC_MAP[dec];
   // 4:2:2 / 4:4:4 界面已标灰；老配置里若还存着 444 也不往下传，代码路径保留（命令行 --color 444 仍可用）
   if(chroma === '4:4:4' && !CHROMA_UNSUP[chroma]) o.color = 444;
@@ -4143,6 +4166,67 @@ function askPwd(){
   setTimeout(()=>{ const i = document.getElementById('pwdInput'); if(i) i.focus(); }, 40);
 }
 
+/* ===== 0.3-14：自定义码率输入 =====
+   入口：画质菜单「码率」那一排末尾的「自定义…」（设置页同一个下拉也有）。
+   单位 Mbps，内部 ×1000 转 kbps，与现有档位同量纲（--bitrate 20000 就是 20 Mbps）。
+   校验只拒绝非法输入：空、0、负数、小数、非数字 → 对话框里报错、原值一点不动；
+   不做产品封顶，1000 Mbps 是防溢出的技术保护（界面上写明）。
+   选了自定义就等于手动档：AUTOPICK 走 skipped=manual，--bitrate 原值透传，asked 逻辑一行不动。 */
+function openBpsCustom(){
+  S.menu = null; S.menu2 = null; render();      // 独立置顶菜单窗会盖住对话框，先收起
+  let m = document.getElementById('bpsbox');
+  if(!m){ m = document.createElement('div'); m.id = 'bpsbox'; m.className = 'cmask'; document.body.appendChild(m); }
+  const cur = bpsCustomMbps();
+  m.innerHTML = `<div class="cdlg">
+    <div class="ct">自定义码率</div>
+    <div class="cd">单位 <b>Mbps</b>，只填 ≥1 的整数（小数不接受）。填 37 就是 37 Mbps，
+      内部按 37000 kbps 原值传给编码端，不做产品封顶。</div>
+    <input class="pwdin" id="bpsInput" type="text" inputmode="numeric" autocomplete="off"
+      value="${cur || ''}" placeholder="例如 37">
+    <div class="hint">技术上限定 1–1000 Mbps：<b>1000 只是防溢出的技术保护，不是产品封顶</b>。
+      同时开多路时仍按现有规则在这个值内均分。</div>
+    <div class="pairerr" id="bpsErr"></div>
+    <div class="cbtns">
+      <button class="cbtn" data-act="bpsCancel">取消</button>
+      <button class="cbtn pri" data-act="bpsSave">确定</button>
+    </div>
+  </div>`;
+  m.classList.add('show');
+  const i = document.getElementById('bpsInput');
+  if(i){
+    setTimeout(()=>{ const x = document.getElementById('bpsInput'); if(x){ x.focus(); x.select(); } }, 40);
+    i.addEventListener('keydown', (ev)=>{
+      if(ev.key === 'Enter'){ ev.preventDefault(); saveBpsCustom(); }
+      else if(ev.key === 'Escape'){ ev.preventDefault(); closeBpsCustom(); }
+    });
+  }
+}
+function closeBpsCustom(){
+  const m = document.getElementById('bpsbox');
+  if(m) m.classList.remove('show');
+  render();   // 下拉退回当前真实值
+}
+function saveBpsCustom(){
+  const i = document.getElementById('bpsInput');
+  const err = document.getElementById('bpsErr');
+  const raw = i ? i.value.trim() : '';
+  const fail = (msg) => {
+    if(err){ err.textContent = msg; err.classList.add('show'); }
+    if(i) i.focus();
+  };
+  if(!raw) return fail('请输入码率：≥1 的整数，单位 Mbps。');
+  if(!/^\d+$/.test(raw)) return fail('只接受整数（单位 Mbps）；小数、正负号、字母都不接受。');
+  const n = Number(raw);
+  if(!Number.isSafeInteger(n) || n < 1) return fail('必须 ≥1 Mbps。');
+  if(n > BPS_MAX_MBPS) return fail(`最大 ${BPS_MAX_MBPS} Mbps（防溢出的技术保护，不是产品封顶）。`);
+  S.opts.bps = BPS_CUSTOM;
+  S.opts.bpsCustom = n;
+  const m = document.getElementById('bpsbox');
+  if(m) m.classList.remove('show');
+  render();
+  toast(`码率已设为 ${n} Mbps（自定义，${n * 1000} kbps 原值透传）`);
+}
+
 /* 说话快捷键设置 */
 let keyCb = null;
 function closeKey(){
@@ -4661,6 +4745,13 @@ document.addEventListener('change', e=>{
     return;
   }
   if(t.matches('select[data-opt]')){
+    /* 0.3-14：码率选中「自定义…」先不改值——弹数字输入，确定后才生效。
+       选择器当场退回当前值，取消就什么都不变（不是静默回落默认档）。 */
+    if(t.dataset.opt === 'bps' && t.value === BPS_CUSTOM){
+      t.value = opt('bps','自动');
+      openBpsCustom();
+      return;
+    }
     S.opts[t.dataset.opt] = t.value;
     /* 0.3-13：码率那一行写的是「已请求 X Mbps」，改档位当场换字，不整页重绘 */
     if(t.dataset.opt === 'bps'){ const b = document.getElementById('bpsReq'); if(b) b.textContent = bpsReqText(); }
@@ -5359,6 +5450,8 @@ document.addEventListener('click', async e=>{
     return;
   }
   if(act==='pwdClose'){ closePwd(); return; }
+  if(act==='bpsCancel'){ closeBpsCustom(); return; }
+  if(act==='bpsSave'){ saveBpsCustom(); return; }
   if(act==='pwdSave'){
     const i = document.getElementById('pwdInput');
     const v = (i ? i.value : '').trim();
