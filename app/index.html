@@ -1654,7 +1654,7 @@ const ACCENTS = [
 ];
 
 const DEF_TG = {
-  autoBitrate:true, dynamicRes:true, hdr:false, vrr:true, c444:false,
+  autoBitrate:true, dynamicRes:true, hdr:false, c444:false,
   confirm:true, privacy:false, lan:true,
   boot:true, tray:true, nosleep:true, audioOn:true, mic:false, volSync:true, udp:true, reconnect:true,
   winKey:true, sticky:false, wheelAccel:true, lockPointer:false, rumble:true, sbtnShow:true, sbtnAuto:true,
@@ -2181,7 +2181,6 @@ const SET_DEFS = {
     ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${FPS_LIST.map(o=>`<option${opt('fpsSel','跟随被控端')===o?' selected':''}${disOpt(fpsDis(o))}>${o}</option>`).join('')}</select>`)}
     ${row('码率',`<span id="bpsReq">${bpsReqText()}</span>`, `<select class="sel" data-opt="bps">${BPS_LIST.map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
-    ${row('可变刷新率 VRR','画面与刷新同步，减少画面撕裂', sw('vrr',S.tg.vrr))}
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
     ${row('编码加速（本机被控端）',`只影响这台电脑当被控端时用哪一族编码器；选「自动」会按 NVENC → AMF → QSV → 软件 的顺序逐族实测，失败自动退下一个并写日志。不能指定同一族里的具体哪块显卡。<span id="encNow">${encNowText()}</span>`, `<select class="sel" data-encfamily>${encOptions().map(o=>`<option value="${o.v}"${encCur()===o.v?' selected':''}>${esc(o.t)}</option>`).join('')}</select>`)}
     <div class="row" style="min-height:34px"><div class="rt"><span class="t">解码器优先级</span><span class="d">自上而下依次尝试，不支持时自动回退下一个</span></div></div>
@@ -2548,7 +2547,6 @@ const RMENUS = {
     ${rSel('码率','bps',BPS_LIST,'自动')}
     ${opt('bps','自动') === BPS_CUSTOM && bpsCustomMbps() ? `<div class="rhint">自定义 ${bpsCustomMbps()} Mbps = ${bpsCustomKbps()} kbps（原值透传，不封顶）</div>` : ''}
     ${rSw('HDR','hdr',S.tg.hdr)}
-    ${rSw('可变刷新率','vrr',S.tg.vrr)}
     ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
     ${rSel('编码格式 / 解码器','dec',['自动','AV1 编码（实验功能）','H.265 编码','H.264 编码','软件解码（CPU）'],'H.264 编码')}`,
 

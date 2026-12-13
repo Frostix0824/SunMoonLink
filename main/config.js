@@ -223,7 +223,12 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (base.opts && DEC_LABEL_ALIAS[String(base.opts.dec || '')]) {
     base.opts.dec = DEC_LABEL_ALIAS[String(base.opts.dec)];
   }
-  if (isPlainObject(patch.tg)) base.tg = { ...patch.tg };
+  /* 0.3-04 VRR 子项：这个开关已删除（界面上没有、也没有任何消费者）。
+     老配置或在旧备份里带回来的 tg.vrr 一律丢掉，不报错、不影响其它开关。 */
+  if (isPlainObject(patch.tg)) {
+    base.tg = { ...patch.tg };
+    delete base.tg.vrr;
+  }
   if (isPlainObject(patch.rd)) base.rd = { ...patch.rd };
   if (Array.isArray(patch.codec) && patch.codec.length > 0) {
     base.codec = patch.codec.filter((c) => typeof c === 'string').slice(0, 3);
@@ -319,9 +324,17 @@ function createConfigStore(userDataDir) {
         }
         raw.codecMigrated = true;
       }
+      /* 0.3-04 VRR 子项：开关删除后，老配置里可能还留着 tg.vrr。
+         值没有任何消费者，这里直接丢掉并立刻落盘一次，免得它永远挂在文件里被人误会「还在生效」。 */
+      let vrrDropped = false;
+      if (isPlainObject(raw) && isPlainObject(raw.tg) && 'vrr' in raw.tg) {
+        delete raw.tg.vrr;
+        vrrDropped = true;
+        console.log('SMLVrr: dropped legacy tg.vrr=legacy —— 该开关已于 0.3-04 删除，值不参与任何逻辑');
+      }
       data = normalize(raw);
       // 迁移结果立刻落盘，避免渲染层还没保存就退出、下次启动重复判定
-      if (isPlainObject(raw) && raw.codecMigrated === true) writeNow(true);
+      if (vrrDropped || (isPlainObject(raw) && raw.codecMigrated === true)) writeNow(true);
     } catch (err) {
       if (err && err.code === 'ENOENT') {
         // 全新安装：不给假设备，列表空着等用户添加
