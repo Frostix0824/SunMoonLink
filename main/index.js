@@ -733,6 +733,14 @@ function bwSmallestTierGE(candidate) {
 function bwKeyOf(host, width, height, fps) {
   return `${host}|${Number(width) || 0}x${Number(height) || 0}@${Number(fps) || 0}`;
 }
+/* 0.3-15 S0.1：key 的分辨率或帧率为空/0 就是退化 key（例如开发钩子下 `10.126.126.22|0x0@0`）。
+   这种情况不同档位的样本会挤进同一个 key（720p60 的 1044 与 1080p60 的 5594 混档），
+   所以这条样本直接丢，宁可少一条历史也不混档。 */
+function bwKeyDegenerate(key) {
+  const m = /^([^|]*)\|(\d+)x(\d+)@(\d+)$/.exec(String(key || ''));
+  if (!m) return true;  // 连 key 格式都不对：同样不写
+  return Number(m[2]) <= 0 || Number(m[3]) <= 0 || Number(m[4]) <= 0;
+}
 function loadBwHistory() {
   try {
     const j = JSON.parse(fs.readFileSync(BW_HISTORY_FILE(), 'utf8'));
@@ -802,6 +810,11 @@ function recordBwHistory(sess) {
   try {
     const vs = sess.vstats || [];
     if (!sess.readySeen || !vs.length) return; // 只存成功会话（出过首帧且有 VSTAT）
+    // 0.3-15 S0.1：退化 key 的样本丢弃，不写历史（见 bwKeyDegenerate）。
+    if (bwKeyDegenerate(sess.bwKey)) {
+      writeRenderLog(`AUTOPICK history-skip reason=degenerate_key key=${sess.bwKey || 'unknown'}`);
+      return;
+    }
     const recvMed = bwMedian(vs.map((v) => v.recv));
     const reqMed = bwMedian(vs.map((v) => v.req));
     if (recvMed <= 0) return;
@@ -1227,7 +1240,9 @@ async function reconnectSession(key, payload = {}, opts = {}) {
   if (manual) cancelAutoReconnect(key);
   const sess = sessions.get(key);
   const base = (sess && sess.opts) || lastOptsByKey.get(key) || lastMountOpts || {};
-  const mountOpts = { ...base };
+  // 0.3-15 S0.2：bwReuse 只用于把「重连沿用上一场已选码率」与「用户手动选档」在日志上分开，
+  // 不参与任何判定：挂载参数、码率原值、透传逻辑一处都没动。
+  const mountOpts = { ...base, bwReuse: true };
   if (payload && payload.slot) mountOpts.slot = payload.slot;
   const host = mountOpts.host || process.env.SML_STREAM_HOST || '';
   // 重连前确认旧 smcore 真的退出（stopSession 等 exit），否则会有两个进程连同一台主机。
@@ -1885,7 +1900,9 @@ function registerIpc() {
     const manualBitrate = Number(opts.bitrate || 0);
     const bwKey = bwKeyOf(host, vw, vh, fps);
     if (manualBitrate > 0) {
-      writeRenderLog(`AUTOPICK skipped=manual key=${key} bitrate=${manualBitrate}`);
+      // 0.3-15 S0.2：重连沿用上一场已选值 ≠ 用户手动选档，日志上必须能分开。
+      const skipWhy = opts.bwReuse ? 'reconnect_reuse' : 'manual';
+      writeRenderLog(`AUTOPICK skipped=${skipWhy} key=${key} bitrate=${manualBitrate}`);
     } else {
       const pick = pickAutoBitrate({ host, width: vw, height: vh, fps, history: loadBwHistory() });
       bitrate = pick.chosen;
