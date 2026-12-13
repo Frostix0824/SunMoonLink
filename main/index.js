@@ -15,6 +15,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, ipcMain, shell, screen, globalShortcut } = require('electron');
 const { createConfigStore } = require('./config');
+const peerState = require('./peer-state');
 const { HostManager } = require('./host');
 const systemInfo = require('./system-info');
 const trayMod = require('./tray');
@@ -1191,8 +1192,16 @@ function startStatusWatch(key) {
         }
         /* 0.2-23：AV1 判死窗口。协商结果里出现 AV1 就开始倒计时；先看到「第 1 帧已显示」
            就撤销。计时器只在出现 AV1 协商结果时才起，H.264/HEVC 会话完全不受影响。 */
+        /* 0.2-28 T2.2(a)：串流成功是「对端明确接受本机」的最强正面证据。
+           /launch OK 一出现就清 —— 不等首帧，因为 launch 被接受已经说明证书在对方名单里；
+           首帧那行再做一次兜底（两条都幂等，清完就不会重复落盘）。 */
+        const sessHost = (cur.opts && cur.opts.host) || '';
+        if (text.includes('/launch OK')) {
+          clearRevokedByHost(sessHost, 'stream_ok');
+        }
         if (text.includes('就绪：第 1 帧已显示')) {
           cur.readySeen = true;
+          clearRevokedByHost(sessHost, 'stream_ok');
           if (cur.av1Timer) { clearTimeout(cur.av1Timer); cur.av1Timer = null; }
         } else if (!cur.av1Armed && !cur.av1Timer && /协商结果:[^\n]*AV1/.test(text)) {
           cur.av1Armed = true;
@@ -2660,6 +2669,9 @@ function registerIpc() {
     devSyncReads += 1;
     appLog('INFO', `SMLDevSync: read n=${devSyncReads} source=${source}`);
     if (!hostManager || !hostManager.api) return configStore.listDevices();
+    /* 0.2-28：先过一遍时间衰减，再把列表读出来。旧墓碑在这一步就降级成 unknown，
+       后面的吊销判定只可能给「当前态」下结论。 */
+    decayRevokedDevices(source);
     let certs = [];
     try {
       const r = await hostManager.api.clients();
@@ -2680,8 +2692,15 @@ function registerIpc() {
       if (u) byUuid.set(u, p);
     }
     const ukey = (v) => String(v || '').trim().toUpperCase();
+    /* 0.2-28：每次拿到本机名单都顺手校一次 peerUuid 错值。
+       （启动那一刻被控端服务可能还没起、clients() 会失败；这里是补那次漏掉的迁移。）
+       必须先迁移再读 list，否则这一轮还是拿着旧值在跑。 */
+    migratePeerUuids(certs, source);
     let list = configStore.listDevices();
     const known = new Set(certs.map((c) => ukey(c && c.uuid)).filter(Boolean));
+    /* 0.2-28：本机自己的 uuid 集合。信任名单里挑出来的 uuid 天然属于本机命名空间，
+       但如果某个自条目混进了名单（自配对），也不许把它写成对端的 peerUuid。 */
+    const selfSet = localSelfUuidSet(certs, true);
 
     // 按 uuid 找卡；其次按 sml_peers 的 ip 认领一张老卡（peerUuid 为空或同一证书）
     const findCard = (uuid, ip) => {
@@ -2695,12 +2714,23 @@ function registerIpc() {
     };
     const upsertCard = (uuid, ip, name, from) => {
       const key = ukey(uuid);
+      /* 0.2-28：宁可这张卡暂时没有 peerUuid，也不把本机 uuid 写进去。
+         空值不参与吊销判定，删除设备还有 name/ip 兜底。 */
+      if (selfSet.has(key)) {
+        appLog('WARN', `设备列表：跳过本机自己的 uuid=${uuid} name=${name || '-'} via=${from}（不写进对端卡片）`);
+        return;
+      }
       const card = findCard(uuid, ip);
       if (card) {
         const patch = {};
         if (ukey(card.peerUuid) !== key) patch.peerUuid = uuid;
         if (!card.host && ip) patch.host = ip;
-        if (card.revoked) patch.revoked = false;
+        if (card.revoked) {
+          patch.revoked = false;
+          patch.revokedAt = 0;
+        }
+        /* 值重新对上了：迁移留下的「需重新配对」标记可以收掉（只是提示，不影响连） */
+        if (card.needsRepair && patch.peerUuid) patch.needsRepair = false;
         if (!card.paired) patch.paired = true;
         if (Object.keys(patch).length) {
           list = configStore.updateDevice(card.id, patch);
@@ -2749,9 +2779,13 @@ function registerIpc() {
     for (const d of list) {
       if (d.self || !d.paired) continue;
       const u = ukey(d.peerUuid);
+      /* 0.2-28：只有「本机名单里确实找不到这条证书」才落 revoked，且必须带时间戳
+         （走唯一入口，别在这里裸写字段）。peerUuid 为空的卡不参与——
+         空值是「不知道」，不是「被删了」。 */
       if (u && !known.has(u) && !d.revoked) {
-        list = configStore.updateDevice(d.id, { revoked: true });
-        appLog('INFO', `设备列表：证书已不在信任名单，标记 revoked ${d.name || d.host}`);
+        if (applyPeerVerdictById(d.id, 'revoked')) {
+          appLog('INFO', `设备列表：证书已不在信任名单，标记 revoked ${d.name || d.host}`);
+        }
       }
     }
     return list;
@@ -2796,10 +2830,28 @@ function registerIpc() {
     probeQueuePeak,
     firstForegroundDone
   }));
-  ipcMain.handle('devices:add', (_event, dev) => configStore.addDevice(dev));
+  ipcMain.handle('devices:add', (_event, dev) => {
+    /* 0.2-28：渲染层是 peerUuid 的另一个写入口（配对成功后带着 res.peerUuid 落盘）。
+       这里统一消毒：本机自己的 uuid、空串都不许覆盖已有的正确值。 */
+    const raw = dev && typeof dev === 'object' ? dev : {};
+    const selfSet = localSelfUuidSet(null);
+    const { patch, dropped } = peerState.sanitizePeerUuidPatch(raw, null, selfSet);
+    if (dropped.length) {
+      appLog('WARN', `devices:add 丢弃 peerUuid（${dropped.join(',')}）name=${patch.name || '-'}`);
+    }
+    return configStore.addDevice(patch);
+  });
   ipcMain.handle('devices:update', (_event, payload) => {
     const p = payload && typeof payload === 'object' ? payload : {};
-    return configStore.updateDevice(p.id, p.patch);
+    const existing = configStore.listDevices().find((d) => d.id === p.id) || null;
+    const selfSet = localSelfUuidSet(null);
+    const { patch, dropped } = peerState.sanitizePeerUuidPatch(p.patch, existing, selfSet);
+    if (dropped.length) {
+      appLog('WARN', `devices:update 丢弃 peerUuid（${dropped.join(',')}）id=${p.id} incoming=${(p.patch && p.patch.peerUuid) || '-'}`);
+    }
+    /* 值被重新填对了 → 迁移标记（只是提示）可以收掉 */
+    if (patch.peerUuid && existing && existing.needsRepair) patch.needsRepair = false;
+    return configStore.updateDevice(p.id, patch);
   });
   /* 0.2-11 删除即失效；0.2-20 改成两边一起删：
    *   1) 先打对端 47984 POST /sml/unpair（带本机 client.crt，5 秒超时）——
@@ -2890,6 +2942,96 @@ function localClientCertPaths() {
   const base = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const dir = path.join(base, 'SunMoonLink');
   return { crt: path.join(dir, 'client.crt'), key: path.join(dir, 'client.key') };
+}
+
+/* ---------- 0.2-28：本机身份 ↔ 对端身份的边界 ----------
+ * peerUuid 只认「对端证书在本机信任名单里的 uuid」。为了把「本机自己的 uuid」
+ * 认出来（它是唯一一种能明确判定为错值的情况），这里收三个来源：
+ * 客户端身份 id、被控端 uniqueid、以及本机 client.crt 在自家名单里的自条目。 */
+let selfUuidCache = { at: 0, n: -1, set: new Set() };
+
+/** 证书指纹 / 主题：用来认「这条信任记录是不是本机自己」。
+ *  光比 base64 正文不够——身份重新生成过之后，名单里留着的是旧的自条目（旧证书），
+ *  正文对不上，但 CN 里带着本机身份 id（SunMoonLink-<uid>）。 */
+function certFingerprint(pem) {
+  try {
+    return new crypto.X509Certificate(String(pem)).fingerprint256.replace(/:/g, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+function certSubject(pem) {
+  try {
+    return String(new crypto.X509Certificate(String(pem)).subject || '');
+  } catch {
+    return '';
+  }
+}
+
+function buildLocalSelfUuids(certs = []) {
+  const { crt } = localClientCertPaths();
+  let clientUid = '';
+  let myPem = '';
+  try {
+    clientUid = fs.readFileSync(path.join(path.dirname(crt), 'client.uid'), 'utf8').trim().slice(0, 64);
+  } catch {
+    clientUid = '';
+  }
+  try {
+    myPem = fs.readFileSync(crt, 'utf8');
+  } catch {
+    myPem = '';
+  }
+  const myFp = myPem ? certFingerprint(myPem) : '';
+  /* 身份重新生成过之后，旧的自条目正文已经对不上，靠 CN 里的身份 id 认 */
+  const myTag = clientUid ? `sunmoonlink-${clientUid.toLowerCase()}` : '';
+  let state = null;
+  try {
+    state = JSON.parse(fs.readFileSync(path.join(hostManager.configDir, 'sunshine_state.json'), 'utf8'));
+  } catch {
+    state = null;
+  }
+  /* 证书正文只在 state 文件里有：官方 0.2.0 的 /api/clients/list 只回
+     enabled/family/name/uuid/... 不回 cert，拿 API 结果比证书是比不出来的。 */
+  const withCert = ((state && state.root && state.root.named_devices) || []).length
+    ? state.root.named_devices
+    : certs;
+  const selfCertUuids = [];
+  for (const c of withCert) {
+    if (!c || !c.uuid) continue;
+    const pem = c.cert;
+    const fp = pem ? certFingerprint(pem) : '';
+    const subj = pem ? certSubject(pem).toLowerCase() : '';
+    if ((myFp && fp && fp === myFp) || (myTag && subj.includes(myTag))) {
+      selfCertUuids.push(String(c.uuid));
+    }
+  }
+  const hostUniqueId = String((state && state.root && state.root.uniqueid) || '');
+  return peerState.selfUuids({ clientUid, hostUniqueId, selfCertUuids });
+}
+
+/** 30 秒缓存：一次设备列表同步只读一次身份文件，别在每个循环里 stat。 */
+function localSelfUuidSet(certs = null, force = false) {
+  const now = Date.now();
+  if (!force && selfUuidCache.at && now - selfUuidCache.at < 30000) return selfUuidCache.set;
+  const set = buildLocalSelfUuids(certs || []);
+  selfUuidCache = { at: now, n: certs ? certs.length : 0, set };
+  return set;
+}
+
+/** 按证书正文在本机信任名单里反查 uuid——跨命名空间唯一可靠的对齐方式。
+ *  老主机的 import 只回 status 不回 uuid 时，靠它把 peerUuid 补对。 */
+async function resolveLocalTrustUuid(peerCertPem) {
+  const body = peerState.certBody(peerCertPem);
+  if (!body || !hostManager || !hostManager.api) return '';
+  try {
+    const r = await hostManager.api.clients();
+    const certs = (r && (r.named_certs || r.named_devices || r.clients)) || [];
+    const hit = certs.find((c) => c && peerState.certBody(c.cert) === body);
+    return hit ? String(hit.uuid || '') : '';
+  } catch {
+    return '';
+  }
 }
 
 /** 配对密码的 sha256（小写 hex）——推给 core 的只有这一串，明文不出 App */
@@ -3104,23 +3246,23 @@ async function peerRelease(host) {
  * 调用点，任何人不得再把 /serverinfo 当权威判据。
  */
 function classifyPeer(r, pathName) {
-  if (!r || r.reached === false) return 'offline';
-  if (pathName === '/serverinfo') return 'unknown';
-  const refused = r.status === 401 || r.status === 403 || r.xmlStatus === 401 || r.xmlStatus === 403;
-  if (refused) return 'revoked';
-  if (r.status === 200 || r.xmlStatus === 200) return 'ok';
-  return 'unknown';
+  /* 0.2-28：判定规则整体搬到 main/peer-state.js（纯函数，可单测）。
+     这里只做转发，避免「验收跑的是 A 版、线上跑的是 B 版」。 */
+  return peerState.classifyPeer(r, pathName);
 }
 
-/** 落盘唯一入口（revoked 的写/清都走这里，渲染层一行都不写）。offline/unknown 保持原状。 */
+/** 落盘唯一入口（revoked 的写/清都走这里，渲染层一行都不写）。
+ *  0.2-28：写入时一律带 revokedAt（这次判断被确认的时刻），清除时把它归零。
+ *  offline/unknown 保持原状。 */
 function applyPeerVerdictById(id, kind) {
-  if (!configStore || !id || kind !== 'revoked' && kind !== 'ok') return false;
+  if (!configStore || !id || (kind !== 'revoked' && kind !== 'ok')) return false;
   const dev = configStore.listDevices().find((d) => d.id === id);
   if (!dev) return false;
-  const revoked = kind === 'revoked';
-  if (!!dev.revoked === revoked) return false;
-  configStore.updateDevice(id, { revoked });
-  appLog('INFO', `PeerVerdict id=${id} host=${dev.host || '-'} kind=${kind} revoked=${revoked}`);
+  const patch = peerState.verdictPatch(dev, kind, Date.now());
+  if (!Object.keys(patch).length) return false;
+  configStore.updateDevice(id, patch);
+  const shown = 'revoked' in patch ? patch.revoked : dev.revoked;
+  appLog('INFO', `PeerVerdict id=${id} host=${dev.host || '-'} kind=${kind} revoked=${!!shown} revokedAt=${patch.revokedAt || 0}`);
   return true;
 }
 
@@ -3128,6 +3270,90 @@ function applyPeerVerdictByHost(host, kind) {
   if (!configStore || !host) return false;
   const dev = configStore.listDevices().find((d) => !d.self && String(d.host || '') === String(host));
   return dev ? applyPeerVerdictById(dev.id, kind) : false;
+}
+
+/** 正面证据清 revoked 的统一出口：三条清除路径（串流成功 / peercheck enabled / 时间衰减）
+ *  都从这里落盘并推一行给渲染层，保证「清掉之后界面上也不再是灰点」。 */
+function clearRevokedById(id, reason) {
+  if (!configStore || !id) return false;
+  const dev = configStore.listDevices().find((d) => d.id === id);
+  if (!dev || !dev.revoked) return false;
+  const r = reason === 'decay_ttl' ? peerState.clearByDecay(dev, Date.now())
+    : reason === 'peercheck_enabled' ? peerState.clearByPeercheck(dev, Date.now())
+      : peerState.clearByStream(dev, Date.now());
+  if (!r) return false;
+  configStore.updateDevice(id, r.patch);
+  appLog('INFO', `PeerClear id=${id} host=${dev.host || '-'} reason=${r.reason} revokedAt=${dev.revokedAt || 0}→0`);
+  pushPeerStatus(id, 'ok', true);
+  return true;
+}
+
+function clearRevokedByHost(host, reason) {
+  if (!configStore || !host) return false;
+  const dev = configStore.listDevices().find((d) => !d.self && String(d.host || '') === String(host));
+  return dev ? clearRevokedById(dev.id, reason) : false;
+}
+
+/** 时间衰减扫描：revoked 超过 TTL 没被再次确认 → 降级 unknown（只提示不阻断）。
+ *  启动、每次设备列表同步、每次探活前都会扫一遍，保证「旧墓碑」不会把用户挡在门外。 */
+function decayRevokedDevices(source = 'sync') {
+  if (!configStore) return 0;
+  let n = 0;
+  for (const d of configStore.listDevices()) {
+    if (d.self || !d.revoked) continue;
+    if (!peerState.shouldDecay(d, Date.now())) continue;
+    if (clearRevokedById(d.id, 'decay_ttl')) {
+      n += 1;
+      appLog('INFO', `PeerDecay id=${d.id} host=${d.host || '-'} source=${source} ttl=${peerState.REVOKED_TTL_MS}ms → unknown（只提示不阻断）`);
+    }
+  }
+  return n;
+}
+
+/** 只更新一行：渲染层收到后做行级 DOM 修改，不整页 render、不 toast。 */
+function pushPeerStatus(id, status, changed) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('devices:peer', { id, status, changed: !!changed, at: Date.now() });
+  }
+}
+
+/* ---------- 0.2-28 T2.1：启动迁移 ----------
+ * 只处理「明显错值」：peerUuid == 本机自己的 uuid。
+ * 置空 + 标 needsRepair，然后什么都不拦：卡片还是已配对，串流照起，
+ * 用户点一次配对（或下一次 devices:sync 按证书对齐）就把值补回来。
+ * 这里刻意不做「认出所有错值」的尝试——认不出来的错值最多是删设备时退化到 name/ip 兜底，
+ * 而误判会直接把用户锁死，代价不对等。 */
+async function migrateDeviceState(source = 'startup') {
+  if (!configStore) return;
+  let certs = [];
+  try {
+    if (hostManager && hostManager.api) {
+      const r = await hostManager.api.clients();
+      certs = (r && (r.named_certs || r.named_devices || r.clients)) || [];
+    }
+  } catch {
+    certs = [];
+  }
+  migratePeerUuids(certs, source);
+  // 同一时机扫一遍时间衰减：老配置里没有 revokedAt 的墓碑在这里就降级
+  decayRevokedDevices(source);
+}
+
+/** 迁移主体（certs 由调用方给，避免重复读本机名单）。
+ *  启动时被控端服务可能还没起、clients() 会失败，所以设备列表同步也会再调一次。 */
+function migratePeerUuids(certs, source) {
+  if (!configStore) return 0;
+  const selfSet = localSelfUuidSet(certs, true);
+  let n = 0;
+  for (const d of configStore.listDevices()) {
+    if (d.self) continue;
+    const m = peerState.migratePeerUuid(d, selfSet);
+    if (!m) continue;
+    configStore.updateDevice(d.id, m.patch);
+    n += 1;
+    appLog('WARN', `迁移：peerUuid 是本机自己的 uuid，已置空并标记需重新配对 id=${d.id} host=${d.host || '-'} was=${m.from} source=${source}（卡片仍是已配对，不阻断串流）`);
+  }
+  return n;
 }
 
 /* ---------- 0.2-23 通道 B：探活队列（事件驱动，零定时器） ----------
@@ -3181,16 +3407,21 @@ async function peerProbe(id) {
   // 锁死为 unknown。peercheck：200→ok、403(含 XML403)→revoked、网络错误→offline 不动字段、
   // 404→unknown 不动字段。
   const probePath = '/sml/peercheck';
+  // 0.2-28：探活前先做一次时间衰减扫描——旧墓碑不该再挡住这一轮判断
+  decayRevokedDevices('probe');
   const r = await peerHttps(dev.host, probePath, { method: 'GET', timeout: PROBE_TIMEOUT_MS });
   const kind = classifyPeer(r, probePath);
+  /* 0.2-28 T2.3：主机是官方 0.2.0（没有 /sml/peercheck）时，404 只能算「不知道」。
+     不动字段、不阻断串流，但必须留一行人能看懂的说明——这行措辞是验收口径，别改。 */
+  if (peerState.isPeercheckMissing(r)) {
+    appLog('INFO', `${peerState.PEERCHECK_MISSING_LOG} id=${id} host=${dev.host} path=${probePath} code=http_404`);
+  }
   const changed = applyPeerVerdictById(id, kind);
   // 原始状态码 + XML/body 片段入 app 日志，供 docs/evidence 逐条取证
   const bodySnippet = String(r.text || '').replace(/\s+/g, ' ').slice(0, 160);
   appLog('INFO', `SMLProbe id=${id} host=${dev.host} status=${kind} changed=${changed} code=${r.reached ? 'http_' + r.status : r.code} xml=${r.xmlStatus == null ? '-' : r.xmlStatus} body=${bodySnippet}`);
   // 只更新这一行：渲染层收到后做行级 DOM 修改，不整页 render、不 toast
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('devices:peer', { id, status: kind, changed, at: Date.now() });
-  }
+  pushPeerStatus(id, kind, changed);
 }
 
 function requestProbeAll(why = 'event') {
@@ -3307,11 +3538,22 @@ async function pairDevice(payload) {
       if (imp && imp.status === true) {
         bidirectional = true;
         bidirReason = '';
-        /* peerUuid 必须是本机这条记录的 uuid：删卡时按它摘本机信任名单。
-           r.json.uuid 是对方给本机证书生成的 uuid，命名空间不同，不能拿来当本机键；
-           老对端不回 uuid 时用本机返回值兜底。 */
-        peerUuid = String(imp.uuid || peerUuidOnPeer || '').slice(0, 64);
-        appLog('INFO', `配对：已导入对端证书 host=${host} uuid=${imp.uuid || '-'} name=${displayName} kind=${peerCertKind} uuidOnPeer=${peerUuidOnPeer || '-'}`);
+        /* 0.2-28：peerUuid 只认「对端证书在本机信任名单里的 uuid」。
+           r.json.uuid 是对方给「本机证书」登记的 uuid，属于另一套命名空间，
+           拿它当本机键会导致：删设备摘不掉证书、名单里找不到它于是被误标 revoked、
+           下一轮刷新又从头错一遍。所以：
+             1) 优先用 importClient 的返回值；
+             2) 老主机只回 status 不回 uuid 时，按证书正文在本机名单里反查；
+             3) 都不行就留空（空值不参与吊销判定，删除还有 name/ip 兜底），
+                绝不回退到 uuidOnPeer。 */
+        const resolved = await resolveLocalTrustUuid(peerCert);
+        const selfSet = localSelfUuidSet(null, true);
+        peerUuid = peerState.pickPeerUuid({ importedUuid: imp.uuid, resolvedUuid: resolved, selfSet });
+        appLog('INFO', `配对：已导入对端证书 host=${host} uuid=${peerUuid || '-'} (import=${imp.uuid || '-'} byCert=${resolved || '-'}) name=${displayName} kind=${peerCertKind} uuidOnPeer=${peerUuidOnPeer || '-'}` +
+          (peerUuid ? '' : '（本机名单里查不到可用 uuid，peerUuid 留空待同步补齐）'));
+        if (imp.uuid && !peerUuid) {
+          appLog('WARN', `配对：importClient 回的 uuid 是本机自己的，已丢弃 host=${host} uuid=${imp.uuid}`);
+        }
       } else {
         bidirReason = 'import_rejected';
         appLog('WARN', `配对：导入本机信任名单被拒 host=${host} body=${JSON.stringify(imp).slice(0, 200)}`);
@@ -3430,6 +3672,11 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     hostManager = new HostManager({ app, configStore });
     registerHostIpc();
+    /* 0.2-28：启动先做一轮状态迁移 + 衰减。
+       - peerUuid 等于本机自己的 uuid（明显错值）→ 置空 + 标 needsRepair，之后靠配对/同步补回；
+       - revoked 没有本次确认时间或已超时 → 降级 unknown，只提示不阻断。
+       这两个都是「恢复」不是「拦截」：卡片仍是已配对，仍能起流。 */
+    migrateDeviceState('startup');
     // 0.2-20：订阅 core 的推送通道（一条只读长连接，不是轮询）。
     // core 没起时按 1s/3s/9s 三次退避，全失败就停手，之后只靠窗口 focus。
     devEventsConnect();

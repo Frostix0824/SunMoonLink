@@ -108,11 +108,17 @@ function normalizeDevice(raw, index) {
     // false 时 bidirReason 记录降级原因（旧版本/服务没起/超时等），供界面点开查看。
     bidirectional: !!raw.bidirectional,
     bidirReason: typeof raw.bidirReason === 'string' ? raw.bidirReason.slice(0, 200) : '',
-    /* 0.2-11：对方把本机证书从它的信任名单里删了 → revoked。只有进设备详情时的探活会改它，
-       重启后仍然有效；重新配对成功或用户删卡才清。 */
+    /* 0.2-11：对方把本机证书从它的信任名单里删了 → revoked。
+       0.2-28：revoked 只表示「当前态」，不是墓碑。revokedAt = 这次判断被确认的时刻，
+       超过 peer-state.REVOKED_TTL_MS 没被再次确认就降级 unknown（只提示不阻断）。 */
     revoked: !!raw.revoked,
-    /* 对端证书在本机信任名单里的 uuid（配对时 importClient 返回）；删设备时按它摘证书 */
+    revokedAt: Number.isFinite(Number(raw.revokedAt)) ? Number(raw.revokedAt) : 0,
+    /* 对端证书在本机信任名单里的 uuid（配对时 importClient 返回）；删设备时按它摘证书。
+       0.2-28：只允许本机命名空间的值；等于本机自己 uuid 的历史错值会被置空并标 needsRepair。 */
     peerUuid: typeof raw.peerUuid === 'string' ? raw.peerUuid.slice(0, 64) : '',
+    /* 0.2-28：peerUuid 被迁移置空过 → 这张卡的值要等下一次配对/同步重新填。
+       只做标记，不阻断：卡片仍可起流，也仍能走正常配对流程。 */
+    needsRepair: !!raw.needsRepair,
     lastConnectedAt: Number.isFinite(Number(raw.lastConnectedAt)) ? Number(raw.lastConnectedAt) : 0,
     screensList: screens
   };
