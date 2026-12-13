@@ -1,0 +1,17 @@
+===== 0.3-04 VRR 子项：带旧值 tg.vrr 的真配置启动实测 =====
+
+操作：把用户真配置 %APPDATA%\SunMoonLink\config.json 复制一份留档，再往里塞 tg.vrr=true（模拟老配置/旧备份），然后启动应用。
+
+启动前：tg 键数=38（含 vrr=true）
+启动后：tg 键数=37
+只在启动前有的键：vrr
+只在启动后有的键：（无）
+其余开关值变了的：没有（37 项一个没动）
+
+磁盘上 vrr 是否残留：False
+落盘时机：load() 里直接把旧值删掉并 writeNow(true)，不等用户点保存。
+
+主进程 stdout 原文（--remote-debugging 关掉那一次）：
+SMLVrr: dropped legacy tg.vrr=legacy —— 该开关已于 0.3-04 删除，值不参与任何逻辑
+
+窗口/进程：electron=4，页面标题 SunMoonLink，设置页「视频」分组正常渲染（截图 settings-video-after-vrr-removed.png）。

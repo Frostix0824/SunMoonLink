@@ -1,0 +1,31 @@
+--- 1. 开关已经从默认值里消失 ---
+PASS  1a DEFAULT_CONFIG.tg 没有 vrr 键  {}
+
+--- 2. 带旧值的配置：能加载、值被丢弃、立刻落盘 ---
+PASS  2a 带 tg.vrr 的老配置能正常加载（不抛）  ok
+PASS  2b 返回对象里没有 vrr  {"hdr":true,"boot":false,"lockPointer":true,"clip":false}
+PASS  2c 其它开关原样保留  hdr=true boot=false lockPointer=true clip=false
+PASS  2d opts 不受影响  {"fpsSel":"120 帧","bps":"20M"}
+PASS  2e 磁盘上已经没有 vrr（自动落盘一次）  {"hdr":true,"boot":false,"lockPointer":true,"clip":false}
+PASS  2f 打过一行丢弃日志  SMLVrr: dropped legacy tg.vrr=legacy —— 该开关已于 0.3-04 删除，值不参与任何逻辑
+
+--- 3. 只有 vrr 的极简/半残配置也能起（默认值补齐）---
+SMLVrr: dropped legacy tg.vrr=legacy —— 该开关已于 0.3-04 删除，值不参与任何逻辑
+PASS  3a 不抛  ok
+PASS  3b tg.vrr 被丢掉且 tg 为空对象  {}
+PASS  3c 其它字段补成默认  codec=["H.264"] decPriority=["d3d11va","software"]
+
+--- 4. 渲染层/旧备份再把 vrr 塞回来：set() 也不让它落盘 ---
+PASS  4a set 的返回里没有 vrr  {"hdr":false,"rumble":true}
+PASS  4b 同批其它键照样写进去  hdr=false rumble=true
+PASS  4c 再塞一次 false 也不留  {"hdr":false,"rumble":true}
+PASS  4d flush 后磁盘仍无 vrr  {"hdr":false,"rumble":true}
+
+--- 5. 删干净：源码里没有残留的消费者/界面项 ---
+PASS  5a 界面里没有「可变刷新率」文案  index.html
+PASS  5b 界面里没有 S.tg.vrr 用法  index.html
+PASS  5c DEF_TG 里没有 vrr  DEF_TG
+PASS  5d main 的启动逻辑不读 vrr（只保留丢弃闸门）  index.js 无 vrr 引用
+PASS  5e config.js 里 vrr 只出现在两处丢弃闸门（6 次命中：normalize 2 + load 3 + 日志 1）  命中 6 次
+
+结果: 19 过 / 0 败 / 共 19 项
