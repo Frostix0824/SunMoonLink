@@ -1,0 +1,17 @@
+0.3-15 v2 回归证据 — c) 手动 40M + 干净流 70 秒，0 次命中，--bitrate 40000 原值
+采集：config.opts.bps="40 Mbps"（重启后仍生效），SML_STREAM_REPLAY=clean3.264 SML_STREAM_SECONDS=70
+
+render：
+2026-12-13T06:32:49.014Z [render] AUTOPICK skipped=manual key=tab1 bitrate=40000
+2026-12-13T06:32:49.036Z [render] mount(tab1) hwnd=0x3818AE slot={"x":0,"y":134,"w":1200,"h":672} pid=31932
+2026-12-13T06:32:49.038Z [render] args(tab1)=--host 10.126.126.22 --pin 1234 --child-of 0x3818AE --slot-rect 0,134,1200,672 --seconds 0 --seconds 70 --replay D:\dev\SunMoonLink\core\build\t15\clean3.264 --bitrate 40000 --codec h264
+
+VSTAT（6 个窗口）：
+au=601 fr=598 lost=0 mx=0   → 3/601 = 0.005
+au=601 fr=601 lost=0 mx=0   → 0.000
+au=601 fr=601 lost=0 mx=0   → 0.000
+au=600 fr=600 lost=0 mx=0   → 0.000
+au=600 fr=600 lost=0 mx=0   → 0.000
+au=600 fr=600 lost=0 mx=0   → 0.000
+
+BW-HINT：0 条；界面 hintShown=false；bps 读回 "40 Mbps"。

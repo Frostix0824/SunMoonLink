@@ -132,6 +132,8 @@ contextBridge.exposeInMainWorld('sunmoon', {
     },
     // 任务 B 悬停接管：网页层只报"光标在不在画面矩形里"这一个布尔值（C++ 侧已不依赖它）
     setHover: (on) => ipcRenderer.send('render:hover', !!on),
+    // 0.3-15 S1.3：报「这一路现在是不是真全屏」，主进程据此把提示先存成 pending、退出全屏补显示。
+    hintFullscreen: (payload) => ipcRenderer.send('render:hint-fullscreen', payload || {}),
     // 0.2-03 相对模式：点进画面 → 主进程往 smcore stdin 写 lock/unlock。
     // 只发开关，位移由 core 用 raw delta 算，渲染层绝不自己算坐标。
     lock: (payload) => ipcRenderer.invoke('render:lock', payload),

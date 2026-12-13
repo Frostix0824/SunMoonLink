@@ -3529,9 +3529,27 @@ function lockHintPaint(){
 /* 0.3-15：超发提示。触发条件全在主进程里算（最近 60 秒 ≥3 个窗口受损率 ≥15%、有有效样本、
    同一会话 120 秒冷却），这里只做两件事：把一条非阻塞的轻提示挂到会话页顶栏、点「去调整」跳到码率选择。
    红线：这里没有任何改码率 / 重挂 / 自动优化的代码路径；用户不点，就什么都不发生。 */
-let bwHintPayload = null, bwHintTimer = 0;
+let bwHintPayload = null, bwHintTimer = 0, bwHintFsSent = {};
+/* 0.3-15 S1.3：把「这一路是不是真全屏」报给主进程。全屏时主进程不弹、只留 pending（也不消耗冷却），
+   退全屏后主进程清 pending，这条 payload 由 bwHintFlush 补显示一次。只在状态变化时报，不轮询。 */
+function bwHintSyncFull(){
+  const t = curTab();
+  const s = t ? sessOf(t.id) : null;
+  if(!s || !s.key) return;
+  const full = !!(S.full && S.remote);
+  const prev = bwHintFsSent[s.key];
+  // 同一个 session 对象 + 同一个状态才跳过；重连/重挂会换新的 session 对象，必须重新报一次
+  if(prev && prev.s === s && prev.full === full) return;
+  bwHintFsSent[s.key] = { s, full };
+  try{
+    const r = window.sunmoon && window.sunmoon.renderer;
+    if(r && r.hintFullscreen) r.hintFullscreen({ key:s.key, full });
+  }catch(_){ /* 报不上去只影响补显示，不影响提示判定 */ }
+}
 function bwHintShow(p){
   bwHintPayload = p || {};
+  // 真全屏时先不弹（顶栏收着，弹也看不见），留着等退出全屏补显示
+  if(S.full && S.remote) return;
   bwHintFlush();
 }
 /* 只提示眼前这一路：提示条长在会话页顶栏里，别路的数字不代表当前画面。
@@ -3539,6 +3557,7 @@ function bwHintShow(p){
 function bwHintFlush(){
   const el = document.getElementById('bwHint');
   if(!el || !bwHintPayload) return;
+  if(S.full && S.remote) return;          // 全屏里不显示，留着
   const t = curTab();
   const s = t ? sessByKey(bwHintPayload.key || '') : null;
   if(!S.remote || !t || !s || s.tabId !== t.id) return;
@@ -3778,9 +3797,12 @@ function render(){
   } else if(VIDEO.sessions.size && !VIDEO.hostHide) videoUnmount();
   paintStats();
   lockHintPaint();
-  bwHintFlush();   // 0.3-15：真全屏/别的路时留着的提示，回到窗口态就补显示
   document.getElementById('win').classList.toggle('trufull', !!S.full && S.remote);
   document.getElementById('remote').classList.toggle('full', !!S.full);
+  /* 0.3-15 S1.3：先按新状态把「是否全屏」报给主进程，再补显示——
+     这两步顺序不能反：退出全屏那一次 render 必须在顶栏恢复之后才判断能不能显示。 */
+  bwHintSyncFull();
+  bwHintFlush();   // 全屏/别的路时留着的提示，回到窗口态就补显示（同一会话只补一次）
   document.getElementById('remote').classList.toggle('nostat', !S.rd.statWin);
   document.getElementById('remote').classList.toggle('noball', !S.tg.sbtnShow);
   renderMenu();

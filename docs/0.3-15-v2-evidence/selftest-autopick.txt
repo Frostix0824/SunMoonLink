@@ -1,0 +1,19 @@
+被测源码: D:\dev\SunMoonLink\main\index.js
+--- 8 项纯函数用例 ---
+PASS  1 无历史→默认 10M  chosen=10000 reason=no_history_default_10M
+PASS  2 (a) 满帧低码不降档  chosen=20000 reason=healthy_keep=20000 recvEsKbps=998
+PASS  3 (b) 真丢包→降一档  chosen=10000 reason=lost>0_step_down_from=20000
+PASS  4 (b2) 最低档丢帧不落 0  chosen=2000 reason=lost>0_at_floor=2000
+PASS  5 (c) 无历史(history=null)→默认 10M  chosen=10000 reason=no_history_default_10M
+PASS  6 老记录反推档位=20000 且不降  askedTier=20000 chosen=20000 reason=healthy_keep=20000
+PASS  7 老记录受损→反推 10000 降一档 5000  askedTier=10000 chosen=5000 reason=lost>0_step_down_from=10000
+PASS  8 无请求值→默认 10M  chosen=10000 reason=no_asked_tier_default_10M
+--- 手动档红线（mount 里的真实分支，原文切出来跑）---
+PASS  9 (d) 手动 20M→skipped=manual 且 --bitrate 20000 原样  log="AUTOPICK skipped=manual key=k bitrate=20000" args="--bitrate 20000"
+PASS  10 (d2) 手动 40M→原样透传，不被封顶  log="AUTOPICK skipped=manual key=k bitrate=40000" args="--bitrate 40000"
+PASS  11 自动档无历史→10M 起播  args="--bitrate 10000" log="AUTOPICK key=10.126.126.22|1280x720@60 hist=none recvEsKbps=0 askedTier=0 damage=na chosen=10000 reason=no_history_default_10M"
+--- recordBwHistory 落盘（口径字段 + 每 key 最近 3 条）---
+PASS  12 落盘含 asked/damage/unit，且只留 3 条  n=3 asked=20000 damage=0.001 unit="recv=kbps 解码前视频AU字节(不含FEC/RTP/音频)；req=kbps 主机侧记账上限(上限不是应收)；asked=kbps 本场真正请求的档位"
+PASS  13 落盘再选档仍是 20000  chosen=20000 reason=healthy_keep=20000
+
+结果: 13 过 / 0 败 / 共 13 项

@@ -820,19 +820,29 @@ function recordBwHistory(sess) {
     if (recvMed <= 0) return;
     // 本场真正请求的档位（自动档=选出来的档，手动档=用户值）：选档判据的锚点。
     const asked = Number(sess.opts && sess.opts.bitrate) || 0;
-    // 受损率只留作诊断。0.3-15 起统一成一条式子：
-    //   受损率 = (au + mx − fr) / (au + mx)
-    // mx = 合并多出来的帧数（0.3-15 新加的 VSTAT 尾字段），au + mx 才是「本窗口本该出多少帧」。
-    // 老日志没有 mx（0.3-17 那批）时退回旧式 lost / (fr + lost)：两者在 mx=0 时等价。
+    // 受损率只留作诊断。0.3-15 定稿（v2）统一成一条式子：
+    //   受损率 = (au + mx + lost − fr) / (au + mx + lost)
+    // mx = 合并多出来的帧数（VSTAT 尾字段），lost = 真缺帧（帧序号断档），
+    // au + mx + lost 才是「本窗口本该出多少帧」——被丢掉的 AU 也在分母里，
+    // 所以单纯丢包同样会算出受损率（v1 漏的就是这一项）。
+    // mx=0、lost=0 时它退化成 (au − fr) / au（不是 lost/(fr+lost)，旧表述已废）。
+    // 老日志没有 mx（0.3-17 那批）时用 (au − fr) / au；再老的连 au 都没有，才退回 lost/(fr+lost)。
     const withFrames = vs.filter((v) => Number.isFinite(v.fr) && Number.isFinite(v.lost));
     const lostSum = withFrames.reduce((a, v) => a + v.lost, 0);
     const frSum = withFrames.reduce((a, v) => a + v.fr, 0);
+    const withAu = vs.filter((v) => Number.isFinite(v.au) && v.au > 0 && Number.isFinite(v.fr));
+    const auOnlySum = withAu.reduce((a, v) => a + v.au, 0);
+    const frAuSum = withAu.reduce((a, v) => a + v.fr, 0);
+    const lostAuSum = withAu.reduce((a, v) => a + (Number.isFinite(v.lost) ? v.lost : 0), 0);
     const withMx = vs.filter((v) => Number.isFinite(v.au) && Number.isFinite(v.mx) && v.mx >= 0 && Number.isFinite(v.fr));
     const auSum = withMx.reduce((a, v) => a + v.au, 0);
     const mxSum = withMx.reduce((a, v) => a + v.mx, 0);
     const frMxSum = withMx.reduce((a, v) => a + v.fr, 0);
+    const lostMxSum = withMx.reduce((a, v) => a + (Number.isFinite(v.lost) ? v.lost : 0), 0);
     let damage = null;
-    if (withMx.length && auSum + mxSum > 0) damage = (auSum + mxSum - frMxSum) / (auSum + mxSum);
+    const totalMx = auSum + mxSum + lostMxSum;
+    if (withMx.length && totalMx > 0) damage = (totalMx - frMxSum) / totalMx;
+    else if (withAu.length && auOnlySum > 0) damage = (auOnlySum + lostAuSum - frAuSum) / (auOnlySum + lostAuSum);
     else if (withFrames.length && frSum + lostSum > 0) damage = lostSum / (frSum + lostSum);
     const hist = loadBwHistory();
     hist.unit = 'recv=kbps 解码前视频AU字节(不含FEC/RTP/音频)；req=kbps 主机侧记账上限(上限不是应收)；asked=kbps 本场真正请求的档位';
@@ -866,15 +876,18 @@ const HINT_MIN_WINDOWS = 3;       // 其中至少 3 个统计窗口达到阈值
 const HINT_DAMAGE = 0.15;         // 受损率阈值 15%
 const HINT_COOLDOWN_MS = 120000;  // 同一会话 120 秒内最多弹一次
 
-/* 单窗口受损率 = (au + mx − fr) / (au + mx)。mx<0 或 au<=0 表示这一行没有有效样本（AV1 / 全 -1），
-   返回 null，不参与任何判定。 */
+/* 单窗口受损率（0.3-15 v2）= (au + mx + lost − fr) / (au + mx + lost)。
+   lost 进分母：被丢掉的 AU 也是「本该出」的帧，所以单纯丢包不再被漏掉。
+   mx<0 或 au<=0 表示这一行没有有效样本（AV1 / 全 -1），返回 null，不参与任何判定。
+   lost 字段缺失（0.3-17 之前的老行）按 0 算——那批行本来也没有 mx，仍会走 null。 */
 function vstatDamage(row) {
   const au = Number(row && row.au);
   const mx = Number(row && row.mx);
   const fr = Number(row && row.fr);
-  if (!Number.isFinite(au) || !Number.isFinite(mx) || !Number.isFinite(fr)) return null;
-  if (au <= 0 || mx < 0 || fr < 0) return null;
-  const total = au + mx;
+  const lost = row && row.lost === undefined ? 0 : Number(row && row.lost);
+  if (!Number.isFinite(au) || !Number.isFinite(mx) || !Number.isFinite(fr) || !Number.isFinite(lost)) return null;
+  if (au <= 0 || mx < 0 || fr < 0 || lost < 0) return null;
+  const total = au + mx + lost;
   if (total <= 0) return null;
   return (total - fr) / total;
 }
@@ -890,6 +903,24 @@ function noteVstatDamage(sess, row) {
   while (arr.length && now - arr[0].t > HINT_WIN_MS) arr.shift();
   const hits = arr.filter((x) => x.d >= HINT_DAMAGE);
   if (hits.length < HINT_MIN_WINDOWS) return;
+  /* 0.3-15 S1.3：真全屏时顶栏收着，提示条写不出来。这时不弹，只留一个「待提示」标志，
+     并且不受 120 秒冷却拦（因为屏幕上什么都没出现，冷却不该被消耗）。
+     同一会话只留一个待提示（hintPending），退出全屏后由界面补显示一次，不会连弹。 */
+  if (sess.hintFs) {
+    if (sess.hintPending) return;
+    sess.hintPending = true;
+    const medF = bwMedian(hits.map((x) => x.d));
+    writeRenderLog(`BW-HINT defer=fullscreen key=${sess.key} windows=${hits.length}/${arr.length} damageMed=${medF.toFixed(3)}`);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('render:bitrate-hint', {
+        key: sess.key,
+        windows: hits.length,
+        damageMed: Number(medF.toFixed(3)),
+        deferred: true
+      });
+    }
+    return;
+  }
   const lastAt = Number(sess.hintAt) || 0;
   if (lastAt && now - lastAt < HINT_COOLDOWN_MS) {   // lastAt=0 = 这场还没提示过
     writeRenderLog(`BW-HINT skip=cooldown key=${sess.key} windows=${hits.length}/${arr.length} sinceLastMs=${now - lastAt}`);
@@ -1940,6 +1971,10 @@ function registerIpc() {
     // 真实设备不排队抢带宽也能造出「受损率高位 / 干净」两类流。正常启动没有这个变量，一个参数都不加。
     const replayPath = process.env.SML_STREAM_REPLAY;
     if (replayPath) args.push('--replay', replayPath);
+    // 回放配套：SML_STREAM_REPLAY_DROP=<N> 时每 N 个 AU 丢 1 个（core 的 --replay-drop），
+    // 用来在 app 层复现「lost>0」的受损率。默认不设，正常启动一个参数都不加。
+    const replayDrop = Number(process.env.SML_STREAM_REPLAY_DROP || 0);
+    if (replayPath && replayDrop > 1) args.push('--replay-drop', String(Math.round(replayDrop)));
 
     // T06 任务 6：界面上的「分辨率 / 帧率 / 码率 / 色彩采样 / 解码器 / HDR」原样交给 smcore。
     // 0 或空 = 不传，用 smcore 自己的默认值（1920x1080 / 60fps / 20000 kbps / 4:2:0 / auto / SDR）。
@@ -2194,6 +2229,22 @@ function registerIpc() {
       }
     }
     return { ok: true };
+  });
+
+  /* 0.3-15 S1.3：界面告诉主进程「这一路现在是不是真全屏」。
+   * 主进程据此决定：全屏时命中条件不弹、只留 hintPending（且不消耗 120 秒冷却）；
+   * 退出全屏时把 pending 清掉并记一次提示时间，保证同一会话只补显示一次，不会连弹。
+   * 这个通道只影响提示，绝不动码率/会话。 */
+  ipcMain.on('render:hint-fullscreen', (_event, payload) => {
+    const key = (payload && payload.key) || '';
+    const sess = key ? sessions.get(key) : null;
+    if (!sess) return;
+    const full = !!payload.full;
+    sess.hintFs = full;
+    if (!full && sess.hintPending) {
+      sess.hintPending = false;
+      sess.hintAt = Date.now();
+    }
   });
 
   ipcMain.on('render:hover', (_event, payload) => {

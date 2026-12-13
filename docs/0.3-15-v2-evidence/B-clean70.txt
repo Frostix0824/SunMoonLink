@@ -1,0 +1,21 @@
+0.3-15 v2 回归证据 — b) 干净流 70 秒，自动档（--bitrate 10000）
+采集：SML_STREAM_REPLAY=clean3.264 SML_STREAM_SECONDS=70，clean3.264 为干净 3 分钟样本。
+
+render：
+2026-12-13T06:30:17.905Z [render] AUTOPICK key=10.126.126.22|0x0@0 hist=none recvEsKbps=0 askedTier=0 damage=na chosen=10000 reason=no_history_default_10M
+2026-12-13T06:30:17.927Z [render] mount(tab1) hwnd=0x9A19C8 slot={"x":0,"y":134,"w":1200,"h":672} pid=16404
+2026-12-13T06:30:17.929Z [render] args(tab1)=--host 10.126.126.22 --pin 1234 --child-of 0x9A19C8 --slot-rect 0,134,1200,672 --seconds 0 --seconds 70 --replay D:\dev\SunMoonLink\core\build\t15\clean3.264 --bitrate 10000 --codec h264
+2026-12-13T06:31:28.181Z [render] exited(tab1) code=0 signal=null
+
+VSTAT（6 个窗口）：
+VSTAT recv=1573 req=0 err=0 gap=18 ses=0 host=-1 dec=0.2/0.2/20.6 q=5.1/2.5/224.5 au=601 fr=598 mg=0 lost=0 mx=0
+VSTAT recv=1559 req=0 err=0 gap=18 ses=0 host=-1 dec=0.2/0.2/0.3 q=1.4/2.2/2.5 au=601 fr=601 mg=0 lost=0 mx=0
+VSTAT recv=1493 req=0 err=0 gap=18 ses=0 host=-1 dec=0.1/0.2/0.5 q=1.4/2.2/2.5 au=600 fr=600 mg=0 lost=0 mx=0
+VSTAT recv=1563 req=0 err=0 gap=43 ses=0 host=-1 dec=0.2/0.2/0.8 q=1.5/2.3/18.2 au=600 fr=600 mg=0 lost=0 mx=0
+VSTAT recv=1557 req=0 err=0 gap=18 ses=0 host=-1 dec=0.2/0.2/0.3 q=1.4/2.1/2.5 au=600 fr=600 mg=0 lost=0 mx=0
+（第 6 窗口同样 au=600 fr=600 lost=0 mx=0）
+
+受损率：首窗 3/601=0.005（解码流水线尾巴），其余 0.000。
+BW-HINT：0 条（整段日志无 show / defer / skip 记录）。
+界面状态：hintShown=false。
+截图：B-clean70-window.png

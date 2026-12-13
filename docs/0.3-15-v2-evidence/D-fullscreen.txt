@@ -1,0 +1,23 @@
+0.3-15 v2 回归证据 — d) 全屏命中不弹 / 退全屏补显示一次
+采集：merged6.264（6 倍合并，受损率 ~47%），48 秒；挂载后 ~13 秒进入全屏，第 3 个窗口命中。
+（最终代码重跑，缓存按 session 对象记，重连/重挂会重新上报）
+
+render：
+2026-12-13T06:39:20.654Z [render] mount(tab1) hwnd=0x1D41D62 slot={"x":0,"y":134,"w":1200,"h":672} pid=40176
+2026-12-13T06:39:20.656Z [render] args(tab1)=--host 10.126.126.22 --pin 1234 --child-of 0x1D41D62 --slot-rect 0,134,1200,672 --seconds 0 --seconds 48 --replay D:\dev\SunMoonLink\core\build\t15\merged6.264 --bitrate 10000 --codec h264
+2026-12-13T06:39:50.755Z [render] BW-HINT defer=fullscreen key=tab1 windows=3/3 damageMed=0.467
+
+全屏中界面状态：
+{full:true, show:false, payload:{key:"tab1",windows:3,damageMed:0.467,deferred:true}}
+截图：D-fullscreen-nohint.png（全屏画面：顶栏收起、没有任何提示）
+
+退出全屏瞬间：
+{show:true, payload:null}
+截图：D-exit-fullscreen-show.png（顶栏出现「当前网速较低 / 去调整」）
+
+同一会话补显示之后再命中（另一次运行，06:34:48 defer → 06:35:18 退全屏后）：
+2026-12-13T06:35:18.029Z [render] BW-HINT skip=cooldown key=tab1 windows=6/6 sinceLastMs=3358
+→ 没有第二次弹。
+
+VSTAT：
+au=600 fr=600 mx=526 lost=0 → 526/1126 = 0.467

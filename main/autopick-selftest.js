@@ -162,8 +162,10 @@ console.log('--- recordBwHistory 落盘（口径字段 + 每 key 最近 3 条）
   const saved = loadBwHistory();
   const rows = saved.entries[KEY] || [];
   const lastRow = rows[rows.length - 1] || {};
+  /* 0.3-15 v2：损伤率 = (au+mx+lost−fr)/(au+mx+lost)。两行合起来 (602+599−601−599)/(602+599)
+     = 1/1201 → 0.001（解码流水线尾巴，不是丢帧）。 */
   check('12 落盘含 asked/damage/unit，且只留 3 条',
-    rows.length === 3 && lastRow.asked === 20000 && lastRow.damage === 0 && lastRow.lost === 0 && String(saved.unit || '').includes('解码前视频AU字节'),
+    rows.length === 3 && lastRow.asked === 20000 && lastRow.damage === 0.001 && lastRow.lost === 0 && String(saved.unit || '').includes('解码前视频AU字节'),
     `n=${rows.length} asked=${lastRow.asked} damage=${lastRow.damage} unit="${saved.unit}"`);
   // 读回再选档：真机 6 行样本落盘后应当仍是 20000
   const p2 = pickAutoBitrate({ host: '10.126.126.22', width: 1280, height: 720, fps: 60, history: saved });
