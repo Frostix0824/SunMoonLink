@@ -19,6 +19,11 @@ contextBridge.exposeInMainWorld('sunmoon', {
     info: (opts) => ipcRenderer.invoke('system:info', opts || {})
   },
 
+  /** 0.3-13：本屏刷新率（hz），帧率档位置灰要用；拿不到返回 0 */
+  sys: {
+    screenHz: () => ipcRenderer.invoke('sys:screenHz')
+  },
+
   /** 设置开机自启（主进程写 HKCU Run），返回 { ok, openAtLogin|skipped } */
   setAutoStart: (on) => ipcRenderer.invoke('app:set-autostart', !!on),
 

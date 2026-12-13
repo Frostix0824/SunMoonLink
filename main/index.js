@@ -1526,6 +1526,21 @@ function registerIpc() {
     devEnv: process.env.SML_DEV === '1'
   }));
 
+  /* ---------- 0.3-13：本屏刷新率 ----------
+   * 渲染层拿不到刷新率（Chromium 只给 CSS 像素 / devicePixelRatio），而帧率档位要不要置灰得靠它。
+   * 取「窗口当前所在那块屏」的 displayFrequency（59.95 这类小数四舍五入成 60）；
+   * 拿不到（没有窗口 / 没有该属性 / 异常）一律返回 0 —— 渲染层按「0 不置灰」处理。 */
+  ipcMain.handle('sys:screenHz', (event) => {
+    try {
+      const w = BrowserWindow.fromWebContents(event.sender);
+      const d = (w && !w.isDestroyed() ? screen.getDisplayMatching(w.getBounds()) : null) || screen.getPrimaryDisplay();
+      const hz = Number(d && d.displayFrequency);
+      return Number.isFinite(hz) && hz > 0 ? Math.round(hz) : 0;
+    } catch {
+      return 0;
+    }
+  });
+
   // 设置页「开机自动启动」开关：落配置 + 立即写/删 HKCU Run
   ipcMain.handle('app:set-autostart', (_event, enabled) => {
     const on = !!enabled;

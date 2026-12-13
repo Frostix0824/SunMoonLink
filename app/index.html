@@ -1662,7 +1662,10 @@ const S = {
   rd:{ statWin:false, statWinOp:100, statFull:false, statFullOp:50, statPos:null, watch:false, winMode:'自适应', winAlpha:75, vol:100, ballPos:null, ballEdge:null, ballPeek:false },
   ballMenu:false,
   ft:{ open:false, selL:[], selR:[], tasks:[] },
-  quality:'2K', fps:'144', codec:['H.264'],
+  /* 0.3-13：原来这里写着 quality:'2K', fps:'144'。全文件没有一处读过这两个字段，
+     属于死默认值，已删——档位唯一来源是 RES_MAP / FPS_MAP / BPS_MAP 与 RES_LIST / FPS_LIST / BPS_LIST。 */
+  codec:['H.264'],
+  hz:0,   // 0.3-13：本屏刷新率（主进程 sys:screenHz 回值）。0 = 没探测到，一律不置灰
   // 0.2-15：控制端按设备记住的串流画面偏好 [devId] = { resMode, res, fpsMode, fps }，只存本机
   streamPrefs:{},
   // 0.2-23：本机 AV1 解码记忆（落盘在主进程），页面只拿来显示与提示
@@ -1984,13 +1987,13 @@ function viewHost(){
             `<select class="sel" data-pref="res" data-dev="${d.id}">
               <option value="inherit"${pref.res.mode===PREF_INHERIT?' selected':''}>沿用设置（${esc(setResLabel())}）</option>
               <option value="follow"${pref.res.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
-              ${Object.keys(RES_MAP).map(v=>`<option value="${v}"${pref.res.mode===PREF_OWN&&pref.res.val===v?' selected':''}>本设备 ${v}</option>`).join('')}
+              ${Object.keys(RES_MAP).map(v=>`<option value="${v}"${pref.res.mode===PREF_OWN&&pref.res.val===v?' selected':''}${disOpt(resDis(v))}>本设备 ${v}</option>`).join('')}
             </select>`)}
           ${row('帧率', '同样三选：沿用设置 / 本设备单独设 / 跟随被控端，两维互不影响',
             `<select class="sel" data-pref="fps" data-dev="${d.id}">
               <option value="inherit"${pref.fps.mode===PREF_INHERIT?' selected':''}>沿用设置（${esc(setFpsLabel())}）</option>
               <option value="follow"${pref.fps.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
-              ${Object.keys(FPS_MAP).map(v=>`<option value="${v}"${pref.fps.mode===PREF_OWN&&pref.fps.val===v?' selected':''}>本设备 ${v}</option>`).join('')}
+              ${Object.keys(FPS_MAP).map(v=>`<option value="${v}"${pref.fps.mode===PREF_OWN&&pref.fps.val===v?' selected':''}${disOpt(fpsDis(v))}>本设备 ${v}</option>`).join('')}
             </select>`)}
           ${row('分辨率实际', '', `<span class="ival">${esc(prefResText(pref))}</span>`)}
           ${row('帧率实际', '', `<span class="ival">${esc(prefFpsText(pref))}</span>`)}
@@ -2137,9 +2140,9 @@ function av1StateText(){
 
 const SET_DEFS = {
   video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', t:'（部分功能）', body:()=>`
-    ${row('分辨率','跟随被控端时以对方桌面为准', `<select class="sel" data-opt="res">${['跟随被控端','跟随控制端','720P','1080P','2K','4K','自定义'].map(o=>`<option${opt('res','跟随被控端')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
-    ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${['跟随被控端','跟随控制端','30 帧','60 帧','90 帧','120 帧','自定义'].map(o=>`<option${opt('fpsSel','跟随被控端')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
-    ${row('码率','自动按网络浮动，也可固定一个值', `<select class="sel" data-opt="bps">${['自动','2 Mbps','8 Mbps','20 Mbps','50 Mbps','自定义'].map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
+    ${row('分辨率','跟随被控端时以对方桌面为准', `<select class="sel" data-opt="res">${RES_LIST.map(o=>`<option${opt('res','跟随被控端')===o?' selected':''}${disOpt(resDis(o))}>${o}</option>`).join('')}</select>`)}
+    ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${FPS_LIST.map(o=>`<option${opt('fpsSel','跟随被控端')===o?' selected':''}${disOpt(fpsDis(o))}>${o}</option>`).join('')}</select>`)}
+    ${row('码率',`<span id="bpsReq">${bpsReqText()}</span>`, `<select class="sel" data-opt="bps">${BPS_LIST.map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
     ${row('可变刷新率 VRR','画面与刷新同步，减少画面撕裂', sw('vrr',S.tg.vrr))}
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
@@ -2391,7 +2394,9 @@ function renderFloatMenus(){
 }
 
 /* ===================== 串流：功能菜单 ===================== */
-const FRAME_OPTS = ['跟随被控端','60 帧','120 帧','144 帧','165 帧'];
+/* 0.3-13：原来这里那张帧率档位表（跟随被控端 / 60 / 120 / 144 / 165）已删除。
+   它是帧率的第二份档位表，且正好写进了 FPS_MAP 里没有的 144/165 —— 这就是「选了不传参」的根源。
+   现在帧率档位只认 FPS_LIST 一份，删掉这里也就没有第二处可漂移了。 */
 const fpsLabel = () => {
   const v = opt('fpsSel','跟随被控端');
   return /帧/.test(v) ? v.replace(/\s*帧/,' fps') : '144 fps';
@@ -2412,11 +2417,13 @@ function rChips(label,list,cur,key,unsup){
       }).join('')
     + `</div></div>`;
 }
-function rSel(label,key,list,def){
+/* 0.3-13：dis 是可选的第 5 个参数——一个 o => 不可选原因 的函数，
+   返回非空字符串就把该项置灰并写 title。分辨率/帧率用它做「本机跑不动」的置灰。 */
+function rSel(label,key,list,def,dis){
   const cur = opt(key,def);
   return `<div class="rr"><span class="rl">${label}</span><div class="rc">`
     + `<select class="rsel" data-opt="${key}">`
-    + list.map(o=>`<option${cur===o?' selected':''}>${o}</option>`).join('')
+    + list.map(o=>`<option${cur===o?' selected':''}${disOpt(dis?dis(o):'')}>${o}</option>`).join('')
     + `</select></div></div>`;
 }
 /* 编码显卡在菜单里也要用同一份真实选项（gpuOptions / gpuCur），不能另写一套。
@@ -2503,9 +2510,9 @@ const SUB_MAP = {
 /* 音质档位：高 24 位 / 48000 Hz；中 16 位 / 48000 Hz；低 16 位 / 44100 Hz */
 const RMENUS = {
   quality: () => `<div class="mt">画质</div>
-    ${rSel('分辨率','res',['跟随被控端','跟随控制端','720P','1080P','2K','4K'],'跟随被控端')}
-    ${rSel('帧率','fpsSel',FRAME_OPTS,'跟随被控端')}
-    ${rSel('码率','bps',['自动','8 Mbps','20 Mbps','50 Mbps'],'自动')}
+    ${rSel('分辨率','res',RES_LIST,'跟随被控端',resDis)}
+    ${rSel('帧率','fpsSel',FPS_LIST,'跟随被控端',fpsDis)}
+    ${rSel('码率','bps',BPS_LIST,'自动')}
     ${rSw('HDR','hdr',S.tg.hdr)}
     ${rSw('可变刷新率','vrr',S.tg.vrr)}
     ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
@@ -3095,7 +3102,46 @@ function videoFollow(){
 
 /* ===== T06 任务 6：把「画质」里的选项翻成 smcore 参数 ===== */
 const RES_MAP = { '720P':[1280,720], '1080P':[1920,1080], '2K':[2560,1440], '4K':[3840,2160] };
-const FPS_MAP = { '30 帧':30, '60 帧':60, '90 帧':90, '120 帧':120 };
+const FPS_MAP = { '30 帧':30, '60 帧':60, '90 帧':90, '120 帧':120, '144 帧':144, '165 帧':165, '180 帧':180, '240 帧':240 };
+const BPS_MAP = { '2 Mbps':2000, '5 Mbps':5000, '10 Mbps':10000, '20 Mbps':20000, '40 Mbps':40000, '80 Mbps':80000 };
+
+/* ===== 0.3-13：画质档位的唯一数据源 =====
+   设置页「视频」、会话功能菜单「画质」、设备详情页三处下拉全部从这里取，
+   增删档位只改这三行，不许再写 inline 数组（2394 行那张会话菜单专用表已删）。
+   RES_MAP / FPS_MAP 同时是「档位 → smcore 参数」的唯一翻译表：表里没有的键
+   根本不会出现在下拉里，也就不会再有「选了但查不到、于是静默不传参」的死选项。
+   本轮三个列表都不含「自定义」：留一个选了不生效的项等于造新假开关；
+   真自定义输入要配输入框、校验、越界提示、与 0.2-15 三态联动，已单开 0.3-14。 */
+const RES_LIST = ['跟随被控端','跟随控制端','720P','1080P','2K','4K'];
+const FPS_LIST = ['跟随被控端','跟随控制端','30 帧','60 帧','90 帧','120 帧','144 帧','165 帧','180 帧','240 帧'];
+const BPS_LIST = ['自动','2 Mbps','5 Mbps','10 Mbps','20 Mbps','40 Mbps','80 Mbps'];
+
+/* ===== 0.3-13：置灰（分辨率 + 帧率）=====
+   分辨率按「本机物理像素」判断，不能拿 CSS 像素：150% 缩放下 screen.width 是 2560，
+   乘上 devicePixelRatio 才是真正的 3840。恰好等于屏宽高不算超（用 >，不用 >=）。
+   「跟随被控端 / 跟随控制端」没有固定像素，永不置灰。 */
+const capsW = () => Math.round(screen.width * (window.devicePixelRatio || 1));
+const capsH = () => Math.round(screen.height * (window.devicePixelRatio || 1));
+const resOver = (v) => { const px = RES_MAP[v]; return !!px && px[0] * px[1] > capsW() * capsH(); };
+/* 刷新率渲染层拿不到，只能问主进程（sys:screenHz）。S.hz = 0 表示没探测到：
+   0 一律不灰 —— 宁可不灰，也不能错灰。 */
+const fpsOver = (v) => { const f = FPS_MAP[v]; return !!f && S.hz > 0 && f > S.hz; };
+const resDis = (v) => resOver(v) ? '超出当前屏幕分辨率' : '';
+const fpsDis = (v) => fpsOver(v) ? '超出当前屏幕刷新率' : '';
+const disOpt = (why) => why ? ` disabled title="${why}"` : '';
+
+/* 0.3-13：码率那一行显示的是「已请求」值，不是实测值。
+   BWCAP 落地后（0.3-15 接客户端停帧 / SPS 统计）再换成真实算出来的数。 */
+const bpsReqText = () => { const v = opt('bps','自动'); return v === '自动' ? '已请求（自动）' : `已请求 ${v}`; };
+
+/* 0.3-13：老配置里可能存着本轮已删掉的档位（比如 bps='8 Mbps'）。
+   不能让这种值继续留在 S.opts 里：下拉里没有它，界面会显示成第一项、实际仍按旧值走，
+   那又是一个假开关。启动时统一收敛到默认项。 */
+function normTierOpts(){
+  if(S.opts.res !== undefined && RES_LIST.indexOf(S.opts.res) < 0) S.opts.res = '跟随被控端';
+  if(S.opts.fpsSel !== undefined && FPS_LIST.indexOf(S.opts.fpsSel) < 0) S.opts.fpsSel = '跟随被控端';
+  if(S.opts.bps !== undefined && BPS_LIST.indexOf(S.opts.bps) < 0) S.opts.bps = '自动';
+}
 
 /* ---- 0.2-15：按设备记住的串流画面（分辨率 / 帧率两维独立，各三态） ---- */
 const PREF_FOLLOW = '跟随被控端';     // 「跟随被控端」= 不传参，交给被控端按它当前那块屏走
@@ -3150,7 +3196,7 @@ function setStreamPref(id, key, val){
   else if(val === PREF_INHERIT) toast(`${name}回到沿用设置（${key === 'res' ? setResLabel() : setFpsLabel()}）`);
   else toast(`${name}已改为本设备单独设：${val}`);
 }
-const BPS_MAP = { '2 Mbps':2000, '8 Mbps':8000, '20 Mbps':20000, '50 Mbps':50000 };
+/* 0.3-13：BPS_MAP 已上移到 RES_MAP / FPS_MAP 旁边（档位三张映射表放一处），这里不再重复定义 */
 // 0.2-19 步骤0：AV1 文案改成「AV1 硬解（实验功能）」，键必须同步，否则会悄悄退化成「自动」
 const DEC_MAP = { 'AV1 硬解（实验功能）':'av1', 'H.265 硬解':'hevc', 'H.264 硬解':'h264' };
 
@@ -4533,7 +4579,12 @@ document.addEventListener('change', e=>{
     applyScale();
     return;
   }
-  if(t.matches('select[data-opt]')){ S.opts[t.dataset.opt] = t.value; return; }
+  if(t.matches('select[data-opt]')){
+    S.opts[t.dataset.opt] = t.value;
+    /* 0.3-13：码率那一行写的是「已请求 X Mbps」，改档位当场换字，不整页重绘 */
+    if(t.dataset.opt === 'bps'){ const b = document.getElementById('bpsReq'); if(b) b.textContent = bpsReqText(); }
+    return;
+  }
   if(t.matches('select[data-pref]')){ setStreamPref(t.dataset.dev, t.dataset.pref, t.value); return; }
   if(t.matches('.sld .val input')){
     const box = t.closest('.sld'), rg = box.querySelector('input[type=range]');
@@ -5419,6 +5470,19 @@ try{
 if (typeof normScale === 'function') normScale();   // 0.2-13：老配置 scale=200 先钳到 175，滑块才不会停在档位外
 /* 0.2-15：开屏先问一次本屏哪几档装得下（首屏那时窗口尺寸已由主进程定好） */
 if (typeof refreshScaleAvail === 'function') refreshScaleAvail();
+/* 0.3-13：① 老配置里本轮已删掉的档位先收敛（否则下拉显示第一项、实际按旧值走）；
+   ② 本屏刷新率只有主进程知道（Electron 的 displayFrequency），异步问一次，回来再重绘一次
+      让帧率置灰生效。问不到就保持 0，0 一律不灰。 */
+normTierOpts();
+try{
+  const api = window.sunmoon;
+  if (api && api.sys && api.sys.screenHz) {
+    api.sys.screenHz().then(hz=>{
+      S.hz = Math.max(0, Math.round(Number(hz) || 0));
+      if (S.hz > 0) render();
+    }).catch(()=>{ S.hz = 0; });
+  }
+}catch(_){ S.hz = 0; }
 /* 0.2-15：档标点选 + 可用性刷新。只在启动、窗口尺寸变化、重新获得焦点时各问一次，不轮询 */
 document.addEventListener('click', e=>{
   const tk = e.target.closest('[data-scale-tier]');
