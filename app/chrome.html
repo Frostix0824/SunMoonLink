@@ -24,6 +24,14 @@
   .rball.show { display:grid; }
   .rball.awake { opacity:1 !important; }
   .rball svg { width:44%; height:44%; }
+  /* 0.3-25：码率提示条（只提示，绝不自动降）。全屏时页面顶栏收着、提示条被画面盖住，
+     所以由这一层浮层来画。纯文字、pointer-events:none：永远不吃鼠标、不抢焦点。 */
+  .bwhint { position:absolute; display:none; left:50%; transform:translateX(-50%); top:14px;
+    height:34px; line-height:34px; padding:0 14px; border-radius:9px;
+    background:rgba(58,34,14,.92); border:1px solid rgba(255,190,120,.38);
+    color:#ffd9a8; font-size:12px; white-space:nowrap; backdrop-filter:blur(8px);
+    pointer-events:none; }
+  .bwhint.show { display:block; }
 </style>
 </head>
 <body>
@@ -40,6 +48,7 @@
     <path d="M4 5.5h16M4 12h16M4 18.5h16"/>
   </svg>
 </div>
+<div class="bwhint" id="cbw">当前网速较低，建议降低码率</div>
 <script>
   const S = window.sunmoon && window.sunmoon.chrome;
   const statEl = document.getElementById('cstat');
@@ -67,8 +76,9 @@
   function apply(s){
     if(!s) return;
     st = s;
+    document.body.classList.toggle('compact', !!s.compact);
     // 状态栏
-    statEl.classList.toggle('show', !!s.statFull);
+    statEl.classList.toggle('show', !!s.statFull && !s.compact);
     statEl.style.opacity = String((Number(s.statFullOp) || 50) / 100);
     document.getElementById('cName').textContent = s.name || '—';
     document.getElementById('cMode').textContent = s.mode || '—';
@@ -78,7 +88,7 @@
     }
     if(last.stat){ clampInto(statEl, last.stat); place(statEl, last.stat); }
     // 悬浮球
-    ballEl.classList.toggle('show', !!s.sbtnShow);
+    ballEl.classList.toggle('show', !!s.sbtnShow && !s.compact);
     const sz = s.sbtnSize === '小' ? 40 : (s.sbtnSize === '大' ? 56 : 46);
     ballEl.style.width = sz + 'px'; ballEl.style.height = sz + 'px';
     ballEl.style.opacity = String((Number(s.sbtnAlpha) || 50) / 100);
@@ -91,6 +101,12 @@
       };
     }
     if(last.ball){ clampInto(ballEl, last.ball); place(ballEl, last.ball); }
+    // 0.3-25 码率提示条：顶部居中；状态栏也开着时让到它下面，避免叠字。
+    const bwEl = document.getElementById('cbw');
+    bwEl.classList.toggle('show', !!s.hint);
+    if(s.hint){
+      bwEl.style.top = (s.compact ? 11 : (((!!s.statFull) && last.stat) ? 54 : 14)) + 'px';
+    }
   }
 
   // 拖动（状态栏 / 悬浮球都能拖）

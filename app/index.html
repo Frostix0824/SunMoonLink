@@ -2794,11 +2794,25 @@ function applyStat(){
 function syncChrome(){
   const api = window.sunmoon && window.sunmoon.chrome;
   if(!api || !api.sync) return;
-  const on = !!(S.full && S.remote);
-  if(!on){ api.sync({ on:false }).catch(()=>{}); return; }
+  const full = !!(S.full && S.remote);
+  if(!full && bwHintOverlay === 'full') bwHintOverlay = '';   // 退全屏：交回页面顶栏那条
+  const compact = !full && bwHintOverlay === 'compact';
+  if(!full && !compact){ api.sync({ on:false }).catch(()=>{}); return; }
+  if(compact){
+    /* 0.3-25：窗口态的窄条兜底——只贴主窗顶部一条带，不整屏铺透明窗（提示不出现时这层压根不显示）。 */
+    const rem = document.getElementById('remote');
+    const r = rem ? rem.getBoundingClientRect() : { left:0, top:0, width:0, height:0 };
+    api.sync({
+      on: true, compact: true, hint: 1,
+      rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: 56 },
+      statFull: false, sbtnShow: false, name: '', mode: '', time: ''
+    }).catch(()=>{});
+    return;
+  }
   const txt = id => { const el = document.getElementById(id); return el ? el.textContent : ''; };
   api.sync({
     on: true,
+    hint: bwHintOverlay === 'full' ? 1 : 0,
     statFull: !!S.rd.statFull,
     statFullOp: Number(S.rd.statFullOp) || 50,
     sbtnShow: !!S.tg.sbtnShow,
@@ -3669,6 +3683,11 @@ function lockHintPaint(){
    同一会话 120 秒冷却），这里只做两件事：把一条非阻塞的轻提示挂到会话页顶栏、点「去调整」跳到码率选择。
    红线：这里没有任何改码率 / 重挂 / 自动优化的代码路径；用户不点，就什么都不发生。 */
 let bwHintPayload = null, bwHintTimer = 0, bwHintFsSent = {};
+/* 0.3-25：提示条现在有两个落脚点——窗口态长在会话页顶栏（原来那条），真全屏时长在
+   0.3-07 修订的全屏浮层窗（chromeWin / app/chrome.html）里（顶栏收着，页面元素被 core 画面盖住，
+   只能由浮层窗画）。
+   '' = 都不显示；'full' = 浮层窗（整屏那层）；'compact' = 浮层窗（顶栏写不出来时的窄条兜底）。 */
+let bwHintOverlay = '';
 /* 0.3-15 S1.3：把「这一路是不是真全屏」报给主进程。全屏时主进程不弹、只留 pending（也不消耗冷却），
    退全屏后主进程清 pending，这条 payload 由 bwHintFlush 补显示一次。只在状态变化时报，不轮询。 */
 function bwHintSyncFull(){
@@ -3687,21 +3706,35 @@ function bwHintSyncFull(){
 }
 function bwHintShow(p){
   bwHintPayload = p || {};
-  // 真全屏时先不弹（顶栏收着，弹也看不见），留着等退出全屏补显示
-  if(S.full && S.remote) return;
+  clearTimeout(bwHintTimer);
+  /* 0.3-25：真全屏不再「先不弹、退全屏再补」。提示条改成走浮层窗，全屏里当场就能看见。
+     文案、阈值、冷却一个字没动，这里只换显示层。 */
+  if(S.full && S.remote){
+    bwHintOverlay = 'full';
+    syncChrome();
+    bwHintTimer = setTimeout(()=>{ bwHintOverlay = ''; bwHintPayload = null; syncChrome(); }, 15000);
+    return;
+  }
   bwHintFlush();
 }
-/* 只提示眼前这一路：提示条长在会话页顶栏里，别路的数字不代表当前画面。
-   真全屏时顶栏是收起的（core 覆盖整块画面），这时先留着，回到窗口态再显示。 */
+/* 只提示眼前这一路：提示条长在会话页顶栏里，别路的数字不代表当前画面。 */
 function bwHintFlush(){
   const el = document.getElementById('bwHint');
   if(!el || !bwHintPayload) return;
-  if(S.full && S.remote) return;          // 全屏里不显示，留着
+  if(S.full && S.remote) return;          // 全屏里由浮层窗画，不用页面这条
   const t = curTab();
   const s = t ? sessByKey(bwHintPayload.key || '') : null;
   if(!S.remote || !t || !s || s.tabId !== t.id) return;
   const bar = document.querySelector('#remote .rtop');
-  if(!bar || getComputedStyle(bar).display === 'none') return;
+  if(!bar || getComputedStyle(bar).display === 'none'){
+    // 0.3-25：顶栏这一会儿写不出来（布局切换中），用浮层窗的窄条兜底，别让提示丢在半路。
+    bwHintOverlay = 'compact';
+    syncChrome();
+    bwHintPayload = null;
+    clearTimeout(bwHintTimer);
+    bwHintTimer = setTimeout(()=>{ bwHintOverlay = ''; syncChrome(); }, 15000);
+    return;
+  }
   el.classList.add('show');
   bwHintPayload = null;
   clearTimeout(bwHintTimer);
@@ -3710,8 +3743,10 @@ function bwHintFlush(){
 function bwHintHide(){
   bwHintPayload = null;
   clearTimeout(bwHintTimer);
+  bwHintOverlay = '';
   const el = document.getElementById('bwHint');
   if(el) el.classList.remove('show');
+  syncChrome();
 }
 /* 「去调整」：跳到会话页的画质菜单（码率就在那一排），由用户自己选。不预选、不改值、不重挂。 */
 function bwHintGotoBps(){
@@ -3941,7 +3976,8 @@ function render(){
   /* 0.3-15 S1.3：先按新状态把「是否全屏」报给主进程，再补显示——
      这两步顺序不能反：退出全屏那一次 render 必须在顶栏恢复之后才判断能不能显示。 */
   bwHintSyncFull();
-  bwHintFlush();   // 全屏/别的路时留着的提示，回到窗口态就补显示（同一会话只补一次）
+  bwHintFlush();   /* 顶栏/浮层谁在场就谁显示：窗口态写顶栏，全屏态交给浮层窗（0.3-25） */
+  syncChrome();    /* 全屏↔窗口切换时把提示条在「页面顶栏 / 全屏浮层窗」之间交接一次 */
   document.getElementById('remote').classList.toggle('nostat', !S.rd.statWin);
   document.getElementById('remote').classList.toggle('noball', !S.tg.sbtnShow);
   renderMenu();
