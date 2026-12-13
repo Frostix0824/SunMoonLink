@@ -40,7 +40,8 @@
       "main/**/*",
       "app/**/*",
       "build/icon.ico",
-      "package.json"
+      "package.json",
+      "!**/*.bak*"
     ],
     "extraFiles": [
       {
@@ -57,7 +58,8 @@
       },
       {
         "from": "host/config-template",
-        "to": "config-template"
+        "to": "config-template",
+        "filter": ["**/*", "!*.bak*"]
       },
       {
         "from": "installer/host-setup.ps1",
