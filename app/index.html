@@ -2170,7 +2170,7 @@ const SET_DEFS = {
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
     ${row('可变刷新率 VRR','画面与刷新同步，减少画面撕裂', sw('vrr',S.tg.vrr))}
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
-    ${row('编码显卡','只列本机实际有的编码器，多显卡机器用它指定由谁编码', `<select class="sel" data-opt="gpu">${gpuOptions().map(o=>`<option${gpuCur()===o?' selected':''}>${esc(o)}</option>`).join('')}</select>`)}
+    ${row('编码显卡（未接入）','只列出本机识别到的编码器；这一项目前不参与串流，选哪个都不改变实际编码', `<select class="sel" data-opt="gpu">${gpuOptions().map(o=>`<option${gpuCur()===o?' selected':''}>${esc(o)}</option>`).join('')}</select>`)}
     <div class="row" style="min-height:34px"><div class="rt"><span class="t">解码器优先级</span><span class="d">自上而下依次尝试，不支持时自动回退下一个</span></div></div>
     ${(Array.isArray(S.decPriority)&&S.decPriority.length?S.decPriority:['d3d11va','software']).map((c,i)=>`
       <div class="codec">
@@ -2444,7 +2444,8 @@ function rChips(label,list,cur,key,unsup){
 /* 0.3-13：dis 是可选的第 5 个参数——一个 o => 不可选原因 的函数，
    返回非空字符串就把该项置灰并写 title。分辨率/帧率用它做「本机跑不动」的置灰。 */
 function rSel(label,key,list,def,dis){
-  const cur = opt(key,def);
+  // 0.3-21：dec 这一档要过一遍旧文案翻译，否则老配置读回来时下拉会落到「自动」而不是真实那一档
+  const cur = key === 'dec' ? decOpt() : opt(key,def);
   return `<div class="rr"><span class="rl">${label}</span><div class="rc">`
     + `<select class="rsel" data-opt="${key}">`
     + list.map(o=>`<option${cur===o?' selected':''}${disOpt(dis?dis(o):'')}>${o}</option>`).join('')
@@ -2453,7 +2454,7 @@ function rSel(label,key,list,def,dis){
 /* 编码显卡在菜单里也要用同一份真实选项（gpuOptions / gpuCur），不能另写一套。
    0.2-18 第七轮：与分辨率/帧率/码率同为普通 .rr + .rsel 行，不再用高亮大卡片。 */
 function rSelGpu(){
-  return `<div class="rr"><span class="rl">编码显卡</span><div class="rc">`
+  return `<div class="rr"><span class="rl">编码显卡（未接入）</span><div class="rc">`
     + `<select class="rsel" data-opt="gpu">`
     + gpuOptions().map(o=>`<option${gpuCur()===o?' selected':''}>${esc(o)}</option>`).join('')
     + `</select></div></div>`;
@@ -2542,7 +2543,7 @@ const RMENUS = {
     ${rSw('可变刷新率','vrr',S.tg.vrr)}
     ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
     ${rSelGpu()}
-    ${rSel('解码器','dec',['自动','AV1 硬解（实验功能）','H.265 硬解','H.264 硬解','软件解码'],'H.264 硬解')}`,
+    ${rSel('编码格式 / 解码器','dec',['自动','AV1 编码（实验功能）','H.265 编码','H.264 编码','软件解码（CPU）'],'H.264 编码')}`,
 
   win: () => `<div class="mt">窗口</div>
     ${rChips('窗口模式',['自适应','实际大小','小窗模式'],S.rd.winMode,'@winMode')}
@@ -3242,13 +3243,18 @@ function setStreamPref(id, key, val){
   else toast(`${name}已改为本设备单独设：${val}`);
 }
 /* 0.3-13：BPS_MAP 已上移到 RES_MAP / FPS_MAP 旁边（档位三张映射表放一处），这里不再重复定义 */
-// 0.2-19 步骤0：AV1 文案改成「AV1 硬解（实验功能）」，键必须同步，否则会悄悄退化成「自动」
-const DEC_MAP = { 'AV1 硬解（实验功能）':'av1', 'H.265 硬解':'hevc', 'H.264 硬解':'h264' };
+/* 0.3-21 S1.3：这个下拉里前三项真正控制的是「跟被控端协商哪种编码格式」（→ --codec），
+   不是解码器，所以文案统一叫「编码」。最后一项「软件解码（CPU）」才是解码后端（→ --decoder-force software）。
+   标签必须是真的：不许再用「H.264 硬解」这种名字去指代一个编码家族。 */
+const DEC_MAP = { 'AV1 编码（实验功能）':'av1', 'H.265 编码':'hevc', 'H.264 编码':'h264' };
+/* 老配置里存的是旧文案，读回来先翻译成新名字（只换字，不改传参） */
+const DEC_ALIAS = { 'AV1 硬解（实验功能）':'AV1 编码（实验功能）', 'H.265 硬解':'H.265 编码', 'H.264 硬解':'H.264 编码', '软件解码':'软件解码（CPU）' };
 /* 0.3-04：解码器优先级列表的显示名。d3d11va / software 是 core 真正认的两个后端名，
    界面在这里翻译，别在两处各写一遍。 */
 const DEC_BACKEND_LABEL = { d3d11va:'D3D11VA 硬解（零拷贝）', software:'软件解码（CPU 解码后转纹理）' };
-// 「软件解码」不是编码家族，它是强制后端：走 --decoder-force software，失败明报不回退
-const DEC_FORCE = { '软件解码':'software' };
+// 「软件解码（CPU）」不是编码家族，它是强制后端：走 --decoder-force software，失败明报不回退
+const DEC_FORCE = { '软件解码（CPU）':'software' };
+function decOpt(){ const v = opt('dec','H.264 编码'); return DEC_ALIAS[v] || v; }
 
 function videoRequestOptions(dev){
   /* 0.2-15：分辨率与帧率两维独立，各自三态（沿用设置 / 本设备单独设 / 跟随被控端）。
@@ -3263,7 +3269,7 @@ function videoRequestOptions(dev){
     : pref.fps.mode === PREF_INHERIT ? gFps : PREF_FOLLOW;
   const bps = opt('bps','自动');
   const chroma = opt('chroma','4:2:0');
-  const dec = opt('dec','H.264 硬解');
+  const dec = decOpt();
   const o = {};
   if(RES_MAP[res]){ o.width = RES_MAP[res][0]; o.height = RES_MAP[res][1]; o.label = res; }
   else if(res === '跟随控制端'){
@@ -5665,6 +5671,12 @@ try{
   if(cfg && Array.isArray(cfg.decPriority)){
     const ok = cfg.decPriority.filter(d=>d==='d3d11va'||d==='software');
     if(ok.length) S.decPriority = ok.slice(0,2);
+  }
+  /* 0.3-21 S1.3：老配置里存的是旧文案（「H.264 硬解」之类）。读回来翻译成新名字并落盘，
+     只换字不改传参——--codec/--decoder-force 的映射结果完全一致。 */
+  if(cfg && S.opts && DEC_ALIAS[S.opts.dec]){
+    S.opts.dec = DEC_ALIAS[S.opts.dec];
+    try{ api.config.set({opts:S.opts}); }catch(_){}
   }
 }catch(_){ /* 读不到就当没有 */ }
 if (typeof normScale === 'function') normScale();   // 0.2-13：老配置 scale=200 先钳到 175，滑块才不会停在档位外

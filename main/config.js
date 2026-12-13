@@ -201,11 +201,23 @@ function normalizeStreamPrefs(raw) {
   return out;
 }
 
+/** 0.3-21 S1.3：会话菜单「编码格式 / 解码器」旧文案 → 新文案。
+    只换标签，不改传参：映射结果与以前完全一致（av1 / hevc / h264 / force software）。 */
+const DEC_LABEL_ALIAS = {
+  'AV1 硬解（实验功能）': 'AV1 编码（实验功能）',
+  'H.265 硬解': 'H.265 编码',
+  'H.264 硬解': 'H.264 编码',
+  '软件解码': '软件解码（CPU）'
+};
+
 /** 以默认值为骨架做一层校验，类型不符的字段直接丢弃 */
 function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (!isPlainObject(patch)) return base;
 
   if (isPlainObject(patch.opts)) base.opts = { ...patch.opts };
+  if (base.opts && DEC_LABEL_ALIAS[String(base.opts.dec || '')]) {
+    base.opts.dec = DEC_LABEL_ALIAS[String(base.opts.dec)];
+  }
   if (isPlainObject(patch.tg)) base.tg = { ...patch.tg };
   if (isPlainObject(patch.rd)) base.rd = { ...patch.rd };
   if (Array.isArray(patch.codec) && patch.codec.length > 0) {
@@ -291,7 +303,7 @@ function createConfigStore(userDataDir) {
         if (legacy.length) {
           raw.codec = ['H.264'];
           if (isPlainObject(raw.opts) && /av1|hevc|h\.?265/i.test(String(raw.opts.dec || ''))) {
-            raw.opts.dec = 'H.264 硬解';
+            raw.opts.dec = 'H.264 编码';
           }
           for (const old of legacy) console.log(`SMLCodec: migrated ${old}→h264`);
         }

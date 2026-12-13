@@ -1,0 +1,12 @@
+--- 同场幂等 ---
+PASS  1 同场只写一条  saved=1 rows=1
+PASS  2 后两次被标记拦住并留日志  skip=2
+PASS  3 新会话照常记一条  rows=2 saved=2
+PASS  4 未出首帧不写历史  rows=2
+PASS  5 无 VSTAT 不写历史  rows=2
+PASS  6 跳过不占幂等标记  flag=false
+PASS  7 退化 key 丢弃  degenerate=1
+PASS  8 历史只留 3 条  rows=3
+
+结果: 8 过 / 0 败 / 共 8 项
+历史文件: C:\Users\26736\AppData\Local\Temp\sml-hist-ZhkqxP\bw-autopick-history.json
