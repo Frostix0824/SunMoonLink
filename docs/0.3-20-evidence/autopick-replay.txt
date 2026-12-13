@@ -1,0 +1,22 @@
+===== 0.3-20 T04.2 真机历史回放 =====
+
+【0.3-16 真机 60s（VSTAT 5 字段，没有 au/fr/lost）】
+  样本 5 个窗口：recv=1176, recv=1152, recv=978, recv=1183, recv=980
+  历史行(修后落盘)   [{"asked":20000,"recv":1152,"req":14988,"ratio":0.077,"damage":null,"lost":0,"ts":1797132979968}]
+  修前(0.3-02b)     chosen=2000  reason=ratio<0.85_cand=M*0.9=1037
+  修后(0.3-20)      chosen=20000  reason=healthy_keep=20000  askedTier=20000 damage=na
+  判定              ✅ 满帧流没有被降到最低档（20000 kbps）
+
+【0.3-17 真机 60s（6 个 10s 窗口，lost 全 0）】
+  样本 6 个窗口：recv=1044/lost=0, recv=998/lost=0, recv=876/lost=0, recv=1010/lost=0, recv=874/lost=0, recv=997/lost=0
+  历史行(修后落盘)   [{"asked":20000,"recv":998,"req":14988,"ratio":0.067,"damage":0,"lost":0,"ts":1797132979972}]
+  修前(0.3-02b)     chosen=2000  reason=ratio<0.85_cand=M*0.9=898
+  修后(0.3-20)      chosen=20000  reason=healthy_keep=20000  askedTier=20000 damage=0
+  判定              ✅ 满帧流没有被降到最低档（20000 kbps）
+
+【0.3-17 b 情形（人为每 10 个 AU 丢 1 个，回放；假设这是真机一场 20000 起播）】
+  样本 1 个窗口：recv=1448/lost=60
+  历史行(修后落盘)   [{"asked":20000,"recv":1448,"req":0,"ratio":1,"damage":0.102,"lost":60,"ts":1797132979974}]
+  修前(0.3-02b)     chosen=2000  reason=ratio>=0.90_cand=min(M*1.2,80M)=1738
+  修后(0.3-20)      chosen=10000  reason=lost>0_step_down_from=20000  askedTier=20000 damage=0.102
+  判定              ✅ 满帧流没有被降到最低档（10000 kbps）
