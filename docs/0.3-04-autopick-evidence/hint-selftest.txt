@@ -1,0 +1,41 @@
+--- 0. 单窗口受损率式子（v2，三条校验逐条套）---
+PASS  0a 干净流 au=601 fr=601 mx=0 lost=0 → 0.000  damage=0
+PASS  0b 丢包流 au=541 fr=526 mx=0 lost=60 → 75/601 = 12.5%  damage=0.1248
+PASS  0c 合并流 au=601 fr=590 mx=525 lost=0 → 536/1126 = 47.6%  damage=0.4760
+PASS  0d 无样本(mx=-1) → null
+PASS  0e 缺字段(老格式) → null
+      退化式：mx=0、lost=0 时 = (au−fr)/au；干净流首窗 (601-584)/601 = 0.0283（启动期解码流水线，不是丢帧）
+--- 1. b) 干净流 60 秒 → 一次都不弹 ---
+PASS  1 干净流 6 个窗口 0 次事件  sent=0 logs=[]
+--- 2. c) 手动 40M + 干净链路 → 不弹（判据里根本不看码率档位）---
+PASS  2 手动 40M 干净流 0 次事件  sent=0 opts.bitrate=40000
+PASS  2b 手动 40M + 受损流同样弹（只提示，不改手动档）  sent=1 bitrate=40000 damageMed=0.476
+--- 3. d) 全 -1 无样本行 → 不弹 ---
+PASS  3 全 -1 六行 0 次事件  sent=0 windows=0
+--- 4. a) 合并流（受损率 ~47%）→ 3 个窗口后弹一次，120 秒内不重复 ---
+PASS  4a 第 3 个窗口发出 1 次事件  sent=1 payload={"key":"tab1","windows":3,"damageMed":0.476}
+PASS  4b 事件里带的是受损率中位数 ~0.476  damageMed=0.476
+PASS  4c 120 秒冷却内不再弹  sent=1 logs=["BW-HINT skip=cooldown key=tab1 windows=5/5 sinceLastMs=20000","BW-HINT skip=cooldown key=tab1 windows=6/6 sinceLastMs=30000"]
+PASS  4d 冷却过后可以再弹  sent=2
+--- 5. 边界：阈值 15% 是「≥」；丢包现在进分母（v2）---
+PASS  5a 恰好 15% 按「≥」触发  sent=1 damage=0.150
+PASS  5b 14.8% 不触发  sent=0
+PASS  5c 丢包 10%（实际算出 12.5%）不触发，且不为凑阈值改公式  sent=0 damage=0.125 阈值=0.15
+PASS  5d 丢包越线（19.1%）会触发——lost 确实进了分母  sent=1 damage=0.191
+--- 6. 全程没有任何改码率的动作 ---
+PASS  6a 判定段不出现 bitrate/--bitrate 赋值
+PASS  6b 判定段不调度重挂/重连
+PASS  6c 判定段只发一个只读事件
+      cooldown=120000ms 事件通道=render:bitrate-hint
+--- 8. S1.3 全屏：命中也只留 pending，退全屏补一次、不连弹 ---
+PASS  8a 全屏命中 → 事件标 deferred、留 pending、不消耗 120 秒冷却  sent=1 payload={"key":"tab1","windows":3,"damageMed":0.476,"deferred":true} pending=true hintAt=undefined
+PASS  8b 全屏期间只留一个 pending，不重复推  sent=1 logs=["BW-HINT defer=fullscreen key=tab1 windows=3/3 damageMed=0.476"]
+PASS  8c 退全屏后同一会话不再连弹（冷却内被挡）  sent=0 logs=["BW-HINT skip=cooldown key=tab1 windows=7/7 sinceLastMs=30000"]
+--- 7. T1.3 回归：VSTAT 尾部长了 mx，采集与 AUTOPICK 还能正常取数 ---
+PASS  7a 新行：recv/au/fr/mg/lost/mx 全部取到  {"recv":1565,"req":14988,"err":0,"gap":19,"ses":1,"au":601,"fr":590,"mg":525,"lost":0,"mx":525,"at":90000}
+PASS  7b 老行（无 mx）：前缀与 au/fr/mg/lost 照旧，mx=undefined 不硬猜  {"recv":1044,"req":14988,"err":0,"gap":38,"ses":1,"au":602,"fr":601,"mg":0,"lost":0,"at":90000}
+PASS  7c 老行不进提示序列（没有 mx 就是没样本）
+PASS  7d 抓取段没被 mx 改动（仍是 2 条既有正则 + 1 条新正则）  regex=3
+      AUTOPICK 取数/选档回归另跑：node main/autopick-selftest.js（0.3-04 第三刀起 22 项），见 docs/0.3-04-autopick-evidence/
+
+结果: 27 过 / 0 败 / 共 27 项

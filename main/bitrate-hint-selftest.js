@@ -16,6 +16,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 
 const text = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
 function slice(startMarker, endMarker) {
@@ -27,17 +28,19 @@ function slice(startMarker, endMarker) {
 }
 
 // 切出 bwMedian（HINT 判据里算中位数要用）+ 0.3-15 那一段
+// 0.3-04 第三刀起，HINT_DAMAGE 引用 DAMAGE_THRESHOLD，所以阈值常量也一起切进来
+const constSrc = slice('const DAMAGE_THRESHOLD = 0.15;', 'function bwMedian(nums) {');
 const bwMedianSrc = slice('function bwMedian(nums) {', 'function bwLargestTierLE(');
 const hintSrc = slice('const HINT_WIN_MS = 60000;', 'function stopStatusWatch(');
 
 const sent = [];
 const logs = [];
 const stubWindow = { isDestroyed: () => false, webContents: { send: (ch, p) => sent.push({ ch, p }) } };
-const api = new Function('mainWindow', 'writeRenderLog', 'bwMedian', `${bwMedianSrc}\n${hintSrc}\n` +
-  'return { vstatDamage, noteVstatDamage, HINT_WIN_MS, HINT_MIN_WINDOWS, HINT_DAMAGE, HINT_COOLDOWN_MS };'
-)(stubWindow, (s) => logs.push(s), new Function('return ' + bwMedianSrc.slice(0, -1))());
+const api = new Function('mainWindow', 'writeRenderLog', 'bwMedian', 'fs', 'path', 'app', `${constSrc}\n${bwMedianSrc}\n${hintSrc}\n` +
+  'return { vstatDamage, noteVstatDamage, HINT_WIN_MS, HINT_MIN_WINDOWS, HINT_DAMAGE, DAMAGE_THRESHOLD, HINT_COOLDOWN_MS };'
+)(stubWindow, (s) => logs.push(s), new Function('return ' + bwMedianSrc.slice(0, -1))(), fs, path, { getPath: () => os.tmpdir() });
 
-const { vstatDamage, noteVstatDamage, HINT_DAMAGE, HINT_COOLDOWN_MS } = api;
+const { vstatDamage, noteVstatDamage, HINT_DAMAGE, DAMAGE_THRESHOLD, HINT_COOLDOWN_MS } = api;
 
 let pass = 0, fail = 0;
 function check(name, cond, detail) {
@@ -215,7 +218,7 @@ console.log('--- 7. T1.3 回归：VSTAT 尾部长了 mx，采集与 AUTOPICK 还
   check('7c 老行不进提示序列（没有 mx 就是没样本）', vstatDamage(r2) === null);
   check('7d 抓取段没被 mx 改动（仍是 2 条既有正则 + 1 条新正则）',
     (capSrc.match(/\.exec\(line\)/g) || []).length === 3, `regex=${(capSrc.match(/\.exec\(line\)/g) || []).length}`);
-  console.log(`      AUTOPICK 取数回归另跑：node main/autopick-selftest.js（13/13），见 docs 证据目录`);
+  console.log(`      AUTOPICK 取数/选档回归另跑：node main/autopick-selftest.js（0.3-04 第三刀起 22 项），见 docs/0.3-04-autopick-evidence/`);
 }
 
 Date.now = realNow;
