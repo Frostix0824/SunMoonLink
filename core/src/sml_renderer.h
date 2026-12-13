@@ -59,6 +59,14 @@ public:
 
     bool SyncToClientArea(bool* skipped, std::string* err);
 
+    // 0.3-07：切屏幕模式只换交换链形态，解码器与会话一概不动（不重连、不改码率/分辨率）。
+    // on=true 走 SetFullscreenState(TRUE) 真独占；false 回到 flip-discard 窗口化交换链。
+    bool SetFullscreen(bool on, std::string* err);
+    // 0.3-07「实际大小」：1:1 像素，不缩放；画面比区域大就居中裁掉（黑边只出现在小画面一侧）。
+    void SetScaleActual(bool on) { scaleActual_ = on; }
+    bool fullscreen() const { return fullscreen_; }
+    bool scaleActual() const { return scaleActual_; }
+
     bool Render(ID3D11Texture2D* tex, int arraySlice, int videoW, int videoH,
                 const ColorParams& cp, std::string* err);
 
@@ -115,6 +123,9 @@ private:
     ID3D11RenderTargetView* rtv_ = nullptr;
     unsigned bufW_ = 0;
     unsigned bufH_ = 0;
+    bool fullscreen_ = false;    // 0.3-07：当前交换链是不是真独占
+    bool scaleActual_ = false;   // 0.3-07「实际大小」：1:1，不缩放
+    UINT flags_ = 0;             // 本次交换链用的 Flags（ResizeBuffers 必须与创建时一致）
 
     ID3D11VertexShader* vs_ = nullptr;
     ID3D11PixelShader* psYuv_ = nullptr;

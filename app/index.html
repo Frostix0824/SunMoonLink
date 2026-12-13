@@ -648,9 +648,13 @@ html[data-theme=light] #rFps{color:#1f6fe5 !important}
 .remote.full .fstat.show{display:flex}
 .cguide{position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,.3);box-shadow:0 0 12px rgba(255,255,255,.18);opacity:0;transition:opacity .14s;pointer-events:none;z-index:4}
 .cguide.show{opacity:1}
-/* 真全屏：标题栏、标签栏、顶部功能栏一起隐藏，画面铺满整个窗口 */
-.win.trufull .tbar,.win.trufull .tabs,.win.trufull .rtop{display:none}
+/* 0.3-07 屏幕模式：无边框全屏只藏标题栏/标签栏，顶部功能栏留着（它是浮层）；
+   独占全屏连功能栏一起看不见——独占面盖住了整个输出，这是预期，不是 bug。 */
+.win.trufull .tbar,.win.trufull .tabs{display:none}
+.win.trufull .rtop{background:rgba(16,20,28,.72)}
 .win.trufull .remote{inset:0;border-radius:0}
+.win.exclfull .rtop{display:none}
+/* 独占全屏时窗口本身已经铺满整屏，标签栏/标题栏都不该再占位 */
 .rbmenu{position:absolute;width:154px;padding:6px;border-radius:11px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.13);box-shadow:0 18px 44px rgba(0,0,0,.55);display:none;z-index:6}
 .rbmenu.show{display:block}
 .rbmenu button{width:100%;height:30px;padding:0 9px;border-radius:7px;display:flex;align-items:center;gap:8px;color:#cfd6e2;font-size:12px}
@@ -1288,7 +1292,7 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         <div class="rsp"></div>
         <button class="rf micoff" id="rMicBtn" title="麦克风" data-act="rtog" data-k="micOn"><span class="icw"><svg class="ic"><use href="#i-mic"/></svg></span><span>麦克风</span></button>
         <button class="rf" title="文件传输" data-act="ftopen"><svg class="ic"><use href="#i-folder"/></svg><span>文件传输</span></button>
-        <button class="rf" title="全屏" data-act="fullscreen"><svg class="ic"><use href="#i-full"/></svg><span>全屏</span><span class="cm">（部分功能）</span></button>
+        <button class="rf" title="全屏 / 退回窗口" data-act="fullscreen"><svg class="ic"><use href="#i-full"/></svg><span>全屏</span></button>
       </div>
 
       <div class="rmenu" id="rmenu"></div>
@@ -1680,7 +1684,7 @@ const S = {
   floats:[],                // {id,dev,x,y}
   mode:'physical', screen:0, screens:[0,1,2],
   remote:false, timer:12, timerId:null, full:false, menu:null, menu2:null,
-  rd:{ statWin:false, statWinOp:100, statFull:false, statFullOp:50, statPos:null, watch:false, winMode:'自适应', winAlpha:75, vol:100, ballPos:null, ballEdge:null, ballPeek:false },
+  rd:{ statWin:false, statWinOp:100, statFull:false, statFullOp:50, statPos:null, watch:false, dispMode:'窗口', winAlpha:75, vol:100, ballPos:null, ballEdge:null, ballPeek:false },
   ballMenu:false,
   ft:{ open:false, selL:[], selR:[], tasks:[] },
   /* 0.3-13：原来这里写着 quality:'2K', fps:'144'。全文件没有一处读过这两个字段，
@@ -1704,6 +1708,35 @@ const S = {
 
 const curTab = () => S.tabs.find(t=>t.id===S.active) || null;
 const curDev = () => DEVICES[S.cur] || null;
+
+/* ===================== 0.3-07 屏幕模式 =====================
+   四种，名字就是行为，不许再有「存了不读」的假开关：
+     窗口       —— 无边框自绘窗口：有标题栏，可拖动、可改大小，顶部功能栏照常可见
+     无边框全屏 —— 窗口铺满所在显示器（setBounds，不调 setFullScreen），无边框，功能栏浮在画面上
+     独占全屏   —— core 真 SetFullscreenState(TRUE)，独占输出；浮层不可见属预期
+     实际大小   —— 窗口形态不变，画面按 1:1 像素画（不缩放，超出部分居中裁掉）
+   切换只换呈现形态：不 stopSession、不重挂、不改分辨率/帧率/码率。 */
+const DISP_MODES = ['窗口','无边框全屏','独占全屏','实际大小'];
+const DISP_KEY = { '窗口':'window', '无边框全屏':'borderless', '独占全屏':'exclusive', '实际大小':'actual' };
+const dispLabel = () => (DISP_MODES.includes(S.rd.dispMode) ? S.rd.dispMode : '窗口');
+const dispIsFull = () => { const d = dispLabel(); return d === '无边框全屏' || d === '独占全屏'; };
+
+async function setDispMode(label){
+  const want = DISP_MODES.includes(label) ? label : '窗口';
+  if(want !== '窗口' && !S.remote){ toast('先打开一路串流，再切屏幕模式'); return; }
+  S.rd.dispMode = want;
+  S.full = dispIsFull();
+  if(S.full){ S.rd.ballPos = null; S.rd.ballPeek = false; S.rd.ballEdge = null; }
+  render();
+  let r = null;
+  try{
+    if(window.sunmoon && window.sunmoon.win && window.sunmoon.win.setDisplayMode){
+      r = await window.sunmoon.win.setDisplayMode(DISP_KEY[want]);
+    }
+  }catch(err){ r = { ok:false, error:String((err && err.message) || err) }; }
+  if(r && r.ok === false) toast('切屏幕模式失败：' + (r.error || '未知错误'));
+  else toast('屏幕模式：' + want);
+}
 
 /* ===================== 标签栏 ===================== */
 function renderTabs(){
@@ -2466,6 +2499,10 @@ function rSel(label,key,list,def,dis){
 /* 0.3-04 第二刀：串流画质菜单里删掉「编码显卡」这一行。
    编码家族是被控端的全局设置（改完要重启被控端服务才生效），不可能在一次串流中途改；
    它现在只放在设置页「视频」里，名字叫「编码加速（本机被控端）」。 */
+/* 0.3-07：菜单里的一行说明 / 一个按钮，别再各写各的 HTML */
+function rHint(t){ return `<div class="rhint">${t}</div>`; }
+function rBtn(label,act){ return `<div class="rr"><span class="rl"></span><div class="rc">`
+  + `<button class="chip2" data-act="${act}">${label}</button></div></div>`; }
 function rSld(label,key,min,max,val,unit){
   const p = Math.round((val-min)/(max-min)*100);
   return `<div class="rr"><span class="rl">${label}</span><div class="rc"><div class="rsld">`
@@ -2551,7 +2588,9 @@ const RMENUS = {
     ${rSel('编码格式 / 解码器','dec',['自动','AV1 编码（实验功能）','H.265 编码','H.264 编码','软件解码（CPU）'],'H.264 编码')}`,
 
   win: () => `<div class="mt">窗口</div>
-    ${rChips('窗口模式',['自适应','实际大小','小窗模式'],S.rd.winMode,'@winMode')}
+    ${rChips('屏幕模式',DISP_MODES,S.rd.dispMode,'@dispMode')}
+    ${rHint('独占全屏时浮层（顶部功能栏/提示条/悬浮球）不可见，属预期；按 Esc 或 Ctrl+Alt+F 退回窗口。')}
+    ${rBtn('打开小窗', '@openMini')}
     ${rSld('小窗不透明度','@winAlpha',20,100,S.rd.winAlpha,'%')}`,
 
   audio: () => `<div class="mt">音频</div>
@@ -3842,7 +3881,8 @@ function render(){
   } else if(VIDEO.sessions.size && !VIDEO.hostHide) videoUnmount();
   paintStats();
   lockHintPaint();
-  document.getElementById('win').classList.toggle('trufull', !!S.full && S.remote);
+  document.getElementById('win').classList.toggle('trufull', !!S.full && !!S.remote);
+  document.getElementById('win').classList.toggle('exclfull', dispLabel()==='独占全屏' && !!S.remote);
   document.getElementById('remote').classList.toggle('full', !!S.full);
   /* 0.3-15 S1.3：先按新状态把「是否全屏」报给主进程，再补显示——
      这两步顺序不能反：退出全屏那一次 render 必须在顶栏恢复之后才判断能不能显示。 */
@@ -4941,15 +4981,11 @@ document.addEventListener('click', async e=>{
 
   if(act==='ropt'){
     const k = el.dataset.k, v = el.dataset.v;
-    if(k === '@winMode' && v === '小窗模式'){
-      S.rd.winMode = '自适应';
-      const t = curTab();
-      if(t){
-        S.floats.push({ id: S.nextTabId++, dev: t.dev, x: Math.max(16, Math.min(window.innerWidth - 396, window.innerWidth - 420)), y: Math.max(56, Math.min(window.innerHeight - 266, window.innerHeight - 310)), w: 380, h: 250, mini: true, min: false, pinned: false });
-        renderFloats();
-      }
-      renderMenu(); renderFloatMenus();
-      toast('已打开小窗');
+    if(k === '@dispMode'){
+      // 0.3-07：屏幕模式不存 rd 就完事，必须真的去改窗口形态 + 通知 core
+      await setDispMode(v);
+      renderMenu();
+      renderFloatMenus();
       return;
     }
     if(k[0] === '@') S.rd[k.slice(1)] = v; else S.opts[k] = v;
@@ -5022,19 +5058,31 @@ document.addEventListener('click', async e=>{
   if(act==='ftclear'){ S.ft.tasks = S.ft.tasks.filter(t=>t.st === '已完成'); renderFT(); toast('已清除完结任务'); return; }
   if(act==='ftall'){ S.ft.tasks.forEach(t=>{ t.st = '传输中'; }); renderFT(); return; }
 
-  if(act==='nav'){ S.view = el.dataset.view; S.lastView = S.view; S.remote = false; clearInterval(S.timerId); render(); return; }
+  if(act==='nav'){ if(dispLabel()!=='窗口') await setDispMode('窗口'); S.view = el.dataset.view; S.lastView = S.view; S.remote = false; clearInterval(S.timerId); render(); return; }
 
-  if(act==='home'){ S.remote = false; S.menu = null; clearInterval(S.timerId); S.view = S.lastView || 'host'; render(); return; }
+  if(act==='home'){ if(dispLabel()!=='窗口') await setDispMode('窗口'); S.remote = false; S.menu = null; clearInterval(S.timerId); S.view = S.lastView || 'host'; render(); return; }
 
   if(act==='fullscreen'){
-    S.full = !S.full;
-    if(S.full){ S.rd.ballPos = null; S.rd.ballPeek = false; S.rd.ballEdge = null; }
-    render();
-    toast(S.full ? '已进入全屏 · 悬浮球自动显示' : '已回到窗口模式 · 悬浮球隐藏');
+    // 0.3-07：这个按钮就是「窗口 ⇄ 无边框全屏」的快捷方式，统一走 setDispMode，
+    // 不再自己改 S.full —— 否则又会出现「按钮说全屏、窗口没铺满屏」的名不符实。
+    await setDispMode(dispIsFull() ? '窗口' : '无边框全屏');
     return;
   }
 
-  if(act==='winmode'){ S.full = false; render(); return; }
+  if(act==='winmode'){ await setDispMode('窗口'); return; }
+
+  /* 0.3-07：原来这动作藏在「窗口模式」的第三个 chip 里。它开的是另一个小浮窗，
+     不是屏幕模式，单独放按钮，别混进模式列表当第四个选项。 */
+  if(act==='openMini'){
+    const t = curTab();
+    if(t){
+      S.floats.push({ id: S.nextTabId++, dev: t.dev, x: Math.max(16, Math.min(window.innerWidth - 396, window.innerWidth - 420)), y: Math.max(56, Math.min(window.innerHeight - 266, window.innerHeight - 310)), w: 380, h: 250, mini: true, min: false, pinned: false });
+      renderFloats();
+    }
+    renderMenu(); renderFloatMenus();
+    toast('已打开小窗');
+    return;
+  }
 
   if(act==='tab'){
     const wasRemote = S.remote;
@@ -5303,6 +5351,7 @@ document.addEventListener('click', async e=>{
 
   if(act==='disconnect'){
     await releaseControl(curTab());          // 断开串流：控制权先还回去（release 三个时机之一）
+    if(dispLabel()!=='窗口') await setDispMode('窗口');   // 0.3-07：断流就把窗口形态收回默认，别留着整屏
     S.remote = false; S.full = false; S.menu = null; S.ft.open = false; clearInterval(S.timerId); render();
     toast('已断开串流');
     return;
@@ -5612,6 +5661,14 @@ document.addEventListener('keydown', e=>{
   const tg = e.target;
   if(tg && tg.closest && tg.closest('input,textarea,select')) return;   // 正在输入框里打字就不抢
   if(document.querySelector('.cmask.show')) return;                     // 弹窗开着也不抢
+  /* 0.3-07：独占全屏下功能栏看不见，Esc 是唯一稳的退出口（键盘焦点还在页面上） */
+  if(e.key === 'Escape' && dispLabel() === '独占全屏'){ e.preventDefault(); setDispMode('窗口'); return; }
+  /* 0.3-07：Ctrl+Alt+F 原来只在设置页写着、没有任何地方真读，现在接到屏幕模式上 */
+  if(hotkeyHit(e, opt('kFull','Ctrl + Alt + F'))){
+    e.preventDefault();
+    setDispMode(dispIsFull() ? '窗口' : '无边框全屏');
+    return;
+  }
   if(!hotkeyHit(e, opt('kWatch','Ctrl + Alt + V'))) return;
   e.preventDefault();
   const t = curTab();
@@ -5862,6 +5919,11 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onBitrat
  * 任务 2 的老教训：请求尺寸高于主机采集尺寸时 Sunshine 会放大编码，白烧带宽，
  * 所以这里对不上就必须说出来，不能让用户以为选了 4K 就是 4K。
  * T07 带宽平分：状态按会话回，每路各自一行（两个屏就是两行）。 */
+if(window.sunmoon && window.sunmoon.win && window.sunmoon.win.onHotkeyFull){
+  // 0.3-07：独占全屏时画面窗在前台，页面的 keydown 收不到，快捷键由主进程转发过来
+  window.sunmoon.win.onHotkeyFull(()=>{ if(S.remote) setDispMode(dispIsFull() ? '窗口' : '无边框全屏'); });
+}
+
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus){
   window.sunmoon.renderer.onStatus((st)=>{
     if(!st) return;
@@ -5875,7 +5937,7 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
       if(st.code === 'av1_unsupported'){
         S.av1Bad = true;
         S.av1At = Date.now();
-        if(S.remote){ S.remote = false; S.full = false; S.menu = null; S.menu2 = null; clearInterval(S.timerId); render(); }
+        if(S.remote){ if(dispLabel()!=='窗口') setDispMode('窗口'); S.remote = false; S.full = false; S.menu = null; S.menu2 = null; clearInterval(S.timerId); render(); }
         toast('本机不支持 AV1 解码，请改用 H.264', 8000);
         paintStats();
         return;

@@ -40,6 +40,14 @@ contextBridge.exposeInMainWorld('sunmoon', {
     toggleMaximize: () => ipcRenderer.invoke('win:toggle-maximize'),
     close: () => ipcRenderer.invoke('win:close'),
     isMaximized: () => ipcRenderer.invoke('win:is-maximized'),
+    // 0.3-07 屏幕模式：window / borderless / exclusive / actual，只换窗口形态不重启会话
+    setDisplayMode: (mode) => ipcRenderer.invoke('win:display-mode', { mode }),
+    // 独占全屏时页面拿不到按键，退回窗口靠主进程的系统级快捷键
+    onHotkeyFull: (cb) => {
+      const handler = () => cb();
+      ipcRenderer.on('hotkey:full', handler);
+      return () => ipcRenderer.removeListener('hotkey:full', handler);
+    },
     onMaximizeChange: (cb) => {
       const handler = (_event, maximized) => cb(!!maximized);
       ipcRenderer.on('win:maximized', handler);
