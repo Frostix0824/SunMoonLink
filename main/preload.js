@@ -168,6 +168,13 @@ contextBridge.exposeInMainWorld('sunmoon', {
       const handler = (_e, n) => cb(n);
       ipcRenderer.on('render:notice', handler);
       return () => ipcRenderer.removeListener('render:notice', handler);
+    },
+    // 0.3-15：超发提示（受损率高位）。只提示，主进程不会因此改任何参数；
+    // 渲染层拿到事件只画一条轻提示 +「去调整」入口，别的地方一概不动。
+    onBitrateHint: (cb) => {
+      const handler = (_e, p) => cb(p);
+      ipcRenderer.on('render:bitrate-hint', handler);
+      return () => ipcRenderer.removeListener('render:bitrate-hint', handler);
     }
   },
 
