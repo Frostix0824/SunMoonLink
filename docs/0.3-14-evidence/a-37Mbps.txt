@@ -1,0 +1,14 @@
+0.3-14 T3 验证 — a) 填 37 → --bitrate 37000，画面能起
+操作：画质菜单「码率」选「自定义…」→ 输入 37 → 确定 → 重挂（等价于点重新连接）
+
+界面：
+{bps:"自定义…", custom:37, req:"已请求 37 Mbps（自定义，37000 kbps）", 对话框已关闭}
+
+render：
+2026-12-13T06:44:35.415Z [render] AUTOPICK skipped=manual key=tab1 bitrate=37000
+2026-12-13T06:44:35.438Z [render] mount(tab1) hwnd=0x16C10BC slot={"x":0,"y":134,"w":1200,"h":672} pid=20396
+2026-12-13T06:44:35.439Z [render] args(tab1)=--host 10.126.126.22 --pin 1234 --child-of 0x16C10BC --slot-rect 0,134,1200,672 --seconds 0 --seconds 60 --replay D:\dev\SunMoonLink\core\build\t15\clean3.264 --bitrate 37000 --codec h264
+
+画面状态（6 秒后）：
+{keys:[1], mounted:[true], status:[{bytesPerFrame:3405, actualFps:62, mbps:1.69, pool:"NV12", key:"tab1"}]}
+（回放样本本身码率低，1.69 Mbps 是样本内容，不是 --bitrate 被改）

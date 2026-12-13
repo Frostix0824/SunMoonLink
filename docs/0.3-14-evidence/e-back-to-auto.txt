@@ -1,0 +1,11 @@
+0.3-14 T3 验证 — e) 选回「自动」→ AUTOPICK 照常工作，asked 逻辑未受影响
+操作：画质菜单「码率」选回「自动」→ 重挂
+
+界面：{bps:"自动", custom:300（保留待回填）, req:"已请求（自动）"}
+
+render：
+2026-12-13T06:46:18.140Z [render] AUTOPICK key=10.126.126.22|0x0@0 hist=none recvEsKbps=0 askedTier=0 damage=na chosen=10000 reason=no_history_default_10M
+2026-12-13T06:46:18.166Z [render] mount(tab1) ...
+2026-12-13T06:46:18.166Z [render] args(tab1)=... --bitrate 10000 --codec h264
+
+结论：自动档的 asked / 历史 / damage 判定逐字未动，仍然 chosen=10000 reason=no_history_default_10M。
