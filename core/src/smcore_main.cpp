@@ -123,6 +123,13 @@ struct VstatWindow {
     LatWindow host;   // 主机侧处理（采集就绪 -> 可发出）
     LatWindow dec;    // 客户端一次解码调用（送入 -> 出帧）
     LatWindow queue;  // 客户端队列等待（收到 AU -> 送进解码器）
+    // 0.3-17：AU / 帧 / 合并 / 真缺帧。口径见 docs/0.3-17-帧合并与真缺帧.md。
+    long long au = 0;           // 本窗口收到的、带画面数据的 AU 数
+    long long mg = 0;           // 其中「一个 AU 装了 >1 个画面」的 AU 数（按 AU 计一次）
+    long long picsParsed = 0;   // 成功数出画面个数的 AU 数；为 0 时 mg 输出 -1（没样本）
+    long long lost = 0;         // 本窗口按帧序号断档判出的真缺帧数
+    long long lastFrameNo = -1; // 上一个 AU 的帧序号（跨窗口连续；新会话才清 -1）
+    long long frBase = -1;      // 窗口起点的解码出帧计数（fr = 现计数 - 它；-1=窗口还没开）
 };
 static VstatWindow g_vstat;
 
@@ -168,6 +175,12 @@ static void ResetVstatWindow() {
     LatReset(g_vstat.host);
     LatReset(g_vstat.dec);
     LatReset(g_vstat.queue);
+    g_vstat.au = 0;
+    g_vstat.mg = 0;
+    g_vstat.picsParsed = 0;
+    g_vstat.lost = 0;
+    g_vstat.lastFrameNo = -1;  // 新会话：序号重新从 1 开始，别拿上一场的尾号来比
+    g_vstat.frBase = -1;       // 由窗口里第一个 AU 现取（解码计数在下面才声明）
 }
 
 // ---- phase C: video out (decode + native window) ----
@@ -926,23 +939,97 @@ static const char* SpsProfileName(int profileIdc) {
     }
 }
 
+// 0.3-17：一个 AU 里到底装了几个画面。
+// H.264：一个 picture 由若干 slice 组成，只有每个 picture 的第一个 slice 的 first_mb_in_slice 是 0。
+// HEVC：每个 picture 的第一个 slice 的 first_slice_segment_in_pic_flag 是 1；VCL NAL 类型 0..31。
+// 只读：跳 start code、看每个 slice NAL 开头那一位，不碰解码器、不碰队列、不改任何分支。
+// 返回值：画面个数；纯参数集 AU = 0；看不懂 = -1（不猜）。
+static int CountPictures(const std::vector<unsigned char>& au, bool hevc) {
+    int pics = 0;
+    int slices = 0;
+    size_t i = 0;
+    while (i + 3 < au.size()) {
+        const bool sc3 = au[i] == 0 && au[i + 1] == 0 && au[i + 2] == 1;
+        const bool sc4 = i + 4 <= au.size() && au[i] == 0 && au[i + 1] == 0 && au[i + 2] == 0 &&
+                         au[i + 3] == 1;
+        if (!sc3 && !sc4) {
+            ++i;
+            continue;
+        }
+        const size_t hdr = i + (sc3 ? 3 : 4);
+        if (hdr >= au.size()) break;
+        const int type = hevc ? ((au[hdr] >> 1) & 0x3F) : (au[hdr] & 0x1F);
+        size_t j = hdr + 1;  // NAL 结束（下一个 start code）
+        while (j + 3 <= au.size()) {
+            if (au[j] == 0 && au[j + 1] == 0 &&
+                (au[j + 2] == 1 || (j + 4 <= au.size() && au[j + 2] == 0 && au[j + 3] == 1))) {
+                break;
+            }
+            ++j;
+        }
+        if (hevc) {
+            // HEVC 的 NAL 头是 2 字节，slice segment header 从 hdr+2 开始。
+            if (type <= 31 && hdr + 2 < au.size()) {  // VCL
+                ++slices;
+                if (au[hdr + 2] & 0x80) ++pics;  // first_slice_segment_in_pic_flag = 1 -> 新画面
+            }
+        } else if ((type == 1 || type == 5) && hdr + 1 < au.size()) {
+            ++slices;
+            if (au[hdr + 1] & 0x80) ++pics;  // first_mb_in_slice == 0 -> 一个新画面
+        }
+        i = j;
+    }
+    if (slices == 0) return 0;  // 只带 SPS/PPS/SEI 的 AU，不是一帧
+    return pics > 0 ? pics : -1;
+}
+
 // One access unit into the decode queue. Shared by the live path (DrSubmit) and the offline
 // replay path (--replay), so both go through the same SPS/PPS comparison and rebuild bookkeeping.
 // hostMs：0.3-16 主机侧处理耗时（ms），来自帧头扩展；离线回放/主机没给时传 -1（不采样）。
-static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostMs = -1.0) {
+// frameNo：0.3-17 帧序号（主机 RTP 帧索引，回放用文件里的 AU 顺序号）；-1 = 该路没有序号，不判缺帧。
+static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostMs = -1.0,
+                    long long frameNo = -1) {
+    // 0.3-17：AU 内画面数在锁外先数，解析只读码流。AV1 是 OBU，没有 NAL slice 头，不猜 -> -1。
+    const AVCodecID cid = CodecIdFromFormat(g_negVideoFormat.load(std::memory_order_relaxed));
+    const int pics = (cid == AV_CODEC_ID_H264) ? CountPictures(au, false)
+                      : (cid == AV_CODEC_ID_HEVC) ? CountPictures(au, true)
+                                                  : -1;
     // 0.3-02b T01：10s 滑窗统计到达视频字节与最大帧间隔，到点打印 VSTAT；纯观测，不影响入队/解码。
     {
         const long long nowMs = NowMs();
         std::lock_guard<std::mutex> lk(g_vstat.mtx);
         // 0.3-16：主机侧处理只在这里累加（值 0 = 主机没给或重复帧，不采样）。
         LatAdd(g_vstat.host, hostMs);
-        if (g_vstat.startMs == 0) { g_vstat.startMs = nowMs; g_vstat.lastAuMs = nowMs; }
+        if (g_vstat.startMs == 0) {
+            g_vstat.startMs = nowMs;
+            g_vstat.lastAuMs = nowMs;
+            g_vstat.frBase = g_framesDecoded.load();
+        }
         g_vstat.bytes += static_cast<long long>(au.size());
         if (g_vstat.lastAuMs > 0) {
             const long long d = nowMs - g_vstat.lastAuMs;
             if (d > g_vstat.maxGapMs) g_vstat.maxGapMs = d;
         }
         g_vstat.lastAuMs = nowMs;
+        // 0.3-17：AU 计数 / 合并计数 / 真缺帧。
+        if (pics > 0) {
+            g_vstat.au++;
+            if (pics > 1) g_vstat.mg++;
+            g_vstat.picsParsed++;
+        } else if (pics < 0) {
+            g_vstat.au++;  // 数不出画面（AV1，或 slice 头没读懂）：AU 照数，但不算进 mg 样本
+        }  // pics == 0：纯参数集 AU，既不是一帧也不是一个合并单元
+        if (frameNo >= 0) {
+            if (g_vstat.lastFrameNo >= 0) {
+                // 32 位回绕按无符号差算；差值 1 = 相邻正常，>1 = 中间有断档。
+                const uint32_t cur = static_cast<uint32_t>(frameNo);
+                const uint32_t prev = static_cast<uint32_t>(g_vstat.lastFrameNo);
+                const long long d = static_cast<long long>(static_cast<uint32_t>(cur - prev));
+                // 差值大到 3000（60fps 下 50 秒）以上不当丢帧，按「序号重来」处理（重连/重开应用）。
+                if (d > 1 && d < 3000) g_vstat.lost += d - 1;
+            }
+            g_vstat.lastFrameNo = frameNo;
+        }
         const long long elapsed = nowMs - g_vstat.startMs;
         if (elapsed >= 10000) {
             const long long recvKbps = elapsed > 0 ? g_vstat.bytes * 8 / elapsed : 0;
@@ -951,14 +1038,26 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostM
             LatTriple(g_vstat.host, hostBuf, sizeof(hostBuf));
             LatTriple(g_vstat.dec, decBuf, sizeof(decBuf));
             LatTriple(g_vstat.queue, queueBuf, sizeof(queueBuf));
-            std::printf("VSTAT recv=%lld req=%d err=%lld gap=%lld ses=%lld host=%s dec=%s q=%s\n",
+            // 0.3-17：帧统计追加在 q 之后。mg 没有样本（AV1 / 一个 AU 都没数出来）时输出 -1。
+            const long long fr = g_framesDecoded.load() > g_vstat.frBase
+                                     ? g_framesDecoded.load() - g_vstat.frBase
+                                     : 0;
+            const long long mg = g_vstat.picsParsed > 0 ? g_vstat.mg : -1;
+            std::printf("VSTAT recv=%lld req=%d err=%lld gap=%lld ses=%lld host=%s dec=%s q=%s "
+                        "au=%lld fr=%lld mg=%lld lost=%lld\n",
                         recvKbps, g_videoCapKbps, g_decodeErrs.load(),
-                        g_vstat.maxGapMs, g_sessionSeq.load(), hostBuf, decBuf, queueBuf);
+                        g_vstat.maxGapMs, g_sessionSeq.load(), hostBuf, decBuf, queueBuf,
+                        g_vstat.au, fr, mg, g_vstat.lost);
             std::fflush(stdout);
             g_vstat.startMs = nowMs;
             g_vstat.bytes = 0;
             g_vstat.maxGapMs = 0;
             g_vstat.lastAuMs = nowMs;
+            g_vstat.au = 0;
+            g_vstat.mg = 0;
+            g_vstat.picsParsed = 0;
+            g_vstat.lost = 0;
+            g_vstat.frBase = g_framesDecoded.load();
             LatReset(g_vstat.host);
             LatReset(g_vstat.dec);
             LatReset(g_vstat.queue);
@@ -1105,7 +1204,8 @@ static int DrSubmit(PDECODE_UNIT du) {
     // 这种情况不采样（输出 -1），绝不当成「零延迟」。
     const double hostMs =
         du->frameHostProcessingLatency > 0 ? (double)du->frameHostProcessingLatency / 10.0 : -1.0;
-    return SubmitAu(au, key, hostMs);
+    // 0.3-17：帧序号取主机分包的 RTP 帧索引（32 位，会回绕，交给 VSTAT 按无符号差处理）。
+    return SubmitAu(au, key, hostMs, (long long)static_cast<uint32_t>(du->frameNumber));
 }
 
 // The picture lives in an owned popup pinned onto a slot of the host window (see sml_embed.h).
@@ -1214,7 +1314,9 @@ static void IpcReader(sml::EmbedHost* embed) {
 // Offline replay driver (--replay): walks a raw Annex-B file, cuts it into access units at every
 // SPS NAL (x264's repeat-headers packing puts SPS/PPS/SEI/IDR together) and pushes them into the
 // same queue the live path uses, paced at the negotiated frame rate.
-static void ReplayFile(const std::string& path, int fps) {
+// 0.3-17：dropEvery > 1 时每 N 个 AU 丢掉 1 个（只丢喂入、序号照走），用来复现「主机发了、
+// 网络没到」的帧序号断档。这是回放调试口，不影响真机链路。
+static void ReplayFile(const std::string& path, int fps, int dropEvery = 0) {
     FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) {
         std::printf("  打不开 %s\n", path.c_str());
@@ -1263,10 +1365,18 @@ static void ReplayFile(const std::string& path, int fps) {
     if (!cur.empty()) aus.push_back(cur);
 
     std::printf("  replay: %zu 个访问单元, %zu 字节, 按 %d fps 喂入\n", aus.size(), buf.size(), fps);
+    if (dropEvery > 1) std::printf("  replay: 人为丢包，每 %d 个 AU 丢 1 个（序号照走）\n", dropEvery);
     std::fflush(stdout);
 
     const auto t0 = std::chrono::steady_clock::now();
     for (size_t k = 0; k < aus.size() && !g_quit; ++k) {
+        // 0.3-17：回放的帧序号 = 文件里的 AU 顺序号；丢掉的那个 AU，序号照样占位。
+        const long long frameNo = (long long)k;
+        if (dropEvery > 1 && ((frameNo + 1) % dropEvery) == 0) {
+            const auto due = t0 + std::chrono::microseconds((long long)(k + 1) * 1000000LL / fps);
+            std::this_thread::sleep_until(due);
+            continue;
+        }
         bool key = false;
         {
             size_t p = 0;
@@ -1284,7 +1394,7 @@ static void ReplayFile(const std::string& path, int fps) {
         }
         g_videoFrames++;
         g_videoBytes += (long long)aus[k].size();
-        SubmitAu(aus[k], key);
+        SubmitAu(aus[k], key, -1.0, frameNo);
         const auto due = t0 + std::chrono::microseconds((long long)(k + 1) * 1000000LL / fps);
         std::this_thread::sleep_until(due);
     }
@@ -3134,6 +3244,7 @@ int main(int argc, char** argv) {
     int packetSize = 0;        // 0 = probe the path MTU
     bool mtuProbe = true;
     std::string replayPath;    // --replay <file>: offline Annex-B replay, no host needed
+    int replayDrop = 0;        // 0.3-17 --replay-drop <N>：每 N 个 AU 丢 1 个（制造帧序号断档）
     std::string childOfHex;    // --child-of <hex>: host window to mount the picture into
     int slotX = 0, slotY = 0, slotW = 0, slotH = 0;
     bool haveSlot = false;
@@ -3183,6 +3294,7 @@ int main(int argc, char** argv) {
             }
         }
         else if (!std::strcmp(a, "--replay")) replayPath = next();
+        else if (!std::strcmp(a, "--replay-drop")) replayDrop = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--dump-back")) g_dumpBackDir = next();
         else if (!std::strcmp(a, "--web")) {
             const std::string v = next();
@@ -3199,7 +3311,7 @@ int main(int argc, char** argv) {
                         "                 [--pair-timeout 120] [--device-name NAME]\n"
                         "                 [--web user:pass] [--web-port 47990] [--state <sunshine_state.json>]\n"
                         "                 [--packet-size N] [--no-mtu-probe] [--child-of 0xHWND] [--slot-rect x,y,w,h]\n"
-                        "                 [--selftest] [--cancel] [--pair] [--gen-identity] [--connect-timeout 5000] [--replay file.264] [--dump-back dir]\n"
+                        "                 [--selftest] [--cancel] [--pair] [--gen-identity] [--connect-timeout 5000] [--replay file.264] [--replay-drop N] [--dump-back dir]\n"
                         "  --gen-identity  只确保本机有 client.crt（有则退 0 打印路径，无则生成），输出 SMLIDENTITY result=ok path=...\n"
                         "  --pair  只做配对（不串流、不需要 --child-of）。结果用一行 SMLPAIR result=... 和退出码表达：\n"
                         "          0 成功，10 连不上（IP/端口不通），11 主机没响应，12 PIN 不对，13 主机有未完成的配对，14 其它\n"
@@ -3430,7 +3542,7 @@ int main(int argc, char** argv) {
     if (!replayPath.empty()) {
         std::printf("smcore replay  %s  %dx%d@%d\n", replayPath.c_str(), width, height, fps);
         g_videoOut = true;
-        std::thread feeder([&] { ReplayFile(replayPath, fps); });
+        std::thread feeder([&] { ReplayFile(replayPath, fps, replayDrop); });
         const bool r = VideoLoop(width, height, seconds, hostWindow, &embed);
         g_quit = true;
         feeder.join();
