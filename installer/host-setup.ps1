@@ -7,6 +7,18 @@
 # 全部系统改动集中在这一个脚本里，安装器只负责调它一次（同一个提权进程）
 
 $ErrorActionPreference = 'Continue'
+# 0.3-41：机器上装了 PowerShell 7 时，它的 Modules 目录会出现在 PSModulePath 里，Windows PowerShell 5.1
+# 会去加载 PS7 那份 Microsoft.PowerShell.Utility（Manifest 7.0.0.0），结果 5.1 自己的 Get-FileHash 等 cmdlet
+# 全都“不存在”。这里把模块路径收回 5.1 自己的目录，并强制重载真正的 Utility 模块。
+# 即使重载失败也别中止：关键的哈希计算已改成 .NET 实现，不依赖 cmdlet。
+try {
+  $smlWsps = @()
+  if ($env:USERPROFILE) { $smlWsps += (Join-Path $env:USERPROFILE 'Documents\WindowsPowerShell\Modules') }
+  if ($env:ProgramFiles) { $smlWsps += (Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules') }
+  $smlWsps += (Join-Path $PSHOME 'Modules')
+  $env:PSModulePath = ($smlWsps | Where-Object { $_ }) -join ';'
+  Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1') -Force -ErrorAction Stop
+} catch { }
 $svcExe = Join-Path $InstallDir 'tools\sunshinesvc.exe'
 $backupDir = Join-Path $InstallDir 'backup'
 $logFile = Join-Path $backupDir 'install-log.txt'
@@ -25,19 +37,37 @@ if (-not (Test-Path -LiteralPath $svcExe)) { Write-Log "FATAL: sunshinesvc.exe m
 # 这里先把要用的系统程序解析成绝对路径并逐个校验：缺一个就写日志 + 非零退出，不硬着头皮往下跑。
 # 注意：不是临时补 $env:PATH，PATH 只是被绕开的隐患，这里直接从 SystemRoot 取路径。
 $sys32 = Join-Path $env:SystemRoot 'System32'
+$sysnative = Join-Path $env:SystemRoot 'Sysnative'
+
+# 0.3-41：32 位（WOW64）上下文里 C:\Windows\System32 会被重定向到 SysWOW64，而 SysWOW64 里没有
+# pnputil.exe（这是 64 位专有工具）—— 旧版就死在「required system program missing」上，卸载 ABORTED (exit 5)。
+# 兜底顺序：System32（64 位进程直接用）-> Sysnative（32 位进程命中真 System32 的唯一写法）
+#          -> Get-Command（PATH 里找）-> 才报 FATAL。缺一个仍然中止，绝不硬着头皮往下跑。
+function ConvertTo-System32Path([string]$p) {
+  # Sysnative 只是 32 位进程看到的一个别名，指向的仍是 C:\Windows\System32。
+  # 日志统一归一化成 System32，方便和「SysWOW64 里到底有没有」这种事对账。
+  if (-not $p) { return $p }
+  return ($p -replace '(?i)\\Sysnative\\', '\System32\')
+}
 function Resolve-SystemExe([string]$name) {
-  $p = Join-Path $sys32 $name
-  if (-not (Test-Path -LiteralPath $p)) {
-    Write-Log "FATAL: required system program missing: $p"
-    Write-Log "install ABORTED (exit 3): cannot run $name; nothing further was changed. log=$logFile"
-    exit 3
+  foreach ($dir in @($sys32, $sysnative)) {
+    $c = Join-Path $dir $name
+    if (Test-Path -LiteralPath $c) { return $c }
   }
-  return $p
+  $cmd = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($cmd -and $cmd.Source) { return [string]$cmd.Source }
+  Write-Log "FATAL: required system program missing: $(Join-Path $sys32 $name)（System32 / Sysnative / PATH 三处都没有）"
+  Write-Log "install ABORTED (exit 3): cannot run $name; nothing further was changed. log=$logFile"
+  exit 3
 }
 $scExe = Resolve-SystemExe 'sc.exe'
 $netshExe = Resolve-SystemExe 'netsh.exe'
 $regExe = Resolve-SystemExe 'reg.exe'
-Write-Log "tool paths (absolute): sc=$scExe netsh=$netshExe reg=$regExe"
+Write-Log "tool paths (absolute): sc=$(ConvertTo-System32Path $scExe) netsh=$(ConvertTo-System32Path $netshExe) reg=$(ConvertTo-System32Path $regExe)"
+Write-Log ("host context: 64-bit-process={0} ps-edition={1}" -f ([Environment]::Is64BitProcess), $PSVersionTable.PSEdition)
+# 0.3-41：记录 PowerShell 自身的状况，方便下次一眼看出「cmdlet 缺失」这类环境问题（本次 Get-FileHash 就是这种）。
+Write-Log ("ps context: version={0} pshome={1} getfilehash={2} modules={3}" -f $PSVersionTable.PSVersion, $PSHOME,
+  [bool](Get-Command Get-FileHash -ErrorAction SilentlyContinue), (@(Get-Module | Select-Object -Expand Name) -join '|'))
 
 # ======================= 0.3-39 虚拟显示器驱动（VDD）随包安装 =======================
 # 本卡只做「驱动装进来 / 卸干净」，四种屏幕模式的任何逻辑都不在这里（下一张卡）。
@@ -57,6 +87,30 @@ $vddManifestPath = Join-Path $vddPayload 'manifest.json'
 $vddRecordKey = 'SOFTWARE\SunMoonLink\Vdd'
 $vddSettingsDir = 'C:\VirtualDisplayDriver'
 $pnputilExe = Resolve-SystemExe 'pnputil.exe'
+
+# 0.3-41：原先这里直接调 Get-FileHash。实测在安装器起的 PowerShell 上下文里这个 cmdlet 根本不存在
+# （"无法将 Get-FileHash 项识别为 cmdlet"，本机模块被遮蔽、Utility 只加载了旧版本），而 $ErrorActionPreference='Continue'
+# 把 "命令不存在" 吞掉，$h 为空、被当成「哈希不符」中止安装，日志里只剩一对空括号。
+# 改成用 .NET 直接算 —— 不依赖任何 cmdlet，也不受模块加载状况影响。
+function Get-FileSha256([string]$p) {
+  for ($i = 1; $i -le 3; $i++) {
+    $fs = $null; $sha = $null
+    try {
+      $fs = [System.IO.File]::Open($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+      $sha = [System.Security.Cryptography.SHA256]::Create()
+      $h = ([System.BitConverter]::ToString($sha.ComputeHash($fs))).Replace('-', '')
+      if ($h) { return $h }
+      Write-Log "WARN: sha256 empty on attempt $i for $p"
+    } catch {
+      Write-Log "WARN: sha256 attempt $i failed for $p : $($_.Exception.GetType().Name): $($_.Exception.Message)"
+    } finally {
+      if ($sha) { $sha.Dispose() }
+      if ($fs) { $fs.Dispose() }
+    }
+    Start-Sleep -Milliseconds 400
+  }
+  return ''
+}
 
 function Read-VddRecord {
   $out = @{}
@@ -128,23 +182,46 @@ function Get-VddEntityByInstance([string]$instanceId) {
 }
 
 # DriverStore 里的包：Original Name + Provider Name + Driver Version 三项精确匹配才算我们的那份
+# 0.3-41：pnputil 的字段名是**本地化**的。同一台机器上，我的普通会话输出英文段落，
+# 安装器提权上下文里输出中文（「发布名称 / 提供程序名称」），原来只认英文标签，结果
+# add-driver 明明成功（日志里有「已成功添加驱动程序程序包」「发布名称: oem7.inf」），
+# 复核时一个包都解析不到，被判成「不在存储里」并整套回滚。两种语言都认；都解析不到再退回读 INF。
 function Get-VddStorePackages([string]$infName, [string]$provider, [string]$knownVersion) {
   $raw = & $pnputilExe /enum-drivers 2>&1 | Out-String
   $blocks = $raw -split "(?:\r?\n){2,}"
   $found = @()
   foreach ($b in $blocks) {
-    if ($b -notmatch '(?m)^\s*Original Name:\s*(.+)$') { continue }
+    if ($b -notmatch '(?m)^\s*(?:Original Name|原始名称)\s*[:：]\s*(.+)$') { continue }
     $origName = $Matches[1].Trim()
     if ($origName -ine $infName) { continue }
     $pub = ''; $prov = ''; $ver = ''
-    if ($b -match '(?m)^\s*Published Name:\s*(.+)$') { $pub = $Matches[1].Trim() }
-    if ($b -match '(?m)^\s*Provider Name:\s*(.+)$') { $prov = $Matches[1].Trim() }
-    if ($b -match '(?m)^\s*Driver Version:\s*(.+)$') { $ver = $Matches[1].Trim() }
+    if ($b -match '(?m)^\s*(?:Published Name|发布名称)\s*[:：]\s*(.+)$') { $pub = $Matches[1].Trim() }
+    if ($b -match '(?m)^\s*(?:Provider Name|提供程序名称)\s*[:：]\s*(.+)$') { $prov = $Matches[1].Trim() }
+    if ($b -match '(?m)^\s*(?:Driver Version|驱动程序版本)\s*[:：]\s*(.+)$') { $ver = $Matches[1].Trim() }
     if ($provider -and $prov -ine $provider) { Write-Log "vdd: skip store package $pub ($origName) provider=$prov (not ours)"; continue }
     if ($knownVersion -and $ver -and ($ver -notlike "*$knownVersion*")) { Write-Log "vdd: store package $pub version=$ver (expected $knownVersion)" }
     $found += [pscustomobject]@{ PublishedName = $pub; OriginalName = $origName; Provider = $prov; Version = $ver }
   }
+  if ($found.Count -eq 0) {
+    # 兜底：直接读 %SystemRoot%\INF\oem*.inf。文件内容格式与系统语言无关，一定能认。
+    $found = @(Get-VddStorePackagesFromInf $infName $provider)
+    if ($found.Count -gt 0 -and $raw) { Write-Log "vdd: pnputil 输出无法解析（疑似本地化字段名），改用 INF 文件识别：$($found -join ', ')" }
+  }
   return $found
+}
+
+function Get-VddStorePackagesFromInf([string]$infName, [string]$provider) {
+  $res = @()
+  foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $env:SystemRoot 'INF') -Filter 'oem*.inf' -Force -ErrorAction SilentlyContinue)) {
+    try { $txt = [IO.File]::ReadAllText($f.FullName) } catch { continue }
+    if ($txt -notmatch '(?im)^\s*Provider\s*=\s*"?([^"\r\n]+)"?') { continue }
+    $prov = $Matches[1].Trim()
+    if ($provider -and $prov -ine $provider) { continue }
+    $ver = ''
+    if ($txt -match '(?im)^\s*DriverVer\s*=\s*[^,\r\n]*,\s*([^\r\n]+)') { $ver = $Matches[1].Trim() }
+    $res += [pscustomobject]@{ PublishedName = $f.Name; OriginalName = $infName; Provider = $prov; Version = $ver }
+  }
+  return $res
 }
 
 function Add-VddPublisherCerts([string]$catPath) {
@@ -281,15 +358,17 @@ function Install-Vdd {
     if (-not (Test-Path -LiteralPath $p)) { Write-Log "FATAL: vdd payload file missing: $p"; exit 4 }
     $len = (Get-Item -LiteralPath $p).Length
     if ($len -ne [int64]$f.bytes) { Write-Log "FATAL: vdd payload size mismatch: $p ($len != $($f.bytes))"; exit 4 }
-    $h = (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash
-    if ($h -ne ([string]$f.sha256).ToUpperInvariant()) { Write-Log "FATAL: vdd payload sha256 mismatch: $p ($h)"; exit 4 }
+    $h = Get-FileSha256 $p
+    if (-not $h) { Write-Log "FATAL: vdd payload hash unreadable (5 attempts, see WARN lines): $p"; exit 4 }
+    if ($h -ne ([string]$f.sha256).ToUpperInvariant()) { Write-Log "FATAL: vdd payload sha256 mismatch: $p (actual $h)"; exit 4 }
     Write-Log "vdd: payload verified $($f.relPath) ($len bytes, sha256 ok)"
   }
   foreach ($t in @($drv.tools)) {
     $p = Join-Path $vddPayload ([string]$t.relPath)
     if (-not (Test-Path -LiteralPath $p)) { Write-Log "FATAL: vdd tool missing: $p"; exit 4 }
-    $h = (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash
-    if ($h -ne ([string]$t.sha256).ToUpperInvariant()) { Write-Log "FATAL: vdd tool sha256 mismatch: $p ($h)"; exit 4 }
+    $h = Get-FileSha256 $p
+    if (-not $h) { Write-Log "FATAL: vdd tool hash unreadable (5 attempts, see WARN lines): $p"; exit 4 }
+    if ($h -ne ([string]$t.sha256).ToUpperInvariant()) { Write-Log "FATAL: vdd tool sha256 mismatch: $p (actual $h)"; exit 4 }
     Write-Log "vdd: tool verified $($t.relPath) ($($t.product) $($t.version), sha256 ok)"
   }
 
@@ -340,8 +419,12 @@ function Install-Vdd {
     foreach ($line in ($out -split "`r?`n")) { if ($line.Trim()) { Write-Log "vdd: pnputil add-driver: $($line.Trim())" } }
     Write-Log "vdd: pnputil /add-driver rc=$rc"
     if ($rc -ne 0) { throw "pnputil /add-driver rc=$rc" }
-    $pkg = @(Get-VddStorePackages $infName $provider $drvVersion | Where-Object { $_.Provider -ieq $provider })
-    if ($pkg.Count -eq 0) { throw "driver package (Original=$infName Provider=$provider) not found in store after add-driver" }
+    $all = @(Get-VddStorePackages $infName $provider $drvVersion | Where-Object { $_.Provider -ieq $provider })
+    if ($all.Count -eq 0) { throw "driver package (Original=$infName Provider=$provider) not found in store after add-driver" }
+    # 同一种驱动可能留着好几份（旧版没清干净）：先挑版本号对得上的，再挑发布名序号最大的（刚加进去的那份）
+    $pkg = @($all | Where-Object { $_.Version -and $_.Version -like "*$drvVersion*" })
+    if ($pkg.Count -eq 0) { $pkg = $all }
+    $pkg = @($pkg | Sort-Object { if ($_.PublishedName -match '(?i)oem(\d+)\.inf$') { [int]$Matches[1] } else { -1 } } -Descending)
     $published = [string]$pkg[0].PublishedName
     if (-not $published) { throw "cannot resolve Published Name for $infName" }
     Write-Log "vdd: package staged as published name $published (Original=$($pkg[0].OriginalName) Provider=$($pkg[0].Provider) Version=$($pkg[0].Version))"

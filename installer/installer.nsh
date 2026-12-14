@@ -14,8 +14,13 @@
 ; 现场复现：PATH 不含 System32 的 shell 里启动安装/卸载器，nsExec 里裸写的 powershell.exe /
 ; taskkill.exe 会 ENOENT —— setup/teardown 被静默跳过：装完没有 install-log，卸载时服务没停、
 ; 日志没落，卸载流程却照样跑完并显示成功。破坏性操作不许这样静默失败。
+; 0.3-41：NSIS 是 32 位进程，$SYSDIR 落在 SysWOW64 —— 那里调起来的 PowerShell 也是 32 位，
+; 它眼里的 C:\Windows\System32 被重定向到 SysWOW64，而 SysWOW64 没有 pnputil.exe（64 位专有工具），
+; 于是 host-teardown.ps1 在 pnputil 上 FATAL 中止（exit 5），升级时用户看到
+; 「Failed to uninstall old application files」并反复重试。所以这里改用 Sysnative 路径，
+; 拿到的是真正的 64 位 PowerShell（Sysnative 只对 32 位进程可见，指向真 System32）。
 ; 注：这不是补 $env:PATH，PATH 只是被绕开的隐患，路径直接从系统目录取。
-!define SML_PSEXE "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
+!define SML_PSEXE "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
 
 ; ---------- 小工具：跑一条命令，把输出留在 $0 里（命令里不许出现单引号） ----------
 !macro SML_RUN_PS COMMAND
@@ -46,14 +51,69 @@
   Pop $0
 !macroend
 
+; ---------- 0.3-41 升级夹具：给旧版磁盘上的 host-teardown.ps1 打「Sysnative 兜底」补丁 ----------
+; 为什么必须有这一步：升级时 electron-builder 跑的是【旧安装目录里的那份卸载器】，它调的也是
+; 【磁盘上那份旧 host-teardown.ps1】。只把新安装器改成 64 位 PowerShell 救不了这一步 ——
+; 旧卸载器仍在 32 位上下文里跑旧脚本，System32 被重定向到 SysWOW64，pnputil.exe 不存在，
+; 脚本 FATAL 中止（exit 5），用户看到「Failed to uninstall old application files」。
+; 这里在 .onInit（旧卸载器启动之前）把旧脚本就地修补一处：把
+;     $sys32 = Join-Path $env:SystemRoot 'System32'
+; 换成「有 Sysnative 就用 Sysnative，否则用 System32」，其余一字不动，原文件备份为 *.bak-smlpre。
+; 旧版跑完会连同安装目录一起被删掉，安装完成后新包自己的脚本顶上。
+; 退出码：0 = 已修补或本来就打好；2 = 旧包缺脚本；3 = 旧脚本里找不到那一行（版本不认识）
+; 注意：这段 ps1 是纯 ASCII 且只用单引号，避开 NSIS 的引号/编码地雷。
+!macro SML_PATCH_OLD_TEARDOWN
+  StrCpy $6 "$TEMP\sml-prepatch-teardown.ps1"
+  FileOpen $5 "$6" w
+  FileWrite $5 "param([string]$$Path)$\r$\n"
+  FileWrite $5 "$$ErrorActionPreference = 'Stop'$\r$\n"
+  FileWrite $5 "$$p = $$Path.Trim([char]34)$\r$\n"
+  FileWrite $5 "if (-not (Test-Path -LiteralPath $$p)) { exit 2 }$\r$\n"
+  FileWrite $5 "$$text = [System.IO.File]::ReadAllText($$p, [System.Text.Encoding]::UTF8)$\r$\n"
+  FileWrite $5 "if ($$text.Length -gt 0 -and [int][char]$$text[0] -eq 0xFEFF) { $$text = $$text.Substring(1) }$\r$\n"
+  FileWrite $5 "if ($$text.Contains('Sysnative')) { exit 0 }$\r$\n"
+  FileWrite $5 "$$q = [char]39$\r$\n"
+  FileWrite $5 "$$old = '$$sys32 = Join-Path $$env:SystemRoot ' + $$q + 'System32' + $$q$\r$\n"
+  FileWrite $5 "$$new = '$$sys32 = if (Test-Path -LiteralPath (Join-Path $$env:SystemRoot ' + $$q + 'Sysnative' + $$q + ')) { Join-Path $$env:SystemRoot ' + $$q + 'Sysnative' + $$q + ' } else { Join-Path $$env:SystemRoot ' + $$q + 'System32' + $$q + ' }'$\r$\n"
+  FileWrite $5 "if (-not $$text.Contains($$old)) { exit 3 }$\r$\n"
+  FileWrite $5 "Copy-Item -LiteralPath $$p -Destination ($$p + '.bak-smlpre') -Force$\r$\n"
+  FileWrite $5 "$$text = $$text.Replace($$old, $$new)$\r$\n"
+  FileWrite $5 "[System.IO.File]::WriteAllText($$p, $$text, (New-Object System.Text.UTF8Encoding($$true)))$\r$\n"
+  FileWrite $5 "exit 0$\r$\n"
+  FileClose $5
+  nsExec::ExecToStack '"${SML_PSEXE}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$6" $\"$INSTDIR\resources\host-teardown.ps1$\"'
+  Pop $9
+  Pop $0
+!macroend
+
 ; ---------- 安装前：检测 + 提示 ----------
 !macro customInit
   ; 0.3-33：PowerShell 找不到就别装 —— 服务、防火墙全靠它，装出个半成品比直接失败更糟。
+  ; 0.3-41：这里必须是 64 位 PowerShell（Sysnative），32 位那套会把 System32 看成 SysWOW64。
   ; $SYSDIR 是系统目录，与 PATH 无关；这里先校验，缺了就停下并返回非零。
   ${IfNot} ${FileExists} "${SML_PSEXE}"
-    MessageBox MB_ICONSTOP|MB_OK "找不到 PowerShell：$\r$\n${SML_PSEXE}$\r$\n$\r$\n没有它配不了核心服务与防火墙，安装已中止（系统未做任何改动）。" /SD IDOK
+    MessageBox MB_ICONSTOP|MB_OK "找不到 64 位 PowerShell：$\r$\n${SML_PSEXE}$\r$\n$\r$\n没有它配不了核心服务、装不了/卸不掉虚拟显示驱动，安装已中止（系统未做任何改动）。" /SD IDOK
     SetErrorLevel 3
     Quit
+  ${EndIf}
+
+  ; 0.3-41：覆盖安装前先修好【旧版磁盘上的那份 teardown 脚本】，否则旧卸载器一定会卡在 pnputil 上。
+  ; 全新安装时 $INSTDIR 下没有这个文件，整个分支跳过。
+  ${If} ${FileExists} "$INSTDIR\resources\host-teardown.ps1"
+    !insertmacro SML_PATCH_OLD_TEARDOWN
+    ${If} $9 == 2
+      MessageBox MB_ICONSTOP|MB_OK "升级已中止：旧版安装目录里没有卸载脚本。$\r$\n$\r$\n路径：$INSTDIR\resources\host-teardown.ps1$\r$\n旧版卸载器会因此失败，继续装会留下半新半旧的文件和服务。$\r$\n$\r$\n请先在「设置 - 应用」里手工卸载旧版 SunMoonLink，再装本包。" /SD IDOK
+      SetErrorLevel 3
+      Quit
+    ${ElseIf} $9 == 3
+      MessageBox MB_ICONSTOP|MB_OK "升级已中止：认不出旧版的卸载脚本（找不到要修的那一行）。$\r$\n$\r$\n路径：$INSTDIR\resources\host-teardown.ps1$\r$\n旧版卸载器仍会在 32 位上下文里找不到 pnputil.exe，升级必然失败。$\r$\n$\r$\n请先在「设置 - 应用」里手工卸载旧版 SunMoonLink，再装本包。" /SD IDOK
+      SetErrorLevel 3
+      Quit
+    ${ElseIf} $9 != 0
+      MessageBox MB_ICONSTOP|MB_OK "升级已中止：修补旧版卸载脚本失败（退出码 $9）。$\r$\n$\r$\n脚本：$TEMP\sml-prepatch-teardown.ps1$\r$\n系统未做任何改动，可以重试；仍然不行就先把旧版手工卸载再装。" /SD IDOK
+      SetErrorLevel 3
+      Quit
+    ${EndIf}
   ${EndIf}
 
   ; 覆盖安装前必须先结束客户端：electron-builder 在 customInit 之后才释放文件，
@@ -117,9 +177,10 @@
 ; ---------- 卸载前：先把客户端进程结束掉（托盘常驻的应用自己不会退） ----------
 !macro customUnInit
   ; 0.3-33：PowerShell 找不到就别开始卸载 —— teardown 全靠它（停/删服务、删防火墙规则）。
-  ; 让它「跑不起来但流程照走」等于把服务和规则留在机器上，还告诉用户卸干净了。
+  ; 0.3-41：必须是 64 位 PowerShell（Sysnative）。32 位上下文里 System32 被看成 SysWOW64，
+  ; 那里没有 pnputil.exe，teardown 会在第一步就 FATAL 中止，卸载等于什么都没做。
   ${IfNot} ${FileExists} "${SML_PSEXE}"
-    MessageBox MB_ICONSTOP|MB_OK "找不到 PowerShell：$\r$\n${SML_PSEXE}$\r$\n$\r$\n没有它停不了服务、删不了防火墙规则，卸载已中止（什么都没删）。" /SD IDOK
+    MessageBox MB_ICONSTOP|MB_OK "找不到 64 位 PowerShell：$\r$\n${SML_PSEXE}$\r$\n$\r$\n没有它停不了服务、删不了防火墙规则、卸不掉虚拟显示驱动，卸载已中止（什么都没删）。" /SD IDOK
     SetErrorLevel 5
     Quit
   ${EndIf}
