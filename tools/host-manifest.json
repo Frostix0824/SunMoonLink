@@ -3,8 +3,8 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "official-0.2.0",
-  "activeWhy": "当前出包用的就是 0.2.0 官方发布版；0.2-27 实验版只用于临时验证 /sml/peercheck，不是发布产物。",
+  "active": "guarded-0.2-41",
+  "activeWhy": "P0：只放加固版。原 0.2.0 官方版会让 host 自动去操作别人的虚拟显示驱动（ZakoVDD），已禁用为默认出包。",
   "updatedAt": "2026-12-14",
   "entries": [
     {
@@ -50,6 +50,28 @@
         "notes": "含 /sml/peercheck 接口，可回真结论；仅用于临时验证，不是发布产物"
       },
       "evidence": "C 机留档 .keep-0227-peercheck 与 dist/02-27-deploy/sunshine.exe 同 size/同 SHA256，见 docs/host-二进制基线.md"
+    },
+    {
+      "id": "guarded-0.2-41",
+      "applicableVersion": "0.2-41 加固版（P0 只认本程序虚拟显示设备）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 311238623,
+      "sha256": "4F5382E367889AFE5F999571791E9CA28D65B76560A094DB8A01413533F8FF1F",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.2-41",
+        "versionStamp": "",
+        "commit": "4d5d24a6",
+        "commitRepo": "Sunshine-Foundation（基底 9f2ab22a + 4d5d24a6 增量编译，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-14 20:54:50",
+        "copiedIntoRepo": "host/sunshine.exe"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；VDD 动作前按 HKLM\\SOFTWARE\\SunMoonLink\\Vdd 记录 + 硬件ID 认定设备，非我方驱动一律拒绝"
+      },
+      "evidence": "D:\\\\dev_fork\\\\Sunshine-Foundation\\\\build\\\\sunshine.exe 与 host/sunshine.exe 同 size 同 SHA256；C 机验证见 docs/0.3-41-P0-VDD闸门.md"
     }
   ]
 }
