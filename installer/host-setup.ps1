@@ -106,8 +106,11 @@ try {
   Write-Log "WARN: set imagePath failed: $($_.Exception.Message)"
 }
 
-# 配置必须在服务第一次启动前铺好：core 首次运行会往 apps.json 注入 Big Screen
+# 0.3-28：覆盖安装/升级时 config 已存在就整份不动 —— 不 seed、不覆盖、不重写，
+# sunshine_state.json 一个字节都不碰（否则重装会换掉配对身份，卸载侧保留配置白做了）。
+# 只有全新安装（config 目录不存在）才铺模板；个别文件整份缺失时才补，不做键级 merge。
 $cfgDir = Join-Path $InstallDir 'config'
+$cfgExisted = Test-Path -LiteralPath $cfgDir
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
 foreach ($f in @('apps.json', 'sunshine.conf')) {
   $dst = Join-Path $cfgDir $f
@@ -122,6 +125,11 @@ foreach ($f in @('apps.json', 'sunshine.conf')) {
   } else {
     Write-Log "keep existing config: $f"
   }
+}
+if ($cfgExisted) {
+  Write-Log "config preserved (existing, not seeded)"
+} else {
+  Write-Log "config seeded (fresh install)"
 }
 
 # 0.2-02：确保 sunshine.conf 里有 sml_client_cert（本机 client.crt 的字面绝对路径）。
@@ -194,13 +202,47 @@ for ($i = 1; $i -le 2; $i++) {
 }
 Write-Log "sc start final rc=$LASTEXITCODE"
 
-foreach ($r in @('SunMoonLink Core (TCP)', 'SunMoonLink Core (UDP)')) {
-  & netsh.exe advfirewall firewall delete rule name="$r" | Out-Null
+# 0.3-26：本程序创建的防火墙规则全在这里列名（netsh 建、名字固定）。
+# 建完把「确实建成了的」名字写进 HKLM 记录，卸载时只按这份名单逐条精确等值删除；
+# 不再保留「按名字含 Sunshine / SunMoonLink-* 模糊匹配」那种猜法。
+foreach ($n in @('SunMoonLink Core (TCP)', 'SunMoonLink Core (UDP)')) {
+  & netsh.exe advfirewall firewall delete rule name="$n" | Out-Null
 }
 & netsh.exe advfirewall firewall add rule name="SunMoonLink Core (TCP)" dir=in action=allow protocol=TCP localport=47984,47989,47990,48010 profile=any | Out-Null
 Write-Log "fw tcp rc=$LASTEXITCODE"
 & netsh.exe advfirewall firewall add rule name="SunMoonLink Core (UDP)" dir=in action=allow protocol=UDP localport=47998-48000 profile=any | Out-Null
 Write-Log "fw udp rc=$LASTEXITCODE"
+
+# 记录：只登记「系统里现在真存在、DisplayName 完全等于本程序命名」的规则。
+# 存 HKLM 并强制 64 位视图（Registry64）：安装/卸载脚本可能被 32 位（WOW64）安装器拉起来，
+# 用默认视图会落到 WOW6432Node 去，换个位数的 shell 就互相读不到，记录等于丢了。
+$fwCreated = @()
+foreach ($n in @('SunMoonLink Core (TCP)', 'SunMoonLink Core (UDP)')) {
+  $hit = @(Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { [string]$_.DisplayName -ceq $n })
+  if ($hit.Count -gt 0) {
+    $fwCreated += $n
+    Write-Log "fw rule created and recorded: '$n' ($($hit.Count) instance(s))"
+  } else {
+    Write-Log "WARN: fw rule '$n' not found after add, NOT recorded"
+  }
+}
+$fwKey = 'SOFTWARE\SunMoonLink\Firewall'
+if ($fwCreated.Count -gt 0) {
+  try {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $k = $base.CreateSubKey($fwKey)
+    $k.SetValue('Rules', [string[]]$fwCreated, [Microsoft.Win32.RegistryValueKind]::MultiString)
+    $k.SetValue('Schema', 1, [Microsoft.Win32.RegistryValueKind]::DWord)
+    $k.SetValue('RecordedAt', (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz'), [Microsoft.Win32.RegistryValueKind]::String)
+    $k.Close()
+    $base.Close()
+    Write-Log "fw record written: HKLM\$fwKey\Rules = $($fwCreated -join ' | ')"
+  } catch {
+    Write-Log "WARN: write fw record failed: $($_.Exception.Message)"
+  }
+} else {
+  Write-Log "WARN: no fw rule created, fw record skipped"
+}
 
 # 0.2-08：服务包装层 tools\sunshinesvc.exe（上游预编译，我们不构建它）每次服务启动都会往
 # config\telemetry\service_lifecycle.jsonl 追加本地生命周期记录（只有时间戳/PID/退出码/耗时等数字和固定词，

@@ -110,21 +110,32 @@
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.SunMoonLink"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "SunMoonLink"
 
-  StrCpy $7 "0"
-  ${IfNot} ${Silent}
-    MessageBox MB_YESNO|MB_ICONQUESTION \
-      "要一并删除用户配置吗？（证书、私钥、配对记录无论如何都会清除）$\r$\n$\r$\n包括：$INSTDIR\config 下的 apps.json、sunshine.conf 等用户配置$\r$\n$\r$\n选「否」= 保留这两份用户配置，重装后应用清单和 host 配置不用重填；$\r$\n证书、私钥、配对信任名单一律不保留，重装后需要重新配对一次。" \
-      IDNO sml_keep_config
+  ; 0.3-27：用户亲手点卸载时，默认项是「彻底删除」。
+  ; 0.3-29：静默卸载（/S，无人值守 —— 覆盖安装/升级时旧版卸载器就是这样被调起来的）
+  ;         默认改成「保留配置」：静默卸载不是用户的选择，必须保守，宁留不删。
+  ;         两条路径都把「走的是哪条、为什么」写进 teardown 日志，便于事后分辨。
+  ${If} ${Silent}
+    StrCpy $7 "0"
+    StrCpy $R1 "silent=/S unattended (upgrade path likely), default keep config"
+  ${Else}
     StrCpy $7 "1"
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON1 \
+      "卸载时本机数据怎么处理？$\r$\n$\r$\n【是 = 彻底删除，默认】$\r$\n全删 config：应用清单 apps.json、host 配置 sunshine.conf、主机配对状态 sunshine_state.json、主机身份证书、客户端私钥、运行日志。$\r$\n后果：配对关系一并断掉，重装后必须重新配对一次才能串流。$\r$\n$\r$\n【否 = 保留配置】$\r$\n保留 apps.json、sunshine.conf 与其 .bak 备份，以及配对凭据（sunshine_state.json、主机身份证书、客户端私钥）。$\r$\n好处：会保住应用清单、host 配置与主机身份（实测保留模式卸载→重装后本机 uniqueid 不变、安装日志为 config preserved）；当前版本覆盖安装后如仍需重新配对属正常。$\r$\n风险：本机的配对身份还留在磁盘上，别人拿到这些文件就能冒用这台机器的身份；确定机器不会落到别人手里再选这个。$\r$\n$\r$\n两种模式都会删：local-auth.token、startup_guard.json、sunshine.log.* 与缓存目录。" \
+      IDNO sml_keep_config
+    StrCpy $R1 "interactive=user clicked uninstall, default delete"
+    Goto sml_mode_done
     sml_keep_config:
+    StrCpy $7 "0"
+    StrCpy $R1 "interactive=user clicked uninstall, chose keep"
+    sml_mode_done:
   ${EndIf}
 
   ; 先跑 teardown：停/删服务、删防火墙规则；保留配置模式下它会先清掉 config 里的可再生目录。
   ; 必须在 xcopy 备份 config 之前跑，否则清完的 telemetry/covers 等会被临时副本原样拷回来。
   ${If} $7 == "1"
-    nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE} -RemoveConfig'
+    nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE} -RemoveConfig -ModeReason $\"$R1$\"'
   ${Else}
-    nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE}'
+    nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE} -ModeReason $\"$R1$\"'
   ${EndIf}
   Pop $9
   Pop $0
