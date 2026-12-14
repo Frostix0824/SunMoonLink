@@ -259,6 +259,42 @@ if ($vddRec.Count -eq 0) {
 Write-TeardownLog "uninstall begin RemoveConfig=$([bool]$RemoveConfig) InstallDir=$InstallDir"
 if ($ModeReason) { Write-TeardownLog "uninstall mode: $ModeReason" }
 
+# ---------- 0.3-41 T0-4：虚拟显示助手服务：必须先停 + 删服务，再让后面删文件 ----------
+# 顺序不可颠倒：服务在跑时 $InstallDir\tools\vdd-assistant\VddAssistant.exe 被占用，文件删不干净。
+# 助手自带 --uninstall --keep-record：只删服务/管道/快照目录，保留 VDD 记录，因为后面的驱动卸载要靠记录定位设备。
+$assistantDir = Join-Path $InstallDir 'tools\vdd-assistant'
+$assistantExe = Join-Path $assistantDir 'VddAssistant.exe'
+if (Test-Path -LiteralPath $assistantExe) {
+  $out = & $assistantExe --uninstall --keep-record 2>&1 | Out-String
+  $rc = $LASTEXITCODE
+  foreach ($line in ($out -split "`r?`n")) { if ($line.Trim()) { Write-TeardownLog "assistant: $($line.Trim())" } }
+  Write-TeardownLog "assistant uninstall rc=$rc (keep-record: 记录留给驱动卸载用)"
+  if ($rc -ne 0) {
+    Write-TeardownLog "WARN: assistant uninstall returned rc=$rc, falling back to explicit sc delete"
+    & $scExe stop SMLVddAssistant | Out-Null
+    & $scExe delete SMLVddAssistant | Out-Null
+    Start-Sleep -Seconds 1
+  }
+} else {
+  Write-TeardownLog "assistant binary not present at $assistantExe, skip"
+}
+# 0.3-41 修复：sc delete 是延迟生效的（服务会先进入标记删除状态），这里最多等 10s 再断言，
+# 避免把正常卸载判成残留；等不到才计失败。
+$swDel = [Diagnostics.Stopwatch]::StartNew()
+while ((Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) -and $swDel.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 250 }
+if (Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) {
+  Write-TeardownLog "ASSERT FAIL: assistant service still present"
+  $vddAssertFail++
+} else { Write-TeardownLog "ASSERT ok: assistant service absent" }
+$assistantData = 'C:\ProgramData\SunMoonLink\VddAssistant'
+if (Test-Path -LiteralPath $assistantData) {
+  Remove-Item -LiteralPath $assistantData -Recurse -Force -ErrorAction SilentlyContinue
+}
+if (Test-Path -LiteralPath $assistantData) {
+  Write-TeardownLog "ASSERT FAIL: assistant data dir still present: $assistantData"
+  $vddAssertFail++
+} else { Write-TeardownLog "ASSERT ok: assistant data dir absent" }
+
 # ---------- 服务：停 -> 删（逻辑不动，0.1.3-07 验收过） ----------
 $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 if ($svc) {
