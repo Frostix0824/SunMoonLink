@@ -1,14 +1,17 @@
 ﻿param(
   [Parameter(Mandatory = $true)][string]$InstallDir,
   [string]$ServiceName = 'SunshineService',
-  [switch]$RemoveConfig
+  [switch]$RemoveConfig,
+  # 0.3-29：由 installer.nsh 传进来，说明这次卸载是谁触发的、为什么这么选。
+  # 静默卸载（/S，升级流程调用）默认保留配置；交互卸载默认彻底删除。
+  [string]$ModeReason = ''
 )
 
 # 卸载：停服务 -> 删服务 -> 删防火墙 -> 按选择删配置 -> 清本机身份与缓存 -> 断言
-# 0.1.3-06：防火墙按三类匹配（精确名 SunMoonLink / 前缀 SunMoonLink-* /
-#           DisplayName=Sunshine 且 ApplicationFilter.Program 指向本项目），
-#           另保留 host-setup 自建的 SunMoonLink Core (TCP)/(UDP) 端口规则；
-#           删前把清单写进 install-log.txt。
+# 0.3-26：防火墙只删 host-setup 安装期登记在 HKLM\SOFTWARE\SunMoonLink\Firewall\Rules（64 位视图）里的名字，
+#           逐条精确等值（-ceq），不用 -like、不带通配符；没有记录就跳过并写一行日志，
+#           绝不按「名字含 Sunshine / SunMoonLink-*」猜（避免误删用户自建的独立 Sunshine 规则）。
+#           删除清单写进 install-log.txt。
 # 0.2-28（0.2-27 安装包审计第 7/6/9 条）：
 #   凭据类无条件删除 —— config\credentials（主机证书+私钥）、config\local-auth.token、
 #   config\sunshine_state.json（uniqueid/信任名单/配对口令哈希）、config\startup_guard.json，
@@ -61,6 +64,7 @@ function Remove-Hardened([string]$path) {
 }
 
 Write-TeardownLog "uninstall begin RemoveConfig=$([bool]$RemoveConfig) InstallDir=$InstallDir"
+if ($ModeReason) { Write-TeardownLog "uninstall mode: $ModeReason" }
 
 # ---------- 服务：停 -> 删（逻辑不动，0.1.3-07 验收过） ----------
 $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
@@ -75,103 +79,140 @@ if ($svc) {
   Write-TeardownLog "service $ServiceName not present"
 }
 
-# ---------- 防火墙规则 ----------
-# 候选：
-#   ① 精确 DisplayName = SunMoonLink
-#   ② 前缀 DisplayName -like 'SunMoonLink-*'（Electron/核心自建的随机端口规则，如 SunMoonLink-49731-49734）
-#   ③ DisplayName = Sunshine 且 Program 路径指向本项目目录（二次确认，防误删用户自建 Sunshine 规则）
-#   ④ host-setup 用 netsh 建的 SunMoonLink Core (TCP)/(UDP)（名字不带连字符，单独点名，保留旧行为）
-$fwTargets = New-Object System.Collections.ArrayList
+# ---------- 防火墙规则（0.3-26：只删安装期记录过的名字，逐条精确等值） ----------
+# 名字的唯一来源是 host-setup.ps1 写下的 HKLM\SOFTWARE\SunMoonLink\Firewall\Rules（64 位视图）。
+# 不再按「精确名 SunMoonLink / 前缀 SunMoonLink-* / DisplayName 含 Sunshine」这类猜法删：
+# 用户自己另装的独立 Sunshine、任何名字带 Sunshine 的规则都不在本程序名下。
+$fwKey = 'SOFTWARE\SunMoonLink\Firewall'
+$fwKeyLabel = 'HKLM\SOFTWARE\SunMoonLink\Firewall'
+$fwSkipMsg = '未找到本程序创建的防火墙规则，已跳过'
+$fwRecorded = @()
 try {
+  # 强制 64 位视图：卸载器可能是 32 位进程（WOW64），默认视图会跑去 WOW6432Node 读空。
+  $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+  $k = $base.OpenSubKey($fwKey, $false)
+  if ($k) {
+    $raw = $k.GetValue('Rules', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    if ($null -ne $raw) { $fwRecorded = @($raw) | ForEach-Object { [string]$_ } | Where-Object { $_ -ne '' } }
+    $k.Close()
+  }
+  $base.Close()
+} catch {
+  Write-TeardownLog "WARN: read firewall record failed: $($_.Exception.Message)"
+}
+
+if ($fwRecorded.Count -eq 0) {
+  # 老版本装的、记录被删的、记录没写成功：不猜、不兜底、不按名字模糊匹配
+  Write-TeardownLog ("{0}（没有安装期记录 {1}\Rules，不按名字模糊匹配；系统里其它同名或含 Sunshine 的规则一律保留）" -f $fwSkipMsg, $fwKeyLabel)
+} else {
+  Write-TeardownLog ("firewall record loaded ({0}): {1}" -f $fwRecorded.Count, ($fwRecorded -join ' | '))
   $allRules = @(Get-NetFirewallRule -ErrorAction SilentlyContinue)
   Write-TeardownLog "firewall enumeration: $($allRules.Count) rules scanned"
-  foreach ($r in $allRules) {
-    $dn = [string]$r.DisplayName
-    $prog = ''
-    $reason = ''
-    if ($dn -eq 'SunMoonLink') {
-      $reason = 'exact-name'
-    } elseif ($dn -like 'SunMoonLink-*') {
-      $reason = 'prefix-SunMoonLink-*'
-    } elseif ($dn -eq 'SunMoonLink Core (TCP)' -or $dn -eq 'SunMoonLink Core (UDP)') {
-      $reason = 'core-port'
-    } elseif ($dn -eq 'Sunshine') {
-      # 第三类必须按 Program 路径二次确认；读不到 Program 或不指向本项目就跳过，绝不按名字盲删
+  $fwTargets = New-Object System.Collections.ArrayList
+  foreach ($n in $fwRecorded) {
+    # 精确等值（-ceq），不用 -like、不带通配符
+    $hit = @($allRules | Where-Object { [string]$_.DisplayName -ceq $n })
+    if ($hit.Count -eq 0) { Write-TeardownLog "recorded rule absent, nothing to delete: '$n'"; continue }
+    foreach ($r in $hit) { [void]$fwTargets.Add($r) }
+  }
+  if ($fwTargets.Count -eq 0) {
+    Write-TeardownLog ("{0}（记录里的 {1} 条名字在当前系统里都不存在）" -f $fwSkipMsg, $fwRecorded.Count)
+  } else {
+    Write-TeardownLog "firewall rules to delete ($($fwTargets.Count)):"
+    foreach ($r in $fwTargets) { Write-TeardownLog ("  - DisplayName='{0}' Name={1}" -f $r.DisplayName, $r.Name) }
+    foreach ($r in $fwTargets) {
       try {
-        $prog = [string](Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $r -ErrorAction SilentlyContinue).Program
-      } catch { $prog = '' }
-      if ($prog -and $prog -like '*SunMoonLink*') {
-        $reason = "sunshine-program:$prog"
-      } else {
-        Write-TeardownLog "skip Sunshine rule (Program not under SunMoonLink, keep user/base rule): Name=$($r.Name) Program='$prog'"
-        continue
+        Remove-NetFirewallRule -Name $r.Name -ErrorAction Stop
+        Write-TeardownLog "deleted firewall rule Name=$($r.Name) DisplayName='$($r.DisplayName)'"
+      } catch {
+        Write-TeardownLog "WARN: delete firewall rule failed Name=$($r.Name) DisplayName='$($r.DisplayName)': $($_.Exception.Message)"
       }
     }
-    if ($reason) {
-      [void]$fwTargets.Add([pscustomobject]@{ Rule = $r; Reason = $reason; Program = $prog })
+  }
+}
+
+# 记录只用这一次，删完把子键清掉；父键空了也一并清（卸载后不留注册表残渣）
+try {
+  $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+  $k = $base.OpenSubKey($fwKey, $true)
+  if ($k) {
+    $k.Close()
+    $base.DeleteSubKeyTree($fwKey, $false)
+    Write-TeardownLog "firewall record removed: $fwKeyLabel"
+    $parent = $base.OpenSubKey('SOFTWARE\SunMoonLink', $true)
+    if ($parent) {
+      $empty = ($parent.SubKeyCount -eq 0 -and $parent.ValueCount -eq 0)
+      $parent.Close()
+      if ($empty) { $base.DeleteSubKeyTree('SOFTWARE\SunMoonLink', $false) }
     }
   }
+  $base.Close()
 } catch {
-  Write-TeardownLog "WARN: enumerate firewall rules failed: $($_.Exception.Message)"
+  Write-TeardownLog "WARN: remove firewall record failed: $($_.Exception.Message)"
 }
 
-if ($fwTargets.Count -gt 0) {
-  Write-TeardownLog "firewall rules to delete ($($fwTargets.Count)):"
-  foreach ($t in $fwTargets) {
-    $p = $t.Program
-    if (-not $p) {
-      try { $p = [string](Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $t.Rule -ErrorAction SilentlyContinue).Program } catch { $p = '' }
-    }
-    Write-TeardownLog ("  - [{0}] DisplayName='{1}' Name={2} Program='{3}'" -f $t.Reason, $t.Rule.DisplayName, $t.Rule.Name, $p)
-  }
-  foreach ($t in $fwTargets) {
-    try {
-      Remove-NetFirewallRule -Name $t.Rule.Name -ErrorAction Stop
-      Write-TeardownLog "deleted firewall rule Name=$($t.Rule.Name) DisplayName='$($t.Rule.DisplayName)'"
-    } catch {
-      Write-TeardownLog "WARN: delete firewall rule failed Name=$($t.Rule.Name) DisplayName='$($t.Rule.DisplayName)': $($_.Exception.Message)"
-    }
-  }
-} else {
-  Write-TeardownLog "firewall rules to delete: none"
-}
-
-# ---------- 配置 ----------
+# ---------- 配置（0.3-27：保留模式做实 + 残留白名单） ----------
 $cfgDir = Join-Path $InstallDir 'config'
 $assertFail = 0
+$deletedNotes = New-Object System.Collections.ArrayList
+$keptNotes = New-Object System.Collections.ArrayList
+
+# 两种模式都删的运行产物：主机本地令牌、启动守卫计数、运行日志、可再生目录。
+# 这些和配对无关，留着只是垃圾。
+$alwaysDelete = @('local-auth.token', 'startup_guard.json')
+$regenDirs = @('telemetry', 'covers', 'crashes', 'logs_archive', 'sparxie', 'components', 'art-metadata')
 
 if ($RemoveConfig) {
-  # 不保留配置：整份 config + backup 删掉，行为与旧版一致（日志要在删 backup 之前写）
-  Write-TeardownLog "RemoveConfig: deleting config + backup"
+  # 彻底删除（默认）：config 整份删掉 —— apps.json / sunshine.conf / apps.json.bak-* /
+  # sunshine_state.json / credentials / sunshine.log.* 全清，配对关系作废，重装必须重新配对。
+  Write-TeardownLog "RemoveConfig: deleting config + backup (配对凭据一并清除，重装后需重新配对一次)"
+  $cfgCount = 0
+  if (Test-Path -LiteralPath $cfgDir) { $cfgCount = @(Get-ChildItem -LiteralPath $cfgDir -Force -ErrorAction SilentlyContinue).Count }
   Remove-Hardened $cfgDir | Out-Null
+  [void]$deletedNotes.Add("config\ 整份（$cfgCount 项：apps.json、sunshine.conf、apps.json.bak-*、sunshine_state.json、credentials、sunshine.log.*）")
   Remove-Item -LiteralPath (Join-Path $InstallDir 'backup') -Recurse -Force -ErrorAction SilentlyContinue
   if (Test-Path -LiteralPath $cfgDir) {
     Write-TeardownLog "ASSERT FAIL: config still present after RemoveConfig: $cfgDir"
     $assertFail = 1
   }
 } else {
-  # 0.2-28：凭据类一律不保留（审计第 7 条）。无论保留配置与否都删。
-  $credItems = @(
-    'credentials',       # host cacert.pem + cakey.pem（主机身份证书与私钥）
-    'local-auth.token',  # 本机登录/本地配对令牌，core 每次启动轮换，删掉不影响重装
-    'sunshine_state.json', # 主机 uniqueid + 已配对设备信任名单 + 配对口令哈希
-    'startup_guard.json'   # 启动守卫计数
-  )
-  foreach ($c in $credItems) {
+  # 保留模式（0.3-27）：保住配对关系 ——
+  #   sunshine_state.json（主机配对状态 + 信任名单）、credentials（主机身份证书/私钥）、
+  #   %LOCALAPPDATA%\SunMoonLink\client.{crt,key,uid}（客户端私钥）都不删，重装后免重新配对；
+  #   用户配置 apps.json / sunshine.conf / apps.json.bak-* 也留。
+  # 只清运行产物：local-auth.token、startup_guard.json、sunshine.log.*、可再生目录。
+  foreach ($c in $alwaysDelete) {
     $p = Join-Path $cfgDir $c
     if (Test-Path -LiteralPath $p) {
-      if (Remove-Hardened $p) { Write-TeardownLog "cleaned credential item: $c" }
+      if (Remove-Hardened $p) { Write-TeardownLog "cleaned runtime item: $c"; [void]$deletedNotes.Add($c) }
     }
   }
-
-  # 可再生目录：运行期随时能重建的下载物/缓存/日志（审计第 6 条 posters、第 9 条空目录）
-  foreach ($d in @('telemetry', 'covers', 'crashes', 'logs_archive', 'sparxie', 'components', 'art-metadata')) {
+  foreach ($f in @(Get-ChildItem -LiteralPath $cfgDir -Filter 'sunshine.log.*' -File -Force -ErrorAction SilentlyContinue)) {
+    if (Remove-Hardened $f.FullName) { Write-TeardownLog "cleaned runtime log: $($f.Name)"; [void]$deletedNotes.Add($f.Name) }
+  }
+  foreach ($d in $regenDirs) {
     $p = Join-Path $cfgDir $d
     if (Test-Path -LiteralPath $p) {
-      if (Remove-Hardened $p) { Write-TeardownLog "cleaned regenerable config dir: $d" }
+      if (Remove-Hardened $p) { Write-TeardownLog "cleaned regenerable config dir: $d"; [void]$deletedNotes.Add("$d\") }
     }
   }
-  Write-TeardownLog "kept user config only: apps.json / sunshine.conf (and any other non-listed files)"
+  foreach ($n in @('apps.json', 'apps.json.bak-*', 'sunshine.conf', 'sunshine_state.json', 'credentials', 'fs-app-facts.json')) {
+    if (@(Get-ChildItem -LiteralPath $cfgDir -Filter $n -Force -ErrorAction SilentlyContinue).Count -gt 0) {
+      [void]$keptNotes.Add($n)
+    }
+  }
+  Write-TeardownLog "kept pairing credentials + user config (reinstall needs no re-pair)"
+}
+
+# ---------- 卸载汇总：删了什么 / 留了什么 / 为什么留（0.3-27） ----------
+$delText = if ($deletedNotes.Count -gt 0) { $deletedNotes -join ' | ' } else { '(无)' }
+$keptText = if ($keptNotes.Count -gt 0) { $keptNotes -join ' | ' } else { '(无：彻底删除模式)' }
+Write-TeardownLog "SUMMARY deleted: $delText"
+Write-TeardownLog "SUMMARY kept: $keptText"
+if ($RemoveConfig) {
+  Write-TeardownLog "SUMMARY why: 选了彻底删除（默认），白名单清空、配对凭据一并移除，重装后必须重新配对一次；白名单以外的用户文件不在本脚本删除范围内"
+} else {
+  Write-TeardownLog "SUMMARY why: 选了保留配置，保留 apps.json / apps.json.bak-* / sunshine.conf / sunshine_state.json（配对状态）/ credentials（主机身份证书）；客户端私钥同留，重装免重新配对；只清运行产物（令牌、启动守卫、sunshine.log.*、可再生目录）；白名单以外一律不动"
 }
 
 # ---------- 本机（客户端）身份与 Electron 缓存 ----------
@@ -181,21 +222,32 @@ $profileUser = [string]$env:USERNAME
 $appDataRaw = [string]$env:APPDATA
 if ($profileUser -and $appDataRaw -and $appDataRaw -notlike '*\systemprofile*' -and $profileUser -ne 'SYSTEM') {
   # 1) 客户端私钥：%LOCALAPPDATA%\SunMoonLink\{client.crt,client.key,client.uid}
+  #    0.3-27：彻底删除模式才删；保留模式保住（否则重装要重新配对）
   $localDir = Join-Path $env:LOCALAPPDATA 'SunMoonLink'
-  foreach ($f in @('client.crt', 'client.key', 'client.uid')) {
-    $p = Join-Path $localDir $f
-    if (Test-Path -LiteralPath $p) {
-      try {
-        Remove-Item -LiteralPath $p -Force -ErrorAction Stop
-        Write-TeardownLog "cleaned client identity file: $p"
-      } catch {
-        Write-TeardownLog "WARN: clean client identity failed $p : $($_.Exception.Message)"
+  if ($RemoveConfig) {
+    foreach ($f in @('client.crt', 'client.key', 'client.uid')) {
+      $p = Join-Path $localDir $f
+      if (Test-Path -LiteralPath $p) {
+        try {
+          Remove-Item -LiteralPath $p -Force -ErrorAction Stop
+          Write-TeardownLog "cleaned client identity file: $p"
+        } catch {
+          Write-TeardownLog "WARN: clean client identity failed $p : $($_.Exception.Message)"
+        }
       }
     }
-  }
-  if ((Test-Path -LiteralPath $localDir) -and @(Get-ChildItem -LiteralPath $localDir -Force).Count -eq 0) {
-    Remove-Item -LiteralPath $localDir -Force -ErrorAction SilentlyContinue
-    Write-TeardownLog "removed empty client dir: $localDir"
+    if ((Test-Path -LiteralPath $localDir) -and @(Get-ChildItem -LiteralPath $localDir -Force).Count -eq 0) {
+      Remove-Item -LiteralPath $localDir -Force -ErrorAction SilentlyContinue
+      Write-TeardownLog "removed empty client dir: $localDir"
+    }
+  } else {
+    $keptId = @()
+    foreach ($f in @('client.crt', 'client.key', 'client.uid')) {
+      if (Test-Path -LiteralPath (Join-Path $localDir $f)) { $keptId += $f }
+    }
+    if ($keptId.Count -gt 0) {
+      Write-TeardownLog ("kept client identity files (reinstall needs no re-pair): " + ($keptId -join ', '))
+    }
   }
 
   # 2) %APPDATA%\SunMoonLink 按设计保留 config.json 等用户配置，
@@ -265,19 +317,25 @@ function Assert-Gone([string]$path, [string]$label) {
 if ($RemoveConfig) {
   $assertFail += Assert-Gone $cfgDir 'config dir'
 } else {
+  # 0.3-27 保留模式：断言只覆盖「运行产物必须清掉」，凭据/用户配置是故意留下的
   $assertTargets = @(
-    @{ Path = (Join-Path $cfgDir 'credentials'); Label = 'config\credentials' },
     @{ Path = (Join-Path $cfgDir 'local-auth.token'); Label = 'config\local-auth.token' },
-    @{ Path = (Join-Path $cfgDir 'sunshine_state.json'); Label = 'config\sunshine_state.json' },
+    @{ Path = (Join-Path $cfgDir 'startup_guard.json'); Label = 'config\startup_guard.json' },
     @{ Path = (Join-Path $cfgDir 'sparxie'); Label = 'config\sparxie (posters/tmp)' },
     @{ Path = (Join-Path $cfgDir 'components'); Label = 'config\components' }
   )
   foreach ($t in $assertTargets) { $assertFail += Assert-Gone $t.Path $t.Label }
+  foreach ($f in @(Get-ChildItem -LiteralPath $cfgDir -Filter 'sunshine.log.*' -File -Force -ErrorAction SilentlyContinue)) {
+    $assertFail += Assert-Gone $f.FullName ("config\" + $f.Name)
+  }
 }
 
 if ($profileUser -and $appDataRaw -and $appDataRaw -notlike '*\systemprofile*' -and $profileUser -ne 'SYSTEM') {
-  $clientKey = Join-Path (Join-Path $env:LOCALAPPDATA 'SunMoonLink') 'client.key'
-  $assertFail += Assert-Gone $clientKey '%LOCALAPPDATA%\SunMoonLink\client.key'
+  # 0.3-27：客户端私钥只在彻底删除模式下断言「必须没了」；保留模式是故意留着的
+  if ($RemoveConfig) {
+    $clientKey = Join-Path (Join-Path $env:LOCALAPPDATA 'SunMoonLink') 'client.key'
+    $assertFail += Assert-Gone $clientKey '%LOCALAPPDATA%\SunMoonLink\client.key'
+  }
 
   # %APPDATA%：缓存目录里不应再有 0 字节文件，也不应留下空目录
   $appDataDir = Join-Path $env:APPDATA 'SunMoonLink'
