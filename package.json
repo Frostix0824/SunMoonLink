@@ -70,6 +70,15 @@
       {
         "from": "installer/host-teardown.ps1",
         "to": "resources/host-teardown.ps1"
+      },
+      {
+        "from": "installer/vdd",
+        "to": "resources/vdd",
+        "filter": ["**/*", "!*.bak*", "!*.bak-*"]
+      },
+      {
+        "from": "tools/vdd-manifest.json",
+        "to": "resources/vdd/manifest.json"
       }
     ],
     "afterPack": "build/afterPack.js",

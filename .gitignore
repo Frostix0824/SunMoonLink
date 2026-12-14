@@ -61,3 +61,12 @@ core/out/
 # 本地改前备份（.bak / .bak-YYYYMMDD-*，只留本机，绝不提交）
 *.bak
 *.bak-*
+
+# 0.3-39：随包虚拟显示器驱动（VDD by MikeTheTech）与建节点工具 nefconw.exe
+# 驱动二进制 / 工具二进制 / 上游设置模板一律不入 Git，只入 tools/vdd-manifest.json（文件名 + bytes + sha256），
+# 跟 host/sunshine.exe 同一套规矩。许可证文本（*.txt）要提交。
+/installer/vdd/*.inf
+/installer/vdd/*.cat
+/installer/vdd/*.dll
+/installer/vdd/vdd_settings.xml
+/installer/vdd/tools/*.exe
