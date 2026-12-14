@@ -1660,6 +1660,29 @@ const MODES = [
   { k:'exclusive', n:'独占虚拟屏',  d:'只串流虚拟屏，隐藏本机物理桌面', ic:'i-vlock', ok:true }
 ];
 
+/* 0.3-41 收尾 W4：扩展虚拟屏这一条能不能选，必须问被控端（GET /sml/vdd/status），不靠猜。
+   没装助手 / 服务没启 / 记录对不上 / 设备被手动禁用 → 置灰 + 一句人话；点不动就别装成能点。 */
+const VDD_CACHE = new Map(); // devId 或 host → { checked, ok, error, detail }
+function vddOf(d){
+  if(!d || !d.host) return { checked:true, ok:false, error:'这台设备还没填 IP' };
+  const k = d.id || d.host;
+  const hit = VDD_CACHE.get(k);
+  if(hit) return hit;
+  VDD_CACHE.set(k, { checked:false, ok:false, error:'正在检查虚拟屏…' });
+  (async () => {
+    let r = { ok:false, error:'没有回复' };
+    try{
+      const bridge = window.sunmoon && window.sunmoon.renderer;
+      r = bridge && bridge.vddStatus ? await bridge.vddStatus({ host: d.host }) : { ok:false, error:'当前环境没有原生桥' };
+    }catch(e){
+      r = { ok:false, error: String((e && e.message) || e) };
+    }
+    VDD_CACHE.set(k, { checked:true, ok: !!r.ok, error: r.error || '', detail: r.detail || '' });
+    render();
+  })();
+  return VDD_CACHE.get(k);
+}
+
 const WALL = (id='w') => `
 <svg class="art" viewBox="0 0 900 400" preserveAspectRatio="xMidYMid slice">
   <defs>
@@ -2078,18 +2101,26 @@ function viewHost(){
         <button class="fcbtn" data-act="fold" data-f="modes" title="展开/收起"><svg class="ic chev"><use href="#i-chev"/></svg></button>
       </div>
       <div class="fold-b"><div class="fb-in">
-        ${MODES.map(m=>`
-          <div class="mode ${S.mode===m.k?'on':''} ${m.ok?'':'dis'}"
-               data-act="${m.ok?'mode':'toast'}" data-k="${m.k}"
-               data-msg="当前设备不支持独占虚拟屏（需被控端安装虚拟显示驱动）">
+        ${MODES.map(m=>{
+          /* 只有「扩展虚拟屏」这一条的可用性来自被控端实况；其余三条这份卡不动（0.3-38 的置灰清单照旧）。 */
+          const v = (m.k === 'extend') ? vddOf(d) : null;
+          const ok = v ? !!v.ok : !!m.ok;
+          const msg = v ? (v.ok ? '' : v.error) : '当前设备不支持独占虚拟屏（需被控端安装虚拟显示驱动）';
+          // 置灰说明里已经有「不可用：」前缀，这里把 host 侧的「虚拟屏不可用：」前缀去掉，避免重复两遍
+          const vErr = v && !v.ok ? String(v.error || '').replace(/^虚拟屏不可用[：:]\s*/, '') : '';
+          return `
+          <div class="mode ${S.mode===m.k?'on':''} ${ok?'':'dis'}"
+               data-act="${ok?'mode':'toast'}" data-k="${m.k}"
+               data-msg="${esc(msg)}">
             <div class="mode-ic"><svg class="ic"><use href="#${m.ic}"/></svg></div>
             <div class="mode-tx">
               <div class="t">${m.n}</div>
-              <div class="d">${m.d}</div>
+              <div class="d">${m.d}${(m.k==='extend' && v && !v.ok && v.checked) ? '（不可用：' + esc(vErr) + '）' : ''}</div>
             </div>
             <div class="pick"><svg class="ic"><use href="#i-check"/></svg></div>
           </div>
-          ${S.mode === m.k ? `<div class="mode-sub">${scrBlock(m.k)}</div>` : ''}`).join('')}
+          ${S.mode === m.k ? `<div class="mode-sub">${scrBlock(m.k)}</div>` : ''}`;
+        }).join('')}
       </div></div>
     </div>
 
@@ -3838,12 +3869,19 @@ async function videoMount(tab){
   /* V0.1：设备内恒一路，所以平分不启用——screenCount 恒为 1，smcore 拿到的就是全额预算。
    * 平分代码留在主进程里，V1.x 开多屏同时显示时把屏数真正传下来即可。 */
   const screens = 1;
+  /* 0.3-41 收尾：只有「扩展虚拟屏」这一档会额外告诉主进程先切屏；
+     物理屏（以及还没做的独占两档）照旧什么也不传。 */
+  const vddAsk = (tb.mode === 'extend' || S.mode === 'extend') ? { mode: 'extend' } : {};
   const res = await window.sunmoon.renderer.mount({
-    key: sessKeyOf(tb.id), slot: rect, host: dev.host, ...req,
+    key: sessKeyOf(tb.id), slot: rect, host: dev.host, ...req, ...vddAsk,
     screenCount: screens, bitrateTotal: Number(req.bitrate || 0)
   });
   if(!res || !res.ok){
-    toast('挂载失败：' + ((res && res.error) || '未知错误'));
+    const why = (res && res.error) || '未知错误';
+    /* 虚拟屏那边拒绝时，错误里已经写明是哪一步（status/enable/mode/output_name），
+       这里原样透给用户，别糊成「未知错误」。 */
+    toast('挂载失败：' + why, res && res.vddStep ? 8000 : 4000);
+    if(res && res.vddStep) VDD_CACHE.delete(dev.id || dev.host);   // 状态变了，下次重查
     probeDevice(dev && dev.id, 'connect-fail');   // 0.2-23：点连接失败也算一次接触
     return;
   }
@@ -5597,7 +5635,12 @@ document.addEventListener('click', async e=>{
 
   if(act==='device'){ openDevice(el.dataset.id); return; }
 
-  if(act==='mode'){ S.mode = el.dataset.k; render(); return; }
+  if(act==='mode'){
+    S.mode = el.dataset.k;
+    /* 0.3-41 收尾 W4：选虚拟屏要先把代价说清楚（切换会重挂一次会话）。 */
+    if(S.mode === 'extend') toast('已切到扩展虚拟屏 · 下一路会话会重挂约 2 秒', 5000);
+    render(); return;
+  }
 
   if(act==='screen'){
     const dv = curDev();
