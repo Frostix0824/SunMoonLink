@@ -10,9 +10,16 @@
 
 !define SML_SERVICE "SunshineService"
 
+; 0.3-33：外部程序一律用绝对路径（$SYSDIR），不再写裸名字。
+; 现场复现：PATH 不含 System32 的 shell 里启动安装/卸载器，nsExec 里裸写的 powershell.exe /
+; taskkill.exe 会 ENOENT —— setup/teardown 被静默跳过：装完没有 install-log，卸载时服务没停、
+; 日志没落，卸载流程却照样跑完并显示成功。破坏性操作不许这样静默失败。
+; 注：这不是补 $env:PATH，PATH 只是被绕开的隐患，路径直接从系统目录取。
+!define SML_PSEXE "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
+
 ; ---------- 小工具：跑一条命令，把输出留在 $0 里（命令里不许出现单引号） ----------
 !macro SML_RUN_PS COMMAND
-  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -Command "${COMMAND}"'
+  nsExec::ExecToStack '"${SML_PSEXE}" -NoProfile -NonInteractive -Command "${COMMAND}"'
   Pop $9          ; 退出码
   Pop $0          ; 输出
 !macroend
@@ -34,18 +41,26 @@
   FileWrite $5 "if (-not $$v) { exit 1 }$\r$\n"
   FileWrite $5 "Write-Output $$v$\r$\n"
   FileClose $5
-  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$4" ${RAWPATH}'
+  nsExec::ExecToStack '"${SML_PSEXE}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$4" ${RAWPATH}'
   Pop $9
   Pop $0
 !macroend
 
 ; ---------- 安装前：检测 + 提示 ----------
 !macro customInit
+  ; 0.3-33：PowerShell 找不到就别装 —— 服务、防火墙全靠它，装出个半成品比直接失败更糟。
+  ; $SYSDIR 是系统目录，与 PATH 无关；这里先校验，缺了就停下并返回非零。
+  ${IfNot} ${FileExists} "${SML_PSEXE}"
+    MessageBox MB_ICONSTOP|MB_OK "找不到 PowerShell：$\r$\n${SML_PSEXE}$\r$\n$\r$\n没有它配不了核心服务与防火墙，安装已中止（系统未做任何改动）。" /SD IDOK
+    SetErrorLevel 3
+    Quit
+  ${EndIf}
+
   ; 覆盖安装前必须先结束客户端：electron-builder 在 customInit 之后才释放文件，
   ; 不杀进程会因 SunMoonLink.exe 被占用导致退出码 2、主程序时间戳/版本不更新。
   ; 必须放在最前面：下面的 sunshine 进程探测也不能读到被占用的脏路径。
   ; taskkill 找不到进程时返回非 0，Pop 掉即可，不影响后续。
-  nsExec::ExecToStack 'taskkill.exe /IM SunMoonLink.exe /F /T'
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /IM SunMoonLink.exe /F /T'
   Pop $9
   Pop $0
 
@@ -80,11 +95,15 @@
 
 ; ---------- 安装后：交给 host-setup.ps1 做（备份 → 服务 → 配置种子 → 防火墙） ----------
 !macro customInstall
-  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-setup.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE}'
+  nsExec::ExecToStack '"${SML_PSEXE}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-setup.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE}'
   Pop $9
   Pop $0
   ${If} $9 != 0
-    MessageBox MB_ICONEXCLAMATION "核心服务没配好（退出码 $9），安装继续。$\r$\n$\r$\n打开主界面「本机」卡片详情页可看到服务未运行，$\r$\n细节看 $INSTDIR\backup\install-log.txt"
+    ; 0.3-33：setup 失败不再「安装继续」。没配好服务 = 装了个看着能开、其实连不上的半成品；
+    ; 停下并明确报错（静默安装同样返回非零，不弹窗硬等）。
+    MessageBox MB_ICONSTOP|MB_OK "核心服务没配好（退出码 $9），安装已中止。$\r$\n$\r$\n细节看 $INSTDIR\backup\install-log.txt" /SD IDOK
+    SetErrorLevel 3
+    Quit
   ${EndIf}
 
   ; 记住安装目录，Electron 侧据此定位 core 与服务
@@ -97,7 +116,14 @@
 
 ; ---------- 卸载前：先把客户端进程结束掉（托盘常驻的应用自己不会退） ----------
 !macro customUnInit
-  nsExec::ExecToStack 'taskkill.exe /IM SunMoonLink.exe /F /T'
+  ; 0.3-33：PowerShell 找不到就别开始卸载 —— teardown 全靠它（停/删服务、删防火墙规则）。
+  ; 让它「跑不起来但流程照走」等于把服务和规则留在机器上，还告诉用户卸干净了。
+  ${IfNot} ${FileExists} "${SML_PSEXE}"
+    MessageBox MB_ICONSTOP|MB_OK "找不到 PowerShell：$\r$\n${SML_PSEXE}$\r$\n$\r$\n没有它停不了服务、删不了防火墙规则，卸载已中止（什么都没删）。" /SD IDOK
+    SetErrorLevel 5
+    Quit
+  ${EndIf}
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /IM SunMoonLink.exe /F /T'
   Pop $9
   Pop $0
 !macroend
@@ -133,19 +159,40 @@
   ; 先跑 teardown：停/删服务、删防火墙规则；保留配置模式下它会先清掉 config 里的可再生目录。
   ; 必须在 xcopy 备份 config 之前跑，否则清完的 telemetry/covers 等会被临时副本原样拷回来。
   ${If} $7 == "1"
-    nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE} -RemoveConfig -ModeReason $\"$R1$\"'
+    nsExec::ExecToStack '"${SML_PSEXE}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE} -RemoveConfig -ModeReason $\"$R1$\"'
   ${Else}
-    nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE} -ModeReason $\"$R1$\"'
+    nsExec::ExecToStack '"${SML_PSEXE}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $\"$INSTDIR\resources\host-teardown.ps1$\" -InstallDir $\"$INSTDIR$\" -ServiceName ${SML_SERVICE} -ModeReason $\"$R1$\"'
   ${EndIf}
   Pop $9
   Pop $0
 
+  ; 0.3-33：teardown 没跑成功就停下，不许默默删完目录就结束。
+  ; 以前这里只 Pop 掉退出码，紧接着 customRemoveFiles 里 RMDir /r "$INSTDIR" 照删 ——
+  ; 服务还在、防火墙规则还在、日志也没落，用户看到的却是「卸载成功」。
+  ; 现在：安装目录和配置一个都不删，界面明确说「清理未完成」，并以非零退出。
+  ${If} $9 != 0
+    MessageBox MB_ICONSTOP|MB_OK "清理未完成（退出码 $9），这次卸载已停止。$\r$\n$\r$\n服务、防火墙规则、安装目录和配置都没有被删除 —— 机器还是卸载前的样子，可以重试或手工清理。$\r$\n$\r$\n卸载日志：%ProgramData%\SunMoonLink\logs\uninstall-*.log$\r$\n安装日志：$INSTDIR\backup\install-log.txt" /SD IDOK
+    SetErrorLevel 5
+    Quit
+  ${EndIf}
+
   ; 选保留：teardown 清完后再把 config 整份搬到临时目录，等文件删完再搬回来
   ${If} $7 == "0"
+    ${IfNot} ${FileExists} "$SYSDIR\xcopy.exe"
+      MessageBox MB_ICONSTOP|MB_OK "找不到 xcopy：$\r$\n$SYSDIR\xcopy.exe$\r$\n$\r$\n无法先把配置备份出来，继续卸会把配置一起删掉，卸载已停止（什么都没删）。" /SD IDOK
+      SetErrorLevel 5
+      Quit
+    ${EndIf}
     RMDir /r "$TEMP\sml-config-keep"
-    nsExec::ExecToStack 'xcopy.exe "$INSTDIR\config" "$TEMP\sml-config-keep" /E /I /H /Y /Q'
+    nsExec::ExecToStack '"$SYSDIR\xcopy.exe" "$INSTDIR\config" "$TEMP\sml-config-keep" /E /I /H /Y /Q'
     Pop $9
     Pop $0
+    ${If} $9 > 1
+      ; xcopy 退出码 0=有文件复制、1=没有文件可复制、>=2 才是真错误；真错误时不能往下删目录
+      MessageBox MB_ICONSTOP|MB_OK "保留配置失败（xcopy 退出码 $9），卸载已停止（什么都没删）。$\r$\n$\r$\n可以先手工备份 $INSTDIR\config 再重试。" /SD IDOK
+      SetErrorLevel 5
+      Quit
+    ${EndIf}
   ${EndIf}
 !macroend
 
@@ -154,7 +201,7 @@
   RMDir /r "$INSTDIR"
   ${If} ${FileExists} "$TEMP\sml-config-keep\*.*"
     CreateDirectory "$INSTDIR\config"
-    nsExec::ExecToStack 'xcopy.exe "$TEMP\sml-config-keep" "$INSTDIR\config" /E /I /H /Y /Q'
+    nsExec::ExecToStack '"$SYSDIR\xcopy.exe" "$TEMP\sml-config-keep" "$INSTDIR\config" /E /I /H /Y /Q'
     Pop $9
     Pop $0
     RMDir /r "$TEMP\sml-config-keep"

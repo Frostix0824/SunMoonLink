@@ -16,6 +16,9 @@
   `uniqueid`、`sml_peers`、`named_devices` 全程不变，安装日志为 `config preserved (existing, not seeded)`。弹框保留侧文案据此改回承诺版。
 - **卸载日志不再随安装目录一起消失**（0.3-31 起）：teardown 日志改写到 `%ProgramData%\SunMoonLink\logs\uninstall-<时间戳>.log`，卸载结束后仍可查，
   含 `uninstall mode` / `SUMMARY deleted` / `SUMMARY kept` / `SUMMARY why` / 断言结果。
+- **安装/卸载不再依赖 PATH，也不再静默失败**（0.3-33 起）：`host-setup.ps1` / `host-teardown.ps1` / `installer.nsh` 里所有外部程序一律走绝对路径
+  （`%SystemRoot%\System32\…`、NSIS 用 `$SYSDIR`），调用前 `Test-Path` 校验；缺一个就往日志写 `FATAL: required system program missing` 并返回非零。
+  卸载侧 teardown 返回非零时，卸载流程停下并明确提示「清理未完成」，安装目录与 config 一个都不删（以前是默默删完目录还显示成功）。
 
 ### 编解码
 
