@@ -124,6 +124,13 @@
   Pop $9
   Pop $0
 
+  ; 0.3-41 T0-4：覆盖安装前必须先停掉虚拟显示助手服务，否则
+  ; $INSTDIR\resources\vdd-assistant\VddAssistant.exe 被占用，文件替换会失败。
+  ; 全新安装时服务不存在，下面的 stop 返回非 0 是正常的，不影响流程。
+  !insertmacro SML_RUN_PS "if (Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) { Stop-Service -Name 'SMLVddAssistant' -Force -ErrorAction SilentlyContinue; 1..40 | ForEach-Object { if ((Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue).Status -eq 'Stopped') { break }; Start-Sleep -Milliseconds 300 } }"
+  Pop $9
+  Pop $0
+
   ReadRegStr $1 HKLM "SYSTEM\CurrentControlSet\Services\${SML_SERVICE}" "ImagePath"
 
   ${If} $1 == ""
@@ -185,6 +192,13 @@
     Quit
   ${EndIf}
   nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /IM SunMoonLink.exe /F /T'
+  Pop $9
+  Pop $0
+
+  ; 0.3-41 T0-4：覆盖安装前必须先停掉虚拟显示助手服务，否则
+  ; $INSTDIR\resources\vdd-assistant\VddAssistant.exe 被占用，文件替换会失败。
+  ; 全新安装时服务不存在，下面的 stop 返回非 0 是正常的，不影响流程。
+  !insertmacro SML_RUN_PS "if (Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) { Stop-Service -Name 'SMLVddAssistant' -Force -ErrorAction SilentlyContinue; 1..40 | ForEach-Object { if ((Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue).Status -eq 'Stopped') { break }; Start-Sleep -Milliseconds 300 } }"
   Pop $9
   Pop $0
 !macroend
@@ -268,3 +282,4 @@
     RMDir /r "$TEMP\sml-config-keep"
   ${EndIf}
 !macroend
+

@@ -744,6 +744,50 @@ try {
   Write-Log "WARN: clear config\telemetry failed: $($_.Exception.Message)"
 }
 
+# ======================= 0.3-41 T0-4：虚拟显示特权助手（随包安装） =======================
+# 安装顺序：驱动(Install-Vdd) → host 服务 → 助手服务。
+#   助手在驱动之后装：它的启动自检只读 HKLM\SOFTWARE\SunMoonLink\Vdd 记录 + 按硬件 ID 枚举设备，
+#   驱动没装时读不到记录 → 自检判"无快照/无记录"直接干净启动，不会崩。
+# 助手 exe 落在 $InstallDir\tools\vdd-assistant\，服务 ImagePath 指向它（卸载时先停服务再删文件）。
+# 助手只开本地命名管道，不监听外部端口；启用失败按 FATAL 处理，exit 3，不静默放行。
+$assistantSrc = Join-Path $InstallDir 'resources\vdd-assistant'
+$assistantDir = Join-Path $InstallDir 'tools\vdd-assistant'
+$assistantExe = Join-Path $assistantDir 'VddAssistant.exe'
+if (-not (Test-Path -LiteralPath (Join-Path $assistantSrc 'VddAssistant.exe'))) {
+  Write-Log "FATAL: assistant payload missing: $assistantSrc\VddAssistant.exe（安装包不完整）"
+  Write-Log "install ABORTED (exit 4): assistant payload missing. log=$logFile"
+  exit 4
+}
+New-Item -ItemType Directory -Force -Path $assistantDir | Out-Null
+Copy-Item -LiteralPath (Join-Path $assistantSrc 'VddAssistant.exe') -Destination $assistantExe -Force
+$assistantClient = Join-Path $assistantSrc 'vddc.ps1'
+if (Test-Path -LiteralPath $assistantClient) {
+  Copy-Item -LiteralPath $assistantClient -Destination (Join-Path $assistantDir 'vddc.ps1') -Force
+}
+$assistantMeta = Get-Item -LiteralPath $assistantExe
+Write-Log "assistant staged: $assistantExe ($($assistantMeta.Length) bytes)"
+$assistOut = & $assistantExe --install 2>&1 | Out-String
+$assistRc = $LASTEXITCODE
+foreach ($line in ($assistOut -split "`r?`n")) { if ($line.Trim()) { Write-Log "assistant: $($line.Trim())" } }
+Write-Log "assistant --install rc=$assistRc"
+if ($assistRc -ne 0) {
+  Write-Log "install ABORTED (exit 3): assistant install failed rc=$assistRc. log=$logFile"
+  exit 3
+}
+# 0.3-41 修复：sc start 是异步的，刚返回时服务是 StartPending，不能立刻断言 Running，
+# 否则正常安装也会被判成失败（实测 R1 覆盖安装 exit=3 就是这个竞态）。这里最多等 15s。
+$assistSvc = $null
+for ($i = 0; $i -lt 60; $i++) {
+  $assistSvc = Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue
+  if ($assistSvc -and $assistSvc.Status -eq 'Running') { break }
+  Start-Sleep -Milliseconds 250
+}
+Write-Log "assistant service: status=$($assistSvc.Status) startType=$($assistSvc.StartType)"
+if (-not $assistSvc -or $assistSvc.Status -ne 'Running') {
+  Write-Log "install ABORTED (exit 3): assistant service not running after 15s. log=$logFile"
+  exit 3
+}
+
 $finalStatus = (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue).Status
 $finalPath = (Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -ErrorAction SilentlyContinue).ImagePath
 Write-Log "final: status=$finalStatus imagePath=$finalPath"
