@@ -16,6 +16,18 @@
 - enet、nanors 为 MIT，兼容。
 - 各库的完整许可证原文随 submodule 一起存在（`LICENSE` / `LICENSE.txt`），本文件只做索引，不复制正文。
 
+## 随包第三方二进制（非 submodule，不入库）
+
+随安装包分发、但不参与链接、也不进 Git 的两份第三方二进制（0.3-39 起）：
+
+| 路径 | 版本 | 许可证 | 用途 |
+| --- | --- | --- | --- |
+| `installer/vdd/MttVDD.inf|cat|dll`（打包到 `resources/vdd/`） | Virtual Display Driver 26.12.3（`VirtualDrivers/Virtual-Display-Driver`） | MIT | 虚拟显示器驱动（UMDF2 + IddCx 用户态）。cat 由 SignPath Foundation 签，非微软 WHQL |
+| `installer/vdd/tools/nefconw.exe` | NefCon v1.21.1（`nefarius/nefcon`） | MIT | 创建 `Root\MttVDD` 枚举设备节点（`pnputil` 只能装进 DriverStore，不能造设备实例） |
+
+两份许可证原文随包提交：`installer/vdd/VDD-LICENSE.txt`、`installer/vdd/tools/nefcon-LICENSE.txt`。二进制本身按 host 二进制的同样口径处理——
+放在 `.gitignore` 里、不进 Git，只由 `tools/vdd-manifest.json` 记录大小与 SHA256 供安装时校验。
+
 ## 更新方式
 
 ```powershell

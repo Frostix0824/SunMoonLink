@@ -39,6 +39,381 @@ $netshExe = Resolve-SystemExe 'netsh.exe'
 $regExe = Resolve-SystemExe 'reg.exe'
 Write-Log "tool paths (absolute): sc=$scExe netsh=$netshExe reg=$regExe"
 
+# ======================= 0.3-39 虚拟显示器驱动（VDD）随包安装 =======================
+# 本卡只做「驱动装进来 / 卸干净」，四种屏幕模式的任何逻辑都不在这里（下一张卡）。
+# 关键事实（实机验证见 docs/0.3-39-VDD随包与安装卸载.md）：
+#   1) 驱动包 MttVDD.inf 是 UMDF2 + IddCx 用户态驱动（无自有内核 .sys），签名是 SignPath Foundation
+#      （第三方 OSS 代码签名，非微软 WHQL）。Win11 安全启动开启下也能装，不需要关安全启动、
+#      不需要 testsigning —— 但装包前必须把发布者证书导入 LocalMachine\TrustedPublisher，
+#      否则 drvinst 会弹「你想安装这个设备软件吗」的交互框，静默安装会永久卡住。
+#   2) pnputil 只能把驱动包装进 DriverStore，造不出设备实例；建 ROOT 设备节点用随包的 nefconw.exe。
+#   3) VDD 缺省 settings 是 monitors.count=1：设备一启动就会立刻多出一块扩展屏。
+#      所以「已安装、未启用」= 建设备节点后立刻禁用（禁用后监视器子节点变 phantom，桌面不多屏）。
+#   4) 只处理我们登记过的那一份：按 Provider(MikeTheTech) + 硬件 ID(Root\MttVDD) 精确匹配，
+#      机器上已有的第三方虚拟显示器（Parsec / GameViewer / Zako 等）一个字都不碰；
+#      若同款 VDD 已存在但不是本程序装的（用户自装）→ 整体跳过，不覆盖、不删除。
+$vddPayload = Join-Path $InstallDir 'resources\vdd'
+$vddManifestPath = Join-Path $vddPayload 'manifest.json'
+$vddRecordKey = 'SOFTWARE\SunMoonLink\Vdd'
+$vddSettingsDir = 'C:\VirtualDisplayDriver'
+$pnputilExe = Resolve-SystemExe 'pnputil.exe'
+
+function Read-VddRecord {
+  $out = @{}
+  try {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $k = $base.OpenSubKey($vddRecordKey, $false)
+    if ($k) {
+      foreach ($n in $k.GetValueNames()) { $out[$n] = $k.GetValue($n) }
+      $k.Close()
+    }
+    $base.Close()
+  } catch { Write-Log "WARN: read vdd record failed: $($_.Exception.Message)" }
+  return $out
+}
+
+function Set-VddRecord([hashtable]$values) {
+  # 强制 64 位视图，理由同防火墙记录：32 位（WOW64）安装器拉起来时默认视图会落到 WOW6432Node，记录等于丢了
+  try {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $k = $base.CreateSubKey($vddRecordKey)
+    foreach ($name in @($values.Keys)) {
+      $v = $values[$name]
+      if ($v -is [string[]]) { $k.SetValue($name, [string[]]$v, [Microsoft.Win32.RegistryValueKind]::MultiString) }
+      else { $k.SetValue($name, [string]$v, [Microsoft.Win32.RegistryValueKind]::String) }
+    }
+    $k.Close()
+    $base.Close()
+    return $true
+  } catch {
+    Write-Log "WARN: write vdd record failed: $($_.Exception.Message)"
+    return $false
+  }
+}
+
+function Remove-VddRecord {
+  try {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $k = $base.OpenSubKey($vddRecordKey, $true)
+    if ($k) { $k.Close(); $base.DeleteSubKeyTree($vddRecordKey, $false); Write-Log "vdd record removed: HKLM\$vddRecordKey" }
+    $parent = $base.OpenSubKey('SOFTWARE\SunMoonLink', $true)
+    if ($parent) {
+      $empty = ($parent.SubKeyCount -eq 0 -and $parent.ValueCount -eq 0)
+      $parent.Close()
+      if ($empty) { $base.DeleteSubKeyTree('SOFTWARE\SunMoonLink', $false) }
+    }
+    $base.Close()
+  } catch { Write-Log "WARN: remove vdd record failed: $($_.Exception.Message)" }
+}
+
+# 硬件 ID 精确等值匹配（不按 friendly name / DisplayName 猜）。CIM 只列在场设备，正好用来判「是不是有人先装了」
+function Get-VddDevices([string]$hwid) {
+  $hits = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object {
+      (@($_.HardwareID) | Where-Object { $_ -ieq $hwid }).Count -gt 0
+    })
+  return @($hits | ForEach-Object {
+      [pscustomobject]@{
+        InstanceId = [string]$_.PNPDeviceID
+        Status     = [string]$_.Status
+        ProblemCode = [int]$_.ConfigManagerErrorCode
+        HardwareID = @($_.HardwareID)
+      }
+    })
+}
+
+function Get-VddEntityByInstance([string]$instanceId) {
+  $hit = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { [string]$_.PNPDeviceID -ieq $instanceId })
+  if ($hit.Count -eq 0) { return $null }
+  return [pscustomobject]@{ InstanceId = [string]$hit[0].PNPDeviceID; Status = [string]$hit[0].Status; ProblemCode = [int]$hit[0].ConfigManagerErrorCode; HardwareID = @($hit[0].HardwareID) }
+}
+
+# DriverStore 里的包：Original Name + Provider Name + Driver Version 三项精确匹配才算我们的那份
+function Get-VddStorePackages([string]$infName, [string]$provider, [string]$knownVersion) {
+  $raw = & $pnputilExe /enum-drivers 2>&1 | Out-String
+  $blocks = $raw -split "(?:\r?\n){2,}"
+  $found = @()
+  foreach ($b in $blocks) {
+    if ($b -notmatch '(?m)^\s*Original Name:\s*(.+)$') { continue }
+    $origName = $Matches[1].Trim()
+    if ($origName -ine $infName) { continue }
+    $pub = ''; $prov = ''; $ver = ''
+    if ($b -match '(?m)^\s*Published Name:\s*(.+)$') { $pub = $Matches[1].Trim() }
+    if ($b -match '(?m)^\s*Provider Name:\s*(.+)$') { $prov = $Matches[1].Trim() }
+    if ($b -match '(?m)^\s*Driver Version:\s*(.+)$') { $ver = $Matches[1].Trim() }
+    if ($provider -and $prov -ine $provider) { Write-Log "vdd: skip store package $pub ($origName) provider=$prov (not ours)"; continue }
+    if ($knownVersion -and $ver -and ($ver -notlike "*$knownVersion*")) { Write-Log "vdd: store package $pub version=$ver (expected $knownVersion)" }
+    $found += [pscustomobject]@{ PublishedName = $pub; OriginalName = $origName; Provider = $prov; Version = $ver }
+  }
+  return $found
+}
+
+function Add-VddPublisherCerts([string]$catPath) {
+  # 从 .cat 里取出整条证书链（叶+中间+根），只补进 LocalMachine\TrustedPublisher 里缺的那几张
+  $added = @()
+  $col = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection
+  $col.Import([IO.File]::ReadAllBytes($catPath))
+  $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
+  $store.Open('ReadWrite')
+  foreach ($c in $col) {
+    $exists = @($store.Certificates | Where-Object { $_.Thumbprint -eq $c.Thumbprint }).Count
+    if ($exists -eq 0) {
+      $store.Add($c)
+      $added += $c.Thumbprint
+      Write-Log "vdd: publisher cert added to TrustedPublisher: $($c.Subject) [$($c.Thumbprint)]"
+    } else {
+      Write-Log "vdd: publisher cert already trusted, kept: [$($c.Thumbprint)]"
+    }
+  }
+  $store.Close()
+  return $added
+}
+
+function Remove-VddPublisherCerts([string[]]$thumbs) {
+  # 只按记录里的指纹删（绝不按 Subject 模糊匹配），漏删/多删都记日志
+  $removed = @()
+  $left = @()
+  if (-not $thumbs -or $thumbs.Count -eq 0) { return [pscustomobject]@{ Removed = $removed; Left = $left } }
+  $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
+  $store.Open('ReadWrite')
+  foreach ($tp in $thumbs) {
+    $hit = @($store.Certificates | Where-Object { $_.Thumbprint -eq $tp })
+    if ($hit.Count -eq 0) { continue }
+    foreach ($c in $hit) { $store.Remove($c) }
+    $removed += $tp
+  }
+  $store.Close()
+  $store.Open('ReadOnly')
+  foreach ($tp in $thumbs) {
+    if (@($store.Certificates | Where-Object { $_.Thumbprint -eq $tp }).Count -gt 0) { $left += $tp }
+  }
+  $store.Close()
+  return [pscustomobject]@{ Removed = $removed; Left = $left }
+}
+
+# 回滚 / 卸载共用：按记录精确移除「本程序装的那一份」，重复跑不报错（幂等）
+function Remove-VddArtifacts([hashtable]$rec, [string]$why, [string]$hwid) {
+  Write-Log "vdd: removing installed artifacts ($why)"
+  $recDev = [string]$rec['DeviceInstanceId']
+  $recPub = [string]$rec['PublishedName']
+  $recCerts = @($rec['AddedCertThumbs'] | Where-Object { $_ })
+  $recSettingsCreated = [string]$rec['SettingsCreated']
+  $recChildren = @($rec['MonitorInstanceIds'] | Where-Object { $_ })
+
+  # 1) 先删记录过的监视器子节点（禁用状态下它们是 phantom，父节点删掉后不会自己消失）
+  foreach ($child in $recChildren) {
+    $d = @(Get-PnpDevice -InstanceId $child -ErrorAction SilentlyContinue)
+    if ($d.Count -eq 0) { Write-Log "vdd: recorded monitor node already gone: $child"; continue }
+    & $pnputilExe /remove-device $child 2>&1 | ForEach-Object { Write-Log "vdd: remove-device($child): $_" }
+    Write-Log "vdd: remove-device($child) rc=$LASTEXITCODE"
+  }
+
+  # 2) 删记录过的设备实例（只认实例 ID，绝不按硬件 ID 批量删 —— 那会连用户自装的同款一起删掉）
+  if ($recDev) {
+    $ent = Get-VddEntityByInstance $recDev
+    if (-not $ent) {
+      Write-Log "vdd: recorded device already gone: $recDev"
+    } elseif ((@($ent.HardwareID) | Where-Object { $_ -ieq $hwid }).Count -eq 0) {
+      Write-Log "vdd: recorded device $recDev no longer carries $hwid, left untouched"
+    } else {
+      & $pnputilExe /remove-device $recDev 2>&1 | ForEach-Object { Write-Log "vdd: remove-device($recDev): $_" }
+      Write-Log "vdd: remove-device($recDev) rc=$LASTEXITCODE"
+    }
+  } else {
+    # 兜底：本次安装中途失败时可能还没来得及记录实例 ID（刚建完节点就出错）。
+    # 安装前已确认机器上没有同款在用的虚拟显示器，此刻在场的就是本次新建的，不可能是别人的 ——
+    # 按硬件 ID 找到这些「无主的自家节点」删掉，避免回滚留下一个没有驱动的空设备。
+    $orphans = @(Get-VddDevices $hwid)
+    foreach ($o in $orphans) {
+      Write-Log "vdd: rollback fallback: removing unrecorded node $($o.InstanceId)"
+      & $pnputilExe /remove-device $o.InstanceId 2>&1 | ForEach-Object { Write-Log "vdd: remove-device($($o.InstanceId)): $_" }
+      Write-Log "vdd: remove-device($($o.InstanceId)) rc=$LASTEXITCODE"
+    }
+    if ($orphans.Count -eq 0) { Write-Log "vdd: rollback fallback: no unrecorded node found" }
+  }
+
+  # 3) 删记录过的驱动包（Published Name 精确等值）
+  if ($recPub) {
+    if (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub")) {
+      & $pnputilExe /delete-driver $recPub /uninstall /force 2>&1 | ForEach-Object { Write-Log "vdd: delete-driver($recPub): $_" }
+      Write-Log "vdd: delete-driver($recPub) rc=$LASTEXITCODE"
+    } else {
+      Write-Log "vdd: driver package already absent from store: $recPub"
+    }
+  }
+
+  # 4) 删本程序导入的发布者证书（只按指纹）
+  $certRes = Remove-VddPublisherCerts $recCerts
+  if ($certRes.Removed.Count -gt 0) { Write-Log ("vdd: publisher certs removed: " + ($certRes.Removed -join ', ')) }
+  if ($certRes.Left.Count -gt 0) { Write-Log ("WARN: vdd publisher certs still present: " + ($certRes.Left -join ', ')) }
+
+  # 5) 设置目录：只在「本程序创建」时才删（用户自装 VDD 的同名目录不动）
+  if ($recSettingsCreated -eq '1') {
+    if (Test-Path -LiteralPath $vddSettingsDir) {
+      Remove-Item -LiteralPath $vddSettingsDir -Recurse -Force -ErrorAction SilentlyContinue
+      Write-Log "vdd: settings dir removed: $vddSettingsDir"
+    } else {
+      Write-Log "vdd: settings dir already absent: $vddSettingsDir"
+    }
+  } else {
+    Write-Log "vdd: settings dir not created by us, left untouched: $vddSettingsDir"
+  }
+
+  # 6) 记录本身
+  Remove-VddRecord
+}
+
+function Install-Vdd {
+  if (-not (Test-Path -LiteralPath $vddManifestPath)) {
+    Write-Log "FATAL: vdd payload manifest missing: $vddManifestPath（安装包不完整）"
+    Write-Log "install ABORTED (exit 4): nothing was installed, service/firewall untouched. log=$logFile"
+    exit 4
+  }
+  $m = Get-Content -LiteralPath $vddManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  $drv = $m.driver
+  $hwid = [string]$drv.hardwareId
+  $infName = [string]$drv.infName
+  $provider = [string]$drv.provider
+  $drvVersion = [string]$drv.driverVersion
+
+  # --- 0) 清单核对：文件名 + 字节数 + SHA256，一个不对就中止（不装一半） ---
+  foreach ($f in @($drv.files)) {
+    $p = Join-Path $vddPayload ([string]$f.relPath)
+    if (-not (Test-Path -LiteralPath $p)) { Write-Log "FATAL: vdd payload file missing: $p"; exit 4 }
+    $len = (Get-Item -LiteralPath $p).Length
+    if ($len -ne [int64]$f.bytes) { Write-Log "FATAL: vdd payload size mismatch: $p ($len != $($f.bytes))"; exit 4 }
+    $h = (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash
+    if ($h -ne ([string]$f.sha256).ToUpperInvariant()) { Write-Log "FATAL: vdd payload sha256 mismatch: $p ($h)"; exit 4 }
+    Write-Log "vdd: payload verified $($f.relPath) ($len bytes, sha256 ok)"
+  }
+  foreach ($t in @($drv.tools)) {
+    $p = Join-Path $vddPayload ([string]$t.relPath)
+    if (-not (Test-Path -LiteralPath $p)) { Write-Log "FATAL: vdd tool missing: $p"; exit 4 }
+    $h = (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash
+    if ($h -ne ([string]$t.sha256).ToUpperInvariant()) { Write-Log "FATAL: vdd tool sha256 mismatch: $p ($h)"; exit 4 }
+    Write-Log "vdd: tool verified $($t.relPath) ($($t.product) $($t.version), sha256 ok)"
+  }
+
+  # --- 1) 现状判定：已装（我们装的）/ 用户自装同款 / 干净 ---
+  $rec = Read-VddRecord
+  $recDev = [string]$rec['DeviceInstanceId']
+  $recPub = [string]$rec['PublishedName']
+  $recEntity = $null
+  if ($recDev) { $recEntity = Get-VddEntityByInstance $recDev }
+  $oursPresent = ($null -ne $recEntity)
+  $oursDisabled = $false
+  if ($oursPresent) { $oursDisabled = ($recEntity.ProblemCode -eq 22) }   # 22 = CM_PROB_DISABLED
+  $oursPackage = $false
+  if ($recPub -and (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub"))) { $oursPackage = $true }
+
+  if ($rec.Count -gt 0 -and $oursPresent -and $oursPackage) {
+    Write-Log "vdd: already installed by us (device=$recDev package=$recPub disabled=$oursDisabled), keep as-is"
+    if (-not $oursDisabled) {
+      # 覆盖安装遇到「上一版没禁用」的半状态：补成「已安装、未启用」，不留下一块多出来的屏
+      & $pnputilExe /disable-device $recDev 2>&1 | ForEach-Object { Write-Log "vdd: disable-device($recDev): $_" }
+      Write-Log "vdd: disable-device($recDev) rc=$LASTEXITCODE"
+    }
+    return
+  }
+  if ($rec.Count -gt 0) {
+    Write-Log "vdd: record exists but artifacts incomplete (device=$oursPresent package=$oursPackage), cleaning leftovers first"
+    Remove-VddArtifacts $rec 'stale record cleanup' $hwid
+  }
+
+  $foreign = @(Get-VddDevices $hwid)
+  if ($foreign.Count -gt 0) {
+    # 硬件 ID 撞上但不是本程序装的：用户自装同款，整套跳过（不覆盖、不删除、不加证书）
+    $prov = (Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { $_.DeviceID -eq $foreign[0].InstanceId } | Select-Object -First 1).DriverProviderName
+    Write-Log "vdd: pre-existing VDD detected (not installed by us), SKIP: instance=$($foreign[0].InstanceId) provider=$prov status=$($foreign[0].Status)"
+    Write-Log "vdd: 用户已自装同款虚拟显示器，本次安装不覆盖、不删除、不改其设置"
+    return
+  }
+
+  # --- 2) 装：证书 -> 驱动包 -> 设备节点 -> 禁用。任一失败回滚到「完全没装过」 ---
+  $stage = 'cert'
+  try {
+    $added = Add-VddPublisherCerts (Join-Path $vddPayload ([string]$drv.catalogName))
+    Set-VddRecord @{ Schema = '1'; Stage = 'cert'; AddedCertThumbs = [string[]]$added; InfName = $infName; DriverVersion = $drvVersion } | Out-Null
+
+    $stage = 'add-driver'
+    $out = & $pnputilExe /add-driver (Join-Path $vddPayload $infName) 2>&1 | Out-String
+    $rc = $LASTEXITCODE
+    foreach ($line in ($out -split "`r?`n")) { if ($line.Trim()) { Write-Log "vdd: pnputil add-driver: $($line.Trim())" } }
+    Write-Log "vdd: pnputil /add-driver rc=$rc"
+    if ($rc -ne 0) { throw "pnputil /add-driver rc=$rc" }
+    $pkg = @(Get-VddStorePackages $infName $provider $drvVersion | Where-Object { $_.Provider -ieq $provider })
+    if ($pkg.Count -eq 0) { throw "driver package (Original=$infName Provider=$provider) not found in store after add-driver" }
+    $published = [string]$pkg[0].PublishedName
+    if (-not $published) { throw "cannot resolve Published Name for $infName" }
+    Write-Log "vdd: package staged as published name $published (Original=$($pkg[0].OriginalName) Provider=$($pkg[0].Provider) Version=$($pkg[0].Version))"
+    Set-VddRecord @{ Schema = '1'; Stage = 'add-driver'; AddedCertThumbs = [string[]]$added; InfName = $infName; DriverVersion = $drvVersion; PublishedName = $published } | Out-Null
+
+    $stage = 'create-device'
+    $nefcon = Join-Path $vddPayload ([string]$drv.tools[0].relPath)
+    $out = & $nefcon install (Join-Path $vddPayload $infName) $hwid --no-duplicates 2>&1 | Out-String
+    $rc = $LASTEXITCODE
+    foreach ($line in ($out -split "`r?`n")) { if ($line.Trim()) { Write-Log "vdd: nefcon: $($line.Trim())" } }
+    Write-Log "vdd: nefcon install rc=$rc"
+    if ($rc -ne 0) { throw "nefcon install rc=$rc" }
+
+    $dev = @(Get-VddDevices $hwid)
+    if ($dev.Count -eq 0) { throw "device node with hardware id $hwid not found after nefcon install" }
+    $inst = [string]$dev[0].InstanceId
+    $children = @()
+    try {
+      $kids = @(Get-PnpDeviceProperty -InstanceId $inst -KeyName 'DEVPKEY_Device_Children' -ErrorAction SilentlyContinue).Data
+      if ($kids) { $children = @($kids | Where-Object { $_ }) }
+    } catch { }
+    Write-Log "vdd: device instance=$inst status=$($dev[0].Status) problemCode=$($dev[0].ProblemCode) children=$($children -join ',')"
+    Set-VddRecord @{ Schema = '1'; Stage = 'create-device'; AddedCertThumbs = [string[]]$added; InfName = $infName; DriverVersion = $drvVersion; PublishedName = $published; DeviceInstanceId = $inst; MonitorInstanceIds = [string[]]$children } | Out-Null
+
+    # 设置目录：只有本程序第一次创建时才写；已存在（用户自装 VDD 的）不覆盖
+    $settingsCreated = '0'
+    if (-not (Test-Path -LiteralPath $vddSettingsDir)) {
+      New-Item -ItemType Directory -Force -Path $vddSettingsDir | Out-Null
+      Copy-Item -LiteralPath (Join-Path $vddPayload 'vdd_settings.xml') -Destination (Join-Path $vddSettingsDir 'vdd_settings.xml') -Force
+      $settingsCreated = '1'
+      Write-Log "vdd: settings seeded: $vddSettingsDir\vdd_settings.xml (created by us)"
+    } else {
+      Write-Log "vdd: settings dir already exists, left untouched: $vddSettingsDir"
+    }
+    # 立刻把「设置目录是不是我们建的」落进记录：万一后面（禁用/校验）失败，
+    # 回滚才知道这个目录要不要删 —— 不落记录的话回滚会把它留下变成残留。
+    Set-VddRecord @{ Schema = '1'; Stage = 'settings'; AddedCertThumbs = [string[]]$added; InfName = $infName; DriverVersion = $drvVersion; PublishedName = $published; DeviceInstanceId = $inst; MonitorInstanceIds = [string[]]$children; SettingsDir = $vddSettingsDir; SettingsCreated = $settingsCreated } | Out-Null
+
+    # 默认不启用：禁用设备节点，桌面不新增任何屏（四模式下一张卡再动）
+    $stage = 'disable'
+    & $pnputilExe /disable-device $inst 2>&1 | ForEach-Object { Write-Log "vdd: disable-device($inst): $_" }
+    Write-Log "vdd: disable-device($inst) rc=$LASTEXITCODE"
+    Start-Sleep -Seconds 2
+    $ent2 = Get-VddEntityByInstance $inst
+    $problemCode = if ($ent2) { $ent2.ProblemCode } else { -1 }
+    if ($problemCode -ne 22) { throw "device not disabled after disable-device (ConfigManagerErrorCode=$problemCode)" }
+    Write-Log "vdd: device disabled (CM_PROB_DISABLED), no virtual monitor enabled"
+
+    # 禁用之后父节点的子设备列表会变空（监视器子节点转成 phantom 并从枚举里消失），
+    # 所以把「禁用之前」抓到的 children 一起并入记录 —— 卸载时这些 phantom 监视器节点必须按实例 ID 删掉，
+    # 否则每装一次就在 PnP 里留一条隐藏设备。
+    $kids2 = @()
+    try {
+      $kids2 = @(Get-PnpDeviceProperty -InstanceId $inst -KeyName 'DEVPKEY_Device_Children' -ErrorAction SilentlyContinue).Data
+    } catch { }
+    $allKids = @(@($children) + @($kids2) | Where-Object { $_ } | Sort-Object -Unique)
+    if (@($kids2 | Where-Object { $_ }).Count -eq 0 -and $children.Count -gt 0) {
+      Write-Log "vdd: children list empty after disable, using pre-disable snapshot ($($children.Count) node(s)) for record"
+    }
+    Set-VddRecord @{ Schema = '1'; Stage = 'installed'; AddedCertThumbs = [string[]]$added; InfName = $infName; DriverVersion = $drvVersion; PublishedName = $published; DeviceInstanceId = $inst; MonitorInstanceIds = [string[]]$allKids; SettingsDir = $vddSettingsDir; SettingsCreated = $settingsCreated; InstalledAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz') } | Out-Null
+    Write-Log "vdd: install OK (driver=$drvVersion published=$published instance=$inst disabled=yes settingsCreated=$settingsCreated monitorNodes=$($allKids.Count))"
+  } catch {
+    Write-Log "FATAL: vdd install failed at stage '$stage': $($_.Exception.Message)"
+    $cur = Read-VddRecord
+    if ($cur.Count -gt 0) { Remove-VddArtifacts $cur "install rollback (stage=$stage)" $hwid }
+    Write-Log "install ABORTED (exit 4): vdd rollback done, service/firewall untouched. log=$logFile"
+    exit 4
+  }
+}
+
+Install-Vdd
+
 # 清旧版（0.9.x 试装等）残留的僵尸开机自启项：Run 值指向的 exe 已不存在就删掉。
 # 安装器在应用首次启动前跑这里，先把死链清掉；随后应用 setLoginItemSettings 会写入有效新值。
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'

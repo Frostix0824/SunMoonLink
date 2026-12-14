@@ -20,6 +20,20 @@
   （`%SystemRoot%\System32\…`、NSIS 用 `$SYSDIR`），调用前 `Test-Path` 校验；缺一个就往日志写 `FATAL: required system program missing` 并返回非零。
   卸载侧 teardown 返回非零时，卸载流程停下并明确提示「清理未完成」，安装目录与 config 一个都不删（以前是默默删完目录还显示成功）。
 
+### 虚拟显示器驱动
+
+- **VDD 随包，装得干净、卸得干净**（0.3-39 起）：安装包带一份 Virtual Display Driver（VDD by MikeTheTech，MIT，release 26.12.3）
+  与建节点用的 `nefconw.exe`（NefCon v1.21.1，MIT），`installer/vdd/` 打包进 `resources/vdd/`，二进制不入库、只入
+  `tools/vdd-manifest.json`（文件名/字节/SHA256/Provider/硬件 ID/签名说明），安装时逐文件核对，一个不符就中止整个安装。
+- **签名不是微软 WHQL**：cat 由 SignPath Foundation 签（链 GlobalSign），所以要静默装必须先把这个发布者证书静默导入
+  `LocalMachine\TrustedPublisher`（等价于用户点「始终信任」），卸载按指纹删掉；**不需要关安全启动、不需要关驱动签名强制、不需要 testsigning**。
+  不导证书的后果是弹「Windows 安全中心」确认框、静默安装直接挂住（C 机实测 >120 s 无返回）。
+- **装完默认不启用**：`pnputil` 只能进 DriverStore，建节点用 `nefconw install … Root\MttVDD`；上游 `monitors.count=0` 无效，
+  「已安装、未连接」只能靠 `pnputil /disable-device`（`ConfigManagerErrorCode=22`）。桌面屏数不变，四种屏幕模式的逻辑下一张卡再做。
+- **不碰别人的东西**：身份判据是清单登记的那份（`Provider=MikeTheTech` + `Root\MttVDD` + 我们自己的记录键），不按名字模糊匹配；
+  机器上已有用户自装的同款 → 安装打 `SKIP`、卸载打「无记录，跳过」，全程不覆盖、不删除。
+  失败即回滚（`exit 4`，日志写「service/firewall untouched」），重复装卸幂等，装后/卸后重启状态一致。见 `docs/0.3-39-VDD随包与安装卸载.md`。
+
 ### 出包
 
 - **config-template 进版本库，模板漂移出不了包**（0.3-35 起）：`host/config-template` 以前跟着 `host/` 一起被 `.gitignore` 排除，
