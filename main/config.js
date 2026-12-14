@@ -29,6 +29,14 @@ const DEFAULT_CONFIG = {
      硬解在前、软件在后是默认，不是"调优"，别为了看起来快把顺序改掉。
      codec 数组是编码家族的老开关，保留但不再当解码器优先级用。 */
   decPriority: ['d3d11va', 'software'],
+  /* 0.3-40：设置页「优先请求的编码格式」的顺序。只是「先试谁」：core 按主机 /serverinfo 报的
+     codecModes 挨个试，主机不支持就退下一个并写日志；最终用哪种由主机协商决定。
+     默认 AV1 → HEVC → H.264。界面可上下移改顺序，三项永远是这三项。 */
+  codecOrder: ['av1', 'hevc', 'h264'],
+  /* 0.3-40：格式选择从「会话菜单的编码格式下拉」搬到设置页的「优先请求的编码格式」顺序上。
+     老配置里 opts.dec 存的都是格式（H.264 编码是当年的默认值），一次性归位到「自动」，
+     让设置页的顺序真正生效；decFollowOrder 记「只迁一次」，之后用户再显式选格式不会被覆盖。 */
+  decFollowOrder: true,
   accent: 'blue',
   accentCustom: '#7c5cff',
   selfPerm: 'paired',
@@ -229,6 +237,11 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (base.opts && DEC_LABEL_ALIAS[String(base.opts.dec || '')]) {
     base.opts.dec = DEC_LABEL_ALIAS[String(base.opts.dec)];
   }
+  /* 0.3-40：解码方式只认 auto/hw/sw 三个值；脏值直接删，界面回落「自动」。 */
+  if (base.opts && base.opts.decMode !== undefined &&
+      !['auto', 'hw', 'sw'].includes(String(base.opts.decMode))) {
+    delete base.opts.decMode;
+  }
   /* 0.3-04 VRR 子项：这个开关已删除（界面上没有、也没有任何消费者）。
      老配置或在旧备份里带回来的 tg.vrr 一律丢掉，不报错、不影响其它开关。 */
   if (isPlainObject(patch.tg)) {
@@ -246,6 +259,15 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (Array.isArray(patch.decPriority)) {
     const ok = patch.decPriority.filter((d) => d === 'd3d11va' || d === 'software');
     if (ok.length > 0) base.decPriority = ok.slice(0, 2);
+  }
+  /* 0.3-40 格式顺序：只认 av1/hevc/h264；脏值丢掉，缺的那项补在最后，顺序本身原样保留。 */
+  if (Array.isArray(patch.codecOrder)) {
+    const ok = ['av1', 'hevc', 'h264'];
+    const list = patch.codecOrder.filter((c) => ok.includes(c));
+    if (list.length > 0) {
+      for (const k of ok) if (!list.includes(k)) list.push(k);
+      base.codecOrder = list.slice(0, 3);
+    }
   }
   if (typeof patch.accent === 'string') base.accent = patch.accent;
   if (typeof patch.accentCustom === 'string') base.accentCustom = patch.accentCustom;
@@ -360,6 +382,18 @@ function createConfigStore(userDataDir) {
         }
         raw.codecMigrated = true;
       }
+      /* 0.3-40：opts.dec 从「格式选择」改成「自动 / 软件解码」。老配置里的格式值一次性归位，
+         让设置页的格式顺序成为唯一来源；decFollowOrder 只迁一次。 */
+      let decFollowMigrated = false;
+      if (isPlainObject(raw) && raw.decFollowOrder !== true) {
+        const decRaw = isPlainObject(raw.opts) ? String(raw.opts.dec || '') : '';
+        if (/av1|hevc|h\.?26[45]/i.test(decRaw)) {
+          raw.opts.dec = '自动';
+          console.log(`SMLCodec: opts.dec ${decRaw} → 自动（格式改由设置页顺序决定）`);
+        }
+        raw.decFollowOrder = true;
+        decFollowMigrated = true;
+      }
       /* 0.3-04 VRR 子项：开关删除后，老配置里可能还留着 tg.vrr。
          值没有任何消费者，这里直接丢掉并立刻落盘一次，免得它永远挂在文件里被人误会「还在生效」。 */
       let vrrDropped = false;
@@ -370,7 +404,7 @@ function createConfigStore(userDataDir) {
       }
       data = normalize(raw);
       // 迁移结果立刻落盘，避免渲染层还没保存就退出、下次启动重复判定
-      if (vrrDropped || (isPlainObject(raw) && raw.codecMigrated === true)) writeNow(true);
+      if (vrrDropped || decFollowMigrated || (isPlainObject(raw) && raw.codecMigrated === true)) writeNow(true);
     } catch (err) {
       if (err && err.code === 'ENOENT') {
         // 全新安装：不给假设备，列表空着等用户添加

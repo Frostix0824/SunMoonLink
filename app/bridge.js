@@ -73,6 +73,12 @@
     if (c.rd && typeof c.rd === 'object') Object.assign(S.rd, c.rd);
     // 0.2-19：默认迁移后 codec 可能只有 ['H.264'] 一项，不能再要求 length===3
     if (Array.isArray(c.codec) && c.codec.length > 0) S.codec = c.codec.slice();
+    /* 0.3-40：优先请求的编码格式顺序（三项）。脏值丢掉；缺的那项由页面 codecOrderCur 补在后面，
+       这里不替用户决定顺序。 */
+    if (Array.isArray(c.codecOrder)) {
+      const ok = c.codecOrder.filter((x) => x === 'av1' || x === 'hevc' || x === 'h264');
+      if (ok.length) S.codecOrder = ok.slice(0, 3);
+    }
     if (typeof c.accent === 'string') S.accent = c.accent;
     if (typeof c.accentCustom === 'string') S.accentCustom = c.accentCustom;
     if (typeof c.selfPerm === 'string') S.selfPerm = c.selfPerm;
@@ -131,6 +137,7 @@
       autoStart: !!S.tg.boot,
       rd: S.rd,
       codec: S.codec,
+      codecOrder: S.codecOrder,
       accent: S.accent,
       accentCustom: S.accentCustom,
       selfPerm: S.selfPerm,

@@ -1,0 +1,66 @@
+# 0.3-40 证据原文（完整日志见同名 .log，仓库 .gitignore 忽略 *.log）
+
+==== A 机 loopback：H.264 提到最前（请求=h264，主机返回 H.264） (loopback-h264-first.log) ====
+  格式顺序     : h264,av1,hevc（先试谁；主机不支持就退下一个并写 CODEC 行）
+smcore T05-B  host=127.0.0.1 pin=1234  1280x720@60 8000 kbps H.264
+CODEC order try=h264 host_support=yes -> selected=h264 (codecModes=0x1f0301)
+CODEC request=h264 order=h264,av1,hevc（主机最终用哪种看 SDP 协商）
+协商结果: 1280x720 60fps H.264 请求 8000 kbps（主机侧视频上限 5388 kbps）
+[   2.979] I stream mode: h264 1280x720 (pool 1280x720), d3d11va (NV12, zero-copy)
+DECODER selected=d3d11va hw=1
+[   3.401] I stream mode: h264 1280x720 (pool 1280x720), d3d11va (NV12, zero-copy)
+DECODER selected=d3d11va hw=1
+已停止，共收到 278 帧
+
+==== A 机 loopback：AV1 提到最前（本机主机支持 AV1，直接用 AV1） (loopback-av1-first.log) ====
+  格式顺序     : av1,hevc,h264（先试谁；主机不支持就退下一个并写 CODEC 行）
+CODEC order try=av1 host_support=yes -> selected=av1 (codecModes=0x1f0301)
+CODEC request=av1 order=av1,hevc,h264（主机最终用哪种看 SDP 协商）
+协商结果: 1280x720 60fps AV1 请求 8000 kbps（主机侧视频上限 5388 kbps）
+[   1.454] I stream mode: av1 1280x720 (pool 1280x720), d3d11va (NV12, zero-copy)
+DECODER selected=d3d11va hw=1
+已停止，共收到 209 帧
+
+==== TC572 主机（codecModes=0x180301，不支持 AV1）：AV1 提前 → 退 HEVC (tc572-av1-fallback.log) ====
+  格式顺序     : av1,hevc,h264（先试谁；主机不支持就退下一个并写 CODEC 行）
+CODEC order try=av1 host_support=no (codecModes=0x180301) -> next=hevc
+CODEC order try=hevc host_support=yes -> selected=hevc (codecModes=0x180301)
+CODEC request=hevc order=av1,hevc,h264（主机最终用哪种看 SDP 协商）
+协商结果: 1280x720 60fps HEVC 请求 8000 kbps（主机侧视频上限 5388 kbps）
+[   1.351] I stream mode: hevc 1280x720 (pool 1280x720), d3d11va (NV12, zero-copy)
+DECODER selected=d3d11va hw=1
+已停止，共收到 104 帧
+
+==== 仅硬解 + 注入 d3d11va 失败：明报，selected=none forced=d3d11va，没有软解 (force-hw-fail.log) ====
+DECODER try=d3d11va result=fail reason=injected(SML_DECODER_FAIL) -> next=none
+DECODER selected=none forced=d3d11va reason=injected(SML_DECODER_FAIL)
+  解码器初始化失败: injected(SML_DECODER_FAIL)
+SMLINIT result=failed detail=init_timeout stage=5
+  画面初始化失败（阶段：解码器初始化），停止串流
+[stress] #1 失败：阶段 解码器初始化
+共 1 次、成功 0、超时 0、失败 1、最慢 -1 ms、中位数 -1 ms
+
+==== 仅软解（--decoder-force software）：software 路径出帧 (force-soft.log) ====
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[   1.402] I stream mode: h264 1280x720 (pool 1280x720), software (CPU decode -> NV12/P010 upload)
+DECODER try=software result=ok reason=- -> next=none
+DECODER selected=software hw=0
+  画面输出就绪: 1280x720 | 解码 h264 (H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   1.889] I stream mode: h264 1280x720 (pool 1280x720), software (CPU decode -> NV12/P010 upload)
+DECODER try=software result=ok reason=- -> next=none
+DECODER selected=software hw=0
+[   1.891] I software decode ENGAGED: pix_fmt=yuv420p, frame 1280x720
+[init] 就绪：第 1 帧已解码，T2 起 722 ms（收到 6 / 解码 1 / 显示 0 / visible=1）
+已停止，共收到 214 帧
+[stress] #1 就绪 722 ms
+
+==== App 自己发起连接（设置页 H.264 提到最前 → TC572）(core/build/stream-ui.tab1.log) ====
+  格式顺序     : h264,av1,hevc（先试谁；主机不支持就退下一个并写 CODEC 行）
+smcore T05-B  host=10.126.126.21 pin=****  1920x1080@60 10000 kbps H.264
+CODEC order try=h264 host_support=yes -> selected=h264 (codecModes=0x180301)
+CODEC request=h264 order=h264,av1,hevc（主机最终用哪种看 SDP 协商）
+协商结果: 1920x1080 60fps H.264 请求 10000 kbps（主机侧视频上限 6988 kbps）
+[   2.930] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER selected=d3d11va hw=1
+[   3.099] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER selected=d3d11va hw=1
