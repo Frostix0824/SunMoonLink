@@ -409,15 +409,19 @@ html[data-theme=dark] .filegroup .fcaret:hover{background:#252d38;color:#cfe0ff}
 .row.clickrow:hover{background:#fafbfd}
 .row.clickrow .btn-mini{border-color:#d7dbe3;color:var(--brand);background:#fff}
 /* 0.3-37：本版未接入的项（手柄）。控件留在原位但一律不可操作：
-   不给 data-act / data-opt / data-rk，就不进任何读写通道，也就不会再「假装保存」。 */
+   不给 data-act / data-opt / data-rk，就不进任何读写通道，也就不会再「假装保存」。
+   0.3-38：这套样式扩成通用——所有「界面有、实际不生效」的行都归 markUnavail() 统一处理。 */
 .row.row-unavail{background:#fbfbfd}
 html[data-theme=dark] .row.row-unavail{background:#1a1f28}
-.switch:disabled,.sel:disabled,input[type=range]:disabled{opacity:.42;cursor:not-allowed}
+.rr.row-unavail .rl{color:var(--sub)}
+.switch:disabled,.sel:disabled,input[type=range]:disabled,input[type=number]:disabled{opacity:.42;cursor:not-allowed}
 .switch:disabled:hover,.sel:disabled:hover{filter:none}
 .sld.dis{opacity:.42;pointer-events:none}
 .rua{height:26px;padding:0 9px;border-radius:7px;border:1px dashed var(--line);background:#fff;
   font-size:11px;color:var(--sub);display:inline-flex;align-items:center;flex:none;white-space:nowrap}
 html[data-theme=dark] .rua{background:#171c25}
+.row-unavail .rua{margin-left:8px}
+.gk:disabled,.btn-mini:disabled,.chip2:disabled{opacity:.42;cursor:not-allowed;pointer-events:none}
 .panel-note{margin:0;padding:11px 15px;border-bottom:1px solid var(--line-2);background:#fffdf5;
   font-size:11px;line-height:1.6;color:var(--ink-2)}
 .panel-note b{color:var(--ink)}
@@ -2148,6 +2152,132 @@ const row = (t,d,c)=>`<div class="row"><div class="rt"><span class="t">${t}</spa
    所以它既不读配置也不写配置——不是禁用了一个开关，而是这一行根本没有开关。 */
 const uaRow = (t,d)=>`<div class="row row-unavail"><div class="rt"><span class="t">${t}</span>${d?`<span class="d">${d}</span>`:''}</div><span class="rua">未接入</span></div>`;
 
+/* ===================== 0.3-38：「界面有、实际不生效」统一置灰 =====================
+   只有这一份清单，和一遍遍历（markUnavail）。HTML 里不许再逐项写 disabled——
+   要新增/恢复一项，只改这里的三行名单。
+   清单口径：这些键在 main/ 与 core/ 里都没有消费者（见 docs/0.3-37-手柄未接入.md 的假开关清单）。
+   处理动作：禁用控件 + 摘掉 data-* 读写入口（点不动、也不写 config.json）+ 打「未接入」标签。
+   以后真接了功能，把键从名单里删掉即可变亮；控件位置一直留着。 */
+const UNAVAIL_OPTS = new Set([
+  'lang',                                                  // 通用·语言（不切语言，也不回显历史值）
+  'privMask',                                              // 隐私屏·遮罩类型
+  'mouseMode', 'mouseSpeed',                               // 鼠标·模式/指针速度（lockPointer 是真的，不在名单里）
+  'kb',                                                    // 键盘·布局
+  'micMode', 'micKey', 'micDev', 'micGain',                // 麦克风·启用方式/说话快捷键/输入设备/增益
+  'fwdBps',                                                // 设备转发·带宽上限
+  'tlimit', 'aQuality',                                    // 文件传输·限速、音频·音质
+  'kBall', 'kMini'                                         // 快捷键·悬浮球/小窗（kFull、kWatch 是真的）
+]);
+const UNAVAIL_TG = new Set([
+  'nosleep',                                               // 通用·防止电脑休眠
+  'privScreen', 'privAuto',                                // 隐私屏·开关/断开后恢复
+  'winKey', 'sticky',                                      // 键盘·透传/粘滞修饰键
+  'fwdOn',                                                 // 设备转发·总开关
+  'resume', 'clip',                                        // 文件传输·断点续传/剪贴板同步
+  'audioOn', 'muteRemote',                                 // 音频·两个声音开关
+  'micNs',                                                 // 麦克风·噪声抑制
+  'gFull', 'gBall', 'gWatch', 'gMini'                      // 快捷键·四行「全局」按钮（只变外观）
+]);
+/* 没有配置键、只有一个动作的按钮：设备转发的选设备与勾选 */
+const UNAVAIL_ACTS = new Set(['fwdPick', 'fwdtog']);
+const UNAVAIL_CTL = 'button[data-act],select[data-opt],input[data-rk],input[data-key],input[data-num]';
+
+function isUnavailCtl(el){
+  const d = el.dataset;
+  if(d.act && UNAVAIL_ACTS.has(d.act)) return true;
+  // 说话快捷键那个 keyEdit 不带 data-k；带 k 的是快捷键节，按 k 判断
+  if(d.act === 'keyEdit') return !d.k || UNAVAIL_OPTS.has(d.k) || UNAVAIL_TG.has(d.k);
+  for(const v of [d.opt, d.key, d.k, d.rk, d.num]){
+    if(v && (UNAVAIL_OPTS.has(v) || UNAVAIL_TG.has(v))) return true;
+  }
+  return false;
+}
+
+/* 一遍遍历把清单里的控件全部处理掉。root 传设置页面板或串流里的三级菜单。 */
+function markUnavail(root){
+  if(!root) return 0;
+  const hit = [...root.querySelectorAll(UNAVAIL_CTL)].filter(isUnavailCtl);
+  hit.forEach((el)=>{
+    el.disabled = true;
+    el.classList.add('is-unavail');
+    if(el.classList.contains('switch') || el.classList.contains('rsw') || el.classList.contains('chip2') ||
+       el.classList.contains('gk') || el.classList.contains('tick')){
+      el.classList.remove('on');           // 中性状态：不拿历史值显示成「已开启」
+    }
+    const sld = el.closest('.sld');
+    if(sld) sld.classList.add('dis');
+    // 分段选择（前档/后档那种）：整组都摘掉高亮，不然会读成「当前选的就是它」
+    const grp = el.closest('.seg');
+    if(grp) grp.querySelectorAll('button').forEach(b=>{ b.classList.remove('on'); b.setAttribute('aria-pressed','false'); });
+    // 读写入口直接摘掉：以后就算有别人的脚本去点，也进不了配置通道
+    delete el.dataset.act; delete el.dataset.opt; delete el.dataset.key;
+    delete el.dataset.k; delete el.dataset.rk; delete el.dataset.num;
+    el.setAttribute('tabindex', '-1');
+    el.setAttribute('title', '本版本未接入');
+  });
+
+  const rows = new Set();
+  hit.forEach((el)=>{ const r = el.closest('.row, .rr'); if(r) rows.add(r); });
+  rows.forEach((row)=>{
+    const live = row.querySelectorAll('button:not([disabled]),select:not([disabled]),input:not([disabled])').length;
+    if(live === 0){
+      // 整行都不生效
+      row.classList.add('row-unavail');
+      row.querySelectorAll('button,select,input').forEach((c)=>{
+        c.disabled = true;
+        c.setAttribute('tabindex', '-1');
+        delete c.dataset.act; delete c.dataset.opt; delete c.dataset.key;
+        delete c.dataset.k; delete c.dataset.rk; delete c.dataset.num;
+      });
+      const host = row.querySelector('.rc') || row;
+      if(!host.querySelector('.rua')){
+        const s = document.createElement('span');
+        s.className = 'rua'; s.textContent = '未接入';
+        host.appendChild(s);
+      }
+    }else{
+      // 同一行里混着真项（快捷键那四行：全局按钮是假的，换键按钮可能是真的）
+      // → 标签只贴在「假的那个控件」后面，不能挂在整行右边，否则读起来像整行都没接入
+      const ctl = row.querySelectorAll('.gk, button, select, input');
+      let anchor = null;
+      ctl.forEach((c)=>{ if(c.disabled) anchor = c; });
+      anchor = anchor || row.querySelector('.kwrap') || row.querySelector('.rc') || row;
+      const parent = anchor.parentElement || row;
+      if(!parent.querySelector(':scope > .rua')){
+        const s = document.createElement('span');
+        s.className = 'rua rua-inline'; s.textContent = '未接入';
+        anchor.insertAdjacentElement('afterend', s);
+      }
+    }
+  });
+  return hit.length;
+}
+
+/* 每一节一句说明。逐项写十遍没人看，写一节一遍正好。 */
+const UNAVAIL_NOTE = {
+  general:'本版不会切换界面语言，也不会阻止电脑休眠——电脑休眠会直接中断串流。「语言/Language」「防止电脑休眠」当前无效。',
+  priv:'本版不会让被控端屏幕变黑或遮挡，该设置当前无效。',
+  mouse:'「鼠标模式」「指针速度」本版无效；同一节的「点击画面锁定鼠标」照常生效。',
+  keyboard:'本版不会拦截 Win 键或做按键映射，键盘布局 / 键盘透传 / 粘滞修饰键三项当前无效。',
+  mic:'本版不采集麦克风、也不传音频，这一节五项当前无效。',
+  forward:'本版不提供设备转发，这一节当前无效。',
+  transfer:'本版不提供文件传输，断点续传 / 传输限速 / 剪贴板同步当前无效。',
+  audio:'本版不采集音频、也没有静音控制，「音质」与两个声音开关当前无效。',
+  hotkey:'「显示/隐藏悬浮球」「小窗模式」两个快捷键不会触发；每行的「全局」按钮只变外观、不注册全局快捷键（切换全屏那一项始终是全局注册）。'
+};
+/* 串流里三级菜单的同一句话（只覆盖菜单里存在的节） */
+const UNAVAIL_NOTE_MENU = {
+  mouse:'「鼠标模式」「指针速度」本版无效。',
+  keyboard:'本版不会拦截 Win 键或做按键映射。',
+  mic:'本版不采集麦克风、也不传音频。',
+  forward:'本版不提供设备转发。',
+  priv:'本版不会让被控端屏幕变黑或遮挡。'
+};
+
+/* 0.3-38：整节都未接入的节——副标题不能再写「修改即时保存在本机」，那是假话。
+   混真项的节（通用 / 鼠标 / 快捷键）不在此列，它们的副标题仍然成立。 */
+const UNAVAIL_SEC = ['priv','keyboard','mic','forward','transfer','audio','gamepad'];
+
 /* 本机每块屏的真实模式（来源：主进程 EnumDisplaySettings），不做四舍五入也不补默认值 */
 const selfScreensDesc = (d) => (d.screensList || [])
   .map(s => esc(s.n + ' ' + String(s.d || '').replace(/^物理显示器\s*·\s*/, '')))
@@ -2285,10 +2415,13 @@ const SET_DEFS = {
     ${row('转发带宽上限','0 表示不限制', slider('fwdBps',0,100,10,opt('fwdBps',0),'Mbps'))}
   `},
 
+  /* 0.3-38：这一节五项全部在未接入清单里，由 markUnavail 统一置灰。
+     「输入设备」这个下拉原来连 data-opt 都没有（选了也没处去），现在写明它对应 opts.micDev——
+     本版照样被清单灰掉；以后接了麦克风，把 micDev 从 UNAVAIL_OPTS 删掉它就自动变亮并真的写盘。 */
   mic:{ n:'麦克风', ic:'i-mic', d:'输入设备与降噪', t:'（仅UI）', body:()=>`
     ${row('启用麦克风方式','点击开启：按一下开始，再按一下结束；按住说话：按住才传，松开即停', seg('micMode',['点击开启','按住说话'], opt('micMode','点击开启')))}
     ${row('说话快捷键','串流时按这个键开始或停止发送麦克风', `<button class="btn-mini" data-act="keyEdit">${opt('micKey','Right Ctrl')}</button>`)}
-    ${row('输入设备','有多路麦克风时可指定', `<select class="sel"><option>系统默认</option><option>麦克风阵列</option><option>耳机麦克风</option></select>`)}
+    ${row('输入设备','有多路麦克风时可指定', `<select class="sel" data-opt="micDev"><option>系统默认</option><option>麦克风阵列</option><option>耳机麦克风</option></select>`)}
     ${row('增益','声音偏小时往右拖，-20 ~ +20 dB', slider('micGain',-20,20,1,Number(opt('micGain',0)),'dB'))}
     ${row('噪声抑制','过滤键盘声与环境底噪', sw('micNs',S.tg.micNs))}
   `},
@@ -2408,15 +2541,21 @@ const SET_DEFS = {
 
 function viewSettings(){
   const def = SET_DEFS[S.set] || SET_DEFS.general;
+  /* 0.3-38：这一节里只要有「界面有、实际不生效」的项，就在面板顶上给一句本节说明。
+     说明按节来，不按项来——十五段重复文案没人看。 */
+  const note = UNAVAIL_NOTE[S.set] ? `<p class="panel-note">${UNAVAIL_NOTE[S.set]}</p>` : '';
+  /* 整节未接入的，副标题如实写「不会保存」，不写「修改即时保存在本机」 */
+  const tail = (S.set==='gamepad' && def.x) ? def.x
+             : (UNAVAIL_SEC.includes(S.set) ? '本版本未实现，这里改了不会保存' : (def.x || '修改即时保存在本机'));
   return `<div class="set-page">
     <div class="set-brand">
       <div class="big2"><svg class="ic"><use href="#${def.ic}"/></svg></div>
       <div>
         <h1>${def.n}${def.t ? `<span class="cm">${def.t}</span>` : ''}</h1>
-        <div class="sd">${def.d} · ${def.x || '修改即时保存在本机'}</div>
+        <div class="sd">${def.d} · ${tail}</div>
       </div>
     </div>
-    <div class="panel">${def.body()}</div>
+    <div class="panel">${note}${def.body()}</div>
   </div>`;
 }
 
@@ -2928,6 +3067,15 @@ function renderSub(){
   sub.classList.toggle('show', show);
   if(!show){ sub.innerHTML = ''; return; }
   sub.innerHTML = (RSUB[S.menu2] || RSUB.mouse)();
+  /* 0.3-38：菜单里同样的清单走同一遍遍历；本节说明插在标题下面 */
+  const mn = UNAVAIL_NOTE_MENU[S.menu2];
+  if(mn){
+    const p = document.createElement('div');
+    p.className = 'rhint'; p.textContent = mn;
+    const mt = sub.querySelector('.mt');
+    if(mt) mt.insertAdjacentElement('afterend', p); else sub.insertBefore(p, sub.firstChild);
+  }
+  markUnavail(sub);
   const it = box.querySelector('.ritem[data-g="'+S.menu2+'"]');
   if(!it) return;
   const rb = rem.getBoundingClientRect();
@@ -3981,6 +4129,8 @@ function render(){
   });
   renderTabs();
   renderPane();
+  /* 0.3-38：设置页每次重建后按集中清单统一置灰一次（不逐项写 disabled） */
+  if(S.view === 'settings') markUnavail(document.querySelector('#main .set-page .panel'));
   renderFloats();
   document.getElementById('remote').classList.toggle('show', S.remote);
   document.getElementById('win').classList.toggle('streaming', S.remote);

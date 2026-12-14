@@ -286,20 +286,33 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   return base;
 }
 
-/* 0.3-37：手柄三项（opts.pad 手柄类型 / opts.deadzone 摇杆死区 / tg.rumble 震动反馈）。
-   本版本没接手柄，界面已置灰、渲染层也不再带这三个键。渲染层的写盘是「整份 opts/tg 覆盖」，
+/* 0.3-37/0.3-38：本版本「未接入」的那些键（手柄三项 + 设置页里界面有、实际不生效的项）。
+   界面已按集中清单置灰、渲染层也不再带这些键。渲染层的写盘是「整份 opts/tg 覆盖」，
    缺键就等于丢掉——所以这里从写盘前的旧数据把它们搬回来：老配置里存过的值原样保留，
-   不删、不改、也不让任何一次界面保存把它抹掉。等以后真接入手柄再让界面重新接管。 */
-const LEGACY_GAMEPAD_OPTS = ['pad', 'deadzone'];
-function keepLegacyGamepad(next, before) {
+   不删、不改、也不让任何一次界面保存把它抹掉。等以后真接了功能，界面重新接管即可。 */
+const LEGACY_UNAVAIL_OPTS = [
+  'pad', 'deadzone',                                     // 手柄（0.3-37）
+  'lang', 'privMask', 'mouseMode', 'mouseSpeed', 'kb',   // 通用·语言 / 隐私屏·遮罩 / 鼠标 / 键盘（0.3-38）
+  'micMode', 'micKey', 'micDev', 'micGain',              // 麦克风
+  'fwdBps', 'tlimit', 'aQuality', 'kBall', 'kMini'
+];
+const LEGACY_UNAVAIL_TG = [
+  'rumble',                                              // 手柄（0.3-37）
+  'nosleep', 'privScreen', 'privAuto', 'winKey', 'sticky',
+  'fwdOn', 'resume', 'clip', 'audioOn', 'muteRemote', 'micNs',
+  'gFull', 'gBall', 'gWatch', 'gMini'
+];
+function keepLegacyUnavail(next, before) {
   const bOpts = isPlainObject(before && before.opts) ? before.opts : {};
   const bTg = isPlainObject(before && before.tg) ? before.tg : {};
   if (!isPlainObject(next.opts)) next.opts = {};
   if (!isPlainObject(next.tg)) next.tg = {};
-  for (const k of LEGACY_GAMEPAD_OPTS) {
+  for (const k of LEGACY_UNAVAIL_OPTS) {
     if (k in bOpts && !(k in next.opts)) next.opts[k] = bOpts[k];
   }
-  if ('rumble' in bTg && !('rumble' in next.tg)) next.tg.rumble = bTg.rumble;
+  for (const k of LEGACY_UNAVAIL_TG) {
+    if (k in bTg && !(k in next.tg)) next.tg[k] = bTg[k];
+  }
   return next;
 }
 
@@ -408,7 +421,7 @@ function createConfigStore(userDataDir) {
     /** 写：整份快照覆盖（只保留受支持的字段） */
     set(patch) {
       const before = load();
-      data = keepLegacyGamepad(normalize({ ...before, ...(isPlainObject(patch) ? patch : {}) }), before);
+      data = keepLegacyUnavail(normalize({ ...before, ...(isPlainObject(patch) ? patch : {}) }), before);
       schedule();
       return clone(data);
     },
@@ -416,7 +429,7 @@ function createConfigStore(userDataDir) {
     /** 恢复默认：设备列表属于用户资产，不跟着设置一起清 */
     reset() {
       const keep = load();
-      data = keepLegacyGamepad(
+      data = keepLegacyUnavail(
         normalize({ ...clone(DEFAULT_CONFIG), devices: keep.devices, devicesSeeded: keep.devicesSeeded }),
         keep);
       schedule();
