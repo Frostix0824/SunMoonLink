@@ -544,6 +544,12 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .codec .nm{font-size:12px;font-weight:500;flex:1;display:flex;align-items:center;gap:6px}
 .codec .nm em{font-style:normal;font-size:10px;color:#7a8291;background:#f2f4f8;border-radius:4px;padding:0 5px;line-height:15px}
 .codec .nm em.hw{color:#0f8a4e;background:#e9f8ef}
+/* 0.3-40：格式行改成「名字 + 一句说明」，AV1 那行多一条状态小字 */
+.codec .nmc{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.codec .nmc .line{font-size:12px;font-weight:500;display:flex;align-items:center;gap:6px}
+.codec .nmc .line em{font-style:normal;font-size:10px;color:#7a8291;background:#f2f4f8;border-radius:4px;padding:0 5px;line-height:15px}
+.codec .nmc .line em.hw{color:#0f8a4e;background:#e9f8ef}
+.codec .nmc .sub{font-size:10.5px;color:#7a8291;line-height:15px}
 .codec .mv{display:flex;gap:1px;opacity:.5}
 .codec:hover .mv{opacity:1}
 .codec .mv button{width:21px;height:21px;border-radius:5px;display:grid;place-items:center;color:#7d8695}
@@ -934,6 +940,8 @@ html[data-theme=dark] .scr-none{background:#171c25;border-color:#2a313d}
 html[data-theme=dark] .codec .n{background:#232a35;color:#9aa4b4}
 html[data-theme=dark] .codec .n.top{background:var(--brand-weak);color:var(--brand)}
 html[data-theme=dark] .codec .nm em{background:#232a35;color:#9aa4b4}
+html[data-theme=dark] .codec .nmc .line em{background:#232a35;color:#9aa4b4}
+html[data-theme=dark] .codec .nmc .sub{color:#9aa4b4}
 html[data-theme=dark] .codec .mv button:hover{background:#232a35}
 html[data-theme=dark] .switch{background:#333b48}
 html[data-theme=dark] .mode,
@@ -1711,6 +1719,10 @@ const S = {
   /* 0.3-04：解码器优先级列表的唯一数据源。硬解在前、软件在后是默认；
      顺序由用户上/下移，原样下发 --decoder-priority，core 按顺序尝试、失败回退。 */
   decPriority:['d3d11va','software'],
+  /* 0.3-40：设置页「优先请求的编码格式」的顺序（落盘 config.codecOrder）。
+     这是「先试谁」，不是「主机一定会给谁」——顺序原样交给 core，按主机报的能力挨个试，
+     失败退下一个并写日志。默认 AV1 → HEVC → H.264。 */
+  codecOrder:['av1','hevc','h264'],
   /* 0.3-04 第二刀：本机被控端的编码家族（落盘在主进程 config.encFamily，真值在 core 的
      sunshine.conf encoder 里）。encNow 是回读的「主机实际在用哪个」，只用于界面显示。 */
   encFamily:'auto',
@@ -2283,21 +2295,23 @@ const selfScreensDesc = (d) => (d.screensList || [])
   .map(s => esc(s.n + ' ' + String(s.d || '').replace(/^物理显示器\s*·\s*/, '')))
   .join('；');
 
-/* ===== 0.3-04 第二刀：编码加速（本机被控端）=====
+/* ===== 0.3-04 第二刀 / 0.3-40：编码加速（本机被控端）=====
    这一项控制的是「这台电脑当被控端时，core 用哪一族编码器」——落点是本机 core 的
    sunshine.conf `encoder`，不是控制端的画面参数。
    只能选家族（nvenc / amdvce / quicksync / software）：core 的 encoder 没有「第几块卡」
    这种说法，同一家族里有多块卡时它自己挑。名字必须跟能力对上，所以叫「编码加速」，
    不叫「编码显卡」。选自动时按 NVENC → AMF → QSV → 软件 的顺序逐族实测，
-   失败自动退下一个，并把 try/selected/回退原因写进日志（logs 目录里的 ENCODER 行）。 */
+   失败自动退下一个，并把 try/selected/回退原因写进日志（logs 目录里的 ENCODER 行）。
+   0.3-40：选项文案压到家族名本身；「自动」后面只在有实测结论时补一个括号，
+   括号里只放当前实际生效的那一族（读不到就只写「自动」，不再拼半句话）。 */
 const ENC_OPTS = [
-  { v:'auto',      t:'自动（按 NVENC → AMF → QSV → 软件 逐族实测）' },
-  { v:'nvenc',     t:'NVENC（NVIDIA）' },
-  { v:'amdvce',    t:'AMF（AMD）' },
-  { v:'quicksync', t:'QSV（Intel）' },
-  { v:'software',  t:'软件编码（CPU）' }
+  { v:'auto',      t:'自动' },
+  { v:'nvenc',     t:'NVENC' },
+  { v:'amdvce',    t:'AMF' },
+  { v:'quicksync', t:'QSV' },
+  { v:'software',  t:'软件' }
 ];
-const ENC_LABEL = { nvenc:'NVENC', amdvce:'AMF', quicksync:'QSV', software:'软件编码（CPU）' };
+const ENC_LABEL = { nvenc:'NVENC', amdvce:'AMF', quicksync:'QSV', software:'软件' };
 /* 四个家族全部列出（外加自动）：列表只决定「能点什么」，能不能真跑起来一律由 core 的实测
    探测决定——名字配得上但驱动不支持，一样会被退掉并写日志。不按本机显卡预筛，
    免得出现「界面只给 NVENC、机器其实还有 Intel 核显」这种按名字拍脑袋的漏项。 */
@@ -2308,13 +2322,34 @@ function encCur(){
   const want = S.encFamily || 'auto';
   return encOptions().some(o=>o.v===want) ? want : 'auto';
 }
-/* 主机实际在用的编码器（主进程回读 /api/config 的 active_encoder）。拿不到就直说拿不到。 */
-function encNowText(){
+/* 主机实际在用的编码器（主进程回读 /api/config 的 active_encoder）。
+   只认 active（真跑起来的那一族）：没有实测结论就不往「自动」后面挂括号。 */
+function encActiveFamily(){
   const n = S.encNow;
-  if(!n || !n.ok) return '当前：读不到被控端状态';
-  const fam = n.active || n.configured || '';
-  if(!fam) return '当前：还没定（下次串流时按顺序实测）';
-  return `当前实际：${esc(ENC_LABEL[fam] || fam)}${n.device ? ' · 卡 ' + esc(n.device) : ''}`;
+  if(!n || !n.ok) return '';
+  const f = String(n.active || '');
+  return ENC_LABEL[f] ? f : '';
+}
+/* 下拉里「自动」这一项的显示字：没测过/读不到 = 自动；测过 = 自动（NVENC） */
+function encAutoText(){
+  const f = encActiveFamily();
+  return f ? `自动（${ENC_LABEL[f]}）` : '自动';
+}
+function encOptText(o){
+  return o.v === 'auto' ? encAutoText() : o.t;
+}
+/* 进入设置页视频 tab 时问一次被控端当前状态：只读，不触发任何写入。
+   「连过一次后显示自动（实际族）」靠的就是这一次回读。 */
+function refreshEncNow(){
+  try{
+    const h = window.sunmoon && window.sunmoon.host;
+    if(!h || !h.encoderStatus) return;
+    h.encoderStatus().then(st=>{
+      if(!st) return;
+      S.encNow = st;
+      if(S.view === 'settings' && S.set === 'video') render();
+    }).catch(()=>{});
+  }catch(_){ /* 读不到就保持原样，界面照旧显示「自动」 */ }
 }
 
 /* 0.2-15：缩放可用档表。主进程按当前屏工作区算，页面只读；开屏先乐观全开，问到结果再落灰 */
@@ -2373,13 +2408,8 @@ const CHROMA_UNSUP = { '4:2:2':'暂不支持', '4:4:4':'暂不支持' };
 const chromaText = (o) => o; // 0.2-18 第六轮：菜单/下拉不再追加「（暂不支持）」后缀，禁用态 + title 已表达不可选
 const chromaCur = () => { const c = opt('chroma','4:2:0'); return CHROMA_UNSUP[c] ? '4:2:0' : c; };
 
-/* 0.2-23：AV1 解码记忆的界面说明。状态落盘在主进程，这里只读 S.av1Bad/S.av1At。 */
-function av1StateText(){
-  if(!S.av1Bad) return '未记录失败：连接时若协商到 AV1，会实测一次是否出帧';
-  return '已记录：本机 AV1 解码不可用（5 秒内没出首帧）'
-    + (S.av1At ? ' · ' + devTimeText(S.av1At) : '')
-    + '。清除后下次连接会再试一次 AV1';
-}
+/* 0.2-23：AV1 解码记忆的界面说明。状态落盘在主进程，这里只读 S.av1Bad/S.av1At。
+   0.3-40：不再单独占一个区块，落成格式列表里 AV1 那一行的状态提示（见 av1RowNote）。 */
 
 const SET_DEFS = {
   video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', t:'（部分功能）', body:()=>`
@@ -2388,18 +2418,10 @@ const SET_DEFS = {
     ${row('码率',`<span id="bpsReq">${bpsReqText()}</span>`, `<select class="sel" data-opt="bps">${BPS_LIST.map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
-    ${row('编码加速（本机被控端）',`只影响这台电脑当被控端时用哪一族编码器；选「自动」会按 NVENC → AMF → QSV → 软件 的顺序逐族实测，失败自动退下一个并写日志。不能指定同一族里的具体哪块显卡。<span id="encNow">${encNowText()}</span>`, `<select class="sel" data-encfamily>${encOptions().map(o=>`<option value="${o.v}"${encCur()===o.v?' selected':''}>${esc(o.t)}</option>`).join('')}</select>`)}
-    <div class="row" style="min-height:34px"><div class="rt"><span class="t">解码器优先级</span><span class="d">自上而下依次尝试，不支持时自动回退下一个</span></div></div>
-    ${(Array.isArray(S.decPriority)&&S.decPriority.length?S.decPriority:['d3d11va','software']).map((c,i)=>`
-      <div class="codec">
-        <span class="n ${i===0?'top':''}">${i+1}</span>
-        <span class="nm"><span>${esc(DEC_BACKEND_LABEL[c]||c)}</span><em class="${i===0?'hw':''}">${i===0?'优先尝试':'失败时回退'}</em></span>
-        <div class="mv">
-          <button data-act="ctop" data-i="${i}" title="上移"><svg class="ic"><use href="#i-chev"/></svg></button>
-          <button data-act="cbot" data-i="${i}" title="下移" style="transform:rotate(180deg)"><svg class="ic"><use href="#i-chev"/></svg></button>
-        </div>
-      </div>`).join('')}
-    ${row('AV1 解码能力', av1StateText(), `<button class="btn-mini" data-act="resetAv1">重新检测解码能力</button>`)}
+    ${row('编码加速（本机被控端）','自动会按 NVENC → AMF → QSV → 软件 依次尝试，失败自动退下一个；不能指定同族里的具体哪块显卡。', `<select class="sel" data-encfamily>${encOptions().map(o=>`<option value="${o.v}"${encCur()===o.v?' selected':''}>${esc(encOptText(o))}</option>`).join('')}</select>`)}
+    ${row('解码方式','自动：先硬解，失败回退软解；仅硬解：只用硬解，失败直接报错，不退回软解；仅软解：强制 CPU 软解', seg('decMode',['自动','仅硬解','仅软解'], decModeText()))}
+    ${row('优先请求的编码格式','按顺序先试谁，主机不支持就退到下一个；最终用哪种由主机协商决定', `<button class="btn-mini" data-act="resetAv1">重新检测解码能力</button>`)}
+    ${codecOrderRows()}
   `},
 
   /* 音质档位：高 = 24 位 / 48000 Hz；中 = 16 位 / 48000 Hz；低 = 16 位 / 44100 Hz */
@@ -2776,7 +2798,7 @@ const RMENUS = {
     ${opt('bps','自动') === BPS_CUSTOM && bpsCustomMbps() ? `<div class="rhint">自定义 ${bpsCustomMbps()} Mbps = ${bpsCustomKbps()} kbps（原值透传，不封顶）</div>` : ''}
     ${rSw('HDR','hdr',S.tg.hdr)}
     ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
-    ${rSel('编码格式 / 解码器','dec',['自动','AV1 编码（实验功能）','H.265 编码','H.264 编码','软件解码（CPU）'],'H.264 编码')}`,
+    ${rSel('解码方式','dec',['自动','软件解码（CPU）'],'自动')}`,
 
   win: () => `<div class="mt">窗口</div>
     ${rChips('屏幕模式',DISP_MODES,S.rd.dispMode,'@dispMode')}
@@ -3537,11 +3559,60 @@ const DEC_MAP = { 'AV1 编码（实验功能）':'av1', 'H.265 编码':'hevc', '
 /* 老配置里存的是旧文案，读回来先翻译成新名字（只换字，不改传参） */
 const DEC_ALIAS = { 'AV1 硬解（实验功能）':'AV1 编码（实验功能）', 'H.265 硬解':'H.265 编码', 'H.264 硬解':'H.264 编码', '软件解码':'软件解码（CPU）' };
 /* 0.3-04：解码器优先级列表的显示名。d3d11va / software 是 core 真正认的两个后端名，
-   界面在这里翻译，别在两处各写一遍。 */
+   界面在这里翻译，别在两处各写一遍。0.3-40 起列表不再上界面（后端顺序留给默认值），
+   这里保留给代码路径与回溯用，不参与渲染。 */
 const DEC_BACKEND_LABEL = { d3d11va:'D3D11VA 硬解（零拷贝）', software:'软件解码（CPU 解码后转纹理）' };
 // 「软件解码（CPU）」不是编码家族，它是强制后端：走 --decoder-force software，失败明报不回退
 const DEC_FORCE = { '软件解码（CPU）':'software' };
-function decOpt(){ const v = opt('dec','H.264 编码'); return DEC_ALIAS[v] || v; }
+/* 0.3-40：设置页两轴的词表。
+   解码方式（后端轴）：自动 / 仅硬解 / 仅软解，落 opts.decMode = auto/hw/sw。
+   优先请求的编码格式（格式轴）：AV1 / HEVC / H.264，顺序落 config.codecOrder。 */
+const FMT_LABEL = { av1:'AV1', hevc:'HEVC（H.265）', h264:'H.264' };
+const FMT_KEYS = ['av1','hevc','h264'];
+const DEC_MODE_TEXT = { auto:'自动', hw:'仅硬解', sw:'仅软解' };
+const DEC_MODE_MAP = { '自动':'auto', '仅硬解':'hw', '仅软解':'sw' };
+function decModeOf(){
+  const m = String(opt('decMode','auto') || 'auto');
+  return DEC_MODE_TEXT[m] ? m : (DEC_MODE_MAP[m] || 'auto');
+}
+function decModeText(){ return DEC_MODE_TEXT[decModeOf()]; }
+/* 顺序永远凑齐三项：脏值丢掉，缺的补在后面（顺序按用户，不按默认表） */
+function codecOrderCur(){
+  const list = Array.isArray(S.codecOrder) ? S.codecOrder.filter(c=>FMT_KEYS.includes(c)) : [];
+  const out = list.slice(0, 3);
+  for(const k of FMT_KEYS) if(!out.includes(k)) out.push(k);
+  return out;
+}
+function av1RowNote(){
+  if(!S.av1Bad) return '连接时若协商到 AV1，会实测一次是否出帧';
+  return '已记录本机 AV1 解码不可用（5 秒内没出首帧）'
+    + (S.av1At ? ' · ' + devTimeText(S.av1At) : '')
+    + '；点「重新检测解码能力」清除后，下次连接会再试一次';
+}
+function codecOrderRows(){
+  const list = codecOrderCur();
+  return list.map((c,i)=>{
+    const last = i === list.length - 1;
+    const note = i === 0 ? '优先请求'
+      : (last ? '没有下一个，主机不支持就直接报错' : '主机不支持就退到下一个');
+    const sub = c === 'av1' ? `<div class="sub">${av1RowNote()}</div>` : '';
+    return `<div class="codec">
+      <span class="n ${i===0?'top':''}">${i+1}</span>
+      <div class="nmc"><div class="line"><span>${FMT_LABEL[c]}</span><em class="${i===0?'hw':''}">${note}</em></div>${sub}</div>
+      <div class="mv">
+        <button data-act="ctop" data-i="${i}" title="上移"><svg class="ic"><use href="#i-chev"/></svg></button>
+        <button data-act="cbot" data-i="${i}" title="下移" style="transform:rotate(180deg)"><svg class="ic"><use href="#i-chev"/></svg></button>
+      </div>
+    </div>`;
+  }).join('');
+}
+/* 0.3-40：这个下拉只剩「自动 / 软件解码（CPU）」——编码格式已经搬到设置页的「优先请求的编码格式」顺序，
+   不再在这里选。老配置里的格式值一律按「自动」处理（主进程 load() 也已经做过一次归位）。 */
+function decOpt(){
+  const v = DEC_ALIAS[opt('dec','自动')] || opt('dec','自动');
+  if (DEC_MAP[v]) return '自动';
+  return v === '软件解码（CPU）' ? v : '自动';
+}
 
 function videoRequestOptions(dev){
   /* 0.2-15：分辨率与帧率两维独立，各自三态（沿用设置 / 本设备单独设 / 跟随被控端）。
@@ -3569,10 +3640,16 @@ function videoRequestOptions(dev){
   if(BPS_MAP[bps]) o.bitrate = BPS_MAP[bps];
   // 0.3-14：自定义档直接取用户填的 Mbps ×1000，原值透传，不套 min(...) 也不取整
   else if(bps === BPS_CUSTOM && bpsCustomMbps()) o.bitrate = bpsCustomKbps();
-  if(DEC_MAP[dec]) o.codec = DEC_MAP[dec];
-  /* 0.3-04：「软件解码」以前不在 DEC_MAP 里，选了等于什么都不传，core 照样硬解——静默换了后端。
-     现在把它翻成明确的强制项：core 收到 --decoder-force software，失败要明报，不许偷偷换回去。 */
-  if(DEC_FORCE[dec]) o.decoderForce = DEC_FORCE[dec];
+  /* 0.3-40：格式只由设置页的顺序决定（会话菜单不再选格式）。
+     顺序整串交给 core，由它按主机报的能力挨个试、退下一个并写日志。 */
+  o.codecOrder = codecOrderCur();
+  /* 0.3-04 / 0.3-40：「软件解码（CPU）」不是编码家族，它是强制后端。
+     设置页「仅硬解 / 仅软解」是明确的两档，优先于会话菜单；自动档才沿用会话菜单的旧选项。
+     core 收到 --decoder-force 后失败要明报，不许偷偷换回去。 */
+  const dm = decModeOf();
+  if(dm === 'hw') o.decoderForce = 'd3d11va';
+  else if(dm === 'sw') o.decoderForce = 'software';
+  else if(DEC_FORCE[dec]) o.decoderForce = DEC_FORCE[dec];
   // 4:2:2 / 4:4:4 界面已标灰；老配置里若还存着 444 也不往下传，代码路径保留（命令行 --color 444 仍可用）
   if(chroma === '4:4:4' && !CHROMA_UNSUP[chroma]) o.color = 444;
   if(S.tg && S.tg.hdr) o.hdr = true;
@@ -5499,7 +5576,12 @@ document.addEventListener('click', async e=>{
 
   if(act==='selfperm'){ S.selfPerm = el.dataset.k; render(); return; }
 
-  if(act==='setnav'){ S.set = el.dataset.k; S.lastView = 'settings'; render(); return; }
+  if(act==='setnav'){
+    S.set = el.dataset.k; S.lastView = 'settings';
+    // 0.3-40：进视频页时回读一次被控端当前编码器（只读），「自动（NVENC）」就是这里刷出来的
+    if(S.set === 'video') refreshEncNow();
+    render(); return;
+  }
 
   /* 0.2-23：手动清 AV1 解码记忆（只此一处，任何自动逻辑都不清）。 */
   if(act==='resetAv1'){
@@ -5654,6 +5736,7 @@ document.addEventListener('click', async e=>{
     const k = el.dataset.key, v = el.dataset.val;
     if(k==='quality') S.quality = v;
     else if(k==='fps') S.fps = v;
+    else if(k==='decMode') S.opts.decMode = DEC_MODE_MAP[v] || 'auto';   // 0.3-40：存 auto/hw/sw，不存中文
     else S.opts[k] = v;
     el.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b===el));
     if(k === 'theme') applyTheme();
@@ -5663,16 +5746,13 @@ document.addEventListener('click', async e=>{
   }
 
   if(act==='ctop' || act==='cbot'){
+    /* 0.3-40：这两个按钮现在挪的是「优先请求的编码格式」的顺序（不是解码后端）。
+       顺序原样交给 core，写盘由 bridge 的快照统一做（落 config.codecOrder）。 */
+    const list = codecOrderCur();
     const i = Number(el.dataset.i), j = act==='ctop' ? i-1 : i+1;
-    if(!Array.isArray(S.decPriority)) S.decPriority = ['d3d11va','software'];
-    if(j<0 || j>=S.decPriority.length) return;
-    [S.decPriority[i], S.decPriority[j]] = [S.decPriority[j], S.decPriority[i]];
-    /* 0.3-04：顺序要落盘（老版本只改内存数组，从来没写回配置，重启就回到默认，
-       这就是"假开关"的一半原因）。写盘失败不影响当前这次串流。 */
-    try{
-      const api = window.sunmoon;
-      if(api && api.config && api.config.set) api.config.set({ decPriority: S.decPriority.slice() }).catch(()=>{});
-    }catch(_){}
+    if(j<0 || j>=list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    S.codecOrder = list.slice();
     render(); return;
   }
 
@@ -6038,6 +6118,11 @@ try{
   if(cfg && Array.isArray(cfg.decPriority)){
     const ok = cfg.decPriority.filter(d=>d==='d3d11va'||d==='software');
     if(ok.length) S.decPriority = ok.slice(0,2);
+  }
+  // 0.3-40：优先请求的编码格式顺序（脏值丢掉，缺项由 codecOrderCur 补在后面）
+  if(cfg && Array.isArray(cfg.codecOrder)){
+    const list = cfg.codecOrder.filter(c=>FMT_KEYS.includes(c));
+    if(list.length) S.codecOrder = list.slice(0,3);
   }
   /* 0.3-21 S1.3：老配置里存的是旧文案（「H.264 硬解」之类）。读回来翻译成新名字并落盘，
      只换字不改传参——--codec/--decoder-force 的映射结果完全一致。 */

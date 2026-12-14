@@ -2351,17 +2351,35 @@ function registerIpc() {
        只在这里改一次请求参数，连上之后绝不重协商、不自动降级。 */
     let codec = opts.codec && opts.codec !== 'auto' ? String(opts.codec) : '';
     let codecNote = '';
+    /* 0.3-40：格式轴从「一个值」变成「顺序」。会话菜单不再选格式，opts.codecOrder 就是设置页的顺序；
+       兼容老调用：若显式带了 opts.codec，就只请求那一种。顺序整串交给 core（--codec-order），
+       由 core 按主机 /serverinfo 报的 codecModes 挨个试、主机不支持就退下一个并写日志。 */
+    const OK_FMT = ['av1', 'hevc', 'h264'];
+    let codecOrder = Array.isArray(opts.codecOrder) ? opts.codecOrder : null;
+    if (!codecOrder && configStore) {
+      const c = configStore.get();
+      if (c && Array.isArray(c.codecOrder)) codecOrder = c.codecOrder;
+    }
+    codecOrder = Array.isArray(codecOrder) ? codecOrder.filter((x) => OK_FMT.includes(x)) : [];
     const av1Bad = configStore ? configStore.get().av1_decode_unsupported === true : false;
     if (av1Bad) {
       if (codec === 'av1') {
         codec = 'h264';
         codecNote = '本机不支持 AV1 解码，已改用 H.264';
-      } else if (!codec) {
-        codec = 'hevc';
+      } else if (!codec && codecOrder.length) {
+        codecOrder = codecOrder.filter((x) => x !== 'av1');
         codecNote = '本机不支持 AV1 解码，已跳过 AV1';
+        if (codecOrder.length === 0) {
+          codec = 'h264';
+          codecNote = '本机不支持 AV1 解码，顺序里只剩 AV1，改用 H.264';
+        }
       }
     }
     if (codec) args.push('--codec', codec);
+    else if (codecOrder.length) {
+      args.push('--codec-order', codecOrder.join(','));
+      writeRenderLog(`CODEC order=${codecOrder.join(',')} src=${Array.isArray(opts.codecOrder) ? 'ui' : 'config'}`);
+    }
     // 0.3-04 解码器优先级：列表是全局设置，落盘在 config.decPriority；opts 里带了就用 opts
     // （会话级临时覆盖），否则按配置（数组顺序原样下发，不在这里排/删）。
     // 强制只在「软件解码」这种明确选项下发生，失败要由 core 明报，不许静默换后端。
@@ -2374,8 +2392,15 @@ function registerIpc() {
       ? listSrc.filter((d) => d === 'd3d11va' || d === 'software')
       : [];
     if (decPriority.length > 0) args.push('--decoder-priority', decPriority.join(','));
-    if (opts.decoderForce === 'software' || opts.decoderForce === 'd3d11va') {
-      args.push('--decoder-force', opts.decoderForce);
+    /* 0.3-40：设置页「解码方式」两档强制（hw / sw）由界面翻成 opts.decoderForce 传进来；
+       万一没带就按落盘的 opts.decMode 兜底（auto 不强制，交给 --decoder-priority 顺序）。 */
+    let decForce = opts.decoderForce;
+    if (!decForce && configStore) {
+      const m = String((configStore.get().opts || {}).decMode || '');
+      decForce = m === 'hw' ? 'd3d11va' : (m === 'sw' ? 'software' : '');
+    }
+    if (decForce === 'software' || decForce === 'd3d11va') {
+      args.push('--decoder-force', decForce);
     }
     if (Number(opts.color) === 444) args.push('--color', '444');
     if (opts.hdr) args.push('--hdr', 'on');

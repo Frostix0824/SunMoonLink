@@ -225,6 +225,13 @@ static std::string g_dumpBackDir;     // --dump-back: read back the presented fr
    --decoder-force 只用于「软件解码」这种明确强制；选中的后端记在这里，SPS 变化重开时沿用。 */
 static std::string g_decoderPriority = "d3d11va,software";
 static std::string g_decoderForce;
+/* 0.3-40：--codec-order "av1,hevc,h264"。空 = 没给，沿用 --codec 单值的老路径；
+   给了就按顺序挨个看主机 /serverinfo 报的 codecModes，第一个支持的就是本次请求的家族。
+   退档一律打 CODEC order 行，不许静默换格式。 */
+static std::string g_codecOrder;
+/* BuildVideoFormatMask 定义在 StartStream 之后（注释在 T06 那一段），这里先声明，
+   让 StartStream 里的顺序选档能复用同一张掩码表，别复制一份。 */
+static int BuildVideoFormatMask(const std::string& codec, int colorBits, bool wantHdr);
 static std::string g_decoderBackend;  // 本路实际选中（空 = 还没选）
 static long long g_probeCount = 0;    // ProbeAuSize calls (SPS/PPS change only), guarded by g_vmu
 static double g_probeSumMs = 0.0;     // total ms spent inside ProbeAuSize, guarded by g_vmu
@@ -3196,14 +3203,45 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                                               VIDEO_FORMAT_AV1_HIGH8_444 |
                                               VIDEO_FORMAT_AV1_HIGH10_444)) != 0;
         const bool wantHdr = (videoFormats & VIDEO_FORMAT_MASK_10BIT) != 0;
-        if ((videoFormats & FAM_AV1) && !(si.codecModes & HOST_AV1)) {
+        if (!g_codecOrder.empty()) {
+            /* 0.3-40：按用户给的顺序挨个看主机报的能力。只请求一个家族，主机再按 SDP 协商；
+               主机没报的家族直接跳过并写日志——顺序是「先试谁」，不是「一定能给」。
+               这一段和下面的两段降级是同一套判断，只是不再写死 AV1→HEVC→H264。 */
+            const int colorBits = want444 ? 444 : 420;
+            std::vector<std::string> cands = SplitDecoderList(g_codecOrder);
+            std::string chosen;
+            for (size_t i = 0; i < cands.size(); ++i) {
+                const std::string& fam = cands[i];
+                bool hostOk = false;
+                if (fam == "av1") hostOk = (si.codecModes & HOST_AV1) != 0;
+                else if (fam == "hevc") hostOk = (si.codecModes & HOST_HEVC) != 0;
+                else if (fam == "h264") hostOk = true;
+                if (hostOk) {
+                    chosen = fam;
+                    std::printf("CODEC order try=%s host_support=yes -> selected=%s (codecModes=0x%x)\n",
+                                fam.c_str(), fam.c_str(), si.codecModes);
+                    break;
+                }
+                std::printf("CODEC order try=%s host_support=no (codecModes=0x%x) -> next=%s\n",
+                            fam.c_str(), si.codecModes,
+                            (i + 1 < cands.size()) ? cands[i + 1].c_str() : "none");
+            }
+            if (chosen.empty()) {
+                chosen = "h264";
+                std::printf("CODEC order 顺序里没有主机支持的格式，最后仍按 H.264 请求（主机协商结果为准）\n");
+            }
+            videoFormats = BuildVideoFormatMask(chosen, colorBits, wantHdr);
+            std::printf("CODEC request=%s order=%s（主机最终用哪种看 SDP 协商）\n",
+                        chosen.c_str(), g_codecOrder.c_str());
+            std::fflush(stdout);
+        } else if ((videoFormats & FAM_AV1) && !(si.codecModes & HOST_AV1)) {
             std::printf("  [自动降级] 主机没报 AV1（codecModes=0x%x）：改用 HEVC %s\n", si.codecModes,
                         want444 ? (wantHdr ? "4:4:4 10-bit" : "4:4:4")
                                 : (wantHdr ? "Main10" : "4:2:0"));
             videoFormats = want444 ? (wantHdr ? VIDEO_FORMAT_H265_REXT10_444 : VIDEO_FORMAT_H265_REXT8_444)
                                    : (wantHdr ? VIDEO_FORMAT_H265_MAIN10 : VIDEO_FORMAT_H265);
         }
-        if ((videoFormats & FAM_HEVC) && !(si.codecModes & HOST_HEVC)) {
+        if (g_codecOrder.empty() && (videoFormats & FAM_HEVC) && !(si.codecModes & HOST_HEVC)) {
             std::printf("  [自动降级] 主机没报 HEVC（codecModes=0x%x）：改用 H.264 4:2:0\n",
                         si.codecModes);
             videoFormats = VIDEO_FORMAT_H264;
@@ -3572,6 +3610,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--codec")) codec = next();
         else if (!std::strcmp(a, "--decoder-priority")) g_decoderPriority = next();
         else if (!std::strcmp(a, "--decoder-force")) g_decoderForce = next();
+        else if (!std::strcmp(a, "--codec-order")) g_codecOrder = next();
         else if (!std::strcmp(a, "--color")) colorBits = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
         else if (!std::strcmp(a, "--no-audio")) noAudio = true;
@@ -3623,7 +3662,7 @@ int main(int argc, char** argv) {
                         "          0 成功，10 连不上（IP/端口不通），11 主机没响应，12 PIN 不对，13 主机有未完成的配对，14 其它\n"
                         "                 [--bitrate-video]\n"
                         "                 [--no-audio]  第二路串流用，关掉本路音频（否则两份系统音频叠音）\n"
-                        "                 [--codec auto|av1|hevc|h264] [--color 420|444]\n"
+                        "                 [--codec auto|av1|hevc|h264] [--codec-order av1,hevc,h264] [--color 420|444]\n"
                         "  --web  用主机网页 API 自动提交 PIN（设备名由本程序决定，主机不会记成 \"1\"）\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
                         "  --packet-size 手动指定视频包大小（默认按路径 MTU 自动算，隧道上不能回退到 1392）\n"
@@ -3869,6 +3908,23 @@ int main(int argc, char** argv) {
     if (!videoFormats) {
         std::printf("  --codec 只认 auto|av1|hevc|h264，收到 \"%s\"\n", codec.c_str());
         return 1;
+    }
+    /* 0.3-40：--codec-order 的取值只在启动时校验一次；认不认得出先挑谁在 StartStream 里按
+       主机 codecModes 做。名字写错就明确报错退出，不猜也不静默当 auto。 */
+    if (!g_codecOrder.empty()) {
+        const std::vector<std::string> cands = SplitDecoderList(g_codecOrder);
+        if (cands.empty()) {
+            std::printf("  --codec-order 是空的，去掉这个参数或写 av1,hevc,h264\n");
+            return 1;
+        }
+        for (const auto& c : cands) {
+            if (c != "av1" && c != "hevc" && c != "h264") {
+                std::printf("  --codec-order 只认 av1|hevc|h264，收到 \"%s\"\n", c.c_str());
+                return 1;
+            }
+        }
+        std::printf("  格式顺序     : %s（先试谁；主机不支持就退下一个并写 CODEC 行）\n",
+                    g_codecOrder.c_str());
     }
 
     std::printf("smcore T05-B  host=%s pin=%s  %dx%d@%d %d kbps H.264\n", host.c_str(), pin.c_str(),

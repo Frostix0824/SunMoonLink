@@ -1,0 +1,103 @@
+{
+  "encNow": {
+    "ok": true,
+    "configured": "nvenc",
+    "active": "nvenc",
+    "adapters": [
+      "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "Microsoft Basic Render Driver"
+    ],
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "streaming": false,
+    "families": [
+      {
+        "id": "nvenc",
+        "label": "NVENC"
+      },
+      {
+        "id": "amdvce",
+        "label": "AMF"
+      },
+      {
+        "id": "quicksync",
+        "label": "QSV"
+      },
+      {
+        "id": "software",
+        "label": "软件编码（CPU）"
+      }
+    ],
+    "error": ""
+  },
+  "encOptions": [
+    "auto | 自动（NVENC）",
+    "nvenc | NVENC",
+    "amdvce | AMF",
+    "quicksync | QSV",
+    "software | 软件"
+  ],
+  "encSelectedText": "自动（NVENC）",
+  "encDesc": "自动会按 NVENC → AMF → QSV → 软件 依次尝试，失败自动退下一个；不能指定同族里的具体哪块显卡。",
+  "shotA": "D:\\dev\\SunMoonLink\\docs\\0.3-40-evidence\\ui-a-auto-with-family.png",
+  "shotB": "D:\\dev\\SunMoonLink\\docs\\0.3-40-evidence\\ui-b-dec-two-axes.png",
+  "decModeText": "自动",
+  "decModeChips": [
+    "自动",
+    "仅硬解",
+    "仅软解"
+  ],
+  "codecOrder": [
+    "av1",
+    "hevc",
+    "h264"
+  ],
+  "codecRows": [
+    {
+      "name": "AV1",
+      "note": "优先请求",
+      "sub": "连接时若协商到 AV1，会实测一次是否出帧"
+    },
+    {
+      "name": "HEVC（H.265）",
+      "note": "主机不支持就退到下一个",
+      "sub": ""
+    },
+    {
+      "name": "H.264",
+      "note": "没有下一个，主机不支持就直接报错",
+      "sub": ""
+    }
+  ],
+  "codecOrderAfterMove": [
+    "h264",
+    "av1",
+    "hevc"
+  ],
+  "codecRowsAfterMove": [
+    {
+      "name": "H.264",
+      "note": "优先请求"
+    },
+    {
+      "name": "AV1",
+      "note": "主机不支持就退到下一个"
+    },
+    {
+      "name": "HEVC（H.265）",
+      "note": "没有下一个，主机不支持就直接报错"
+    }
+  ],
+  "requestOptions": {
+    "width": 1920,
+    "height": 1080,
+    "label": "1080P",
+    "fps": 60,
+    "codecOrder": [
+      "h264",
+      "av1",
+      "hevc"
+    ]
+  },
+  "encSelectedTextNoState": "自动",
+  "shotA2": "D:\\dev\\SunMoonLink\\docs\\0.3-40-evidence\\ui-a-auto-no-state.png"
+}
