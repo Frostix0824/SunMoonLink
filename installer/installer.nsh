@@ -120,7 +120,7 @@
   ${Else}
     StrCpy $7 "1"
     MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON1 \
-      "卸载时本机数据怎么处理？$\r$\n$\r$\n【是 = 彻底删除，默认】$\r$\n全删 config：应用清单 apps.json、host 配置 sunshine.conf、主机配对状态 sunshine_state.json、主机身份证书、客户端私钥、运行日志。$\r$\n后果：配对关系一并断掉，重装后必须重新配对一次才能串流。$\r$\n$\r$\n【否 = 保留配置】$\r$\n保留 apps.json、sunshine.conf 与其 .bak 备份，以及配对凭据（sunshine_state.json、主机身份证书、客户端私钥）。$\r$\n好处：会保住应用清单、host 配置与主机身份（实测保留模式卸载→重装后本机 uniqueid 不变、安装日志为 config preserved）；当前版本覆盖安装后如仍需重新配对属正常。$\r$\n风险：本机的配对身份还留在磁盘上，别人拿到这些文件就能冒用这台机器的身份；确定机器不会落到别人手里再选这个。$\r$\n$\r$\n两种模式都会删：local-auth.token、startup_guard.json、sunshine.log.* 与缓存目录。" \
+      "卸载时本机数据怎么处理？$\r$\n$\r$\n【是 = 彻底删除，默认】$\r$\n全删 config：应用清单 apps.json、host 配置 sunshine.conf、主机配对状态 sunshine_state.json、主机身份证书、客户端私钥、运行日志。$\r$\n后果：配对关系一并断掉，重装后必须重新配对一次才能串流。$\r$\n$\r$\n【否 = 保留配置】$\r$\n保留 apps.json、sunshine.conf 与其 .bak 备份，以及配对凭据（sunshine_state.json、主机身份证书、客户端私钥）。$\r$\n好处：重装后不用重新配对，直接能连。$\r$\n（会保住应用清单、host 配置与主机身份；实测保留模式卸载→重装或覆盖安装后 uniqueid 与配对名单均不变）$\r$\n风险：本机的配对身份还留在磁盘上，别人拿到这些文件就能冒用这台机器的身份；确定机器不会落到别人手里再选这个。$\r$\n$\r$\n两种模式都会删：local-auth.token、startup_guard.json、sunshine.log.* 与缓存目录。" \
       IDNO sml_keep_config
     StrCpy $R1 "interactive=user clicked uninstall, default delete"
     Goto sml_mode_done
