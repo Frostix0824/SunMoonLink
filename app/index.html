@@ -408,6 +408,20 @@ html[data-theme=dark] .filegroup .fcaret:hover{background:#252d38;color:#cfe0ff}
 .row.clickrow{cursor:pointer}
 .row.clickrow:hover{background:#fafbfd}
 .row.clickrow .btn-mini{border-color:#d7dbe3;color:var(--brand);background:#fff}
+/* 0.3-37：本版未接入的项（手柄）。控件留在原位但一律不可操作：
+   不给 data-act / data-opt / data-rk，就不进任何读写通道，也就不会再「假装保存」。 */
+.row.row-unavail{background:#fbfbfd}
+html[data-theme=dark] .row.row-unavail{background:#1a1f28}
+.switch:disabled,.sel:disabled,input[type=range]:disabled{opacity:.42;cursor:not-allowed}
+.switch:disabled:hover,.sel:disabled:hover{filter:none}
+.sld.dis{opacity:.42;pointer-events:none}
+.rua{height:26px;padding:0 9px;border-radius:7px;border:1px dashed var(--line);background:#fff;
+  font-size:11px;color:var(--sub);display:inline-flex;align-items:center;flex:none;white-space:nowrap}
+html[data-theme=dark] .rua{background:#171c25}
+.panel-note{margin:0;padding:11px 15px;border-bottom:1px solid var(--line-2);background:#fffdf5;
+  font-size:11px;line-height:1.6;color:var(--ink-2)}
+.panel-note b{color:var(--ink)}
+html[data-theme=dark] .panel-note{background:#221f16;color:#cfd6e2}
 .kwrap{display:flex;align-items:center;gap:6px}
 .gk{
   height:26px;padding:0 8px;border-radius:7px;border:1px solid var(--line);background:#fff;
@@ -2130,6 +2144,9 @@ const sw = (k,on)=>`<button class="switch ${on?'on':''}" data-act="toggle" data-
 const swR = (k,on)=>`<button class="switch ${on?'on':''}" data-act="rtog" data-k="${k}"><i></i></button>`;
 const seg = (k,opts,val)=>`<div class="seg">${opts.map(o=>`<button class="${o===val?'on':''}" data-act="seg" data-key="${k}" data-val="${o}"><span>${o}</span></button>`).join('')}</div>`;
 const row = (t,d,c)=>`<div class="row"><div class="rt"><span class="t">${t}</span>${d?`<span class="d">${d}</span>`:''}</div>${c}</div>`;
+/* 0.3-37：「未接入」行。控件位留一个静态标签，不给 data-act / data-opt / data-rk，
+   所以它既不读配置也不写配置——不是禁用了一个开关，而是这一行根本没有开关。 */
+const uaRow = (t,d)=>`<div class="row row-unavail"><div class="rt"><span class="t">${t}</span>${d?`<span class="d">${d}</span>`:''}</div><span class="rua">未接入</span></div>`;
 
 /* 本机每块屏的真实模式（来源：主进程 EnumDisplaySettings），不做四舍五入也不补默认值 */
 const selfScreensDesc = (d) => (d.screensList || [])
@@ -2288,10 +2305,15 @@ const SET_DEFS = {
     ${row('粘滞修饰键','Ctrl / Alt 按下后保持，便于组合操作', sw('sticky',S.tg.sticky))}
   `},
 
-  gamepad:{ n:'手柄', ic:'i-gamepad', d:'虚拟手柄映射', t:'（仅UI）', body:()=>`
-    ${row('手柄类型','自动会按被控端兼容性选型号', `<select class="sel" data-opt="pad"><option${opt('pad','自动')==='自动'?' selected':''}>自动</option><option>Xbox 360</option><option>Xbox Series</option><option>DualSense</option></select>`)}
-    ${row('震动反馈','把被控端震动传回本机手柄', sw('rumble',S.tg.rumble))}
-    ${row('摇杆死区','手柄漂移时往右拖，0 ~ 100%', slider('deadzone',0,100,1,Number(opt('deadzone',0)),'%'))}
+  /* 0.3-37：手柄三项一律如实标「未接入」。v0.3 不做手柄实现（已拍板）：
+     客户端没有手柄采集段，core 不采集、不发包、不注册震动，主机侧的 ViGEm 注入与震动回传
+     因此拿不到输入。所以这三项写成任何值都不会有效果——界面不再给可操作控件、不再读写这三个键。
+     位置保留（以后接功能还得在这里加回来），历史配置里的值由主进程原样留着，不删。 */
+  gamepad:{ n:'手柄', ic:'i-gamepad', d:'虚拟手柄映射', t:'（未接入）', x:'手柄采集与震动回传本版未实现，这三项目前只是占位，不写配置也不生效', body:()=>`
+    <p class="panel-note"><b>本版本还没有手柄功能。</b>客户端还没做手柄采集这一段，所以「按手柄哪个键」这件事现在根本不会发生——主机那边的虚拟手柄和震动回传收不到任何输入。下面三项是给后续版本留的位置：现在改了不会保存，也不会生效。</p>
+    ${uaRow('手柄类型','要等客户端能采集手柄，才有型号可协商')}
+    ${uaRow('震动反馈','主机能把震动传回来，但客户端这边没接，传不回来')}
+    ${uaRow('摇杆死区','没有手柄输入，死区没有可作用的对象')}
   `},
 
   priv:{ n:'隐私屏', ic:'i-eyeoff', d:'被控端屏幕保持黑屏', t:'（仅UI）', body:()=>`
@@ -2535,6 +2557,8 @@ function rSld(label,key,min,max,val,unit){
     + `<input type="range" data-rk="${key}" data-unit="${unit}" min="${min}" max="${max}" value="${val}" style="--p:${p}%">`
     + `<b>${val}${unit}</b></div></div></div>`;
 }
+/* 0.3-37：菜单里的「未接入」行。给的是静态文字，没有 data-act/data-rk，点了什么都不会发生。 */
+function rUnavail(label){ return `<div class="rr"><span class="rl">${label}</span><div class="rc"><span class="rua">未接入</span></div></div>`; }
 
 /* 外设三级菜单 */
 const RSUB_ITEMS = [
@@ -2561,10 +2585,12 @@ const RSUB = {
     ${rSw('键盘透传','winKey',S.tg.winKey)}
     ${rSw('粘滞修饰键','sticky',S.tg.sticky)}`,
 
+  /* 0.3-37：与设置页同一口径——本版没接手柄，这里也不给可操作控件，不读不写这三个键。 */
   gamepad: () => `<div class="mt">手柄</div>
-    ${rSel('手柄类型','pad',['自动','Xbox 360','Xbox Series','DualSense'],'自动')}
-    ${rSw('震动反馈','rumble',S.tg.rumble)}
-    ${rSld('摇杆死区','deadzone',0,100,Number(opt('deadzone',0)),'%')}`,
+    ${rHint('本版本未接入手柄：客户端没有手柄采集段，下面三项只是占位，改了不保存、也不生效。')}
+    ${rUnavail('手柄类型')}
+    ${rUnavail('震动反馈')}
+    ${rUnavail('摇杆死区')}`,
 
   mic: () => `<div class="mt">麦克风</div>
     ${rChips('启用方式',['点击开启','按住说话'],opt('micMode','点击开启'),'micMode')}

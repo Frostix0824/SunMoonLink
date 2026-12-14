@@ -27,6 +27,17 @@
     return Math.min(max, Math.max(min, n));
   };
 
+  /* 0.3-37：手柄三项（opts.pad 手柄类型 / opts.deadzone 摇杆死区 / tg.rumble 震动反馈）
+     本版本未接入，界面已置灰。这里两头都掐掉：启动时不把它们套进界面（免得显示成「已开启」），
+     写盘时也不带上它们（免得点一下界面就把旧值再写一遍）。
+     历史遗留值留在 config.json 里，由主进程原样保住，不在这里删。 */
+  const UNAVAIL_OPTS = ['pad', 'deadzone'];
+  const UNAVAIL_TG = ['rumble'];
+  const dropKeys = (obj, keys) => {
+    for (const k of keys) delete obj[k];
+    return obj;
+  };
+
   /* ===================== 1. 启动时同步读配置 ===================== */
   function readConfigSync() {
     if (!api || !api.config) return null;
@@ -44,8 +55,8 @@
     const c = state.config;
     if (!c || typeof c !== 'object') return;
 
-    if (c.opts && typeof c.opts === 'object') Object.assign(S.opts, c.opts);
-    if (c.tg && typeof c.tg === 'object') Object.assign(S.tg, c.tg);
+    if (c.opts && typeof c.opts === 'object') dropKeys(Object.assign(S.opts, c.opts), UNAVAIL_OPTS);
+    if (c.tg && typeof c.tg === 'object') dropKeys(Object.assign(S.tg, c.tg), UNAVAIL_TG);
     // 开机自启以主进程 canonical 字段 autoStart 为准，同步到界面开关 tg.boot
     if (typeof c.autoStart === 'boolean') S.tg.boot = c.autoStart;
     if (c.rd && typeof c.rd === 'object') Object.assign(S.rd, c.rd);
@@ -103,8 +114,9 @@
     }
     return {
       version: 1,
-      opts: S.opts,
-      tg: S.tg,
+      // 0.3-37：手柄三项不写盘（界面已置灰，这两个键不该由界面再维护）
+      opts: dropKeys({ ...S.opts }, UNAVAIL_OPTS),
+      tg: dropKeys({ ...S.tg }, UNAVAIL_TG),
       autoStart: !!S.tg.boot,
       rd: S.rd,
       codec: S.codec,
