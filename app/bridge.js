@@ -27,12 +27,23 @@
     return Math.min(max, Math.max(min, n));
   };
 
-  /* 0.3-37：手柄三项（opts.pad 手柄类型 / opts.deadzone 摇杆死区 / tg.rumble 震动反馈）
-     本版本未接入，界面已置灰。这里两头都掐掉：启动时不把它们套进界面（免得显示成「已开启」），
-     写盘时也不带上它们（免得点一下界面就把旧值再写一遍）。
-     历史遗留值留在 config.json 里，由主进程原样保住，不在这里删。 */
-  const UNAVAIL_OPTS = ['pad', 'deadzone'];
-  const UNAVAIL_TG = ['rumble'];
+  /* 0.3-37/0.3-38：本版本未接入手柄三项，以及设置页里「界面有、实际不生效」的那些项。
+     界面已按集中清单（index.html 的 UNAVAIL_OPTS / UNAVAIL_TG）统一置灰；这里两头都掐掉：
+     启动时不把它们套进界面（免得显示成「已开启」），写盘时也不带上它们（免得点一下界面就把旧值再写一遍）。
+     历史遗留值留在 config.json 里，由主进程原样保住（main/config.js keepLegacyUnavail），不在这里删。
+     清单要和 index.html 保持一致；新增/恢复一项时两边一起改。 */
+  const UNAVAIL_OPTS = [
+    'pad', 'deadzone',                                                   // 手柄（0.3-37）
+    'lang', 'privMask', 'mouseMode', 'mouseSpeed', 'kb',
+    'micMode', 'micKey', 'micDev', 'micGain', 'fwdBps',
+    'tlimit', 'aQuality', 'kBall', 'kMini'                              // 0.3-38
+  ];
+  const UNAVAIL_TG = [
+    'rumble',                                                            // 手柄（0.3-37）
+    'nosleep', 'privScreen', 'privAuto', 'winKey', 'sticky',
+    'fwdOn', 'resume', 'clip', 'audioOn', 'muteRemote', 'micNs',
+    'gFull', 'gBall', 'gWatch', 'gMini'                                  // 0.3-38
+  ];
   const dropKeys = (obj, keys) => {
     for (const k of keys) delete obj[k];
     return obj;
