@@ -212,6 +212,9 @@ static std::atomic<long long> g_paramsRebuilds{0};
 static std::atomic<long long> g_decodeErrs{0};
 static std::atomic<int> g_qDepth{0};   // current queue depth, published by DrSubmit
 static std::atomic<int> g_qPeak{0};    // peak since the last stats line
+// 0.3-41 T0：统计行统一成 VSTAT 一版。分辨率/帧率/队列峰值也进 VSTAT，所以这里留住当前帧尺寸。
+static std::atomic<int> g_resW{0};
+static std::atomic<int> g_resH{0};
 static std::atomic<long long> g_spsSeen{0};  // units that carried an SPS NAL (diagnostic)
 static bool g_sawIdr = false;  // protected by g_vmu
 static std::vector<unsigned char> g_sps, g_pps;
@@ -1191,11 +1194,19 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostM
                                      : 0;
             const long long mg = g_vstat.picsParsed > 0 ? g_vstat.mg : -1;
             const long long mx = g_vstat.picsParsed > 0 ? (g_vstat.picsSum - g_vstat.picsParsed) : -1;
+            const double winFps = elapsed > 0 ? (double) g_vstat.au * 1000.0 / (double) elapsed : 0.0;
             std::printf("VSTAT recv=%lld req=%d err=%lld gap=%lld ses=%lld host=%s dec=%s q=%s "
-                        "au=%lld fr=%lld mg=%lld lost=%lld mx=%lld\n",
+                        "au=%lld fr=%lld mg=%lld lost=%lld mx=%lld "
+                        "收到=%lld 解码=%lld 显示=%lld 队列峰值=%d 帧率=%.1f 分辨率=%dx%d\n",
                         recvKbps, g_videoCapKbps, g_decodeErrs.load(),
                         g_vstat.maxGapMs, g_sessionSeq.load(), hostBuf, decBuf, queueBuf,
-                        g_vstat.au, fr, mg, g_vstat.lost, mx);
+                        g_vstat.au, fr, mg, g_vstat.lost, mx,
+                        g_videoFrames.load(), g_framesDecoded.load(), g_framesPresented.load(),
+                        g_qPeak.load(), winFps, g_resW.load(), g_resH.load());
+            // 0.3-41 T0：这一行固定跟在 VSTAT 后面，自检「收到=解码=显示、队列无积压」是否自洽。
+            std::printf("consistency: %s\n",
+                        (g_framesPresented.load() == g_framesDecoded.load() &&
+                         g_qDepth.load() == 0) ? "ok" : "WARN");
             std::fflush(stdout);
             g_vstat.startMs = nowMs;
             g_vstat.bytes = 0;
@@ -1763,6 +1774,11 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             break;
         }
         InitEnd(kInitDecoder, tDec);
+        // 0.3-41 T0：分辨率一并落统计口径（解码链按协商尺寸开起来，后续 SPS 变化再跟随）。
+        if (width > 0 && height > 0) {
+            g_resW.store(width);
+            g_resH.store(height);
+        }
         ok = true;
     } while (false);
 
@@ -2085,6 +2101,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                                 g_paramsRebuilds.load() + 1, curW, curH, nw, nh, spsBytes, ppsBytes);
                     curW = nw;
                     curH = nh;
+                    g_resW.store(nw);
+                    g_resH.store(nh);
                 } else {
                     std::printf("  [重建] 第 %lld 次：流内 SPS/PPS 变化，按当前 %dx%d 重开解码器"
                                 "（SPS %zu B / PPS %zu B）\n",
@@ -2179,6 +2197,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             if (keep && (keep->width != curW || keep->height != curH)) {
                 curW = keep->width;
                 curH = keep->height;
+                g_resW.store(curW);
+                g_resH.store(curH);
                 sizeFollowNext = true;
             }
 
@@ -2294,25 +2314,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                                  std::chrono::steady_clock::now() - t0).count();
         if (elapsed >= lastSec + 5) {
             const long long f = g_videoFrames.load();
-            long long probeN = 0;
-            double probeAvg = 0.0, probeMax = 0.0;
-            {
-                std::lock_guard<std::mutex> pg(g_vmu);
-                probeN = g_probeCount;
-                probeAvg = g_probeCount > 0 ? g_probeSumMs / (double)g_probeCount : 0.0;
-                probeMax = g_probeMaxMs;
-            }
-            std::printf("  [%3llds] 收到 %lld 帧 / 解码 %lld / 显示 %lld / 平均每帧 %lld 字节 / "
-                        "%.1f fps / 渲染 %.2f ms / 队列 %d (峰值 %d) / 帧 %dx%d / SPS 到达 %lld / "
-                        "探测 %.1f ms(最大 %.1f, %lld 次) / 重建 %lld / 跳过 %lld / 可见 %d"
-                        "（遮挡 %lld / 最小化跳过 %lld）%s\n",
-                        (long long)elapsed, f, g_framesDecoded.load(), g_framesPresented.load(),
-                        f > 0 ? g_videoBytes.load() / f : 0, (f - lastFrames) / 5.0,
-                        presCount > 0 ? presSum / (double)presCount : 0.0, g_qDepth.load(),
-                        g_qPeak.load(), curW, curH, g_spsSeen.load(), probeAvg, probeMax, probeN,
-                        g_paramsRebuilds.load(), g_paramsSkipRebuilds.load(), g_visible.load(),
-                        g_framesOccluded.load(), g_framesNotShown.load(),
-                        g_connected ? "" : "  <已断开>");
+            // 0.3-41 T0：主统计行已统一到 VSTAT（10s 窗口，字段含 收到/解码/显示/队列峰值/帧率/分辨率）。
+            // 这里只留下每 5 秒的重复帧诊断，不再单独打第二版统计行。
             {
                 const long long tot = g_pairTotal.load();
                 const long long same = g_pairSameSize.load();
