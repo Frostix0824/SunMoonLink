@@ -20,6 +20,14 @@
   （`%SystemRoot%\System32\…`、NSIS 用 `$SYSDIR`），调用前 `Test-Path` 校验；缺一个就往日志写 `FATAL: required system program missing` 并返回非零。
   卸载侧 teardown 返回非零时，卸载流程停下并明确提示「清理未完成」，安装目录与 config 一个都不删（以前是默默删完目录还显示成功）。
 
+### 出包
+
+- **host 二进制建清单，对不上就中止出包**（0.3-34 起）：`host/sunshine.exe` 是 311MB 手工拷进来的预编译产物，`/host/` 被 `.gitignore` 排除、
+  不受版本控制，以前出包零校验（踩过：实装/仓库/出包一度分属 0.2.0 与 0.2-27，行为完全不同）。现在
+  `tools/host-manifest.json` 记录每条的身份（文件名/相对路径/字节大小/SHA256/来源 commit 与构建日期/是否含 `/sml/peercheck`/适用版本），
+  `npm run dist` / `npm run pack` 第一步跑 `tools/verify-host.js`：大小或 SHA256 不符、或清单里没有当前 active 条目，一律打印期望值与实际值并 `exit 1`，
+  **electron-builder 根本不会启动**。二进制不入库，只入清单。
+
 ### 编解码
 
 - 设置页「编码显卡（未接入）」接成真的「编码加速（本机被控端）」：改写被控端 `sunshine.conf` 的 `encoder`，

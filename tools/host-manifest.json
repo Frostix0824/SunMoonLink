@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
+  "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
+  "binaryRelPath": "host/sunshine.exe",
+  "active": "official-0.2.0",
+  "activeWhy": "当前出包用的就是 0.2.0 官方发布版；0.2-27 实验版只用于临时验证 /sml/peercheck，不是发布产物。",
+  "updatedAt": "2026-12-14",
+  "entries": [
+    {
+      "id": "official-0.2.0",
+      "applicableVersion": "0.2.0 官方基线",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 311187105,
+      "sha256": "47576DADCA24A19D55C922EEE77FBFE34240B8B63BD7868AE4888C0EFD93D8BE",
+      "source": {
+        "kind": "official-release",
+        "productVersion": "0.2.0",
+        "versionStamp": "2026.1211.232617.47f1f4f4",
+        "commit": "47f1f4f4",
+        "commitRepo": "Sunshine-Foundation（基底仓库，据二进制版本串）",
+        "builtAt": "2026-12-11 23:26:17",
+        "copiedIntoRepo": "2026-12-11 23:27"
+      },
+      "customInterfaces": {
+        "peercheck": false,
+        "notes": "无 /sml/peercheck 接口，探测返回 404（客户端探活只能落 unknown）"
+      },
+      "evidence": "host/、dist/win-unpacked/、A/B/C 三台实装四处 SHA256 完全一致，见 docs/host-二进制基线.md"
+    },
+    {
+      "id": "experimental-0.2-27",
+      "applicableVersion": "0.2-27 实验版",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 311208115,
+      "sha256": "048FA8F19E48DC6F2BA6513624CE7C6555BDF263C009C0527E3B6D42D43D67F4",
+      "source": {
+        "kind": "experimental-build",
+        "productVersion": "0.2-27",
+        "versionStamp": "",
+        "commit": "9f2ab22a",
+        "commitRepo": "Sunshine-Foundation（基底 9f2ab22a 增量编译）",
+        "builtAt": "2026-12-12 17:44:07",
+        "copiedIntoRepo": "dist/02-27-deploy/sunshine.exe"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck 接口，可回真结论；仅用于临时验证，不是发布产物"
+      },
+      "evidence": "C 机留档 .keep-0227-peercheck 与 dist/02-27-deploy/sunshine.exe 同 size/同 SHA256，见 docs/host-二进制基线.md"
+    }
+  ]
+}
