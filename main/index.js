@@ -730,9 +730,16 @@ function readCoreLogTail(file, lines = 3) {
 
 // T07：主进程的 console 平时没人收（用 Start-Process 直接起 electron，没有重定向），
 // 所以同一行还要落到文件，才能回答"到底是谁按了停止"。
+let renderLogDirReady = false;
 const writeRenderLog = (line) => {
   console.log(`[render] ${line}`);
   try {
+    /* 安装版 CORE_WORK_DIR 在 userData 下，首次可能还不存在——不建目录，append 会静默失败，
+       于是「拒绝开始会话 / 恢复失败」这类必须留痕的行反而写不进去。 */
+    if (!renderLogDirReady) {
+      fs.mkdirSync(CORE_WORK_DIR, { recursive: true });
+      renderLogDirReady = true;
+    }
     fs.appendFileSync(
       path.join(CORE_WORK_DIR, 't07-render.log'),
       `${new Date().toISOString()} [render] ${line}\n`
@@ -1341,6 +1348,10 @@ function stopSession(key, reason, graceMs = 6000) {
       clearTimeout(killer);
       resolve();
     });
+  }).then(async () => {
+    // 0.3-41 收尾：会话真的停了才回滚显示（回放 + 禁用 + 标记 clean）。
+    // 只在切过扩展虚拟屏的那一次生效；正常停止 / 用户断开 / 换档重挂都走这一处。
+    await vddRestoreIfArmed(`session_stop:${reason}`);
   });
 }
 
@@ -2247,6 +2258,13 @@ function registerIpc() {
     return doMount(opts);
   });
 
+  /** 0.3-41 收尾 W4：界面「显示方式」里那一条要能判断能不能选（没装/没启/记录对不上就置灰）。 */
+  ipcMain.handle('vdd:status', async (_event, payload = {}) => {
+    const host = (payload && payload.host) || (lastMountOpts && lastMountOpts.host) || process.env.SML_STREAM_HOST || '';
+    const st = await vddStatus(host);
+    return { ...st, host, mode: (lastMountOpts && lastMountOpts.mode) || null };
+  });
+
   /** 手动重连：统一走 reconnectSession（自动流程复用同一函数，不复制两份）。
    *  手动点击会先取消正在跑的自动计时器，避免两个流程同时挂会话。 */
   ipcMain.handle('render:reconnect', async (_event, payload = {}) => {
@@ -2283,6 +2301,18 @@ function registerIpc() {
     if (others.length) {
       writeRenderLog(`mount(${key}) 先停掉其它会话: ${others.join(',')}`);
       await Promise.all(others.map((k) => stopSession(k, 'switch')));
+    }
+
+    /* 0.3-41 收尾：扩展虚拟屏这一档，先把被控端切过去再起流。
+       任何一步失败都在这里返回错误，不 spawn smcore —— 会话开始前就拒绝，
+       不会出现「显示已连接、画面是黑的」。 */
+    if (vddWanted(opts)) {
+      const prep = await vddPrepare(host, opts);
+      if (!prep.ok) {
+        writeRenderLog(`mount(${key}) 虚拟屏不可用，拒绝开始会话: ${prep.error}`);
+        return { ok: false, error: prep.error, vddStep: prep.step || 'unknown', mode: 'extend' };
+      }
+      vddArmed = { host, detail: prep.detail, target: prep.target };
     }
     const hwnd = hwndToHex(w.getNativeWindowHandle());
     renderHostHwnd = hwnd;
@@ -3286,6 +3316,75 @@ function peerHttps(host, pathName, { method = 'POST', body = null, timeout = CTL
     });
     req.end(payload || undefined);
   });
+}
+
+/* ---------- 0.3-41 收尾 W1：扩展虚拟屏 —— 开会话自动切、停会话自动回 ----------
+   分工是实测定的，别改：显示 API 只在被控端的交互会话里有效，而 host 的 sunshine.exe
+   就跑在 session 1，所以采集快照/回放/摆位都由 host 做（src/sml/vdd_extend.cpp）；
+   客户端只决定「什么时候请求」，不做任何显示操作，也不猜状态。
+   开会话前先 GET /sml/vdd/status 拿明确答复：助手没装/没启、记录对不上、设备被禁用
+   都在这一步就被拒，绝不允许「显示已连接、画面是黑的」。 */
+const VDD_DEFAULT_MODE = { width: 2560, height: 1440, hz: 60 };
+let vddArmed = null; // { host, detail }：只在 prepare 成功之后置位，restore 成功之后清空
+
+function vddWanted(opts) {
+  return !!opts && (opts.mode === 'extend' || opts.vddMode === 'extend');
+}
+
+function vddFailureText(r) {
+  if (!r) return '没有回复';
+  if (!r.reached) return `连不上被控端（${r.code || 'no_response'}${r.detail ? '：' + r.detail : ''}）`;
+  if (r.json && r.json.error) return r.json.error;
+  if (r.xmlStatus === 401 || r.xmlStatus === 403) return '这台机器上没有本机客户端的配对证书（先在设置里重新配对）';
+  return `被控端返回 ${r.status}（${String(r.text || '').slice(0, 120)}）`;
+}
+
+async function vddStatus(host) {
+  if (!host) return { ok: false, error: '没有主机地址' };
+  const r = await peerHttps(host, '/sml/vdd/status', { method: 'GET', timeout: 8000 });
+  if (!r.reached) return { ok: false, error: vddFailureText(r) };
+  if (r.json && r.json.ok) return { ok: true, detail: r.json.detail || '', target: r.json.target || '' };
+  return { ok: false, error: vddFailureText(r), step: (r.json && r.json.step) || 'status' };
+}
+
+async function vddPrepare(host, opts) {
+  const st = await vddStatus(host);
+  // 备注：host 侧的 /sml/vdd/status 失败时自己就带「虚拟屏不可用：」前缀了，这里别再加一遍
+  if (!st.ok) return { ok: false, step: st.step || 'status', error: st.error || '虚拟屏不可用' };
+  const vdd = (opts && opts.vdd) || {};
+  const body = {
+    width: Number(vdd.width || VDD_DEFAULT_MODE.width),
+    height: Number(vdd.height || VDD_DEFAULT_MODE.height),
+    hz: Number(vdd.hz || VDD_DEFAULT_MODE.hz)
+  };
+  appLog('INFO', `[VDD] 请求切换扩展虚拟屏 ${body.width}x${body.height}@${body.hz} host=${host}`);
+  const r = await peerHttps(host, '/sml/vdd/prepare', { body, timeout: 45000 });
+  if (r.json && r.json.ok) {
+    appLog('INFO', `[VDD] 切换完成 ${r.json.detail || ''}｜目标 ${r.json.target || ''}`);
+    return { ok: true, detail: r.json.detail || '', target: r.json.target || '' };
+  }
+  const step = (r.json && r.json.step) || 'unknown';
+  const error = vddFailureText(r);
+  appLog('ERROR', `[VDD] 切换失败 step=${step}：${error}`);
+  return { ok: false, step, error };
+}
+
+async function vddRestore(host, why) {
+  if (!host) return { ok: false, error: '没有主机地址' };
+  const r = await peerHttps(host, '/sml/vdd/restore', { body: { why }, timeout: 45000 });
+  const ok = !!(r.reached && r.json && r.json.ok);
+  // 一行明确结论，成败都写死，绝不留「应该会恢复」
+  appLog(ok ? 'INFO' : 'ERROR', `[VDD] 会话恢复结果：${ok ? '已恢复' : '恢复失败'}（why=${why}）${ok ? '' : '｜' + vddFailureText(r)}`);
+  return { ok, text: r.json ? r.json.detail || r.json.error || '' : vddFailureText(r) };
+}
+
+/** 会话结束统一收尾：只有真的切过一次（vddArmed 置位）才回滚，物理屏会话一个字节都不动。 */
+async function vddRestoreIfArmed(why) {
+  if (!vddArmed) return;
+  const { host } = vddArmed;
+  const res = await vddRestore(host, why);
+  if (res.ok) vddArmed = null;
+  return res;
 }
 
 /** 申请控制权。ok=false 时 code 可能是 occupied（by=对方名字）/ not_paired / unreachable

@@ -133,6 +133,9 @@ contextBridge.exposeInMainWorld('sunmoon', {
    */
   renderer: {
     mount: (opts) => ipcRenderer.invoke('render:mount', opts),
+    // 0.3-41 收尾 W4：显示方式里「扩展虚拟屏」这一条要能先问清楚能不能选
+    // （没装助手 / 没启动 / 记录对不上 / 设备被禁用 → 置灰 + 一句人话）。
+    vddStatus: (payload) => ipcRenderer.invoke('vdd:status', payload || {}),
     setRect: (slot) => ipcRenderer.invoke('render:rect', slot),
     // 任务 B 状态提示：smcore 只在变化时推 {mouse, keyboard}
     // mouse = 光标在画面里（能操作，描边亮），keyboard = 键盘在转发（状态行单独写"键盘：远端"）
