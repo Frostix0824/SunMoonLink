@@ -12,6 +12,10 @@
   两条路径都在日志里写明 `uninstall mode: …` 及原因。
 - ⚠️ **升级注意事项**：从 0.3-27 及更早版本升级到修好版，这一次升级仍会清 config 和配对身份，需要重新配对一次；从修好版之后再升级不会。
   见 `docs/0.3-30-覆盖安装保留配置与卸载默认值.md`。
+- **保留配置 = 重装后不用重新配对，直接能连**（0.3-32 实测成立）：保留模式卸载 → 重装同一包 → 对方客户端不做任何配对操作即可连上出画面，
+  `uniqueid`、`sml_peers`、`named_devices` 全程不变，安装日志为 `config preserved (existing, not seeded)`。弹框保留侧文案据此改回承诺版。
+- **卸载日志不再随安装目录一起消失**（0.3-31 起）：teardown 日志改写到 `%ProgramData%\SunMoonLink\logs\uninstall-<时间戳>.log`，卸载结束后仍可查，
+  含 `uninstall mode` / `SUMMARY deleted` / `SUMMARY kept` / `SUMMARY why` / 断言结果。
 
 ### 编解码
 
