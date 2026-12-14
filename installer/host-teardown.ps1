@@ -29,12 +29,28 @@
 #   - %APPDATA% 的 0 字节文件还分布在 Extension State / Shared Dictionary 等目录，一并纳入；
 #     清理两遍，第二遍在断言前，用来吃掉运行中客户端刚重建的锁文件。
 $ErrorActionPreference = 'Continue'
-$backupDir = Join-Path $InstallDir 'backup'
-New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
-$logFile = Join-Path $backupDir 'install-log.txt'
+# 0.3-31：卸载日志改落到 %ProgramData%\SunMoonLink\logs\uninstall-<时间戳>.log。
+# 原来写在 $INSTDIR\backup\install-log.txt，而 customRemoveFiles 里的 RMDir /r "$INSTDIR"
+# 会把整个安装目录（含这份日志）删掉，uninstall begin / uninstall mode / SUMMARY 三行
+# 就跟着日志一起消失，事后无从审计。卸载是破坏性操作，日志必须活过卸载。
+# 这里只用脚本自身落盘，不依赖 core / 服务 / 客户端等任何运行时组件。
+$logDir = Join-Path $env:ProgramData 'SunMoonLink\logs'
+New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+$logStamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$logFile = Join-Path $logDir ("uninstall-$logStamp.log")
+# 同一秒内跑两次时不让新日志覆盖旧日志：撞名就加 -2、-3……
+if (Test-Path -LiteralPath $logFile) {
+  $n = 2
+  do {
+    $logFile = Join-Path $logDir ("uninstall-$logStamp-$n.log")
+    $n++
+  } while (Test-Path -LiteralPath $logFile)
+}
+New-Item -ItemType File -Force -Path $logFile | Out-Null
 function Write-TeardownLog([string]$msg) {
   Add-Content -LiteralPath $logFile -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $msg) -Encoding UTF8
 }
+Write-TeardownLog "log file: $logFile"
 
 # 删除一个文件/目录；被 core 以 LocalSystem 建的密级 ACL 挡住时先接管所有权再删。
 # 实测：config\local-auth.token 由 core(LocalSystem) 创建，DACL 只给 BUILTIN\Administrators
@@ -368,5 +384,5 @@ if ($assertFail -gt 0) {
   Write-TeardownLog "uninstall done WITH $assertFail assertion failure(s)"
   exit 4
 }
-if (Test-Path -LiteralPath $backupDir) { Write-TeardownLog "uninstall done (all assertions ok)" }
+if (Test-Path -LiteralPath $logFile) { Write-TeardownLog "uninstall done (all assertions ok) log=$logFile" }
 exit 0
