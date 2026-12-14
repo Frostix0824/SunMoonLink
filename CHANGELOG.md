@@ -22,6 +22,11 @@
 
 ### 出包
 
+- **config-template 进版本库，模板漂移出不了包**（0.3-35 起）：`host/config-template` 以前跟着 `host/` 一起被 `.gitignore` 排除，
+  有人手工往 `apps.json` 里加了条 detached 探针、没提交，结果被当默认模板打进安装包（0.3-09 弹终端那次）。现在 `.gitignore` 改成
+  `/host/*` 只给 `config-template` 这一层开洞（`host/sunshine.exe` 照旧不入库），模板两个文本文件被 git 跟踪；
+  `tools/verify-host.js` 多了模板校验：模板没被跟踪 / 有未提交改动 → 中止出包；`npm run dist` 还会在生成安装包之前比对
+  `dist/win-unpacked/config-template` 与仓库逐字节一致，不一致同样中止（不是警告）。
 - **host 二进制建清单，对不上就中止出包**（0.3-34 起）：`host/sunshine.exe` 是 311MB 手工拷进来的预编译产物，`/host/` 被 `.gitignore` 排除、
   不受版本控制，以前出包零校验（踩过：实装/仓库/出包一度分属 0.2.0 与 0.2-27，行为完全不同）。现在
   `tools/host-manifest.json` 记录每条的身份（文件名/相对路径/字节大小/SHA256/来源 commit 与构建日期/是否含 `/sml/peercheck`/适用版本），
