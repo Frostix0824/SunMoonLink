@@ -258,6 +258,20 @@ static std::atomic<int> g_initStage{kInitNone};
 static std::atomic<double> g_t1Ms{-1.0};
 static std::atomic<double> g_t2Ms{-1.0};
 static std::atomic<double> g_readyMs{-1.0};
+
+/* 0.3-36：会话（RTSP）状态独立成一维。
+   以前判据只有 recv（有没有视频包），「会话没建」和「会话建了但没数据」都落进 no_data，
+   文案写「网络没到数据」，把人指向网速，实际可能是根本没连上主机。 */
+enum {
+    kSessNone = 0,
+    kSessConnecting,
+    kSessEstablished,
+    kSessFailed
+};
+static std::atomic<int> g_session{kSessNone};
+static std::atomic<double> g_sessTryMs{-1.0};   // 开始尝试连接的进程内时刻
+static std::atomic<double> g_sessOkMs{-1.0};    // 会话建立的进程内时刻（= T1）
+static std::atomic<bool> g_replayMode{false};   // --replay：离线回放，本来就不连主机
 static std::atomic<bool> g_initTimeout{false};
 static std::atomic<long long> g_lastInitMs{-1};
 static std::atomic<int> g_lastInitResult{0};  // 0=没测 1=就绪 2=超时 3=挂载/初始化失败
@@ -292,6 +306,39 @@ static double InitSinceT2() {
     return t2 < 0 ? 0.0 : (NowMs() - t2);
 }
 
+/* 0.3-36：会话状态的人话 + 变更日志。三种变更各打一行，带进程内时刻。 */
+static const char* SessionName(int s) {
+    switch (s) {
+        case kSessConnecting: return "connecting";
+        case kSessEstablished: return "established";
+        case kSessFailed: return "failed";
+        case kSessNone: return "none";
+        default: return "?";
+    }
+}
+static void SessionSet(int s, const char* why) {
+    const double t = NowMs() / 1000.0;
+    if (s == kSessConnecting) {
+        g_sessTryMs.store(NowMs());
+        g_session.store(s);
+        std::printf("[init] 会话状态: connecting（开始尝试连接 RTSP，进程内 %.3fs）\n", t);
+    } else if (s == kSessEstablished) {
+        const double st = g_sessTryMs.load();
+        const double now = (double)NowMs();
+        g_sessOkMs.store(now);
+        g_session.store(s);
+        std::string extra;
+        if (st >= 0) extra = "，尝试耗时 " + std::to_string((long long)(now - st)) + " ms";
+        std::printf("[init] 会话状态: established（RTSP 会话已建立，进程内 %.3fs%s）\n", t,
+                    extra.c_str());
+    } else {
+        g_session.store(s);
+        std::printf("[init] 会话状态: %s（%s，进程内 %.3fs）\n", SessionName(s),
+                    (why && *why) ? why : "无附加原因", t);
+    }
+    std::fflush(stdout);
+}
+
 // 每步都打"开始"，配对打"完成 + 耗时"。
 static double InitBegin(int stage) {
     g_initStage.store(stage);
@@ -322,6 +369,21 @@ static int CurrentThreadCount() {
     return n;
 }
 
+/* 0.3-36：T1/T2/T3(就绪)/会话状态四者的自洽检查。
+   正常情况下 live 路径必须是 session=established → T1 → T2 → T3 这个次序；
+   T2 有值而 T1 没值，说明根本不在 live 路径上（例如 --replay），或者打点被写坏了。 */
+static std::string InitConsistency(int sess, double t1, double t2, double rd) {
+    if (t2 >= 0 && t1 < 0) {
+        return g_replayMode.load() ? "T2 without T1 (replay 路径，本来就不连主机)"
+                                   : "T2 without T1";
+    }
+    if (t1 >= 0 && t2 >= 0 && t2 + 1.0 < t1) return "T2 before T1";
+    if (rd >= 0 && t2 < 0) return "T3 without T2";
+    if (sess == kSessEstablished && t1 < 0) return "session established without T1";
+    if (sess != kSessEstablished && t1 >= 0) return "T1 without established session";
+    return "ok";
+}
+
 // 现场快照：当前阶段、时间、三个计数器、线程数、adapter、DXGI 输出与当前模式。
 // 不碰进程内存，只列状态。
 static void DumpInitContext(const char* reason, FILE* out) {
@@ -332,6 +394,9 @@ static void DumpInitContext(const char* reason, FILE* out) {
     std::fprintf(out, "===== smcore init dump =====\n");
     std::fprintf(out, "原因       : %s\n", reason ? reason : "");
     std::fprintf(out, "进程内时刻 : %.3fs\n", NowMs() / 1000.0);
+    std::fprintf(out, "路径       : %s\n",
+                 g_replayMode.load() ? "replay（离线回放，本来就不连主机）" : "live（连主机）");
+    std::fprintf(out, "会话状态   : %s\n", SessionName(g_session.load()));
     std::fprintf(out, "T1 会话建立: %s\n", t1 < 0 ? "(未到)" : std::to_string(t1 / 1000.0).c_str());
     std::fprintf(out, "T2 开始初始化: %s\n", t2 < 0 ? "(未到)" : std::to_string(t2 / 1000.0).c_str());
     std::fprintf(out, "就绪       : %s\n", rd < 0 ? "(未就绪)" : std::to_string(rd / 1000.0).c_str());
@@ -394,6 +459,9 @@ static void DumpInitContext(const char* reason, FILE* out) {
     } else {
         std::fprintf(out, "(CreateDXGIFactory1 失败)\n");
     }
+    /* 0.3-36：自检。以后再遇到「看着像 A 其实是 B」的现场，先看这一行就能分清是打点错还是分类错。 */
+    std::fprintf(out, "consistency: %s\n",
+                 InitConsistency(g_session.load(), t1, t2, rd).c_str());
     std::fprintf(out, "===== end dump =====\n");
     std::fflush(out);
 }
@@ -408,20 +476,31 @@ static void InitWatchdogLoop(double t2) {
         if (!fired && el >= (double)kInitTimeoutMs) {
             fired = true;
             g_initTimeout.store(true);
-            /* 超时必须说清是哪一段断的（0.3-24 T2.3）：
-               no_data   = 一个视频包都没收到 -> 网络/主机没在发；
-               no_decode = 包到了、解码器一帧没吐出 -> 解码器/参数集；
-               都不是的那一档很少见（收到也解了但看门狗抢在前面），仍标 timeout_15s。 */
+            /* 超时必须说清是哪一段断的（0.3-24 T2.3，0.3-36 分层）：
+               第一层 会话没建立 -> no_session   （连不上主机 / RTSP 没建起来，跟视频无关）
+               第二层 会话已建、一个视频包都没收到 -> no_data（视频数据没到）
+               第三层 包到了、解码器一帧没吐出 -> no_decode（解码器/参数集）
+               第四层 其余 -> timeout_15s */
             const long long recv = g_videoFrames.load();
             const long long dec = g_framesDecoded.load();
-            const char* detail = recv <= 0 ? "no_data" : (dec <= 0 ? "no_decode" : "timeout_15s");
-            const char* why =
-                recv <= 0
-                    ? "网络没到数据：一个视频包都没收到（主机没发，或 UDP 47998/47999 没通）；"
-                      "若上面「卡在」不是「等待首帧」，说明初始化在更早阶段就停住了，不是解码问题"
-                    : (dec <= 0
-                           ? "解码没出帧：视频包收到了，但解码器一帧都没吐出来（解码器初始化/参数集问题）"
-                           : "15 秒内没完成初始化");
+            const int sess = g_session.load();
+            const char* detail;
+            const char* why;
+            if (!g_replayMode.load() && sess != kSessEstablished) {
+                detail = "no_session";
+                why = "会话没建立：RTSP 没连上主机（IP/端口/主机服务/配对），不是视频没到 —— "
+                      "先查能不能连上主机，别先查网速";
+            } else if (recv <= 0) {
+                detail = "no_data";
+                why = "视频数据没到：RTSP 会话已建立，但一个视频包都没收到（主机没发，或 UDP 47998/47999 被挡）；"
+                      "若上面「卡在」不是「等待首帧」，说明初始化在更早阶段就停住了，不是解码问题";
+            } else if (dec <= 0) {
+                detail = "no_decode";
+                why = "解码没出帧：视频包收到了，但解码器一帧都没吐出来（解码器初始化/参数集问题）";
+            } else {
+                detail = "timeout_15s";
+                why = "15 秒内没完成初始化";
+            }
             std::printf("\n[init] 画面初始化失败：卡在「%s」，%.1f 秒仍没有解码出第 1 帧\n"
                         "[init] 原因：%s\n"
                         "[init] 计数器：收到=%lld 解码=%lld 显示=%lld 遮挡=%lld 不可见跳过=%lld visible=%d\n",
@@ -458,6 +537,23 @@ static void InitWatchStart(double t2) {
     InitWatchStop();
     g_watchStop.store(false);
     g_watchThread = std::thread([t2] { InitWatchdogLoop(t2); });
+}
+
+/* 0.3-36：会话没建起来时的统一上报。以前这条路一声不响就以 1 退出，
+   上层只能拿到退出码、套不到原因分类。现在给 no_session + 一份本地 dump。 */
+static void ReportNoSession(const char* why) {
+    SessionSet(kSessFailed, why);
+    DumpInitContext("no_session", stdout);
+    char name[128];
+    std::snprintf(name, sizeof(name), "init-timeout-%lu.txt", (unsigned long)GetCurrentProcessId());
+    if (FILE* f = std::fopen(name, "w")) {
+        DumpInitContext("no_session", f);
+        std::fclose(f);
+        std::printf("[init] 现场已写到 %s\n", name);
+    }
+    std::printf("SMLINIT result=failed stage=%d detail=no_session recv=0 dec=0\n",
+                g_initStage.load());
+    std::fflush(stdout);
 }
 
 static HWND CreateStressWindow() {
@@ -1555,6 +1651,17 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
 
     // T2：从这一刻开始算"初始化"，看门狗也从这一刻起计时。
     const double initT2 = (double)NowMs();
+    /* 0.3-36：进 VideoLoop 时 T1 应该已经成功。没成功就显式打一行，不许默默写 T2 ——
+       否则事后只看 dump 分不清「真连上了但没数据」和「压根没连上」。 */
+    if (g_t1Ms.load() < 0 && g_session.load() != kSessEstablished) {
+        if (g_replayMode.load()) {
+            std::printf("[init] 提示：replay 路径进入 VideoLoop，未连主机（T1 不适用）\n");
+        } else {
+            std::printf("WARN VideoLoop entered without T1 established（会话状态=%s）\n",
+                        SessionName(g_session.load()));
+        }
+        std::fflush(stdout);
+    }
     g_t2Ms.store(initT2);
     g_readyMs.store(-1.0);
     g_initTimeout.store(false);
@@ -3199,13 +3306,20 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
         g_vq.clear();
     }
     g_videoOut = true;
+    SessionSet(kSessConnecting, "LiStartConnection 之前");
     int err = LiStartConnection(&info, &cfg, &cl, &dr, &ar, nullptr, 0, nullptr, 0);
     if (err != 0) {
         g_videoOut = false;
         std::printf("\nLiStartConnection 失败: %d\n", err);
+        {
+            char why[96];
+            std::snprintf(why, sizeof(why), "LiStartConnection 返回 %d", err);
+            ReportNoSession(why);
+        }
         LiStopConnection();
         return 1;
     }
+    SessionSet(kSessEstablished, "LiStartConnection 返回 0");
 
     // T1：会话已建立。T1 之前卡住属于"在等主机"（例如那边还有应用没结束），
     // 走连接超时那条路；只有 T1 之后的卡住才算初始化问题。
@@ -3733,6 +3847,8 @@ int main(int argc, char** argv) {
     // host that always re-encodes at the negotiated size.
     if (!replayPath.empty()) {
         std::printf("smcore replay  %s  %dx%d@%d\n", replayPath.c_str(), width, height, fps);
+        /* 0.3-36：回放不连主机，会话维度对它不适用。标记出来，免得事后把它当成「连不上主机」。 */
+        g_replayMode.store(true);
         g_videoOut = true;
         std::thread feeder([&] { ReplayFile(replayPath, fps, replayDrop); });
         const bool r = VideoLoop(width, height, seconds, hostWindow, &embed);
@@ -3860,6 +3976,8 @@ int main(int argc, char** argv) {
         ServerInfo si = FetchServerInfo(host, uid, identity.CertPem(), identity.KeyPem());
         if (si.xml.empty()) {
             std::printf("连不上 %s 的 HTTP API (47989)，检查网络与端口\n", host.c_str());
+            /* 0.3-36：主机不可达 = 会话根本没建，归 no_session，别让它落成一句「失败」。 */
+            ReportNoSession("连不上主机的 HTTP API（会话未建立）");
         } else {
             std::printf("  主机         : %s (appversion=%s, GfeVersion=%s, codecModes=0x%x)\n",
                         si.hostName.c_str(), si.appVersion.c_str(), si.gfeVersion.c_str(), si.codecModes);

@@ -33,6 +33,19 @@
   `npm run dist` / `npm run pack` 第一步跑 `tools/verify-host.js`：大小或 SHA256 不符、或清单里没有当前 active 条目，一律打印期望值与实际值并 `exit 1`，
   **electron-builder 根本不会启动**。二进制不入库，只入清单。
 
+### 诊断
+
+- **首帧失败按「会话 / 数据 / 解码」分层，不再一律说「网络没到数据」**（0.3-36 起）：以前判据只有 `recv`，
+  「RTSP 会话没建起来」和「会话建了但视频没到」都落进 `no_data`，文案把人指向网速，实际可能是连不上主机。
+  现在 core 有显式会话状态（`none/connecting/established/failed`），连接开始/成功/失败各打一行带时刻的日志并进 dump；
+  判据分四层：会话未建立 → `no_session`（连不上主机）、会话已建立但 `recv<=0` → `no_data`（视频数据没到）、
+  `recv>0` 但 `dec<=0` → `no_decode`（包到了解不出帧）、其余 → `timeout_15s`。会话没建起来这条以前一声不响 exit 1，
+  现在也打 dump 与 `SMLINIT … detail=no_session`；主进程读 detail 的条件从「只认 exit 21」放宽到任意非 0 退出。
+  打点自证：进 `VideoLoop` 时 T1 未成功会打 `WARN VideoLoop entered without T1 established`，dump 末尾多一行
+  `consistency: ok|T2 without T1(…)`，dump 里还多「路径（live/replay）」「会话状态」两行。
+  顺带更正：`init-timeout-27692.txt` 是 `--replay` 回放现场（T1 永远不写、T2 是 0.000000），不是真机 `no_data`；
+  真机 `no_data` 是 0.3-36 在 C 机 loopback 上把主机进程挂起造出来的。见 `docs/0.3-36-首帧失败分层.md`。
+
 ### 编解码
 
 - 设置页「编码显卡（未接入）」接成真的「编码加速（本机被控端）」：改写被控端 `sunshine.conf` 的 `encoder`，

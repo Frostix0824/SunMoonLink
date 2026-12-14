@@ -603,16 +603,18 @@ const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statu
 const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout' };
 
 /* 0.3-24：初始化超时的原因（core 的 detail= 字段）。退出码 21 只说"超时"，
-   但"网络没到数据"和"解码没出帧"要能分开，否则用户和我们都不知道去查哪一头。 */
+   但"网络没到数据"和"解码没出帧"要能分开，否则用户和我们都不知道去查哪一头。
+   0.3-36：加 no_session —— RTSP 会话根本没建起来，跟视频数据无关，别再笼统说「网络没到数据」。 */
 const STREAM_INIT_DETAIL_TEXT = {
-  no_data: '没收到任何视频数据（网络没到数据）',
+  no_session: '连不上主机（RTSP 会话没建立），先查主机是否在线/端口是否通',
+  no_data: '会话已建立，但没收到任何视频数据（视频数据没到）',
   no_decode: '视频包收到了，但解码没出帧（解码器侧）',
   timeout_15s: '15 秒内没完成初始化'
 };
 /** 从 core 日志里把 detail= 抠出来。退出码 21 时 core 后面还要打十几行收尾，3 行尾巴不够。 */
 function readCoreInitDetail(logPath) {
   const tail = readCoreLogTail(logPath, 40);
-  const m = tail.match(/detail=(no_data|no_decode|timeout_15s)/);
+  const m = tail.match(/detail=(no_session|no_data|no_decode|timeout_15s)/);
   const detail = m ? m[1] : '';
   return { detail, text: STREAM_INIT_DETAIL_TEXT[detail] || '' };
 }
@@ -1356,14 +1358,17 @@ let mountSessionImpl = null; // registerIpc 内把 doMount 赋进来，reconnect
 function humanReconnectFailMessage(errMsg) {
   const m = String(errMsg || '');
   /* 0.3-24：初始化超时不再只甩一个退出码。核心进程已经把原因写在 detail= 里
-     （no_data=网络没到数据 / no_decode=解码没出帧），这里原样翻成人话。 */
-  const init = m.match(/init_timeout:(no_data|no_decode|timeout_15s)/);
+     （no_data=网络没到数据 / no_decode=解码没出帧），这里原样翻成人话。
+     0.3-36：多一档 no_session —— 会话没建起来，指向主机连通性。 */
+  const init = m.match(/init_timeout:(no_session|no_data|no_decode|timeout_15s)/);
   if (init) {
-    return init[1] === 'no_data'
-      ? '没收到任何视频数据，已停止自动重连（网络/主机发送侧）'
-      : init[1] === 'no_decode'
-        ? '视频包到了但解码没出帧，已停止自动重连（解码器侧）'
-        : '15 秒内没完成初始化，已停止自动重连';
+    return init[1] === 'no_session'
+      ? '连不上主机（会话没建立），已停止自动重连（主机在线/端口侧）'
+      : init[1] === 'no_data'
+        ? '会话已建立但没收到视频数据，已停止自动重连（视频发送侧）'
+        : init[1] === 'no_decode'
+          ? '视频包到了但解码没出帧，已停止自动重连（解码器侧）'
+          : '15 秒内没完成初始化，已停止自动重连';
   }
   if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|超时|连不上|没有主机|没有上一次/i.test(m)) {
     return '主机没响应，已停止自动重连';
@@ -2527,10 +2532,14 @@ function registerIpc() {
       if (sess.statusTimer) clearInterval(sess.statusTimer);
       if (sess.av1Timer) { clearTimeout(sess.av1Timer); sess.av1Timer = null; }
       // 0.3-24：初始化超时（21）先把原因读出来，随退出事件一起给界面/重连流程。
-      const initFail = code === 21 ? readCoreInitDetail(sess.logPath) : { detail: '', text: '' };
+      // 0.3-36：不再只认 21 —— 会话没建起来时 core 是以 1 退出并打 detail=no_session，
+      // 这一档同样是「没出画面」，要能给出和 21 一样具体的原因。
+      const initFail = code ? readCoreInitDetail(sess.logPath) : { detail: '', text: '' };
       sess.initDetail = initFail.detail;
       if (sess.readyReject) {
-        const msg = code === 21 ? `init_timeout:${initFail.detail || 'timeout_15s'}` : `exit code ${code}`;
+        const msg = initFail.detail
+          ? `init_timeout:${initFail.detail}`
+          : (code === 21 ? 'init_timeout:timeout_15s' : `exit code ${code}`);
         try { sess.readyReject(new Error(msg)); } catch { /* ignore */ }
         sess.readyReject = null;
       }
@@ -2542,6 +2551,8 @@ function registerIpc() {
       }
       if (code === 21) {
         appLog('WARN', `初始化未就绪 key=${key} detail=${initFail.detail || '(未标)'} ${initFail.text}`);
+      } else if (initFail.detail === 'no_session') {
+        appLog('WARN', `会话未建立 key=${key} detail=no_session ${initFail.text}`);
       }
       /* 0.2-23：AV1 协商成功但没出首帧就退了（没有 AV1 解码器的机器会直接「解码器初始化失败」）。
          单独读 8 行日志再判，别动 handleUnexpectedExit 用的 3 行摘要，避免误伤它的分类。 */
@@ -2559,7 +2570,8 @@ function registerIpc() {
       if (!handled && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('render:status', {
           key, connected: false, exited: true, code,
-          reason: STREAM_EXIT_REASON_BY_CODE[code] || '',
+          // 0.3-36：no_session 也走「连接未建立」那条提示，把具体原因带给界面。
+          reason: STREAM_EXIT_REASON_BY_CODE[code] || (initFail.detail === 'no_session' ? 'init_timeout' : ''),
           detail: initFail.detail,
           detailText: initFail.text
         });
