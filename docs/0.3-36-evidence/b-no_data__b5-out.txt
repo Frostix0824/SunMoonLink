@@ -1,0 +1,185 @@
+提示：没有 --slot-rect，等 stdin 发 rect x y w h
+smcore T05-B  host=127.0.0.1 pin=1234  1920x1080@60 20000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=20000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 14988 kbps
+  identity     : 复用已有证书 C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-4751fd0192fe5a49）
+  uniqueid     : 4751fd0192fe5a49
+  设备名       : SunMoonLink-PC-20260803HECV
+  证书 CN      : SunMoonLink-4751fd0192fe5a49
+  证书指纹     : DC:D9:FF:75:22:17:92:6E:4F:85:B9:2A:27:1D:7A:83:B6:56:D6:A2:98:BB:1E:4A:03:84:E4:1E:2E:E4:A1:D3（DER SHA-256，726 B）
+  身份文件     : C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  已配对       : 是
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554
+  MTU 探测     : 接口 MTU=1500，实测路径 MTU=1499（ICMP+DF）-> packetSize=1392（总包 1432 字节）
+  [自动降级] 主机没报 AV1（codecModes=0x301）：改用 HEVC 4:2:0
+  /launch OK，sessionUrl0=rtspenc://127.0.0.1:48010
+  发起 LiStartConnection ...
+[init] 会话状态: connecting（开始尝试连接 RTSP，进程内 0.054s）
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 1920x1080 60fps HEVC 请求 20000 kbps（主机侧视频上限 14988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] 会话状态: established（RTSP 会话已建立，进程内 0.084s，尝试耗时 30 ms）
+[init] T1 会话已建立（进程内 0.084s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+[init] +  0.003s 完成 overlay 创建，耗时 3 ms
+[init] +  0.003s 开始 D3D11 设备创建
+[   0.092] I ---- DXGI adapters ----
+[   0.092] I adapter[0] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00E7F6BA flags=0x0
+[   0.092] I     output[0] "\\.\DISPLAY20" monitor=0x000000001A4604C5 rect=(0,0)-(1920,1080) attached=1
+[   0.092] I adapter[1] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016B22 flags=0x0
+[   0.092] I     (no outputs: not driving a display)
+[   0.092] I adapter[2] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016224 flags=0x0
+[   0.092] I     (no outputs: not driving a display)
+[   0.092] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFC1 flags=0x0
+[   0.092] I     (no outputs: not driving a display)
+[   0.092] I adapter[4] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFFA flags=0x2
+[   0.092] I     (no outputs: not driving a display)
+[   0.092] I ---- end adapters ----
+[   0.092] I monitor 0x000000001A4604C5 is driven by the selected adapter
+[   0.116] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.116] I selected adapter: "AMD Radeon RX 5700" vendor=0x1002 vram=8151MB luid=00000000:00E7F6BA
+[init] +  0.032s 完成 D3D11 设备创建，耗时 28 ms
+[init] +  0.032s 开始 adapter 选择
+[init]   选中的 adapter: "AMD Radeon RX 5700" LUID=00000000:00E7F6BA VRAM=8151 MB vendor=0x1002 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:00E7F6BA）
+[init] +  0.032s 完成 adapter 选择，耗时 0 ms
+[init] +  0.032s 开始 渲染器初始化
+[   0.125] I video processor available on this device
+[   0.126] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.042s 完成 渲染器初始化，耗时 10 ms
+[init] +  0.042s 开始 解码器初始化
+[   0.127] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.128] I stream mode: hevc 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[init] +  0.043s 完成 解码器初始化，耗时 1 ms
+[init] +  0.043s 初始化设备完成，等首帧（到这里为止 43 ms）
+  画面输出就绪: 1920x1080 | 解码 hevc (HEVC (High Efficiency Video Coding)) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.129] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000000660488
+[   0.129] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000000660488
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+[   0.129] I host dpi=96 (scale 100%)
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+  [  5s] 收到 0 帧 / 解码 0 / 显示 0 / 平均每帧 0 字节 / 0.0 fps / 渲染 0.00 ms / 队列 0 (峰值 0) / 帧 1920x1080 / SPS 到达 0 / 探测 0.0 ms(最大 0.0, 0 次) / 重建 0 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[   5.130] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 16.3ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1024,0
+[   5.130] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+    ml: Terminating connection due to lack of video traffic
+
+连接断开 (code -100)
+  [ 10s] 收到 0 帧 / 解码 0 / 显示 0 / 平均每帧 0 字节 / 0.0 fps / 渲染 0.00 ms / 队列 0 (峰值 0) / 帧 1920x1080 / SPS 到达 0 / 探测 0.0 ms(最大 0.0, 0 次) / 重建 0 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  10.131] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 16.5ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1024,0
+[  10.131] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+    ml: Control stream received unexpected disconnect event
+    ml: Failed to send ENet control packet
+    ml: Loss Stats: Transaction failed: 10035
+
+[init] 画面初始化失败：卡在「等待首帧」，15.0 秒仍没有解码出第 1 帧
+[init] 原因：视频数据没到：RTSP 会话已建立，但一个视频包都没收到（主机没发，或 UDP 47998/47999 被挡）；若上面「卡在」不是「等待首帧」，说明初始化在更早阶段就停住了，不是解码问题
+[init] 计数器：收到=0 解码=0 显示=0 遮挡=0 不可见跳过=0 visible=1
+===== smcore init dump =====
+原因       : no_data
+进程内时刻 : 15.106s
+路径       : live（连主机）
+会话状态   : established
+T1 会话建立: 0.084000
+T2 开始初始化: 0.084000
+就绪       : (未就绪)
+当前阶段   : 等待首帧
+距 T2      : 15022 ms（超时阈值 15000 ms）
+计数器     : 收到=0 解码=0 显示=0 遮挡=0 不可见跳过=0（就绪口径 = 解码>0）
+可见性     : visible=1（0=窗口最小化/客户区为 0，只影响显示，不影响就绪）
+队列       : 深度 0 / 峰值 0
+线程数     : 37
+使用中 GPU : AMD Radeon RX 5700  LUID=00000000:00E7F6BA  VRAM=8151 MB  vendor=0x1002
+adapter 一致性: 渲染器与解码器都从这个 Gpu 取设备，LUID 相同
+---- DXGI 适配器 / 输出 / 当前模式 ----
+adapter[0] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00E7F6BA flags=0x0
+  output[0] \\.\DISPLAY20 monitor=000000001A4604C5 rect=(0,0)-(1920,1080) attached=1 当前模式=1920x1080@60Hz
+adapter[1] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016B22 flags=0x0
+adapter[2] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016224 flags=0x0
+adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFC1 flags=0x0
+adapter[4] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFFA flags=0x2
+consistency: ok
+===== end dump =====
+  [ 15s] 收到 0 帧 / 解码 0 / 显示 0 / 平均每帧 0 字节 / 0.0 fps / 渲染 0.00 ms / 队列 0 (峰值 0) / 帧 1920x1080 / SPS 到达 0 / 探测 0.0 ms(最大 0.0, 0 次) / 重建 0 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）  <已断开>
+       重复帧: 同字节数 0/0 = 0.0% ，完全同内容 0.0%
+[  15.130] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 16.5ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1024,0
+[  15.130] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[init] 现场已写到 init-timeout-17956.txt
+SMLINIT result=failed stage=6 detail=no_data recv=0 dec=0
+[init] 本次没到就绪就结束了（阶段：等待首帧，收到 0 帧 / 解码 0 / 显示 0 / visible=1）
+SMLINIT result=failed detail=init_timeout stage=6
+  画面初始化失败（阶段：等待首帧），停止串流
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...    ml: No audio traffic was ever received from the host!
+    ml: done
+    ml: Stopping video stream...    ml: No video traffic was ever received from the host!
+    ml: done
+    ml: Stopping control stream...    ml: ENet peer is already disconnected
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+通知主机结束应用 (/cancel) ...
+  /cancel 第 1 次 -> status=0 cancel= err=TLS handshake failed (-0x6800)
+  /cancel 第 2 次 -> status=0 cancel= err=TLS handshake failed (-0x6800)
+  /cancel 第 3 次 -> status=0 cancel= err=TLS handshake failed (-0x6800)
+  警告：主机没能释放应用，下一次 /launch 可能回 400。用 --cancel 再清一次
+已停止，共收到 0 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮

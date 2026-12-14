@@ -1,0 +1,44 @@
+提示：没有 --slot-rect，等 stdin 发 rect x y w h
+smcore T05-B  host=10.255.255.1 pin=1234  1920x1080@60 20000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=20000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 14988 kbps
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-34e5b3da5ed31716）
+  uniqueid     : 34e5b3da5ed31716
+  设备名       : SunMoonLink-FROSTIX
+  证书 CN      : SunMoonLink-34e5b3da5ed31716
+  证书指纹     : 84:B2:34:B5:A3:07:87:07:34:F7:45:23:62:10:EB:82:45:82:38:22:D4:57:10:1F:27:BF:A8:11:71:B0:5C:82（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+  serverinfo(http) 失败: connect failed (port 47989)
+连不上 10.255.255.1 的 HTTP API (47989)，检查网络与端口
+[init] 会话状态: failed（连不上主机的 HTTP API（会话未建立），进程内 21.008s）
+===== smcore init dump =====
+原因       : no_session
+进程内时刻 : 21.009s
+路径       : live（连主机）
+会话状态   : failed
+T1 会话建立: (未到)
+T2 开始初始化: (未到)
+就绪       : (未就绪)
+当前阶段   : 未开始
+距 T2      : 0 ms（超时阈值 15000 ms）
+计数器     : 收到=0 解码=0 显示=0 遮挡=0 不可见跳过=0（就绪口径 = 解码>0）
+可见性     : visible=1（0=窗口最小化/客户区为 0，只影响显示，不影响就绪）
+队列       : 深度 0 / 峰值 0
+线程数     : 10
+使用中 GPU : (还没选出来)
+---- DXGI 适配器 / 输出 / 当前模式 ----
+adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:000131CE flags=0x0
+  output[0] \\.\DISPLAY1 monitor=0000000000010001 rect=(0,0)-(2560,1440) attached=1 当前模式=2560x1440@180Hz
+  output[1] \\.\DISPLAY2 monitor=0000000000010003 rect=(-2560,0)-(-853,1067) attached=1 当前模式=2560x1600@180Hz
+adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00028182 flags=0x0
+adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00027C02 flags=0x0
+adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:000157F5 flags=0x2
+consistency: ok
+===== end dump =====
+[init] 现场已写到 init-timeout-21180.txt
+SMLINIT result=failed stage=0 detail=no_session recv=0 dec=0
+
+失败。按 R 重试，其他键退出：

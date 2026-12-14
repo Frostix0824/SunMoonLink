@@ -1,0 +1,2703 @@
+提示：没有 --slot-rect，等 stdin 发 rect x y w h
+smcore T05-B  host=127.0.0.1 pin=1234  1920x1080@60 20000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=20000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 14988 kbps
+  identity     : 复用已有证书 C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-4751fd0192fe5a49）
+  uniqueid     : 4751fd0192fe5a49
+  设备名       : SunMoonLink-PC-20260803HECV
+  证书 CN      : SunMoonLink-4751fd0192fe5a49
+  证书指纹     : DC:D9:FF:75:22:17:92:6E:4F:85:B9:2A:27:1D:7A:83:B6:56:D6:A2:98:BB:1E:4A:03:84:E4:1E:2E:E4:A1:D3（DER SHA-256，726 B）
+  身份文件     : C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  已配对       : 是
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554
+  MTU 探测     : 接口 MTU=1500，实测路径 MTU=1499（ICMP+DF）-> packetSize=1392（总包 1432 字节）
+  [自动降级] 主机没报 AV1（codecModes=0x301）：改用 HEVC 4:2:0
+  /launch OK，sessionUrl0=rtspenc://127.0.0.1:48010
+  发起 LiStartConnection ...
+[init] 会话状态: connecting（开始尝试连接 RTSP，进程内 0.050s）
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 1920x1080 60fps HEVC 请求 20000 kbps（主机侧视频上限 14988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] 会话状态: established（RTSP 会话已建立，进程内 0.081s，尝试耗时 31 ms）
+[init] T1 会话已建立（进程内 0.081s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+[init] +  0.004s 完成 overlay 创建，耗时 4 ms
+[init] +  0.004s 开始 D3D11 设备创建
+[   0.090] I ---- DXGI adapters ----
+[   0.090] I adapter[0] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00E7F6BA flags=0x0
+[   0.090] I     output[0] "\\.\DISPLAY20" monitor=0x000000001A4604C5 rect=(0,0)-(1920,1080) attached=1
+[   0.090] I adapter[1] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016B22 flags=0x0
+[   0.090] I     (no outputs: not driving a display)
+[   0.090] I adapter[2] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016224 flags=0x0
+[   0.090] I     (no outputs: not driving a display)
+[   0.090] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFC1 flags=0x0
+[   0.090] I     (no outputs: not driving a display)
+[   0.090] I adapter[4] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFFA flags=0x2
+[   0.090] I     (no outputs: not driving a display)
+[   0.090] I ---- end adapters ----
+[   0.090] I monitor 0x000000001A4604C5 is driven by the selected adapter
+[   0.117] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.117] I selected adapter: "AMD Radeon RX 5700" vendor=0x1002 vram=8151MB luid=00000000:00E7F6BA
+[init] +  0.035s 完成 D3D11 设备创建，耗时 31 ms
+[init] +  0.035s 开始 adapter 选择
+[init]   选中的 adapter: "AMD Radeon RX 5700" LUID=00000000:00E7F6BA VRAM=8151 MB vendor=0x1002 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:00E7F6BA）
+[init] +  0.036s 完成 adapter 选择，耗时 0 ms
+[init] +  0.036s 开始 渲染器初始化
+[   0.127] I video processor available on this device
+[   0.129] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.048s 完成 渲染器初始化，耗时 12 ms
+[init] +  0.048s 开始 解码器初始化
+[   0.131] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.133] I stream mode: hevc 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[init] +  0.051s 完成 解码器初始化，耗时 3 ms
+[init] +  0.051s 初始化设备完成，等首帧（到这里为止 51 ms）
+  画面输出就绪: 1920x1080 | 解码 hevc (HEVC (High Efficiency Video Coding)) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.134] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000005202FE
+[   0.134] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000005202FE
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+[   0.134] I host dpi=96 (scale 100%)
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+    ml: Received first video packet after 100 ms
+[   0.206] I ffmpeg[16] sps_id 0 out of range
+[   0.206] I ffmpeg[16] non-existing PPS 175 referenced
+[   0.206] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   0.206] I ffmpeg[16] sps_id 0 out of range
+[   0.206] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 247556 字节 -> 0x0，耗时 2.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 0 B / PPS 123731 B）
+[   0.208] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.208] I stream mode: hevc 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[   0.209] I ffmpeg[16] PPS id out of range: 0
+[   0.209] I ffmpeg[24] Skipping invalid undecodable NALU: 20
+[   0.210] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+[   0.218] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   0.219] I hw frames context: 1920x1152, sw_format=nv12, is NOT our pool
+[init] 就绪：第 1 帧已解码，T2 起 137 ms（收到 4 / 解码 1 / 显示 0 / visible=1）
+[   0.283] W CreateShaderResourceView(mode=0 plane=0 slice=27 first=54 fmt=103) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1152 array=28 bind=0x208]
+[   0.283] W CreateShaderResourceView(mode=1 plane=0 slice=27 first=54 fmt=61) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1152 array=28 bind=0x208]
+[   0.283] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   0.286] I video processor conversion ready: NV12 1920x1080 -> BGRA (video engine, no CPU copy)
+[   0.286] I 画幅映射: 缓冲 1920x1080 视频 1920x1080 -> 矩形 0,0 1920x1080（等比系数 1.0000）
+hud mouse=1 keyboard=0
+[   0.288] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.288] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.290] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.290] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.294] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.294] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.326] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.326] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.372] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.372] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.406] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.406] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.439] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.439] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.473] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.473] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.488] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.488] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.505] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.505] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.522] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.522] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.537] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.537] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.555] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.555] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.571] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.571] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.588] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.588] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.605] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.605] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.621] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.621] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.638] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.638] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.653] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.653] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.672] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.672] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.688] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.688] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.705] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.705] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.722] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.722] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.738] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.738] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.755] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.755] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.772] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.772] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.788] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.788] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=1ms bytes=240350 q=1 fps=150.0
+[   0.805] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.805] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.820] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.820] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.838] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.838] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.855] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.855] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.871] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.871] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.887] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.887] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.904] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.904] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.921] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.921] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.938] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.938] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.954] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.954] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.972] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.972] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.988] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   0.988] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.004] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.004] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=1ms bytes=50732 q=0 fps=60.0
+[   1.022] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.022] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.038] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.038] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.054] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.054] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.071] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.071] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.087] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.087] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.105] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.105] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.122] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.122] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.138] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.138] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.154] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.154] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.171] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.171] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.188] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.188] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.205] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.205] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=2ms bytes=58988 q=0 fps=60.0
+[   1.222] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.222] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.238] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.238] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.255] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.255] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.271] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.271] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.288] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.288] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.305] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.305] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.321] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.321] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.340] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.340] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.355] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.355] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.371] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.371] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.388] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.388] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.405] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.405] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=2ms bytes=65868 q=0 fps=60.0
+[   1.420] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.420] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.438] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.438] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.455] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.455] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.472] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.472] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.488] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.488] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.505] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.505] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.522] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.522] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.538] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.538] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.555] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.555] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.572] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.572] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.588] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.588] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.605] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.605] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=3ms bytes=81004 q=0 fps=60.0
+[   1.621] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.621] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.637] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.637] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.654] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.654] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.671] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.671] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.688] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.688] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.705] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.705] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.721] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.721] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.738] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.738] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.755] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.755] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.771] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.771] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.787] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.787] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.805] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.805] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=3ms bytes=94764 q=0 fps=60.0
+[   1.821] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.821] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.837] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.837] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.854] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.854] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.872] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.872] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.888] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.888] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.905] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.905] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.921] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.921] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.937] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.937] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.955] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.955] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.971] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.971] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   1.988] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   1.988] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.005] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.005] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=4ms bytes=105772 q=0 fps=60.0
+[   2.021] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.021] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.038] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.038] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.055] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.055] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.071] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.071] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.088] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.088] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.105] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.105] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.121] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.121] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.138] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.138] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.155] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.155] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.171] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.171] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.188] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.188] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.204] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.204] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=5ms bytes=100268 q=0 fps=60.0
+[   2.220] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.220] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.237] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.237] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.255] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.255] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.272] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.272] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.288] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.288] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.305] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.305] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.322] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.322] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.338] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.338] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.355] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.355] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.372] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.372] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.388] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.388] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.405] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.405] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=5ms bytes=98892 q=0 fps=60.0
+[   2.422] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.422] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.438] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.438] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.455] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.455] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.471] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.471] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.488] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.488] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.504] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.504] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.521] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.521] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.538] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.538] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.554] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.554] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.572] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.572] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.588] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.588] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.605] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.605] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=6ms bytes=136044 q=0 fps=60.0
+[   2.621] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.621] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.638] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.638] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.654] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.654] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.671] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.671] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.688] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.688] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.704] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.704] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.721] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.721] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.738] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.738] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.755] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.755] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.771] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.771] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.788] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.788] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.805] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.805] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=7ms bytes=131916 q=0 fps=60.0
+[   2.821] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.821] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.838] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.838] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.855] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.855] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.871] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.871] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.887] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.887] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.904] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.904] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.921] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.921] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.937] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.937] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.954] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.954] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.972] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.972] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   2.987] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   2.987] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.004] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.004] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=8ms bytes=131916 q=0 fps=60.0
+[   3.022] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.022] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.038] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.038] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.054] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.054] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.071] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.071] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.088] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.088] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.105] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.105] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.121] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.121] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.138] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.138] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.155] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.155] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.171] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.171] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.188] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.188] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.204] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.204] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=9ms bytes=131916 q=0 fps=60.0
+[   3.221] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.221] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.238] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.238] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.255] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.255] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.271] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.271] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.288] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.288] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.305] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.305] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.322] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.322] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.337] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.337] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.355] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.355] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.372] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.372] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.388] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.388] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.404] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.404] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=9ms bytes=131916 q=0 fps=60.0
+[   3.420] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.420] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.438] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.438] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.455] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.455] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.471] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.471] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.488] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.488] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.505] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.505] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.521] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.521] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.538] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.538] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.554] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.554] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.571] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.571] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.588] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.588] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.605] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.605] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=10ms bytes=153932 q=0 fps=60.0
+[   3.621] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.621] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.638] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.638] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.654] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.654] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.671] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.671] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.688] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.688] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.705] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.705] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.721] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.721] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.738] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.738] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.754] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.754] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.772] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.772] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.788] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.788] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.805] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.805] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=10ms bytes=148428 q=0 fps=60.0
+[   3.821] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.821] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.838] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.838] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.854] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.854] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.871] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.871] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.887] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.887] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.905] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.905] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.921] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.921] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.938] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.938] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.955] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.955] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.971] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.971] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   3.988] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   3.988] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.005] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.005] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=10ms bytes=148428 q=0 fps=60.0
+[   4.021] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.021] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.038] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.038] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.054] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.054] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.071] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.071] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.087] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.087] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.104] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.104] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.121] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.121] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.137] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.137] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.154] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.154] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.171] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.171] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.188] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.188] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.205] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.205] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=11ms bytes=148428 q=0 fps=60.0
+[   4.220] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.220] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.238] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.238] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.254] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.254] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.272] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.272] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.287] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.287] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.305] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.305] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.330] I ffmpeg[16] sps_id 0 out of range
+[   4.330] I ffmpeg[16] non-existing PPS 175 referenced
+[   4.330] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   4.330] I ffmpeg[16] sps_id 0 out of range
+[   4.330] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 520004 字节 -> 0x0，耗时 0.00 ms
+  [重建] 第 2 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 0 B / PPS 259955 B）
+[   4.338] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   4.338] I stream mode: hevc 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[   4.339] I ffmpeg[16] PPS id out of range: 0
+[   4.339] I ffmpeg[24] Skipping invalid undecodable NALU: 20
+[   4.339] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+[   4.350] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   4.350] I hw frames context: 1920x1152, sw_format=nv12, is NOT our pool
+[   4.363] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.363] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.364] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.364] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.371] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.371] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.387] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.387] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=15ms bytes=387852 q=0 fps=60.0
+[   4.418] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.418] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.452] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.452] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.469] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.469] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.484] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.484] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.519] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.519] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.535] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.535] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.569] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.569] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.584] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.584] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.602] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.602] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=14ms bytes=82380 q=0 fps=60.0
+[   4.619] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.619] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.635] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.635] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.652] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.652] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.669] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.669] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.685] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.685] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.718] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.718] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.751] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.751] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.769] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.769] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.801] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.801] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=16ms bytes=82380 q=0 fps=60.0
+[   4.818] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.818] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.836] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.836] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.851] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.851] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.868] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.868] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.884] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.884] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.919] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.919] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.968] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.968] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   4.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   4.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=16ms bytes=82380 q=0 fps=60.0
+[   5.017] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.017] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.052] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.052] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.069] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.069] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.118] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.118] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+  [  5s] 收到 290 帧 / 解码 289 / 显示 289 / 平均每帧 9825 字节 / 58.0 fps / 渲染 0.27 ms / 队列 1 (峰值 3) / 帧 1920x1080 / SPS 到达 0 / 探测 1.0 ms(最大 2.0, 2 次) / 重建 2 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）
+       重复帧: 同字节数 245/289 = 84.8% ，完全同内容 0.0%
+[   5.135] I [输入] 绝对模式 | 采样 118/s | 位置 1/s | 最大间隔 采样 16.5ms / 发送 1006.8ms | 落点 1024,0 -> 归一化 34970,0 (帧 1920x1080 矩形 0,0 1920x1080, x34.1506) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1024,0
+[   5.135] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[   5.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.152] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.152] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.169] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.169] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.185] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.185] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.202] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.202] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=1ms bytes=89245 q=1 fps=65.0
+[   5.218] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.218] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.236] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.236] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.251] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.251] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.269] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.269] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.284] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.284] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.301] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.301] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.319] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.319] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.351] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.351] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.369] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.369] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.384] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.384] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=1ms bytes=82380 q=1 fps=60.0
+[   5.419] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.419] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.436] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.436] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.452] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.452] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.469] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.469] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.485] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.485] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.519] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.519] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.535] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.535] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.551] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.551] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.569] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.569] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.584] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.584] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.601] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.601] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.619] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.619] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=2ms bytes=82380 q=0 fps=60.0
+[   5.636] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.636] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.651] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.651] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.668] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.668] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.685] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.685] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.719] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.719] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.769] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.769] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.784] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.784] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.802] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.802] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.818] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.818] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=2ms bytes=82380 q=0 fps=60.0
+[   5.836] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.836] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.851] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.851] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.868] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.868] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.919] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.919] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.936] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.936] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.969] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.969] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.018] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.018] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=3ms bytes=82380 q=0 fps=60.0
+[   6.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.051] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.051] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.069] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.069] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.103] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.103] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.119] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.119] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.152] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.152] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.168] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.168] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.185] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.185] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.202] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.202] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.218] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.218] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=4ms bytes=82380 q=0 fps=60.0
+[   6.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.269] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.269] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.284] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.284] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.302] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.302] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.318] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.318] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.369] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.369] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.384] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.384] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.419] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.419] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=5ms bytes=82380 q=0 fps=60.0
+[   6.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.451] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.451] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.468] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.468] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.485] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.485] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.517] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.517] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.535] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.535] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.551] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.551] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.568] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.568] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.584] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.584] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.602] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.602] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.619] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.619] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=5ms bytes=82380 q=0 fps=60.0
+[   6.634] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.634] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.652] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.652] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.669] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.669] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.685] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.685] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.701] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.701] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.719] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.719] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.768] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.768] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.802] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.802] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.819] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.819] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=6ms bytes=82380 q=0 fps=60.0
+[   6.835] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.835] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.851] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.851] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.868] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.868] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.918] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.918] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.934] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.934] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.969] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.969] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.017] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.017] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=6ms bytes=82380 q=0 fps=60.0
+[   7.036] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.036] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.051] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.051] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.069] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.069] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.118] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.118] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.151] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.151] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.168] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.168] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.185] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.185] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.202] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.202] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.218] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.218] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=7ms bytes=82380 q=0 fps=60.0
+[   7.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.251] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.251] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.268] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.268] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.285] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.285] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.302] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.302] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.318] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.318] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.351] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.351] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.368] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.368] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.386] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.386] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.403] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.403] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.419] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.419] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=7ms bytes=82380 q=0 fps=60.0
+[   7.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.451] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.451] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.468] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.468] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.485] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.485] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.535] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.535] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.568] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.568] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.601] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.601] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.617] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.617] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=8ms bytes=82380 q=0 fps=60.0
+[   7.634] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.634] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.652] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.652] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.668] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.668] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.685] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.685] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.719] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.719] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.769] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.769] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.784] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.784] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.802] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.802] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.817] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.817] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=9ms bytes=82380 q=0 fps=60.0
+[   7.834] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.834] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.852] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.852] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.869] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.869] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.884] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.884] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.903] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.903] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.919] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.919] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.936] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.936] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.951] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.951] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.968] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.968] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.019] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.019] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=11ms bytes=82380 q=0 fps=60.0
+[   8.036] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.036] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.052] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.052] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.069] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.069] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.084] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.084] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.119] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.119] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.134] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.134] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.152] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.152] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.169] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.169] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.184] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.184] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.201] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.201] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.219] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.219] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=12ms bytes=82380 q=0 fps=60.0
+[   8.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.251] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.251] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.268] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.268] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.284] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.284] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.303] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.303] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.327] I ffmpeg[16] sps_id 0 out of range
+[   8.327] I ffmpeg[16] non-existing PPS 175 referenced
+[   8.327] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   8.327] I ffmpeg[16] sps_id 0 out of range
+[   8.327] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 508996 字节 -> 0x0，耗时 1.00 ms
+  [重建] 第 3 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 0 B / PPS 254451 B）
+[   8.335] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   8.335] I stream mode: hevc 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[   8.336] I ffmpeg[16] PPS id out of range: 0
+[   8.336] I ffmpeg[24] Skipping invalid undecodable NALU: 20
+[   8.336] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+[   8.346] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   8.346] I hw frames context: 1920x1152, sw_format=nv12, is NOT our pool
+[   8.357] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.357] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.358] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.358] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.369] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.369] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.418] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.418] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=13ms bytes=297036 q=0 fps=60.0
+[   8.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.452] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.452] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.469] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.469] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.485] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.485] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.519] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.519] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.535] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.535] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.551] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.551] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.569] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.569] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.602] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.602] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.618] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.618] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=13ms bytes=16332 q=0 fps=60.0
+[   8.635] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.635] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.651] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.651] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.669] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.669] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.684] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.684] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.719] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.719] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.769] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.769] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.802] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.802] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.819] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.819] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=15ms bytes=16332 q=0 fps=60.0
+[   8.835] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.835] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.852] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.852] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.868] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.868] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.918] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.918] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.951] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.951] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.968] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.968] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.984] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.984] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.019] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.019] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=16ms bytes=16332 q=0 fps=60.0
+[   9.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.051] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.051] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.068] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.068] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.118] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.118] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.152] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.152] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.169] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.169] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.185] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.185] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.202] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.202] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.218] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.218] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=16ms bytes=16332 q=0 fps=60.0
+[   9.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.268] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.268] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.285] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.285] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.302] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.302] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.318] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.318] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.369] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.369] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.418] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.418] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=1ms bytes=17693 q=1 fps=65.0
+[   9.436] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.436] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.451] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.451] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.469] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.469] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.485] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.485] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.519] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.519] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.535] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.535] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.569] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.569] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.584] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.584] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.602] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.602] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.619] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.619] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.634] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.634] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=3ms bytes=27340 q=0 fps=60.0
+[   9.651] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.651] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.668] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.668] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.684] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.684] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.719] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.719] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.769] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.769] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.802] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.802] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.819] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.819] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.835] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.835] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=2ms bytes=21836 q=0 fps=60.0
+[   9.851] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.851] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.869] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.869] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.918] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.918] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.936] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.936] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.951] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.951] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.969] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.969] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.019] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.019] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=4ms bytes=32844 q=0 fps=60.0
+[  10.051] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.051] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.069] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.069] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.119] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.119] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+  [ 10s] 收到 589 帧 / 解码 589 / 显示 589 / 平均每帧 7806 字节 / 59.8 fps / 渲染 0.26 ms / 队列 0 (峰值 2) / 帧 1920x1080 / SPS 到达 0 / 探测 1.0 ms(最大 2.0, 3 次) / 重建 3 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）
+       重复帧: 同字节数 535/588 = 91.0% ，完全同内容 0.0%
+[  10.134] I [输入] 绝对模式 | 采样 119/s | 位置 1/s | 最大间隔 采样 16.7ms / 发送 1007.3ms | 落点 1024,0 -> 归一化 34970,0 (帧 1920x1080 矩形 0,0 1920x1080, x34.1506) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1024,0
+[  10.134] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  10.136] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.136] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.151] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.151] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.169] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.169] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.185] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.185] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.202] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.202] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+VSTAT recv=3686 req=14988 err=0 gap=46 ses=1 host=9.0/11.0/27.5 dec=0.3/0.3/11.9 q=1.2/1.5/78.5 au=595 fr=594 mg=0 lost=0 mx=0
+[  10.219] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.219] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=4ms bytes=35596 q=0 fps=60.0
+[  10.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.268] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.268] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.285] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.285] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.302] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.302] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.319] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.319] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.368] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.368] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.418] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.418] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=4ms bytes=41100 q=0 fps=60.0
+[  10.451] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.451] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.469] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.469] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.484] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.484] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.534] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.534] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.569] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.569] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.584] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.584] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.602] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.602] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.619] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.619] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.635] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.635] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=5ms bytes=38348 q=0 fps=60.0
+[  10.652] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.652] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.668] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.668] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.685] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.685] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.701] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.701] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.718] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.718] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.768] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.768] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.801] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.801] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.818] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.818] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.835] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.835] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=6ms bytes=52108 q=0 fps=60.0
+[  10.852] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.852] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.869] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.869] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.918] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.918] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.951] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.951] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.968] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.968] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.984] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.984] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.001] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.001] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.019] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.019] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.036] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.036] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=7ms bytes=65868 q=0 fps=60.0
+[  11.051] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.051] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.069] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.069] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.084] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.084] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.119] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.119] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.151] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.151] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.169] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.169] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.184] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.184] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.202] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.202] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.218] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.218] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=8ms bytes=65868 q=0 fps=60.0
+[  11.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.269] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.269] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.284] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.284] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.302] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.302] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.319] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.319] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.334] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.334] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.369] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.369] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.401] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.401] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.418] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.418] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=8ms bytes=71372 q=0 fps=60.0
+[  11.452] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.452] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.469] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.469] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.484] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.484] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.535] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.535] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.568] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.568] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.602] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.602] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.618] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.618] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.635] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.635] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=9ms bytes=83756 q=0 fps=60.0
+[  11.652] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.652] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.669] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.669] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.684] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.684] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.719] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.719] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.734] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.734] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.769] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.769] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.784] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.784] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.801] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.801] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.819] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.819] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.836] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.836] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=10ms bytes=82380 q=0 fps=60.0
+[  11.852] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.852] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.868] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.868] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.918] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.918] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.951] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.951] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.969] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.969] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  11.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  11.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.018] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.018] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=10ms bytes=82380 q=0 fps=60.0
+[  12.051] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.051] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.069] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.069] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.101] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.101] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.118] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.118] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.151] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.151] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.168] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.168] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.186] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.186] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.201] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.201] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.218] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.218] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.234] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.234] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=13ms bytes=82380 q=0 fps=60.0
+[  12.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.268] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.268] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.285] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.285] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.301] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.301] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.326] I ffmpeg[16] sps_id 0 out of range
+[  12.326] I ffmpeg[16] non-existing PPS 175 referenced
+[  12.326] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[  12.326] I ffmpeg[16] sps_id 0 out of range
+[  12.326] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 440196 字节 -> 0x0，耗时 1.00 ms
+  [重建] 第 4 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 0 B / PPS 220051 B）
+[  12.331] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  12.331] I stream mode: hevc 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[  12.331] I ffmpeg[16] PPS id out of range: 0
+[  12.331] I ffmpeg[24] Skipping invalid undecodable NALU: 20
+[  12.331] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+[  12.348] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  12.348] I hw frames context: 1920x1152, sw_format=nv12, is NOT our pool
+[  12.357] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.357] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.357] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.357] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.368] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.368] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.419] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.419] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=13ms bytes=291532 q=0 fps=60.0
+[  12.452] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.452] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.468] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.468] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.484] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.484] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.501] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.501] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.534] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.534] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.568] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.568] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.601] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.601] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.619] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.619] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.635] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.635] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=13ms bytes=65868 q=0 fps=60.0
+[  12.652] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.652] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.668] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.668] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.685] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.685] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.701] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.701] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.718] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.718] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.768] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.768] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.802] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.802] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.818] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.818] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.834] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.834] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=14ms bytes=65868 q=0 fps=60.0
+[  12.852] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.852] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.869] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.869] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.919] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.919] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.968] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.968] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  12.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  12.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.018] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.018] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=17ms bytes=65868 q=0 fps=60.0
+[  13.052] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.052] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.068] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.068] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.118] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.118] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.151] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.151] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.169] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.169] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.184] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.184] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.202] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.202] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.219] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.219] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=16ms bytes=65868 q=0 fps=60.0
+[  13.251] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.251] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.267] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.267] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.285] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.285] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.302] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.302] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.318] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.318] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.368] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.368] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.419] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.419] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=1ms bytes=71357 q=1 fps=65.0
+[  13.452] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.452] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.469] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.469] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.485] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.485] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.534] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.534] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.568] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.568] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.602] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.602] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.619] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.619] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.635] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.635] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.651] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.651] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=1ms bytes=65868 q=0 fps=60.0
+[  13.668] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.668] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.685] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.685] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.719] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.719] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.769] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.769] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.802] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.802] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.818] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.818] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.834] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.834] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.852] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.852] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=1ms bytes=65868 q=0 fps=60.0
+[  13.869] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.869] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.901] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.901] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.918] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.918] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.968] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.968] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  13.984] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  13.984] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.001] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.001] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.019] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.019] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.052] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.052] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=2ms bytes=65868 q=0 fps=60.0
+[  14.068] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.068] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.118] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.118] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.152] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.152] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.168] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.168] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.185] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.185] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.201] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.201] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.218] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.218] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=2ms bytes=65868 q=0 fps=60.0
+[  14.269] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.269] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.285] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.285] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.301] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.301] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.318] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.318] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.368] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.368] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.418] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.418] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.451] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.451] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=2ms bytes=65868 q=0 fps=60.0
+[  14.467] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.467] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.484] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.484] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.534] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.534] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.567] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.567] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.601] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.601] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.618] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.618] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.635] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.635] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.651] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.651] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=2ms bytes=65868 q=0 fps=60.0
+[  14.669] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.669] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.685] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.685] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.718] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.718] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.734] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.734] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.751] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.751] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.768] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.768] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.802] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.802] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.818] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.818] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.835] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.835] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.852] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.852] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=3ms bytes=65868 q=0 fps=60.0
+[  14.868] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.868] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.901] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.901] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.919] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.919] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.968] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.968] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  14.984] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  14.984] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.018] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.018] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.052] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.052] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=3ms bytes=65868 q=0 fps=60.0
+[  15.068] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.068] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.118] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.118] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+  [ 15s] 收到 890 帧 / 解码 889 / 显示 889 / 平均每帧 7262 字节 / 60.2 fps / 渲染 0.24 ms / 队列 1 (峰值 2) / 帧 1920x1080 / SPS 到达 0 / 探测 1.0 ms(最大 2.0, 4 次) / 重建 4 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）
+       重复帧: 同字节数 819/889 = 92.1% ，完全同内容 0.0%
+[  15.135] I [输入] 绝对模式 | 采样 118/s | 位置 1/s | 最大间隔 采样 16.7ms / 发送 1012.2ms | 落点 1024,0 -> 归一化 34970,0 (帧 1920x1080 矩形 0,0 1920x1080, x34.1506) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1024,0
+[  15.135] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  15.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.151] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.151] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.168] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.168] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.184] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.184] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.202] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.202] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.219] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.219] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.234] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.234] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=3ms bytes=65868 q=0 fps=60.0
+[  15.269] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.269] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.285] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.285] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.302] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.302] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.318] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.318] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.368] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.368] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.419] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.419] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.452] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.452] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=4ms bytes=65868 q=0 fps=60.0
+[  15.468] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.468] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.485] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.485] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.534] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.534] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.567] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.567] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.602] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.602] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.618] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.618] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.635] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.635] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.652] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.652] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=4ms bytes=65868 q=0 fps=60.0
+[  15.668] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.668] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.685] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.685] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.718] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.718] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.768] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.768] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.800] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.800] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.818] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.818] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.834] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.834] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.852] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.852] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=4ms bytes=65868 q=0 fps=60.0
+[  15.868] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.868] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.918] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.918] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.968] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.968] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  15.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  15.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.018] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.018] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.034] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.034] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.052] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.052] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=5ms bytes=65868 q=0 fps=60.0
+[  16.068] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.068] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.101] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.101] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.117] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.117] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.152] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.152] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.168] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.168] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.185] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.185] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.201] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.201] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.218] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.218] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=7ms bytes=65868 q=0 fps=60.0
+[  16.268] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.268] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.284] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.284] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.301] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.301] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.326] I ffmpeg[16] sps_id 0 out of range
+[  16.326] I ffmpeg[16] non-existing PPS 175 referenced
+[  16.326] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[  16.326] I ffmpeg[16] sps_id 0 out of range
+[  16.326] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 497988 字节 -> 0x0，耗时 0.00 ms
+  [重建] 第 5 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 0 B / PPS 248947 B）
+[  16.331] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[  16.331] I stream mode: hevc 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[  16.331] I ffmpeg[16] PPS id out of range: 0
+[  16.331] I ffmpeg[24] Skipping invalid undecodable NALU: 20
+[  16.331] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+[  16.346] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[  16.346] I hw frames context: 1920x1152, sw_format=nv12, is NOT our pool
+[  16.359] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.359] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.360] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.360] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.369] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.369] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.418] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.418] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.434] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.434] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.451] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.451] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=7ms bytes=276396 q=0 fps=60.0
+[  16.468] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.468] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.484] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.484] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.500] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.500] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.534] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.534] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.568] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.568] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.601] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.601] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.617] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.617] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.634] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.634] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.652] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.652] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=9ms bytes=16332 q=0 fps=60.0
+[  16.669] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.669] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.684] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.684] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.718] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.718] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.769] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.769] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.802] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.802] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.818] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.818] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.835] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.835] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.851] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.851] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=9ms bytes=16332 q=0 fps=60.0
+[  16.869] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.869] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.919] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.919] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.969] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.969] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  16.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  16.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.018] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.018] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.052] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.052] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=9ms bytes=16332 q=0 fps=60.0
+[  17.069] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.069] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.119] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.119] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.135] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.135] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.152] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.152] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.168] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.168] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.185] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.185] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.202] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.202] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.218] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.218] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=9ms bytes=16332 q=0 fps=60.0
+[  17.267] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.267] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.285] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.285] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.302] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.302] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.319] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.319] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.369] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.369] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.418] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.418] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.451] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.451] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=10ms bytes=16332 q=0 fps=60.0
+[  17.468] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.468] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.485] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.485] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.500] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.500] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.535] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.535] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.569] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.569] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.601] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.601] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.618] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.618] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.634] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.634] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.651] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.651] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=11ms bytes=17708 q=0 fps=60.0
+[  17.667] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.667] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.684] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.684] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.701] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.701] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.718] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.718] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.751] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.751] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.768] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.768] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.802] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.802] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.819] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.819] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.835] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.835] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.851] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.851] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=11ms bytes=17708 q=0 fps=60.0
+[  17.868] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.868] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.884] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.884] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.901] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.901] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.918] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.918] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.969] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.969] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  17.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  17.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.001] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.001] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.019] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.019] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.052] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.052] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=12ms bytes=16332 q=0 fps=60.0
+[  18.069] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.069] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.118] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.118] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.134] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.134] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.152] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.152] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.168] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.168] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.185] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.185] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.202] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.202] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.217] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.217] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.234] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.234] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=14ms bytes=20460 q=0 fps=60.0
+[  18.269] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.269] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.285] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.285] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.301] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.301] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.318] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.318] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.369] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.369] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.401] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.401] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.419] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.419] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.435] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.435] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.452] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.452] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=15ms bytes=24588 q=0 fps=60.0
+[  18.468] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.468] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.485] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.485] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.502] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.502] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.534] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.534] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.552] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.552] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.568] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.568] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.601] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.601] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.618] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.618] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.635] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.635] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.651] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.651] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=16ms bytes=34220 q=0 fps=60.0
+[  18.668] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.668] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.686] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.686] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.703] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.703] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.718] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.718] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.735] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.735] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.768] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.768] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.784] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.784] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.801] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.801] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.819] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.819] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.835] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.835] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.852] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.852] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=17ms bytes=32844 q=0 fps=60.0
+[  18.868] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.868] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.918] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.918] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.968] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.968] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  18.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  18.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.018] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.018] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.035] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.035] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.052] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.052] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=1ms bytes=42461 q=1 fps=65.0
+[  19.069] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.069] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.084] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.084] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.101] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.101] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.118] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.118] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.134] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.134] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.152] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.152] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.169] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.169] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.184] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.184] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.201] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.201] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.219] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.219] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.235] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.235] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.252] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.252] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=1ms bytes=32844 q=1 fps=60.0
+[  19.269] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.269] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.284] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.284] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.301] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.301] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.319] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.319] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.335] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.335] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.352] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.352] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.369] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.369] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.385] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.385] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.402] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.402] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.418] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.418] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.434] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.434] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.452] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.452] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.468] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.468] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=2ms bytes=41100 q=0 fps=60.0
+[  19.485] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.485] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.501] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.501] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.518] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.518] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.534] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.534] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.551] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.551] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.568] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.568] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.602] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.602] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.618] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.618] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.635] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.635] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.651] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.651] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.669] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.669] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=3ms bytes=49356 q=0 fps=60.0
+[  19.685] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.685] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.702] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.702] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.718] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.718] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.734] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.734] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.752] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.752] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.768] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.768] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.785] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.785] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.801] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.801] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.818] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.818] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.834] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.834] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.851] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.851] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.869] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.869] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=3ms bytes=49356 q=0 fps=60.0
+[  19.885] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.885] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.902] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.902] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.919] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.919] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.935] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.935] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.952] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.952] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.969] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.969] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  19.985] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  19.985] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  20.002] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  20.002] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  20.018] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  20.018] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  20.034] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  20.034] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  20.052] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  20.052] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  20.068] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  20.068] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=3ms bytes=49356 q=0 fps=60.0
+[  20.085] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  20.085] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  20.102] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  20.102] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  20.118] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  20.118] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+  [ 20s] 收到 1190 帧 / 解码 1189 / 显示 1189 / 平均每帧 6415 字节 / 60.0 fps / 渲染 0.20 ms / 队列 1 (峰值 2) / 帧 1920x1080 / SPS 到达 0 / 探测 0.8 ms(最大 2.0, 5 次) / 重建 5 / 跳过 0 / 可见 1（遮挡 0 / 最小化跳过 0）
+       重复帧: 同字节数 1102/1189 = 92.7% ，完全同内容 0.0%
+[  20.135] I [输入] 绝对模式 | 采样 117/s | 位置 1/s | 最大间隔 采样 17.0ms / 发送 1015.6ms | 落点 1024,0 -> 归一化 34970,0 (帧 1920x1080 矩形 0,0 1920x1080, x34.1506) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1024,0
+[  20.135] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+SMLINIT result=ok init_ms=137
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...    ml: No audio traffic was ever received from the host!
+    ml: ENet wait interrupted
+    ml: Control stream connection failed: 10004
+    ml: done
+    ml: Stopping video stream...    ml: done
+    ml: Stopping control stream...    ml: ENet peer acknowledged disconnection
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+通知主机结束应用 (/cancel) ...
+  /cancel 第 1 次 -> status=200 cancel=1
+已停止，共收到 1193 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮
+主机状态: SUNSHINE_SERVER_BUSY

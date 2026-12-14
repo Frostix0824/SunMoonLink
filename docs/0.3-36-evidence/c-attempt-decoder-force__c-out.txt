@@ -1,0 +1,124 @@
+提示：没有 --slot-rect，等 stdin 发 rect x y w h
+smcore T05-B  host=127.0.0.1 pin=1234  1920x1080@60 20000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=20000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 14988 kbps
+  identity     : 复用已有证书 C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-4751fd0192fe5a49）
+  uniqueid     : 4751fd0192fe5a49
+  设备名       : SunMoonLink-PC-20260803HECV
+  证书 CN      : SunMoonLink-4751fd0192fe5a49
+  证书指纹     : DC:D9:FF:75:22:17:92:6E:4F:85:B9:2A:27:1D:7A:83:B6:56:D6:A2:98:BB:1E:4A:03:84:E4:1E:2E:E4:A1:D3（DER SHA-256，726 B）
+  身份文件     : C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  已配对       : 是
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554
+  MTU 探测     : 接口 MTU=1500，实测路径 MTU=1499（ICMP+DF）-> packetSize=1392（总包 1432 字节）
+  [自动降级] 主机没报 AV1（codecModes=0x301）：改用 HEVC 4:2:0
+  /launch OK，sessionUrl0=rtspenc://127.0.0.1:48010
+  发起 LiStartConnection ...
+[init] 会话状态: connecting（开始尝试连接 RTSP，进程内 0.052s）
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 1920x1080 60fps HEVC 请求 20000 kbps（主机侧视频上限 14988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] 会话状态: established（RTSP 会话已建立，进程内 0.081s，尝试耗时 29 ms）
+[init] T1 会话已建立（进程内 0.081s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+[init] +  0.004s 完成 overlay 创建，耗时 4 ms
+[init] +  0.004s 开始 D3D11 设备创建
+[   0.089] I ---- DXGI adapters ----
+[   0.089] I adapter[0] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00E7F6BA flags=0x0
+[   0.089] I     output[0] "\\.\DISPLAY20" monitor=0x000000001A4604C5 rect=(0,0)-(1920,1080) attached=1
+[   0.090] I adapter[1] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016B22 flags=0x0
+[   0.090] I     (no outputs: not driving a display)
+[   0.090] I adapter[2] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:00016224 flags=0x0
+[   0.090] I     (no outputs: not driving a display)
+[   0.090] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFC1 flags=0x0
+[   0.090] I     (no outputs: not driving a display)
+[   0.090] I adapter[4] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000AFFA flags=0x2
+[   0.090] I     (no outputs: not driving a display)
+[   0.090] I ---- end adapters ----
+[   0.090] I monitor 0x000000001A4604C5 is driven by the selected adapter
+[   0.115] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.115] I selected adapter: "AMD Radeon RX 5700" vendor=0x1002 vram=8151MB luid=00000000:00E7F6BA
+[init] +  0.034s 完成 D3D11 设备创建，耗时 30 ms
+[init] +  0.034s 开始 adapter 选择
+[init]   选中的 adapter: "AMD Radeon RX 5700" LUID=00000000:00E7F6BA VRAM=8151 MB vendor=0x1002 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:00E7F6BA）
+[init] +  0.034s 完成 adapter 选择，耗时 0 ms
+[init] +  0.034s 开始 渲染器初始化
+[   0.123] I video processor available on this device
+[   0.125] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.044s 完成 渲染器初始化，耗时 10 ms
+[init] +  0.044s 开始 解码器初始化
+DECODER try=nosuchdec result=fail reason=unknown_backend -> next=none
+DECODER selected=none forced=nosuchdec reason=unknown_backend
+  解码器初始化失败: unknown_backend
+[init] 初始化中断（阶段：解码器初始化）
+    ml: Received first video packet after 100 ms
+SMLINIT result=failed detail=init_timeout stage=5
+  画面初始化失败（阶段：解码器初始化），停止串流
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...    ml: No audio traffic was ever received from the host!
+    ml: ENet wait interrupted
+    ml: Control stream connection failed: 10004
+    ml: done
+    ml: Stopping video stream...    ml: done
+    ml: Stopping control stream...    ml: ENet peer acknowledged disconnection
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+通知主机结束应用 (/cancel) ...
+  /cancel 第 1 次 -> status=200 cancel=1
+已停止，共收到 6 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮
+主机状态: SUNSHINE_SERVER_BUSY
