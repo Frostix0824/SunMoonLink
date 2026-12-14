@@ -58,19 +58,32 @@ Write-TeardownLog "log file: $logFile"
 # 这里先把要用的系统程序解析成绝对路径并逐个校验：缺一个就落日志 + 非零退出，一个文件都不删。
 # 注意：不是临时补 $env:PATH（那只是把同一个隐患换地方藏），而是直接从 SystemRoot 取路径。
 $sys32 = Join-Path $env:SystemRoot 'System32'
+$sysnative = Join-Path $env:SystemRoot 'Sysnative'
+
+# 0.3-41：32 位（WOW64）上下文里 C:\Windows\System32 会被重定向到 SysWOW64，而 SysWOW64 里没有
+# pnputil.exe（64 位专有工具）—— 0.3-39 起卸载就死在这里：ABORTED (exit 5)，升级时用户看到
+# 「Failed to uninstall old application files」。兜底顺序：System32 -> Sysnative -> Get-Command -> FATAL。
+function ConvertTo-System32Path([string]$p) {
+  # Sysnative 是 32 位进程命中真 System32 的别名，指向的仍是 C:\Windows\System32，日志里归一化显示。
+  if (-not $p) { return $p }
+  return ($p -replace '(?i)\\Sysnative\\', '\System32\')
+}
 function Resolve-SystemExe([string]$name) {
-  $p = Join-Path $sys32 $name
-  if (-not (Test-Path -LiteralPath $p)) {
-    Write-TeardownLog "FATAL: required system program missing: $p"
-    Write-TeardownLog "uninstall ABORTED (exit 5): nothing was deleted (service/防火墙/文件都没动). log=$logFile"
-    exit 5
+  foreach ($dir in @($sys32, $sysnative)) {
+    $c = Join-Path $dir $name
+    if (Test-Path -LiteralPath $c) { return $c }
   }
-  return $p
+  $cmd = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($cmd -and $cmd.Source) { return [string]$cmd.Source }
+  Write-TeardownLog "FATAL: required system program missing: $(Join-Path $sys32 $name)（System32 / Sysnative / PATH 三处都没有）"
+  Write-TeardownLog "uninstall ABORTED (exit 5): nothing was deleted (service/防火墙/文件都没动). log=$logFile"
+  exit 5
 }
 $scExe = Resolve-SystemExe 'sc.exe'
 $takeownExe = Resolve-SystemExe 'takeown.exe'
 $icaclsExe = Resolve-SystemExe 'icacls.exe'
-Write-TeardownLog "tool paths (absolute): sc=$scExe takeown=$takeownExe icacls=$icaclsExe"
+Write-TeardownLog "tool paths (absolute): sc=$(ConvertTo-System32Path $scExe) takeown=$(ConvertTo-System32Path $takeownExe) icacls=$(ConvertTo-System32Path $icaclsExe)"
+Write-TeardownLog ("host context: 64-bit-process={0} ps-edition={1}" -f ([Environment]::Is64BitProcess), $PSVersionTable.PSEdition)
 
 # ======================= 0.3-39 虚拟显示器驱动（VDD）卸载 =======================
 # 只删「本程序装的那一份」：依据是 host-setup.ps1 写在 HKLM\SOFTWARE\SunMoonLink\Vdd（64 位视图）的记录
