@@ -42,7 +42,18 @@ core/out/
 
 # T09 阶段 B：打包输入与本地评估备份（不是源码，别提交）
 # 注意用绝对路径，否则会误伤 main/host 这类源码目录
-/host/
+# 2026-12-14（0.3-35）：原来是 /host/，改成 /host/* 才能给 config-template 开一个洞
+# （git 不会进被排除的目录，整目录排除时下面的 ! 放行是无效的）
+/host/*
+# 0.3-35：只放行 config-template 这一层（模板必须进版本库，否则改了没人知道、出包直接带走）。
+# 绝不把 host/ 整个目录放出来 —— 里面有 311MB 的 sunshine.exe，二进制只入 tools/host-manifest.json。
+!/host/config-template/
+!/host/config-template/**
+# 放行之后本地备份会跟着被放出来，这里再压回去（模板里只许有会打进包的文本文件）
+/host/config-template/*.bak
+/host/config-template/*.bak-*
+/host/config-template/**/*.bak
+/host/config-template/**/*.bak-*
 /_eval_backup/
 /qrpin.txt
 .npmcache/
