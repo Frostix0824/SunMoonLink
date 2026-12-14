@@ -19,6 +19,26 @@ function Write-Log([string]$msg) {
 Write-Log "install begin: InstallDir=$InstallDir svcExe=$svcExe"
 if (-not (Test-Path -LiteralPath $svcExe)) { Write-Log "FATAL: sunshinesvc.exe missing"; exit 2 }
 
+# 0.3-33：外部程序一律走绝对路径，不再依赖 PATH。
+# 现场复现：PATH 不含 System32 的 shell 里启动安装器，nsExec 里裸写的 sc.exe/netsh.exe 会 ENOENT，
+# 安装看起来「成功」但服务没配、防火墙没建 —— 破坏性操作静默失败，用户以为装好了。
+# 这里先把要用的系统程序解析成绝对路径并逐个校验：缺一个就写日志 + 非零退出，不硬着头皮往下跑。
+# 注意：不是临时补 $env:PATH，PATH 只是被绕开的隐患，这里直接从 SystemRoot 取路径。
+$sys32 = Join-Path $env:SystemRoot 'System32'
+function Resolve-SystemExe([string]$name) {
+  $p = Join-Path $sys32 $name
+  if (-not (Test-Path -LiteralPath $p)) {
+    Write-Log "FATAL: required system program missing: $p"
+    Write-Log "install ABORTED (exit 3): cannot run $name; nothing further was changed. log=$logFile"
+    exit 3
+  }
+  return $p
+}
+$scExe = Resolve-SystemExe 'sc.exe'
+$netshExe = Resolve-SystemExe 'netsh.exe'
+$regExe = Resolve-SystemExe 'reg.exe'
+Write-Log "tool paths (absolute): sc=$scExe netsh=$netshExe reg=$regExe"
+
 # 清旧版（0.9.x 试装等）残留的僵尸开机自启项：Run 值指向的 exe 已不存在就删掉。
 # 安装器在应用首次启动前跑这里，先把死链清掉；随后应用 setLoginItemSettings 会写入有效新值。
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -79,21 +99,21 @@ try {
 $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 if ($existing) {
   Write-Log "existing service: status=$($existing.Status)"
-  & reg.exe export "HKLM\SYSTEM\CurrentControlSet\Services\$ServiceName" "$backupDir\SunshineService-before.reg" /y | Out-Null
+  & $regExe export "HKLM\SYSTEM\CurrentControlSet\Services\$ServiceName" "$backupDir\SunshineService-before.reg" /y | Out-Null
   Write-Log "reg export rc=$LASTEXITCODE"
-  & sc.exe qc $ServiceName 2>&1 | Out-File -LiteralPath "$backupDir\SunshineService-before-qc.txt" -Encoding UTF8
+  & $scExe qc $ServiceName 2>&1 | Out-File -LiteralPath "$backupDir\SunshineService-before-qc.txt" -Encoding UTF8
   if ($existing.Status -ne 'Stopped') {
-    & sc.exe stop $ServiceName | Out-Null
+    & $scExe stop $ServiceName | Out-Null
     $sw = [Diagnostics.Stopwatch]::StartNew()
     while ((Get-Service -Name $ServiceName).Status -ne 'Stopped' -and $sw.Elapsed.TotalSeconds -lt 25) { Start-Sleep -Milliseconds 300 }
     Write-Log "stop rc=$LASTEXITCODE waited=$([int]$sw.Elapsed.TotalSeconds)s status=$((Get-Service -Name $ServiceName).Status)"
   }
-  & sc.exe config $ServiceName binPath= ('"' + $svcExe + '"') start= auto obj= LocalSystem | Out-Null
+  & $scExe config $ServiceName binPath= ('"' + $svcExe + '"') start= auto obj= LocalSystem | Out-Null
   Write-Log "sc config rc=$LASTEXITCODE"
 } else {
-  & sc.exe create $ServiceName binPath= ('"' + $svcExe + '"') start= auto obj= LocalSystem DisplayName= 'Sunshine Service' | Out-Null
+  & $scExe create $ServiceName binPath= ('"' + $svcExe + '"') start= auto obj= LocalSystem DisplayName= 'Sunshine Service' | Out-Null
   Write-Log "sc create rc=$LASTEXITCODE"
-  & sc.exe description $ServiceName 'SunMoonLink host service (Sunshine-Foundation core)' | Out-Null
+  & $scExe description $ServiceName 'SunMoonLink host service (Sunshine-Foundation core)' | Out-Null
 }
 
 # sc 会把命令行上的引号吃掉，路径带空格时必须自己把 ImagePath 写回带引号的形式，
@@ -195,7 +215,7 @@ foreach ($r in $uninstallRoots) {
 Write-Log "uninstall InstallLocation patched on $uninstallFixCount key(s)"
 
 for ($i = 1; $i -le 2; $i++) {
-  & sc.exe start $ServiceName | Out-Null
+  & $scExe start $ServiceName | Out-Null
   if ($LASTEXITCODE -eq 0) { break }
   Write-Log "start attempt $i rc=$LASTEXITCODE, retry after 4s"
   Start-Sleep -Seconds 4
@@ -206,11 +226,11 @@ Write-Log "sc start final rc=$LASTEXITCODE"
 # 建完把「确实建成了的」名字写进 HKLM 记录，卸载时只按这份名单逐条精确等值删除；
 # 不再保留「按名字含 Sunshine / SunMoonLink-* 模糊匹配」那种猜法。
 foreach ($n in @('SunMoonLink Core (TCP)', 'SunMoonLink Core (UDP)')) {
-  & netsh.exe advfirewall firewall delete rule name="$n" | Out-Null
+  & $netshExe advfirewall firewall delete rule name="$n" | Out-Null
 }
-& netsh.exe advfirewall firewall add rule name="SunMoonLink Core (TCP)" dir=in action=allow protocol=TCP localport=47984,47989,47990,48010 profile=any | Out-Null
+& $netshExe advfirewall firewall add rule name="SunMoonLink Core (TCP)" dir=in action=allow protocol=TCP localport=47984,47989,47990,48010 profile=any | Out-Null
 Write-Log "fw tcp rc=$LASTEXITCODE"
-& netsh.exe advfirewall firewall add rule name="SunMoonLink Core (UDP)" dir=in action=allow protocol=UDP localport=47998-48000 profile=any | Out-Null
+& $netshExe advfirewall firewall add rule name="SunMoonLink Core (UDP)" dir=in action=allow protocol=UDP localport=47998-48000 profile=any | Out-Null
 Write-Log "fw udp rc=$LASTEXITCODE"
 
 # 记录：只登记「系统里现在真存在、DisplayName 完全等于本程序命名」的规则。

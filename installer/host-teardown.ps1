@@ -52,6 +52,26 @@ function Write-TeardownLog([string]$msg) {
 }
 Write-TeardownLog "log file: $logFile"
 
+# 0.3-33：外部程序一律走绝对路径，不再依赖 PATH。
+# 现场复现：PATH 不含 System32 的 shell 里启动卸载器，nsExec 里裸写的 sc.exe 会 ENOENT，
+# 服务没停、防火墙规则没删、日志没落，但卸载流程照样跑完并显示成功 —— 用户以为卸干净了。
+# 这里先把要用的系统程序解析成绝对路径并逐个校验：缺一个就落日志 + 非零退出，一个文件都不删。
+# 注意：不是临时补 $env:PATH（那只是把同一个隐患换地方藏），而是直接从 SystemRoot 取路径。
+$sys32 = Join-Path $env:SystemRoot 'System32'
+function Resolve-SystemExe([string]$name) {
+  $p = Join-Path $sys32 $name
+  if (-not (Test-Path -LiteralPath $p)) {
+    Write-TeardownLog "FATAL: required system program missing: $p"
+    Write-TeardownLog "uninstall ABORTED (exit 5): nothing was deleted (service/防火墙/文件都没动). log=$logFile"
+    exit 5
+  }
+  return $p
+}
+$scExe = Resolve-SystemExe 'sc.exe'
+$takeownExe = Resolve-SystemExe 'takeown.exe'
+$icaclsExe = Resolve-SystemExe 'icacls.exe'
+Write-TeardownLog "tool paths (absolute): sc=$scExe takeown=$takeownExe icacls=$icaclsExe"
+
 # 删除一个文件/目录；被 core 以 LocalSystem 建的密级 ACL 挡住时先接管所有权再删。
 # 实测：config\local-auth.token 由 core(LocalSystem) 创建，DACL 只给 BUILTIN\Administrators
 # 「读取+同步」，没有 DELETE，管理员直接 Remove-Item 报 Access denied。
@@ -67,9 +87,9 @@ function Remove-Hardened([string]$path) {
   }
   try {
     $isDir = (Get-Item -LiteralPath $path -Force).PSIsContainer
-    if ($isDir) { & takeown.exe /F $path /A /R | Out-Null } else { & takeown.exe /F $path /A | Out-Null }
+    if ($isDir) { & $takeownExe /F $path /A /R | Out-Null } else { & $takeownExe /F $path /A | Out-Null }
     # 用 Administrators 的固定 SID，避免中英文系统组名差异
-    & icacls.exe $path /grant '*S-1-5-32-544:F' /T /C /Q | Out-Null
+    & $icaclsExe $path /grant '*S-1-5-32-544:F' /T /C /Q | Out-Null
     Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop
     Write-TeardownLog "removed after ACL fix: $path"
     return $true
@@ -85,12 +105,14 @@ if ($ModeReason) { Write-TeardownLog "uninstall mode: $ModeReason" }
 # ---------- 服务：停 -> 删（逻辑不动，0.1.3-07 验收过） ----------
 $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 if ($svc) {
-  & sc.exe stop $ServiceName | Out-Null
+  & $scExe stop $ServiceName | Out-Null
+  $stopRc = $LASTEXITCODE
   $sw = [Diagnostics.Stopwatch]::StartNew()
   while ((Get-Service -Name $ServiceName -ErrorAction SilentlyContinue).Status -ne 'Stopped' -and $sw.Elapsed.TotalSeconds -lt 25) { Start-Sleep -Milliseconds 300 }
-  & sc.exe delete $ServiceName | Out-Null
+  & $scExe delete $ServiceName | Out-Null
+  $delRc = $LASTEXITCODE
   Start-Sleep -Seconds 1
-  Write-TeardownLog "service $ServiceName stopped+deleted (waited=$([int]$sw.Elapsed.TotalSeconds)s)"
+  Write-TeardownLog "service $ServiceName stopped+deleted (waited=$([int]$sw.Elapsed.TotalSeconds)s stopRc=$stopRc deleteRc=$delRc)"
 } else {
   Write-TeardownLog "service $ServiceName not present"
 }
