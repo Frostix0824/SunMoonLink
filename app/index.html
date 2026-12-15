@@ -3912,7 +3912,10 @@ async function videoMount(tab){
     /* 虚拟屏那边拒绝时，错误里已经写明是哪一步（status/enable/mode/output_name），
        这里原样透给用户，别糊成「未知错误」。 */
     toast('挂载失败：' + why, res && res.vddStep ? 8000 : 4000);
-    if(res && res.vddStep) VDD_CACHE.delete(dev.id || dev.host);   // 状态变了，下次重查
+    if(res && res.vddStep){
+      VDD_CACHE.delete(dev.id || dev.host);   // 状态变了，下次重查
+      render();                               // 立刻重查：设备断开 / 半开残留 → 扩展档当场置灰
+    }
     probeDevice(dev && dev.id, 'connect-fail');   // 0.2-23：点连接失败也算一次接触
     return;
   }
