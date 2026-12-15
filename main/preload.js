@@ -205,6 +205,7 @@ contextBridge.exposeInMainWorld('sunmoon', {
     addresses: () => ipcRenderer.invoke('host:addresses'),
     identity: () => ipcRenderer.invoke('host:identity'),
     clients: () => ipcRenderer.invoke('host:clients'),
+    clientsState: () => ipcRenderer.invoke('host:clients-state'),
     logs: (n) => ipcRenderer.invoke('host:logs', n),
     savePin: (pin, name) => ipcRenderer.invoke('host:pin', { pin, name }),
     displays: () => ipcRenderer.invoke('host:displays'),

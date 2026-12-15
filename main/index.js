@@ -512,6 +512,18 @@ function registerHostIpc() {
     }
   });
   ipcMain.handle('host:logs', (_e, n) => hostManager.logTail(Number(n) || 120));
+  /* 0.3-41 收尾小改：左栏「其它设备」在主机网页端没起来（confighttp 没监听 47990）时不许一片空白。
+     单独给一个「网页端通不通」的探针，故意不改 host:clients 的返回形状（它返回数组，别让老调用方踩坑）。
+     已知限制：设备列表/配对清理/关闭兜底这三处仍依赖 /api/*，进 backlog，本卡不动架构。 */
+  ipcMain.handle('host:clients-state', async () => {
+    try {
+      await hostManager.api.clients();
+      return { ok: true };
+    } catch (e) {
+      appLog('WARN', `host:clients-state 读取失败 ${e && e.message}`);
+      return { ok: false, error: String((e && e.message) || '') };
+    }
+  });
   ipcMain.handle('host:pin', async (_e, p) => {
     try {
       const r = await hostManager.api.savePin(p.pin, p.name);

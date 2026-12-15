@@ -1,0 +1,93 @@
+0.3-41 卡B「其它设备页 / 网页端不通」真机验收原文
+机器：A = FROSTIX（本机 App，Electron dev 态，--remote-debugging-port=9222）
+日期：2026-12-15  时间均为本地 UTC+8（App 日志里是 UTC，标注时已换算）
+
+—— 环境口径 ——
+App 用 SML_HOST_DIR=C:\Program Files\SunMoonLink 启动（dev 态默认会落回仓库 host/ 目录，
+local-auth.token 对不上会 401；见下面 13:55:22 那条，这是开发态坑，不是本卡行为）。
+47990 的「网页端」= 本机 core 的 confighttp，由 SunshineService 承载。
+
+—— ① 基线（网页端正常）13:57:37 截图 cb0-baseline.png ——
+左栏：
+  本机
+  FROSTIX
+  可被控制 · 2 屏
+  其它设备
+  新设备1
+  对方已删除
+  新设备2
+  已配对 · 1 屏
+探针：{"checked":true,"busy":false,"ok":true,"at":1797314225975,"err":""}
+（灰字不出现，符合「网页端正常时不打扰」）
+
+—— ② 把 47990 弄不通：sc stop SunshineService 13:58:0x ——
+C:\Windows\System32\sc.exe stop SunshineService
+  STATE : 1  STOPPED
+Test-NetConnection 127.0.0.1:47990 -> False
+（App 侧日志原文，UTC）
+  [2026-12-15T05:58:08.018Z] [WARN] host:clients-state 读取失败 connect ECONNREFUSED 127.0.0.1:47990
+  [2026-12-15T05:58:19.768Z] [WARN] host:clients-state 读取失败 connect ECONNREFUSED 127.0.0.1:47990
+  [2026-12-15T05:58:19.772Z] [WARN] host:clients 读取失败 connect ECONNREFUSED 127.0.0.1:47990
+
+—— ③ 网页端不通时左栏（13:58:19 截图 cb1-webdown-leftpane.png）——
+左栏 innerText 原文：
+  本机
+  FROSTIX
+  可被控制 · 2 屏
+  其它设备
+  新设备1
+  对方已删除
+  新设备2
+  已配对 · 1 屏
+  主机未响应（网页端未启用）
+  重试
+探针：{"checked":true,"busy":false,"ok":false,"at":1797314288028,"err":"connect ECONNREFUSED 127.0.0.1:47990"}
+灰字块：data-hostapi="down"，文案「主机未响应（网页端未启用）」+「重试」按钮
+（不空白；也不写成「还没有设备…」；已配对卡片按上次读到的样子保留，灰字照实说明名单读不到）
+
+—— ④ 被控中横幅同样走这个分支（13:58:44 截图 cb2-webdown-selfbanner.png）——
+本机页 hostSessionBanner innerText 原文：
+  主机未响应（网页端未启用）
+  读不到 /api/clients/list，暂时无法确认是否有人在控制；服务起来后点「刷新」
+  刷新
+display="" （可见，未留空、未 display:none）
+
+—— ⑤ 网页端不通时照样能串流出画面（13:59:19 起，13:59:25 截图 cb3-stream-webdown-window.png）——
+cb3-stream-webdown.log 原文：
+  hostapi={"checked":true,"busy":false,"ok":false,"at":1797314288028,"err":"connect ECONNREFUSED 127.0.0.1:47990"}
+  devId=dev_1797225929318_1
+  btn=clicked
+  firstTabMs=403
+  samples={"fps":"60 fps","stat":"","remote":true,"hostapi":{"checked":true,"busy":false,"ok":false,...}}
+  samples={"fps":"60 fps","stat":"","remote":true,...}
+  samples={"fps":"60 fps","stat":"","remote":true,...}
+串流中核对：
+  {"remote":true,"fps":"60 fps","hostapi":{"ok":false,"err":"connect ECONNREFUSED 127.0.0.1:47990"},"tabs":[{"dev":"dev_1797225929318_1","mode":"physical"}]}
+窗口截图里能直接看到 C 机（10.126.126.22）桌面画面 + 顶部「新设备2 · 屏幕1 已连接」+「1 个会话」+ 60fps。
+
+—— ⑥ 恢复网页端后点「重试」（14:00:18 点，14:00:25 截图 cb4-retry-recovered.png）——
+sc start SunshineService -> STATE : 4  RUNNING；47990 -> True
+点 [data-act=retryClients] 之后：
+探针：{"checked":true,"busy":false,"ok":true,"at":1797314419012,"err":""}
+左栏 innerText 原文：
+  本机
+  FROSTIX
+  可被控制 · 2 屏
+  其它设备
+  新设备1
+  对方已删除
+  新设备2
+  已配对 · 1 屏
+（灰字块消失：document.querySelector('[data-hostapi=down]') 为 null）
+App 日志原文：[2026-12-15T06:00:18.998Z] [INFO] SMLDevSync: read n=4 source=retry
+本机页横幅：banner="" display="none"（恢复后不再误报）
+
+—— ⑦ 没有重绘循环（13:59 之后实测）——
+挂计数器 5 秒：{"render":0,"renderPane":0,"hostapi":{"checked":true,"ok":true}}
+（探针结果钉住，只在「重绘左栏 / 点刷新 / 点重试」时才重新问；
+ 上一版写的 HOSTAPI 在 renderPane 内新建 + 每次 resolve 都整页 render，会自激，已修）
+
+—— ⑧ 开发态 401 的口径（13:55:22，仅记录，不在本卡范围）——
+[2026-12-15T05:55:22.338Z] [WARN] host:clients-state 读取失败 GET /api/clients/list -> 401
+原因：dev 态没读到注册表安装目录，configDir 落到仓库 host/，token 对不上。
+探针把「>=400 或连不上」都判为不通；401 也会显示灰字（属「读不到名单」，是期望行为）。
