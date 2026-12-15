@@ -1,0 +1,52 @@
+== V2 装回屏：快照记 2 屏（on=2），摘掉 DISPLAY2，arm 30|40 到期必须自己装回 ==
+时间 2026-12-15 17:39:46
+当前桌面（摘屏后）:
+[2026-12-15 17:39:46.675] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+screens=2 on=1 off=1
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) off(attached=0)
+ccd_paths=1 active=1
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+命令: pipe arm 30|40
+OK|armed deadline=40s hotkey_guard=ok dryrun=0
+等待结束 17:40:35（arm 后 48s）
+命令: VddAssistant.exe --in-session dump（恢复后）
+[2026-12-15 17:40:35.466] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+--- session-snapshot.txt ---
+at=2026-12-15 17:39:30
+deviceState=disabled
+lastEnd=clean
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+--- assistant.log 尾部 ---
+[2026-12-15 17:39:39.479] [INFO] 交互会话采集快照：screen_total=2 挂着=1 被摘=1 设备态=disabled
+[2026-12-15 17:39:39.587] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 17:39:39.588] [INFO] 会话前快照已落盘（来源=交互会话，设备当前 disabled）
+[2026-12-15 17:39:46.675] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 17:39:47.190] [INFO] hotkey-guard：Ctrl+Alt+Shift+F 已注册（交互会话内），等待用户强制恢复
+[2026-12-15 17:39:47.273] [INFO] hotkey_guard=ok（Ctrl+Alt+Shift+F 已注册在交互会话）
+[2026-12-15 17:39:47.273] [WARN] arm：看门狗 30s、硬上限 40s，hotkey_guard=ok
+[2026-12-15 17:40:27.224] [ERROR] [VDD] assistant deadline: 40s 到期，自行恢复
+[2026-12-15 17:40:27.261] [INFO] 设备态已与快照一致（快照=disabled，当前=disabled，setupapiPresent=yes problem=22 locateRc=0）
+[2026-12-15 17:40:27.261] [WARN] 助手自行恢复（deadline）：设备态=已按快照恢复
+[2026-12-15 17:40:27.329] [INFO] hotkey-guard：收到停止标记，退出
+[2026-12-15 17:40:27.463] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 17:40:27.477] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 17:40:27.516] [ERROR] [VDD] attach: 路径表里找不到被摘屏：\\.\DISPLAY2（改走 SDC_TOPOLOGY_EXTEND）
+[2026-12-15 17:40:27.902] [WARN] [VDD] attach: SDC_APPLY|SDC_TOPOLOGY_EXTEND rc=0 目标=\\.\DISPLAY2
+[2026-12-15 17:40:28.288] [INFO] 回放 \\.\DISPLAY1 → 2560x1440@180 @(0,0) primary rc=0
+[2026-12-15 17:40:28.580] [INFO] 回放 \\.\DISPLAY2 → 2560x1600@180 @(-2560,0) rc=0
+[2026-12-15 17:40:28.594] [INFO] 应用显示更改 rc=0
+[2026-12-15 17:40:28.602] [INFO] 复核通过：屏数 2→2，attached_off=0
+[2026-12-15 17:40:28.614] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 17:40:28.658] [INFO] 交互会话已完成显示回放，快照标记 clean
+[2026-12-15 17:40:28.667] [INFO] 显示回放完成并复核通过，屏幕数=2（快照 screens_on=2，attached_off=0）
+[2026-12-15 17:40:28.774] [WARN] 助手自行恢复：交互会话回放 exit=0（装回并复核通过）
+[2026-12-15 17:40:35.466] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
