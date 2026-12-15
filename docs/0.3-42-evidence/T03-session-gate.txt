@@ -1,0 +1,12 @@
+== T03 资格闸门 2026-12-15 15:30:07 ==
+check_session -> OK|session=1 user=Frostix state=active OK|screens=2 on=2
+set_topology only -> ERR|unsupported: 独占模式未在本卡开工
+--- assistant.log 尾部 ---
+[2026-12-15 15:29:56.941] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 15:29:56.944] [INFO] 会话前快照已落盘（来源=交互会话，设备当前 disabled）
+[2026-12-15 15:30:08.268] [INFO] probe（交互会话）：屏幕数=2 挂着=2
+[2026-12-15 15:30:08.299] [INFO] check_session：session=1 user=Frostix state=active OK|screens=2 on=2
+[2026-12-15 15:30:08.697] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 15:30:08.806] [INFO] probe（交互会话）：屏幕数=2 挂着=2
+[2026-12-15 15:30:08.837] [INFO] check_session：session=1 user=Frostix state=active OK|screens=2 on=2
+[2026-12-15 15:30:08.837] [ERROR] set_topology(only) 资格已过（OK|session=1 user=Frostix state=active OK|screens=2 on=2），但本卡不实现，返回 unsupported

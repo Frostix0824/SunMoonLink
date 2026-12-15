@@ -1656,9 +1656,18 @@ function devTimeText(ts){
 const MODES = [
   { k:'physical',  n:'使用物理屏',  d:'直接显示并控制设备当前桌面', ic:'i-monitor', ok:true },
   { k:'extend',    n:'扩展虚拟屏',  d:'新建一块屏幕，不打断本机正在使用的桌面', ic:'i-vscreen', ok:true },
-  { k:'physlock',  n:'独占物理屏',  d:'锁定物理屏画面，本机键鼠不响应', ic:'i-plock', ok:true },
-  { k:'exclusive', n:'独占虚拟屏',  d:'只串流虚拟屏，隐藏本机物理桌面', ic:'i-vlock', ok:true }
+  /* 0.3-42 T05：独占两档先置灰。它们现在点了既不生效也不写配置（0.3-38 要掐掉的形态）。
+     只有 0.3-43 / 0.3-44 真正实现、且 T03 资格闸门 + T04 黑屏兜底全过之后才允许把 ok 改回 true，
+     缺一件不许开。 */
+  { k:'physlock',  n:'独占物理屏',  d:'独占模式开发中，暂不可用（需黑屏兜底就绪）', ic:'i-plock', ok:false },
+  { k:'exclusive', n:'独占虚拟屏',  d:'独占模式开发中，暂不可用（需黑屏兜底就绪）', ic:'i-vlock', ok:false }
 ];
+
+/* 0.3-42 T05：physlock / exclusive 是「暂不可用」的两档。任何来源（老配置、旧标签、外部指令）
+   带进来都回落 physical，绝不让界面停在「点了没反应」的档位上。主进程启动时也会把 config.json 里
+   的老值改写成 physical，并写 INFO 日志 vdd mode: legacy exclusive reset to physical。 */
+const LEGACY_EXCLUSIVE_MODES = new Set(['physlock', 'exclusive']);
+function normMode(m){ return LEGACY_EXCLUSIVE_MODES.has(m) ? 'physical' : (m || 'physical'); }
 
 /* 0.3-41 收尾 W4：扩展虚拟屏这一条能不能选，必须问被控端（GET /sml/vdd/status），不靠猜。
    没装助手 / 服务没启 / 记录对不上 / 设备被手动禁用 → 置灰 + 一句人话；点不动就别装成能点。 */
@@ -2152,6 +2161,18 @@ function viewHost(){
           </div>
           ${S.mode === m.k ? `<div class="mode-sub">${scrBlock(m.k)}</div>` : ''}`;
         }).join('')}
+        ${(() => {
+          /* 0.3-42 T02.5：被控端置了 vdd_needs_manual=1（上次没正常收尾 / 装回失败）就必须看得见，
+             不许「黑着没人管」。文案只说事实与下一步，不承诺自动修复。 */
+          const v = vddOf(d);
+          const detail = (v && v.detail) || '';
+          if(!/vdd_needs_manual=1/.test(detail)) return '';
+          const at = (/set_at=([^\n]*)/.exec(detail) || [])[1] || '未知时间';
+          return `<div class="panel" style="margin-top:8px;border-left:3px solid #e5484d">
+            <div class="t" style="font-weight:600">需要人工确认：上次会话没有正常收尾</div>
+            <div class="d">被控端标记 vdd_needs_manual=1（set_at=${esc(at)}）。可能有屏幕还没装回，请先到被控端确认物理屏已全部点亮，再清标记。</div>
+          </div>`;
+        })()}
       </div></div>
     </div>
 
@@ -5509,7 +5530,7 @@ document.addEventListener('click', async e=>{
     if(prevTab && ct2 && prevTab.dev !== ct2.dev) await releaseControl(prevTab);
     if(ct2){
       S.cur = ct2.dev;
-      S.mode = ct2.mode || 'physical';
+      S.mode = normMode(ct2.mode);
       if(ct2.screen !== null && ct2.screen !== undefined){ S.screen = ct2.screen; S.screens = [ct2.screen]; }
       else { S.screen = 0; S.screens = (DEVICES[ct2.dev].screensList || []).map((_,i)=>i); }
     }
@@ -5670,7 +5691,10 @@ document.addEventListener('click', async e=>{
   if(act==='device'){ openDevice(el.dataset.id); return; }
 
   if(act==='mode'){
-    S.mode = el.dataset.k;
+    /* 0.3-42 T05：独占两档置灰后，即使有外部指令把 data-k 塞进来也回落 physical。 */
+    const asked = el.dataset.k;
+    S.mode = normMode(asked);
+    if(S.mode !== asked){ toast('独占模式开发中，暂不可用（需黑屏兜底就绪）', 5000); render(); return; }
     /* 0.3-41 收尾 W4：选虚拟屏要先把代价说清楚（切换会重挂一次会话）。 */
     if(S.mode === 'extend') toast('已切到扩展虚拟屏 · 下一路会话会重挂约 2 秒', 5000);
     render(); return;

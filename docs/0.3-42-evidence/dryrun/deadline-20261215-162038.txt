@@ -1,0 +1,20 @@
+== 0.3-42 演练 case=deadline 2026-12-15 16:20:38 ==
+boot=2026-12-07 08:32:46
+screens_attached=2
+sunshine=Running assistant=Running
+arm 90|40 -> ERR|deadline_not_greater_than_watchdog
+等到 16:21:24（arm 后 46s）
+--- assistant.log 尾部（期望 [VDD] assistant deadline: 40s 到期，自行恢复）---
+[2026-12-15 15:48:40.823] [INFO] 应用显示更改 rc=0
+[2026-12-15 15:48:40.835] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 15:48:40.836] [INFO] 交互会话已完成显示回放，快照标记 clean
+[2026-12-15 15:48:40.837] [INFO] 显示回放完成，屏幕数=2
+[2026-12-15 15:48:40.841] [WARN] 助手自行恢复：交互会话回放 exit=0
+[2026-12-15 16:20:25.488] [INFO] 交互会话采集快照：屏幕数=2 设备态=disabled
+[2026-12-15 16:20:25.608] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 16:20:25.608] [INFO] 会话前快照已落盘（来源=交互会话，设备当前 disabled）
+[2026-12-15 16:20:31.735] [INFO] 交互会话采集快照：屏幕数=2 设备态=disabled
+[2026-12-15 16:20:31.855] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 16:20:31.856] [INFO] 会话前快照已落盘（来源=交互会话，设备当前 disabled）
+[2026-12-15 16:20:38.889] [ERROR] arm 被拒：deadline=40s 不大于看门狗 90s（助手会先于看门狗恢复）
+--- 结束，屏数（attached）=2 ---

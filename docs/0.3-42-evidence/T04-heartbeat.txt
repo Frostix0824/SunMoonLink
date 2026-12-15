@@ -1,0 +1,17 @@
+== T04 心跳续期（arm 30|600，每 30s 发 heartbeat，共 130s）2026-12-15 15:44:37 ==
+arm -> OK|armed deadline=600s hotkey_guard=ok
+heartbeat#1 15:45:08 -> OK|beat
+heartbeat#2 15:45:38 -> OK|beat
+heartbeat#3 15:46:09 -> OK|beat
+heartbeat#4 15:46:39 -> OK|beat
+--- assistant.log ---
+[2026-12-15 15:44:19.286] [INFO] 回放 \\.\DISPLAY1 → 2560x1440@180 @(0,0) primary rc=0
+[2026-12-15 15:44:19.316] [INFO] 回放 \\.\DISPLAY2 → 2560x1600@180 @(-2560,0) rc=0
+[2026-12-15 15:44:19.329] [INFO] 应用显示更改 rc=0
+[2026-12-15 15:44:19.341] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 15:44:19.383] [INFO] 交互会话已完成显示回放，快照标记 clean
+[2026-12-15 15:44:19.384] [INFO] 显示回放完成，屏幕数=2
+[2026-12-15 15:44:19.389] [WARN] 助手自行恢复：交互会话回放 exit=0
+[2026-12-15 15:44:37.911] [INFO] hotkey-guard：Ctrl+Alt+Shift+F 已注册（交互会话内），等待用户强制恢复
+[2026-12-15 15:44:37.993] [INFO] hotkey_guard=ok（Ctrl+Alt+Shift+F 已注册在交互会话）
+[2026-12-15 15:44:37.993] [WARN] arm：看门狗 30s、硬上限 600s，hotkey_guard=ok
