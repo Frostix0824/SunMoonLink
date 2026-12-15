@@ -350,6 +350,16 @@
       if (typeof askAdd === 'function') askAdd(null);
       onDialogOpen();
       if (p.segment === 'host' && typeof addShowTab === 'function') addShowTab('host');
+      // 0.3-45 A1b：原生提示点「修改」→ 切到被控端面板后聚焦配对密码框，方便直接改
+      if (p.focus === 'pairPwd') {
+        setTimeout(() => {
+          const ipw = document.getElementById('pairPwdNew');
+          if (ipw) {
+            ipw.focus();
+            ipw.select();
+          }
+        }, 80);
+      }
     });
   }
 

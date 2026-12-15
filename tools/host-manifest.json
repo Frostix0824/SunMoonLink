@@ -3,9 +3,9 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "guarded-0.2-41",
-  "activeWhy": "P0：只放加固版。原 0.2.0 官方版会让 host 自动去操作别人的虚拟显示驱动（ZakoVDD），已禁用为默认出包。",
-  "updatedAt": "2026-12-14",
+  "active": "pair-security-0.3-45",
+  "activeWhy": "0.3-45 配对安全加固：PBKDF2 verifier、import/pairing-secret 密码闸、限流共享、旧 hash 迁移；保留 0.2-41 的 VDD 闸门。",
+  "updatedAt": "2026-12-15",
   "entries": [
     {
       "id": "official-0.2.0",
@@ -72,6 +72,28 @@
         "notes": "含 /sml/peercheck；VDD 动作前按 HKLM\\SOFTWARE\\SunMoonLink\\Vdd 记录 + 硬件ID 认定设备，非我方驱动一律拒绝"
       },
       "evidence": "D:\\\\dev_fork\\\\Sunshine-Foundation\\\\build\\\\sunshine.exe 与 host/sunshine.exe 同 size 同 SHA256；C 机验证见 docs/0.3-41-P0-VDD闸门.md"
+    },
+    {
+      "id": "pair-security-0.3-45",
+      "applicableVersion": "0.3-45 配对安全加固版",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 312422773,
+      "sha256": "64700FAFDCE003C7A7A90392D97FA838626A52158616CDF84811276BABB62B4D",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.3-45",
+        "versionStamp": "",
+        "commit": "f30e2f1d",
+        "commitRepo": "Sunshine-Foundation（sml-base，0.3-45 配对安全提交）",
+        "builtAt": "2026-12-15 20:47:18",
+        "copiedIntoRepo": "2026-12-15 21:20"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；/sml/pair 与 /api/clients/import 共用 PBKDF2 校验与限流桶；/api/sml/pairing-secret 强制 current_password；/api/pin 不写信任表"
+      },
+      "evidence": "D:\\\\dev_fork\\\\Sunshine-Foundation\\\\build\\\\sunshine.exe 与 host/sunshine.exe 同 size 同 SHA256；接口证据见 docs/0.3-45-evidence/"
     }
   ]
 }

@@ -15,6 +15,44 @@ const path = require('node:path');
 const CONFIG_FILE = 'config.json';
 const SCHEMA_VERSION = 1;
 
+/* 0.3-45 A2：配对密码只以 DPAPI（Windows safeStorage）密文落盘。
+   明文 pairingPassword 只存在于进程内存视图（get() 时解密注入），绝不写 config.json。 */
+const ENC_PREFIX = 'enc:v1:';
+const DEFAULT_PAIRING_PASSWORD = '0000';
+let _safeStorage = null;
+function getSafeStorage() {
+  if (_safeStorage === null) {
+    try {
+      const electron = require('electron');
+      _safeStorage = electron && electron.safeStorage ? electron.safeStorage : false;
+    } catch (_) {
+      _safeStorage = false;
+    }
+  }
+  return _safeStorage;
+}
+function encryptPairingSecret(plain) {
+  const ss = getSafeStorage();
+  if (!ss || !ss.isEncryptionAvailable()) return null;
+  try {
+    return ENC_PREFIX + ss.encryptString(plain).toString('base64');
+  } catch (_) {
+    return null;
+  }
+}
+function decryptPairingSecret(stored) {
+  if (typeof stored !== 'string' || !stored.startsWith(ENC_PREFIX)) return null;
+  const ss = getSafeStorage();
+  if (!ss || !ss.isEncryptionAvailable()) return null;
+  try {
+    const buf = Buffer.from(stored.slice(ENC_PREFIX.length), 'base64');
+    const plain = ss.decryptString(buf);
+    return typeof plain === 'string' ? plain : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /** 默认值：渲染层拿不到或字段缺失时用它兜底 */
 const DEFAULT_CONFIG = {
   version: SCHEMA_VERSION,
@@ -41,10 +79,12 @@ const DEFAULT_CONFIG = {
   accentCustom: '#7c5cff',
   selfPerm: 'paired',
   pwd: '',
-  /* 0.2-09b：本机设备名（被控端在配对时把这个名字报给对方）与配对密码。
-     密码只有 App 自己留着；推给 core 的永远是它的 sha256，日志里一律打码。 */
+  /* 0.2-09b：本机设备名（被控端在配对时把这个名字报给对方）。
+     0.3-45 A2：配对密码不再明文落盘，只存 pairingPasswordEnc（DPAPI 密文）；
+     默认密码常量 DEFAULT_PAIRING_PASSWORD 仅在内存视图里兜底，推给 core 的是 PBKDF2 verifier。 */
   hostDeviceName: '本机',
-  pairingPassword: '0000',
+  /* 0.3-45 A1b：升级后首次启动若仍是默认密码，弹一次原生提示；点过「保持」或「修改」后置 true，不再弹。 */
+  defaultPasswordPrompted: false,
   // 开机自启总开关（应用侧 setLoginItemSettings 据此写 HKCU Run），默认开
   autoStart: true,
   /* 0.3-04 第二刀：本机被控端用哪一族编码器（写进 core 的 sunshine.conf `encoder`）。
@@ -286,10 +326,15 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
     base.hostDeviceName = nm ? nm.slice(0, 24) : DEFAULT_CONFIG.hostDeviceName;
   }
 
-  /* 配对密码：4–16 位字母数字，区分大小写。格式不对的一律不认，
-     回落到默认「0000」；界面在提交前已做同样的校验，这里只是最后一道闸。 */
-  if (typeof patch.pairingPassword === 'string' && isPairingPassword(patch.pairingPassword)) {
-    base.pairingPassword = patch.pairingPassword;
+  /* 0.3-45 A2：配对密码只认 DPAPI 密文 pairingPasswordEnc；明文 pairingPassword
+     不进 normalize（由 set() 在写入前加密转换）。密文带 enc:v1: 前缀、长度封顶。 */
+  if (typeof patch.pairingPasswordEnc === 'string' &&
+      patch.pairingPasswordEnc.startsWith(ENC_PREFIX) &&
+      patch.pairingPasswordEnc.length <= 4096) {
+    base.pairingPasswordEnc = patch.pairingPasswordEnc;
+  }
+  if (typeof patch.defaultPasswordPrompted === 'boolean') {
+    base.defaultPasswordPrompted = patch.defaultPasswordPrompted;
   }
   if (Array.isArray(patch.fwdDev)) base.fwdDev = patch.fwdDev.filter((d) => typeof d === 'string');
   if (isPlainObject(patch.bk)) base.bk = { ...base.bk, ...patch.bk };
@@ -336,6 +381,24 @@ function keepLegacyUnavail(next, before) {
     if (k in bTg && !(k in next.tg)) next.tg[k] = bTg[k];
   }
   return next;
+}
+
+/** 从内部落盘数据解析出当前配对密码（内存视图用，绝不写盘）。 */
+function resolvePairingPassword(internal) {
+  const enc = internal && internal.pairingPasswordEnc;
+  if (typeof enc === 'string' && enc.startsWith(ENC_PREFIX)) {
+    const plain = decryptPairingSecret(enc);
+    if (plain !== null && isPairingPassword(plain)) return plain;
+  }
+  return DEFAULT_PAIRING_PASSWORD;
+}
+
+/** 对外视图：深拷贝后注入解密后的 pairingPassword，同时删掉密文字段。 */
+function toConfigView(internal) {
+  const view = clone(internal);
+  view.pairingPassword = resolvePairingPassword(internal);
+  delete view.pairingPasswordEnc;
+  return view;
 }
 
 function createConfigStore(userDataDir) {
@@ -402,9 +465,27 @@ function createConfigStore(userDataDir) {
         vrrDropped = true;
         console.log('SMLVrr: dropped legacy tg.vrr=legacy —— 该开关已于 0.3-04 删除，值不参与任何逻辑');
       }
+      /* 0.3-45 A2：老配置明文 pairingPassword 一次性迁移到 DPAPI 密文。
+         已有密文时以密文为准；无论加密成功与否都删掉明文字段，绝不让明文留在文件里。 */
+      let pairingSecretMigrated = false;
+      let pairingSecretPlainRemoved = false;
+      if (isPlainObject(raw) && typeof raw.pairingPassword === 'string' && raw.pairingPassword.length > 0) {
+        if (typeof raw.pairingPasswordEnc !== 'string' || !raw.pairingPasswordEnc.startsWith(ENC_PREFIX)) {
+          const enc = encryptPairingSecret(raw.pairingPassword);
+          if (enc) {
+            raw.pairingPasswordEnc = enc;
+            pairingSecretMigrated = true;
+          } else {
+            console.error('[config] safeStorage unavailable; plaintext pairing password is not persisted');
+          }
+        }
+        delete raw.pairingPassword;
+        pairingSecretPlainRemoved = true;
+      }
       data = normalize(raw);
       // 迁移结果立刻落盘，避免渲染层还没保存就退出、下次启动重复判定
-      if (vrrDropped || decFollowMigrated || (isPlainObject(raw) && raw.codecMigrated === true)) writeNow(true);
+      if (vrrDropped || decFollowMigrated || pairingSecretMigrated || pairingSecretPlainRemoved ||
+          (isPlainObject(raw) && raw.codecMigrated === true)) writeNow(true);
     } catch (err) {
       if (err && err.code === 'ENOENT') {
         // 全新安装：不给假设备，列表空着等用户添加
@@ -447,17 +528,30 @@ function createConfigStore(userDataDir) {
   return {
     file,
 
-    /** 读：返回深拷贝，避免渲染层直接改到内存里的那份 */
+    /** 读：返回深拷贝视图（含解密后的 pairingPassword，不含密文），避免渲染层改到内存那份 */
     get() {
-      return clone(load());
+      return toConfigView(load());
     },
 
-    /** 写：整份快照覆盖（只保留受支持的字段） */
+    /** 写：整份快照覆盖（只保留受支持的字段）；明文配对密码先转 DPAPI 密文 */
     set(patch) {
       const before = load();
-      data = keepLegacyUnavail(normalize({ ...before, ...(isPlainObject(patch) ? patch : {}) }), before);
+      const nextPatch = isPlainObject(patch) ? { ...patch } : {};
+      if (typeof nextPatch.pairingPassword === 'string') {
+        if (isPairingPassword(nextPatch.pairingPassword)) {
+          const enc = encryptPairingSecret(nextPatch.pairingPassword);
+          if (enc) {
+            nextPatch.pairingPasswordEnc = enc;
+          } else {
+            console.error('[config] safeStorage unavailable; pairing password not persisted');
+          }
+        }
+        // 明文字段绝不进内部 data / 落盘
+        delete nextPatch.pairingPassword;
+      }
+      data = keepLegacyUnavail(normalize({ ...before, ...nextPatch }), before);
       schedule();
-      return clone(data);
+      return toConfigView(data);
     },
 
     /** 恢复默认：设备列表属于用户资产，不跟着设置一起清 */
@@ -467,7 +561,7 @@ function createConfigStore(userDataDir) {
         normalize({ ...clone(DEFAULT_CONFIG), devices: keep.devices, devicesSeeded: keep.devicesSeeded }),
         keep);
       schedule();
-      return clone(data);
+      return toConfigView(data);
     },
 
     /* ---------- 设备列表 ---------- */
@@ -521,4 +615,10 @@ function createConfigStore(userDataDir) {
   };
 }
 
-module.exports = { createConfigStore, DEFAULT_CONFIG, SCHEMA_VERSION, isPairingPassword };
+module.exports = {
+  createConfigStore,
+  DEFAULT_CONFIG,
+  DEFAULT_PAIRING_PASSWORD,
+  SCHEMA_VERSION,
+  isPairingPassword
+};

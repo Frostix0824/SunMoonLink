@@ -1,0 +1,14 @@
+# T8 mTLS 未配对客户端 时间=2026-12-15T13:15:55.169Z port=47984 cert=D:\dev_fork\sml-0345\t8-client.pem（证书内容不打印）
+GET /serverinfo -> HTTP 200 / 有效状态 401
+  body=<?xml version="1.0" encoding="utf-8"?> <root status_code="401" query="" status_message="The client is not authorized. Certificate verification failed."/>
+GET /sml/client-cert -> HTTP 200 / 有效状态 401
+  body=<?xml version="1.0" encoding="utf-8"?> <root status_code="401" query="" status_message="The client is not authorized. Certificate verification failed."/>
+GET /sml/vdd/status -> HTTP 200 / 有效状态 401
+  body=<?xml version="1.0" encoding="utf-8"?> <root status_code="401" query="" status_message="The client is not authorized. Certificate verification failed."/>
+# 结论：PASS 三接口均被闸门拒绝（应用层 401 XML 或 HTTP 401/403 或 TLS 拒绝）
+
+## host 日志 Pairing gate refused 原文（T8 取证，时间戳保留；无密码字段）
+
+[2026-12-15 21:15:55.179]: Warning: Pairing gate refused a request from [127.0.0.1] path=/serverinfo
+[2026-12-15 21:15:55.185]: Warning: Pairing gate refused a request from [127.0.0.1] path=/sml/client-cert
+[2026-12-15 21:15:55.188]: Warning: Pairing gate refused a request from [127.0.0.1] path=/sml/vdd/status
