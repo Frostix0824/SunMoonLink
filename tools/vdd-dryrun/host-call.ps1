@@ -12,11 +12,14 @@ param(
   [int]$Port = 47984,
   [string]$CertPath = 'C:\Users\26736\AppData\Local\SunMoonLink\client.crt',
   [string]$KeyPath = 'C:\Users\26736\AppData\Local\SunMoonLink\client.key',
-  [string]$OpenSsl = 'D:\dev_fork\toolchain\msys64\ucrt64\bin\openssl.exe'
+  [string]$OpenSsl = 'D:\dev_fork\toolchain\msys64\ucrt64\bin\openssl.exe',
+  [hashtable]$Headers = @{}
 )
 $ErrorActionPreference = 'Stop'
 $len = [Text.Encoding]::UTF8.GetByteCount($Body)
-$req = "$Method $Path HTTP/1.1`r`nHost: 127.0.0.1`r`nContent-Type: application/json`r`nContent-Length: $len`r`nConnection: close`r`n`r`n$Body"
+$extra = ''
+foreach ($k in $Headers.Keys) { $extra += "$k`: $($Headers[$k])`r`n" }
+$req = "$Method $Path HTTP/1.1`r`nHost: 127.0.0.1`r`nContent-Type: application/json`r`nContent-Length: $len`r`nConnection: close`r`n$extra`r`n$Body"
 $raw = ($req | & $OpenSsl s_client -quiet -connect "127.0.0.1:$Port" -cert $CertPath -key $KeyPath -servername 127.0.0.1 2>$null | Out-String)
 $idx = $raw.IndexOf("`r`n`r`n")
 if ($idx -lt 0) { $raw.Trim(); exit 1 }

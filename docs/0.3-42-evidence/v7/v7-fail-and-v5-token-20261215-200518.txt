@@ -1,0 +1,229 @@
+[2026-12-15 20:05:18.847] === V7：人为让装回失败（detach --drill 摘一块 → restore 到不存在的屏）→ 必须 restore_incomplete + needs_manual + dirty + exit=2 ===
+[2026-12-15 20:05:18.855] host 版本：312373904 B / 2026.12.15 20:01:15
+[2026-12-15 20:05:18.856] 助手版本：70144 B / 2026.12.15 19:40:52
+[2026-12-15 20:05:18.858] 起始 needs-manual：False
+[2026-12-15 20:05:18.863] 原快照已备份 -> C:\Users\26736\AppData\Local\Temp\snap-before-v7-20261215-200518.txt
+[2026-12-15 20:05:18.864] SNAPSHOT（演练前）=
+at=2026-12-15 20:04:16
+deviceState=disabled
+lastEnd=clean
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:05:18.868] D U M P>
+[2026-12-15 20:05:18.980] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 20:05:19.024] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.025] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.025] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.025] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.025] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.026] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.026] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.026] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.026] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.027] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.027] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.027] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:19.028] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+
+[2026-12-15 20:05:19.052] >>> detach \\.\DISPLAY2 --drill
+[2026-12-15 20:05:20.148] detach exit=0 out=[2026-12-15 20:05:19.156] [WARN] [VDD] 演练模式：detach \\.\DISPLAY2（--drill 已显式声明）
+[2026-12-15 20:05:19.198] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 20:05:19.827] [WARN] [VDD] detach（演练用）: \\.\DISPLAY2 SetDisplayConfig rc=0
+OK|detached \\.\DISPLAY2
+[2026-12-15 20:05:20.150] D U M P>
+[2026-12-15 20:05:20.319] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 20:05:20.375] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.376] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.377] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.377] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.378] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.378] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.378] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.379] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.379] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.379] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.381] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.381] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:20.381] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+screens=2 on=1 off=1
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) off(attached=0)
+ccd_paths=1 active=1
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+
+[2026-12-15 20:05:20.411] >>> 把快照里 DISPLAY2 换成不存在的 \\.\DISPLAY94（attached=1），模拟"要装回一块装不回来的屏"
+[2026-12-15 20:05:20.422] SNAPSHOT（失败注入后（要求 DISPLAY1 + 不存在的 DISPLAY94 都在桌面））=
+at=2026-12-15 20:05:20
+deviceState=disabled
+lastEnd=dirty
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY94|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:05:20.425] >>> --in-session replay（应 exit=2、ERR|restore_incomplete）
+[2026-12-15 20:05:22.029] replay exit=2
+[2026-12-15 20:05:22.032] replay out=[2026-12-15 20:05:20.716] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 20:05:20.757] [ERROR] [VDD] attach: 路径表里找不到被摘屏：\\.\DISPLAY94（改走 SDC_TOPOLOGY_EXTEND）
+[2026-12-15 20:05:21.176] [WARN] [VDD] attach: SDC_APPLY|SDC_TOPOLOGY_EXTEND rc=0 目标=\\.\DISPLAY94
+[2026-12-15 20:05:21.183] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.183] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.184] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.184] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.185] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.185] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.185] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.186] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.186] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.187] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.187] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.188] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.188] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.859] [INFO] 回放 \\.\DISPLAY1 → 2560x1440@180 @(0,0) primary rc=0
+[2026-12-15 20:05:21.875] [INFO] 应用显示更改 rc=0
+[2026-12-15 20:05:21.878] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.878] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.879] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.879] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.880] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.880] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.880] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.882] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.882] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.882] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.883] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.883] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.883] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:21.887] [ERROR] [VDD] restore: 装回屏失败 attach_rc=0 cds_rc=0 期望=2 实际=1 桌面=2 缺=\\.\DISPLAY94 多=\\.\DISPLAY2（少一块或冒出快照外的屏都算失败：lastEnd 保持 dirty，置人工标记）
+[2026-12-15 20:05:21.887] [ERROR] [VDD] restore: 快照外的屏 \\.\DISPLAY2（不是这次会话的桌面组成部分，判 restore_extra）
+[2026-12-15 20:05:21.888] [ERROR] 装回/回放未完成，拒绝标 clean：屏幕未挂上: \\.\DISPLAY94（装回后仍不在桌面）; restore_incomplete before=2 after=1; restore_extra want=2 got=2 extra=\\.\DISPLAY2
+OK|needs_manual set
+ERR|restore_incomplete before=2 after=1
+[2026-12-15 20:05:22.039] needs-manual 是否存在：True
+set_at=2026-12-15 20:05:21
+reason=restore_incomplete before=2 after=1
+
+[2026-12-15 20:05:22.042] SNAPSHOT（失败后（lastEnd 必须保持 dirty））=
+at=2026-12-15 20:05:20
+deviceState=disabled
+lastEnd=dirty
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY94|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:05:22.049] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:05:23.206] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=1 set_at=","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:05:23.208] === V5a：不带 token、dev_mode=0 调 clear-manual → 必须被拒（409 ERR|dev_mode_required）===
+[2026-12-15 20:05:23.209] CMD> host-call.ps1 -Path /sml/vdd/clear-manual -Method POST -Body '{"reason":"V5a 无 token 试探"}'
+[2026-12-15 20:05:24.250] RES< HTTP/1.1 409 Conflict {"blocked":"","detail":"","error":"ERR|dev_mode_required: 网页/接口清标记需要本地 token 或 vdd_dev_mode=1","ok":false,"step":"clear-manual","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:05:24.251] needs-manual 还在吗：True
+[2026-12-15 20:05:24.252] === V5b：带 X-Sunshine-Local-Token 调 clear-manual → 必须 200 且标记被清 ===
+[2026-12-15 20:05:24.253] token 文件：C:\Program Files\SunMoonLink\config\local-auth.token（长度 64，只记长度不记明文）
+[2026-12-15 20:05:24.256] CMD> host-call.ps1 -Path /sml/vdd/clear-manual -Method POST -Headers X-Sunshine-Local-Token -Body '{"reason":"V7 演练收尾，本地 token 清标记"}'
+[2026-12-15 20:05:25.292] RES< HTTP/1.1 200 OK {"blocked":"","detail":"人工标记已清（reason=V7 演练收尾，本地 token 清标记）","error":"","ok":true,"step":"clear-manual","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:05:25.293] needs-manual 是否存在：False
+[2026-12-15 20:05:25.294] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:05:26.372] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:05:26.373] === 收尾：把 DISPLAY2 装回来（快照写回 DISPLAY1+DISPLAY2 真身 → replay 应把它拉回桌面）===
+[2026-12-15 20:05:26.374] SNAPSHOT（收尾前（写回真身两块））=
+at=2026-12-15 20:05:26
+deviceState=disabled
+lastEnd=dirty
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:05:26.739] 收尾 replay exit=0 out=[2026-12-15 20:05:26.615] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 20:05:26.647] [INFO] [VDD] attach: 快照里的屏都还挂着，无需装回
+[2026-12-15 20:05:26.652] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.653] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.653] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.653] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.654] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.654] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.654] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.655] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.655] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.655] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.656] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.656] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.656] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.662] [INFO] 回放 \\.\DISPLAY1 → 2560x1440@180 @(0,0) primary rc=0
+[2026-12-15 20:05:26.668] [INFO] 回放 \\.\DISPLAY2 → 2560x1600@180 @(-2560,0) rc=0
+[2026-12-15 20:05:26.679] [INFO] 应用显示更改 rc=0
+[2026-12-15 20:05:26.683] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.683] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.684] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.684] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.684] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.685] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.685] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.685] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.685] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.686] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.686] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.686] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.687] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.690] [INFO] 复核通过：快照要求 2 块屏全部在桌面上，桌面也没有多出来的屏（attached_off=0）
+[2026-12-15 20:05:26.693] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.693] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.694] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.694] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.694] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.695] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.695] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.695] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.695] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.696] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.696] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.696] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.697] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+OK|snapshot saved
+[2026-12-15 20:05:26.729] [INFO] 显示回放完成并复核通过，快照已按恢复后现状重写：屏数=2（快照 screens_on=2，attached_off=0）
+[2026-12-15 20:05:26.744] D U M P>
+[2026-12-15 20:05:26.857] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 20:05:26.905] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.906] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.906] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.906] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.906] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.907] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.907] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.907] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.909] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.909] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.909] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.909] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:05:26.910] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+
+[2026-12-15 20:05:26.940] SNAPSHOT（收尾后）=
+at=2026-12-15 20:05:26
+deviceState=disabled
+lastEnd=clean
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:05:26.942] === host 日志（失败/清标记/收尾相关）===
+[2026-12-15 20:03:06.431]: Info: [VDD] 会话恢复结果：已恢复（why=watchdog:timeout，屏数=2/2，主屏=\\.\DISPLAY1，装回=0/0，回放行=2（应用=0，无需变更=2，失败=0，未找到=0，跳过我方=0），设备=OK|disabled ROOT\DISPLAY\0003）
+[2026-12-15 20:03:06.491]: Info: [VDD] 快照已按恢复后现状重写并回读确认（2026-12-15 20:03:06，首行=at=2026-12-15 20:03:06，屏数=2，lastEnd=clean）
+[2026-12-15 20:04:15.963]: Info: [VDD] 会话恢复结果：已恢复（why=hotkey，屏数=2/2，主屏=\\.\DISPLAY1，装回=0/0，回放行=2（应用=0，无需变更=2，失败=0，未找到=0，跳过我方=0），设备=OK|disabled ROOT\DISPLAY\0003）
+[2026-12-15 20:04:16.028]: Info: [VDD] 快照已按恢复后现状重写并回读确认（2026-12-15 20:04:16，首行=at=2026-12-15 20:04:16，屏数=2，lastEnd=clean）
+[2026-12-15 20:05:25.287]: Info: [VDD] manual flag cleared: manual API reason=V7 演练收尾，本地 token 清标记
+[2026-12-15 20:05:26.951] 证据文件：D:\dev\SunMoonLink\docs\0.3-42-evidence\v7\v7-fail-and-v5-token-20261215-200518.txt

@@ -1,0 +1,130 @@
+[2026-12-15 20:01:34.825] === V1/V2/V3：extend 真会话 arm 看门狗，不 confirm，等 90s 自动恢复 ===
+[2026-12-15 20:01:34.836] host 版本：312373904 B / 12/15/2026 20:01:15
+[2026-12-15 20:01:34.837] 助手版本：70144 B / 12/15/2026 19:40:52
+[2026-12-15 20:01:34.840] vdd_confirm_timeout_sec 是否在 conf 里：不在（走默认 90）
+[2026-12-15 20:01:34.843] CMD> host-call.ps1 -Path /sml/vdd/prepare -Method POST -Body '{"mode":"extend","width":2560,"height":1440,"hz":60}'
+[2026-12-15 20:01:36.777] RES< HTTP/1.1 200 OK {"blocked":"","detail":"屏=\\\\.\\DISPLAY21 2560x1440@60 output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} 主屏=物理屏（未改）","error":"","ok":true,"step":"done","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:01:36.781] SNAPSHOT（prepare 之后（V2：不许有 DISPLAY3/4））=
+at=2026-12-15 20:01:35
+deviceState=disabled
+lastEnd=dirty
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:01:36.787] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:01:37.893] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=enabled display=\\\\.\\DISPLAY21 deviceId={2da05ebe-97a8-505e-b8df-eb406b6c5652} output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:01:47.906] --- t+10 s ---
+[2026-12-15 20:01:47.907] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:01:48.985] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=enabled display=\\\\.\\DISPLAY21 deviceId={2da05ebe-97a8-505e-b8df-eb406b6c5652} output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:01:58.987] --- t+21 s ---
+[2026-12-15 20:01:58.989] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:02:00.081] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=enabled display=\\\\.\\DISPLAY21 deviceId={2da05ebe-97a8-505e-b8df-eb406b6c5652} output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:02:10.082] --- t+32 s ---
+[2026-12-15 20:02:10.083] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:02:11.177] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=enabled display=\\\\.\\DISPLAY21 deviceId={2da05ebe-97a8-505e-b8df-eb406b6c5652} output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:02:21.178] --- t+43 s ---
+[2026-12-15 20:02:21.179] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:02:22.258] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=enabled display=\\\\.\\DISPLAY21 deviceId={2da05ebe-97a8-505e-b8df-eb406b6c5652} output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:02:32.259] --- t+54 s ---
+[2026-12-15 20:02:32.260] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:02:33.340] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=enabled display=\\\\.\\DISPLAY21 deviceId={2da05ebe-97a8-505e-b8df-eb406b6c5652} output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:02:43.341] --- t+65 s ---
+[2026-12-15 20:02:43.342] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:02:44.422] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=enabled display=\\\\.\\DISPLAY21 deviceId={2da05ebe-97a8-505e-b8df-eb406b6c5652} output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:02:54.423] --- t+77 s ---
+[2026-12-15 20:02:54.424] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:02:55.504] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=enabled display=\\\\.\\DISPLAY21 deviceId={2da05ebe-97a8-505e-b8df-eb406b6c5652} output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:05.505] --- t+88 s ---
+[2026-12-15 20:03:05.506] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:03:06.627] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:16.648] --- t+99 s ---
+[2026-12-15 20:03:16.649] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:03:17.731] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:27.732] --- t+110 s ---
+[2026-12-15 20:03:27.733] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:03:28.809] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:38.810] --- 收尾复核 ---
+[2026-12-15 20:03:38.811] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:03:39.896] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:39.897] D U M P>
+[2026-12-15 20:03:40.012] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 20:03:40.058] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.059] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.059] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.059] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.059] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.059] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.061] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.061] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.061] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.061] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.061] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.062] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:40.062] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+
+[2026-12-15 20:03:40.087] SNAPSHOT（恢复之后（V3：at 刷新、lastEnd=clean、screens_total=2））=
+at=2026-12-15 20:03:06
+deviceState=disabled
+lastEnd=clean
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:03:40.088] needs-manual 是否存在：
+[2026-12-15 20:03:40.089] 不存在
+[2026-12-15 20:03:40.090] === host 日志（VDD 相关，末 60 行）===
+[2026-12-15 20:01:28.158]: Info: [VDD] 启动自检：上次会话以正常结束收尾（lastEnd=clean，at=2026-12-15 19:57:42），不做恢复，也不写任何状态
+[2026-12-15 20:01:35.880]: Info: SmlVdd: prepare request mode=extend 2560x1440@60
+[2026-12-15 20:01:35.921]: Info: [VDD] 动作目标：设备实例路径 ROOT\DISPLAY\0003；硬件ID Root\MttVDD；记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\MTT1337\1&F868FB5&0&UID256
+[2026-12-15 20:01:35.922]: Info: [VDD] skip ghost=\\.\DISPLAY3（attached=0、背后没有显示器记录：只剩残留注册表/CCD 模式，不写进会话快照）
+[2026-12-15 20:01:35.922]: Info: [VDD] skip ghost=\\.\DISPLAY4（attached=0、背后没有显示器记录：只剩残留注册表/CCD 模式，不写进会话快照）
+[2026-12-15 20:01:35.922]: Info: [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.922]: Info: [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.922]: Info: [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.922]: Info: [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.922]: Info: [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.922]: Info: [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.923]: Info: [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.923]: Info: [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.923]: Info: [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.923]: Info: [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.923]: Info: [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:01:35.923]: Info: [VDD] 采集明细（含摘屏）n=2: \\.\DISPLAY1(attached=1,src=current) \\.\DISPLAY2(attached=1,src=current)
+[2026-12-15 20:01:35.935]: Info: [VDD] 会话前快照已交服务落盘（屏数=2，设备态=disabled)
+[2026-12-15 20:01:36.084]: Info: [VDD] 设备已启用：OK|enabled ROOT\DISPLAY\0003 ；起始: setupapiPresent=yes problem=22 locateRc=0，pnputil状态=已禁用；① pnputil /enable-device exit=0（Microsoft PnP 工具    正在启用设备:          ROOT\DISPLAY\0003  已成功启用设备。）复核: setupapiPresent=yes problem=0 locateRc=0
+[2026-12-15 20:01:36.340]: Info: [VDD] 我们的屏出现在桌面上：\\.\DISPLAY21（接口路径 \\?\DISPLAY#MTT1337#1&F868FB5&0&UID256#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7})
+[2026-12-15 20:01:36.361]: Info: [VDD] 回放 \\.\DISPLAY21 无需变更（当前已是 2560x1440@60 @(2560,0)）目标与之一致，不调用
+[2026-12-15 20:01:36.377]: Info: [VDD] 应用显示更改 rc=0
+[2026-12-15 20:01:36.693]: Info: [VDD] 真会话下发助手 arm 90|600 → OK|armed deadline=600s hotkey_guard=ok dryrun=0
+[2026-12-15 20:01:36.744]: Info: [VDD] 会话准备完成：屏=\\.\DISPLAY21 2560x1440@60，output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652}，主屏未改
+[2026-12-15 20:01:36.745]: Warning: [VDD] watchdog: 已 arm（armedAt=2026-12-15 20:01:36，90s 内等首帧确认）
+[2026-12-15 20:03:06.248]: Error: [VDD] watchdog: 90s 未收到会话确认，强制恢复（armedAt=2026-12-15 20:01:36) [src/sml/vdd_extend.cpp:1393:watchdog_loop]
+[2026-12-15 20:03:06.261]: Info: [VDD] 回放 \\.\DISPLAY1 无需变更（当前已是 2560x1440@180 @(0,0) primary）目标与之一致，不调用
+[2026-12-15 20:03:06.261]: Info: [VDD] 回放 \\.\DISPLAY2 无需变更（当前已是 2560x1600@180 @(-2560,0)）目标与之一致，不调用
+[2026-12-15 20:03:06.261]: Info: [VDD] 本批回放无需提交（应用=0，无需变更=2，跳过=0）
+[2026-12-15 20:03:06.422]: Info: [VDD] skip ghost=\\.\DISPLAY3（attached=0、背后没有显示器记录：只剩残留注册表/CCD 模式，不写进会话快照）
+[2026-12-15 20:03:06.423]: Info: [VDD] skip ghost=\\.\DISPLAY4（attached=0、背后没有显示器记录：只剩残留注册表/CCD 模式，不写进会话快照）
+[2026-12-15 20:03:06.430]: Info: [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.430]: Info: [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.430]: Info: [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.430]: Info: [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.430]: Info: [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.430]: Info: [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.431]: Info: [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.431]: Info: [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.431]: Info: [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.431]: Info: [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.431]: Info: [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-15 20:03:06.431]: Info: [VDD] 采集明细（含摘屏）n=2: \\.\DISPLAY1(attached=1,src=current) \\.\DISPLAY2(attached=1,src=current)
+[2026-12-15 20:03:06.431]: Info: [VDD] 会话恢复结果：已恢复（why=watchdog:timeout，屏数=2/2，主屏=\\.\DISPLAY1，装回=0/0，回放行=2（应用=0，无需变更=2，失败=0，未找到=0，跳过我方=0），设备=OK|disabled ROOT\DISPLAY\0003）
+[2026-12-15 20:03:06.491]: Info: [VDD] 快照已按恢复后现状重写并回读确认（2026-12-15 20:03:06，首行=at=2026-12-15 20:03:06，屏数=2，lastEnd=clean）
+[2026-12-15 20:03:06.492]: Info: [VDD] 会话已收尾，助手 disarm → OK|disarmed
+[2026-12-15 20:03:40.129] 证据文件：D:\dev\SunMoonLink\docs\0.3-42-evidence\v7\v1c-final-build-20261215-200134.txt

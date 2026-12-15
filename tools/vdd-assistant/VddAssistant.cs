@@ -1000,12 +1000,37 @@ namespace SunMoonLink.VddAssistant
                     }
                     else s.ModeOk = false;
                 }
-                else if (!TryRegistryMode(s)) continue;
+                else
+                {
+                    if (!TryRegistryMode(s))
+                    {
+                        // 0.3-42c B：attached=0 + 不在 QDC_ALL_PATHS 路径表 + 读不到注册表模式 = 幽灵屏，
+                        // 不许写进会话快照（写进去，恢复时就会去装一块不存在的屏）。
+                        Log.Info("[VDD] skip ghost=" + dd.DeviceName + "（attached=0、不在 CCD 路径表、注册表读不到模式）");
+                        continue;
+                    }
+                    // A 机实测 \\.\DISPLAY3/4：注册表里还留着上一块屏的模式，但背后没有显示器记录
+                    // （NVIDIA 输出上的残留项）。这种也是幽灵，装回只会得到 ChangeDisplaySettingsEx rc=-2。
+                    if (!HasMonitorRecord(dd.DeviceName))
+                    {
+                        Log.Info("[VDD] skip ghost=" + dd.DeviceName + "（attached=0、不在 CCD 路径表、没有显示器记录：残留注册表模式）");
+                        continue;
+                    }
+                }
                 s.Primary = attached && s.X == 0 && s.Y == 0;
                 seen.Add(dd.DeviceName);
                 list.Add(s);
             }
             return list;
+        }
+
+        /// <summary>这块 GDI 屏背后还有没有显示器记录（真屏被摘下来时记录还在，只有幽灵残留项会没有）。</summary>
+        private static bool HasMonitorRecord(string device)
+        {
+            var mon = new DISPLAY_DEVICE { cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE)) };
+            const uint EDD_GET_DEVICE_INTERFACE_NAME = 0x00000001;
+            if (!EnumDisplayDevices(device, 0, ref mon, EDD_GET_DEVICE_INTERFACE_NAME)) return false;
+            return !string.IsNullOrEmpty(mon.DeviceID);
         }
 
         private static bool TryRegistryMode(Screen s)
@@ -1337,6 +1362,7 @@ namespace SunMoonLink.VddAssistant
             if (cmd == "arm") return AssistantService.Arm(string.Join("|", fields.Skip(2)));
             if (cmd == "confirm") return AssistantService.Confirm(string.Join("|", fields.Skip(2)));
             if (cmd == "heartbeat") return AssistantService.Heartbeat();
+            if (cmd == "disarm") return AssistantService.Disarm();
             // 0.3-42 返工：交互会话装回失败时置人工标记（服务以 SYSTEM 写，交互会话没有目录权限保证）
             if (cmd == "needs_manual") return AssistantService.SetNeedsManual(string.Join("|", fields.Skip(2)));
             string why;
@@ -1728,6 +1754,8 @@ namespace SunMoonLink.VddAssistant
 
         private static string GuardOkFile { get { return Path.Combine(RootDir, "hotkey-guard.ok"); } }
         private static string GuardStopFile { get { return Path.Combine(RootDir, "hotkey-guard.stop"); } }
+        /// <summary>0.3-42c F：热键按下后由交互会话写这个标记，host 的看门狗线程看见就跑完整恢复。</summary>
+        internal static string HotkeyFiredFile { get { return Path.Combine(RootDir, "hotkey.fired"); } }
         /// <summary>给 --in-session hotkey-guard 用的两个握手文件路径。</summary>
         internal static string GuardOkFilePath { get { return GuardOkFile; } }
         internal static string GuardStopFilePath { get { return GuardStopFile; } }
@@ -1819,6 +1847,22 @@ namespace SunMoonLink.VddAssistant
                 _deadlineUtc = DateTime.UtcNow.AddSeconds(_deadlineSec);
             }
             return "OK|beat";
+        }
+
+        /// <summary>
+        /// 0.3-42c：host 已经自己把会话收尾了（restore 复核全过）→ 把助手的硬上限放掉。
+        /// 不放的话，会话结束后 600s 助手还会照 deadline 自己恢复一遍，日志里凭空多一段。
+        /// </summary>
+        public static string Disarm()
+        {
+            lock (_armLock)
+            {
+                _armed = false;
+                _dryrun = false;
+            }
+            StopHotkeyGuard();
+            Log.Info("[VDD] disarm：host 已收尾，助手硬上限与热键守门一起停");
+            return "OK|disarmed";
         }
 
         private static void DeadlineLoop()
@@ -2070,9 +2114,14 @@ namespace SunMoonLink.VddAssistant
                 Console.WriteLine("ERR|" + reason);
                 return "ERR|" + reason;
             }
-            Console.WriteLine(PipeCall("mark_restored", null));
+            // 0.3-42c C：复核全过之后把快照重写成「恢复后的现状」并标 clean，别留「摘屏快照 + clean」
+            // 这种自相矛盾的基线（下一轮 restore 一定误判）。演练模式由服务侧把 lastEnd 改回原值。
             var after = SunMoonLink.VddAssistant.Snapshot.Capture();
-            Log.Info("显示回放完成并复核通过，屏幕数=" + after.Count(s => s.Attached)
+            var ours = DeviceEnum.ByHardwareId(VddIdentity.AdapterHardwareId);
+            var stateNow = ours.Count == 1 && !ours[0].Disabled ? "enabled" : "disabled";
+            var freshText = SunMoonLink.VddAssistant.Snapshot.Serialize(after, stateNow, "clean");
+            Console.WriteLine(PipeCall("snapshot", Convert.ToBase64String(Encoding.UTF8.GetBytes(freshText))));
+            Log.Info("显示回放完成并复核通过，快照已按恢复后现状重写：屏数=" + after.Count(s => s.Attached)
                      + "（快照 screens_on=" + beforeOn + "，attached_off=" + data.Screens.Count(s => !s.Attached) + "）");
             return "OK";
         }
@@ -2148,9 +2197,29 @@ namespace SunMoonLink.VddAssistant
                     if (msg.message == WM_HOTKEY && msg.wParam.ToInt32() == id)
                     {
                         Log.Error("[VDD] hotkey: 用户强制恢复");
-                        var reply = PipeCall("restore", "hotkey");
-                        Log.Warn("hotkey-guard：已请求强制恢复，助手回 " + reply);
-                        Console.WriteLine(reply);
+                        // 0.3-42c F：先落标记让 host 跑完整恢复（装回 + 回放 + 重写快照 + 清标记），
+                        // host 会删这个标记。3s 内没人接管（host 挂了）才自己兜底收设备态。
+                        var hostTook = false;
+                        try
+                        {
+                            File.WriteAllText(AssistantService.HotkeyFiredFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Encoding.UTF8);
+                            for (var w = 0; w < 15; w++)
+                            {
+                                System.Threading.Thread.Sleep(200);
+                                if (!File.Exists(AssistantService.HotkeyFiredFile)) { hostTook = true; break; }
+                            }
+                        }
+                        catch (Exception e) { Log.Warn("hotkey-guard 写标记失败: " + e.Message); }
+                        if (hostTook)
+                        {
+                            Log.Warn("hotkey-guard：host 已接管强制恢复（标记已被 host 取走）");
+                        }
+                        else
+                        {
+                            var reply = PipeCall("restore", "hotkey");
+                            Log.Warn("hotkey-guard：host 3s 内没接管，助手兜底收设备态，回 " + reply);
+                            Console.WriteLine(reply);
+                        }
                         fired = true;
                         goto done;
                     }

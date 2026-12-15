@@ -1,0 +1,66 @@
+[2026-12-15 20:03:40.134] === V4：state=disabled、armed=0 下连调三次 restore，必须三次 200、status 不变、needs_manual 不出现 ===
+[2026-12-15 20:03:40.136] 起始 needs-manual：False
+[2026-12-15 20:03:40.136] SNAPSHOT（调用前）=
+at=2026-12-15 20:03:06
+deviceState=disabled
+lastEnd=clean
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:03:40.138] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:03:41.215] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:41.216] --- 第 1 次 restore ---
+[2026-12-15 20:03:41.217] CMD> host-call.ps1 -Path /sml/vdd/restore -Method POST -Body '{"why":"idle-check"}'
+[2026-12-15 20:03:42.312] RES< HTTP/1.1 200 OK {"blocked":"","detail":"armed=0 state=disabled 桌面屏数=2/2 采集=2 lastEnd=clean why=idle-check","error":"","ok":true,"step":"restore","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:42.312] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:03:43.391] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:43.391] needs-manual 是否存在：False
+[2026-12-15 20:03:43.392] --- 第 2 次 restore ---
+[2026-12-15 20:03:43.392] CMD> host-call.ps1 -Path /sml/vdd/restore -Method POST -Body '{"why":"idle-check"}'
+[2026-12-15 20:03:44.488] RES< HTTP/1.1 200 OK {"blocked":"","detail":"armed=0 state=disabled 桌面屏数=2/2 采集=2 lastEnd=clean why=idle-check","error":"","ok":true,"step":"restore","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:44.489] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:03:45.563] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:45.564] needs-manual 是否存在：False
+[2026-12-15 20:03:45.565] --- 第 3 次 restore ---
+[2026-12-15 20:03:45.565] CMD> host-call.ps1 -Path /sml/vdd/restore -Method POST -Body '{"why":"idle-check"}'
+[2026-12-15 20:03:46.651] RES< HTTP/1.1 200 OK {"blocked":"","detail":"armed=0 state=disabled 桌面屏数=2/2 采集=2 lastEnd=clean why=idle-check","error":"","ok":true,"step":"restore","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:46.652] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:03:47.729] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:03:47.730] needs-manual 是否存在：False
+[2026-12-15 20:03:47.730] SNAPSHOT（三次调用后，应与调用前一致：lastEnd=clean、screens_total=2）=
+at=2026-12-15 20:03:06
+deviceState=disabled
+lastEnd=clean
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:03:47.732] D U M P>
+[2026-12-15 20:03:47.842] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 20:03:47.887] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.887] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.887] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.888] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.888] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.888] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.889] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.889] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.889] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.889] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.890] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.890] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:03:47.890] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+
+[2026-12-15 20:03:47.913] === host 日志（空转复核行）===
+[2026-12-15 20:03:42.308]: Info: [VDD] restore: 空转复核（why=idle-check，armed=0，state=disabled）不装回、不写 needs_manual；桌面屏数=2/2（当前采集 2 条），快照 lastEnd=clean（现状与快照逐块一致，基线已是 clean，无需重写）
+[2026-12-15 20:03:44.484]: Info: [VDD] restore: 空转复核（why=idle-check，armed=0，state=disabled）不装回、不写 needs_manual；桌面屏数=2/2（当前采集 2 条），快照 lastEnd=clean（现状与快照逐块一致，基线已是 clean，无需重写）
+[2026-12-15 20:03:46.647]: Info: [VDD] restore: 空转复核（why=idle-check，armed=0，state=disabled）不装回、不写 needs_manual；桌面屏数=2/2（当前采集 2 条），快照 lastEnd=clean（现状与快照逐块一致，基线已是 clean，无需重写）
+[2026-12-15 20:03:47.916] 证据文件：D:\dev\SunMoonLink\docs\0.3-42-evidence\v7\v4b-final-build-20261215-200340.txt
