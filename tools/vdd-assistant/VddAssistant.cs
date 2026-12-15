@@ -534,6 +534,357 @@ namespace SunMoonLink.VddAssistant
         }
     }
 
+    // ---- 0.3-42 返工：CCD（QueryDisplayConfig / SetDisplayConfig）必须住在助手侧 ----
+    // 实测结论：deadline / 心跳 / 热键三条兜底全跑在交互会话的助手里，只有它知道用户桌面
+    // 现在到底挂了几块屏。CCD 只写在 host 的 vdd_extend.cpp 里时，助手恢复只能回放"还挂着的"屏，
+    // 被摘掉的那块永远回不来（A 机实测：摘外接屏 → deadline 恢复 → 屏数仍 1，日志却写回放完成）。
+    internal static class Ccd
+    {
+        internal const uint QDC_ALL_PATHS = 0x00000002;
+        internal const uint SDC_TOPOLOGY_EXTEND = 0x00000004;
+        internal const uint SDC_TOPOLOGY_SUPPLIED = 0x00000010;
+        internal const uint SDC_USE_SUPPLIED_DISPLAY_CONFIG = 0x00000020;
+        internal const uint SDC_APPLY = 0x00000080;
+        internal const uint DISPLAYCONFIG_PATH_ACTIVE = 0x00000001;
+        internal const uint MODE_IDX_INVALID = 0xFFFFFFFF;
+        private const uint GET_SOURCE_NAME = 1;
+        private const uint GET_TARGET_NAME = 2;
+        private const uint MODE_TYPE_SOURCE = 1;
+        private const uint MODE_TYPE_TARGET = 2;
+        private const uint PIXELFORMAT_32BPP = 4;
+        private const int ERROR_INSUFFICIENT_BUFFER = 122;
+
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct LUID { public uint LowPart; public int HighPart; }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct RATIONAL { public uint Numerator; public uint Denominator; }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct SIZE2D { public uint cx; public uint cy; }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct POINTL { public int x; public int y; }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct RECTL { public int left, top, right, bottom; }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct PATH_SOURCE_INFO
+        {
+            public LUID adapterId;
+            public uint id;
+            public uint modeInfoIdx;
+            public uint statusFlags;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct PATH_TARGET_INFO
+        {
+            public LUID adapterId;
+            public uint id;
+            public uint modeInfoIdx;
+            public uint outputTechnology;
+            public uint rotation;
+            public uint scaling;
+            public RATIONAL refreshRate;
+            public uint scanLineOrdering;
+            public int targetAvailable;
+            public uint statusFlags;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct PATH_INFO
+        {
+            public PATH_SOURCE_INFO sourceInfo;
+            public PATH_TARGET_INFO targetInfo;
+            public uint flags;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct VID_SIGNAL_INFO
+        {
+            public ulong pixelRate;
+            public RATIONAL hSyncFreq;
+            public RATIONAL vSyncFreq;
+            public SIZE2D activeSize;
+            public SIZE2D totalSize;
+            public uint videoStandard;
+            public uint scanLineOrdering;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct TARGET_MODE { public VID_SIGNAL_INFO v; }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct SOURCE_MODE
+        {
+            public uint width, height, pixelFormat;
+            public POINTL position;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct DESKTOP_IMAGE_INFO
+        {
+            public POINTL pathSourceSize;
+            public RECTL desktopImageRegion;
+            public RECTL desktopImageClip;
+        }
+        // 联合体：header(16) + 三种视图共用 48 字节，整块 64 字节（x64 实测值）
+        [StructLayout(LayoutKind.Explicit, Size = 64)]
+        internal struct MODE_INFO
+        {
+            [FieldOffset(0)] public uint infoType;
+            [FieldOffset(4)] public uint id;
+            [FieldOffset(8)] public LUID adapterId;
+            [FieldOffset(16)] public TARGET_MODE targetMode;
+            [FieldOffset(16)] public SOURCE_MODE sourceMode;
+            [FieldOffset(16)] public DESKTOP_IMAGE_INFO desktopImageInfo;
+        }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        internal struct SOURCE_DEVICE_NAME
+        {
+            public uint type;
+            public uint size;
+            public LUID adapterId;
+            public uint id;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string viewGdiDeviceName;
+        }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        internal struct TARGET_DEVICE_NAME
+        {
+            public uint type;
+            public uint size;
+            public LUID adapterId;
+            public uint id;
+            public uint outputTechnology;
+            public ushort edidManufactureId;
+            public ushort edidProductCodeId;
+            public uint connectorInstance;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string monitorFriendlyDeviceName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string monitorDevicePath;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern int GetDisplayConfigBufferSizes(uint flags, out uint numPath, out uint numMode);
+        [DllImport("user32.dll")]
+        private static extern int QueryDisplayConfig(uint flags, ref uint numPath, [Out] PATH_INFO[] paths,
+            ref uint numMode, [Out] MODE_INFO[] modes, IntPtr topologyId);
+        [DllImport("user32.dll")]
+        private static extern int SetDisplayConfig(uint numPath, [In] PATH_INFO[] paths, uint numMode,
+            [In] MODE_INFO[] modes, uint flags);
+        [DllImport("user32.dll")]
+        private static extern int DisplayConfigGetDeviceInfo(ref SOURCE_DEVICE_NAME req);
+        [DllImport("user32.dll")]
+        private static extern int DisplayConfigGetDeviceInfo(ref TARGET_DEVICE_NAME req);
+
+        /// <summary>最近一次 SetDisplayConfig 的返回码，出错时要写进日志。</summary>
+        internal static int LastSetRc = int.MinValue;
+        private static bool _sizesChecked;
+
+        internal sealed class PathEntry
+        {
+            public PATH_INFO Path;
+            public string Gdi;          // \\.\DISPLAY1
+            public string MonitorPath;  // \\?\DISPLAY#...
+            public bool Active { get { return (Path.flags & DISPLAYCONFIG_PATH_ACTIVE) != 0; } }
+            public bool HasMode;
+            public int W, H, Hz, X, Y;
+        }
+
+        private static void CheckSizes()
+        {
+            if (_sizesChecked) return;
+            _sizesChecked = true;
+            var ap = Marshal.SizeOf(typeof(PATH_INFO));
+            var am = Marshal.SizeOf(typeof(MODE_INFO));
+            Log.Info("CCD 结构尺寸自检：PATH_INFO=" + ap + "（期望 72） MODE_INFO=" + am + "（期望 64）");
+            if (ap != 72 || am != 64) Log.Error("CCD 结构尺寸与 Windows 不一致，装回可能失败（请看上面两行）");
+        }
+
+        private static string SourceName(PATH_SOURCE_INFO si)
+        {
+            var req = new SOURCE_DEVICE_NAME { type = GET_SOURCE_NAME, size = (uint)Marshal.SizeOf(typeof(SOURCE_DEVICE_NAME)), adapterId = si.adapterId, id = si.id };
+            return DisplayConfigGetDeviceInfo(ref req) == 0 ? req.viewGdiDeviceName : "";
+        }
+
+        private static string TargetPath(PATH_TARGET_INFO ti)
+        {
+            var req = new TARGET_DEVICE_NAME { type = GET_TARGET_NAME, size = (uint)Marshal.SizeOf(typeof(TARGET_DEVICE_NAME)), adapterId = ti.adapterId, id = ti.id };
+            return DisplayConfigGetDeviceInfo(ref req) == 0 ? req.monitorDevicePath : "";
+        }
+
+        private static void FillMode(PathEntry e, MODE_INFO[] modes)
+        {
+            var p = e.Path;
+            if (p.targetInfo.modeInfoIdx != MODE_IDX_INVALID && p.targetInfo.modeInfoIdx < (uint)modes.Length
+                && modes[p.targetInfo.modeInfoIdx].infoType == MODE_TYPE_TARGET)
+            {
+                var v = modes[p.targetInfo.modeInfoIdx].targetMode.v;
+                if (v.activeSize.cx > 0 && v.activeSize.cy > 0)
+                {
+                    e.W = (int)v.activeSize.cx;
+                    e.H = (int)v.activeSize.cy;
+                    e.Hz = v.vSyncFreq.Denominator > 0
+                        ? (int)Math.Round((double)v.vSyncFreq.Numerator / v.vSyncFreq.Denominator) : 0;
+                    e.HasMode = true;
+                }
+            }
+            if (p.sourceInfo.modeInfoIdx != MODE_IDX_INVALID && p.sourceInfo.modeInfoIdx < (uint)modes.Length
+                && modes[p.sourceInfo.modeInfoIdx].infoType == MODE_TYPE_SOURCE)
+            {
+                var s = modes[p.sourceInfo.modeInfoIdx].sourceMode;
+                e.X = s.position.x;
+                e.Y = s.position.y;
+                if (!e.HasMode && s.width > 0 && s.height > 0) { e.W = (int)s.width; e.H = (int)s.height; e.HasMode = true; }
+            }
+        }
+
+        /// <summary>枚举路径表（QDC_ALL_PATHS 会把"已摘掉但还认得"的屏也列出来，这是装回的前提）。</summary>
+        public static List<PathEntry> Query(uint flags, out Ccd.PATH_INFO[] paths, out Ccd.MODE_INFO[] modes)
+        {
+            paths = null;
+            modes = null;
+            CheckSizes();
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                uint np, nm;
+                var rc = GetDisplayConfigBufferSizes(flags, out np, out nm);
+                if (rc != 0) { Log.Error("GetDisplayConfigBufferSizes rc=" + rc); return null; }
+                var pa = new PATH_INFO[np];
+                var ma = new MODE_INFO[nm];
+                var np2 = np;
+                var nm2 = nm;
+                rc = QueryDisplayConfig(flags, ref np2, pa, ref nm2, ma, IntPtr.Zero);
+                if (rc == ERROR_INSUFFICIENT_BUFFER) continue;   // 拓扑刚变，重来
+                if (rc != 0) { Log.Error("QueryDisplayConfig rc=" + rc); return null; }
+                Array.Resize(ref pa, (int)np2);
+                Array.Resize(ref ma, (int)nm2);
+                var list = new List<PathEntry>();
+                foreach (var p in pa)
+                {
+                    var e = new PathEntry { Path = p, Gdi = SourceName(p.sourceInfo), MonitorPath = TargetPath(p.targetInfo) };
+                    FillMode(e, ma);
+                    list.Add(e);
+                }
+                paths = pa;
+                modes = ma;
+                return list;
+            }
+            Log.Error("QueryDisplayConfig 连续 3 次 122（拓扑一直在变），本轮放弃");
+            return null;
+        }
+
+        /// <summary>
+        /// 演练用：把某块屏从桌面摘掉（清 ACTIVE 再 apply），等价于独占时关物理屏那一下。
+        /// 只给 --in-session detach 调用，不参与运行时逻辑。
+        /// </summary>
+        public static int Detach(string device)
+        {
+            Ccd.PATH_INFO[] paths;
+            Ccd.MODE_INFO[] modes;
+            var list = Query(QDC_ALL_PATHS, out paths, out modes);
+            if (list == null) return -1;
+            var hit = false;
+            for (var i = 0; i < paths.Length; i++)
+            {
+                if (!string.Equals(list[i].Gdi, device, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!list[i].Active) continue;
+                paths[i].flags &= ~DISPLAYCONFIG_PATH_ACTIVE;
+                hit = true;
+            }
+            if (!hit) { Log.Error("detach: 路径表里没有处于活动态的 " + device); return -2; }
+            var rc = SetDisplayConfig((uint)paths.Length, paths, (uint)modes.Length, modes,
+                SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG);
+            LastSetRc = rc;
+            Log.Warn("[VDD] detach（演练用）: " + device + " SetDisplayConfig rc=" + rc);
+            return rc;
+        }
+
+        /// <summary>
+        /// 按快照把"被摘掉 / 被关掉"的屏装回桌面。
+        /// 供配置装回：只置 ACTIVE + 补源/目标模式，SDC_APPLY|USE_SUPPLIED|TOPOLOGY_SUPPLIED，
+        /// 故意不加 SDC_ALLOW_CHANGES（不许 Windows 自己改我们的配置）。
+        /// </summary>
+        public static int Attach(IEnumerable<Snapshot.Screen> wanted, out string detail)
+        {
+            detail = "";
+            Ccd.PATH_INFO[] paths;
+            Ccd.MODE_INFO[] modes;
+            var list = Query(QDC_ALL_PATHS, out paths, out modes);
+            if (list == null) { LastSetRc = -1; detail = "QueryDisplayConfig 失败"; return -1; }
+            var activeNow = new HashSet<string>(list.Where(x => x.Active && !string.IsNullOrEmpty(x.Gdi)).Select(x => x.Gdi), StringComparer.OrdinalIgnoreCase);
+            var wantedList = wanted.Where(s => !string.IsNullOrEmpty(s.Device)).ToList();
+            var toAttach = wantedList.Where(s => !activeNow.Contains(s.Device)).ToList();
+            if (toAttach.Count == 0) { LastSetRc = 0; detail = "没有需要装回的屏"; Log.Info("[VDD] attach: 快照里的屏都还挂着，无需装回"); return 0; }
+
+            var modeList = new List<MODE_INFO>(modes);
+            var done = new List<string>();
+            var noPath = new List<string>();
+            foreach (var scr in toAttach)
+            {
+                var idx = list.FindIndex(x => string.Equals(x.Gdi, scr.Device, StringComparison.OrdinalIgnoreCase));
+                if (idx < 0) { noPath.Add(scr.Device); continue; }
+                var p = list[idx].Path;
+                p.flags |= DISPLAYCONFIG_PATH_ACTIVE;
+                if (scr.ModeOk && scr.W > 0 && scr.H > 0)
+                {
+                    var hz = scr.Hz > 0 ? scr.Hz : 60;
+                    p.sourceInfo.modeInfoIdx = (uint)modeList.Count;
+                    modeList.Add(new MODE_INFO
+                    {
+                        infoType = MODE_TYPE_SOURCE,
+                        id = p.sourceInfo.id,
+                        adapterId = p.sourceInfo.adapterId,
+                        sourceMode = new SOURCE_MODE
+                        {
+                            width = (uint)scr.W,
+                            height = (uint)scr.H,
+                            pixelFormat = PIXELFORMAT_32BPP,
+                            position = new POINTL { x = scr.X, y = scr.Y }
+                        }
+                    });
+                    var v = new VID_SIGNAL_INFO
+                    {
+                        pixelRate = (ulong)scr.W * (ulong)scr.H * (ulong)hz,
+                        vSyncFreq = new RATIONAL { Numerator = (uint)hz, Denominator = 1 },
+                        activeSize = new SIZE2D { cx = (uint)scr.W, cy = (uint)scr.H },
+                        totalSize = new SIZE2D { cx = (uint)scr.W, cy = (uint)scr.H }
+                    };
+                    p.targetInfo.modeInfoIdx = (uint)modeList.Count;
+                    modeList.Add(new MODE_INFO
+                    {
+                        infoType = MODE_TYPE_TARGET,
+                        id = p.targetInfo.id,
+                        adapterId = p.targetInfo.adapterId,
+                        targetMode = new TARGET_MODE { v = v }
+                    });
+                }
+                paths[idx] = p;
+                done.Add(scr.Device + "→" + (scr.ModeOk && scr.W > 0 ? scr.W + "x" + scr.H + "@" + scr.Hz : "模式未知"));
+            }
+            int rc;
+            if (done.Count == 0)
+            {
+                // 实测（A 机）：摘屏之后 Windows 会把那条 path 从 CCD 路径表里拿掉，QDC_ALL_PATHS 也看不到。
+                // 这种情况供配置无从下手，只能请 Windows 按现有显示器重排扩展拓扑把它重新纳管。
+                LastSetRc = -2;
+                Log.Error("[VDD] attach: 路径表里找不到被摘屏：" + string.Join(",", noPath) + "（改走 SDC_TOPOLOGY_EXTEND）");
+                rc = SetDisplayConfig(0, null, 0, null, SDC_APPLY | SDC_TOPOLOGY_EXTEND);
+                LastSetRc = rc;
+                Log.Warn("[VDD] attach: SDC_APPLY|SDC_TOPOLOGY_EXTEND rc=" + rc + " 目标=" + string.Join(",", noPath));
+                detail = "拓扑扩展 " + string.Join(",", noPath);
+                return rc;
+            }
+            rc = SetDisplayConfig((uint)paths.Length, paths, (uint)modeList.Count, modeList.ToArray(),
+                SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_TOPOLOGY_SUPPLIED);
+            LastSetRc = rc;
+            Log.Info("[VDD] attach: SetDisplayConfig(SDC_APPLY|SDC_USE_SUPPLIED_DISPLAY_CONFIG|SDC_TOPOLOGY_SUPPLIED) rc=" + rc
+                     + " paths=" + paths.Length + " modes=" + modeList.Count
+                     + " 装回=" + string.Join(",", done)
+                     + (noPath.Count > 0 ? " 无路径=" + string.Join(",", noPath) : ""));
+            if (rc != 0 || noPath.Count > 0)
+            {
+                // 被拒 / 还有屏在路径表里根本不存在：让 Windows 自己按现有显示器重排扩展拓扑
+                var rc2 = SetDisplayConfig(0, null, 0, null, SDC_APPLY | SDC_TOPOLOGY_EXTEND);
+                Log.Warn("[VDD] attach: 退到 SDC_APPLY|SDC_TOPOLOGY_EXTEND rc=" + rc2
+                         + (noPath.Count > 0 ? " 目标=" + string.Join(",", noPath) : ""));
+                if (rc2 == 0) rc = 0;
+            }
+            detail = string.Join(",", done);
+            return rc;
+        }
+    }
+
     internal static class Snapshot
     {
         internal sealed class Screen
@@ -599,43 +950,76 @@ namespace SunMoonLink.VddAssistant
 
         public static List<Screen> Capture()
         {
-            // 0.3-42 T01：全量枚举，不按 ATTACHED_TO_DESKTOP 过滤。
-            // 被关掉的屏（独占一开就会关物理屏）也必须进快照，否则恢复时压根不知道要装回哪块。
+            // 0.3-42 返工：以 CCD 路径表（QDC_ALL_PATHS）为主源，它连"已摘掉但拓扑里还认得"的屏也列出来。
+            // 旧写法只看 EnumDisplayDevices + 注册表，A 机实测会把真外接屏整条丢掉（screens_total=1、
+            // 没有 attached=0 那行），恢复时自然装不回来。
             var list = new List<Screen>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Ccd.PATH_INFO[] paths;
+            Ccd.MODE_INFO[] modes;
+            var ccd = Ccd.Query(Ccd.QDC_ALL_PATHS, out paths, out modes);
+            if (ccd != null)
+            {
+                // 同一块 GDI 屏可能有多条 path（克隆/扩展），优先取活动的那条
+                foreach (var e in ccd.Where(x => !string.IsNullOrEmpty(x.Gdi)).OrderByDescending(x => x.Active))
+                {
+                    if (seen.Contains(e.Gdi)) continue;
+                    seen.Add(e.Gdi);
+                    var s = new Screen { Device = e.Gdi, Attached = e.Active };
+                    if (e.HasMode && e.W > 0 && e.H > 0)
+                    {
+                        s.W = e.W; s.H = e.H; s.Hz = e.Hz; s.X = e.X; s.Y = e.Y; s.ModeOk = true;
+                    }
+                    else if (!TryRegistryMode(s))
+                    {
+                        s.ModeOk = false;   // 在 CCD 路径表里 = 真屏，模式读不到就记"未知"，不许丢整条
+                    }
+                    s.Primary = e.Active && s.X == 0 && s.Y == 0;
+                    list.Add(s);
+                }
+            }
+            // 补齐 CCD 没覆盖到的 GDI 屏（老驱动 / 镜像残留）：
+            // 判据（返工修正）＝「既不在 CCD 路径表、又读不到非零注册表模式」才是幽灵屏，才跳过。
+            // 只因为注册表 0x0 就跳过，会把真屏误杀 —— A 机就是这么丢的外接屏。
             for (uint i = 0; ; i++)
             {
                 var dd = new DISPLAY_DEVICE { cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE)) };
                 if (!EnumDisplayDevices(null, i, ref dd, 0)) break;
-                if ((dd.StateFlags & ENUM_DISPLAY_DEVICE_MIRRORING_DRIVER) != 0) continue;   // 镜像驱动不是真屏
+                if ((dd.StateFlags & ENUM_DISPLAY_DEVICE_MIRRORING_DRIVER) != 0) continue;
                 var attached = (dd.StateFlags & ENUM_DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) != 0;
+                if (seen.Contains(dd.DeviceName)) continue;
                 var s = new Screen { Device = dd.DeviceName, Attached = attached };
-                var dm = NewDevMode();
                 if (attached)
                 {
-                    if (!EnumDisplaySettings(dd.DeviceName, ENUM_CURRENT_SETTINGS, ref dm))
+                    var dm = NewDevMode();
+                    if (EnumDisplaySettings(dd.DeviceName, ENUM_CURRENT_SETTINGS, ref dm))
                     {
-                        // 挂着却读不到当前模式：不装懂，按「模式未知」记，恢复时只装回不套模式
-                        s.ModeOk = false;
-                        list.Add(s);
-                        continue;
+                        s.W = (int)dm.dmPelsWidth; s.H = (int)dm.dmPelsHeight; s.Hz = (int)dm.dmDisplayFrequency;
+                        s.X = dm.dmPositionX; s.Y = dm.dmPositionY;
+                        s.ModeOk = dm.dmPelsWidth > 0 && dm.dmPelsHeight > 0;
                     }
+                    else s.ModeOk = false;
                 }
-                else if (!EnumDisplaySettings(dd.DeviceName, ENUM_REGISTRY_SETTINGS, ref dm) || dm.dmPelsWidth == 0 || dm.dmPelsHeight == 0)
-                {
-                    // 摘下来的屏读注册表里的上次模式；读不到或读回 0x0 就跳过 —— 这类是幽灵条目
-                    // （A 机实测 15 条里 13 条是虚拟适配器残留，注册表里只有 0x0）。
-                    // 写进快照会让恢复去「装回」13 块不存在的屏，正好撞上「屏数变多不许当成功」。
-                    continue;
-                }
-                s.W = (int)dm.dmPelsWidth;
-                s.H = (int)dm.dmPelsHeight;
-                s.Hz = (int)dm.dmDisplayFrequency;
-                s.X = dm.dmPositionX;
-                s.Y = dm.dmPositionY;
-                s.Primary = attached && dm.dmPositionX == 0 && dm.dmPositionY == 0;
+                else if (!TryRegistryMode(s)) continue;
+                s.Primary = attached && s.X == 0 && s.Y == 0;
+                seen.Add(dd.DeviceName);
                 list.Add(s);
             }
             return list;
+        }
+
+        private static bool TryRegistryMode(Screen s)
+        {
+            var dm = NewDevMode();
+            if (!EnumDisplaySettings(s.Device, ENUM_REGISTRY_SETTINGS, ref dm)) return false;
+            if (dm.dmPelsWidth == 0 || dm.dmPelsHeight == 0) return false;
+            s.W = (int)dm.dmPelsWidth;
+            s.H = (int)dm.dmPelsHeight;
+            s.Hz = (int)dm.dmDisplayFrequency;
+            s.X = dm.dmPositionX;
+            s.Y = dm.dmPositionY;
+            s.ModeOk = true;
+            return true;
         }
 
         // 0.3-42 格式：头行补 screens_total= / screens_on=，每块屏末尾补 attached= / mode_ok=。
@@ -720,16 +1104,26 @@ namespace SunMoonLink.VddAssistant
             return d;
         }
 
-        // 在交互会话里回放快照：分辨率、刷新率、位置、主屏标记。返回失败项列表（空 = 全部成功）
+        // 在交互会话里先把被摘掉的屏装回（CCD），再把分辨率/刷新率/位置/主屏套回去。
+        // 返回失败项列表（空 = 全部成功）；屏数少于快照一定算失败（不许把少一块屏当成功）。
         public static List<string> Replay(Data snapshot)
         {
             var errors = new List<string>();
-            var present = Capture().Select(s => s.Device).ToList();
+            var before = snapshot.ScreensOn >= 0 ? snapshot.ScreensOn : snapshot.Screens.Count(s => s.Attached);
+
+            // 1) 装回屏：这一步必须在这里做 —— 恢复是跑在交互会话里的，session 0 的助手做不了拓扑
+            string attachDetail;
+            var attachRc = Ccd.Attach(snapshot.Screens, out attachDetail);
+            if (attachRc != 0) errors.Add("attach rc=" + attachRc + "（" + attachDetail + "）");
+
+            // 2) 只对"现在真的挂着"的屏套模式，摘着没回来的屏套模式没意义
+            var nowAttached = new HashSet<string>(Capture().Where(s => s.Attached).Select(s => s.Device), StringComparer.OrdinalIgnoreCase);
             foreach (var s in snapshot.Screens)
             {
-                if (!present.Contains(s.Device))
+                if (!s.Attached) continue;
+                if (!nowAttached.Contains(s.Device))
                 {
-                    errors.Add("屏幕不存在，跳过: " + s.Device);
+                    errors.Add("屏幕未挂上: " + s.Device + "（装回后仍不在桌面）");
                     continue;
                 }
                 var dm = NewDevMode();
@@ -749,6 +1143,25 @@ namespace SunMoonLink.VddAssistant
             var apply = ChangeDisplaySettingsEx(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
             Log.Info("应用显示更改 rc=" + apply);
             if (apply != 0) errors.Add("apply rc=" + apply);
+
+            // 3) 复核：快照里要求挂着的屏，实际必须都挂上（少一块就是失败，多一块也不算成功）
+            var onNow = new HashSet<string>(Capture().Where(s => s.Attached).Select(s => s.Device), StringComparer.OrdinalIgnoreCase);
+            var wantedOn = snapshot.Screens.Where(s => s.Attached).ToList();
+            var landed = wantedOn.Count(s => onNow.Contains(s.Device));
+            var wantCount = wantedOn.Count > 0 ? wantedOn.Count : before;
+            if (landed != wantCount)
+            {
+                var missing = wantedOn.Where(s => !onNow.Contains(s.Device)).Select(s => s.Device).ToList();
+                Log.Error("[VDD] restore: 装回屏失败 rc=" + attachRc + " 期望=" + wantCount + " 实际=" + landed
+                          + (missing.Count > 0 ? " 缺=" + string.Join(",", missing) : "")
+                          + "（少屏就是失败：lastEnd 保持 dirty，置人工标记）");
+                errors.Add("restore_incomplete before=" + wantCount + " after=" + landed);
+            }
+            else
+            {
+                Log.Info("复核通过：快照要求 " + wantCount + " 块屏全部在桌面上（实际挂着 " + onNow.Count + " 块，attached_off="
+                         + snapshot.Screens.Count(s => !s.Attached) + "）");
+            }
             return errors;
         }
 
@@ -891,6 +1304,8 @@ namespace SunMoonLink.VddAssistant
             if (cmd == "arm") return AssistantService.Arm(string.Join("|", fields.Skip(2)));
             if (cmd == "confirm") return AssistantService.Confirm(string.Join("|", fields.Skip(2)));
             if (cmd == "heartbeat") return AssistantService.Heartbeat();
+            // 0.3-42 返工：交互会话装回失败时置人工标记（服务以 SYSTEM 写，交互会话没有目录权限保证）
+            if (cmd == "needs_manual") return AssistantService.SetNeedsManual(string.Join("|", fields.Skip(2)));
             string why;
             var target = Target.Resolve(out why);
             if (target == null)
@@ -941,6 +1356,13 @@ namespace SunMoonLink.VddAssistant
                         {
                             Log.Error("snapshot 缺交互会话数据；服务在 session 0 采集不可用，拒绝写空快照");
                             return "ERR|snapshot requires interactive session payload";
+                        }
+                        // 演练模式：lastEnd 保持原值，不许把真实状态改成 dirty（V4 要求无副作用）
+                        if (AssistantService.Dryrun)
+                        {
+                            var old = AssistantService.ReadLastEnd();
+                            payload = System.Text.RegularExpressions.Regex.Replace(payload, @"(?m)^lastEnd=.*$", "lastEnd=" + old);
+                            Log.Info("[VDD] 演练模式：快照落盘但 lastEnd 保持原值 " + old + "，不改任何真实状态");
                         }
                         File.WriteAllText(AssistantService.SnapshotFile, payload, Encoding.UTF8);
                         Log.Info("会话前快照已落盘（来源=交互会话，设备当前 " + (target.Disabled ? "disabled" : "enabled") + "）");
@@ -1025,6 +1447,11 @@ namespace SunMoonLink.VddAssistant
                     }
                 case "restore":
                     {
+                        if (AssistantService.Dryrun)
+                        {
+                            Log.Warn("[VDD] 演练模式：restore 不调 SetDisplayConfig/ChangeDisplaySettingsEx，不改 lastEnd，不清人工标记");
+                            return "OK|dryrun restore skipped";
+                        }
                         // 只做设备启用态恢复（session 0 能做的事）；分辨率/位置/主屏回放必须由交互会话执行
                         string why2;
                         if (!AssistantService.RestoreDeviceState(out why2))
@@ -1037,6 +1464,11 @@ namespace SunMoonLink.VddAssistant
                     }
                 case "mark_restored":
                     {
+                        if (AssistantService.Dryrun)
+                        {
+                            Log.Warn("[VDD] 演练模式：回放复核通过也不标 clean（lastEnd 保持原值）");
+                            return "OK|dryrun no clean";
+                        }
                         AssistantService.MarkClean();
                         Log.Info("交互会话已完成显示回放，快照标记 clean");
                         return "OK|clean";
@@ -1228,6 +1660,39 @@ namespace SunMoonLink.VddAssistant
         private static int _deadlineSec = DefaultDeadlineSec;
         private static readonly object _armLock = new object();
 
+        /// <summary>0.3-42 返工：演练模式（arm 带 dryrun）。演练下助手一律不动真实显示拓扑、不写 clean、不改 lastEnd。</summary>
+        private static volatile bool _dryrun;
+        internal static bool Dryrun { get { return _dryrun; } }
+
+        internal static string ReadLastEnd()
+        {
+            try
+            {
+                if (!File.Exists(SnapshotFile)) return "dirty";
+                var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(SnapshotFile, Encoding.UTF8), @"(?m)^lastEnd=([^\r\n]+)");
+                return m.Success ? m.Groups[1].Value : "dirty";
+            }
+            catch { return "dirty"; }
+        }
+
+        /// <summary>置人工标记 vdd_needs_manual=1（不清标记，也不动 lastEnd）。</summary>
+        public static string SetNeedsManual(string reason)
+        {
+            try
+            {
+                Directory.CreateDirectory(RootDir);
+                File.WriteAllText(Path.Combine(RootDir, "needs-manual.txt"),
+                    "set_at=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\nreason=" + reason + "\n", Encoding.UTF8);
+                Log.Error("[VDD] manual flag set: reason=" + reason + "（vdd_needs_manual=1，lastEnd 保持 dirty）");
+                return "OK|needs_manual set";
+            }
+            catch (Exception e)
+            {
+                Log.Error("写人工标记失败：" + e.Message);
+                return "ERR|" + e.Message;
+            }
+        }
+
         private static string GuardOkFile { get { return Path.Combine(RootDir, "hotkey-guard.ok"); } }
         private static string GuardStopFile { get { return Path.Combine(RootDir, "hotkey-guard.stop"); } }
         /// <summary>给 --in-session hotkey-guard 用的两个握手文件路径。</summary>
@@ -1276,6 +1741,7 @@ namespace SunMoonLink.VddAssistant
             int timeout = 90, deadline = DefaultDeadlineSec;
             if (parts.Length >= 1) int.TryParse(parts[0], out timeout);
             if (parts.Length >= 2) int.TryParse(parts[1], out deadline);
+            var dryrun = spec.IndexOf("dryrun", StringComparison.OrdinalIgnoreCase) >= 0;
             if (timeout < 30) timeout = 30;
             if (deadline < 30) deadline = 30;
             if (deadline <= timeout)
@@ -1289,10 +1755,11 @@ namespace SunMoonLink.VddAssistant
                 _armed = true;
                 _lastBeatUtc = DateTime.UtcNow;
                 _deadlineUtc = DateTime.UtcNow.AddSeconds(deadline);
+                _dryrun = dryrun;
             }
             var guard = StartHotkeyGuard();
-            Log.Warn("arm：看门狗 " + timeout + "s、硬上限 " + deadline + "s，hotkey_guard=" + (guard ? "ok" : "unavailable"));
-            return "OK|armed deadline=" + deadline + "s hotkey_guard=" + (guard ? "ok" : "unavailable");
+            Log.Warn((dryrun ? "[VDD] 演练模式：" : "") + "arm：看门狗 " + timeout + "s、硬上限 " + deadline + "s，hotkey_guard=" + (guard ? "ok" : "unavailable"));
+            return "OK|armed deadline=" + deadline + "s hotkey_guard=" + (guard ? "ok" : "unavailable") + " dryrun=" + (dryrun ? 1 : 0);
         }
 
         public static string Confirm(string spec)
@@ -1334,23 +1801,31 @@ namespace SunMoonLink.VddAssistant
                 // 心跳窗口 120s：host 死了（被 kill / 崩 / 服务停）第一道感知
                 if ((now - lastBeat).TotalSeconds >= 120)
                 {
-                    Log.Error("[VDD] assistant heartbeat: 120s 未收到 host 心跳，自行恢复");
+                    Log.Error("[VDD] assistant heartbeat: 120s 未收到 host 心跳，自行恢复"
+                              + (_dryrun ? "（演练模式：抑制真实恢复）" : ""));
                     SelfRestore("heartbeat");
                     continue;
                 }
                 if (now >= deadline)
                 {
-                    Log.Error("[VDD] assistant deadline: " + sec + "s 到期，自行恢复");
+                    Log.Error("[VDD] assistant deadline: " + sec + "s 到期，自行恢复"
+                              + (_dryrun ? "（演练模式：抑制真实恢复）" : ""));
                     SelfRestore("deadline");
                 }
             }
         }
 
-        /// <summary>助手自己收尾：设备态自己收，显示回放丢进交互会话跑（session 0 做不了拓扑）。</summary>
+        /// <summary>助手自己收尾：设备态自己收，显示回放（含装回屏）丢进交互会话跑（session 0 做不了拓扑）。</summary>
         private static void SelfRestore(string why)
         {
             _armed = false;
             StopHotkeyGuard();
+            if (_dryrun)
+            {
+                // 演练模式：不做任何真实动作（不碰设备、不碰拓扑、不标 clean、不改 lastEnd）
+                Log.Warn("[VDD] 演练模式：兜底到期（" + why + "）不动显示拓扑、不改 lastEnd、不调 SetDisplayConfig/ChangeDisplaySettingsEx");
+                return;
+            }
             try
             {
                 string w;
@@ -1362,20 +1837,26 @@ namespace SunMoonLink.VddAssistant
             if (sid == 0xFFFFFFFF)
             {
                 Log.Error("助手自行恢复：没有活动 console 会话，显示回放做不了（等人工）");
-                try
-                {
-                    File.WriteAllText(Path.Combine(RootDir, "needs-manual.txt"),
-                        "set_at=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\nreason=assistant " + why + "：无交互会话，显示回放未完成\n", Encoding.UTF8);
-                    Log.Error("已置人工标记 vdd_needs_manual=1（原因：助手自行恢复时无交互会话）");
-                }
-                catch (Exception e) { Log.Error("写人工标记失败：" + e.Message); }
+                SetNeedsManual("assistant " + why + "：无交互会话，装回/回放未完成");
                 return;
             }
             int ec; string why2;
             if (!RunInSession(sid, "--in-session replay", true, out ec, out why2))
+            {
                 Log.Error("助手自行恢复：交互会话回放起不来（" + why2 + "）");
+                SetNeedsManual("assistant " + why + "：交互会话回放起不来（" + why2 + "）");
+            }
+            else if (ec == 0)
+            {
+                Log.Warn("助手自行恢复：交互会话回放 exit=0（装回并复核通过）");
+            }
             else
-                Log.Warn("助手自行恢复：交互会话回放 exit=" + ec);
+            {
+                // 2 = 少屏/装回失败：绝不当成功，置人工标记，lastEnd 保持 dirty（mark_restored 没被调用）
+                Log.Error("[VDD] restore: 装回屏失败（assistant " + why + " 触发）交互会话回放 exit=" + ec
+                          + "，已置人工标记 vdd_needs_manual=1，lastEnd 保持 dirty");
+                SetNeedsManual("assistant " + why + "：回放 exit=" + ec + "（少屏/装回失败）");
+            }
         }
 
         protected override void OnStop()
@@ -1521,7 +2002,8 @@ namespace SunMoonLink.VddAssistant
             var ours = DeviceEnum.ByHardwareId(VddIdentity.AdapterHardwareId);
             var state = ours.Count == 1 && !ours[0].Disabled ? "enabled" : "disabled";
             var text = SunMoonLink.VddAssistant.Snapshot.Serialize(screens, state, "dirty");
-            Log.Info("交互会话采集快照：屏幕数=" + screens.Count + " 设备态=" + state);
+            Log.Info("交互会话采集快照：screen_total=" + screens.Count + " 挂着=" + screens.Count(s => s.Attached)
+                     + " 被摘=" + screens.Count(s => !s.Attached) + " 设备态=" + state);
             var reply = PipeCall("snapshot", Convert.ToBase64String(Encoding.UTF8.GetBytes(text)));
             Console.WriteLine(reply);
             return reply.StartsWith("OK") ? "OK" : reply;
@@ -1539,14 +2021,25 @@ namespace SunMoonLink.VddAssistant
             }
             var text = Encoding.UTF8.GetString(Convert.FromBase64String(reply.Substring(3)));
             var data = SunMoonLink.VddAssistant.Snapshot.Parse(text);
+            var beforeOn = data.ScreensOn >= 0 ? data.ScreensOn : data.Screens.Count(s => s.Attached);
+            if (beforeOn > 0 && data.Screens.Count(s => !s.Attached) > 0)
+                Log.Warn("回放前快照：screens_total=" + data.Screens.Count + " screens_on=" + beforeOn
+                         + " attached_off=" + data.Screens.Count(s => !s.Attached) + "（被摘屏要装回）");
             var errors = SunMoonLink.VddAssistant.Snapshot.Replay(data);
             if (errors.Count > 0)
             {
-                Log.Error("显示回放有失败项: " + string.Join("; ", errors));
-                return "ERR|replay: " + string.Join("; ", errors);
+                var reason = errors.FirstOrDefault(e => e.StartsWith("restore_incomplete"))
+                             ?? ("replay: " + string.Join("; ", errors));
+                Log.Error("装回/回放未完成，拒绝标 clean：" + string.Join("; ", errors));
+                // 置人工标记（走管道让服务用 SYSTEM 权限写），lastEnd 保持 dirty，退出码非 0
+                Console.WriteLine(PipeCall("needs_manual", reason));
+                Console.WriteLine("ERR|" + reason);
+                return "ERR|" + reason;
             }
             Console.WriteLine(PipeCall("mark_restored", null));
-            Log.Info("显示回放完成，屏幕数=" + SunMoonLink.VddAssistant.Snapshot.Capture().Count);
+            var after = SunMoonLink.VddAssistant.Snapshot.Capture();
+            Log.Info("显示回放完成并复核通过，屏幕数=" + after.Count(s => s.Attached)
+                     + "（快照 screens_on=" + beforeOn + "，attached_off=" + data.Screens.Count(s => !s.Attached) + "）");
             return "OK";
         }
 
@@ -1649,12 +2142,18 @@ namespace SunMoonLink.VddAssistant
         {
             Log.Init(AssistantService.LogFile);
             var screens = SunMoonLink.VddAssistant.Snapshot.Capture();
-            Console.WriteLine("screens=" + screens.Count);
+            Console.WriteLine("screens=" + screens.Count + " on=" + screens.Count(s => s.Attached)
+                              + " off=" + screens.Count(s => !s.Attached));
             foreach (var s in screens)
             {
-                Console.WriteLine("screen=" + s.Device + " " + s.W + "x" + s.H + "@" + s.Hz
-                                  + " pos=(" + s.X + "," + s.Y + ")" + (s.Primary ? " primary" : " secondary"));
+                Console.WriteLine("screen=" + s.Device + " " + (s.ModeOk ? s.W + "x" + s.H + "@" + s.Hz : "?x?@?")
+                                  + " pos=(" + s.X + "," + s.Y + ")"
+                                  + (s.Attached ? (s.Primary ? " primary" : " secondary") : " off(attached=0)"));
             }
+            Ccd.PATH_INFO[] paths;
+            Ccd.MODE_INFO[] modes;
+            var ccd = Ccd.Query(Ccd.QDC_ALL_PATHS, out paths, out modes);
+            Console.WriteLine("ccd_paths=" + (ccd == null ? -1 : ccd.Count) + " active=" + (ccd == null ? -1 : ccd.Count(p => p.Active)));
             var ours = DeviceEnum.ByHardwareId(VddIdentity.AdapterHardwareId);
             foreach (var o in ours)
                 Console.WriteLine("ours=" + o.InstanceId + " " + (o.Disabled ? "disabled(code22)" : "enabled") + " hwid=" + o.HardwareIds);
@@ -1812,7 +2311,12 @@ namespace SunMoonLink.VddAssistant
                             case "snapshot":
                                 return InSession.Capture() == "OK" ? 0 : 1;
                             case "replay":
-                                return InSession.ReplayFromSnapshot() == "OK" ? 0 : 1;
+                                {
+                                    var r = InSession.ReplayFromSnapshot();
+                                    if (r == "OK") return 0;
+                                    // 2 = 装回/复核没通过（少屏）：调用方必须按失败处理，不许当 exit=0
+                                    return r.StartsWith("ERR|restore_incomplete") ? 2 : 1;
+                                }
                             case "dump":
                                 return InSession.Dump() == "OK" ? 0 : 1;
                             case "set-mode":
@@ -1827,6 +2331,15 @@ namespace SunMoonLink.VddAssistant
                                 return InSession.Probe(args.Length >= 3 ? args[2] : null) == "OK" ? 0 : 1;
                             case "hotkey-guard":
                                 return InSession.HotkeyGuard() == "OK" ? 0 : 1;
+                            case "detach":
+                                // 演练用：--in-session detach \\.\DISPLAY2 把屏摘掉（等价独占关屏那一下）
+                                if (args.Length < 3) return 3;
+                                {
+                                    Log.Init(AssistantService.LogFile);
+                                    var rc = Ccd.Detach(args[2]);
+                                    Console.WriteLine(rc == 0 ? "OK|detached " + args[2] : "ERR|rc=" + rc);
+                                    return rc == 0 ? 0 : 1;
+                                }
                             default:
                                 Console.WriteLine("用法: --in-session snapshot|replay|dump|set-mode|extend-right|probe|hotkey-guard");
                                 return 3;
@@ -1839,6 +2352,8 @@ namespace SunMoonLink.VddAssistant
         }
     }
 }
+
+
 
 
 

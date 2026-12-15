@@ -1,0 +1,28 @@
+== V4 dryrun 无副作用（助手侧）==
+时间 2026-12-15 17:44:04
+演练前: lastEnd=clean / needs-manual存在=True
+命令: pipe arm 30|40|dryrun
+OK|armed deadline=40s hotkey_guard=ok dryrun=1
+命令: VddAssistant.exe --in-session snapshot（演练中落盘，lastEnd 必须保持原值 clean）
+[2026-12-15 17:44:05.880] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 17:44:05.949] [INFO] 交互会话采集快照：screen_total=2 挂着=2 被摘=0 设备态=disabled
+OK|snapshot saved
+演练中: lastEnd=clean
+演练到期 17:44:51（arm 后 45s）
+演练后: lastEnd=clean / needs-manual存在=True
+命令: VddAssistant.exe --in-session dump（演练不许动屏）
+[2026-12-15 17:44:51.243] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+--- 演练期间日志（17:4x 之后）---
+[2026-12-15 17:42:49.437] [WARN] [VDD] 演练模式：arm：看门狗 30s、硬上限 40s，hotkey_guard=ok
+[2026-12-15 17:42:50.851] [INFO] [VDD] 演练模式：快照落盘但 lastEnd 保持原值 dirty，不改任何真实状态
+[2026-12-15 17:43:30.177] [ERROR] [VDD] assistant deadline: 40s 到期，自行恢复
+[2026-12-15 17:43:30.177] [WARN] [VDD] 演练模式：兜底到期（deadline）不动显示拓扑、不改 lastEnd、不调 SetDisplayConfig/ChangeDisplaySettingsEx
+[2026-12-15 17:44:04.702] [WARN] [VDD] 演练模式：arm：看门狗 30s、硬上限 40s，hotkey_guard=ok
+[2026-12-15 17:44:06.116] [INFO] [VDD] 演练模式：快照落盘但 lastEnd 保持原值 clean，不改任何真实状态
+[2026-12-15 17:44:45.175] [ERROR] [VDD] assistant deadline: 40s 到期，自行恢复（演练模式：抑制真实恢复）
+[2026-12-15 17:44:45.176] [WARN] [VDD] 演练模式：兜底到期（deadline）不动显示拓扑、不改 lastEnd、不调 SetDisplayConfig/ChangeDisplaySettingsEx

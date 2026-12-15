@@ -1,28 +1,32 @@
 <#
-  0.3-42 黑屏兜底演练脚本（入库件，别只在临时目录里跑）
+  0.3-42 黑屏兜底演练脚本（入库件）
 
-  目的：把 T04 的三条兜底（host 看门狗 / 助手硬上限 / 交互会话热键）和 T03 的资格闸门
-        做成可重复、留原文的演练，不需要人工掐表。
+  0.3-42 返工后口径：装回屏（CCD）和恢复复核都跑在交互会话的助手侧，
+  所以下面这些 case 不需要 host 配对证书就能复现。
 
-  两种跑法：
-    1) 助手侧（不需要配对证书，任何一台装了 SMLVddAssistant 的机器都能跑）
-         .\dryrun.ps1 -Case deadline              # arm 90|40，等它自己到期恢复
-         .\dryrun.ps1 -Case heartbeat -Seconds 130
-         .\dryrun.ps1 -Case gate                  # check_session + set_topology only
-         .\dryrun.ps1 -Case snapshot              # T01 全屏集合快照
-         .\dryrun.ps1 -Case hotkey                # 需人工到被控桌面按 Ctrl+Alt+Shift+F
-    2) host 侧（要配对证书；pfx 由 client.crt/client.key 导出，注意 pfx 含私钥，不许入库）
-         .\dryrun.ps1 -Case watchdog -HostBase https://127.0.0.1:47984 -Pfx .\client.pfx -PfxPass ***
+    .\dryrun.ps1 -Case snapshot                        # T01 全屏集合快照
+    .\dryrun.ps1 -Case detach -Device \\.\DISPLAY2     # 演练用摘屏（等价独占关屏那一下）
+    .\dryrun.ps1 -Case dump                            # 当前屏数 / CCD 路径 / 设备态
+    .\dryrun.ps1 -Case deadline -ConfirmSec 30         # arm 30|40，等它自己到期装回
+    .\dryrun.ps1 -Case deadline -ConfirmSec 30 -Dryrun # 演练模式：不许有任何真实动作
+    .\dryrun.ps1 -Case heartbeat -Seconds 130
+    .\dryrun.ps1 -Case gate                            # 资格闸门：OK / unsupported 两条
+    .\dryrun.ps1 -Case hotkey                          # 需人工到被控桌面按 Ctrl+Alt+Shift+F
 
-  证据一律落 docs\0.3-42-evidence\dryrun\<case>-<时间戳>.txt，只认原文。
+  host 侧（D1/D3/D4，要配对证书；pfx 含私钥，不入库）：
+    .\dryrun.ps1 -Case watchdog -HostBase https://127.0.0.1:47984 -Pfx .\client.pfx -PfxPass ***
+
+  证据落 docs\0.3-42-evidence\dryrun\<case>-<时间戳>.txt，只认原文。
 #>
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('deadline', 'heartbeat', 'gate', 'snapshot', 'hotkey', 'watchdog')][string]$Case,
+  [Parameter(Mandatory = $true)][ValidateSet('snapshot', 'dump', 'detach', 'deadline', 'heartbeat', 'gate', 'hotkey', 'watchdog')][string]$Case,
+  [string]$Device = '\\.\DISPLAY2',
   [int]$Seconds = 130,
+  [int]$ConfirmSec = 30,
+  [switch]$Dryrun,
   [string]$HostBase = '',
   [string]$Pfx = '',
   [string]$PfxPass = '',
-  [int]$ConfirmSec = 90,
   [string]$EvidenceDir = ''
 )
 
@@ -37,7 +41,7 @@ if (-not $EvidenceDir) {
 }
 New-Item -ItemType Directory -Force -Path $EvidenceDir | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$outFile = Join-Path $EvidenceDir "$Case-$stamp.txt"
+$outFile = Join-Path $EvidenceDir "$Case$(if($Dryrun){'-dryrun'})-$stamp.txt"
 
 $lines = New-Object System.Collections.Generic.List[string]
 function Say([string]$text) { $script:lines.Add($text); Write-Host $text }
@@ -68,35 +72,42 @@ function Host-Call([string]$path, [string]$method = 'GET', [string]$body = '') {
   return (& curl.exe @cargs | Out-String).Trim()
 }
 
-function Screens-Attached {
-  $dump = & $assistantExe --in-session dump 2>$null
-  return ($dump | Where-Object { $_ -like 'screen=*' }).Count
-}
+function LastEnd { return (Select-String -Path $snapshotFile -Pattern '^lastEnd=').Line }
 
-Say ('== 0.3-42 演练 case=' + $Case + ' ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ==')
+Say ('== 0.3-42 演练 case=' + $Case + $(if ($Dryrun) { '（演练模式）' } else { '' }) + ' ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ==')
 Say ('boot=' + (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('yyyy-MM-dd HH:mm:ss'))
-Say ('screens_attached=' + (Screens-Attached))
 Say ('sunshine=' + (Get-Service SunshineService).Status + ' assistant=' + (Get-Service SMLVddAssistant).Status)
+Say ('快照 ' + (LastEnd))
 
 switch ($Case) {
+  'dump' {
+    Say ((& $assistantExe --in-session dump 2>&1 | Out-String).Trim())
+  }
   'snapshot' {
-    & $assistantExe --in-session snapshot 2>&1 | Out-Null
+    Say ((& $assistantExe --in-session snapshot 2>&1 | Out-String).Trim())
     Start-Sleep -Seconds 1
     Say '--- session-snapshot.txt ---'
     Get-Content $snapshotFile | ForEach-Object { Say $_ }
   }
+  'detach' {
+    Say ('detach ' + $Device + ' -> ' + ((& $assistantExe --in-session detach $Device 2>&1 | Out-String).Trim()))
+    Start-Sleep -Seconds 3
+    Say ((& $assistantExe --in-session dump 2>&1 | Out-String).Trim())
+  }
   'gate' {
     Say ('check_session -> ' + (Pipe-Call 'check_session'))
     Say ('set_topology only -> ' + (Pipe-Call 'set_topology' 'only'))
-    Say '（期望：资格 OK 时仍是 ERR|unsupported；没有活动会话时是 ERR|no_interactive_session|…）'
   }
   'deadline' {
-    Say ('arm ' + $ConfirmSec + '|40 -> ' + (Pipe-Call 'arm' ($ConfirmSec.ToString() + '|40')))
+    $spec = $ConfirmSec.ToString() + '|40' + $(if ($Dryrun) { '|dryrun' } else { '' })
+    Say ('arm ' + $spec + ' -> ' + (Pipe-Call 'arm' $spec))
     $t0 = Get-Date
     Start-Sleep -Seconds 46
     Say ('等到 ' + (Get-Date).ToString('HH:mm:ss') + '（arm 后 ' + [int]((Get-Date) - $t0).TotalSeconds + 's）')
-    Say '--- assistant.log 尾部（期望 [VDD] assistant deadline: 40s 到期，自行恢复）---'
-    Get-Content $logFile -Tail 12 | ForEach-Object { Say $_ }
+    Say ('快照 ' + (LastEnd) + ' / needs-manual 存在=' + (Test-Path (Join-Path $root 'needs-manual.txt')))
+    Say ((& $assistantExe --in-session dump 2>&1 | Out-String).Trim())
+    Say '--- assistant.log 尾部 18 行 ---'
+    Get-Content $logFile -Tail 18 | ForEach-Object { Say $_ }
   }
   'heartbeat' {
     Say ('arm ' + $ConfirmSec + '|600 -> ' + (Pipe-Call 'arm' ($ConfirmSec.ToString() + '|600')))
@@ -105,27 +116,23 @@ switch ($Case) {
       Start-Sleep -Seconds 30
       Say ('heartbeat#' + $i + ' ' + (Get-Date).ToString('HH:mm:ss') + ' -> ' + (Pipe-Call 'heartbeat'))
     }
-    Say '（期望：没有 assistant deadline / heartbeat 自行恢复日志）'
     Say '--- assistant.log 尾部 ---'
     Get-Content $logFile -Tail 8 | ForEach-Object { Say $_ }
   }
   'hotkey' {
     Say ('arm ' + $ConfirmSec + '|600 -> ' + (Pipe-Call 'arm' ($ConfirmSec.ToString() + '|600')))
-    Say '请在 20 秒内到被控端桌面按 Ctrl+Alt+Shift+F'
+    Say '请在 20 秒内到被控桌面按 Ctrl+Alt+Shift+F'
     Start-Sleep -Seconds 22
-    Say '--- assistant.log 尾部（期望 [VDD] hotkey: 用户强制恢复）---'
     Get-Content $logFile -Tail 10 | ForEach-Object { Say $_ }
   }
   'watchdog' {
     Say ('prepare(mode=dryrun) -> ' + (Host-Call '/sml/vdd/prepare' 'POST' '{"mode":"dryrun","width":1920,"height":1080,"hz":60}'))
-    Say ('不 confirm，等 ' + ($ConfirmSec + 8) + 's 让 host 看门狗到点')
-    Start-Sleep -Seconds ($ConfirmSec + 8)
+    Say ('不 confirm，等 ' + ($ConfirmSec + 95) + 's 让 host 看门狗到点')
+    Start-Sleep -Seconds ($ConfirmSec + 95)
     Say ('status -> ' + (Host-Call '/sml/vdd/status'))
-    Say '（期望：sunshine.log 出现 [VDD] watchdog: … 未收到会话确认，强制恢复）'
-    Say '--- 自己到 C:\Program Files\SunMoonLink\config\sunshine.log 对原文 ---'
   }
 }
 
-Say ('--- 结束，屏数（attached）=' + (Screens-Attached) + ' ---')
+Say ('--- 结束：' + (LastEnd) + ' ---')
 $lines -join "`r`n" | Set-Content -LiteralPath $outFile -Encoding UTF8
 Write-Host ('证据已写: ' + $outFile)
