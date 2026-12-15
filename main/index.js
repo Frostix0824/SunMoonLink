@@ -1230,6 +1230,12 @@ function startStatusWatch(key) {
           cur.readySeen = true;
           clearRevokedByHost(sessHost, 'stream_ok');
           if (cur.av1Timer) { clearTimeout(cur.av1Timer); cur.av1Timer = null; }
+          /* 0.3-42 T04.1：首帧真到了才发 confirm —— 这是看门狗唯一的 disarm 依据，
+             绝不在「连接建立/协商完成」就提前发（那样黑屏也 disarm 了，兜底等于没有）。 */
+          if (!cur.vddConfirmSent && vddArmed && vddArmed.host) {
+            cur.vddConfirmSent = true;
+            void vddConfirm(vddArmed.host, key, new Date().toISOString());
+          }
         } else if (!cur.av1Armed && !cur.av1Timer && /协商结果:[^\n]*AV1/.test(text)) {
           cur.av1Armed = true;
           cur.av1Timer = setTimeout(() => {
@@ -3364,12 +3370,16 @@ async function vddPrepare(host, opts) {
   // 备注：host 侧的 /sml/vdd/status 失败时自己就带「虚拟屏不可用：」前缀了，这里别再加一遍
   if (!st.ok) return { ok: false, step: st.step || 'status', error: st.error || '虚拟屏不可用' };
   const vdd = (opts && opts.vdd) || {};
+  /* 0.3-42 T03：mode 必须透传到 host —— 之前只发 width/height/hz，独占档在 host 侧根本收不到。
+     extend 是常规档；physlock / exclusive 由 host 先做会话资格判断再拒；dryrun 只在演练脚本里用。 */
+  const mode = String((opts && (opts.vddMode || opts.mode)) || 'extend');
   const body = {
+    mode,
     width: Number(vdd.width || VDD_DEFAULT_MODE.width),
     height: Number(vdd.height || VDD_DEFAULT_MODE.height),
     hz: Number(vdd.hz || VDD_DEFAULT_MODE.hz)
   };
-  appLog('INFO', `[VDD] 请求切换扩展虚拟屏 ${body.width}x${body.height}@${body.hz} host=${host}`);
+  appLog('INFO', `[VDD] 请求切换 mode=${mode} ${body.width}x${body.height}@${body.hz} host=${host}`);
   const r = await peerHttps(host, '/sml/vdd/prepare', { body, timeout: 45000 });
   if (r.json && r.json.ok) {
     appLog('INFO', `[VDD] 切换完成 ${r.json.detail || ''}｜目标 ${r.json.target || ''}`);
@@ -3379,6 +3389,18 @@ async function vddPrepare(host, opts) {
   const error = vddFailureText(r);
   appLog('ERROR', `[VDD] 切换失败 step=${step}：${error}`);
   return { ok: false, step, error };
+}
+
+/* 0.3-42 T04.1：客户端首帧到达后通知被控端 —— host 的看门狗靠它 disarm，
+   助手的硬上限也靠它续期（不续的话 600s 会把正在用的人踢下线）。 */
+async function vddConfirm(host, key, firstFrameAt) {
+  if (!host) return { ok: false, error: '没有主机地址' };
+  const body = { session: 0, firstFrameAt: firstFrameAt || new Date().toISOString() };
+  const r = await peerHttps(host, '/sml/vdd/confirm', { body, timeout: 8000 });
+  const ok = !!(r.reached && r.json && r.json.ok);
+  appLog(ok ? 'INFO' : 'WARN',
+    `[VDD] confirm: ${ok ? '首帧已确认，看门狗已 disarm，助手硬上限已续' : '首帧确认发送失败（看门狗仍会超时恢复）：' + vddFailureText(r)}`);
+  return { ok, key };
 }
 
 async function vddRestore(host, why) {
@@ -3397,6 +3419,34 @@ async function vddRestoreIfArmed(why) {
   const res = await vddRestore(host, why);
   if (res.ok) vddArmed = null;
   return res;
+}
+
+/* 0.3-42 T05：独占两档（physlock / exclusive）在 0.3-43/44 真正实现前一律不可选。
+   老版本可能把这两档写进了 userData/config.json —— 启动时回落成 physical 并落盘，
+   免得界面停在一个点了什么都不发生的档位上。 */
+const LEGACY_EXCLUSIVE_MODES = new Set(['physlock', 'exclusive']);
+function resetLegacyExclusiveMode() {
+  if (!configStore) return 0;
+  const cfg = configStore.get() || {};
+  const patch = {};
+  let touched = 0;
+  for (const key of ['mode', 'vddMode']) {
+    if (LEGACY_EXCLUSIVE_MODES.has(cfg[key])) { patch[key] = 'physical'; touched++; }
+  }
+  const devices = Array.isArray(cfg.devices) ? cfg.devices : [];
+  const nextDevices = devices.map((d) => {
+    if (d && LEGACY_EXCLUSIVE_MODES.has(d.mode)) { touched++; return { ...d, mode: 'physical' }; }
+    return d;
+  });
+  if (touched === 0) return 0;
+  if (nextDevices.some((d, i) => d !== devices[i])) patch.devices = nextDevices;
+  configStore.set(patch);
+  const after = configStore.get() || {};
+  const stillBad = ['mode', 'vddMode'].some((k) => LEGACY_EXCLUSIVE_MODES.has(after[k]))
+    || (Array.isArray(after.devices) && after.devices.some((d) => d && LEGACY_EXCLUSIVE_MODES.has(d.mode)));
+  appLog(stillBad ? 'ERROR' : 'INFO',
+    stillBad ? 'vdd mode: legacy exclusive reset NOT persisted' : 'vdd mode: legacy exclusive reset to physical');
+  return touched;
 }
 
 /** 申请控制权。ok=false 时 code 可能是 occupied（by=对方名字）/ not_paired / unreachable
@@ -3845,6 +3895,13 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     configStore = createConfigStore(app.getPath('userData'));
+    /* 0.3-42 T05：独占两档置灰前，老配置里可能已经存着 physlock / exclusive。选中态一律回落 physical
+       并落盘，日志固定一行，方便对照 config.json 验收。 */
+    try {
+      resetLegacyExclusiveMode();
+    } catch (e) {
+      appLog('ERROR', `vdd mode: legacy exclusive reset failed: ${e && e.message}`);
+    }
     lagLogPath = path.join(app.getPath('userData'), 'loop-lag.log');
     try {
       fs.mkdirSync(LOG_DIR, { recursive: true });

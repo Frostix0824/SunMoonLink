@@ -541,10 +541,16 @@ namespace SunMoonLink.VddAssistant
             public string Device;
             public int W, H, Hz, X, Y;
             public bool Primary;
+            /// <summary>0.3-42：是否挂在桌面上。被关掉的屏也要记（attached=false），否则独占关屏后无从装回。</summary>
+            public bool Attached = true;
+            /// <summary>0.3-42：模式是否已知。被摘下来又查不到原模式时为 false，宽高留空而不是写 0。</summary>
+            public bool ModeOk = true;
         }
 
         private const uint ENUM_CURRENT_SETTINGS = 0xFFFFFFFF;
+        private const uint ENUM_REGISTRY_SETTINGS = 0xFFFFFFFE;
         private const int ENUM_DISPLAY_DEVICE_ATTACHED_TO_DESKTOP = 0x01;
+        private const int ENUM_DISPLAY_DEVICE_MIRRORING_DRIVER = 0x08;
         private const uint CDS_UPDATEREGISTRY = 0x00000001;
         private const uint CDS_NORESET = 0x10000000;
         private const uint CDS_SET_PRIMARY = 0x00000010;
@@ -593,38 +599,63 @@ namespace SunMoonLink.VddAssistant
 
         public static List<Screen> Capture()
         {
+            // 0.3-42 T01：全量枚举，不按 ATTACHED_TO_DESKTOP 过滤。
+            // 被关掉的屏（独占一开就会关物理屏）也必须进快照，否则恢复时压根不知道要装回哪块。
             var list = new List<Screen>();
             for (uint i = 0; ; i++)
             {
                 var dd = new DISPLAY_DEVICE { cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE)) };
                 if (!EnumDisplayDevices(null, i, ref dd, 0)) break;
-                if ((dd.StateFlags & ENUM_DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) == 0) continue;
+                if ((dd.StateFlags & ENUM_DISPLAY_DEVICE_MIRRORING_DRIVER) != 0) continue;   // 镜像驱动不是真屏
+                var attached = (dd.StateFlags & ENUM_DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) != 0;
+                var s = new Screen { Device = dd.DeviceName, Attached = attached };
                 var dm = NewDevMode();
-                if (!EnumDisplaySettings(dd.DeviceName, ENUM_CURRENT_SETTINGS, ref dm)) continue;
-                list.Add(new Screen
+                if (attached)
                 {
-                    Device = dd.DeviceName,
-                    W = (int)dm.dmPelsWidth,
-                    H = (int)dm.dmPelsHeight,
-                    Hz = (int)dm.dmDisplayFrequency,
-                    X = dm.dmPositionX,
-                    Y = dm.dmPositionY,
-                    Primary = (dm.dmPositionX == 0 && dm.dmPositionY == 0)
-                });
+                    if (!EnumDisplaySettings(dd.DeviceName, ENUM_CURRENT_SETTINGS, ref dm))
+                    {
+                        // 挂着却读不到当前模式：不装懂，按「模式未知」记，恢复时只装回不套模式
+                        s.ModeOk = false;
+                        list.Add(s);
+                        continue;
+                    }
+                }
+                else if (!EnumDisplaySettings(dd.DeviceName, ENUM_REGISTRY_SETTINGS, ref dm) || dm.dmPelsWidth == 0 || dm.dmPelsHeight == 0)
+                {
+                    // 摘下来的屏读注册表里的上次模式；读不到或读回 0x0 就跳过 —— 这类是幽灵条目
+                    // （A 机实测 15 条里 13 条是虚拟适配器残留，注册表里只有 0x0）。
+                    // 写进快照会让恢复去「装回」13 块不存在的屏，正好撞上「屏数变多不许当成功」。
+                    continue;
+                }
+                s.W = (int)dm.dmPelsWidth;
+                s.H = (int)dm.dmPelsHeight;
+                s.Hz = (int)dm.dmDisplayFrequency;
+                s.X = dm.dmPositionX;
+                s.Y = dm.dmPositionY;
+                s.Primary = attached && dm.dmPositionX == 0 && dm.dmPositionY == 0;
+                list.Add(s);
             }
             return list;
         }
 
-        // 单行一条，字段用 | 分隔：screen=DISP|W|H|Hz|X|Y|primary
+        // 0.3-42 格式：头行补 screens_total= / screens_on=，每块屏末尾补 attached= / mode_ok=。
+        // 旧格式（7 列）仍然能读：解析端缺列按 attached=1 / mode_ok=1 处理。
         public static string Serialize(List<Screen> screens, string deviceState, string lastEnd)
         {
             var sb = new StringBuilder();
             sb.AppendLine("at=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             sb.AppendLine("deviceState=" + deviceState);
             sb.AppendLine("lastEnd=" + lastEnd);
+            sb.AppendLine("screens_total=" + screens.Count);
+            sb.AppendLine("screens_on=" + screens.Count(s => s.Attached));
             foreach (var s in screens)
             {
-                sb.AppendLine("screen=" + s.Device + "|" + s.W + "|" + s.H + "|" + s.Hz + "|" + s.X + "|" + s.Y + "|" + (s.Primary ? "primary" : "secondary"));
+                sb.Append("screen=" + s.Device + "|");
+                if (s.ModeOk) sb.Append(s.W + "|" + s.H + "|" + s.Hz);
+                else sb.Append("||");            // 模式未知：留空
+                sb.Append("|" + s.X + "|" + s.Y + "|" + (s.Attached ? (s.Primary ? "primary" : "secondary") : "off"));
+                sb.Append("|attached=" + (s.Attached ? 1 : 0));
+                sb.AppendLine("|mode_ok=" + (s.ModeOk ? 1 : 0));
             }
             return sb.ToString();
         }
@@ -632,6 +663,7 @@ namespace SunMoonLink.VddAssistant
         public sealed class Data
         {
             public string At, DeviceState, LastEnd;
+            public int ScreensTotal = -1, ScreensOn = -1;
             public List<Screen> Screens = new List<Screen>();
         }
 
@@ -649,20 +681,40 @@ namespace SunMoonLink.VddAssistant
                 if (key == "at") d.At = val;
                 else if (key == "deviceState") d.DeviceState = val;
                 else if (key == "lastEnd") d.LastEnd = val;
+                else if (key == "screens_total") { int v; if (int.TryParse(val, out v)) d.ScreensTotal = v; }
+                else if (key == "screens_on") { int v; if (int.TryParse(val, out v)) d.ScreensOn = v; }
                 else if (key == "screen")
                 {
                     var f = val.Split('|');
-                    if (f.Length < 7) continue;
-                    d.Screens.Add(new Screen
+                    if (f.Length < 6) continue;
+                    int w = 0, h = 0, hz = 0, x, y;
+                    // 模式可能留空（mode_ok=0 的被摘屏）：三个都解析成功才算模式已知，不抛异常
+                    var okW = int.TryParse(f[1], out w);
+                    var okH = int.TryParse(f[2], out h);
+                    var okHz = int.TryParse(f[3], out hz);
+                    var modeOk = okW && okH && okHz;
+                    if (!modeOk) { w = 0; h = 0; hz = 0; }
+                    if (!int.TryParse(f[4], out x)) x = 0;
+                    if (!int.TryParse(f[5], out y)) y = 0;
+                    var s = new Screen
                     {
                         Device = f[0],
-                        W = int.Parse(f[1]),
-                        H = int.Parse(f[2]),
-                        Hz = int.Parse(f[3]),
-                        X = int.Parse(f[4]),
-                        Y = int.Parse(f[5]),
-                        Primary = f[6] == "primary"
-                    });
+                        W = w,
+                        H = h,
+                        Hz = hz,
+                        X = x,
+                        Y = y,
+                        Primary = f[6] == "primary",
+                        Attached = f[6] != "off",
+                        ModeOk = modeOk
+                    };
+                    // 0.3-42 新列：attached= / mode_ok=。旧快照没有这两列 → 保持上面的默认值
+                    for (var i = 7; i < f.Length; i++)
+                    {
+                        if (f[i].StartsWith("attached=")) s.Attached = f[i] != "attached=0";
+                        else if (f[i].StartsWith("mode_ok=")) s.ModeOk = f[i] != "mode_ok=0";
+                    }
+                    d.Screens.Add(s);
                 }
             }
             return d;
@@ -831,6 +883,14 @@ namespace SunMoonLink.VddAssistant
                 return "ERR|token";
             }
             var cmd = fields[0];
+            // 0.3-42：这四条不针对「我方设备」，在 Target.Resolve 之前就处理掉
+            // （会话资格判断在没有设备记录时也必须能给答案）。
+            if (cmd == "check_session") return AssistantService.CheckSession();
+            // arm / confirm 的参数本身是 a|b 形式，管道也是 | 分隔 —— 必须把第 3 段之后的全部拼回去，
+            // 否则 "30|40" 只到 "30"（首轮实测 arm 30|40 被解析成看门狗 30 / 硬上限 600 就是这么来的）。
+            if (cmd == "arm") return AssistantService.Arm(string.Join("|", fields.Skip(2)));
+            if (cmd == "confirm") return AssistantService.Confirm(string.Join("|", fields.Skip(2)));
+            if (cmd == "heartbeat") return AssistantService.Heartbeat();
             string why;
             var target = Target.Resolve(out why);
             if (target == null)
@@ -931,8 +991,16 @@ namespace SunMoonLink.VddAssistant
                         var how = fields.Length >= 3 ? fields[2] : "";
                         if (how == "only")
                         {
-                            Log.Error("set_topology(only) 属于独占模式，本卡未开工资格，拒绝执行");
-                            return "ERR|unsupported: 独占模式（only）未在本卡开工";
+                            // 0.3-42 T03.2：先过资格闸门，再说「本卡不实现」。
+                            // 两条错误必须可区分：no_interactive_session ≠ unsupported。
+                            var probe = AssistantService.CheckSession();
+                            if (!probe.StartsWith("OK|"))
+                            {
+                                Log.Error("set_topology(only) 独占资格闸门未过：" + probe);
+                                return probe;
+                            }
+                            Log.Error("set_topology(only) 资格已过（" + probe + "），但本卡不实现，返回 unsupported");
+                            return "ERR|unsupported: 独占模式未在本卡开工";
                         }
                         if (how == "extend")
                         {
@@ -1005,6 +1073,309 @@ namespace SunMoonLink.VddAssistant
             _pipe = SecurePipe.Create(PipeName);
             _worker = new System.Threading.Thread(PipeLoop) { IsBackground = true };
             _worker.Start();
+            // 0.3-42 T04.2：助手侧硬上限线程，必须独立于 host —— host 被 kill / 崩 / 服务被停也要生效
+            var deadline = new System.Threading.Thread(DeadlineLoop) { IsBackground = true };
+            deadline.Start();
+            Log.Info("硬上限线程已起：默认 " + DefaultDeadlineSec + "s，心跳窗口 120s（主机死了由它们兜底）");
+        }
+
+        // ---------- 0.3-42 T03：独占资格闸门 ----------
+        private const int WTSUserName = 5;
+        private const int WTSConnectState = 8;
+        private const int WTSActive = 0;
+        private const int SecurityImpersonation = 2;
+        private const int TokenPrimary = 1;
+        private const uint TOKEN_ALL_ACCESS = 0xF01FF;
+        private const uint CREATE_NO_WINDOW = 0x08000000;
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct STARTUPINFO
+        {
+            public int cb;
+            public string lpReserved, lpDesktop, lpTitle;
+            public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+            public short wShowWindow, cbReserved2;
+            public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_INFORMATION
+        {
+            public IntPtr hProcess, hThread;
+            public int dwProcessId, dwThreadId;
+        }
+
+        [DllImport("kernel32.dll")] private static extern uint WTSGetActiveConsoleSessionId();
+        [DllImport("wtsapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool WTSQuerySessionInformationW(IntPtr server, uint session, int infoClass, out IntPtr buffer, out uint bytes);
+        [DllImport("wtsapi32.dll", SetLastError = true)] private static extern bool WTSQueryUserToken(uint session, out IntPtr token);
+        [DllImport("wtsapi32.dll")] private static extern void WTSFreeMemory(IntPtr p);
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool DuplicateTokenEx(IntPtr existing, uint access, IntPtr attrs, int level, int type, out IntPtr primary);
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool CreateProcessAsUserW(IntPtr token, string app, string cmdline, IntPtr pa, IntPtr ta,
+            bool inherit, uint flags, IntPtr env, string cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+        [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll")] private static extern bool GetExitCodeProcess(IntPtr proc, out uint code);
+        [DllImport("kernel32.dll")] private static extern uint WaitForSingleObject(IntPtr handle, uint ms);
+
+        private static string QuerySessionString(uint session, int infoClass)
+        {
+            IntPtr buf; uint bytes;
+            if (!WTSQuerySessionInformationW(IntPtr.Zero, session, infoClass, out buf, out bytes)) return "";
+            try { return Marshal.PtrToStringUni(buf) ?? ""; } finally { WTSFreeMemory(buf); }
+        }
+
+        private static int QuerySessionInt(uint session, int infoClass)
+        {
+            IntPtr buf; uint bytes;
+            if (!WTSQuerySessionInformationW(IntPtr.Zero, session, infoClass, out buf, out bytes)) return -1;
+            try { return Marshal.ReadInt32(buf); } finally { WTSFreeMemory(buf); }
+        }
+
+        /// <summary>
+        /// 在指定交互会话里以该会话用户身份跑一段本程序的子命令。
+        /// 服务在 session 0，显示 API 与 RegisterHotKey 在 session 0 全都不作数，只能这么进会话。
+        /// </summary>
+        private static bool RunInSession(uint session, string arguments, bool wait, out int exitCode, out string why)
+        {
+            exitCode = -1;
+            why = "";
+            IntPtr token = IntPtr.Zero, primary = IntPtr.Zero;
+            if (!WTSQueryUserToken(session, out token))
+            {
+                why = "token_denied(WTSQueryUserToken=" + Marshal.GetLastWin32Error() + ")";
+                return false;
+            }
+            try
+            {
+                if (!DuplicateTokenEx(token, TOKEN_ALL_ACCESS, IntPtr.Zero, SecurityImpersonation, TokenPrimary, out primary))
+                {
+                    why = "token_denied(DuplicateTokenEx=" + Marshal.GetLastWin32Error() + ")";
+                    return false;
+                }
+                var exe = Path.GetFullPath(Environment.GetCommandLineArgs()[0]);
+                var si = new STARTUPINFO { cb = Marshal.SizeOf(typeof(STARTUPINFO)), lpDesktop = @"winsta0\default" };
+                PROCESS_INFORMATION pi;
+                var cmdline = "\"" + exe + "\" " + arguments;
+                if (!CreateProcessAsUserW(primary, exe, cmdline, IntPtr.Zero, IntPtr.Zero, false, CREATE_NO_WINDOW,
+                                          IntPtr.Zero, Path.GetDirectoryName(exe), ref si, out pi))
+                {
+                    why = "CreateProcessAsUser 失败(" + Marshal.GetLastWin32Error() + ")";
+                    return false;
+                }
+                CloseHandle(pi.hThread);
+                if (wait)
+                {
+                    WaitForSingleObject(pi.hProcess, 15000);
+                    uint code;
+                    if (GetExitCodeProcess(pi.hProcess, out code)) exitCode = (int)code;
+                }
+                CloseHandle(pi.hProcess);
+                return true;
+            }
+            finally
+            {
+                if (primary != IntPtr.Zero) CloseHandle(primary);
+                if (token != IntPtr.Zero) CloseHandle(token);
+            }
+        }
+
+        /// <summary>四条判据全过才算「有活动交互桌面」。最后一条是实测判据：能进会话枚举到 ≥1 块屏。</summary>
+        public static string CheckSession()
+        {
+            var sid = WTSGetActiveConsoleSessionId();
+            if (sid == 0xFFFFFFFF)
+            {
+                Log.Error("check_session：没有活动 console 会话");
+                return "ERR|no_interactive_session|session_desktop_empty";
+            }
+            var user = QuerySessionString(sid, WTSUserName);
+            if (string.IsNullOrWhiteSpace(user))
+            {
+                Log.Error("check_session：session " + sid + " 没有登录用户");
+                return "ERR|no_interactive_session|no_user_token";
+            }
+            var state = QuerySessionInt(sid, WTSConnectState);
+            if (state != WTSActive)
+            {
+                Log.Error("check_session：session " + sid + " WTSConnectState=" + state + "（非 WTSActive）");
+                return "ERR|no_interactive_session|session_desktop_empty";
+            }
+            var outFile = Path.Combine(RootDir, "probe.txt");
+            try { if (File.Exists(outFile)) File.Delete(outFile); } catch { }
+            int ec; string why;
+            if (!RunInSession(sid, "--in-session probe \"" + outFile + "\"", true, out ec, out why))
+            {
+                Log.Error("check_session：进会话跑 probe 起不来（" + why + "）");
+                return "ERR|no_interactive_session|token_denied";
+            }
+            var text = File.Exists(outFile) ? File.ReadAllText(outFile, Encoding.UTF8).Trim() : "";
+            if (!text.StartsWith("OK|"))
+            {
+                Log.Error("check_session：probe 结果=" + (text.Length == 0 ? "（无输出）" : text));
+                return "ERR|no_interactive_session|session_desktop_empty";
+            }
+            Log.Info("check_session：session=" + sid + " user=" + user + " state=active " + text);
+            return "OK|session=" + sid + " user=" + user + " state=active " + text;
+        }
+
+        // ---------- 0.3-42 T04.2：助手侧硬上限 + 心跳 ----------
+        public const int DefaultDeadlineSec = 600;
+        private static volatile bool _armed;
+        private static DateTime _deadlineUtc;
+        private static DateTime _lastBeatUtc;
+        private static int _deadlineSec = DefaultDeadlineSec;
+        private static readonly object _armLock = new object();
+
+        private static string GuardOkFile { get { return Path.Combine(RootDir, "hotkey-guard.ok"); } }
+        private static string GuardStopFile { get { return Path.Combine(RootDir, "hotkey-guard.stop"); } }
+        /// <summary>给 --in-session hotkey-guard 用的两个握手文件路径。</summary>
+        internal static string GuardOkFilePath { get { return GuardOkFile; } }
+        internal static string GuardStopFilePath { get { return GuardStopFile; } }
+
+        /// <summary>起交互会话里的热键守门进程（session 0 里 RegisterHotKey 收不到桌面按键，这条实测过）。</summary>
+        private static bool StartHotkeyGuard()
+        {
+            try
+            {
+                if (File.Exists(GuardOkFile)) File.Delete(GuardOkFile);
+                if (File.Exists(GuardStopFile)) File.Delete(GuardStopFile);
+                var sid = WTSGetActiveConsoleSessionId();
+                if (sid == 0xFFFFFFFF) { Log.Warn("hotkey_guard=unavailable：没有活动 console 会话"); return false; }
+                int ec; string why;
+                if (!RunInSession(sid, "--in-session hotkey-guard", false, out ec, out why))
+                {
+                    Log.Warn("hotkey_guard=unavailable：" + why);
+                    return false;
+                }
+                for (var i = 0; i < 30; i++)
+                {
+                    if (File.Exists(GuardOkFile)) { Log.Info("hotkey_guard=ok（Ctrl+Alt+Shift+F 已注册在交互会话）"); return true; }
+                    System.Threading.Thread.Sleep(100);
+                }
+                Log.Warn("hotkey_guard=unavailable：3s 内没等到注册成功回执");
+                return false;
+            }
+            catch (Exception e)
+            {
+                Log.Warn("hotkey_guard=unavailable：" + e.Message);
+                return false;
+            }
+        }
+
+        private static void StopHotkeyGuard()
+        {
+            try { File.WriteAllText(GuardStopFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Encoding.UTF8); }
+            catch (Exception e) { Log.Warn("写 hotkey-guard 停止标记失败：" + e.Message); }
+        }
+
+        public static string Arm(string spec)
+        {
+            var parts = spec.Split('|');
+            int timeout = 90, deadline = DefaultDeadlineSec;
+            if (parts.Length >= 1) int.TryParse(parts[0], out timeout);
+            if (parts.Length >= 2) int.TryParse(parts[1], out deadline);
+            if (timeout < 30) timeout = 30;
+            if (deadline < 30) deadline = 30;
+            if (deadline <= timeout)
+            {
+                Log.Error("arm 被拒：deadline=" + deadline + "s 不大于看门狗 " + timeout + "s（助手会先于看门狗恢复）");
+                return "ERR|deadline_not_greater_than_watchdog";
+            }
+            lock (_armLock)
+            {
+                _deadlineSec = deadline;
+                _armed = true;
+                _lastBeatUtc = DateTime.UtcNow;
+                _deadlineUtc = DateTime.UtcNow.AddSeconds(deadline);
+            }
+            var guard = StartHotkeyGuard();
+            Log.Warn("arm：看门狗 " + timeout + "s、硬上限 " + deadline + "s，hotkey_guard=" + (guard ? "ok" : "unavailable"));
+            return "OK|armed deadline=" + deadline + "s hotkey_guard=" + (guard ? "ok" : "unavailable");
+        }
+
+        public static string Confirm(string spec)
+        {
+            var parts = spec.Split('|');
+            var session = parts.Length >= 1 ? parts[0] : "?";
+            var at = parts.Length >= 2 ? parts[1] : "?";
+            lock (_armLock)
+            {
+                if (!_armed) return "ERR|not_armed";
+                _lastBeatUtc = DateTime.UtcNow;
+                _deadlineUtc = DateTime.UtcNow.AddSeconds(_deadlineSec);
+            }
+            Log.Info("confirm：会话 " + session + " 首帧 " + at + "，硬上限续到 " + _deadlineSec + "s");
+            return "OK|confirmed";
+        }
+
+        public static string Heartbeat()
+        {
+            lock (_armLock)
+            {
+                if (!_armed) return "OK|idle";
+                _lastBeatUtc = DateTime.UtcNow;
+                _deadlineUtc = DateTime.UtcNow.AddSeconds(_deadlineSec);
+            }
+            return "OK|beat";
+        }
+
+        private static void DeadlineLoop()
+        {
+            while (true)
+            {
+                System.Threading.Thread.Sleep(1000);
+                if (!_armed) continue;
+                DateTime deadline, lastBeat;
+                int sec;
+                lock (_armLock) { deadline = _deadlineUtc; lastBeat = _lastBeatUtc; sec = _deadlineSec; }
+                var now = DateTime.UtcNow;
+                // 心跳窗口 120s：host 死了（被 kill / 崩 / 服务停）第一道感知
+                if ((now - lastBeat).TotalSeconds >= 120)
+                {
+                    Log.Error("[VDD] assistant heartbeat: 120s 未收到 host 心跳，自行恢复");
+                    SelfRestore("heartbeat");
+                    continue;
+                }
+                if (now >= deadline)
+                {
+                    Log.Error("[VDD] assistant deadline: " + sec + "s 到期，自行恢复");
+                    SelfRestore("deadline");
+                }
+            }
+        }
+
+        /// <summary>助手自己收尾：设备态自己收，显示回放丢进交互会话跑（session 0 做不了拓扑）。</summary>
+        private static void SelfRestore(string why)
+        {
+            _armed = false;
+            StopHotkeyGuard();
+            try
+            {
+                string w;
+                var ok = RestoreDeviceState(out w);
+                Log.Warn("助手自行恢复（" + why + "）：设备态=" + (ok ? "已按快照恢复" : "失败 " + w));
+            }
+            catch (Exception e) { Log.Error("助手自行恢复：设备态异常 " + e.Message); }
+            var sid = WTSGetActiveConsoleSessionId();
+            if (sid == 0xFFFFFFFF)
+            {
+                Log.Error("助手自行恢复：没有活动 console 会话，显示回放做不了（等人工）");
+                try
+                {
+                    File.WriteAllText(Path.Combine(RootDir, "needs-manual.txt"),
+                        "set_at=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\nreason=assistant " + why + "：无交互会话，显示回放未完成\n", Encoding.UTF8);
+                    Log.Error("已置人工标记 vdd_needs_manual=1（原因：助手自行恢复时无交互会话）");
+                }
+                catch (Exception e) { Log.Error("写人工标记失败：" + e.Message); }
+                return;
+            }
+            int ec; string why2;
+            if (!RunInSession(sid, "--in-session replay", true, out ec, out why2))
+                Log.Error("助手自行恢复：交互会话回放起不来（" + why2 + "）");
+            else
+                Log.Warn("助手自行恢复：交互会话回放 exit=" + ec);
         }
 
         protected override void OnStop()
@@ -1193,6 +1564,87 @@ namespace SunMoonLink.VddAssistant
             return rc == 0 ? "OK" : "ERR|rc=" + rc;
         }
 
+        // 0.3-42 T03：资格闸门的「真判据」子命令——在交互会话里枚举一次屏，能拿到 ≥1 块才算真有桌面
+        public static string Probe(string outFile)
+        {
+            Log.Init(AssistantService.LogFile);
+            var screens = SunMoonLink.VddAssistant.Snapshot.Capture();
+            var on = screens.Count(s => s.Attached);
+            var text = screens.Count == 0 ? "ERR|no screens" : "OK|screens=" + screens.Count + " on=" + on;
+            if (!string.IsNullOrEmpty(outFile))
+            {
+                try { File.WriteAllText(outFile, text + Environment.NewLine, Encoding.UTF8); }
+                catch (Exception e) { Log.Error("probe 写结果失败: " + e.Message); }
+            }
+            Log.Info("probe（交互会话）：屏幕数=" + screens.Count + " 挂着=" + on);
+            Console.WriteLine(text);
+            return screens.Count > 0 ? "OK" : "ERR|no screens";
+        }
+
+        // 0.3-42 T04.3：交互会话内常驻热键守门。Ctrl+Alt+Shift+F（不复用 Ctrl+Alt+F，那是全屏切换）
+        private const int WM_HOTKEY = 0x0312;
+        [DllImport("user32.dll", SetLastError = true)] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
+        [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+        [DllImport("user32.dll")] private static extern bool PeekMessage(out MSG msg, IntPtr hwnd, uint min, uint max, uint remove);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MSG
+        {
+            public IntPtr hwnd;
+            public uint message;
+            public IntPtr wParam, lParam;
+            public uint time;
+            public int x, y;
+        }
+
+        public static string HotkeyGuard()
+        {
+            Log.Init(AssistantService.LogFile);
+            const int id = 0x4242;
+            // MOD_ALT=1 | MOD_CONTROL=2 | MOD_SHIFT=4，VK_F=0x46
+            if (!RegisterHotKey(IntPtr.Zero, id, 1 | 2 | 4, 0x46))
+            {
+                Log.Warn("hotkey-guard：RegisterHotKey(Ctrl+Alt+Shift+F) 失败 err=" + Marshal.GetLastWin32Error());
+                Console.WriteLine("ERR|register");
+                return "ERR|register";
+            }
+            try { File.WriteAllText(AssistantService.GuardOkFilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Encoding.UTF8); }
+            catch (Exception e) { Log.Warn("hotkey-guard 写回执失败: " + e.Message); }
+            Log.Info("hotkey-guard：Ctrl+Alt+Shift+F 已注册（交互会话内），等待用户强制恢复");
+            var started = DateTime.UtcNow;
+            var fired = false;
+            while (true)
+            {
+                MSG msg;
+                while (PeekMessage(out msg, IntPtr.Zero, 0, 0, 1))
+                {
+                    if (msg.message == WM_HOTKEY && msg.wParam.ToInt32() == id)
+                    {
+                        Log.Error("[VDD] hotkey: 用户强制恢复");
+                        var reply = PipeCall("restore", "hotkey");
+                        Log.Warn("hotkey-guard：已请求强制恢复，助手回 " + reply);
+                        Console.WriteLine(reply);
+                        fired = true;
+                        goto done;
+                    }
+                }
+                if (File.Exists(AssistantService.GuardStopFilePath))
+                {
+                    Log.Info("hotkey-guard：收到停止标记，退出");
+                    break;
+                }
+                if ((DateTime.UtcNow - started).TotalMinutes > 30)
+                {
+                    Log.Info("hotkey-guard：30 分钟生命到期，退出");
+                    break;
+                }
+                System.Threading.Thread.Sleep(200);
+            }
+        done:
+            UnregisterHotKey(IntPtr.Zero, id);
+            return fired ? "OK" : "OK|stopped";
+        }
+
         public static string Dump()
         {
             Log.Init(AssistantService.LogFile);
@@ -1370,8 +1822,13 @@ namespace SunMoonLink.VddAssistant
                             case "extend-right":
                                 if (args.Length < 3) return 3;
                                 return InSession.ExtendRight(args[2]) == "OK" ? 0 : 1;
+                            case "probe":
+                                // probe [outFile]：资格闸门真判据，把结果写进文件（父进程按文件读，不依赖管道）
+                                return InSession.Probe(args.Length >= 3 ? args[2] : null) == "OK" ? 0 : 1;
+                            case "hotkey-guard":
+                                return InSession.HotkeyGuard() == "OK" ? 0 : 1;
                             default:
-                                Console.WriteLine("用法: --in-session snapshot|replay|set-mode|extend-right");
+                                Console.WriteLine("用法: --in-session snapshot|replay|dump|set-mode|extend-right|probe|hotkey-guard");
                                 return 3;
                         }
                     }

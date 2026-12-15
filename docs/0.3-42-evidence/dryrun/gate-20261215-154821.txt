@@ -1,0 +1,8 @@
+== 0.3-42 演练 case=gate 2026-12-15 15:48:21 ==
+boot=2026-12-07 08:32:46
+screens_attached=2
+sunshine=Running assistant=Running
+check_session -> OK|session=1 user=Frostix state=active OK|screens=2 on=2
+set_topology only -> ERR|unsupported: 独占模式未在本卡开工
+（期望：资格 OK 时仍是 ERR|unsupported；没有活动会话时是 ERR|no_interactive_session|…）
+--- 结束，屏数（attached）=2 ---
