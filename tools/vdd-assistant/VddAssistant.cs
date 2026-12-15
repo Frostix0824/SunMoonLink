@@ -1051,10 +1051,19 @@ namespace SunMoonLink.VddAssistant
             public List<Screen> Screens = new List<Screen>();
         }
 
+        // 设备名统一成 \\.\DISPLAYn：手工写的快照容易少一根反斜杠，日志里也就跟着写成 \.\DISPLAY9
+        public static string NormalizeDevice(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+            var n = name.Trim();
+            if (n.StartsWith(@"\\.\")) return n;
+            if (n.StartsWith(@"\.")) return @"\" + n;
+            return n;
+        }
+
         public static Data Parse(string text)
         {
-            var d = new Data();
-            foreach (var raw in text.Split('\n'))
+            var d = new Data();            foreach (var raw in text.Split('\n'))
             {
                 var line = raw.Trim();
                 if (line.Length == 0) continue;
@@ -1082,7 +1091,7 @@ namespace SunMoonLink.VddAssistant
                     if (!int.TryParse(f[5], out y)) y = 0;
                     var s = new Screen
                     {
-                        Device = f[0],
+                        Device = NormalizeDevice(f[0]),
                         W = w,
                         H = h,
                         Hz = hz,
@@ -1117,6 +1126,7 @@ namespace SunMoonLink.VddAssistant
             if (attachRc != 0) errors.Add("attach rc=" + attachRc + "（" + attachDetail + "）");
 
             // 2) 只对"现在真的挂着"的屏套模式，摘着没回来的屏套模式没意义
+            var cdsRc = 0;   // 与 attachRc 分开记账：把 "装回屏失败 rc=0" 这种自相矛盾的日志拆开
             var nowAttached = new HashSet<string>(Capture().Where(s => s.Attached).Select(s => s.Device), StringComparer.OrdinalIgnoreCase);
             foreach (var s in snapshot.Screens)
             {
@@ -1139,27 +1149,50 @@ namespace SunMoonLink.VddAssistant
                 Log.Info("回放 " + s.Device + " → " + s.W + "x" + s.H + "@" + s.Hz + " @(" + s.X + "," + s.Y + ")"
                          + (s.Primary ? " primary" : "") + " rc=" + rc);
                 if (rc != 0) errors.Add(s.Device + " rc=" + rc);
+                if (rc != 0 && cdsRc == 0) cdsRc = (int)rc;
             }
             var apply = ChangeDisplaySettingsEx(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
             Log.Info("应用显示更改 rc=" + apply);
             if (apply != 0) errors.Add("apply rc=" + apply);
 
-            // 3) 复核：快照里要求挂着的屏，实际必须都挂上（少一块就是失败，多一块也不算成功）
+            // 3) 复核：少一块算失败；凭空多出快照里根本没有的屏也判失败 —— 装回退到
+            //    SDC_APPLY|SDC_TOPOLOGY_EXTEND 时是 Windows 自选拓扑，会把别的虚拟屏（Zako/GameViewer）一起纳管。
+            //    注意"多"的口径：快照里本来就记着、只是当时 attached=0 的屏被装回来不算失败（那是它该回来的），
+            //    单列成一行日志；只有快照之外冒出来的屏才是 restore_extra。
             var onNow = new HashSet<string>(Capture().Where(s => s.Attached).Select(s => s.Device), StringComparer.OrdinalIgnoreCase);
+            var snapDevices = new HashSet<string>(snapshot.Screens.Select(s => s.Device), StringComparer.OrdinalIgnoreCase);
             var wantedOn = snapshot.Screens.Where(s => s.Attached).ToList();
             var landed = wantedOn.Count(s => onNow.Contains(s.Device));
             var wantCount = wantedOn.Count > 0 ? wantedOn.Count : before;
-            if (landed != wantCount)
+            var missing = wantedOn.Where(s => !onNow.Contains(s.Device)).Select(s => s.Device).ToList();
+            var extra = onNow.Where(d => !snapDevices.Contains(d))
+                             .OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToList();
+            var cameBack = onNow.Where(d => snapDevices.Contains(d)
+                                            && !wantedOn.Any(s => string.Equals(s.Device, d, StringComparison.OrdinalIgnoreCase)))
+                                .OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToList();
+            if (missing.Count > 0 || extra.Count > 0)
             {
-                var missing = wantedOn.Where(s => !onNow.Contains(s.Device)).Select(s => s.Device).ToList();
-                Log.Error("[VDD] restore: 装回屏失败 rc=" + attachRc + " 期望=" + wantCount + " 实际=" + landed
+                Log.Error("[VDD] restore: 装回屏失败 attach_rc=" + attachRc + " cds_rc=" + cdsRc
+                          + " 期望=" + wantCount + " 实际=" + landed + " 桌面=" + onNow.Count
                           + (missing.Count > 0 ? " 缺=" + string.Join(",", missing) : "")
-                          + "（少屏就是失败：lastEnd 保持 dirty，置人工标记）");
+                          + (extra.Count > 0 ? " 多=" + string.Join(",", extra) : "")
+                          + "（少一块或冒出快照外的屏都算失败：lastEnd 保持 dirty，置人工标记）");
                 errors.Add("restore_incomplete before=" + wantCount + " after=" + landed);
+                if (extra.Count > 0)
+                {
+                    Log.Error("[VDD] restore: 快照外的屏 " + string.Join(",", extra)
+                              + "（不是这次会话的桌面组成部分，判 restore_extra）");
+                    errors.Add("restore_extra want=" + wantCount + " got=" + onNow.Count + " extra=" + string.Join(",", extra));
+                }
+            }
+            else if (cameBack.Count > 0)
+            {
+                Log.Warn("[VDD] restore: 比快照多装了 " + cameBack.Count + " 块（快照里记着、当时 attached=0，现在回到桌面）："
+                         + string.Join(",", cameBack) + "；快照要求挂着的是 " + wantCount + " 块，已全部到位，不算 restore_extra");
             }
             else
             {
-                Log.Info("复核通过：快照要求 " + wantCount + " 块屏全部在桌面上（实际挂着 " + onNow.Count + " 块，attached_off="
+                Log.Info("复核通过：快照要求 " + wantCount + " 块屏全部在桌面上，桌面也没有多出来的屏（attached_off="
                          + snapshot.Screens.Count(s => !s.Attached) + "）");
             }
             return errors;
@@ -2029,6 +2062,7 @@ namespace SunMoonLink.VddAssistant
             if (errors.Count > 0)
             {
                 var reason = errors.FirstOrDefault(e => e.StartsWith("restore_incomplete"))
+                             ?? errors.FirstOrDefault(e => e.StartsWith("restore_extra"))
                              ?? ("replay: " + string.Join("; ", errors));
                 Log.Error("装回/回放未完成，拒绝标 clean：" + string.Join("; ", errors));
                 // 置人工标记（走管道让服务用 SYSTEM 权限写），lastEnd 保持 dirty，退出码非 0
@@ -2315,7 +2349,7 @@ namespace SunMoonLink.VddAssistant
                                     var r = InSession.ReplayFromSnapshot();
                                     if (r == "OK") return 0;
                                     // 2 = 装回/复核没通过（少屏）：调用方必须按失败处理，不许当 exit=0
-                                    return r.StartsWith("ERR|restore_incomplete") ? 2 : 1;
+                                    return (r.StartsWith("ERR|restore_incomplete") || r.StartsWith("ERR|restore_extra")) ? 2 : 1;
                                 }
                             case "dump":
                                 return InSession.Dump() == "OK" ? 0 : 1;
@@ -2332,10 +2366,19 @@ namespace SunMoonLink.VddAssistant
                             case "hotkey-guard":
                                 return InSession.HotkeyGuard() == "OK" ? 0 : 1;
                             case "detach":
-                                // 演练用：--in-session detach \\.\DISPLAY2 把屏摘掉（等价独占关屏那一下）
+                                // 演练用：--in-session detach \\.\DISPLAY2 --drill 把屏摘掉（等价独占关屏那一下）。
+                                // 这是能真改拓扑的入口，生产环境不该随手能调 → 必须显式带 --drill（vdd_dev_mode 侧由 host 管 dryrun）。
                                 if (args.Length < 3) return 3;
+                                if (!args.Any(a => string.Equals(a, "--drill", StringComparison.OrdinalIgnoreCase)))
                                 {
                                     Log.Init(AssistantService.LogFile);
+                                    Log.Error("[VDD] detach 被拒：缺 --drill（这是能真摘屏的演练入口，生产路径不允许）");
+                                    Console.WriteLine("ERR|drill_required: detach 只在演练下允许（加 --drill）");
+                                    return 3;
+                                }
+                                {
+                                    Log.Init(AssistantService.LogFile);
+                                    Log.Warn("[VDD] 演练模式：detach " + args[2] + "（--drill 已显式声明）");
                                     var rc = Ccd.Detach(args[2]);
                                     Console.WriteLine(rc == 0 ? "OK|detached " + args[2] : "ERR|rc=" + rc);
                                     return rc == 0 ? 0 : 1;

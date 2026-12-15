@@ -1,0 +1,52 @@
+== 0.3-42 演练 case=failextra 2026-12-15 18:04:06 ==
+boot=2026-12-07 08:32:46 now=2026-12-15 18:04:06
+sunshine=Running assistant=Running
+host_exe=312332850B 17:57:23
+assistant_exe=69120B 18:02:31
+快照 lastEnd=clean
+原始快照已备份 -> C:\Users\26736\AppData\Local\Temp\snapshot-backup-20261215-180406.txt
+--- 注入的快照（只要求主屏，桌面上会多出别的屏） ---
+at=2026-12-15 18:04:06
+deviceState=disabled
+lastEnd=dirty
+screens_total=1
+screens_on=1
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+--- 跑恢复（应该判 restore_extra） ---
+$ VddAssistant.exe --in-session replay
+[2026-12-15 18:04:06.785] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 18:04:06.817] [INFO] [VDD] attach: 快照里的屏都还挂着，无需装回
+[2026-12-15 18:04:06.827] [INFO] 回放 \\.\DISPLAY1 → 2560x1440@180 @(0,0) primary rc=0
+[2026-12-15 18:04:06.839] [INFO] 应用显示更改 rc=0
+[2026-12-15 18:04:06.845] [ERROR] [VDD] restore: 装回屏失败 attach_rc=0 cds_rc=0 期望=1 实际=1 桌面=2 多=\\.\DISPLAY2（少一块或冒出快照外的屏都算失败：lastEnd 保持 dirty，置人工标记）
+[2026-12-15 18:04:06.845] [ERROR] [VDD] restore: 快照外的屏 \\.\DISPLAY2（不是这次会话的桌面组成部分，判 restore_extra）
+[2026-12-15 18:04:06.846] [ERROR] 装回/回放未完成，拒绝标 clean：restore_incomplete before=1 after=1; restore_extra want=1 got=2 extra=\\.\DISPLAY2
+OK|needs_manual set
+ERR|restore_incomplete before=1 after=1
+exit=2
+快照现在=lastEnd=dirty / needs-manual 存在=True
+needs-manual 内容: set_at=2026-12-15 18:04:06
+reason=restore_incomplete before=1 after=1
+--- 恢复窗口内 assistant.log（全量） ---
+[2026-12-15 18:04:06.772] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 18:04:06.785] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 18:04:06.817] [INFO] [VDD] attach: 快照里的屏都还挂着，无需装回
+[2026-12-15 18:04:06.827] [INFO] 回放 \\.\DISPLAY1 → 2560x1440@180 @(0,0) primary rc=0
+[2026-12-15 18:04:06.839] [INFO] 应用显示更改 rc=0
+[2026-12-15 18:04:06.845] [ERROR] [VDD] restore: 装回屏失败 attach_rc=0 cds_rc=0 期望=1 实际=1 桌面=2 多=\\.\DISPLAY2（少一块或冒出快照外的屏都算失败：lastEnd 保持 dirty，置人工标记）
+[2026-12-15 18:04:06.845] [ERROR] [VDD] restore: 快照外的屏 \\.\DISPLAY2（不是这次会话的桌面组成部分，判 restore_extra）
+[2026-12-15 18:04:06.846] [ERROR] 装回/回放未完成，拒绝标 clean：restore_incomplete before=1 after=1; restore_extra want=1 got=2 extra=\\.\DISPLAY2
+[2026-12-15 18:04:06.847] [ERROR] [VDD] manual flag set: reason=restore_incomplete before=1 after=1（vdd_needs_manual=1，lastEnd 保持 dirty）
+判定：exit=2（2=少屏/多屏失败），期望 2；dirty 保持=True
+真快照已还原，lastEnd=clean
+clear-manual -> HTTP/1.1 200 OK {"blocked":"","detail":"人工标记已清（reason=dryrun 多屏用例收尾）","error":"","ok":true,"step":"clear-manual","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+--- 复原后 dump ---
+$ VddAssistant.exe --in-session dump
+[2026-12-15 18:04:08.051] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+exit=0
+--- 结束：lastEnd=clean ---

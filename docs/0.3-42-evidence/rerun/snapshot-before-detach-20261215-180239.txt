@@ -1,0 +1,31 @@
+== 0.3-42 演练 case=snapshot tag=before-detach 2026-12-15 18:02:39 ==
+boot=2026-12-07 08:32:46 now=2026-12-15 18:02:40
+sunshine=Running assistant=Running
+host_exe=312332850B 17:57:23
+assistant_exe=69120B 18:02:31
+快照 lastEnd=clean
+--- 快照前 dump ---
+$ VddAssistant.exe --in-session dump
+[2026-12-15 18:02:40.190] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+exit=0
+--- 采快照 ---
+$ VddAssistant.exe --in-session snapshot
+[2026-12-15 18:02:40.390] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 18:02:40.457] [INFO] 交互会话采集快照：screen_total=2 挂着=2 被摘=0 设备态=disabled
+OK|snapshot saved
+exit=0
+--- session-snapshot.txt 原文 ---
+at=2026-12-15 18:02:40
+deviceState=disabled
+lastEnd=dirty
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+检查：attached=0 出现=False screens_total=2 screens_on=2
+--- 结束：lastEnd=dirty ---
