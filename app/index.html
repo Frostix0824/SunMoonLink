@@ -660,6 +660,17 @@ html[data-theme=light] .rstat{background:#fff;border-color:#e2e7ef;color:#2a3342
 html[data-theme=light] .rstat .sep{background:#d8dee8}
 html[data-theme=light] .rstat .k{color:#7a8496}
 html[data-theme=light] #rFps{color:#1f6fe5 !important}
+/* 0.3-17：帧合并标记与四数浮层（只展示统计，不提供任何「优化/降码」入口） */
+.frmark{flex:none;height:18px;padding:0 6px;border-radius:5px;background:rgba(255,176,32,.16);color:#ffc86b;font-size:10.5px;line-height:18px;border:1px solid rgba(255,176,32,.35);cursor:pointer}
+.frmark:hover{background:rgba(255,176,32,.3)}
+html[data-theme=light] .frmark{background:rgba(214,138,0,.12);color:#8a5a00;border-color:rgba(214,138,0,.3)}
+.frpop{position:fixed;left:0;top:0;display:none;z-index:40;min-width:150px;padding:8px 10px;border-radius:8px;background:rgba(16,20,28,.94);border:1px solid rgba(255,255,255,.16);color:#e9edf5;font-size:11.5px;line-height:19px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.frpop.show{display:block}
+.frpop .h{color:#9aa4b6;font-size:10.5px;margin-bottom:2px}
+.frpop .r{display:flex;justify-content:space-between;gap:14px}
+.frpop .r b{font-weight:600;font-variant-numeric:tabular-nums}
+.frpop .n{color:#9aa4b6}
+html[data-theme=light] .frpop{background:#fff;border-color:#dfe5ef;color:#2a3342;box-shadow:0 6px 20px rgba(24,34,52,.14)}
 .remote.full .rball{display:grid}
 .remote.noball .rball{display:none}
 .remote.nostat .rstat{display:none}
@@ -1308,7 +1319,9 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
           <span class="sep"></span>
           <span id="rTime" style="font-variant-numeric:tabular-nums">00:00:12</span>
           <span class="sep"></span>
-          <span id="rFps" style="color:#8fd8ff">144 fps</span>
+          <span id="rFps" style="color:#8fd8ff;cursor:pointer" data-act="frpop" data-t="r">144 fps</span>
+          <!-- 0.3-17：帧合并标记。占比 ≥30% 才出现；点开/悬停看 到达/解码/显示/合并 四个数（纯展示） -->
+          <button class="frmark" id="rMerge" style="display:none" data-act="frpop" data-t="r">帧合并</button>
           <span class="sep"></span>
           <span style="color:#5ee0a0">8 ms</span>
           <span class="sep"></span>
@@ -1337,12 +1350,15 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         <span class="sep"></span>
         <span id="fTime" style="font-variant-numeric:tabular-nums">00:00:12</span>
         <span class="sep"></span>
-        <span id="fFps" style="color:#8fd8ff">144 fps</span>
+        <span id="fFps" style="color:#8fd8ff;cursor:pointer" data-act="frpop" data-t="f">144 fps</span>
+        <button class="frmark" id="fMerge" style="display:none" data-act="frpop" data-t="f">帧合并</button>
         <span class="sep"></span>
         <span style="color:#5ee0a0">8 ms</span>
         <span class="sep"></span>
         <span class="cm">数字（仅UI）</span>
       </div>
+
+      <div class="frpop" id="frPop"></div>
 
       <div class="cguide" id="cguide"></div>
     </section>
@@ -2880,8 +2896,10 @@ const RMENUS = {
     ${rSel('码率','bps',BPS_LIST,'自动')}
     ${opt('bps','自动') === BPS_CUSTOM && bpsCustomMbps() ? `<div class="rhint">自定义 ${bpsCustomMbps()} Mbps = ${bpsCustomKbps()} kbps（原值透传，不封顶）</div>` : ''}
     ${rSw('HDR','hdr',S.tg.hdr)}
-    ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
-    ${rSel('解码方式','dec',['自动','软件解码（CPU）'],'自动')}`,
+    ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}`,
+    /* 0.3-40 B3：会话画质菜单不再有「软件解码（CPU）」。
+       软解入口只留设置页「解码方式」一轴（自动 / 仅硬解 / 仅软解），两处都能写盘、
+       语义还不一样是病根，所以这里直接收掉，不给第二份入口。见 docs/0.3-40-尾巴收口.md。 */
 
   win: () => `<div class="mt">窗口</div>
     ${rChips('屏幕模式',DISP_MODES,S.rd.dispMode,'@dispMode')}
@@ -3689,12 +3707,12 @@ function codecOrderRows(){
     </div>`;
   }).join('');
 }
-/* 0.3-40：这个下拉只剩「自动 / 软件解码（CPU）」——编码格式已经搬到设置页的「优先请求的编码格式」顺序，
-   不再在这里选。老配置里的格式值一律按「自动」处理（主进程 load() 也已经做过一次归位）。 */
+/* 0.3-40 B3（收法 a）：会话画质菜单的「解码方式」下拉已删除（软解入口只留设置页一轴）。
+   这里保留一个只读的兼容读取器：老配置里 opts.dec 无论存的是格式还是「软件解码」，
+   都当「自动」处理（格式已由 codecOrder 决定；软解意图已由 main/config.js 一次性迁进 opts.decMode）。
+   也就是说：这个函数永远不会再产生 --decoder-force 的第二个来源。 */
 function decOpt(){
-  const v = DEC_ALIAS[opt('dec','自动')] || opt('dec','自动');
-  if (DEC_MAP[v]) return '自动';
-  return v === '软件解码（CPU）' ? v : '自动';
+  return '自动';
 }
 
 function videoRequestOptions(dev){
@@ -3710,7 +3728,6 @@ function videoRequestOptions(dev){
     : pref.fps.mode === PREF_INHERIT ? gFps : PREF_FOLLOW;
   const bps = opt('bps','自动');
   const chroma = opt('chroma','4:2:0');
-  const dec = decOpt();
   const o = {};
   if(RES_MAP[res]){ o.width = RES_MAP[res][0]; o.height = RES_MAP[res][1]; o.label = res; }
   else if(res === '跟随控制端'){
@@ -3726,13 +3743,12 @@ function videoRequestOptions(dev){
   /* 0.3-40：格式只由设置页的顺序决定（会话菜单不再选格式）。
      顺序整串交给 core，由它按主机报的能力挨个试、退下一个并写日志。 */
   o.codecOrder = codecOrderCur();
-  /* 0.3-04 / 0.3-40：「软件解码（CPU）」不是编码家族，它是强制后端。
-     设置页「仅硬解 / 仅软解」是明确的两档，优先于会话菜单；自动档才沿用会话菜单的旧选项。
-     core 收到 --decoder-force 后失败要明报，不许偷偷换回去。 */
+  /* 0.3-40 B3（收法 a：合并）：解码后端只有一个入口 —— 设置页「解码方式」。
+     会话画质菜单的「软件解码（CPU）」已删除；老配置里那个值由 main/config.js 一次性迁成
+     opts.decMode='sw'（保留用户的意图，不静默丢弃）。这里不再有第二份 --decoder-force 来源。 */
   const dm = decModeOf();
   if(dm === 'hw') o.decoderForce = 'd3d11va';
   else if(dm === 'sw') o.decoderForce = 'software';
-  else if(DEC_FORCE[dec]) o.decoderForce = DEC_FORCE[dec];
   // 4:2:2 / 4:4:4 界面已标灰；老配置里若还存着 444 也不往下传，代码路径保留（命令行 --color 444 仍可用）
   if(chroma === '4:4:4' && !CHROMA_UNSUP[chroma]) o.color = 444;
   if(S.tg && S.tg.hdr) o.hdr = true;
@@ -3740,12 +3756,87 @@ function videoRequestOptions(dev){
 }
 
 /* 0.2-15：卡片底部读数（预算 / 实际码率 / 实测 / 帧尺寸）已移除。
-   保留这一处只为「同时串多台会共享带宽」的提示；状态本身改由顶栏与 toast 承担。 */
-function paintStats(){
+   保留这一处只为「同时串多台会共享带宽」的提示；状态本身改由顶栏与 toast 承担。 */function paintStats(){
+  paintFrames();
   const note = document.getElementById('videoBandNote');
   if(!note) return;
   const devs = new Set(S.tabs.map(x=>x.dev));
   note.style.display = devs.size > 1 ? '' : 'none';
+}
+
+/* ===================== 0.3-17：界面帧统计（只展示，不参与任何决策） =====================
+   口径见 docs/0.3-17-统计展示口径.md：
+   · 状态条的 fps 是「有效刷新 fps」= fr（core 解码出帧数）/ 窗口秒数，不是 au、不是字节推算。
+     静止桌面会明显低于请求帧率（例如请求 60、有效 28），这时必须同时给「帧合并」解释，
+     不许干巴巴报一个 28 让人以为卡了。
+   · 「帧合并」标记的判据：合并占比 mx/au ≥ 30%（MERGE_MARK_RATIO，与文档同一个数）。低于不标。
+   · 点开/悬停看四个数：到达(au) / 解码(fr) / 显示(本窗口) / 合并(mg)。合并 AU 个数与缺失(真缺帧)
+     分两行展示，绝不合成一个「丢帧」。
+   · mg/mx 无样本（-1，例如 AV1 一个 AU 都没数出来）显示「—（统计不可用）」，绝不显示 0。
+   · 这份统计只进显示：不改选档、不改码率、不改帧率，也不触发任何自动动作。 */
+const MERGE_MARK_RATIO = 0.30;
+function curFrames(){
+  const t = curTab();
+  if(!t) return null;
+  const s = typeof sessOf==='function' ? sessOf(t.id) : null;
+  return (s && s.frames) ? s.frames : null;
+}
+function frNumText(v){ return (v === null || v === undefined) ? '—' : String(v); }
+function framesSummary(f){
+  if(!f) return '';
+  const parts = [`到达 ${frNumText(f.au)} 帧`, `解码 ${frNumText(f.fr)} 帧`, `显示 ${frNumText(f.shown)} 帧`];
+  parts.push((f.mg === null || f.mx === null) ? '合并 —（统计不可用）' : `合并 ${f.mg} 个 AU（多出 ${f.mx} 帧）`);
+  parts.push(f.lost === null ? '缺失 —（统计不可用）' : `缺失 ${f.lost} 帧`);
+  return parts.join(' · ');
+}
+function paintFrames(){
+  const f = curFrames();
+  const fpsText = (f && typeof f.fps === 'number') ? `${f.fps} fps` : '— fps';
+  ['rFps','fFps'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    el.textContent = fpsText;
+    el.title = f ? ('有效刷新 fps（解码出帧 / 窗口）· ' + framesSummary(f)) : '有效刷新 fps（core 每 10 秒一行 VSTAT，还没出样本）';
+  });
+  const mark = !!(f && f.mergeRatio !== null && f.mergeRatio !== undefined && f.mergeRatio >= MERGE_MARK_RATIO);
+  ['rMerge','fMerge'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.style.display = mark ? '' : 'none';
+    el.title = f ? ((mark ? `帧合并 ${Math.round(f.mergeRatio*100)}%（mx/au） · ` : '') + framesSummary(f)) : '';
+  });
+  const pop = document.getElementById('frPop');
+  if(pop && pop.classList.contains('show')) fillFramesPop(pop);
+}
+function fillFramesPop(pop){
+  const f = curFrames();
+  if(!f){ pop.innerHTML = '<div class="h">还没有统计样本（core 每 10 秒输出一行 VSTAT）</div>'; return; }
+  const rows = [['到达', frNumText(f.au) + ' 帧'], ['解码', frNumText(f.fr) + ' 帧'], ['显示', frNumText(f.shown) + ' 帧']];
+  rows.push((f.mg === null || f.mx === null)
+    ? ['合并', '—（统计不可用）']
+    : ['合并', `${f.mg} 个 AU（多出 ${f.mx} 帧）`]);
+  rows.push(['缺失', f.lost === null ? '—（统计不可用）' : `${f.lost} 帧`]);
+  const head = `有效刷新 ${frNumText(f.fps)} fps · 窗口 ${frNumText(f.win)}s`
+    + (f.mergeRatio === null || f.mergeRatio === undefined ? ' · 合并占比 —' : ` · 合并占比 ${Math.round(f.mergeRatio*100)}%`);
+  pop.innerHTML = `<div class="h">${head}</div>`
+    + rows.map(([k,v])=>`<div class="r"><span class="n">${k}</span><b>${v}</b></div>`).join('');
+}
+function toggleFramesPop(which){
+  const pop = document.getElementById('frPop');
+  if(!pop) return;
+  if(pop.classList.contains('show')){ pop.classList.remove('show'); return; }
+  fillFramesPop(pop);
+  pop.classList.add('show');
+  const anchorId = which === 'f' ? 'fMerge' : 'rMerge';
+  const markEl = document.getElementById(anchorId);
+  const box = (markEl && markEl.style.display !== 'none') ? markEl : document.getElementById(which === 'f' ? 'fFps' : 'rFps');
+  const r = box ? box.getBoundingClientRect() : { left: 20, bottom: 60 };
+  pop.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - 240))) + 'px';
+  pop.style.top = Math.round(r.bottom + 6) + 'px';
+}
+function hideFramesPop(){
+  const pop = document.getElementById('frPop');
+  if(pop) pop.classList.remove('show');
 }
 
 /* ===================== 0.2-11 控制权：零轮询 =====================
@@ -4336,8 +4427,8 @@ function render(){
   const d = curDev();
   if(d){
     document.getElementById('rName').textContent = d.name;
-    const fe = document.getElementById('rFps');
-    if(fe) fe.textContent = fpsLabel();
+    /* 0.3-17：这里的 fps 由 paintFrames() 统一画（有效刷新 fps + 帧合并标记），
+       不再写「请求的帧率」——那会让人把静止桌面的低有效帧率误判成卡顿。 */
     const modeName = (MODES.find(m=>m.k===S.mode)||{}).n || '';
     const lst = d.screensList || [];
     let scrName = '虚拟屏';
@@ -4351,10 +4442,9 @@ function render(){
       scrName = (lst[S.screen]||{}).n || '显示器 1';
     }
     document.getElementById('rMode').textContent = modeName.replace('使用','') + ' · ' + scrName;
-    const fn = document.getElementById('fName'), fm = document.getElementById('fMode'), ff = document.getElementById('fFps');
+    const fn = document.getElementById('fName'), fm = document.getElementById('fMode');
     if(fn) fn.textContent = d.name;
     if(fm) fm.textContent = modeName.replace('使用','') + ' · ' + scrName;
-    if(ff) ff.textContent = fpsLabel();
   }
   applyTheme();
   applyScale();
@@ -5374,9 +5464,13 @@ document.addEventListener('click', async e=>{
     S.floats.forEach(f=>{ if(f.menu){ f.menu = null; dirty = true; } });
     if(dirty) renderFloatMenus();
   }
+  /* 0.3-17：点别处就收起四数浮层（浮层和「帧合并」/fps 本身除外） */
+  if(!e.target.closest('#frPop') && !e.target.closest('[data-act="frpop"]')) hideFramesPop();
   const el = e.target.closest('[data-act]');
   if(!el) return;
   const act = el.dataset.act;
+
+  if(act==='frpop'){ toggleFramesPop(el.dataset.t || 'r'); return; }
 
   if(act==='mountvideo'){ videoToggle(); return; }
 
@@ -5426,7 +5520,8 @@ document.addEventListener('click', async e=>{
       return;
     }
     if(k[0] === '@') S.rd[k.slice(1)] = v; else S.opts[k] = v;
-    if(k === 'fpsSel'){ const fe = document.getElementById('rFps'); if(fe) fe.textContent = fpsLabel(); }
+    /* 0.3-17：改请求帧率不再改写状态条那个 fps —— 那里现在是「有效刷新 fps」（实测），
+       改了请求值就变成假读数。换档只影响下一场，这里的实测数字等新窗口自己更新。 */
     renderMenu();
     renderFloatMenus();
     return;
@@ -6448,6 +6543,9 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
     }
     if(!s) return;
     s.status = st;
+    /* 0.3-17：这一路最新的统计窗口（只做展示；没有任何分支拿它改参数） */
+    if(st.frames) s.frames = st.frames;
+    paintFrames();
     const isActive = !!curTab() && curTab().id === s.tabId;
     const btn = document.getElementById('videoReconnect');
     // 暂停：链路抖动，画面还没回来。输入已停发但没补松（按住的键保持按着），先别说"断开"。

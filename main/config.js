@@ -418,41 +418,59 @@ function createConfigStore(userDataDir) {
         raw.devices = seedDevices();
         raw.devicesSeeded = true;
       }
-      // 0.2-19 步骤0：旧配置 AV1/HEVC 一次性迁移到 H.264，只迁一次。
-      // 标记 codecMigrated=true 之后，用户手动改回 AV1/HEVC 也绝不覆盖。
+      /* 0.3-40 B2（本卡收口）：编码格式的一次性迁移，只「归位等于当年默认值的项」。
+         当年默认值 = H.264（设置页 codec=['H.264']、会话下拉 opts.dec='H.264 编码'）。
+         用户显式设过 AV1 / HEVC 的，一律保留：写进「优先请求的编码格式」顺序的首位，
+         绝不再像老逻辑那样整串压回 H.264 —— 那等于静默改掉用户的选择。
+         两个标记各只跑一次；跑过之后用户再改格式/改后端都不会被覆盖。 */
+      let codecMigratedNow = false;
+      const fmtKeyOf = (v) => {
+        const s = String(v || '').trim();
+        if (/av1/i.test(s)) return 'av1';
+        if (/hevc|h\.?26[45]/i.test(s)) return 'hevc';
+        if (/h\.?264/i.test(s)) return 'h264';
+        return '';
+      };
       if (isPlainObject(raw) && raw.codecMigrated !== true) {
-        const legacy = [];
-        const note = (v) => {
-          const k = String(v || '').trim();
-          if (k && !legacy.includes(k)) legacy.push(k);
+        const explicitFmt = [];
+        const keepFmt = (v) => {
+          const f = fmtKeyOf(v);
+          if (f && f !== 'h264' && !explicitFmt.includes(f)) explicitFmt.push(f);
         };
-        // 1) 设置页「解码器优先级」数组（历史落盘是中文文案 AV1/H.265/H.264，也兼容小写核心值）
-        if (Array.isArray(raw.codec)) {
-          for (const c of raw.codec) {
-            if (/^(av1|hevc|h\.?265)$/i.test(String(c || '').trim())) note(c);
-          }
-        }
-        // 2) 会话弹窗解码器下拉（opts.dec，历史值可能是「AV1 硬解」或核心值 av1/hevc）
-        const decRaw = isPlainObject(raw.opts) ? String(raw.opts.dec || '') : '';
-        if (/av1/i.test(decRaw)) note('AV1');
-        else if (/hevc|h\.?265/i.test(decRaw)) note('H.265');
-        if (legacy.length) {
+        if (Array.isArray(raw.codec)) for (const c of raw.codec) keepFmt(c);
+        if (isPlainObject(raw.opts)) keepFmt(raw.opts.dec);
+        if (explicitFmt.length) {
+          // 显式选过：提到顺序最前，其余按新默认补齐；codec 数组与 opts.dec 都不动用户的格式值
+          const order = explicitFmt.slice(0, 3);
+          for (const f of ['av1', 'hevc', 'h264']) if (!order.includes(f)) order.push(f);
+          raw.codecOrder = order;
+          console.log(`SMLCodec: keep explicit format ${explicitFmt.join(',')} -> codecOrder=${order.join(',')}`);
+        } else {
+          // 等于当年默认值（H.264）：归位，不写任何用户偏好
           raw.codec = ['H.264'];
-          if (isPlainObject(raw.opts) && /av1|hevc|h\.?265/i.test(String(raw.opts.dec || ''))) {
-            raw.opts.dec = 'H.264 编码';
-          }
-          for (const old of legacy) console.log(`SMLCodec: migrated ${old}→h264`);
         }
         raw.codecMigrated = true;
+        codecMigratedNow = true;
       }
-      /* 0.3-40：opts.dec 从「格式选择」改成「自动 / 软件解码」。老配置里的格式值一次性归位，
-         让设置页的格式顺序成为唯一来源；decFollowOrder 只迁一次。 */
+      /* 0.3-40 B3（收法 a：合并）：opts.dec 不再是「格式选择」也不是「软解开关」。
+         老值一次性处理：格式值归「自动」（格式交给 codecOrder）；
+         「软件解码」这种显式软解意图，迁进后端轴 opts.decMode='sw'，不静默丢弃。
+         decFollowOrder 只跑一次。 */
       let decFollowMigrated = false;
       if (isPlainObject(raw) && raw.decFollowOrder !== true) {
         const decRaw = isPlainObject(raw.opts) ? String(raw.opts.dec || '') : '';
-        if (/av1|hevc|h\.?26[45]/i.test(decRaw)) {
+        if (isPlainObject(raw.opts) && fmtKeyOf(decRaw)) {
+          if (/软件解码|software/i.test(decRaw)) {
+            if (!raw.opts.decMode) raw.opts.decMode = 'sw';
+            console.log(`SMLCodec: opts.dec ${decRaw} → decMode=sw（软解入口收到设置页一轴）`);
+          } else {
+            console.log(`SMLCodec: opts.dec ${decRaw} → 自动（格式改由设置页顺序决定）`);
+          }
           raw.opts.dec = '自动';
-          console.log(`SMLCodec: opts.dec ${decRaw} → 自动（格式改由设置页顺序决定）`);
+        } else if (isPlainObject(raw.opts) && /软件解码|software/i.test(decRaw)) {
+          if (!raw.opts.decMode) raw.opts.decMode = 'sw';
+          raw.opts.dec = '自动';
+          console.log(`SMLCodec: opts.dec ${decRaw} → decMode=sw（软解入口收到设置页一轴）`);
         }
         raw.decFollowOrder = true;
         decFollowMigrated = true;
@@ -484,8 +502,7 @@ function createConfigStore(userDataDir) {
       }
       data = normalize(raw);
       // 迁移结果立刻落盘，避免渲染层还没保存就退出、下次启动重复判定
-      if (vrrDropped || decFollowMigrated || pairingSecretMigrated || pairingSecretPlainRemoved ||
-          (isPlainObject(raw) && raw.codecMigrated === true)) writeNow(true);
+      if (vrrDropped || codecMigratedNow || decFollowMigrated || pairingSecretMigrated || pairingSecretPlainRemoved) writeNow(true);
     } catch (err) {
       if (err && err.code === 'ENOENT') {
         // 全新安装：不给假设备，列表空着等用户添加
