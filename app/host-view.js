@@ -47,7 +47,7 @@
      按钮叫「停止服务」，横幅上写明会立刻断开所有正在连接的设备（实测：服务停止过程中 core 主动通知客户端终止，客户端立刻收到断连，不是等超时），验收文档记一笔。
      触发只有三处：进本机页、点刷新、窗口重获焦点 / 从最小化恢复。不加轮询、不加定时器。
      没有会话时容器是空 div（display:none），不占位。 */
-  const SESS = { count: 0, names: [], at: 0 };
+  const SESS = { count: 0, names: [], at: 0, apiDown: false };
   let SESS_DISMISSED = false;   // 只存内存：本次运行点了「了解」就不再弹，重启复位
 
   function bannerBlock() {
@@ -57,6 +57,20 @@
   function paintBanner() {
     const box = $('hostSessionBanner');
     if (!box) return;
+    /* 0.3-41 收尾：网页端（47990）不通时 /api/clients/list 读不到，被控中横幅不许一片空白——
+       分不清「没人连」和「读不到」，就照实说「主机未响应（网页端未启用）」，带一颗刷新。 */
+    if (SESS.apiDown && !SESS.count) {
+      box.style.display = '';
+      box.innerHTML = `
+        <div class="panel host-block host-banner" style="border-color:#4a3a1f;background:#241d10">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="font-weight:600;color:#e8d3a1">主机未响应（网页端未启用）</span>
+            <span class="host-mute" style="flex:1;min-width:200px">读不到 /api/clients/list，暂时无法确认是否有人在控制；服务起来后点「刷新」</span>
+            <button class="btn-mini" data-host-act="sess-refresh">刷新</button>
+          </div>
+        </div>`;
+      return;
+    }
     if (!SESS.count || SESS_DISMISSED) {
       box.style.display = 'none';
       box.innerHTML = '';
@@ -78,11 +92,18 @@
   async function refreshSession() {
     const h = hostApi();
     if (!h || typeof h.clients !== 'function') return SESS;
+    /* host:clients 失败时返回 []（主进程吞掉错误），所以「通不通」单独问一次 clientsState，
+       不能拿空数组当「没人连」。 */
+    let apiOk = true;
+    if (typeof h.clientsState === 'function') {
+      try { const st = await h.clientsState(); apiOk = !!(st && st.ok); } catch (e) { apiOk = false; }
+    }
     let list = [];
-    try { list = await h.clients(); } catch (e) { list = []; }
+    try { list = await h.clients(); } catch (e) { list = []; apiOk = false; }
     const active = (Array.isArray(list) ? list : []).filter((c) => c && c.streaming);
     SESS.count = active.length;
     SESS.names = active.map((c) => String(c.name || ''));
+    SESS.apiDown = !apiOk;
     SESS.at = Date.now();
     paintBanner();
     return SESS;
@@ -311,6 +332,8 @@
       else if (act === 'sess-dismiss') {
         SESS_DISMISSED = true;   // 只关这一条，本次运行不再弹
         paintBanner();
+      } else if (act === 'sess-refresh') {
+        await refreshSession();   // 网页端起来后点它，横幅跟着变
       } else if (act === 'sess-stop') {
         await hostApi().stop();  // 降级：断的是所有连接，横幅上已写明
         SESS.count = 0; SESS.names = []; SESS.at = Date.now();

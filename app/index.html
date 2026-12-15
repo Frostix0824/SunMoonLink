@@ -1840,6 +1840,30 @@ function renderTabs(){
 }
 
 /* ===================== 中栏：设备 / 设置二级菜单 ===================== */
+/* 0.3-41 收尾：左栏「其它设备」的名单来自本机 core 47990 的 /api/clients/list
+   （confighttp 没监听 / 服务没起时这条读不到）。网页端不通时不许装成「没有设备」。
+   状态放模块级：一次渲染只问一次、问完钉住；点「刷新」「重试」才重新问。
+   桥名是 window.sunmoon.host.clientsState（preload 里的 host 分组），别写成 renderer。 */
+const HOSTAPI = { checked: false, busy: false, ok: true, at: 0, err: '' };
+function hostApiProbe(after){
+  if(HOSTAPI.checked || HOSTAPI.busy) return;
+  const h = window.sunmoon && window.sunmoon.host;
+  if(!h || typeof h.clientsState !== 'function'){ HOSTAPI.ok = true; HOSTAPI.checked = true; return; }
+  HOSTAPI.busy = true;
+  h.clientsState().then(r=>{
+    HOSTAPI.ok = !!(r && r.ok);
+    HOSTAPI.err = String((r && r.error) || '');
+  }).catch(e=>{
+    HOSTAPI.ok = false; HOSTAPI.err = String((e && e.message) || e);
+  }).then(()=>{
+    HOSTAPI.busy = false; HOSTAPI.checked = true; HOSTAPI.at = Date.now();
+    try{ if(after) after(); }catch(_){}
+  });
+}
+const OTHERS_EMPTY = () => HOSTAPI.ok
+  ? '还没有设备。点右上角 + ，填对方 IP 和配对密码配对一台。'
+  : '主机未响应（网页端未启用）';
+
 function renderPane(){
   const pane = document.getElementById('devpane');
   // 左栏列表也是整段重建的：换页回顶部，同页刷新（点卡片、设置里拨开关）保留位置
@@ -1858,6 +1882,9 @@ function renderPane(){
     putScroll([{ sel:'#devpane .dp-list', y: paneY }]);
     return;
   }
+
+  /* 0.3-41 收尾：左栏「其它设备」的名单来自本机 core 47990 的 /api/clients/list
+     （confighttp 没监听 / 服务没起时这条读不到）。网页端不通时不许装成「没有设备」。 */
 
   const all = Object.values(DEVICES);
   const me = all.filter(d=>d.self);
@@ -1894,9 +1921,13 @@ function renderPane(){
     </div>
     <div class="dp-list">
       <div class="grp">本机</div>${me.map(item).join('')}
-      <div class="grp">其它设备</div>${others.length ? others.map(item).join('')
-        : '<div class="dp-empty">还没有设备。点右上角 + ，填对方 IP 和配对密码配对一台。</div>'}
+      <div class="grp">其它设备</div>${others.map(item).join('')}
+      ${HOSTAPI.ok
+        ? (others.length ? '' : `<div class="dp-empty">${OTHERS_EMPTY()}</div>`)
+        : `<div class="dp-empty" data-hostapi="down">${OTHERS_EMPTY()}<br><button class="mini" data-act="retryClients" style="margin-top:8px">重试</button></div>`}
     </div>`;
+  /* 探针只在左栏在场时才问；结果回来只重画左栏（renderPane），不整页 render，避免无限重绘。 */
+  hostApiProbe(()=>{ if(S.view !== 'settings'){ try{ renderPane(); }catch(_){} } });
   putScroll([{ sel:'#devpane .dp-list', y: paneY }]);
 }
 
@@ -5881,9 +5912,20 @@ document.addEventListener('click', async e=>{
     /* 0.2-20：刷新只做「名单 ⇄ 卡片」镜像 + 左栏重绘。
        不再顺手 loadSelfHardware(true)（那会同步拉起 PowerShell，冷启动 0.5–1.5 秒），
        也不再让 HostView.refreshAll 去逐台探活。硬件只在启动和进「设备信息」时查。 */
+    HOSTAPI.checked = false;   // 0.3-41 收尾：刷新也重问一次「主机网页端通不通」
     await smlDeviceApi('list');
     render();
     toast('设备列表已刷新');
+    return;
+  }
+  if(act==='retryClients'){
+    /* 0.3-41 收尾：「主机未响应（网页端未启用）」旁边那颗重试。网页端恢复后点它，
+       先重问一次探针，再走一遍名单同步；名单回来就正常画卡片，没回来继续灰字。 */
+    HOSTAPI.checked = false;
+    try{ await syncDeviceListFromCerts(true, 'retry'); }catch(_){}
+    hostApiProbe(()=>{ try{ renderPane(); }catch(_){} });
+    render();
+    toast(HOSTAPI.ok ? '正在重试…' : '主机仍未响应，等网页端起来后再点一次', 3000);
     return;
   }
   if(act==='fold'){
