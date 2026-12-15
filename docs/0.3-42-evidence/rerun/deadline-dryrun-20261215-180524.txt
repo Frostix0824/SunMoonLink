@@ -1,0 +1,27 @@
+== 0.3-42 演练 case=deadline（演练模式） 2026-12-15 18:05:24 ==
+boot=2026-12-07 08:32:46 now=2026-12-15 18:05:25
+sunshine=Running assistant=Running
+host_exe=312332850B 17:57:23
+assistant_exe=69120B 18:02:31
+快照 lastEnd=clean
+arm 30|40|dryrun -> OK|armed deadline=40s hotkey_guard=ok dryrun=1   @18:05:25
+等到 18:06:11（arm 后 46s）
+快照 lastEnd=clean / needs-manual 存在=False
+--- dump ---
+$ VddAssistant.exe --in-session dump
+[2026-12-15 18:06:11.499] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+exit=0
+--- 到期窗口内 assistant.log（全量，不裁剪） ---
+[2026-12-15 18:05:25.265] [INFO] hotkey-guard：Ctrl+Alt+Shift+F 已注册（交互会话内），等待用户强制恢复
+[2026-12-15 18:05:25.344] [INFO] hotkey_guard=ok（Ctrl+Alt+Shift+F 已注册在交互会话）
+[2026-12-15 18:05:25.344] [WARN] [VDD] 演练模式：arm：看门狗 30s、硬上限 40s，hotkey_guard=ok
+[2026-12-15 18:06:05.575] [ERROR] [VDD] assistant deadline: 40s 到期，自行恢复（演练模式：抑制真实恢复）
+[2026-12-15 18:06:05.575] [WARN] [VDD] 演练模式：兜底到期（deadline）不动显示拓扑、不改 lastEnd、不调 SetDisplayConfig/ChangeDisplaySettingsEx
+[2026-12-15 18:06:05.609] [INFO] hotkey-guard：收到停止标记，退出
+[2026-12-15 18:06:11.499] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+--- 结束：lastEnd=clean ---

@@ -1,0 +1,29 @@
+== 0.3-42 演练 case=detach 2026-12-15 18:02:42 ==
+boot=2026-12-07 08:32:46 now=2026-12-15 18:02:42
+sunshine=Running assistant=Running
+host_exe=312332850B 17:57:23
+assistant_exe=69120B 18:02:31
+快照 lastEnd=dirty
+$ VddAssistant.exe --in-session detach \\.\DISPLAY2 --drill
+[2026-12-15 18:02:42.312] [WARN] [VDD] 演练模式：detach \\.\DISPLAY2（--drill 已显式声明）
+[2026-12-15 18:02:42.348] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 18:02:42.980] [WARN] [VDD] detach（演练用）: \\.\DISPLAY2 SetDisplayConfig rc=0
+OK|detached \\.\DISPLAY2
+exit=0
+--- 摘屏后 dump ---
+$ VddAssistant.exe --in-session dump
+[2026-12-15 18:02:46.419] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+screens=2 on=1 off=1
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) off(attached=0)
+ccd_paths=1 active=1
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+exit=0
+--- assistant.log 尾部 6 行 ---
+[2026-12-15 18:02:40.586] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 18:02:40.589] [INFO] 会话前快照已落盘（来源=交互会话，设备当前 disabled）
+[2026-12-15 18:02:42.312] [WARN] [VDD] 演练模式：detach \\.\DISPLAY2（--drill 已显式声明）
+[2026-12-15 18:02:42.348] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 18:02:42.980] [WARN] [VDD] detach（演练用）: \\.\DISPLAY2 SetDisplayConfig rc=0
+[2026-12-15 18:02:46.419] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+--- 结束：lastEnd=dirty ---

@@ -1,0 +1,56 @@
+== 0.3-42 演练 case=failmissing 2026-12-15 18:04:04 ==
+boot=2026-12-07 08:32:46 now=2026-12-15 18:04:04
+sunshine=Running assistant=Running
+host_exe=312332850B 17:57:23
+assistant_exe=69120B 18:02:31
+快照 lastEnd=clean
+原始快照已备份 -> C:\Users\26736\AppData\Local\Temp\snapshot-backup-20261215-180404.txt
+--- 注入的快照（要求一块并不存在的屏 \\.\DISPLAY9 回桌面） ---
+at=2026-12-15 18:04:04
+deviceState=disabled
+lastEnd=dirty
+screens_total=3
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|off|attached=0|mode_ok=1
+screen=\\.\DISPLAY9|1920|1080|60|-3840|0|secondary|attached=1|mode_ok=1
+--- 跑恢复（应该判失败） ---
+$ VddAssistant.exe --in-session replay
+[2026-12-15 18:04:04.487] [WARN] 回放前快照：screens_total=3 screens_on=2 attached_off=1（被摘屏要装回）
+[2026-12-15 18:04:04.514] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 18:04:04.528] [ERROR] [VDD] attach: 路径表里找不到被摘屏：\\.\DISPLAY9（改走 SDC_TOPOLOGY_EXTEND）
+[2026-12-15 18:04:04.561] [WARN] [VDD] attach: SDC_APPLY|SDC_TOPOLOGY_EXTEND rc=0 目标=\\.\DISPLAY9
+[2026-12-15 18:04:04.600] [INFO] 回放 \\.\DISPLAY1 → 2560x1440@180 @(0,0) primary rc=0
+[2026-12-15 18:04:04.613] [INFO] 应用显示更改 rc=0
+[2026-12-15 18:04:04.622] [ERROR] [VDD] restore: 装回屏失败 attach_rc=0 cds_rc=0 期望=2 实际=1 桌面=2 缺=\\.\DISPLAY9（少一块或冒出快照外的屏都算失败：lastEnd 保持 dirty，置人工标记）
+[2026-12-15 18:04:04.622] [ERROR] 装回/回放未完成，拒绝标 clean：屏幕未挂上: \\.\DISPLAY9（装回后仍不在桌面）; restore_incomplete before=2 after=1
+OK|needs_manual set
+ERR|restore_incomplete before=2 after=1
+exit=2
+快照现在=lastEnd=dirty / needs-manual 存在=True
+needs-manual 内容: set_at=2026-12-15 18:04:04
+reason=restore_incomplete before=2 after=1
+--- 恢复窗口内 assistant.log（全量） ---
+[2026-12-15 18:04:04.478] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 18:04:04.487] [WARN] 回放前快照：screens_total=3 screens_on=2 attached_off=1（被摘屏要装回）
+[2026-12-15 18:04:04.514] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 18:04:04.528] [ERROR] [VDD] attach: 路径表里找不到被摘屏：\\.\DISPLAY9（改走 SDC_TOPOLOGY_EXTEND）
+[2026-12-15 18:04:04.561] [WARN] [VDD] attach: SDC_APPLY|SDC_TOPOLOGY_EXTEND rc=0 目标=\\.\DISPLAY9
+[2026-12-15 18:04:04.600] [INFO] 回放 \\.\DISPLAY1 → 2560x1440@180 @(0,0) primary rc=0
+[2026-12-15 18:04:04.613] [INFO] 应用显示更改 rc=0
+[2026-12-15 18:04:04.622] [ERROR] [VDD] restore: 装回屏失败 attach_rc=0 cds_rc=0 期望=2 实际=1 桌面=2 缺=\\.\DISPLAY9（少一块或冒出快照外的屏都算失败：lastEnd 保持 dirty，置人工标记）
+[2026-12-15 18:04:04.622] [ERROR] 装回/回放未完成，拒绝标 clean：屏幕未挂上: \\.\DISPLAY9（装回后仍不在桌面）; restore_incomplete before=2 after=1
+[2026-12-15 18:04:04.623] [ERROR] [VDD] manual flag set: reason=restore_incomplete before=2 after=1（vdd_needs_manual=1，lastEnd 保持 dirty）
+判定：exit=2（2=少屏/多屏失败），期望 2；dirty 保持=True
+真快照已还原，lastEnd=clean
+clear-manual -> HTTP/1.1 200 OK {"blocked":"","detail":"人工标记已清（reason=dryrun V3 收尾）","error":"","ok":true,"step":"clear-manual","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+--- 复原后 dump ---
+$ VddAssistant.exe --in-session dump
+[2026-12-15 18:04:05.843] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+exit=0
+--- 结束：lastEnd=clean ---

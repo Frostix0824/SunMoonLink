@@ -1,0 +1,43 @@
+== 0.3-42 演练 case=hostdryrun 2026-12-15 18:04:25 ==
+boot=2026-12-07 08:32:46 now=2026-12-15 18:04:25
+sunshine=Running assistant=Running
+host_exe=312332850B 17:57:23
+assistant_exe=69120B 18:02:31
+快照 lastEnd=clean
+--- 产品路径：POST /sml/vdd/prepare {"mode":"dryrun"} ---
+$ curl --cert client.pfx -X POST https://127.0.0.1:47984/sml/vdd/prepare -d {"mode":"dryrun"}   @18:04:25
+返回体: HTTP/1.1 200 OK {"blocked":"","detail":"mode=dryrun assistant=OK|armed deadline=40s hotkey_guard=ok dryrun=1 hotkey_guard=ok","error":"","ok":true,"step":"done","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+status（arm 后）: HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name=（空） armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+快照 lastEnd=clean / needs-manual 存在=False
+--- 不 confirm，等 host 看门狗(30s) 与助手 deadline(40s) 都过期 ---
+等到 18:05:17
+status（过期后）: HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name=（空） armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+快照 lastEnd=clean / needs-manual 存在=False
+--- dump ---
+$ VddAssistant.exe --in-session dump
+[2026-12-15 18:05:18.852] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+exit=0
+--- 窗口内 assistant.log（全量，逐行看有没有 SetDisplayConfig/回放/clean） ---
+[2026-12-15 18:04:26.433] [INFO] hotkey-guard：Ctrl+Alt+Shift+F 已注册（交互会话内），等待用户强制恢复
+[2026-12-15 18:04:26.483] [INFO] hotkey_guard=ok（Ctrl+Alt+Shift+F 已注册在交互会话）
+[2026-12-15 18:04:26.483] [WARN] [VDD] 演练模式：arm：看门狗 30s、硬上限 40s，hotkey_guard=ok
+[2026-12-15 18:04:27.607] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 18:05:06.545] [ERROR] [VDD] assistant deadline: 40s 到期，自行恢复（演练模式：抑制真实恢复）
+[2026-12-15 18:05:06.545] [WARN] [VDD] 演练模式：兜底到期（deadline）不动显示拓扑、不改 lastEnd、不调 SetDisplayConfig/ChangeDisplaySettingsEx
+[2026-12-15 18:05:06.570] [INFO] hotkey-guard：收到停止标记，退出
+[2026-12-15 18:05:18.704] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0003 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&F868FB5&0&UID256，当前已禁用）
+[2026-12-15 18:05:18.852] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+检查：真实 SetDisplayConfig 调用行=0 / 回放行=0 / 标 clean 行=0
+--- 窗口内 sunshine.log 的 VDD 行 ---
+[2026-12-15 18:04:26.280]: Warning: [VDD] dryrun: 演练模式（不改任何拓扑）屏数=2/4，看门狗 30s（vdd_confirm_timeout_sec），助手硬上限 40s
+[2026-12-15 18:04:26.484]: Warning: [VDD] dryrun: 下发助手 arm 30|40|dryrun → OK|armed deadline=40s hotkey_guard=ok dryrun=1
+[2026-12-15 18:04:26.534]: Warning: [VDD] dryrun: 状态机已 armed（助手=OK|armed deadline=40s hotkey_guard=ok dryrun=1，hotkey_guard=ok）
+[2026-12-15 18:04:26.535]: Warning: [VDD] watchdog: 已 arm（armedAt=2026-12-15 18:04:26，30s 内等首帧确认）
+[2026-12-15 18:04:56.101]: Error: [VDD] watchdog: 30s 未收到会话确认，强制恢复（armedAt=2026-12-15 18:04:26) [src/sml/vdd_extend.cpp:1333:watchdog_loop]
+[2026-12-15 18:04:56.101]: Warning: [VDD] dryrun: 演练模式，跳过全部拓扑操作（why=watchdog:timeout），屏与设备一律不动
+--- 结束：lastEnd=clean ---
