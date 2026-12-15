@@ -1,0 +1,24 @@
+# 0.3-11-10 A3 负例：安装目录里仍是 0.3-45 的旧 host（47990 绑 0.0.0.0），host-setup.ps1 必须在 A3 处失败（exit 5）
+# 时间：2026-12-15 23:09:30
+assets\web removed: True
+exit=5
+Copy-Item : The process cannot access the file 'C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe' beca
+use it is being used by another process.
+At D:\dev\SunMoonLink\installer\host-setup.ps1:764 char:1
++ Copy-Item -LiteralPath (Join-Path $assistantSrc 'VddAssistant.exe') - ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Copy-Item], IOException
+    + FullyQualifiedErrorId : System.IO.IOException,Microsoft.PowerShell.Commands.CopyItemCommand
+ 
+
+== netstat 47990 ==
+  TCP    0.0.0.0:47990          0.0.0.0:0              LISTENING       43624
+== tail install-log ==
+[2026-12-15 23:09:43] assistant: WAIT_HINT          : 0x7d0
+[2026-12-15 23:09:43] assistant: PID                : 10204
+[2026-12-15 23:09:43] assistant: FLAGS              :
+[2026-12-15 23:09:43] assistant --install rc=0
+[2026-12-15 23:09:44] assistant service: status=Running startType=Automatic
+[2026-12-15 23:09:44] assert 0.3-11 C1 ok: no assets\web in the package
+[2026-12-15 23:09:44] FATAL 0.3-11 A3: 47990 listens on [0.0.0.0] — it must be 127.0.0.1 only
+[2026-12-15 23:09:44] install ABORTED (exit 5): management listener is not loopback-only. log=C:\Program Files\SunMoonLink\backup\install-log.txt

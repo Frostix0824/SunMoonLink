@@ -1,0 +1,27 @@
+== host addresses ==
+
+IPAddress       InterfaceAlias
+---------       --------------
+169.254.86.113  以太网 3
+192.168.192.2   ZeroTier One [b6079f73c6fc33ef]
+169.254.235.102 蓝牙网络连接
+169.254.83.107  Tailscale
+10.126.126.2    et_13_pgyl
+169.254.147.111 本地连接 4
+169.254.85.111  本地连接* 10
+169.254.3.205   本地连接 3
+169.254.74.59   本地连接* 9
+169.254.144.50  本地连接
+169.254.69.20   以太网
+192.168.2.177   WLAN
+169.254.191.253 本地连接 2
+
+
+== Test-NetConnection 10.126.126.2 47990 ==
+TcpTestSucceeded=False
+== Test-NetConnection 192.168.2.177 47990 ==
+TcpTestSucceeded=False
+== Test-NetConnection 192.168.192.2 47990 ==
+TcpTestSucceeded=False
+== HTTPS request to non-loopback IP ==
+failed: 由于目标计算机积极拒绝，无法连接。 (192.168.2.177:47990)

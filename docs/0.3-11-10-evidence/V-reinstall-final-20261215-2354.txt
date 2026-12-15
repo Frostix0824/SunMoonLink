@@ -1,0 +1,17 @@
+# Final-package reinstall re-check (App repacked with the final smcore.exe)
+# App installer: dist\SunMoonLink-Setup-0.2.0.exe = 221439947 B / 2026.12.15 23:52:18
+# Installer silent install (/S); install-log tail:
+assert 0.3-11 C1 ok: no assets\web in the package
+assert 0.3-11 A3 ok: 47990 listeners = 127.0.0.1 (loopback only)
+final: status=Running
+
+# V1 (final install): netstat :47990 LISTENING line
+TCP    127.0.0.1:47990        0.0.0.0:0              LISTENING       43024
+
+# packaged smcore.exe == repo smcore.exe (V5 ran this same binary)
+C:\Program Files\SunMoonLink\resources\core\smcore.exe 3A1FB5EEAE1732178299B0D07EB4BD39BE47CDC56E1669F52B8471BD6AFF48B9
+repo core\build\Release\smcore.exe                        3A1FB5EEAE1732178299B0D07EB4BD39BE47CDC56E1669F52B8471BD6AFF48B9
+
+# V7 root page
+GET https://127.0.0.1:47990/ -> 200 text/plain; charset=utf-8
+body: API-only notice; no web-UI-missing / incomplete / repair wording

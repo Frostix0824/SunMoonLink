@@ -1,0 +1,43 @@
+B4：本机令牌四种失败的可读错误（每例前先解绑，确保真的走到批准分支）
+
+== case: missing ==
+config dir: C:\Users\26736\AppData\Local\Temp\sml-tokencase-missing-105a4830
+配对模式 host=127.0.0.1 pin=1234 设备名=B4-TEST（连接检查 5 秒，批准等待 12 秒）
+  本机配对：本地令牌文件缺失：C:\Users\26736\AppData\Local\Temp\sml-tokencase-missing-105a4830\local-auth.token（需要在主机侧点允许）
+  配对第 1 步：主机拒绝（paired=0）
+SMLPAIR result=pair_failed
+exit=14
+
+== case: empty ==
+config dir: C:\Users\26736\AppData\Local\Temp\sml-tokencase-empty-3b6dde44
+配对模式 host=127.0.0.1 pin=1234 设备名=B4-TEST（连接检查 5 秒，批准等待 12 秒）
+  本机配对：本地令牌文件是空的：C:\Users\26736\AppData\Local\Temp\sml-tokencase-empty-3b6dde44\local-auth.token（需要在主机侧点允许）
+  配对第 1 步：主机拒绝（paired=0）
+SMLPAIR result=pair_failed
+exit=14
+
+== case: wrong ==
+config dir: C:\Users\26736\AppData\Local\Temp\sml-tokencase-wrong-78163958
+配对模式 host=127.0.0.1 pin=1234 设备名=B4-TEST（连接检查 5 秒，批准等待 12 秒）
+  本机配对：PIN 走 /api/pin + 本机令牌（C:\Users\26736\AppData\Local\Temp\sml-tokencase-wrong-78163958\local-auth.token）
+  本机自动批准未成功：本机管理面拒绝了令牌（401）：令牌已轮换或与本机不匹配
+  配对第 1 步：主机拒绝（paired=0）
+SMLPAIR result=pair_failed
+exit=14
+
+== case: deny ==
+config dir: C:\Users\26736\AppData\Local\Temp\sml-tokencase-deny-6a727ea0
+配对模式 host=127.0.0.1 pin=1234 设备名=B4-TEST（连接检查 5 秒，批准等待 12 秒）
+  本机配对：本地令牌读不到（权限不足）：C:\Users\26736\AppData\Local\Temp\sml-tokencase-deny-6a727ea0\local-auth.token（需要在主机侧点允许）
+  配对第 1 步：主机拒绝（paired=0）
+SMLPAIR result=pair_failed
+exit=14
+
+== case: timeout / no response (47990 blocked temporarily by a firewall rule) ==
+配对模式 host=127.0.0.1 pin=1234 设备名=B4-TEST（连接检查 5 秒，批准等待 12 秒）
+  本机配对：PIN 走 /api/pin + 本机令牌（C:\Program Files\SunMoonLink\config\local-auth.token）
+  PIN 已通过本机管理面 /api/pin 递进主机（令牌来自 C:\Program Files\SunMoonLink\config\local-auth.token）
+  配对第 1 步：主机拒绝（paired=0）
+SMLPAIR result=pair_failed
+exit=14
+== cleanup: firewall rule deleted, 47990 reachable again ==

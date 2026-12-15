@@ -1,0 +1,11 @@
+== V9 setup ==
+1) Stop-Service SunshineService; copy build-dev\sunshine.exe (SML_DEV_BUILD=ON, 312304055 B) into C:\Program Files\SunMoonLink\sunshine.exe
+2) installed config\sunshine.conf still contains sml_web_bind = 0.0.0.0 (from V8)
+3) $env:SML_DEV=1 ; start sunshine.exe in place
+dev exe bytes=312304055
+== listeners on 47990 (dev build + SML_DEV=1) ==
+  TCP    0.0.0.0:47990          0.0.0.0:0              LISTENING       40800
+== log warning ==
+[2026-12-15 23:38:15.941]: Warning: SML_DEV=1: management listener binds [0.0.0.0] — the management API is reachable from the local network
+== dev build stderr line (reads the key) ==
+[2026-12-15 23:38:15.365985] [0x0000732c] [info]    config: 'sml_web_bind' = 0.0.0.0

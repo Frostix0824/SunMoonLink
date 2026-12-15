@@ -48,7 +48,6 @@ Get-Process electron, smcore -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 2
 $env:SML_STREAM_HOST = '10.126.126.22'
 $env:SML_STREAM_PIN  = '1234'
-$env:SML_STREAM_WEB  = 'frostix:SunMoonLink2026'
 $env:SML_STREAM_SECONDS = '0'
 $env:SML_RENDER_AUTOMOUNT = '1'
 Start-Process -FilePath "$repo\node_modules\electron\dist\electron.exe" -ArgumentList '.', "--force-device-scale-factor=$Scale" | Out-Null

@@ -672,53 +672,151 @@ static std::string UniqueId(const std::string& dir) {
     return uid;
 }
 
-// ------------------------------------------------------------------ web API (47990)
+// ------------------------------------------------------------------ local management API (47990)
 
-// Small helpers for the host's web API, used only to approve/cancel our own PIN request and to
-// read the paired-device list. Everything here is optional: without --web the PIN is typed by a
-// human in the host's PIN page, exactly as before.
-static std::string Base64(const std::string& in) {
-    static const char* tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string out;
-    size_t i = 0;
-    while (i + 2 < in.size()) {
-        unsigned v = (static_cast<unsigned char>(in[i]) << 16) |
-                     (static_cast<unsigned char>(in[i + 1]) << 8) |
-                     static_cast<unsigned char>(in[i + 2]);
-        out.push_back(tbl[(v >> 18) & 63]);
-        out.push_back(tbl[(v >> 12) & 63]);
-        out.push_back(tbl[(v >> 6) & 63]);
-        out.push_back(tbl[v & 63]);
-        i += 3;
+// 0.3-10/0.3-11: the host's management listener answers only on this machine and authenticates
+// callers with X-Sunshine-Local-Token (the content of config\local-auth.token), not HTTP Basic and
+// not a web session. Everything here stays optional: when the target is another machine there is
+// no token to use — the pair request is approved on the host itself, exactly as before.
+
+// The management port is fixed: a shipped host binds 127.0.0.1:47990 and nothing else.
+static const int kManagementPort = 47990;
+
+struct LocalAuth {
+    bool local = false;        // 目标就是本机（127.0.0.1 / ::1 / localhost）
+    std::string tokenPath;     // 只用于错误信息；文件内容绝不打印、绝不进 URL
+    std::string token;         // 令牌内容本身：不进日志、不进证据
+    std::string error;         // 读不到时的可读原因（缺失 / 权限不足 / 空文件）
+    bool enabled() const { return local && !token.empty(); }
+};
+
+static bool HostIsThisMachine(const std::string& host) {
+    return host == "127.0.0.1" || host == "localhost" || host == "::1";
+}
+
+// Where the host keeps its config folder. --state names the file the host itself uses, so its
+// folder is the host's config folder; without it we fall back to the installed layout.
+static std::string HostConfigDir(const std::string& statePath) {
+    if (!statePath.empty()) {
+        const std::size_t slash = statePath.find_last_of("\\/");
+        if (slash != std::string::npos && slash > 0) return statePath.substr(0, slash);
     }
-    const size_t rest = in.size() - i;
-    if (rest == 1) {
-        unsigned v = static_cast<unsigned char>(in[i]) << 16;
-        out.push_back(tbl[(v >> 18) & 63]);
-        out.push_back(tbl[(v >> 12) & 63]);
-        out.append("==");
-    } else if (rest == 2) {
-        unsigned v = (static_cast<unsigned char>(in[i]) << 16) |
-                     (static_cast<unsigned char>(in[i + 1]) << 8);
-        out.push_back(tbl[(v >> 18) & 63]);
-        out.push_back(tbl[(v >> 12) & 63]);
-        out.push_back(tbl[(v >> 6) & 63]);
-        out.push_back('=');
+    const char* pf = std::getenv("ProgramFiles");
+    if (pf && *pf) return std::string(pf) + "\\SunMoonLink\\config";
+    return std::string();
+}
+
+// Reads the host's local token. Never prints its content: only the path and a reason.
+static LocalAuth ResolveLocalAuth(const std::string& host, const std::string& statePath) {
+    LocalAuth auth;
+    auth.local = HostIsThisMachine(host);
+    if (!auth.local) return auth;   // 跨机不给后门：不读对方机器上的任何东西
+
+    const std::string dir = HostConfigDir(statePath);
+    if (dir.empty()) {
+        auth.error = "找不到主机配置目录（没有 --state，也没有 ProgramFiles）";
+        return auth;
+    }
+    auth.tokenPath = dir + "\\local-auth.token";
+
+    errno = 0;
+    std::FILE* f = std::fopen(auth.tokenPath.c_str(), "rb");
+    if (!f) {
+        const int e = errno;
+        if (e == EACCES) auth.error = "本地令牌读不到（权限不足）：" + auth.tokenPath;
+        else if (e == ENOENT) auth.error = "本地令牌文件缺失：" + auth.tokenPath;
+        else auth.error = "本地令牌打不开（errno " + std::to_string(e) + "）：" + auth.tokenPath;
+        return auth;
+    }
+    std::string raw;
+    char buf[512];
+    std::size_t n = 0;
+    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) raw.append(buf, n);
+    std::fclose(f);
+    while (!raw.empty() && (raw.back() == '\n' || raw.back() == '\r' || raw.back() == ' ' || raw.back() == '\t')) raw.pop_back();
+    std::size_t start = 0;
+    while (start < raw.size() && (raw[start] == ' ' || raw[start] == '\t')) ++start;
+    raw = raw.substr(start);
+    if (raw.empty()) {
+        auth.error = "本地令牌文件是空的：" + auth.tokenPath;
+        return auth;
+    }
+    auth.token = raw;
+    return auth;
+}
+
+static HttpResponse LocalApiCall(const LocalAuth& auth, const std::string& path,
+                                 const std::string& method = "GET",
+                                 const std::string& body = std::string(), int timeoutMs = 15000) {
+    const std::string hdr = "X-Sunshine-Local-Token: " + auth.token + "\r\n";
+    return HttpTlsRequest("127.0.0.1", kManagementPort, path, std::string(), std::string(), timeoutMs,
+                          method, body, hdr);
+}
+
+// B4: each failure mode gets its own sentence. Never collapse to "配对失败" and never echo the token.
+static std::string LocalApiFailure(const HttpResponse& r) {
+    if (r.status == 401) return "本机管理面拒绝了令牌（401）：令牌已轮换或与本机不匹配";
+    if (r.status == 403) return "本机管理面拒绝了这次请求（403）";
+    if (r.status == 0) return "本机管理面 47990 无响应：" + (r.err.empty() ? std::string("超时") : r.err);
+    std::string s = "本机管理面返回 HTTP " + std::to_string(r.status);
+    if (!r.body.empty()) s += "：" + r.body.substr(0, 80);
+    return s;
+}
+
+static std::string JsonEscape(const std::string& in) {
+    std::string out;
+    for (char c : in) {
+        if (c == '"' || c == '\\') { out.push_back('\\'); out.push_back(c); }
+        else if (static_cast<unsigned char>(c) < 0x20) out.push_back(' ');
+        else out.push_back(c);
     }
     return out;
 }
 
-struct WebAuth {
-    std::string user;
-    std::string pass;
-    bool enabled() const { return !user.empty(); }
-};
+// 主机的 JSON 不一定紧凑（有的路径会带空格和换行），比对前先把空白去掉，
+// 否则 {"status": true} 会被当成「没看懂的响应」一直重试到超时。
+static std::string CompactJson(const std::string& in) {
+    std::string out;
+    out.reserve(in.size());
+    for (char c : in) {
+        if (c == ' ' || c == '\n' || c == '\r' || c == '\t') continue;
+        out.push_back(c);
+    }
+    return out;
+}
 
-static HttpResponse WebCall(const std::string& host, int port, const std::string& path,
-                            const WebAuth& auth, const std::string& method = "GET",
-                            const std::string& body = std::string()) {
-    const std::string hdr = "Authorization: Basic " + Base64(auth.user + ":" + auth.pass) + "\r\n";
-    return HttpTlsRequest(host, port, path, std::string(), std::string(), 15000, method, body, hdr);
+// Feeds our PIN into the pending /pair session through the same backend the host's PIN page uses.
+// Runs while the pair request is open, so it waits for the session to exist instead of firing once.
+static bool ApproveLocalPin(const std::string& pin, const std::string& name, const LocalAuth& auth,
+                            std::string* why) {
+    const std::string body = "{\"pin\":\"" + JsonEscape(pin) + "\",\"name\":\"" + JsonEscape(name) + "\"}";
+    // 本机回环，登记 pending 会话是毫秒级的事；10 秒还递不进去就是真失败，不陪着主机的
+    // 120 秒批准窗口干等。
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    std::string last = "没有拿到本机管理面的响应";
+    while (std::chrono::steady_clock::now() < deadline) {
+        auto r = LocalApiCall(auth, "/api/pin", "POST", body, 5000);
+        const std::string compact = CompactJson(r.body);
+        // 主机这边 status 有时是布尔、有时是字符串，两种都算成功。
+        if (r.Ok() && (compact.find("\"status\":true") != std::string::npos ||
+                       compact.find("\"status\":\"true\"") != std::string::npos)) return true;
+        if (r.Ok() && (compact.find("\"status\":false") != std::string::npos ||
+                       compact.find("\"status\":\"false\"") != std::string::npos)) {
+            // 会话还没登记好就会是 false，稍后重试；真正的 PIN 错误会在最后一轮留下原因。
+            last = "主机拒绝了 PIN";
+            const std::size_t p = compact.find("\"error\":\"");
+            if (p != std::string::npos) {
+                const std::size_t s = p + 9;
+                const std::size_t e = compact.find('"', s);
+                if (e != std::string::npos) last = "主机拒绝了 PIN：" + compact.substr(s, e - s);
+            }
+        }
+        else if (r.status == 401 || r.status == 403) { *why = LocalApiFailure(r); return false; }
+        else last = LocalApiFailure(r);
+        std::this_thread::sleep_for(std::chrono::milliseconds(600));
+    }
+    *why = last;
+    return false;
 }
 
 static std::string DeviceName() {
@@ -731,10 +829,10 @@ static std::string DeviceName() {
 // Removes a registration from the host by device name: GET /api/clients/list, find our entry,
 // then POST /api/clients/unpair {"uuid":..}. Called on the pairing failure path, so a failed
 // attempt does not leave a ghost "paired device" behind (Sunshine's step 4 already stored it).
-static bool UnpairByName(const std::string& host, int webPort, const WebAuth& auth,
-                         const std::string& deviceName, bool verbose) {
+// Only possible on this machine: the removal needs the host's own local token.
+static bool UnpairByName(const LocalAuth& auth, const std::string& deviceName, bool verbose) {
     if (!auth.enabled() || deviceName.empty()) return false;
-    auto list = WebCall(host, webPort, "/api/clients/list", auth);
+    auto list = LocalApiCall(auth, "/api/clients/list");
     if (!list.Ok()) {
         if (verbose) std::printf("  /api/clients/list 失败（%s），没法按名字解绑\n", ErrText(list).c_str());
         return false;
@@ -750,8 +848,7 @@ static bool UnpairByName(const std::string& host, int webPort, const WebAuth& au
     const size_t ve = list.body.find('"', vs);
     if (ve == std::string::npos) return false;
     const std::string uuid = list.body.substr(vs, ve - vs);
-    auto res = WebCall(host, webPort, "/api/clients/unpair", auth, "POST",
-                       "{\"uuid\":\"" + uuid + "\"}");
+    auto res = LocalApiCall(auth, "/api/clients/unpair", "POST", "{\"uuid\":\"" + uuid + "\"}");
     if (verbose) {
         std::printf("  解绑主机上的登记记录 %s（uuid=%s）-> status=%d body=%s\n", deviceName.c_str(),
                     uuid.c_str(), res.status, res.body.substr(0, 60).c_str());
@@ -2722,9 +2819,9 @@ static const void* g_keepBwProbeImpl = reinterpret_cast<const void*>(&ProbeBandw
 // 和「PIN 不对」不是一回事，界面要分别提示。
 enum class PairOutcome { Paired, PinWrong, Failed, AlreadyInProgress, NoResponse };
 
-static PairOutcome PairWithPin(const std::string& host, int httpsPort, int webPort, const std::string& uid,
+static PairOutcome PairWithPin(const std::string& host, int httpsPort, const std::string& uid,
                                const Identity& id, const std::string& deviceName, const std::string& pin,
-                               int waitMs, const WebAuth& auth, std::string* serverCertPemOut) {
+                               int waitMs, const LocalAuth& auth, std::string* serverCertPemOut) {
     const std::string prefix = "/pair?uniqueid=" + uid + "&uuid=" + RandomHex(16) +
                                "&devicename=" + deviceName + "&updateState=1";
 
@@ -2745,11 +2842,35 @@ static PairOutcome PairWithPin(const std::string& host, int httpsPort, int webPo
         reinterpret_cast<const unsigned char*>(id.CertPem().data()),
         reinterpret_cast<const unsigned char*>(id.CertPem().data()) + id.CertPem().size()));
 
-    // 批准动作发生在被控端网页（配对批准请求由被控端在用户点允许时完成），
-    // 客户端不再自己调老版配对接口自动授权（见 docs/基地版配对接口.md「已清理（0.1.3-04）」）。
-    auto r1 = HttpGetPlain(host, 47989,
-                           prefix + "&phrase=getservercert&salt=" + HexEncode(salt) + "&clientcert=" + certHex,
-                            waitMs, 15);   // Sunshine holds this open until the web UI approves the PIN
+    // 0.3-10：目标是本机、并且本机令牌读得到时，PIN 由本程序自己递进主机（和主机 PIN 页
+    // 同一个后端 /api/pin），不弹浏览器、不点网页；跨机没有令牌，批准仍在主机侧完成。
+    // 批准必须发生在 /pair 请求开着的时候，所以先起请求、再喂 PIN。
+    HttpResponse r1;
+    if (auth.enabled()) {
+        std::mutex startLock;
+        HttpResponse started;
+        std::thread worker([&] {
+            auto res = HttpGetPlain(host, 47989,
+                                    prefix + "&phrase=getservercert&salt=" + HexEncode(salt) + "&clientcert=" + certHex,
+                                    waitMs, 15);   // the host holds this open until the PIN is approved
+            std::lock_guard<std::mutex> guard(startLock);
+            started = res;
+        });
+        std::string why = "没有拿到本机管理面的响应";
+        if (ApproveLocalPin(pin, deviceName, auth, &why)) {
+            std::printf("  PIN 已通过本机管理面 /api/pin 递进主机（令牌来自 %s）\n", auth.tokenPath.c_str());
+        } else {
+            std::printf("  本机自动批准未成功：%s\n", why.c_str());
+        }
+        std::fflush(stdout);
+        worker.join();
+        std::lock_guard<std::mutex> guard(startLock);
+        r1 = started;
+    } else {
+        r1 = HttpGetPlain(host, 47989,
+                          prefix + "&phrase=getservercert&salt=" + HexEncode(salt) + "&clientcert=" + certHex,
+                          waitMs, 15);   // Sunshine holds this open until someone approves the PIN on the host
+    }
     if (!r1.Ok()) {
         std::printf("  配对第 1 步失败: %s\n", ErrText(r1).c_str());
         // status==0 = 连传输都没完成（等批准超时 / 连接被掐），不是 PIN 的问题。
@@ -2780,7 +2901,7 @@ static PairOutcome PairWithPin(const std::string& host, int httpsPort, int webPo
     auto failClean = [&](PairOutcome o) {
         // Only from step 4 on has the host actually stored our certificate, so only then is there
         // anything to unpair. Before that the host-side pending request is left for its own timeout.
-        if (certSent) UnpairByName(host, webPort, auth, deviceName, true);
+        if (certSent) UnpairByName(auth, deviceName, true);
         return o;
     };
 
@@ -3058,10 +3179,10 @@ static PacketSizePlan PlanPacketSize(const std::string& host, int forced, bool p
 //
 // The TLS call right after a stream teardown sometimes comes back with an empty response (the
 // host's HTTPS listener is still busy closing the previous session), so retry a few times and
-// fall back to the web API's "close app", which goes through a completely different connection.
-static bool CloseAppViaWeb(const std::string& host, int webPort, const WebAuth& auth, bool verbose) {
+// fall back to the local management API's "close app", which goes through a different connection.
+static bool CloseAppViaLocalApi(const LocalAuth& auth, bool verbose) {
     if (!auth.enabled()) return false;
-    auto res = WebCall(host, webPort, "/api/apps/close", auth, "POST", "{}");
+    auto res = LocalApiCall(auth, "/api/apps/close", "POST", "{}");
     if (verbose) {
         std::printf("  /api/apps/close -> status=%d body=%s\n", res.status, res.body.c_str());
         std::fflush(stdout);
@@ -3070,7 +3191,7 @@ static bool CloseAppViaWeb(const std::string& host, int webPort, const WebAuth& 
 }
 
 static bool QuitApp(const std::string& host, int httpsPort, const std::string& uid, const Identity& id,
-                    bool verbose, int webPort = 0, const WebAuth* auth = nullptr) {
+                    bool verbose, const LocalAuth* auth = nullptr) {
     for (int attempt = 1; attempt <= 3; ++attempt) {
         auto r = HttpGetTls(host, httpsPort, "/cancel?uniqueid=" + uid + "&uuid=" + RandomHex(16),
                             id.CertPem(), id.KeyPem(), 15000);
@@ -3084,8 +3205,8 @@ static bool QuitApp(const std::string& host, int httpsPort, const std::string& u
         if (ok) return true;
         std::this_thread::sleep_for(std::chrono::milliseconds(1200));
     }
-    if (auth && CloseAppViaWeb(host, webPort, *auth, verbose)) {
-        if (verbose) std::printf("  /cancel 不通，改用网页 API 关掉了主机上的应用\n");
+    if (auth && CloseAppViaLocalApi(*auth, verbose)) {
+        if (verbose) std::printf("  /cancel 不通，改用本机管理 API 关掉了主机上的应用\n");
         return true;
     }
     return false;
@@ -3148,7 +3269,7 @@ static BitratePlan PlanBitrate(int requestedKbps, bool asVideo) {
 // 1=其它启动失败（main 保留交互式重试提示的老行为）。
 static int StartStream(const ServerInfo& si, const std::string& host, const std::string& uid,
                         const Identity& id, int requestedAppId, int width, int height, int fps,
-                        int videoFormats, int controlBitrate, int runSeconds, int webPort, const WebAuth& web,
+                        int videoFormats, int controlBitrate, int runSeconds, const LocalAuth& auth,
                         HWND hostWindow, sml::EmbedHost* embed,
                         int forcedPacketSize = 0, bool mtuProbe = true, bool noAudio = false) {
     g_sessionSeq.fetch_add(1);
@@ -3401,7 +3522,7 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
     LiStopConnection();
     // Telling the host the stream is over, otherwise it stays BUSY and the next launch is refused.
     std::printf("通知主机结束应用 (/cancel) ...\n");
-    if (!QuitApp(host, si.httpsPort, uid, id, true, webPort, &web)) {
+    if (!QuitApp(host, si.httpsPort, uid, id, true, &auth)) {
         std::printf("  警告：主机没能释放应用，下一次 /launch 可能回 400。用 --cancel 再清一次\n");
     }
     std::printf("已停止，共收到 %lld 帧\n", g_videoFrames.load());
@@ -3581,8 +3702,6 @@ int main(int argc, char** argv) {
     bool genIdentity = false;  // --gen-identity：只确保本机有 client.crt，供双向配对拉取
     int connectTimeoutMs = 5000;   // --connect-timeout：配上前 TCP 探测的硬上限
     bool releaseMode = false;   // --release：只让主机放掉应用，不动配对记录
-    WebAuth web;
-    int webPort = 47990;
     std::string statePath;
     std::string logPath;
     std::string deviceName = DeviceName();
@@ -3629,7 +3748,6 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--connect-timeout")) connectTimeoutMs = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--release")) releaseMode = true;   // 只放应用，不解除配对
         else if (!std::strcmp(a, "--device-name")) deviceName = next();
-        else if (!std::strcmp(a, "--web-port")) webPort = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--state")) statePath = next();
         else if (!std::strcmp(a, "--log")) logPath = next();
         else if (!std::strcmp(a, "--packet-size")) packetSize = std::atoi(next().c_str());
@@ -3644,20 +3762,11 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--replay")) replayPath = next();
         else if (!std::strcmp(a, "--replay-drop")) replayDrop = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--dump-back")) g_dumpBackDir = next();
-        else if (!std::strcmp(a, "--web")) {
-            const std::string v = next();
-            const size_t c = v.find(':');
-            if (c != std::string::npos) {
-                web.user = v.substr(0, c);
-                web.pass = v.substr(c + 1);
-            }
-        }
         else if (!std::strcmp(a, "--help") || !std::strcmp(a, "-h") || !std::strcmp(a, "--help-all")) {
             const bool helpAll = !std::strcmp(a, "--help-all");
             std::printf("usage: smcore.exe --host <ip> [--pin 1234] [--width 1920] [--height 1080]\n"
                         "                 [--fps 60] [--bitrate 20000] [--bitrate-video] [--appid N] [--seconds 0]\n"
-                        "                 [--pair-timeout 120] [--device-name NAME]\n"
-                        "                 [--web user:pass] [--web-port 47990] [--state <sunshine_state.json>]\n"
+                        "                 [--pair-timeout 120] [--device-name NAME] [--state <sunshine_state.json>]\n"
                         "                 [--packet-size N] [--no-mtu-probe] [--child-of 0xHWND] [--slot-rect x,y,w,h]\n"
                         "                 [--selftest] [--cancel] [--pair] [--gen-identity] [--connect-timeout 5000] [--replay file.264] [--replay-drop N] [--dump-back dir]\n"
                         "  --gen-identity  只确保本机有 client.crt（有则退 0 打印路径，无则生成），输出 SMLIDENTITY result=ok path=...\n"
@@ -3666,8 +3775,8 @@ int main(int argc, char** argv) {
                         "                 [--bitrate-video]\n"
                         "                 [--no-audio]  第二路串流用，关掉本路音频（否则两份系统音频叠音）\n"
                         "                 [--codec auto|av1|hevc|h264] [--codec-order av1,hevc,h264] [--color 420|444]\n"
-                        "  --web  用主机网页 API 自动提交 PIN（设备名由本程序决定，主机不会记成 \"1\"）\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
+                        "          目标就是本机时，本程序还会用它旁边的 local-auth.token 自动批准 PIN\n"
                         "  --packet-size 手动指定视频包大小（默认按路径 MTU 自动算，隧道上不能回退到 1392）\n"
                         "  --bitrate 码率，含义看下一个开关：默认是「整条流的总预算」（Sunshine 会扣掉\n"
                         "            FEC 20% + 音频 512 + 开销 500，20000 只剩 14988）\n"
@@ -3732,6 +3841,10 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // 0.3-10：目标就是本机时才读本机令牌；跨机一律没有（不读对方机器上的任何东西）。
+    // 读失败不在这里退，它在真正要用的时候给出可读原因。
+    const LocalAuth localAuth = ResolveLocalAuth(host, statePath);
+
     // --cancel / --selftest are host-only chores: no picture, no window. They must be decided
     // before the --child-of gate, otherwise releasing a stuck host needs an Electron window.
     if (releaseMode) {
@@ -3749,7 +3862,7 @@ int main(int argc, char** argv) {
             HttpGetPlain(host, 47989, "/serverinfo?uniqueid=" + uid + "&uuid=" + RandomHex(16), 8000).body,
             "state");
         std::printf("释放前状态: %s\n", state.c_str());
-        bool ok = QuitApp(host, si.httpsPort, uid, identity, true, webPort, &web);
+        bool ok = QuitApp(host, si.httpsPort, uid, identity, true, &localAuth);
         std::printf("结果: %s\n", ok ? "主机已释放应用（配对保留）" : "主机返回失败（可能没有在跑的应用）");
         return ok ? 0 : 3;
     }
@@ -3767,7 +3880,7 @@ int main(int argc, char** argv) {
             HttpGetPlain(host, 47989, "/serverinfo?uniqueid=" + uid + "&uuid=" + RandomHex(16), 8000).body,
             "state");
         std::printf("清理前状态: %s\n", state.c_str());
-        bool ok = QuitApp(host, si.httpsPort, uid, identity, true, webPort, &web);
+        bool ok = QuitApp(host, si.httpsPort, uid, identity, true, &localAuth);
         std::printf("结果: %s\n", ok ? "主机已释放应用" : "主机返回失败（可能没有在跑的应用）");
         return ok ? 0 : 3;
     }
@@ -3826,10 +3939,15 @@ int main(int argc, char** argv) {
             std::printf("SMLPAIR result=already_paired\n");
             return 0;
         }
+        if (localAuth.local) {
+            if (localAuth.enabled()) std::printf("  本机配对：PIN 走 /api/pin + 本机令牌（%s）\n", localAuth.tokenPath.c_str());
+            else std::printf("  本机配对：%s（需要在主机侧点允许）\n", localAuth.error.c_str());
+            std::fflush(stdout);
+        }
 
         std::string serverCert;
-        const PairOutcome outcome = PairWithPin(host, si.httpsPort, webPort, pairUid, pairIdentity,
-                                                deviceName, pin, pairWaitSec * 1000, web, &serverCert);
+        const PairOutcome outcome = PairWithPin(host, si.httpsPort, pairUid, pairIdentity,
+                                                deviceName, pin, pairWaitSec * 1000, localAuth, &serverCert);
         switch (outcome) {
             case PairOutcome::Paired:
                 std::printf("SMLPAIR result=ok\n");
@@ -4000,7 +4118,7 @@ int main(int argc, char** argv) {
                 g_sawIdr = false;
             }
             int streamRc = StartStream(ssi, host, uid, identity, appId, width, height, fps, videoFormats,
-                        bplan.controlKbps, perRun, webPort, web, stressHost, &sembed, packetSize,
+                        bplan.controlKbps, perRun, localAuth, stressHost, &sembed, packetSize,
                         mtuProbe, noAudio);
             if (streamRc == 21) initTimeout = true;
             const int res = g_lastInitResult.load();
@@ -4043,28 +4161,29 @@ int main(int argc, char** argv) {
             std::printf("  已配对       : %s\n", si.paired ? "是" : "否");
 
             if (!si.paired) {
-                if (web.enabled()) {
-                    std::printf("未配对：本程序会用网页 API 自动提交 PIN（%s），设备名 %s\n",
-                                pin.c_str(), deviceName.c_str());
-                    std::printf("（--web 已给，不用打开浏览器；主机最多等 %d 秒）\n\n", pairWaitSec);
+                if (localAuth.enabled()) {
+                    std::printf("未配对：本机配对，PIN 走 /api/pin + 本机令牌（不用开浏览器），设备名 %s\n",
+                                deviceName.c_str());
+                    std::printf("（主机最多等 %d 秒）\n\n", pairWaitSec);
                 } else {
-                    std::printf("需要配对。请在主机网页上批准（程序最多等 %d 秒，不会静默卡住）：\n",
+                    std::printf("需要配对。请在主机上批准（程序最多等 %d 秒，不会静默卡住）：\n",
                                 pairWaitSec);
-                    std::printf("  1) 浏览器打开 https://%s:47990 （证书不受信任是正常的，点\"继续访问\"）\n",
-                                host.c_str());
-                    std::printf("  2) 用 frostix / SunMoonLink2026 登录，左侧点 PIN\n");
-                    std::printf("  3) 选中设备名 %s，输入 PIN %s，设备名一栏也填 %s，点发送\n",
+                    if (localAuth.local && !localAuth.error.empty()) {
+                        std::printf("  本机令牌不可用：%s\n", localAuth.error.c_str());
+                    }
+                    std::printf("  1) 在主机 App 的面板里点 PIN（或用主机管理 API POST /api/pin）\n");
+                    std::printf("  2) 选中设备名 %s，输入 PIN %s，设备名一栏也填 %s，点发送\n",
                                 deviceName.c_str(), pin.c_str(), deviceName.c_str());
-                    std::printf("（不填设备名的话主机会记成浏览器里随手写的名字，比如 \"1\"）\n\n");
+                    std::printf("（不填设备名的话主机会记成随手写的名字，比如 \"1\"）\n\n");
                 }
                 std::fflush(stdout);
 
                 std::string serverCert;
-                PairOutcome outcome = PairWithPin(host, si.httpsPort, webPort, uid, identity, deviceName,
-                                                  pin, pairWaitSec * 1000, web, &serverCert);
+                PairOutcome outcome = PairWithPin(host, si.httpsPort, uid, identity, deviceName,
+                                                  pin, pairWaitSec * 1000, localAuth, &serverCert);
                 if (outcome == PairOutcome::AlreadyInProgress) {
                     std::printf("\n提示：主机上还挂着上一次没做完的配对请求，最长 5 分钟才会自动过期。\n"
-                                "      到网页 PIN 页取消那条请求，或给 --web 让程序自己清掉，然后按 R。\n");
+                                "      等它过期，或者在本机用管理 API 取消那条请求，然后按 R。\n");
                 }
                 if (outcome != PairOutcome::Paired) {
                     std::printf("\n配对未完成（详细原因见上面的第 N 步）。");
@@ -4091,8 +4210,8 @@ int main(int argc, char** argv) {
                             sameFile ? "一致" : "不一致！", identity.CertPath().c_str());
 
                 // Self-check 2: what the host actually lists for us (name + uuid it generated).
-                if (web.enabled()) {
-                    auto list = WebCall(host, webPort, "/api/clients/list", web);
+                if (localAuth.enabled()) {
+                    auto list = LocalApiCall(localAuth, "/api/clients/list");
                     if (list.Ok()) {
                         const size_t p = list.body.find("\"name\":\"" + deviceName + "\"");
                         if (p != std::string::npos) {
@@ -4128,7 +4247,7 @@ int main(int argc, char** argv) {
 
             if (!si.appVersion.empty()) {
                 int streamRc = StartStream(si, host, uid, identity, appId, width, height, fps, videoFormats,
-                                bplan.controlKbps, seconds, webPort, web, hostWindow, &embed, packetSize,
+                                bplan.controlKbps, seconds, localAuth, hostWindow, &embed, packetSize,
                                 mtuProbe, noAudio);
                 if (streamRc == 0) return 0;
                 if (streamRc == 21) return 21;  // 初始化超时：别落进下面的交互式重试提示

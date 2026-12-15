@@ -30,7 +30,6 @@ if (Test-Path $cfgPath) {
 }
 $env:SML_STREAM_HOST = $HostIP
 $env:SML_STREAM_PIN = '1234'
-$env:SML_STREAM_WEB = $Web
 $env:SML_STREAM_SECONDS = '0'
 $env:SML_RENDER_AUTOMOUNT = '1'
 Start-Process -FilePath "$repo\node_modules\electron\dist\electron.exe" -ArgumentList '.' -WorkingDirectory $repo | Out-Null

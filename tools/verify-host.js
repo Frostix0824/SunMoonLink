@@ -301,6 +301,46 @@ function checkBinary() {
 }
 
 const trackedTemplate = checkTemplate();
+// 0.3-11 C1：v0.3 不做 web UI —— 出包自检断言「装完/打完之后包里不存在 web 目录」。
+// 这里在出包链路里也拦一道，避免有人把前端页面又塞回 assets。发现就中止，不靠人眼。
+const WEB_TAG = '[web-check]';
+function failWebCheck(where, hit) {
+  console.error(WEB_TAG + ' FATAL 0.3-11 C1: found a web UI directory in ' + where + ': ' + hit);
+  console.error(WEB_TAG + '        v0.3 ships an API-only management surface; remove the web assets before packaging.');
+  process.exit(1);
+}
+
+function assertNoWebUi() {
+  const targets = process.argv.includes('--check-packaged')
+    ? [path.join(repoRoot, 'dist', 'win-unpacked')]
+    : [path.join(repoRoot, 'host')];
+  for (const root of targets) {
+    if (!fs.existsSync(root)) continue;
+    const stack = [root];
+    while (stack.length) {
+      const dir = stack.pop();
+      let names = [];
+      try {
+        names = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const ent of names) {
+        const full = path.join(dir, ent.name);
+        const rel = path.relative(repoRoot, full).replace(/\\/g, '/');
+        if (ent.isDirectory()) {
+          if (ent.name.toLowerCase() === 'web') failWebCheck(rel, rel);
+          stack.push(full);
+        } else if (ent.isFile() && /^index\.html?$/i.test(ent.name)) {
+          failWebCheck(rel, rel);
+        }
+      }
+    }
+  }
+  if (!quiet) console.log(WEB_TAG + ' OK 0.3-11 C1: no web UI directory in the package payload');
+}
+
+assertNoWebUi();
 if (process.argv.includes('--check-packaged')) {
   checkPackaged(trackedTemplate);
 } else {

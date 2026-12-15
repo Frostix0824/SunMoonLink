@@ -1,0 +1,29 @@
+== command ==
+smcore.exe --host 127.0.0.1 --pair --state <install>\config\sunshine_state.json --device-name FROSTIX（无 --web / --web-port）
+== output ==
+配对模式 host=127.0.0.1 pin=1234 设备名=FROSTIX（连接检查 5 秒，批准等待 60 秒）
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-a2feacb2db0b3e1c）
+  uniqueid     : a2feacb2db0b3e1c
+  设备名       : FROSTIX
+  证书 CN      : SunMoonLink-a2feacb2db0b3e1c
+  证书指纹     : 76:48:46:37:1D:81:B3:50:8E:51:DF:DF:A5:A1:E3:B6:ED:C3:AA:1B:29:E6:06:CE:40:8A:9B:14:2F:28:B7:BD（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+  连接检查 OK：127.0.0.1:47989 可连
+  主机 Frostix（appversion=7.1.431.-1）
+  本机配对：PIN 走 /api/pin + 本机令牌（C:\Program Files\SunMoonLink\config\local-auth.token）
+  PIN 已通过本机管理面 /api/pin 递进主机（令牌来自 C:\Program Files\SunMoonLink\config\local-auth.token）
+  [+16ms] 配对第 1 步 OK：已收到主机证书
+  配对第 2 步 OK：主机已接受 PIN
+  配对第 5 步 OK（HTTP 200，body 88 B；这一步只看状态码，body 不作为判定依据）
+  配对复核 OK：HTTPS /serverinfo 用我们的证书访问，PairStatus=1
+SMLPAIR result=ok
+exit=0
+== host log new lines ==
+[2026-12-15 23:44:09.021]: Warning: Pairing gate refused a request from [127.0.0.1] path=/serverinfo
+[2026-12-15 23:44:09.022]: Info: Pairing request waiting for PIN: id=F510A4E3... device_bytes=7 from=127.0.0.1
+[2026-12-15 23:44:09.023]: Info: Pairing PIN accepted for pending request: id=F510A4E3...
+== 'Cannot apply PIN' count in new lines = 0
+== clients list after pair ==
+HTTP 200
+{"named_certs":[{"enabled":true,"family":"unknown","family_source":null,"lastSessionEnded":0,"last_seen":null,"name":"新设备1","official":null,"os":null,"streaming":false,"uuid":"DDA18183-3F94-434D-AC11-9454F291CB5C","version":null},{"enabled":true,"family":"unknown","family_source":null,"lastSessionEnded":0,"last_seen":null,"name":"新设备2","official":null,"os":null,"streaming":false,"uuid":"543C2F5C-E594-486A-B9DE-D0766F038E78","version":null},{"enabled":true,"family":"unknown","family_source":null,"lastSessionEnded":0,"last_seen":1797349449,"name":"FROSTIX","official":null,"os":null,"streaming":false,"uuid":"90ADED5D-A5AC-4C29-AC29-B38D3A51C4D8","version":null}],"status":"true"}

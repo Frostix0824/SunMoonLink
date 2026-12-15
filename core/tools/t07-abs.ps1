@@ -154,7 +154,6 @@ if ($Mode -eq 'grid') {
 
 $env:SML_STREAM_HOST = $HostIP
 $env:SML_STREAM_PIN = '1234'
-$env:SML_STREAM_WEB = $Web
 $env:SML_STREAM_SECONDS = '0'
 $env:SML_RENDER_AUTOMOUNT = if ($Mode -eq 'grid') { '1' } else { '0' }
 Start-Process -FilePath "$repo\node_modules\electron\dist\electron.exe" -ArgumentList '.' -WorkingDirectory $repo | Out-Null
@@ -176,7 +175,7 @@ if ($Mode -eq 'blackbar') {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $smcore
   $psi.Arguments = "--host $HostIP --pin 1234 --child-of $($w.hwnd) --slot-rect $rect " +
-                   "--width 1440 --height 1080 --fps 60 --bitrate 20000 --web $Web --seconds 0 --log `"$plainLog`""
+                   "--width 1440 --height 1080 --fps 60 --bitrate 20000 --seconds 0 --log `"$plainLog`""
   $psi.UseShellExecute = $false
   $psi.RedirectStandardInput = $true     # 保持 stdin 开着：EOF 会被 smcore 当成 quit
   $proc = [System.Diagnostics.Process]::Start($psi)

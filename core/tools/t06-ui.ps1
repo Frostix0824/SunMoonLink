@@ -82,7 +82,6 @@ $cfg | ConvertTo-Json -Depth 12 | Set-Content $cfgPath -Encoding utf8
 # ---- 3. 起应用（automount 会替我们点一次“挂载测试画面”） ----
 $env:SML_STREAM_HOST = $HostIP
 $env:SML_STREAM_PIN  = '1234'
-$env:SML_STREAM_WEB  = $Web
 $env:SML_STREAM_SECONDS = '0'
 $env:SML_RENDER_AUTOMOUNT = '1'
 Start-Process -FilePath "$repo\node_modules\electron\dist\electron.exe" -ArgumentList '.' | Out-Null

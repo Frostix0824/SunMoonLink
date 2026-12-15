@@ -1,0 +1,12 @@
+== GET https://127.0.0.1:47990/ ==
+HTTP 200 content-type=text/plain; charset=utf-8
+--- body ---
+SunMoonLink 主机管理面只提供 API：v0.3 不带前端页面，面板与设置都在桌面 App 里。
+本机地址是 https://127.0.0.1:47990 ，调用需要 config\local-auth.token（请求头 X-Sunshine-Local-Token）。
+This host exposes the management API only; the panel lives in the desktop App.
+
+contains '安装不完整' = False
+contains '请修复' = False
+contains '网页界面' = False
+contains '网页界面文件缺失' = False
+contains 'repair' = False
