@@ -1,0 +1,33 @@
+# V6 re-assert (2026-12-16): scoped to source suffixes; gitignored run logs stay in core/
+# command: grep -rn --include=*.cpp --include=*.h --include=*.js --include=*.ps1 "--web" core/
+# exit=1  (grep exit 1 = no match)
+# output: (empty) 0 hits
+
+# sanity: plain recursive (all file types, incl. gitignored logs and .bak) matches in 24 files under core/ — these are run logs/backups, not source, and are left in place on purpose.
+# earlier "move 28 files to archives" workaround has been reverted; nothing under core/ is relocated.
+
+# per-file breakdown (plain recursive):
+core/build/el-out.txt
+core/build/run_720.log
+core/build/run_a1.log
+core/build/run_a2.log
+core/build/run_a3.log
+core/build/run_acc_pair.log
+core/build/run_mtu2.log
+core/build/run_p1.log
+core/build/run_p3.log
+core/build/run_p4.log
+core/build/run_p5.log
+core/build/run_pair.log
+core/build/run_t2.log
+core/build/stream-ui.log
+core/build/t06_fps120_A.run.txt
+core/build/t06_fps60_A.run.txt
+core/build/t06_grid120_Cc.log
+core/build/t06_grid60_Cb.log
+core/build/t06_r1080p_A.log
+core/build/t07-render.log
+core/src/smcore_main.cpp.bak-20261212
+core/src/smcore_main.cpp.bak-20261212-t02a
+core/src/smcore_main.cpp.bak-20261213-0316
+core/src/smcore_main.cpp.bak-20261213-t02re
