@@ -1,0 +1,30 @@
+=== c1 重启前（SetupAPI GLOBAL 禁用后）2026-12-15 11:36:35 ===
+=== state @ c1-pre-reboot 2026-12-15 11:36:35 ===
+--- 鏄剧ず閫傞厤鍣紙Get-PnpDevice -Class Display锛?---
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 | Unknown | Problem=CM_PROB_PHANTOM | AMD Radeon RX 5700
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 | OK | Problem=CM_PROB_NONE | AMD Radeon RX 5700
+ROOT\DISPLAY\0000 | OK | Problem=CM_PROB_NONE | Zako Display Adapter
+ROOT\DISPLAY\0001 | OK | Problem=CM_PROB_NONE | GameViewer Virtual Display Adapter
+ROOT\DISPLAY\0002 | Error | Problem=CM_PROB_DISABLED | Virtual Display Driver
+--- 鎴戞柟璁板綍 HKLM\SOFTWARE\SunMoonLink\Vdd ---
+  AddedCertThumbs=
+  Schema=1
+  InfName=MttVDD.inf
+  Stage=installed
+  DriverVersion=26.12.3.103
+  PublishedName=oem7.inf
+  MonitorInstanceIds=DISPLAY\MTT1337\1&33320f0&15&UID256
+  DeviceInstanceId=ROOT\DISPLAY\0002
+  SettingsCreated=1
+  SettingsDir=C:\VirtualDisplayDriver
+  InstalledAt=2026-12-14T22:50:22+08:00
+--- 灞忓箷锛堜氦浜掍細璇?EnumDisplayDevices锛?---
+screens=1
+screen=\\.\DISPLAY1 1920x1080@60 pos=(0,0) primary
+ours=ROOT\DISPLAY\0002 disabled(code22) hwid=Root\MttVDD
+--- 鍔╂墜鏈嶅姟 ---
+  SMLVddAssistant Running Automatic
+
+OK|device=ROOT\DISPLAY\0002 hardware=Root\MttVDD state=disabled setupapiPresent=yes pnputilStatus=已禁用 problem=22 monitor=DISPLAY\MTT1337\1&33320f0&15&UID256 displayId=\\?\DISPLAY#MTT1337#1&33320f0&15&UID256#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7} hasSnapshot=True
+
+snapshot mtime=12/15/2026 11:35:20

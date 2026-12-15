@@ -1,0 +1,42 @@
+=== d) 注入组 原始日志（记录临时改为 ROOT\DISPLAY\00FF，随后已还原为 ROOT\DISPLAY\0002）===
+--- host sunshine.log.3（11:34~11:36 段）---
+[2026-12-15 11:34:18.399]: Info: SmlVdd: prepare request 2560x1440@60
+[2026-12-15 11:34:18.416]: Info: [VDD] 动作目标：设备实例路径 ROOT\DISPLAY\0002；硬件ID Root\MttVDD；记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\MTT1337\1&33320f0&15&UID256
+[2026-12-15 11:34:18.421]: Info: [VDD] 会话前快照已交服务落盘（屏数=1，设备态=disabled)
+[2026-12-15 11:34:18.486]: Info: [VDD] 设备已启用：OK|enabled ROOT\DISPLAY\0002 ；起始: setupapiPresent=yes problem=22 locateRc=0，pnputil状态=已断开连接（禁用后不可启用/1167 现场）；① pnputil /enable-device exit=非0（Microsoft PnP 工具    无法启用设备:  ROOT\DISPLAY\0002  设备没有连接。）复核: setupapiPresent=yes problem=22 locateRc=0 → 命中「禁用后不可启用（1167）」：pnputil 报设备未连接，转②；② CM_Enable_DevNode devInst=4（来源=SetupAPI PRESENT 枚举）locateRc=0 enableRc=0 复核: setupapiPresent=yes problem=0 locateRc=0
+[2026-12-15 11:34:18.739]: Info: [VDD] 我们的屏出现在桌面上：\\.\DISPLAY19（接口路径 \\?\DISPLAY#MTT1337#1&33320f0&15&UID256#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7})
+[2026-12-15 11:34:18.748]: Info: [VDD] 回放 \\.\DISPLAY19 无需变更（当前已是 2560x1440@60 @(1920,0)）目标与之一致，不调用
+[2026-12-15 11:34:18.760]: Info: [VDD] 应用显示更改 rc=0
+[2026-12-15 11:34:18.769]: Info: [VDD] 会话准备完成：屏=\\.\DISPLAY19 2560x1440@60，output_name={f8eb32ab-e556-5015-b383-2f2dbbcc08b3}，主屏未改
+[2026-12-15 11:35:20.701]: Info: [VDD] 回放 \\.\DISPLAY1 无需变更（当前已是 1920x1080@60 @(0,0) primary）目标与之一致，不调用
+[2026-12-15 11:35:20.701]: Info: [VDD] 本批回放无需提交（应用=0，无需变更=1，跳过=0）
+[2026-12-15 11:35:20.804]: Info: [VDD] 会话恢复结果：已恢复（why=d-pre，屏数=1，主屏=\\.\DISPLAY1，回放行=1（应用=0，无需变更=1，失败=0，未找到=0，跳过我方=0），设备=OK|disabled ROOT\DISPLAY\0002）
+[2026-12-15 11:35:20.810]: Info: [VDD] 快照已标记 clean 并回读确认（2026-12-15 11:35:20，快照首行=at=2026-12-15 11:34:18)
+[2026-12-15 11:35:33.489]: Info: SmlVdd: prepare request 2560x1440@60
+[2026-12-15 11:35:33.493]: Error: [VDD] 失败 step=status : 虚拟屏不可用：ERR|记录里的设备实例 ROOT\DISPLAY\00FF 与本机按硬件 ID 枚举到的 ROOT\DISPLAY\0002 对不上（不按序号猜，直接拒绝） [src/sml/vdd_extend.cpp:918:fail]
+[2026-12-15 11:35:33.621]: Error: [VDD] 失败 step=status : 虚拟屏不可用：ERR|记录里的设备实例 ROOT\DISPLAY\00FF 与本机按硬件 ID 枚举到的 ROOT\DISPLAY\0002 对不上（不按序号猜，直接拒绝） [src/sml/vdd_extend.cpp:918:fail]
+--- assistant.log（11:33~11:38 段）---
+[2026-12-15 11:33:56.522] [INFO] 服务停止（管道线程阻塞在 ConnectNamedPipe，直接结束进程，SCM 记录已停止）
+[2026-12-15 11:33:57.040] [INFO] 服务启动：LocalSystem，仅本地命名管道 SunMoonLink.VddAssistant，不监听外部端口，ACL=SYSTEM+Administrators
+[2026-12-15 11:33:57.042] [INFO] 启动自检：上次正常结束（lastEnd=clean），不重复恢复
+[2026-12-15 11:33:59.607] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 11:34:07.196] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 11:34:18.403] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 11:34:18.420] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 11:34:18.421] [INFO] 会话前快照已落盘（来源=交互会话，设备当前 disabled）
+[2026-12-15 11:34:18.424] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 11:34:18.485] [INFO] enable_our_vdd 完成: 起始: setupapiPresent=yes problem=22 locateRc=0，pnputil状态=已断开连接（禁用后不可启用/1167 现场）；① pnputil /enable-device exit=非0（Microsoft PnP 工具    无法启用设备:  ROOT\DISPLAY\0002  设备没有连接。）复核: setupapiPresent=yes problem=22 locateRc=0 → 命中「禁用后不可启用（1167）」：pnputil 报设备未连接，转②；② CM_Enable_DevNode devInst=4（来源=SetupAPI PRESENT 枚举）locateRc=0 enableRc=0 复核: setupapiPresent=yes problem=0 locateRc=0
+[2026-12-15 11:34:18.745] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已启用）
+[2026-12-15 11:35:20.704] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已启用）
+[2026-12-15 11:35:20.768] [INFO] disable_our_vdd 完成: 起始: setupapiPresent=yes problem=0 locateRc=0；pnputil 第 1 次 /disable-device exit=0（Microsoft PnP 工具    正在禁用设备:          ROOT\DISPLAY\0002  已成功禁用设备。）复核: setupapiPresent=yes problem=22 locateRc=0
+[2026-12-15 11:35:20.809] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 11:35:20.809] [INFO] 交互会话已完成显示回放，快照标记 clean
+[2026-12-15 11:35:20.943] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 11:35:33.492] [ERROR] 拒绝动作 status：记录里的设备实例 ROOT\DISPLAY\00FF 与本机按硬件 ID 枚举到的 ROOT\DISPLAY\0002 对不上（不按序号猜，直接拒绝）（不会操作任何非我方设备）
+[2026-12-15 11:35:33.621] [ERROR] 拒绝动作 status：记录里的设备实例 ROOT\DISPLAY\00FF 与本机按硬件 ID 枚举到的 ROOT\DISPLAY\0002 对不上（不按序号猜，直接拒绝）（不会操作任何非我方设备）
+[2026-12-15 11:36:10.589] [ERROR] 拒绝动作 enable_our_vdd：记录里的设备实例 ROOT\DISPLAY\00FF 与本机按硬件 ID 枚举到的 ROOT\DISPLAY\0002 对不上（不按序号猜，直接拒绝）（不会操作任何非我方设备）
+[2026-12-15 11:36:10.616] [ERROR] 启用链路按记录实例 ROOT\DISPLAY\00FF 跑完: 全失败；起始: setupapiPresent=no problem=unreadable locateRc=13，pnputil状态=unknown；① pnputil /enable-device exit=0（Microsoft PnP 工具）复核: setupapiPresent=no problem=unreadable locateRc=13；② CM_Enable_DevNode devInst=0（来源=CM_Locate(PHANTOM=0x1)）locateRc=13 enableRc=4294967295 复核: setupapiPresent=no problem=unreadable locateRc=13；③ 跳过：连 CM_Locate(PHANTOM=0x1) 都定位不到（locateRc=13），无从重扫父节点
+[2026-12-15 11:36:18.822] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 11:36:25.904] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 11:36:35.943] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+--- 记录键还原复核（当前值）--- DeviceInstanceId=ROOT\DISPLAY\0002

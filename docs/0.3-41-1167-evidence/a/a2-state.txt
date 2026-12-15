@@ -1,0 +1,61 @@
+=== A6 SetupAPI DIGCF_PRESENT 枚举能否拿到 0002 ===
+PRESENT 鎵惧埌 devInst=4 statusRc=0 status=0x1802401 problem=22
+
+=== A7 快照 ===
+
+FullName      : C:\ProgramData\SunMoonLink\VddAssistant\session-snapshot.txt
+Length        : 106
+LastWriteTime : 2026/12/15 10:16:18
+
+
+at=2026-12-15 09:24:32
+deviceState=disabled
+lastEnd=clean
+screen=\\.\DISPLAY1|1920|1080|60|0|0|primary
+
+=== A8 服务 ===
+
+Name             Status StartType
+----             ------ ---------
+SMLVddAssistant Running Automatic
+SunshineService Running Automatic
+
+
+=== A9 host 自检原文 ===
+[2026-12-15 10:33:08.449]: Info: [VDD] 启动自检：上次会话以正常结束收尾（lastEnd=clean，at=2026-12-15 09:24:32），不做恢复，也不写任何状态
+
+=== A10 助手日志尾部 ===
+[2026-12-15 10:19:23.206] [INFO] 启动自检：上次正常结束（lastEnd=clean），不重复恢复
+[2026-12-15 10:19:25.792] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 10:19:31.833] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 10:33:07.956] [INFO] 服务启动：LocalSystem，仅本地命名管道 SunMoonLink.VddAssistant，不监听外部端口，ACL=SYSTEM+Administrators
+[2026-12-15 10:33:07.971] [INFO] 启动自检：上次正常结束（lastEnd=clean），不重复恢复
+[2026-12-15 10:33:08.440] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+
+=== A11 屏数 ===
+=== state @ a-evidence 2026-12-15 11:25:21 ===
+--- 鏄剧ず閫傞厤鍣紙Get-PnpDevice -Class Display锛?---
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 | Unknown | Problem=CM_PROB_PHANTOM | AMD Radeon RX 5700
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 | OK | Problem=CM_PROB_NONE | AMD Radeon RX 5700
+ROOT\DISPLAY\0000 | OK | Problem=CM_PROB_NONE | Zako Display Adapter
+ROOT\DISPLAY\0001 | OK | Problem=CM_PROB_NONE | GameViewer Virtual Display Adapter
+ROOT\DISPLAY\0002 | Error | Problem=CM_PROB_DISABLED | Virtual Display Driver
+--- 鎴戞柟璁板綍 HKLM\SOFTWARE\SunMoonLink\Vdd ---
+  AddedCertThumbs=
+  Schema=1
+  InfName=MttVDD.inf
+  Stage=installed
+  DriverVersion=26.12.3.103
+  PublishedName=oem7.inf
+  MonitorInstanceIds=DISPLAY\MTT1337\1&33320f0&15&UID256
+  DeviceInstanceId=ROOT\DISPLAY\0002
+  SettingsCreated=1
+  SettingsDir=C:\VirtualDisplayDriver
+  InstalledAt=2026-12-14T22:50:22+08:00
+--- 灞忓箷锛堜氦浜掍細璇?EnumDisplayDevices锛?---
+screens=1
+screen=\\.\DISPLAY1 1920x1080@60 pos=(0,0) primary
+ours=ROOT\DISPLAY\0002 disabled(code22) hwid=Root\MttVDD
+--- 鍔╂墜鏈嶅姟 ---
+  SMLVddAssistant Running Automatic
+

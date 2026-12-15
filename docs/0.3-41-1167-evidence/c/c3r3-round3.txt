@@ -1,0 +1,48 @@
+=== c) 第三轮（重启3/3后，开机 LastBootUpTime=2026-12-15 13:33:31）===
+① 13:43:15 前置：pnputil /enum-devices ROOT\DISPLAY\0002 -> Status: Disconnected；/enable-device -> exit=1167 Failed to enable device: ROOT\DISPLAY\0002 / The device is not connected.
+① 现场：screens=1 screen=\\.\DISPLAY1 1920x1080@60 primary；ours=ROOT\DISPLAY\0002 disabled(code22)；SMLVddAssistant Running；SunshineService RUNNING；快照 at=13:30:50 mtime=13:31:12
+--- host sunshine.log 13:43 段 ---
+[2026-12-15 13:43:21.227]: Info: SmlVdd: prepare request 2560x1440@60
+[2026-12-15 13:43:21.246]: Info: [VDD] 动作目标：设备实例路径 ROOT\DISPLAY\0002；硬件ID Root\MttVDD；记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\MTT1337\1&33320f0&15&UID256
+[2026-12-15 13:43:21.251]: Info: [VDD] 会话前快照已交服务落盘（屏数=1，设备态=disabled)
+[2026-12-15 13:43:21.316]: Info: [VDD] 设备已启用：OK|enabled ROOT\DISPLAY\0002 ；起始: setupapiPresent=yes problem=22 locateRc=0，pnputil状态=已断开连接（禁用后不可启用/1167 现场）；① pnputil /enable-device exit=非0（Microsoft PnP 工具    无法启用设备:  ROOT\DISPLAY\0002  设备没有连接。）复核: setupapiPresent=yes problem=22 locateRc=0 → 命中「禁用后不可启用（1167）」：pnputil 报设备未连接，转②；② CM_Enable_DevNode devInst=4（来源=SetupAPI PRESENT 枚举）locateRc=0 enableRc=0 复核: setupapiPresent=yes problem=0 locateRc=0
+[2026-12-15 13:43:21.570]: Info: [VDD] 我们的屏出现在桌面上：\\.\DISPLAY19（接口路径 \\?\DISPLAY#MTT1337#1&33320f0&15&UID256#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7})
+[2026-12-15 13:43:21.578]: Info: [VDD] 回放 \\.\DISPLAY19 无需变更（当前已是 2560x1440@60 @(1920,0)）目标与之一致，不调用
+[2026-12-15 13:43:21.587]: Info: [VDD] 应用显示更改 rc=0
+[2026-12-15 13:43:21.594]: Info: [VDD] 会话准备完成：屏=\\.\DISPLAY19 2560x1440@60，output_name={f8eb32ab-e556-5015-b383-2f2dbbcc08b3}，主屏未改
+[2026-12-15 13:43:42.468]: Info: [VDD] 回放 \\.\DISPLAY1 无需变更（当前已是 1920x1080@60 @(0,0) primary）目标与之一致，不调用
+[2026-12-15 13:43:42.468]: Info: [VDD] 本批回放无需提交（应用=0，无需变更=1，跳过=0）
+[2026-12-15 13:43:42.585]: Info: [VDD] 会话恢复结果：已恢复（why=c3-round3-done，屏数=1，主屏=\\.\DISPLAY1，回放行=1（应用=0，无需变更=1，失败=0，未找到=0，跳过我方=0），设备=OK|disabled ROOT\DISPLAY\0002）
+[2026-12-15 13:43:42.591]: Info: [VDD] 快照已标记 clean 并回读确认（2026-12-15 13:43:42，快照首行=at=2026-12-15 13:43:21)
+--- assistant.log 13:43 段 ---
+[2026-12-15 13:43:21.230] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 13:43:21.249] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 13:43:21.250] [INFO] 会话前快照已落盘（来源=交互会话，设备当前 disabled）
+[2026-12-15 13:43:21.253] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 13:43:21.315] [INFO] enable_our_vdd 完成: 起始: setupapiPresent=yes problem=22 locateRc=0，pnputil状态=已断开连接（禁用后不可启用/1167 现场）；① pnputil /enable-device exit=非0（Microsoft PnP 工具    无法启用设备:  ROOT\DISPLAY\0002  设备没有连接。）复核: setupapiPresent=yes problem=22 locateRc=0 → 命中「禁用后不可启用（1167）」：pnputil 报设备未连接，转②；② CM_Enable_DevNode devInst=4（来源=SetupAPI PRESENT 枚举）locateRc=0 enableRc=0 复核: setupapiPresent=yes problem=0 locateRc=0
+[2026-12-15 13:43:21.575] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已启用）
+[2026-12-15 13:43:42.472] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已启用）
+[2026-12-15 13:43:42.579] [INFO] disable_our_vdd 完成: 起始: setupapiPresent=yes problem=0 locateRc=0；pnputil 第 1 次 /disable-device exit=0（Microsoft PnP 工具    正在禁用设备:          ROOT\DISPLAY\0002  已成功禁用设备。）复核: setupapiPresent=yes problem=22 locateRc=0
+[2026-12-15 13:43:42.589] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 13:43:42.590] [INFO] 交互会话已完成显示回放，快照标记 clean
+② 截图 C:\Users\Administrator\sml-test\evidence-c\c3r3-virtual-pixel.png（2560x1440，SML 1167 ROUND3，13:43:29 时钟，非黑屏）
+③ restore 结果 detail: 屏数=1 主屏=\\.\DISPLAY1 回放行=1 应用=0 无需变更=1 设备=OK|disabled ROOT\DISPLAY\0002
+④ globaldisable: action: disable -> call-ok (DICS_FLAG_GLOBAL) / Problem: CM_PROB_DISABLED / ConfigFlags=0x1 / Status: Disabled
+--- 快照（收尾）---
+at=2026-12-15 13:43:21
+deviceState=disabled
+lastEnd=clean
+screen=\\.\DISPLAY1|1920|1080|60|0|0|primary
+snapshot mtime=2026-12-15 13:43:42
+--- 显示类设备 ---
+
+InstanceId                                                         Status           Problem FriendlyName
+----------                                                         ------           ------- ------------
+ROOT\DISPLAY\0000                                                  OK          CM_PROB_NONE Zako Display Adapter
+ROOT\DISPLAY\0001                                                  OK          CM_PROB_NONE GameViewer Virtual Display …
+ROOT\DISPLAY\0002                                                  Error   CM_PROB_DISABLED Virtual Display Driver
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 Unknown  CM_PROB_PHANTOM AMD Radeon RX 5700
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 OK          CM_PROB_NONE AMD Radeon RX 5700
+
+
+--- VDD-GUARD（本轮 13:43 段计数）--- 0 条；历史 5 条均为开机自检时刻：11:30:01/11:33:55/11:56:14/12:13:45/13:33:13

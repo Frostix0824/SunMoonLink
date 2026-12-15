@@ -1,0 +1,41 @@
+=== A1 Get-PnpDevice -Class Display ===
+
+InstanceId                                                         Status  Present          Problem Class
+----------                                                         ------  -------          ------- -----
+ROOT\DISPLAY\0000                                                  OK         True     CM_PROB_NONE Display
+ROOT\DISPLAY\0001                                                  OK         True     CM_PROB_NONE Display
+ROOT\DISPLAY\0002                                                  Error      True CM_PROB_DISABLED Display
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 Unknown   False  CM_PROB_PHANTOM Display
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 OK         True     CM_PROB_NONE Display
+
+
+=== A2 三个节点详情 ===
+
+InstanceId        Status Present          Problem FriendlyName
+----------        ------ -------          ------- ------------
+ROOT\DISPLAY\0000 OK        True     CM_PROB_NONE Zako Display Adapter
+ROOT\DISPLAY\0001 OK        True     CM_PROB_NONE GameViewer Virtual Display Adapter
+ROOT\DISPLAY\0002 Error     True CM_PROB_DISABLED Virtual Display Driver
+
+
+=== A3 ConfigFlags ===
+=== A4 pnputil /enum-devices /instanceid ROOT\DISPLAY\0002 ===
+Microsoft PnP Utility
+
+Instance ID:                ROOT\DISPLAY\0002
+Device Description:         Virtual Display Driver
+Class Name:                 Display
+Class GUID:                 {4d36e968-e325-11ce-bfc1-08002be10318}
+Manufacturer Name:          MikeTheTech
+Status:                     Disconnected
+Driver Name:                oem7.inf
+
+
+=== A5 pnputil /enable-device（只读探针，预期 1167）===
+Microsoft PnP Utility
+
+Failed to enable device:  ROOT\DISPLAY\0002
+The device is not connected.
+
+
+exit=1167
