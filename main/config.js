@@ -501,6 +501,17 @@ function createConfigStore(userDataDir) {
         data = clone(DEFAULT_CONFIG);
       }
     }
+    /* 0.3-45 T1：默认密码 0000 也以 DPAPI 密文落盘，保证 config.json 里密码字段
+       只有 pairingPasswordEnc、绝无明文 pairingPassword。已有合法密文（含老明文迁移
+       成功）时不重复加密；safeStorage 不可用时不阻断启动（内存视图仍回落默认 0000）。 */
+    if (typeof data.pairingPasswordEnc !== 'string' ||
+        !data.pairingPasswordEnc.startsWith(ENC_PREFIX)) {
+      const defaultEnc = encryptPairingSecret(DEFAULT_PAIRING_PASSWORD);
+      if (defaultEnc) {
+        data.pairingPasswordEnc = defaultEnc;
+        writeNow(true);
+      }
+    }
     return data;
   }
 
