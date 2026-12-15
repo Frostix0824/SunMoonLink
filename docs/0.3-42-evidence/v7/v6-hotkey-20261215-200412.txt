@@ -1,0 +1,80 @@
+[2026-12-15 20:04:12.323] === V6：prepare(extend) 后在桌面按 Ctrl+Alt+Shift+F，5s 内收屏 ===
+[2026-12-15 20:04:12.335] host 版本：312373904 B / 2026.12.15 20:01:15
+[2026-12-15 20:04:12.336] 助手版本：70144 B / 2026.12.15 19:40:52
+[2026-12-15 20:04:12.338] 起始 needs-manual：False
+[2026-12-15 20:04:12.340] CMD> host-call.ps1 -Path /sml/vdd/prepare -Method POST -Body '{"mode":"extend","width":2560,"height":1440,"hz":60}'
+[2026-12-15 20:04:14.291] RES< HTTP/1.1 200 OK {"blocked":"","detail":"屏=\\\\.\\DISPLAY22 2560x1440@60 output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} 主屏=物理屏（未改）","error":"","ok":true,"step":"done","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:04:14.293] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:04:15.409] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=enabled display=\\\\.\\DISPLAY22 deviceId={2da05ebe-97a8-505e-b8df-eb406b6c5652} output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:04:15.412] SNAPSHOT（prepare 之后）=
+at=2026-12-15 20:04:13
+deviceState=disabled
+lastEnd=dirty
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:04:15.419] >>> 合成按键 Ctrl+Alt+Shift+F（keybd_event，按下+抬起各 4 个键）
+[2026-12-15 20:04:15.561] <<< 按键已发出，开始每 1s 轮询 status
+[2026-12-15 20:04:16.572] --- 按键后 t+1 s ---
+[2026-12-15 20:04:16.573] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:04:17.667] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:04:18.670] --- 按键后 t+3 s ---
+[2026-12-15 20:04:18.671] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:04:19.751] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:04:20.753] --- 按键后 t+5 s ---
+[2026-12-15 20:04:20.755] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:04:21.834] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:04:22.835] --- 按键后 t+7 s ---
+[2026-12-15 20:04:22.836] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:04:23.916] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:04:24.917] --- 按键后 t+9 s ---
+[2026-12-15 20:04:24.918] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:04:26.005] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:04:27.006] --- 按键后 t+12 s ---
+[2026-12-15 20:04:27.007] CMD> host-call.ps1 -Path /sml/vdd/status -Method GET -Body ''
+[2026-12-15 20:04:28.082] RES< HTTP/1.1 200 OK {"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0003；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&F868FB5&0&UID256"}
+[2026-12-15 20:04:28.084] needs-manual 是否存在：False
+[2026-12-15 20:04:28.084] SNAPSHOT（热键恢复之后）=
+at=2026-12-15 20:04:16
+deviceState=disabled
+lastEnd=clean
+screens_total=2
+screens_on=2
+screen=\\.\DISPLAY1|2560|1440|180|0|0|primary|attached=1|mode_ok=1
+screen=\\.\DISPLAY2|2560|1600|180|-2560|0|secondary|attached=1|mode_ok=1
+
+[2026-12-15 20:04:28.087] D U M P>
+[2026-12-15 20:04:28.197] [INFO] CCD 结构尺寸自检：PATH_INFO=72（期望 72） MODE_INFO=64（期望 64）
+[2026-12-15 20:04:28.242] [INFO] [VDD] skip ghost=\\.\DISPLAY3（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.242] [INFO] [VDD] skip ghost=\\.\DISPLAY4（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.242] [INFO] [VDD] skip ghost=\\.\DISPLAY5（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.243] [INFO] [VDD] skip ghost=\\.\DISPLAY6（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.243] [INFO] [VDD] skip ghost=\\.\DISPLAY7（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.243] [INFO] [VDD] skip ghost=\\.\DISPLAY8（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.244] [INFO] [VDD] skip ghost=\\.\DISPLAY9（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.244] [INFO] [VDD] skip ghost=\\.\DISPLAY10（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.244] [INFO] [VDD] skip ghost=\\.\DISPLAY11（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.244] [INFO] [VDD] skip ghost=\\.\DISPLAY12（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.245] [INFO] [VDD] skip ghost=\\.\DISPLAY13（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.245] [INFO] [VDD] skip ghost=\\.\DISPLAY14（attached=0、不在 CCD 路径表、注册表读不到模式）
+[2026-12-15 20:04:28.245] [INFO] [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表读不到模式）
+screens=2 on=2 off=0
+screen=\\.\DISPLAY1 2560x1440@180 pos=(0,0) primary
+screen=\\.\DISPLAY2 2560x1600@180 pos=(-2560,0) secondary
+ccd_paths=2 active=2
+ours=ROOT\DISPLAY\0003 disabled(code22) hwid=Root\MttVDD
+
+[2026-12-15 20:04:28.268] === host 日志（热键/恢复相关）===
+[2026-12-15 20:01:36.693]: Info: [VDD] 真会话下发助手 arm 90|600 → OK|armed deadline=600s hotkey_guard=ok dryrun=0
+[2026-12-15 20:01:36.745]: Warning: [VDD] watchdog: 已 arm（armedAt=2026-12-15 20:01:36，90s 内等首帧确认）
+[2026-12-15 20:03:06.248]: Error: [VDD] watchdog: 90s 未收到会话确认，强制恢复（armedAt=2026-12-15 20:01:36) [src/sml/vdd_extend.cpp:1393:watchdog_loop]
+[2026-12-15 20:03:06.431]: Info: [VDD] 会话恢复结果：已恢复（why=watchdog:timeout，屏数=2/2，主屏=\\.\DISPLAY1，装回=0/0，回放行=2（应用=0，无需变更=2，失败=0，未找到=0，跳过我方=0），设备=OK|disabled ROOT\DISPLAY\0003）
+[2026-12-15 20:03:06.491]: Info: [VDD] 快照已按恢复后现状重写并回读确认（2026-12-15 20:03:06，首行=at=2026-12-15 20:03:06，屏数=2，lastEnd=clean）
+[2026-12-15 20:04:14.221]: Info: [VDD] 真会话下发助手 arm 90|600 → OK|armed deadline=600s hotkey_guard=ok dryrun=0
+[2026-12-15 20:04:14.272]: Warning: [VDD] watchdog: 已 arm（armedAt=2026-12-15 20:04:14，90s 内等首帧确认）
+[2026-12-15 20:04:15.778]: Error: [VDD] hotkey: 用户强制恢复（交互会话内 Ctrl+Alt+Shift+F 已触发） [src/sml/vdd_extend.cpp:1374:watchdog_loop]
+[2026-12-15 20:04:15.963]: Info: [VDD] 会话恢复结果：已恢复（why=hotkey，屏数=2/2，主屏=\\.\DISPLAY1，装回=0/0，回放行=2（应用=0，无需变更=2，失败=0，未找到=0，跳过我方=0），设备=OK|disabled ROOT\DISPLAY\0003）
+[2026-12-15 20:04:16.028]: Info: [VDD] 快照已按恢复后现状重写并回读确认（2026-12-15 20:04:16，首行=at=2026-12-15 20:04:16，屏数=2，lastEnd=clean）
+[2026-12-15 20:04:28.282] 证据文件：D:\dev\SunMoonLink\docs\0.3-42-evidence\v7\v6-hotkey-20261215-200412.txt
