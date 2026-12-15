@@ -865,6 +865,42 @@ function parseStreamStatus(text) {
   return out;
 }
 
+/* ---------- 0.3-17：给界面用的「本窗口帧统计」（只读，纯展示） ----------
+ * 口径写死在 docs/0.3-17-统计展示口径.md，这里只做换算，不做任何判断：
+ *   有效刷新 fps = fr / 窗口秒数（fr = core 的解码出帧数，不是 au、更不是字节推算）
+ *   合并占比     = mx / au（mx = picsSum - picsParsed，合并多出来的帧数；au 是本窗口到达的 AU 数）
+ *   合并 AU 个数 = mg（core 数得出来的合并 AU 个数），mg/mx < 0 表示这一窗没有样本（例如 AV1）
+ * 返回 null = 这一窗没有任何可展示的样本，界面显示「—」，绝不补 0。
+ */
+function framesOfRow(row) {
+  if (!row) return null;
+  const fr = Number(row.fr);
+  const winMs = Number(row.winMs) || 0;
+  if (!Number.isFinite(fr) || fr < 0 || winMs <= 0) return null;
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+  const au = num(row.au);
+  const mg0 = num(row.mg);
+  const mx0 = num(row.mx);
+  const lost = num(row.lost);
+  const mg = mg0 !== null && mg0 >= 0 ? mg0 : null;   // -1 = 没有样本，不转成 0
+  const mx = mx0 !== null && mx0 >= 0 ? mx0 : null;
+  return {
+    win: Number((winMs / 1000).toFixed(1)),
+    fps: Number(((fr * 1000) / winMs).toFixed(1)),   // 有效刷新 fps（fr 口径）
+    au,
+    fr,
+    mg,
+    mx,
+    lost,
+    shown: num(row.shownWin),
+    queuePeak: num(row.queuePeak),
+    res: row.res || null,
+    // 合并占比只在「au 有值、mx 有样本」时给；否则 null（界面显示「—」）
+    mergeRatio: au !== null && au > 0 && mx !== null ? Number((mx / au).toFixed(3)) : null,
+    at: Number(row.at) || 0
+  };
+}
+
 /* ================= 0.3-20：自动档选档判据（0.3-02b T02 的判据修正） =================
  * 只作用于「自动」档（opts.bitrate 为空/0）。手动档/自定义档（opts.bitrate>0）是红线：
  * 永不介入、不封顶、原值透传。自动档只在起播时选一次，会话内不调整
@@ -1292,6 +1328,9 @@ function startStatusWatch(key) {
         }
         const status = parseStreamStatus(text);
         status.key = key;
+        /* 0.3-17：带上本路最新一个统计窗口的帧数，只给界面展示（界面不拿它做任何决策）。
+           没有窗口（刚连上/一行 VSTAT 都还没出）时不给，界面显示「—」。 */
+        if (cur.frames) status.frames = cur.frames;
         // 0.2-04：心跳终止 / 主机终止码在这里触发自动流程（进程可能还挂着，
         // 由重连流程 stopSession 收掉旧进程）。信号处理在去重之前，避免漏触发。
         handleSessionSignals(key, cur, status);
@@ -2589,7 +2628,29 @@ function registerIpc() {
           /* 0.3-04 第三刀：到达时刻只记在主进程内存里，用来量「这一行覆盖了多长的窗口」，
              绝不写进 VSTAT 行、也不改 core 的输出格式。 */
           row.at = Date.now();
+          /* 0.3-17：把 VSTAT 尾部的 收到/解码/显示/队列峰值/帧率/分辨率 抠出来，只给界面展示用。
+             其中「显示」是会话内累计值，两个窗口做差才是本窗口显示了多少帧；帧率字段 core 给的是
+             au 口径（到达），界面口径要的是 fr（解码出帧，见 docs/0.3-17-统计展示口径.md）。
+             这些数一律不进选档、不进码率、不触发任何自动动作。 */
+          const vtail = /收到=(\d+)\s+解码=(\d+)\s+显示=(\d+)\s+队列峰值=(\d+)\s+帧率=([\d.]+)\s+分辨率=(\d+)x(\d+)/.exec(line);
+          const prevAt = Number(sess.lastVstatAt) || Number(sess.vstatStartAt) || 0;
+          const winMs = prevAt > 0 ? row.at - prevAt : 0;
+          sess.lastVstatAt = row.at;
+          row.winMs = winMs > 0 ? winMs : 0;
+          if (vtail) {
+            row.arrFrames = Number(vtail[1]);
+            row.decFrames = Number(vtail[2]);
+            row.presFrames = Number(vtail[3]);
+            row.queuePeak = Number(vtail[4]);
+            row.fpsArrive = Number(vtail[5]);
+            row.res = `${vtail[6]}x${vtail[7]}`;
+            const shownBase = Number.isFinite(sess.presBase) ? sess.presBase : 0;
+            row.shownWin = Math.max(0, row.presFrames - shownBase);
+            sess.presBase = row.presFrames;
+          }
           sess.vstats.push(row);
+          // 0.3-17：界面读的那一份（最新窗口），随 render:status 一起推给界面。
+          sess.frames = framesOfRow(row);
           // 0.3-15：超发提示只看这条窗口的受损率，只决定要不要提示，绝不改码率。
           noteVstatDamage(sess, row);
         }
