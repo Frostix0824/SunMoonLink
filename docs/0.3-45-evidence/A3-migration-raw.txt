@@ -1,0 +1,9 @@
+# A3 旧 hash 迁移证据 时间=2026-12-15T13:17:52.576Z
+# config=D:\dev_fork\sml-0345\config exe=D:\dev_fork\Sunshine-Foundation\build\sunshine.exe password=<redacted>(len=13)
+## 步骤1 已注入 legacy sml_pairing_hash（无盐 sha256，值=<redacted>），旧 salt/iter/verifier 已移除
+## 步骤2 启动最终构建 PID=39476
+## 步骤3 core 就绪，token_len=64
+## 步骤4 启动日志含「legacy pairing hash loaded, awaiting PBKDF2 migration」: PASS
+## 步骤5 bootstrap 推送 PBKDF2 verifier -> HTTP 200 {"status":true}
+## 步骤6 迁移后 state：legacy_hash 删除=true salt(16B)=true iter>=100000=true verifier(32B)=true 无明文=true
+# 结论：PASS 旧无盐 hash 已被 PBKDF2 verifier 替换并删除

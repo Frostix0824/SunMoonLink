@@ -86,10 +86,17 @@ class HostApi {
   async call(method, reqPath, body, timeout = 8000) {
     this.refreshToken();
     let res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body, timeout });
-    // token 轮换瞬间可能撞上 401：重读一次再试
+    // token 轮换瞬间可能撞上 401：重读一次再试。但配对密码闸（B1/B2）的 401
+    // 是密码错误/缺参，不是 token 失效，绝不能重试——否则一次错密码会在共享
+    // 限流桶里记两次，提前锁死。
     if (res.status === 401) {
-      this.refreshToken(true);
-      res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body, timeout });
+      let gateCode = '';
+      try { gateCode = res.json && res.json.error ? String(res.json.error) : ''; } catch { /* ignore */ }
+      const passwordGate = ['bad_password', 'no_secret', 'password required', 'bad_current_password'].includes(gateCode);
+      if (!passwordGate) {
+        this.refreshToken(true);
+        res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body, timeout });
+      }
     }
     if (res.status >= 400) {
       const err = new Error(`${method} ${reqPath} -> ${res.status}`);
@@ -176,18 +183,36 @@ class HostApi {
     return (r.json && r.json.peers) || [];
   }
 
-  async setPairingSecret(sha256Hex, deviceName) {
-    const r = await this.call('POST', '/api/sml/pairing-secret', {
-      sha256: String(sha256Hex || ''),
+  /**
+   * 0.3-45 A3/B2：推送 PBKDF2 verifier（salt/iter/verifier，均为 hex）。
+   * core 已存在 verifier 时必须带 currentPassword（校验通过才允许替换）；
+   * 首次 bootstrap（core 无 verifier，含老 hash 迁移）可不带。
+   * currentPassword 仅用于本机回环校验，不写日志、不落盘。
+   */
+  async setPairingSecret({ currentPassword, salt, iter, verifier, deviceName } = {}) {
+    const body = {
+      salt: String(salt || ''),
+      iter: Number(iter) || 0,
+      verifier: String(verifier || ''),
       device_name: String(deviceName || '本机').slice(0, 64)
-    });
+    };
+    if (currentPassword) body.current_password = String(currentPassword);
+    const r = await this.call('POST', '/api/sml/pairing-secret', body);
     return r.json;
   }
 
-  async importClient(name, certPem) {
+  /**
+   * 0.3-45 B1：把对端证书写进本机信任名单，必须带本机配对密码。
+   * 与 POST /sml/pair 同一 PBKDF2 校验、同一限流桶、同样 401/429；缺/错不写任何东西。
+   * @param {string} name 对端在本机显示的名字
+   * @param {string} certPem 对端 client.crt 的 PEM 正文（公钥，不含私钥）
+   * @param {string} password 本机配对密码（safeStorage 解密后的内存值）
+   */
+  async importClient(name, certPem, password) {
     const r = await this.call('POST', '/api/clients/import', {
       name: String(name || 'SunMoonLink').slice(0, 256),
-      cert: String(certPem || '')
+      cert: String(certPem || ''),
+      password: String(password || '')
     });
     return r.json;
   }

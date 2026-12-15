@@ -13,8 +13,8 @@ const os = require('node:os');
 const https = require('node:https');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
-const { app, BrowserWindow, Menu, ipcMain, shell, screen, globalShortcut } = require('electron');
-const { createConfigStore } = require('./config');
+const { app, BrowserWindow, Menu, ipcMain, shell, screen, globalShortcut, dialog } = require('electron');
+const { createConfigStore, DEFAULT_PAIRING_PASSWORD } = require('./config');
 const peerState = require('./peer-state');
 const { HostManager } = require('./host');
 const systemInfo = require('./system-info');
@@ -262,7 +262,7 @@ let trayAlive = false;
  * 确保主窗口存在并前置，再通知渲染层打开「+」弹窗。
  * segment: 'client' = 连接其他设备（上半段）；'host' = 允许其他设备连接（下半段）。
  */
-function openPairDialog(segment = 'client', firstRun = false) {
+function openPairDialog(segment = 'client', firstRun = false, opts = {}) {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createMainWindow();
   }
@@ -270,14 +270,60 @@ function openPairDialog(segment = 'client', firstRun = false) {
   if (!win) return;
   win.show();
   win.focus();
+  const focus = opts && opts.focus ? String(opts.focus) : '';
   const send = () => {
-    if (!win.isDestroyed()) win.webContents.send('ui:open-pair', { segment, firstRun });
+    if (!win.isDestroyed()) win.webContents.send('ui:open-pair', { segment, firstRun, focus });
   };
   if (win.webContents.isLoading()) {
     win.webContents.once('did-finish-load', send);
   } else {
     send();
   }
+}
+
+/**
+ * 0.3-45 A1b：升级后首次启动，若配对密码仍是默认 0000，弹一次原生对话框。
+ * 正文固定「还在使用默认配对密码」，按钮「保持」「修改」。
+ * 只弹一次（弹前先落 defaultPasswordPrompted）、不阻塞启动（异步 Promise，不 await）。
+ * 「保持」→ 落标记不再弹；「修改」→ 打开「允许其他设备连接」面板并聚焦密码框。
+ * 密码已非 0000 时直接返回，不弹。
+ */
+function maybePromptDefaultPairingPassword() {
+  if (!configStore) return;
+  let cfg;
+  try {
+    cfg = configStore.get();
+  } catch {
+    return;
+  }
+  if (cfg.defaultPasswordPrompted === true) return;
+  if (cfg.pairingPassword !== DEFAULT_PAIRING_PASSWORD) return;
+
+  // 先落标记：无论用户点保持/修改/Esc，都只弹这一次。
+  try {
+    configStore.set({ defaultPasswordPrompted: true });
+  } catch (e) {
+    appLog('WARN', `默认密码提示标记落盘失败: ${e && e.message}`);
+  }
+
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+  dialog.showMessageBox(parent, {
+    type: 'question',
+    title: '配对密码安全提示',
+    message: '还在使用默认配对密码',
+    detail: '默认密码 0000 容易被同网段设备尝试。建议改成 4–16 位字母数字组合；也可以保持默认，之后随时在「允许其他设备连接」里修改。',
+    buttons: ['保持', '修改'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    modal: true
+  }).then(({ response }) => {
+    if (response === 1) {
+      // 修改：打开「+」弹窗的被控端（host）面板，渲染层聚焦配对密码输入框
+      openPairDialog('host', false, { focus: 'pairPwd' });
+    }
+    // response === 0（保持 / 关闭）：标记已落盘，不再弹
+  }).catch(() => { /* 对话框被系统关闭等，不影响启动 */ });
 }
 
 /* 托盘菜单项。onBeforeMenu 在右键弹出前调用：托盘状态靠事件刷新，不做周期轮询 */
@@ -2771,9 +2817,13 @@ function registerIpc() {
   ipcMain.handle('config:set', (_event, patch) => {
     const before = configStore.get();
     const next = configStore.set(patch);
-    // 0.2-09b：密码或设备名变了就立刻把哈希推给 core，不用重启服务
+    // 0.2-09b：密码或设备名变了就立刻把验证材料推给 core，不用重启服务。
+    // 0.3-45 B2：改密码时 core 已存旧 verifier，必须用旧密码做 current_password 校验。
     if (next.pairingPassword !== before.pairingPassword || next.hostDeviceName !== before.hostDeviceName) {
-      pushPairingSecret(next.pairingPassword !== before.pairingPassword ? '配对密码变更' : '设备名变更');
+      pushPairingSecret(next.pairingPassword !== before.pairingPassword ? '配对密码变更' : '设备名变更', {
+        currentPassword: before.pairingPassword,
+        newPassword: next.pairingPassword
+      });
       refreshTraySoon(0);
     }
     return next;
@@ -3168,22 +3218,49 @@ async function resolveLocalTrustUuid(peerCertPem) {
   }
 }
 
-/** 配对密码的 sha256（小写 hex）——推给 core 的只有这一串，明文不出 App */
-function pairingDigest(password) {
-  return crypto.createHash('sha256').update(String(password), 'utf8').digest('hex');
+/**
+ * 0.3-45 A3：推给 core 的不再是无盐 SHA-256，而是 PBKDF2-HMAC-SHA256 验证材料。
+ * salt 每次推送随机生成（16B），iter≥100000，verifier 32B；明文密码只在内存里参与派生。
+ */
+const PAIRING_PBKDF2_ITER = 100000;
+const PAIRING_SALT_BYTES = 16;
+const PAIRING_VERIFIER_BYTES = 32;
+
+function pairingVerifier(password) {
+  const salt = crypto.randomBytes(PAIRING_SALT_BYTES);
+  const verifier = crypto.pbkdf2Sync(
+    String(password), salt, PAIRING_PBKDF2_ITER, PAIRING_VERIFIER_BYTES, 'sha256'
+  );
+  return {
+    salt: salt.toString('hex'),
+    iter: PAIRING_PBKDF2_ITER,
+    verifier: verifier.toString('hex')
+  };
 }
 
-/** 把当前配对密码与设备名同步给 core；core 没起时只记日志，下次服务启动再推 */
-async function pushPairingSecret(reason) {
+/**
+ * 把当前配对密码的 PBKDF2 verifier 与设备名同步给 core；core 没起时只记日志，下次服务启动再推。
+ * 0.3-45 B2：core 已有 verifier 时必须带 current_password（改密码场景由 config:set 传旧密码）；
+ * 首次 bootstrap（core 无 verifier，含老 hash 迁移）core 不校验它。
+ */
+async function pushPairingSecret(reason, opts = {}) {
   if (!configStore) return { ok: false, reason: 'no_config' };
   if (!hostManager || !hostManager.api) return { ok: false, reason: 'no_host_api' };
   const cfg = configStore.get();
+  const password = opts.newPassword || cfg.pairingPassword;
+  const currentPassword = opts.currentPassword || cfg.pairingPassword;
   try {
-    const r = await hostManager.api.setPairingSecret(pairingDigest(cfg.pairingPassword), cfg.hostDeviceName);
+    const material = pairingVerifier(password);
+    const r = await hostManager.api.setPairingSecret({
+      currentPassword,
+      ...material,
+      deviceName: cfg.hostDeviceName
+    });
     if (r && r.status === true) {
-      appLog('INFO', `配对密码已同步到 core（${reason}）`);
+      appLog('INFO', `配对密码验证材料已同步到 core（${reason}）`);
       return { ok: true };
     }
+    // 响应体只含 error 码，不含密码/verifier，可安全记日志
     appLog('WARN', `配对密码同步被拒（${reason}）: ${JSON.stringify(r).slice(0, 200)}`);
     return { ok: false, reason: 'rejected' };
   } catch (e) {
@@ -3781,7 +3858,9 @@ async function pairDevice(payload) {
   let peerUuid = '';
   if (hostManager && hostManager.api) {
     try {
-      const imp = await hostManager.api.importClient(displayName, peerCert);
+      // 0.3-45 B1：导入本机信任表必须带本机配对密码（与 /sml/pair 同闸）。
+      // 这里取的是「本机」密码（safeStorage 解密后的内存值），不是用户输入的对端密码。
+      const imp = await hostManager.api.importClient(displayName, peerCert, cfg.pairingPassword);
       if (imp && imp.status === true) {
         bidirectional = true;
         bidirReason = '';
@@ -3806,10 +3885,22 @@ async function pairDevice(payload) {
         appLog('WARN', `配对：导入本机信任名单被拒 host=${host} body=${JSON.stringify(imp).slice(0, 200)}`);
       }
     } catch (e) {
-      bidirReason = (e && (e.status === 401 || e.status === 403)) ? 'local_token'
-        : (e && e.code === 'ECONNREFUSED') ? 'host_service_down'
-        : 'import_failed';
-      appLog('WARN', `配对：导入本机信任名单失败 host=${host} reason=${bidirReason} err=${e && e.message}`);
+      // 0.3-45 B1：401 可能是配对密码闸（bad_password/no_secret/缺 password），
+      // 与本地 token 失效区分开；429 是共享限流桶锁定。错误码不含密码，可记日志。
+      let gateCode = '';
+      try { gateCode = e && e.body ? JSON.parse(e.body).error : ''; } catch { /* 非 JSON 响应 */ }
+      if (e && e.status === 429) {
+        bidirReason = 'local_pairing_locked';
+      } else if (e && (e.status === 401 || e.status === 403)) {
+        bidirReason = ['bad_password', 'no_secret', 'password required'].includes(gateCode)
+          ? 'local_pairing_gate'
+          : 'local_token';
+      } else if (e && e.code === 'ECONNREFUSED') {
+        bidirReason = 'host_service_down';
+      } else {
+        bidirReason = 'import_failed';
+      }
+      appLog('WARN', `配对：导入本机信任名单失败 host=${host} reason=${bidirReason} gate=${gateCode || '-'} err=${e && e.message}`);
     }
   }
 
@@ -3956,6 +4047,10 @@ if (!app.requestSingleInstanceLock()) {
     // 0.2-09 首次运行：不再弹第二个窗口；主窗口加载后打开「+」弹窗并停在「连接其他设备」。
     // --tray 开机自启只驻托盘，不主动弹窗。
     if (!startToTray && hostManager.needsSetup()) openPairDialog('client', true);
+
+    // 0.3-45 A1b：升级后首次启动仍是默认密码时，弹一次原生提示（异步、不阻塞）。
+    // --tray 驻托盘模式也允许弹（parent 为 null），用户点「修改」时再唤起主窗口。
+    maybePromptDefaultPairingPassword();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow();

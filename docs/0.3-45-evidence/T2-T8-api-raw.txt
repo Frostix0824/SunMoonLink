@@ -1,0 +1,52 @@
+# 0.3-45 接口级证据  时间=2026-12-15T13:12:33.337Z
+# config-dir=D:\dev_fork\sml-0345\config web=47990 nv=47984 token_len=64 password=<redacted>(len=13)
+
+## 前置 bootstrap POST /api/sml/pairing-secret (无 current_password, 首次)
+  -> HTTP 200 body={"status":true}
+[PASS] BOOT bootstrap 首次设置 verifier 成功 :: status=200
+
+## T2 读 sunshine_state.json
+  salt=<redacted>(32hex/16B) iter=100000 verifier=<redacted>(64hex/32B) legacy_hash_present=false
+[PASS] T2 state 有 salt(16B)/iter>=100000/verifier(32B) 且无旧无盐 hash :: salt=32hex iter=100000 verifier=64hex legacyHash=false
+
+## T7 POST /api/sml/pairing-secret 不带 current_password（verifier 已存在）
+  -> HTTP 401 body={"error":"current_password required","ok":false}
+  verifier 不变=true（前后均 <redacted>，仅比长度/等值）
+[PASS] T7 缺 current_password -> 401 且 verifier 不变 :: status=401 error=current_password required unchanged=true
+
+## T4 POST /api/clients/import 不带 password
+  信任表条目数(前)=0
+  -> HTTP 401 body={"error":"password required","ok":false}
+  信任表条目数(后)=0
+[PASS] T4 缺 password -> 401 且信任表条目数不变 :: status=401 error=password required count 0->0
+
+## T5 错 password 连打 6 次（同一限流桶，import 与 /sml/pair 共享）
+  第 1 次 -> HTTP 401 {"error":"bad_password","ok":false}
+  第 2 次 -> HTTP 401 {"error":"bad_password","ok":false}
+  第 3 次 -> HTTP 401 {"error":"bad_password","ok":false}
+  第 4 次 -> HTTP 401 {"error":"bad_password","ok":false}
+  第 5 次 -> HTTP 401 {"error":"bad_password","ok":false}
+  第 6 次 -> HTTP 429 {"error":"locked","retry_after":60}
+[PASS] T5a 前 5 次错密码均 401 :: codes=401,401,401,401,401,429
+[PASS] T5b 第 6 次被限流 429/locked :: codes=401,401,401,401,401,429
+  等待 62s 让限流窗口过期后再打一次错密码验证恢复...
+  60s 后再打 -> HTTP 401 {"error":"bad_password","ok":false}
+[PASS] T5c 限流窗口过后恢复为 401（非 429） :: status=401
+
+## T6 带正确 password import（自签测试证书），验完立即删除
+  -> HTTP 200 body={"status":true,"uuid":"<redacted>"}
+[PASS] T6a 正确密码 import -> 200 且信任表 +1 :: status=200 added=1 uuid=<redacted>
+  删除测试证书 POST /api/clients/remove -> HTTP 200 {"status":true,"uuid":"<redacted>"}
+[PASS] T6b T6 写入的测试证书已删除，信任表恢复原状 :: remove_status=200 count 0->1 cleaned=true
+
+## T8 未配对机器（无客户端证书）打 /serverinfo /sml/client-cert /sml/vdd/status
+  GET /serverinfo -> TLS ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED
+  GET /sml/client-cert -> TLS ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED
+  GET /sml/vdd/status -> TLS ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED
+[PASS] T8a 三接口对未配对客户端均不可达（TLS 拒绝或 401/403） :: /serverinfo:ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED ; /sml/client-cert:ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED ; /sml/vdd/status:ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED
+  （host 日志 Pairing gate refused 由 run-log-scan 步骤单独取证）
+
+## A3 旧无盐 hash 迁移（构造 legacy state -> 重启 -> 推送 verifier -> 旧 hash 删除）
+  （该分支由 run-migration.mjs 单独驱动重启，本脚本不重启 core）
+
+# 汇总：10/10 PASS
