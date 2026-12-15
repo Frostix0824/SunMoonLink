@@ -124,12 +124,20 @@ namespace SunMoonLink.VddAssistant
             public string HardwareIds;
             public uint DevInst;
             public bool Disabled;
+            public bool Present;   // false = 处于「断开/幻影」状态（SetupAPI 的 PRESENT 枚举拿不到它）
         }
 
+        /// <summary>默认只枚举在场设备；includeNonPresent=true 时才把「断开态」的也找出来。</summary>
         public static List<Found> ByHardwareId(string adapterHardwareId)
         {
+            return ByHardwareId(adapterHardwareId, false);
+        }
+
+        public static List<Found> ByHardwareId(string adapterHardwareId, bool includeNonPresent)
+        {
             var result = new List<Found>();
-            IntPtr set = SetupDiGetClassDevs(IntPtr.Zero, null, IntPtr.Zero, DIGCF_PRESENT | DIGCF_ALLCLASSES);
+            uint flags = DIGCF_ALLCLASSES | (includeNonPresent ? 0u : DIGCF_PRESENT);
+            IntPtr set = SetupDiGetClassDevs(IntPtr.Zero, null, IntPtr.Zero, flags);
             if (set == IntPtr.Zero) return result;
             try
             {
@@ -151,16 +159,133 @@ namespace SunMoonLink.VddAssistant
 
                     uint status = 0, problem = 0;
                     bool disabled = CM_Get_DevNode_Status(out status, out problem, data.DevInst, 0) == 0 && problem == CM_PROB_DISABLED;
-                    result.Add(new Found { InstanceId = sb.ToString(), HardwareIds = hw, DevInst = data.DevInst, Disabled = disabled });
+                    var id = sb.ToString();
+                    // 在场判定只认 SetupAPI 的 PRESENT 枚举（CM_Locate_DevNode 对 Root 枚举设备会误报 30）
+                    bool present = true;
+                    if (includeNonPresent)
+                    {
+                        uint probeInst = 0;
+                        present = IsPresent(id, out probeInst);
+                    }
+                    result.Add(new Found { InstanceId = id, HardwareIds = hw, DevInst = data.DevInst, Disabled = disabled, Present = present });
                 }
             }
             finally { SetupDiDestroyDeviceInfoList(set); }
             return result;
         }
+
+        /// <summary>
+        /// 按实例路径做「在场」判定。只认 SetupAPI 的 PRESENT 枚举：
+        /// 这台机上 CM_Locate_DevNode(flags=0) 对 ROOT\DISPLAY\000x 这类 Root 枚举设备连在场态也回 30，
+        /// 用它判在场会把「好的设备」误判成断开态，进而一路走到「请跑安装器修复」，所以不能用它。
+        /// </summary>
+        public static bool IsPresent(string instanceId, out uint devInst)
+        {
+            devInst = 0;
+            IntPtr set = SetupDiGetClassDevs(IntPtr.Zero, null, IntPtr.Zero, DIGCF_ALLCLASSES | DIGCF_PRESENT);
+            if (set == IntPtr.Zero) return false;
+            try
+            {
+                for (uint i = 0; ; i++)
+                {
+                    var data = new SP_DEVINFO_DATA { cbClassGuid = (uint)Marshal.SizeOf(typeof(SP_DEVINFO_DATA)) };
+                    if (!SetupDiEnumDeviceInfo(set, i, ref data)) break;
+                    var sb = new StringBuilder(512);
+                    uint need;
+                    if (!SetupDiGetDeviceInstanceId(set, ref data, sb, (uint)sb.Capacity, out need)) continue;
+                    if (!string.Equals(sb.ToString(), instanceId, StringComparison.OrdinalIgnoreCase)) continue;
+                    devInst = data.DevInst;
+                    return true;
+                }
+            }
+            finally { SetupDiDestroyDeviceInfoList(set); }
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// cfgmgr32 那一层：定位 devnode（含断开/幻影态）、读状态、直接启用、父节点重扫。
+    /// 0.3-41 收尾：SetupAPI 全局禁用 + 重启会把设备打成非 present，此时 pnputil /enable-device
+    /// 只回 1167「设备没有连接」，必须靠这一层带 PHANTOM 标志定位后才能救回来。
+    /// </summary>
+    internal static class DevNode
+    {
+        // 官方常量：PHANTOM=0x1（把断开/幻影节点也纳入定位），NOVALIDATION=0x4（跳过合法性校验）。
+        // 只用 0x4 等于「跳过校验但不要求断开态」——对不存在的实例也会返回 0，等于把错的当对的，
+        // 这里必须用 PHANTOM=0x1，让不存在的实例老老实实回 30（CR_NO_SUCH_DEVNODE）。
+        public const uint CM_LOCATE_DEVNODE_NORMAL = 0x00000000;
+        public const uint CM_LOCATE_DEVNODE_PHANTOM = 0x00000001;
+        public const uint CM_LOCATE_DEVNODE_NOVALIDATION = 0x00000004;
+        public const uint CM_REENUMERATE_NORMAL = 0x00000000;
+        public const uint CM_REENUMERATE_SYNCHRONOUS = 0x00000001;
+
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint CM_Locate_DevNode(out uint devInst, string deviceID, uint flags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Get_DevNode_Status(out uint status, out uint problem, uint devInst, uint flags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Enable_DevNode(uint devInst, uint flags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Get_Parent(out uint parent, uint devInst, uint flags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Reenumerate_DevNode(uint devInst, uint flags);
+
+        internal struct State
+        {
+            public bool Present;      // 在场（SetupAPI PRESENT 枚举能拿到）
+            public bool Phantom;      // 能带 PHANTOM 标志定位到节点但不在场（断开态）
+            public uint Problem;      // 0=Started，22=Disabled；读不到时 uint.MaxValue
+            public int LocateRc;      // 断开态下带 PHANTOM 定位的返回码（30=连节点都没有）
+            public uint DevInst;      // 拿到的 devnode 句柄（0=没有）
+        }
+
+        public static State Of(string instanceId)
+        {
+            var s = new State { Problem = uint.MaxValue, Present = false, Phantom = false, DevInst = 0 };
+            uint devInst;
+            if (DeviceEnum.IsPresent(instanceId, out devInst))
+            {
+                s.Present = true;
+                s.LocateRc = 0;
+                s.DevInst = devInst;
+                uint status, problem;
+                if (CM_Get_DevNode_Status(out status, out problem, devInst, 0) == 0) s.Problem = problem;
+                return s;
+            }
+            uint phantomInst;
+            var rc = CM_Locate_DevNode(out phantomInst, instanceId, CM_LOCATE_DEVNODE_PHANTOM);
+            s.LocateRc = (int)rc;
+            if (rc == 0)
+            {
+                s.Phantom = true;
+                s.DevInst = phantomInst;
+                uint status, problem;
+                if (CM_Get_DevNode_Status(out status, out problem, phantomInst, 0) == 0) s.Problem = problem;
+            }
+            return s;
+        }
+
+        /// <summary>在场且 problem=0，才算真的「启用成功」；断开态一律不算。</summary>
+        public static bool Started(State s) { return s.Present && s.Problem == 0; }
+
+        public static bool Disabled(State s) { return s.Present && s.Problem == 22; }
+
+        public static string Describe(State s)
+        {
+            return "setupapiPresent=" + (s.Present ? "yes" : "no")
+                   + " problem=" + (s.Problem == uint.MaxValue ? "unreadable" : s.Problem.ToString())
+                   + " locateRc=" + s.LocateRc;
+        }
     }
 
     internal static class PnP
     {
+        public const string PhantomUnrecoverable = "虚拟显示设备处于断开状态，请跑安装器修复";
+
         public static bool Run(string args, out string output)
         {
             var psi = new System.Diagnostics.ProcessStartInfo
@@ -177,6 +302,155 @@ namespace SunMoonLink.VddAssistant
             p.WaitForExit(60000);
             return p.ExitCode == 0;
         }
+
+        /// <summary>
+        /// 「禁用后不可启用（1167）」判定：读 pnputil /enum-devices 的 Status 行。
+        /// 这台机上 SetupAPI 的 DIGCF_PRESENT 枚举仍把 ROOT\DISPLAY\0002 判为「在场」、
+        /// Get-PnpDevice 的 Present 也可信不了，所以「连没连上」只认 pnputil 这一条：
+        /// Status: Disconnected + /enable-device 返 1167，两条同时成立才算。
+        /// </summary>
+        public static bool IsDisconnected(string instanceId, out string statusLine)
+        {
+            statusLine = "unknown";
+            string output;
+            Run("/enum-devices /instanceid \"" + instanceId + "\"", out output);
+            foreach (var raw in output.Split('\n'))
+            {
+                var t = raw.Trim();
+                // 标签随会话上下文变：交互管理员会话打英文 "Status:"，
+                // LocalSystem/SYSTEM 会话打本地化 "状态:"（实测 C 机 SYSTEM 上下文是 `状态: 已断开连接`）。
+                string rest = null;
+                if (t.StartsWith("Status:", StringComparison.OrdinalIgnoreCase))
+                    rest = t.Substring("Status:".Length).Trim();
+                else if (t.StartsWith("状态:", StringComparison.Ordinal) || t.StartsWith("状态：", StringComparison.Ordinal))
+                    rest = t.Substring(3).Trim();
+                if (rest == null) continue;
+                statusLine = rest;
+                break;
+            }
+            return statusLine.IndexOf("Disconnected", StringComparison.OrdinalIgnoreCase) >= 0
+                   || statusLine.IndexOf("已断开", StringComparison.Ordinal) >= 0
+                   || statusLine.IndexOf("未连接", StringComparison.Ordinal) >= 0;
+        }
+
+        private static bool Looks1167(string output)
+        {
+            if (string.IsNullOrEmpty(output)) return false;
+            return output.IndexOf("1167", StringComparison.Ordinal) >= 0
+                   || output.IndexOf("not connected", StringComparison.OrdinalIgnoreCase) >= 0
+                   || output.IndexOf("没有连接", StringComparison.Ordinal) >= 0
+                   || output.IndexOf("未连接", StringComparison.Ordinal) >= 0;
+        }
+
+        private static string Short(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "（无输出）";
+            var one = s.Replace("\r", " ").Replace("\n", " ").Trim();
+            return one.Length > 160 ? one.Substring(0, 160) + "…" : one;
+        }
+
+        /// <summary>
+        /// 启用链路（顺序固定，每一步都打日志写清尝试了哪条、返回码多少）：
+        ///   ① pnputil /enable-device
+        ///   ② 失败 → CM_Enable_DevNode（带 PHANTOM 定位，救「断开态」）
+        ///   ③ 仍失败 → 父节点 CM_Reenumerate_DevNode 重扫后再启用
+        ///   ④ 全失败 → 返回 false，调用方必须报「虚拟显示设备处于断开状态，请跑安装器修复」
+        /// 判定一律「在场且 problem=0」，不许把「看着像」当成功。
+        /// </summary>
+        public static bool EnsureEnabled(string instanceId, out string log)
+        {
+            var sb = new StringBuilder();
+            var st0 = DevNode.Of(instanceId);
+            string conect0;
+            var disc0 = IsDisconnected(instanceId, out conect0);
+            sb.Append("起始: " + DevNode.Describe(st0) + "，pnputil状态=" + conect0
+                      + (disc0 ? "（禁用后不可启用/1167 现场）" : ""));
+            if (DevNode.Started(st0)) { log = sb.Append("；已是启用态，不重复启用").ToString(); return true; }
+
+            // ① pnputil
+            string output;
+            var ok1 = Run("/enable-device \"" + instanceId + "\"", out output);
+            var st1 = DevNode.Of(instanceId);
+            sb.Append("；① pnputil /enable-device exit=" + (ok1 ? "0" : "非0") + "（" + Short(output) + "）复核: " + DevNode.Describe(st1));
+            if (!ok1 && Looks1167(output)) sb.Append(" → 命中「禁用后不可启用（1167）」：pnputil 报设备未连接，转②");
+            if (DevNode.Started(st1)) { log = sb.ToString(); return true; }
+
+            // ② CM_Enable_DevNode（devInst 优先用 SetupAPI PRESENT 枚举拿到的句柄；
+            //    这台机上 CM_Locate 连在场设备都回 30，所以 PHANTOM 定位只当备选）
+            uint inst = st1.DevInst;
+            var locateRc = inst != 0 ? 0u : DevNodeLocatePhantom(instanceId, out inst);
+            uint enableRc = uint.MaxValue;
+            if (inst != 0) enableRc = DevNodeEnable(inst);
+            var st2 = DevNode.Of(instanceId);
+            sb.Append("；② CM_Enable_DevNode devInst=" + inst + "（来源=" + (st1.DevInst != 0 ? "SetupAPI PRESENT 枚举" : "CM_Locate(PHANTOM=0x1)") + "）locateRc=" + locateRc
+                      + " enableRc=" + enableRc + " 复核: " + DevNode.Describe(st2));
+            if (DevNode.Started(st2)) { log = sb.ToString(); return true; }
+
+            // ③ 父节点重扫后再启用
+            uint node = st2.DevInst != 0 ? st2.DevInst : inst;
+            if (node != 0)
+            {
+                uint parent = 0;
+                var parentRc = DevNodeParent(node, out parent);
+                uint reenumRc = uint.MaxValue;
+                if (parentRc == 0) reenumRc = DevNodeReenumerate(parent);
+                System.Threading.Thread.Sleep(2000);
+                var ok3 = Run("/enable-device \"" + instanceId + "\"", out output);
+                var st3 = DevNode.Of(instanceId);
+                sb.Append("；③ 父节点重扫 parentRc=" + parentRc + " reenumerateRc=" + reenumRc
+                          + "，再 pnputil exit=" + (ok3 ? "0" : "非0") + "（" + Short(output) + "）复核: " + DevNode.Describe(st3));
+                if (DevNode.Started(st3)) { log = sb.ToString(); return true; }
+            }
+            else
+            {
+                sb.Append("；③ 跳过：连 CM_Locate(PHANTOM=0x1) 都定位不到（locateRc=" + locateRc + "），无从重扫父节点");
+            }
+
+            log = sb.ToString();
+            return false;
+        }
+
+        /// <summary>禁用：pnputil /disable-device 优先，失败重试一次，复核 problem=22；不强行写注册表也不做全局禁用。</summary>
+        public static bool EnsureDisabled(string instanceId, out string log)
+        {
+            var sb = new StringBuilder();
+            var st0 = DevNode.Of(instanceId);
+            sb.Append("起始: " + DevNode.Describe(st0));
+            for (int attempt = 1; attempt <= 2; attempt++)
+            {
+                string output;
+                var ok = Run("/disable-device \"" + instanceId + "\"", out output);
+                var st = DevNode.Of(instanceId);
+                sb.Append("；pnputil 第 " + attempt + " 次 /disable-device exit=" + (ok ? "0" : "非0")
+                          + "（" + Short(output) + "）复核: " + DevNode.Describe(st));
+                if (DevNode.Disabled(st)) { log = sb.ToString(); return true; }
+            }
+            log = sb.ToString();
+            return false;
+        }
+
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint CM_Locate_DevNode(out uint devInst, string deviceID, uint flags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Enable_DevNode(uint devInst, uint flags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Get_Parent(out uint parent, uint devInst, uint flags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Reenumerate_DevNode(uint devInst, uint flags);
+
+        private static uint DevNodeLocatePhantom(string instanceId, out uint inst)
+        {
+            return CM_Locate_DevNode(out inst, instanceId, DevNode.CM_LOCATE_DEVNODE_PHANTOM);
+        }
+
+        private static uint DevNodeEnable(uint inst) { return CM_Enable_DevNode(inst, 0); }
+
+        private static uint DevNodeParent(uint inst, out uint parent) { return CM_Get_Parent(out parent, inst, 0); }
+
+        private static uint DevNodeReenumerate(uint parent) { return CM_Reenumerate_DevNode(parent, DevNode.CM_REENUMERATE_SYNCHRONOUS); }
     }
 
     internal sealed class Target
@@ -184,6 +458,7 @@ namespace SunMoonLink.VddAssistant
         public string InstanceId;
         public string HardwareIds;
         public bool Disabled;
+        public bool Present;   // false = 断开/幻影态（要启用必须走 PHANTOM + CM_Enable_DevNode）
 
         public static Target Resolve(out string reason)
         {
@@ -206,9 +481,22 @@ namespace SunMoonLink.VddAssistant
             }
 
             var matches = DeviceEnum.ByHardwareId(VddIdentity.AdapterHardwareId);
+            var includeNonPresent = false;
             if (matches.Count == 0)
             {
-                reason = "按硬件 ID " + VddIdentity.AdapterHardwareId + " 枚举不到设备（记录硬件ID=" + identity.HardwareMarker + "）";
+                /* 0.3-41 收尾：设备被全局禁用 + 重启后会变成「非 present」，PRESENT 枚举一块都拿不到。
+                   这时再枚举一次「含断开态」，但归属判定照旧要求硬件 ID 严格含 Root\MttVDD。 */
+                matches = DeviceEnum.ByHardwareId(VddIdentity.AdapterHardwareId, true);
+                includeNonPresent = true;
+                if (matches.Count > 0)
+                {
+                    Log.Warn("按硬件 ID 在 PRESENT 枚举里找不到设备，含断开态再枚举到 " + matches.Count
+                             + " 块（设备处于断开状态，启用要走 PHANTOM 兜底）");
+                }
+            }
+            if (matches.Count == 0)
+            {
+                reason = "按硬件 ID " + VddIdentity.AdapterHardwareId + " 枚举不到设备（含断开态也没有，记录硬件ID=" + identity.HardwareMarker + "）";
                 return null;
             }
             if (matches.Count > 1)
@@ -231,10 +519,18 @@ namespace SunMoonLink.VddAssistant
                 return null;
             }
 
+            var state = DevNode.Of(hit.InstanceId);
+            var present = state.Present;
+            var disabled = DevNode.Disabled(state);
+            if (!present)
+            {
+                Log.Warn("动作目标处于断开状态（" + DevNode.Describe(state) + "），启用必须走 PHANTOM + CM_Enable_DevNode");
+            }
             Log.Info("动作目标: 设备实例路径=" + hit.InstanceId + " 硬件ID=" + hit.HardwareIds
                      + " 记录来源=" + VddIdentity.RecordSource + "（记录显示器=" + identity.MonitorInstanceId
-                     + "，当前" + (hit.Disabled ? "已禁用" : "已启用") + "）");
-            return new Target { InstanceId = hit.InstanceId, HardwareIds = hit.HardwareIds, Disabled = hit.Disabled };
+                     + "，当前" + (!present ? "断开（非 present）" : (disabled ? "已禁用" : "已启用"))
+                     + (includeNonPresent ? "；来自含断开态的枚举" : "") + "）");
+            return new Target { InstanceId = hit.InstanceId, HardwareIds = hit.HardwareIds, Disabled = disabled, Present = present };
         }
     }
 
@@ -540,6 +836,22 @@ namespace SunMoonLink.VddAssistant
             if (target == null)
             {
                 Log.Error("拒绝动作 " + cmd + "：" + why + "（不会操作任何非我方设备）");
+                // 记录在案但设备实际已经不在场（断开态/被移除）：启用类命令仍要把三条链路真跑一遍，
+                // 拿到每一步的真实返回码，再如实报「断开状态，请跑安装器修复」——绝不当成功，也绝不静默。
+                if (cmd == "enable_our_vdd" || (cmd == "set_topology" && fields.Length >= 3 && fields[2] == "extend"))
+                {
+                    var recorded = VddIdentity.Read().DeviceInstanceIdFromRecord;
+                    if (!string.IsNullOrEmpty(recorded))
+                    {
+                        string log;
+                        var ok = PnP.EnsureEnabled(recorded, out log);
+                        Log.Error("启用链路按记录实例 " + recorded + " 跑完: " + (ok ? "意外成功（但归属仍不明，不当成功）" : "全失败") + "；" + log);
+                        if (!ok)
+                        {
+                            return "ERR|device_disconnected|" + PnP.PhantomUnrecoverable + "（" + log + "）";
+                        }
+                    }
+                }
                 return "ERR|" + why;
             }
 
@@ -548,8 +860,14 @@ namespace SunMoonLink.VddAssistant
                 case "status":
                     {
                         var ident = VddIdentity.Read();
+                        var st = DevNode.Of(target.InstanceId);
+                        string connLine;
+                        var disc = PnP.IsDisconnected(target.InstanceId, out connLine);
                         return "OK|device=" + target.InstanceId + " hardware=" + target.HardwareIds
-                               + " state=" + (target.Disabled ? "disabled" : "enabled")
+                               + " state=" + (DevNode.Started(st) ? "enabled" : (DevNode.Disabled(st) ? "disabled" : "disconnected"))
+                               + " setupapiPresent=" + (st.Present ? "yes" : "no")
+                               + " pnputilStatus=" + connLine + (disc ? "(1167)" : "")
+                               + " problem=" + (st.Problem == uint.MaxValue ? "unreadable" : st.Problem.ToString())
                                + " monitor=" + ident.MonitorInstanceId
                                + " displayId=" + ident.MonitorDeviceInterfacePath()
                                + " hasSnapshot=" + File.Exists(AssistantService.SnapshotFile);
@@ -575,36 +893,37 @@ namespace SunMoonLink.VddAssistant
                     }
                 case "enable_our_vdd":
                     {
-                        if (!target.Disabled)
+                        var now = DevNode.Of(target.InstanceId);
+                        if (DevNode.Started(now))
                         {
                             Log.Info("enable_our_vdd：本来就是启用状态，幂等返回");
                             return "OK|already enabled " + target.InstanceId;
                         }
                         if (File.Exists(AssistantService.SnapshotFile)) AssistantService.MarkDirty();
                         else Log.Warn("enable 前没有会话前快照（调用方未先发 snapshot）");
-                        string output;
-                        if (!PnP.Run("/enable-device \"" + target.InstanceId + "\"", out output))
+                        string log;
+                        if (!PnP.EnsureEnabled(target.InstanceId, out log))
                         {
-                            Log.Error("enable_our_vdd 失败: " + output);
-                            return "ERR|pnputil:" + output;
+                            Log.Error("enable_our_vdd 失败（pnputil / CM_Enable / 父节点重扫 全失败）: " + log);
+                            return "ERR|device_disconnected|" + PnP.PhantomUnrecoverable + "（" + log + "）";
                         }
-                        Log.Info("enable_our_vdd 完成: " + target.InstanceId);
-                        return "OK|enabled " + target.InstanceId;
+                        Log.Info("enable_our_vdd 完成: " + log);
+                        return "OK|enabled " + target.InstanceId + " ；" + log;
                     }
                 case "disable_our_vdd":
                     {
-                        if (target.Disabled)
+                        if (DevNode.Disabled(DevNode.Of(target.InstanceId)))
                         {
                             Log.Info("disable_our_vdd：本来就是禁用状态，幂等返回");
                             return "OK|already disabled " + target.InstanceId;
                         }
-                        string output;
-                        if (!PnP.Run("/disable-device \"" + target.InstanceId + "\"", out output))
+                        string log;
+                        if (!PnP.EnsureDisabled(target.InstanceId, out log))
                         {
-                            Log.Error("disable_our_vdd 失败: " + output);
-                            return "ERR|pnputil:" + output;
+                            Log.Error("disable_our_vdd 失败（pnputil 两次都没生效）: " + log);
+                            return "ERR|pnputil:" + log;
                         }
-                        Log.Info("disable_our_vdd 完成: " + target.InstanceId);
+                        Log.Info("disable_our_vdd 完成: " + log);
                         return "OK|disabled " + target.InstanceId;
                     }
                 case "set_topology":
@@ -618,11 +937,15 @@ namespace SunMoonLink.VddAssistant
                         if (how == "extend")
                         {
                             // 设备侧的扩展语义 = 确保我方 VDD 启用；具体摆位由交互会话执行（PlaceRightOfPrimary）
-                            if (target.Disabled)
+                            if (!DevNode.Started(DevNode.Of(target.InstanceId)))
                             {
-                                string output;
-                                if (!PnP.Run("/enable-device \"" + target.InstanceId + "\"", out output))
-                                    return "ERR|pnputil:" + output;
+                                string log;
+                                if (!PnP.EnsureEnabled(target.InstanceId, out log))
+                                {
+                                    Log.Error("set_topology(extend) 启用失败: " + log);
+                                    return "ERR|device_disconnected|" + PnP.PhantomUnrecoverable + "（" + log + "）";
+                                }
+                                Log.Info("set_topology(extend) 启用完成: " + log);
                             }
                             return "OK|extend ready " + target.InstanceId;
                         }
@@ -726,23 +1049,58 @@ namespace SunMoonLink.VddAssistant
                     return false;
                 }
                 var ours = DeviceEnum.ByHardwareId(VddIdentity.AdapterHardwareId);
+                if (ours.Count == 0)
+                {
+                    // 断开态也要认出来：否则「设备被全局禁用 + 重启」后自检直接算失败，服务拒绝启动
+                    ours = DeviceEnum.ByHardwareId(VddIdentity.AdapterHardwareId, true);
+                    if (ours.Count > 0) Log.Warn("启动自检：设备处于断开状态（PRESENT 枚举不到），按含断开态枚举到 1 块");
+                }
                 if (ours.Count != 1) { why = "枚举到我方设备数量=" + ours.Count + "（必须恰好 1 块），拒绝猜测"; return false; }
                 var data = Snapshot.Parse(File.ReadAllText(SnapshotFile, Encoding.UTF8));
                 var wantEnabled = data.DeviceState == "enabled";
-                var isDisabled = ours[0].Disabled;
-                if (wantEnabled == !isDisabled)
+                var state = DevNode.Of(ours[0].InstanceId);
+                var isDisabled = DevNode.Disabled(state);
+                var isStarted = DevNode.Started(state);
+                // 1167 现场：SETUPAPI PRESENT 仍报在场（不可信），只能以 pnputil 的 Status 行为准
+                string connLine;
+                var isDisconnected = PnP.IsDisconnected(ours[0].InstanceId, out connLine) && !isStarted;
+                if (wantEnabled && isStarted)
                 {
-                    Log.Info("设备态已与快照一致（快照=" + data.DeviceState + "，当前=" + (isDisabled ? "disabled" : "enabled") + "）");
+                    Log.Info("设备态已与快照一致（快照=enabled，当前=enabled，" + DevNode.Describe(state) + "）");
                     return true;
                 }
-                string output;
+                if (!wantEnabled && (isDisabled || isDisconnected))
+                {
+                    if (isDisconnected)
+                    {
+                        Log.Warn("设备态与快照一致（快照=disabled）：设备当前处于「禁用后不可启用（1167）」现场（pnputil=" + connLine + "，不会自己占用显示），"
+                                 + "视为已满足；今后启用必须走 ①pnputil→②CM_Enable(PHANTOM=0x1)→③父节点重扫 自愈链路（"
+                                 + DevNode.Describe(state) + "）");
+                    }
+                    else
+                    {
+                        Log.Info("设备态已与快照一致（快照=disabled，当前=disabled，" + DevNode.Describe(state) + "）");
+                    }
+                    return true;
+                }
+                string log;
                 if (wantEnabled)
                 {
-                    if (!PnP.Run("/enable-device \"" + ours[0].InstanceId + "\"", out output)) { why = "enable 失败: " + output; return false; }
+                    if (!PnP.EnsureEnabled(ours[0].InstanceId, out log))
+                    {
+                        why = PnP.PhantomUnrecoverable + "（" + log + "）";
+                        return false;
+                    }
+                    Log.Info("启动自检启用链路: " + log);
                 }
                 else
                 {
-                    if (!PnP.Run("/disable-device \"" + ours[0].InstanceId + "\"", out output)) { why = "disable 失败: " + output; return false; }
+                    if (!PnP.EnsureDisabled(ours[0].InstanceId, out log))
+                    {
+                        why = "disable 失败（设备仍在启用态）: " + log;
+                        return false;
+                    }
+                    Log.Info("启动自检禁用链路: " + log);
                 }
                 Log.Info("设备态已恢复到快照状态: " + data.DeviceState);
                 return true;

@@ -1,0 +1,9 @@
+=== 口径② 实证：SYSTEM 上下文 pnputil /disable-device 成功（assistant.log 原文）===
+[2026-12-15 10:16:03.402] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 10:16:03.454] [INFO] enable_our_vdd 完成: 起始: present=yes phantom=no problem=22 locateRc=0；① pnputil /enable-device exit=0（Microsoft PnP 工具    正在启用设备:          ROOT\DISPLAY\0002  已成功启用设备。）复核: present=yes phantom=no problem=0 locateRc=0
+[2026-12-15 10:16:15.447] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已启用）
+[2026-12-15 10:16:15.542] [INFO] disable_our_vdd 完成: 起始: present=yes phantom=no problem=0 locateRc=0；pnputil 第 1 次 /disable-device exit=0（Microsoft PnP 工具    正在禁用设备:          ROOT\DISPLAY\0002  已成功禁用设备。）复核: present=yes phantom=no problem=22 locateRc=0
+[2026-12-15 10:16:18.201] [INFO] 动作目标: 设备实例路径=ROOT\DISPLAY\0002 硬件ID=Root\MttVDD 记录来源=HKLM\SOFTWARE\SunMoonLink\Vdd（记录显示器=DISPLAY\MTT1337\1&33320f0&15&UID256，当前已禁用）
+[2026-12-15 10:16:18.201] [INFO] 交互会话已完成显示回放，快照标记 clean
+
+=== 对照：B1 1167 状态下单斜杠 /disable-device = exit=1167（见 a3 前段）；B2 双横线 --disable-device 只打印用法并 exit=1 ===
