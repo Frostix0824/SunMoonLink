@@ -1,0 +1,45 @@
+# V3 redone (2026-12-16): our cert had dropped out of the trust table -> unpaired 401 is expected; re-pair restores business 200
+# Sequence: unpair FROSTIX -> probe (expect 401) -> re-pair via local /api/pin -> probe (expect {"ok":true})
+
+## 0) 47990 still loopback-only
+TCP    127.0.0.1:47990        0.0.0.0:0              LISTENING       31680
+
+## 1) clients BEFORE
+HTTP 200
+{"named_certs":[{"enabled":true,"family":"unknown","family_source":null,"lastSessionEnded":0,"last_seen":null,"name":"新设备1","official":null,"os":null,"streaming":false,"uuid":"DDA18183-3F94-434D-AC11-9454F291CB5C","version":null},{"enabled":true,"family":"unknown","family_source":null,"lastSessionEnded":0,"last_seen":null,"name":"新设备2","official":null,"os":null,"streaming":false,"uuid":"543C2F5C-E594-486A-B9DE-D0766F038E78","version":null}],"status":"true"}
+# FROSTIX uuid = 
+
+## 2) clients while unpaired
+HTTP 200
+{"named_certs":[{"enabled":true,"family":"unknown","family_source":null,"lastSessionEnded":0,"last_seen":null,"name":"新设备1","official":null,"os":null,"streaming":false,"uuid":"DDA18183-3F94-434D-AC11-9454F291CB5C","version":null},{"enabled":true,"family":"unknown","family_source":null,"lastSessionEnded":0,"last_seen":null,"name":"新设备2","official":null,"os":null,"streaming":false,"uuid":"543C2F5C-E594-486A-B9DE-D0766F038E78","version":null}],"status":"true"}
+
+## 3) probe while UNPAIRED (TLS handshake fine, business layer refuses)
+HTTP/1.1 200 OK  Connection: close  Content-Length: 153    <?xml version="1.0" encoding="utf-8"?> <root status_code="401" query="" status_message="The client is not authorized. Certificate verification failed."/>
+
+## 4) re-pair (local token path, no browser)
+  PIN 已通过本机管理面 /api/pin 递进主机（令牌来自 C:\Program Files\SunMoonLink\config\local-auth.token）
+  [+15ms] 配对第 1 步 OK：已收到主机证书
+  配对第 2 步 OK：主机已接受 PIN
+  配对第 5 步 OK（HTTP 200，body 88 B；这一步只看状态码，body 不作为判定依据）
+  配对复核 OK：HTTPS /serverinfo 用我们的证书访问，PairStatus=1
+SMLPAIR result=ok
+exit=0
+
+## 5) clients AFTER re-pair
+HTTP 200
+{"named_certs":[{"enabled":true,"family":"unknown","family_source":null,"lastSessionEnded":0,"last_seen":null,"name":"新设备1","official":null,"os":null,"streaming":false,"uuid":"DDA18183-3F94-434D-AC11-9454F291CB5C","version":null},{"enabled":true,"family":"unknown","family_source":null,"lastSessionEnded":0,"last_seen":null,"name":"新设备2","official":null,"os":null,"streaming":false,"uuid":"543C2F5C-E594-486A-B9DE-D0766F038E78","version":null},{"enabled":true,"family":"unknown","family_source":null,"lastSessionEnded":0,"last_seen":1797350728,"name":"FROSTIX","official":null,"os":null,"streaming":false,"uuid":"43AB26C6-A51E-4BF5-B10A-5CCE043876FF","version":null}],"status":"true"}
+
+## 6) probe AFTER re-pair
+HTTP/1.1 200 OK
+
+Cache-Control: no-store
+
+Content-Type: application/json
+
+Connection: close
+
+Content-Length: 443
+
+
+
+{"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0002；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&33320f0&5&UID256"}
