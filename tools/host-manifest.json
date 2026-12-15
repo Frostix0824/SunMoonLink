@@ -3,8 +3,8 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "pair-security-0.3-45",
-  "activeWhy": "0.3-45 配对安全加固：PBKDF2 verifier、import/pairing-secret 密码闸、限流共享、旧 hash 迁移；保留 0.2-41 的 VDD 闸门。",
+  "active": "management-surface-0.3-11-10",
+  "activeWhy": "0.3-11-10 主机管理面收口：正式构建把 47990 写死在 127.0.0.1、解析时丢弃 sml_web_bind（只记「被忽略」）、不再有网页界面缺失提示、只保留 API 极简响应；开发构建（-DSML_DEV_BUILD + SML_DEV=1）才认 sml_web_bind。",
   "updatedAt": "2026-12-15",
   "entries": [
     {
@@ -94,6 +94,28 @@
         "notes": "含 /sml/peercheck；/sml/pair 与 /api/clients/import 共用 PBKDF2 校验与限流桶；/api/sml/pairing-secret 强制 current_password；/api/pin 不写信任表"
       },
       "evidence": "D:\\\\dev_fork\\\\Sunshine-Foundation\\\\build\\\\sunshine.exe 与 host/sunshine.exe 同 size 同 SHA256；接口证据见 docs/0.3-45-evidence/"
+    },
+    {
+      "id": "management-surface-0.3-11-10",
+      "applicableVersion": "0.3-11-10 主机管理面收口版",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 312296407,
+      "sha256": "7955F89D40FD425BE97C967343880DD34906E1BA5A1364961FC4420A7BEC2197",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.3-11-10",
+        "versionStamp": "",
+        "commit": "5be99c4e",
+        "commitRepo": "Sunshine-Foundation（sml-base + 5be99c4e 管理面收口提交，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-15 23:24:08",
+        "copiedIntoRepo": "2026-12-15 23:25"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；47990 固定绑 127.0.0.1（正式构建不解析 sml_web_bind，只在启动日志说明被忽略）；无网页界面缺失提示，无页面路由回 API 极简响应；另有开发构建 build-dev/sunshine.exe（SML_DEV_BUILD）仅用于 V9 验证"
+      },
+      "evidence": "D:\\\\dev_fork\\\\Sunshine-Foundation\\\\build\\\\sunshine.exe 与 host/sunshine.exe 同 size 同 SHA256；监听/首页/断言证据见 docs/0.3-11-10-evidence/"
     }
   ]
 }

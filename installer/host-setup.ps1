@@ -686,7 +686,9 @@ Write-Log "sc start final rc=$LASTEXITCODE"
 foreach ($n in @('SunMoonLink Core (TCP)', 'SunMoonLink Core (UDP)')) {
   & $netshExe advfirewall firewall delete rule name="$n" | Out-Null
 }
-& $netshExe advfirewall firewall add rule name="SunMoonLink Core (TCP)" dir=in action=allow protocol=TCP localport=47984,47989,47990,48010 profile=any | Out-Null
+# 0.3-11：47990 是只能本机访问的管理面（只绑 127.0.0.1），防火墙不再给它放行入站；
+# 放行了等于在文档和网络两层都说「可以远程管」，和实际收口自相矛盾。
+& $netshExe advfirewall firewall add rule name="SunMoonLink Core (TCP)" dir=in action=allow protocol=TCP localport=47984,47989,48010 profile=any | Out-Null
 Write-Log "fw tcp rc=$LASTEXITCODE"
 & $netshExe advfirewall firewall add rule name="SunMoonLink Core (UDP)" dir=in action=allow protocol=UDP localport=47998-48000 profile=any | Out-Null
 Write-Log "fw udp rc=$LASTEXITCODE"
@@ -787,6 +789,42 @@ if (-not $assistSvc -or $assistSvc.Status -ne 'Running') {
   Write-Log "install ABORTED (exit 3): assistant service not running after 15s. log=$logFile"
   exit 3
 }
+
+# ======================= 0.3-11：出包自检两条断言 =======================
+# 这两条不是「顺手记一笔」，是安装的成败条件：任一不成立就 exit 5，装完也不能算装好。
+
+# C1：v0.3 不做 web UI。装完之后 assets 下不许出现 web 目录——出现就说明打包把前端又塞回来了，
+# 或者旧版本的目录没清掉，两种都不是我们要交付的形态。
+$webUiDir = Join-Path $InstallDir 'assets\web'
+if (Test-Path -LiteralPath $webUiDir) {
+  Write-Log "FATAL 0.3-11 C1: assets\web exists after install ($webUiDir) — v0.3 ships no web UI"
+  Write-Log "install ABORTED (exit 5): packaged web UI present. log=$logFile"
+  exit 5
+}
+Write-Log "assert 0.3-11 C1 ok: no assets\web in the package"
+
+# A3：管理面（47990）只绑回环。netstat 里 47990 只允许出现 127.0.0.1；出现 0.0.0.0 或任何
+# 局域网地址都说明监听收口没生效，按安装失败处理（不是打一行警告继续）。
+$netstatExe = Join-Path $env:SystemRoot 'System32\netstat.exe'
+$listenRows = @()
+for ($i = 0; $i -lt 40; $i++) {
+  $listenRows = @(& $netstatExe -ano | Select-String -Pattern '^\s*TCP\s+(\S+):47990\s+\S+\s+LISTENING' |
+    ForEach-Object { $_.Matches[0].Groups[1].Value })
+  if ($listenRows.Count -gt 0) { break }
+  Start-Sleep -Milliseconds 250
+}
+if ($listenRows.Count -eq 0) {
+  Write-Log "FATAL 0.3-11 A3: nothing is listening on 47990 after 10s — the management API did not come up"
+  Write-Log "install ABORTED (exit 5): management listener missing. log=$logFile"
+  exit 5
+}
+$nonLoopback = @($listenRows | Where-Object { $_ -ne '127.0.0.1' })
+if ($nonLoopback.Count -gt 0) {
+  Write-Log "FATAL 0.3-11 A3: 47990 listens on [$($nonLoopback -join ', ')] — it must be 127.0.0.1 only"
+  Write-Log "install ABORTED (exit 5): management listener is not loopback-only. log=$logFile"
+  exit 5
+}
+Write-Log "assert 0.3-11 A3 ok: 47990 listeners = $($listenRows -join ', ') (loopback only)"
 
 $finalStatus = (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue).Status
 $finalPath = (Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -ErrorAction SilentlyContinue).ImagePath

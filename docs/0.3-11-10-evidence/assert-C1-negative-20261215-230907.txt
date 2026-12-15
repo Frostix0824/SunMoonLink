@@ -1,0 +1,26 @@
+# 0.3-11-10 C1 负例：故意在 assets 下造一个 web 目录，host-setup.ps1 必须在 C1 处失败（exit 5）
+# 时间：2026-12-15 23:09:07
+@{FullName=C:\Program Files\SunMoonLink\assets\web\index.html}
+exit=5
+Copy-Item : The process cannot access the file 'C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe' beca
+use it is being used by another process.
+At D:\dev\SunMoonLink\installer\host-setup.ps1:764 char:1
++ Copy-Item -LiteralPath (Join-Path $assistantSrc 'VddAssistant.exe') - ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Copy-Item], IOException
+    + FullyQualifiedErrorId : System.IO.IOException,Microsoft.PowerShell.Commands.CopyItemCommand
+ 
+
+== tail install-log ==
+[2026-12-15 23:09:21] assistant: STATE              : 2  START_PENDING
+[2026-12-15 23:09:21] assistant: (NOT_STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)
+[2026-12-15 23:09:21] assistant: WIN32_EXIT_CODE    : 0  (0x0)
+[2026-12-15 23:09:21] assistant: SERVICE_EXIT_CODE  : 0  (0x0)
+[2026-12-15 23:09:21] assistant: CHECKPOINT         : 0x0
+[2026-12-15 23:09:21] assistant: WAIT_HINT          : 0x7d0
+[2026-12-15 23:09:21] assistant: PID                : 44872
+[2026-12-15 23:09:21] assistant: FLAGS              :
+[2026-12-15 23:09:21] assistant --install rc=0
+[2026-12-15 23:09:22] assistant service: status=Running startType=Automatic
+[2026-12-15 23:09:22] FATAL 0.3-11 C1: assets\web exists after install (C:\Program Files\SunMoonLink\assets\web) — v0.3 ships no web UI
+[2026-12-15 23:09:22] install ABORTED (exit 5): packaged web UI present. log=C:\Program Files\SunMoonLink\backup\install-log.txt

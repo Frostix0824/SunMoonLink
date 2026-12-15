@@ -1,0 +1,28 @@
+== context ==
+client cert: C:\Users\26736\AppData\Local\SunMoonLink\client.crt/.key (paired with host via V5)
+client: Python 3.14 ssl (OpenSSL), cert chain loaded, server cert not verified (-k equivalent); .NET schannel and msys curl schannel cannot complete handshake with this host stack, so OpenSSL-based client used
+== GET https://127.0.0.1:47984/sml/vdd/status (client cert) ==
+HTTP/1.1 200 OK
+
+Cache-Control: no-store
+
+Content-Type: application/json
+
+Connection: close
+
+Content-Length: 443
+
+
+
+{"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name={2da05ebe-97a8-505e-b8df-eb406b6c5652} armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0002；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&33320f0&4&UID256"}
+== GET https://127.0.0.1:47990/sml/vdd/status (management port, same cert) ==
+HTTP/1.1 444 No Response
+
+Connection: close
+
+Content-Length: 0
+
+
+
+
+== note: /sml/vdd/status lives on the stream/API server (47984 HTTPS), not on the management listener 47990; 47990 answers 444 for unknown paths by design ==

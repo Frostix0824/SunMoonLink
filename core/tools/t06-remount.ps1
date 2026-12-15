@@ -22,14 +22,13 @@ Add-Type -AssemblyName System.Drawing
 # 0. 清干净：不留上一个进程、不让主机停在 BUSY
 Get-Process electron, smcore -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 2
-& (Join-Path $repo 'core\build\Release\smcore.exe') --host $HostIP --web $Web --cancel | Out-Null
+& (Join-Path $repo 'core\build\Release\smcore.exe') --host $HostIP --cancel | Out-Null
 Start-Sleep -Seconds 2
 Remove-Item $log -Force -ErrorAction SilentlyContinue
 
 # 1. 起应用（不 automount，全靠脚本点按钮）
 $env:SML_STREAM_HOST = $HostIP
 $env:SML_STREAM_PIN = '1234'
-$env:SML_STREAM_WEB = $Web
 $env:SML_STREAM_SECONDS = '0'
 Remove-Item Env:\SML_RENDER_AUTOMOUNT -ErrorAction SilentlyContinue
 Start-Process -FilePath "$repo\node_modules\electron\dist\electron.exe" -ArgumentList '.', "--remote-debugging-port=$CdpPort" | Out-Null
@@ -95,5 +94,5 @@ Copy-Item $log (Join-Path $out "$Tag-log.txt") -Force
 # 6. 收尾
 Get-Process electron, smcore -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
-& (Join-Path $repo 'core\build\Release\smcore.exe') --host $HostIP --web $Web --cancel | Out-Null
+& (Join-Path $repo 'core\build\Release\smcore.exe') --host $HostIP --cancel | Out-Null
 "总数: " + $(if ($ok) { '通过' } else { '不通过' })

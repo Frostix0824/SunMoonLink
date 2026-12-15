@@ -1,0 +1,20 @@
+== step ==
+1) append "sml_web_bind = 0.0.0.0" to C:\Program Files\SunMoonLink\config\sunshine.conf (installed formal build, exe 312296407 B / 23:24:08 sha256 7955F89D...)
+2) Restart-Service SunshineService
+== conf tail ==
+telemetry_errors = false
+upnp = disabled
+sml_web_bind = 0.0.0.0
+== listeners on 47990 after restart ==
+
+LocalAddress LocalPort OwningProcess
+------------ --------- -------------
+127.0.0.1        47990         40104
+
+
+  TCP    127.0.0.1:47990        0.0.0.0:0              LISTENING       40104
+== installed exe ==
+312296407 B / 12/15/2026 23:25:00 sha256=7955F89D40FD425BE97C967343880DD34906E1BA5A1364961FC4420A7BEC2197
+== sunshine.log lines ==
+[2026-12-15 23:37:39.797]: Info: Modified config settings: {"﻿encoder": "nvenc", "min_log_level": "2", "sml_client_cert": "C:\Users\26736\AppData\Local\SunMoonLink\client.crt", "output_name": "{2da05ebe-97a8-505e-b8df-eb406b6c5652}", "system_tray": "false", "telemetry_consent": "false", "telemetry_errors": "false", "upnp": "disabled", "sml_web_bind": "0.0.0.0"}
+[2026-12-15 23:37:40.331]: Info: sml_web_bind is ignored in this build: the management listener stays on 127.0.0.1

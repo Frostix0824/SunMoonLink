@@ -2393,8 +2393,8 @@ function registerIpc() {
       // 否则任何一次串流都会在整整 3 分钟时被自己停掉、主机返回 FREE。
       '--seconds', '0'
     ];
-    const web = opts.web || process.env.SML_STREAM_WEB;
-    if (web) args.push('--web', web);
+    // 0.3-11: smcore 不再收 --web / --web-port。本机配对走 /api/pin + local-auth.token 自动完成，
+    // 别的机器上批准仍在主机侧；这里没有任何「把账号密码递给子进程」的口子。
     const seconds = Number(opts.seconds || process.env.SML_STREAM_SECONDS || 0);
     if (seconds > 0) args.push('--seconds', String(seconds));
     // 0.3-15 验证口（默认关闭）：SML_STREAM_REPLAY=<file.264> 时让 smcore 走 --replay 离线回放，
