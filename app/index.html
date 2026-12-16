@@ -4939,6 +4939,8 @@ function closeAdd(){
    DEVICES.me.name 由 bridge 从 config.hostDeviceName 抄来；没读到时退回「本机」。
    注意：这里只决定输入框里预填什么，上报/入库仍走主进程（空值由 main/index.js 兜到 hostDeviceName）。 */
 function selfDeviceName(){
+  const saved = String((S && S.pairName) || '').trim();      // config.hostDeviceName 的副本
+  if(saved) return saved;
   const n = String((DEVICES && DEVICES.me && DEVICES.me.name) || '').trim();
   return (!n || n === '—') ? '本机' : n;
 }
@@ -6049,6 +6051,7 @@ document.addEventListener('click', async e=>{
     if(!window.sunmoon || !window.sunmoon.config){ toast('当前环境不能保存配置'); return; }
     await window.sunmoon.config.set({ hostDeviceName: nm });
     DEVICES.me.name = nm;
+    S.pairName = nm;      // 0.3 收尾 D：改名后配对弹窗的默认值立刻跟上
     render();
     toast('设备名称已保存');
     return;
