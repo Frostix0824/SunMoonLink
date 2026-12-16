@@ -805,8 +805,12 @@ void AudioPrintStatsIfDue() {
     g_winLostLast = (long long)st.packetCountFecFailed;
     // recv 口径与 VSTAT 一致：窗口内字节 × 8 / 窗口毫秒数 = kbps。
     const long long recvKbps = elapsed > 0 ? bytes * 8 / elapsed : 0;
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld buf=%d/%d/%d ms dev=%s\n",
+    // D1（0.3-06d）：realigns 必须有出口。原来只在 drops>0 时打第二行，没丢帧但发生过
+    // 重新预缓冲就完全看不见，"不丢点"无法被证明。这里并进主行，写成「本窗 / 累计」：
+    // 斜杠前是这一窗（10 s）内新增的次数，斜杠后是本次 AudioInit 以来的总数。
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld buf=%d/%d/%d ms dev=%s\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
+                realigns, g_realigns.load(),
                 bufMin, bufAvg, bufMax, Narrow(g_devName).c_str());
     if (drops > 0) {
         std::printf("        audio drops=%lld realigns=%lld（缓冲满丢帧/重新预缓冲，本卡口径该为 0）\n",

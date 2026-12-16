@@ -71,3 +71,16 @@
 | V3' 60 s 回环 | `T1b3-v3p-loopback.md`、`T1b3-v3p-60s.wav`、`T1b3-v3p-run.log` | 过：总爆音 6 次全在源换轨 3 道缝，排除 ±0.5 s 后 0 次；FFT 660 Hz、逐段全 660 Hz |
 | C1 A/B（压力档 trim） | `T1b3-xfade-60s.wav`（交叉淡化）、`T1b3-raw-60s.wav`（裸删）、`T1b3-trim-xfade.log`、`T1b3-trim-raw.log` | 现场判据分不出（16 vs 17，爆音被欠载主导）；交叉淡化有效性由 `t1b3_cutfade.py` 的 max_step 证明（裸删 1.037 → 交叉淡化 0.086–0.111） |
 | V4' 视频 | 同 V1 日志 VSTAT | 帧率均值 59.94 vs 基线 57.68；dec 三段 0.308 ms vs 基线 0.358 ms，未恶化 |
+
+## 0.3-06d（realigns 出口 + 压测证据 + 欠载口径）
+
+构建：`smcore.exe` 1,230,336 B / sha256 `F8E9430E9BAF`；只改统计输出一行，未出包。
+
+| 项 | 文件 | 结论 |
+| --- | --- | --- |
+| D1 realigns 出口 | `T1b3-v1f-10min.txt`、`T1b3-v1f-10min.log` | ASTAT 主行新增 `realigns=<本窗>/<累计>`；最佳轮 64 窗累计 1（仅首窗启动一次） |
+| V1' 最佳轮 | 同上 | drops=0、realigns=1、buf 均值 133.9/峰 155、dec 偏差合计 0.066%、stall=1（单包丢失触发 flush 后恢复）、reopen=0 |
+| D2 压测档 | `T1b3-v1c-trimstress.md/.log/.wav` | high=90 档 170 s 内 36 次 trim，buf 98–198 来回；录音被掉点污染，只作侧证 |
+| D3 buf 触 0 归因 | `T1b3-v1f-10min.txt` + 文档第三节 | 三类：首窗预填充、掉链路同窗 realigns 暴涨、采样点空档（realigns=0） |
+| V3'（新构建） | `T1b3-v1e-60s.wav` | 6 次爆音全在 3 道源换轨缝（12.26/32.35/52.45），排除后 0；FFT 660 Hz 全 12 段；排除换轨后 max_step 0.0865 = 正弦自然斜率 |
+| 链路证据 | `T1b3-ping5min.log` | 5 分钟 300 ping 丢 17（5%）、最大 740 ms，成簇掉包 |
