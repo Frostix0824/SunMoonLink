@@ -20,6 +20,9 @@ struct AudioWindow {
     long long dec = 0;        // 窗口内成功解码并进播放缓冲的帧数
     long long drops = 0;      // 窗口内环形缓冲满而丢掉的旧帧数（宁可多延迟也不该发生）
     long long realigns = 0;   // 窗口内重新预缓冲次数
+    long long stall = 0;      // 窗口内判定为解码停摆的次数（0.3-06b）
+    long long reopen = 0;     // 窗口内重建解码上下文的次数（0.3-06b）
+    long long trimMs = 0;     // 窗口内为收敛水位削掉的毫秒数（0.3-06b）
     int bufMinMs = -1;        // 窗口内待播毫秒数 min/avg/max（库队列 + 环形缓冲）
     int bufAvgMs = -1;
     int bufMaxMs = -1;

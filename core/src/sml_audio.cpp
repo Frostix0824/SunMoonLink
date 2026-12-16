@@ -44,6 +44,22 @@ constexpr int kPrebufferMs = 60;
 constexpr int kRingCapFrames = kOutRate * kRingCapMs / 1000;
 constexpr int kPrebufferFrames = kOutRate * kPrebufferMs / 1000;
 
+// 0.3-06b 水位收敛（A3）：目标 60–140 ms，高水位 150 ms 触发渐进削峰；
+// 每秒最多削 1 ms 采样（48 samples @48k），只削一点点，禁止一次丢一大段。
+constexpr int kHighWaterMs = 150;
+constexpr int kTrimTargetMs = 140;  // 触发后往回削到目标带上沿，否则会一直贴在 150 上方
+constexpr int kLowWaterMs = 50;  // 低水位沿用现有 prefill 机制（60 ms），这里只做口径说明
+constexpr int kTrimSamplesPerSec = kOutRate / 1000;  // 48
+constexpr int kTrimBurstCap = kOutRate / 100;        // 单次最多削 10 ms，防止一阵猛削
+
+// 解码停摆判定（A1）：连续失败累计 ≥2 s，或连续兜底（重复上一帧）累计 ≈400 ms，
+// 都按 stall 处理。兜底阈值用时间口径：主机 5 ms 一包 -> 400 ms 约 80 包。
+constexpr long long kStallWindowMs = 2000;
+constexpr long long kHeldStreakMs = 400;
+constexpr int kHeldStreakLimit = 80;
+
+// 这些参数不许靠调大 kRingCapMs / kPrebufferMs 来吸收漂移（0.3-06b 禁止项）。
+
 std::mutex g_ringMtx;
 std::vector<int16_t> g_ring;  // 交织立体声
 size_t g_ringHead = 0;        // 帧下标（不是样本下标）
@@ -61,6 +77,30 @@ std::atomic<long long> g_plc{0};
 std::atomic<long long> g_decFrames{0};
 std::atomic<long long> g_drops{0};
 std::atomic<long long> g_realigns{0};
+std::atomic<long long> g_stall{0};
+std::atomic<long long> g_reopen{0};
+std::atomic<long long> g_trimMs{0};
+
+// 0.3-06b：解码健康度跟踪（只在解码线程里改）。
+int g_failStreak = 0;          // 连续解码失败包数
+long long g_failStartMs = 0;   // 这一串失败的起点（0 = 没在失败）
+int g_heldStreak = 0;          // 连续兜底（重复上一帧）次数
+bool g_flushed = false;        // 本轮失败里是否已经 flush 过（flush 还救不回来就重建）
+bool g_reopenPending = false;  // 刚重建过，等第一帧成功再打 "dec resumed"
+
+// 重建用的原始 Opus 配置（音频初始化时记下，重建时只动解码器，不动 WASAPI）。
+int g_cfgRate = 48000;
+int g_cfgChannels = 2;
+
+// A3 削峰预算（播放线程专用）：每秒 1 ms 采样，单次最多 10 ms。
+long long g_trimBudget = 0;
+long long g_trimLastMs = 0;
+
+// V2 故障注入：SML_AUDIO_STALL_TEST=1 时，音频跑满 20 s 后人为让 3 s 的包全部解码失败。
+constexpr long long kStallTestStartMs = 20000;
+constexpr long long kStallTestDurMs = 3000;
+bool g_stallTest = false;
+long long g_audioStartMs = 0;
 
 // WASAPI
 std::mutex g_devMtx;
@@ -87,6 +127,7 @@ bool g_comInit = false;
 // ASTAT 的窗口累加。计数用原子量（解码线程写、播放线程读），
 // min/avg/max 这三个需要锁（采样频率 ~200 次/秒，锁开销可以忽略）。
 std::atomic<long long> g_winBytes{0}, g_winPlc{0}, g_winDec{0}, g_winDrops{0}, g_winRealigns{0};
+std::atomic<long long> g_winStall{0}, g_winReopen{0}, g_winTrim{0};
 std::mutex g_winMtx;
 int g_winBufMin = -1, g_winBufMax = -1;
 long long g_winBufSum = 0, g_winBufN = 0;
@@ -121,12 +162,20 @@ void RingPush(const int16_t* frames, int n) {
     std::lock_guard<std::mutex> lk(g_ringMtx);
     size_t need = g_ringCount + (size_t)n;
     if (need > (size_t)kRingCapFrames) {
-        // 缓冲满：丢最旧的，并计数。正常路径不该走到这里（库队列 150 ms + 200 ms 环形）。
-        const size_t over = need - (size_t)kRingCapFrames;
-        g_ringHead = (g_ringHead + over) % (size_t)kRingCapFrames;
-        g_ringCount -= over;
-        g_drops.fetch_add((long long)over);
-        g_winDrops.fetch_add((long long)over);
+        // A4：溢出不许"丢最旧但照旧接着放"（那会把时间轴撕开还不报警）。
+        // 记一笔、打日志、清空旧帧回到预缓冲，重新对齐后再继续。
+        const long long droppedFrames = (long long)g_ringCount;
+        g_drops.fetch_add(droppedFrames);
+        g_winDrops.fetch_add(droppedFrames);
+        g_realigns.fetch_add(1);
+        g_winRealigns.fetch_add(1);
+        std::printf("AUDIO: ring overflow dropped=%lld frames, forcing realign\n", droppedFrames);
+        std::fflush(stdout);
+        g_ringHead = 0;
+        g_ringCount = 0;
+        g_prefilling = true;
+        need = (size_t)n;
+        if (need > (size_t)kRingCapFrames) need = (size_t)kRingCapFrames;  // 理论上到不了：一包 <= 20 ms
     }
     for (int f = 0; f < n; ++f) {
         const size_t idx = (g_ringHead + g_ringCount) % (size_t)kRingCapFrames;
@@ -147,6 +196,49 @@ int RingRead(int16_t* out, int maxFrames) {
         g_ringCount--;
     }
     return n;
+}
+
+// 从环形缓冲头部削掉 n 帧（最旧的），返回实际削掉的帧数。A3 用。
+long long TrimRing(int frames) {
+    if (frames <= 0) return 0;
+    std::lock_guard<std::mutex> lk(g_ringMtx);
+    size_t n = (size_t)frames;
+    if (n > g_ringCount) n = g_ringCount;
+    g_ringHead = (g_ringHead + n) % (size_t)kRingCapFrames;
+    g_ringCount -= n;
+    return (long long)n;
+}
+
+int PendingMs() { return LiGetPendingAudioDuration() + RingMs(); }
+
+// A3 水位收敛：高于高水位时按预算渐进削最旧的音频（每秒最多 1 ms 采样）。
+// 只削减、不加缓冲；削峰期间播放时间轴是连续的（从头往前挪），不是丢一段。
+void ApplyTrimIfNeeded() {
+    if (g_prefilling) {
+        g_trimLastMs = NowMs();
+        return;
+    }
+    const long long now = NowMs();
+    if (g_trimLastMs == 0) g_trimLastMs = now;
+    const long long dt = now - g_trimLastMs;
+    if (dt > 0) {
+        g_trimBudget += dt * kTrimSamplesPerSec / 1000;
+        if (g_trimBudget > kTrimBurstCap) g_trimBudget = kTrimBurstCap;
+        g_trimLastMs = now;
+    }
+    const int pending = PendingMs();
+    if (pending <= kHighWaterMs || g_trimBudget <= 0) return;
+    long long want = (long long)(pending - kTrimTargetMs) * kOutRate / 1000;
+    if (want > g_trimBudget) want = g_trimBudget;
+    if (want <= 0) return;
+    const long long cut = TrimRing((int)want);
+    if (cut <= 0) return;
+    g_trimBudget -= cut;
+    const long long cutMs = cut * 1000 / kOutRate;
+    if (cutMs > 0) {
+        g_trimMs.fetch_add(cutMs);
+        g_winTrim.fetch_add(cutMs);
+    }
 }
 
 // 把解码出来的一帧（任意 ffmpeg 采样格式）转成交织 s16 并进环形缓冲。
@@ -235,6 +327,8 @@ bool InitDecoder(const _OPUS_MULTISTREAM_CONFIGURATION* cfg) {
         return false;
     }
     if (c->samplesPerFrame > 0) g_frameSamples = c->samplesPerFrame;
+    g_cfgRate = c->sampleRate;
+    g_cfgChannels = c->channelCount;
 
     const AVCodec* codec = avcodec_find_decoder_by_name("libopus");
     if (!codec) codec = avcodec_find_decoder(AV_CODEC_ID_OPUS);
@@ -260,8 +354,52 @@ bool InitDecoder(const _OPUS_MULTISTREAM_CONFIGURATION* cfg) {
     return true;
 }
 
-bool InitWasapi() {
-    const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+// A1 第二步：销毁并重建解码上下文（沿用初始化时的采样率/声道/帧长），
+// 只碰解码器，不动 WASAPI 设备，避免"修解码把声卡也重建一遍"。
+bool ReopenDecoder() {
+    if (g_dec) avcodec_free_context(&g_dec);
+    const AVCodec* codec = avcodec_find_decoder_by_name("libopus");
+    if (!codec) codec = avcodec_find_decoder(AV_CODEC_ID_OPUS);
+    if (!codec) return false;
+    g_dec = avcodec_alloc_context3(codec);
+    if (!g_dec) return false;
+    g_dec->sample_rate = g_cfgRate;
+    av_channel_layout_default(&g_dec->ch_layout, g_cfgChannels);
+    if (avcodec_open2(g_dec, codec, nullptr) != 0) {
+        avcodec_free_context(&g_dec);
+        return false;
+    }
+    return true;
+}
+
+// A1/A2：解码停摆处理。第一次先 flush（便宜，不重置设备），flush 还救不回来就重建。
+void HandleStall(const char* why, long long packets, long long sinceMs) {
+    g_stall.fetch_add(1);
+    g_winStall.fetch_add(1);
+    std::printf("AUDIO: decoder stall detected (packets=%lld, since=%lld ms), %s\n", packets,
+                sinceMs, g_flushed ? "reopening decoder" : "flushing decoder");
+    std::fflush(stdout);
+    if (g_flushed) {
+        g_reopen.fetch_add(1);
+        g_winReopen.fetch_add(1);
+        if (ReopenDecoder()) {
+            std::printf("AUDIO: decoder reopened\n");
+            g_reopenPending = true;
+        } else {
+            std::printf("AUDIO: decoder reopen failed（本会话音频不可用，视频不受影响）\n");
+        }
+    } else {
+        if (g_dec) avcodec_flush_buffers(g_dec);
+        g_flushed = true;
+    }
+    g_failStreak = 0;
+    g_failStartMs = 0;
+    g_heldStreak = 0;
+    g_lastPcm.clear();  // 不再拿"上一次成功帧"冒充声音
+    std::fflush(stdout);
+}
+
+bool InitWasapi() {    const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     if (co == S_OK || co == S_FALSE) g_comInit = true;
 
     IMMDeviceEnumerator* enumr = nullptr;
@@ -361,6 +499,8 @@ void RenderLoop() {
         BYTE* buf = nullptr;
         if (FAILED(g_render->GetBuffer(avail, &buf))) break;
 
+        ApplyTrimIfNeeded();  // A3：高于高水位时按预算渐进削，不一次丢一大段
+
         const int ringMs = RingMs();
         int filled = 0;
         if (g_prefilling) {
@@ -421,12 +561,35 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
     g_decFrames.store(0);
     g_drops.store(0);
     g_realigns.store(0);
+    g_stall.store(0);
+    g_reopen.store(0);
+    g_trimMs.store(0);
+    g_failStreak = 0;
+    g_failStartMs = 0;
+    g_heldStreak = 0;
+    g_flushed = false;
+    g_reopenPending = false;
+    g_trimBudget = 0;
+    g_trimLastMs = 0;
+    g_audioStartMs = NowMs();
+    {
+        char envbuf[8] = {0};
+        g_stallTest = GetEnvironmentVariableA("SML_AUDIO_STALL_TEST", envbuf, sizeof(envbuf)) > 0 &&
+                      envbuf[0] == '1';
+        if (g_stallTest) {
+            std::printf("AUDIO: stall fault injection enabled（%lld s 起人为让 %lld ms 的包解码失败）\n",
+                        kStallTestStartMs / 1000, kStallTestDurMs);
+        }
+    }
     {
         g_winBytes.store(0);
         g_winPlc.store(0);
         g_winDec.store(0);
         g_winDrops.store(0);
         g_winRealigns.store(0);
+        g_winStall.store(0);
+        g_winReopen.store(0);
+        g_winTrim.store(0);
         std::lock_guard<std::mutex> lk(g_winMtx);
         g_winBufMin = g_winBufMax = -1;
         g_winBufSum = g_winBufN = 0;
@@ -489,23 +652,56 @@ void AudioCleanup() {
 
 void AudioPush(char* data, int len) {
     if (!g_active.load() || !g_dec) return;
+    const long long now = NowMs();
+    ApplyTrimIfNeeded();  // A3：进水端也看一眼水位，别等环形缓冲被突发撑满才削
+
     if (len <= 0) {
         // 库明确告诉我们这一包没了：叫解码器做 PLC；不行就重复上一帧（不静默丢）。
         int frames = 0;
         if (!DecodePacket(nullptr, 0, &frames) && frames == 0) PushHeldFrame();
         g_plc.fetch_add(1);
         g_winPlc.fetch_add(1);
-    } else {
-        g_bytes.fetch_add(len);
-        g_winBytes.fetch_add(len);
-        int frames = 0;
-        if (!DecodePacket(data, len, &frames) && frames == 0) {
-            // 解不出来也占住时间轴：重复上一帧，别让播放线程把它当成欠载。
-            PushHeldFrame();
-            return;
+        BufSample();
+        return;
+    }
+
+    g_bytes.fetch_add(len);
+    g_winBytes.fetch_add(len);
+
+    // V2 故障注入：只在环境变量打开时生效，用于验证 stall 自恢复。
+    const long long sinceStart = now - g_audioStartMs;
+    const bool injected = g_stallTest && sinceStart >= kStallTestStartMs &&
+                          sinceStart < kStallTestStartMs + kStallTestDurMs;
+
+    int frames = 0;
+    const bool ok = !injected && DecodePacket(data, len, &frames) && frames > 0;
+    if (!ok) {
+        // 解不出来先占住时间轴（重复上一帧），但**兜底有上限**：连续兜底超过 20 次
+        // 说明解码器已经死了，继续重复只会把故障伪装成"有声音"，按 stall 处理。
+        PushHeldFrame();
+        g_heldStreak++;
+        g_failStreak++;
+        if (g_failStartMs == 0) g_failStartMs = now;
+        const long long since = now - g_failStartMs;
+        if (g_heldStreak > kHeldStreakLimit || since >= kStallWindowMs) {
+            HandleStall(injected ? "injected fault (SML_AUDIO_STALL_TEST)" : "decode failing",
+                        g_failStreak, since);
         }
-        g_decFrames.fetch_add(1);
-        g_winDec.fetch_add(1);
+        BufSample();
+        return;
+    }
+
+    // 真解出帧了：这才是 dec。重复帧永远不计入 dec（A5 口径）。
+    g_decFrames.fetch_add(1);
+    g_winDec.fetch_add(1);
+    g_failStreak = 0;
+    g_failStartMs = 0;
+    g_heldStreak = 0;
+    g_flushed = false;
+    if (g_reopenPending) {
+        g_reopenPending = false;
+        std::printf("AUDIO: decoder reopened, dec resumed\n");
+        std::fflush(stdout);
     }
     BufSample();
 }
@@ -517,6 +713,7 @@ void AudioPrintStatsIfDue() {
     const long long now = NowMs();
     long long elapsed = 0;
     long long bytes = 0, plc = 0, dec = 0, drops = 0, realigns = 0;
+    long long stall = 0, reopen = 0, trim = 0;
     int bufMin = -1, bufMax = -1, bufAvg = -1;
     {
         std::lock_guard<std::mutex> lk(g_winMtx);
@@ -527,6 +724,9 @@ void AudioPrintStatsIfDue() {
         dec = g_winDec.exchange(0);
         drops = g_winDrops.exchange(0);
         realigns = g_winRealigns.exchange(0);
+        stall = g_winStall.exchange(0);
+        reopen = g_winReopen.exchange(0);
+        trim = g_winTrim.exchange(0);
         bufMin = g_winBufMin;
         bufMax = g_winBufMax;
         bufAvg = g_winBufN > 0 ? (int)(g_winBufSum / g_winBufN) : -1;
@@ -543,9 +743,9 @@ void AudioPrintStatsIfDue() {
     g_winLostLast = (long long)st.packetCountFecFailed;
     // recv 口径与 VSTAT 一致：窗口内字节 × 8 / 窗口毫秒数 = kbps。
     const long long recvKbps = elapsed > 0 ? bytes * 8 / elapsed : 0;
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld buf=%d/%d/%d ms dev=%s\n",
-                recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, bufMin, bufAvg, bufMax,
-                Narrow(g_devName).c_str());
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld buf=%d/%d/%d ms dev=%s\n",
+                recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
+                bufMin, bufAvg, bufMax, Narrow(g_devName).c_str());
     if (drops > 0) {
         std::printf("        audio drops=%lld realigns=%lld（缓冲满丢帧/重新预缓冲，本卡口径该为 0）\n",
                     drops, realigns);
