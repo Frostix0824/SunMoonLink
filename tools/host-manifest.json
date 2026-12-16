@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "pairing-lifecycle-0.3-45b-f5",
-  "activeWhy": "0.3-45b 配对条目生命周期修复，含补做 F5（state 类型自愈 + peer name 取对方设备名）与 F5-a 加固（写盘后按原始文本自检 named_devices / sml_peers 是否为数组，否则报错回滚）。",
+  "active": "cleanup-0.3-minframemsg",
+  "activeWhy": "0.3 收尾 B：只改 video.cpp 的 Minimum frame time 日志措辞（2 x / 1 x 帧周期），计算与调度未动；相对 0.3-45b F5-a 版本仅差这一处字符串，故字节 +1,168。",
   "updatedAt": "2026-12-16",
   "entries": [
+    {
+      "id": "cleanup-0.3-minframemsg",
+      "applicableVersion": "0.3 收尾（版本号 0.3.0 / 帧时间日志自解释）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 312371486,
+      "sha256": "E022AA0276916A0F2CAE022A44E3AEFEA4A44FF82525C51FABD40EB6F1EE8B9A",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.3.0",
+        "versionStamp": "",
+        "commit": "1a7f07f3",
+        "commitRepo": "Sunshine-Foundation（sml-base + 0.3-45b F1/F2/F4/F5-a/F5-b + 本次仅 video.cpp 日志措辞，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-16 11:27",
+        "copiedIntoRepo": "2026-12-16 11:29"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "与 0.3-45b F5-a 同一份源码，唯一差异是 video.cpp:3709-3718 的两条日志文案：Minimum frame time set to X ms (= 2 x P ms frame period) / (= 1 x P ms frame period)；minimum_frame_time_for_vrr、effective_minimum_frame_time 与调度一行未动"
+      },
+      "evidence": "D:\\dev_fork\\Sunshine-Foundation\\build\\sunshine.exe 与 host/sunshine.exe 同 size 同 SHA256；构建日志 build/0.3-收尾-host-build.log；docs/0.3-收尾-evidence/"
+    },
     {
       "id": "pairing-lifecycle-0.3-45b-f5",
       "applicableVersion": "0.3-45b 配对条目生命周期修复（含 F5 + post-write 自检）",
