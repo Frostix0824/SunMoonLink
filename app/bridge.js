@@ -92,6 +92,11 @@
         typeof DEVICES !== 'undefined' && DEVICES.me) {
       DEVICES.me.name = c.hostDeviceName.trim();
     }
+    /* 0.3 收尾 D：配对弹窗要预填的「本机设备名」存一份独立的，别让 loadSelfHardware
+       把 DEVICES.me.name 改成主机名之后把它带跑（那个是显示用的硬件名，不是配对上报名）。 */
+    if (typeof c.hostDeviceName === 'string' && c.hostDeviceName.trim()) {
+      S.pairName = c.hostDeviceName.trim();
+    }
 
     if (c.ui && typeof c.ui === 'object') {
       if (typeof SET_DEFS === 'object' && SET_DEFS[c.ui.set]) S.set = c.ui.set;
