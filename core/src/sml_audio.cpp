@@ -26,6 +26,7 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/samplefmt.h>
+#include <libswresample/swresample.h>
 }
 
 namespace {
@@ -80,6 +81,21 @@ constexpr long long kJbufQuietMs = 10000;
 constexpr long long kJbufDecayIntervalMs = 10000;
 
 // 这些参数不许靠调大 kRingCapMs / kPrebufferMs 来吸收漂移（0.3-06b 禁止项）。
+
+// 0.3-06g G2（方案 A）：输出端自适应重采样，把「入环速率 ≠ 声卡消费速率」这个连续量
+// 交给重采样比例吸收，不再靠周期性削帧/清环去顶。
+//   r = 1 + kp×Δ + ki×∫Δ（Δ = 当前水位 − 目标水位，单位 ms），限幅 ±10000 ppm，100 ms 更新一次；
+//   比例差异用 swr_set_compensation 压成「每 100 ms 多/少几个采样」，
+//   swr 上下文跨回调保留（不许每回调重建，否则每次都有接缝）。
+constexpr int kWaterTargetMs = 110;                 // 闭环目标水位
+constexpr double kResampKp = 80.0;                  // ppm / ms
+constexpr double kResampKi = 4.0;                 // ppm / (ms·s)
+constexpr double kResampMaxPpm = 10000.0;           // 限幅 ±1%
+constexpr long long kResampUpdateMs = 100;          // 闭环更新周期
+constexpr int kResampWindowFrames = kOutRate / 10;  // 补偿距离 100 ms
+constexpr int kStageKeepFrames = kOutRate / 100;    // 输出暂存保留 10 ms，吸收整帧误差
+constexpr double kResampErrEma = 0.15;
+constexpr int kStageCapFrames = kOutRate / 5;       // 暂存上限 200 ms
 
 std::mutex g_ringMtx;
 std::vector<int16_t> g_ring;  // 交织立体声
@@ -184,6 +200,32 @@ int g_winBufMin = -1, g_winBufMax = -1;
 // 不是环缓冲越界。ring 那一项才能拿来验上限。
 int g_winRingMax = -1;
 long long g_winBufSum = 0, g_winBufN = 0;
+// 0.3-06g G1：漂移量化（只加计数，不改行为）。
+//   in  = 进环的帧数（含顶满时被丢的），out = 真正写进声卡的帧数。
+//   ppm = (in - out) / out × 1e6：正数=进得比出得快（环在涨），负数=出得比进得快（环在干）。
+std::atomic<long long> g_winInFrames{0}, g_winOutFrames{0};
+// 0.3-06g：包到达间隙的最大值。11 分钟那轮里，环在一窗内从 110 跳到 199、in 与 out 又基本相等，
+// 说明音频不是在 5 ms 均匀到达，而是一段空、一段成簇。这个字段就是把「成簇」量出来：
+// 本窗内相邻两次 RingPush 间隔 >200 ms 的最大值。它只统计，不改变任何行为。
+std::atomic<long long> g_lastPushMs{0}, g_winPktGapMax{0};
+std::atomic<long long> g_inFrames{0}, g_outFrames{0};
+// G4：被削掉、被丢掉的帧也要从「入」里扣掉，ppm 才是真漂移而不是「削了多少」。
+std::atomic<long long> g_winTrimFrames{0}, g_trimFrames{0};
+// 0.3-06g：渲染层取不满（补静音）的次数——断音的直接来源，必须看得见。
+std::atomic<long long> g_underruns{0};
+// 0.3-06g 证据：SML_AUDIO_DUMP=<path> 时把真正写进声卡的 PCM 原样落盘（s16 交织），
+// 用来做客观统计（静音段、RMS），不影响生产行为。
+FILE* g_dumpF = nullptr;
+// G2 输出端重采样状态（全部由播放线程独占，AudioInit 里建、AudioCleanup 里释放）
+SwrContext* g_swr = nullptr;
+double g_resampPpm = 0.0;   // 当前比例偏移（ppm），进 ASTAT 的 resamp=
+double g_resampInt = 0.0;   // 积分项（ms·s）
+double g_resampErrEma = 0.0;  // 水位误差一阶平滑（压到达抖动）
+long long g_resampLastMs = 0;
+std::vector<int16_t> g_stage;  // 已转换、待写声卡的输出暂存（环形）
+size_t g_stageHead = 0, g_stageCount = 0;
+std::vector<int16_t> g_stageIn;   // 送给 swr 的输入暂存
+std::vector<int16_t> g_stageOut;  // swr 吐出来的输出暂存
 long long g_winStartMs = 0;
 long long g_winPktLast = 0, g_winLostLast = 0;
 
@@ -220,6 +262,18 @@ long long TrimRing(int frames);
 // 注意：不许因此调大 kRingCapMs，上限仍是 200 ms。
 void RingPush(const int16_t* frames, int n) {
     if (n <= 0) return;
+    // 0.3-06g：量包到达间隙（成簇/空档），只统计不改行为。
+    {
+        const long long now = NowMs();
+        const long long prev = g_lastPushMs.exchange(now);
+        if (prev != 0) {
+            const long long gap = now - prev;
+            if (gap > 200 && gap > g_winPktGapMax.load()) g_winPktGapMax.store(gap);
+        }
+    }
+    // G1：入环帧数（含後面顶满被丢的那部分）
+    g_winInFrames.fetch_add(n);
+    g_inFrames.fetch_add(n);
     size_t need;
     {
         std::lock_guard<std::mutex> lk(g_ringMtx);
@@ -331,10 +385,128 @@ long long TrimRing(int frames) {
     }
     g_ringHead = (g_ringHead + n) % (size_t)kRingCapFrames;
     g_ringCount -= n;
+    // G4：削掉的帧记进「不算进声卡」的账上，ppm 才能只反映真漂移。
+    g_winTrimFrames.fetch_add((long long)n);
+    g_trimFrames.fetch_add((long long)n);
     return (long long)n;
 }
 
 int PendingMs() { return LiGetPendingAudioDuration() + RingMs(); }
+
+// ── G2：输出端自适应重采样（方案 A）─────────────────────────────────────────
+// 数据流：解码 → 环缓冲(48k s16) → swr(可变比例) → 输出暂存 → WASAPI。
+// 闭环只认「环缓冲水位」这一个量：水位高就把比例往上推（多吃一点入帧），水位低就往下压。
+// 比例差异全部由 swr 的采样数增减吸收，环里不删帧、不清环，因此没有周期性断音。
+int StageFrames() { return (int)g_stageCount; }
+
+void StagePush(const int16_t* src, int n) {
+    if (n <= 0 || g_stage.empty()) return;
+    for (int f = 0; f < n; ++f) {
+        if (g_stageCount >= (size_t)kStageCapFrames) {  // 真满了丢最旧（正常到不了）
+            g_stageHead = (g_stageHead + 1) % (size_t)kStageCapFrames;
+            g_stageCount--;
+        }
+        const size_t idx = (g_stageHead + g_stageCount) % (size_t)kStageCapFrames;
+        g_stage[idx * kOutChannels + 0] = src[(size_t)f * kOutChannels + 0];
+        g_stage[idx * kOutChannels + 1] = src[(size_t)f * kOutChannels + 1];
+        g_stageCount++;
+    }
+}
+
+int StagePop(int16_t* dst, int n) {
+    if (g_stage.empty()) return 0;
+    const int c = (int)(g_stageCount < (size_t)n ? g_stageCount : (size_t)n);
+    for (int f = 0; f < c; ++f) {
+        const size_t idx = g_stageHead;
+        dst[(size_t)f * kOutChannels + 0] = g_stage[idx * kOutChannels + 0];
+        dst[(size_t)f * kOutChannels + 1] = g_stage[idx * kOutChannels + 1];
+        g_stageHead = (g_stageHead + 1) % (size_t)kStageCapFrames;
+        g_stageCount--;
+    }
+    return c;
+}
+
+void ResetStage() { g_stageHead = 0; g_stageCount = 0; }
+
+bool InitResampler() {
+    if (g_swr) swr_free(&g_swr);
+    AVChannelLayout layout;
+    av_channel_layout_default(&layout, kOutChannels);
+    SwrContext* swr = nullptr;
+    const int ret = swr_alloc_set_opts2(&swr, &layout, AV_SAMPLE_FMT_S16, kOutRate, &layout,
+                                        AV_SAMPLE_FMT_S16, kOutRate, SWR_FLAG_RESAMPLE, nullptr);
+    if (ret < 0 || !swr) {
+        std::printf("AUDIO init failed: swr_alloc_set_opts2 失败 (%d)\n", ret);
+        return false;
+    }
+    if (swr_init(swr) < 0) {
+        std::printf("AUDIO init failed: swr_init 失败\n");
+        swr_free(&swr);
+        return false;
+    }
+    g_swr = swr;
+    g_stage.assign((size_t)kStageCapFrames * kOutChannels, 0);
+    ResetStage();
+    g_resampPpm = 0.0;
+    g_resampInt = 0.0;
+    g_resampErrEma = 0.0;
+    g_resampLastMs = 0;
+    std::printf("AUDIO resampler: libswresample %d Hz→%d Hz（可变比例，目标水位 %d ms，限幅 ±%d ppm）\n",
+                kOutRate, kOutRate, kWaterTargetMs, (int)kResampMaxPpm);
+    return true;
+}
+
+// 100 ms 一次：读水位、算 r、把比例差异交给 swr。r>1 = 多消耗入帧（放快一点）。
+void UpdateResamp(long long now) {
+    if (!g_swr) return;
+    if (g_resampLastMs == 0) {
+        g_resampLastMs = now;
+        return;
+    }
+    const long long dt = now - g_resampLastMs;
+    if (dt < kResampUpdateMs) return;
+    g_resampLastMs = now;
+    const double dtSec = (double)dt / 1000.0;
+    const double rawErr = (double)RingMs() - (double)kWaterTargetMs;
+    g_resampErrEma += kResampErrEma * (rawErr - g_resampErrEma);  // τ≈0.6 s
+    const double err = g_resampErrEma;
+    g_resampInt += err * dtSec;
+    const double maxInt = kResampMaxPpm / 2.0 / kResampKi;  // 积分单独最到半程，防积到失稳
+    if (g_resampInt > maxInt) g_resampInt = maxInt;
+    if (g_resampInt < -maxInt) g_resampInt = -maxInt;
+    double ppm = kResampKp * err + kResampKi * g_resampInt;
+    if (ppm > kResampMaxPpm) ppm = kResampMaxPpm;
+    if (ppm < -kResampMaxPpm) ppm = -kResampMaxPpm;
+    g_resampPpm = ppm;
+    // ppm>0（环太满，要放快）= 每 100 ms 少输出 ppm×100ms 个采样 → delta 取负。
+    const int delta = -(int)lrint(ppm * 1e-6 * (double)kResampWindowFrames);
+    static int s_compFail = 0;
+    if (swr_set_compensation(g_swr, delta, kResampWindowFrames) < 0) {
+        if (s_compFail++ < 3) std::printf("AUDIO warn: swr_set_compensation(%d) 失败\n", delta);
+        g_resampPpm = 0.0;  // 补偿没生效就不许报一个假的 resamp
+    }
+}
+
+// 把输出暂存补到至少 needFrames：从环里取、过 swr、压进暂存。
+void RefillStage(int needFrames) {
+    if (!g_swr || g_stage.empty()) return;
+    int guard = 0;
+    while (StageFrames() < needFrames && guard++ < 8) {
+        int want = needFrames - StageFrames();
+        if (want > kResampWindowFrames) want = kResampWindowFrames;  // 一轮最多喂 100 ms
+        const int inWant = want + 64;                                // 给补偿差额留裕量
+        g_stageIn.resize((size_t)inWant * kOutChannels);
+        const int got = RingRead(g_stageIn.data(), inWant);
+        if (got <= 0) break;  // 环空了：交给欠载路径补静音
+        const int outCap = got + 128;
+        g_stageOut.resize((size_t)outCap * kOutChannels);
+        uint8_t* outPlane[1] = {(uint8_t*)g_stageOut.data()};
+        const uint8_t* inPlane[1] = {(const uint8_t*)g_stageIn.data()};
+        const int converted = swr_convert(g_swr, outPlane, outCap, inPlane, got);
+        if (converted <= 0) break;
+        StagePush(g_stageOut.data(), converted);
+    }
+}
 
 // 0.3-06e：记录一次「抖动事件」（PLC / 丢包 / 欠载），抖动缓冲据此逐级加。
 void MarkStress() { g_lastStressMs.store(NowMs(), std::memory_order_relaxed); }
@@ -654,6 +826,18 @@ bool InitWasapi() {    const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITH
         std::printf("AUDIO init failed: GetBufferSize 失败\n");
         return false;
     }
+    // G1：记录设备真实混音格式（AUTOCONVERTPCM 会把我们送的 48k 转到这个采样率上）。
+    {
+        WAVEFORMATEX* mix = nullptr;
+        if (SUCCEEDED(g_client->GetMixFormat(&mix)) && mix) {
+            std::printf("AUDIO mix format: %u Hz, %u ch, %u bits%s\n", mix->nSamplesPerSec,
+                        mix->nChannels, mix->wBitsPerSample,
+                        mix->nSamplesPerSec == (unsigned)kOutRate ? "（与送出一致，无转换）"
+                                                                  : "（Windows 在此做重采样）");
+            std::fflush(stdout);
+            CoTaskMemFree(mix);
+        }
+    }
     if (FAILED(g_client->GetService(__uuidof(IAudioRenderClient), (void**)&g_render))) {
         std::printf("AUDIO init failed: 拿不到 IAudioRenderClient\n");
         return false;
@@ -732,7 +916,10 @@ void RenderLoop() {
             }
         }
         if (!g_prefilling) {
-            filled = RingRead((int16_t*)buf, (int)avail);
+            // G2：先按水位闭环更新比例，再把输出暂存补够（多留 10 ms），最后从暂存里取满这一回调。
+            UpdateResamp(NowMs());
+            RefillStage((int)avail + kStageKeepFrames);
+            filled = StagePop((int16_t*)buf, (int)avail);
             if (filled < (int)avail) {
                 // 欠载：剩下的补静音，然后回到预缓冲，等够 jbuf 目标再继续。
                 // 口径是「宁多一点延迟」，所以不加速、不跳帧。
@@ -740,6 +927,7 @@ void RenderLoop() {
                             (size_t)((int)avail - filled) * kOutChannels * sizeof(int16_t));
                 // E3：缓冲真空先认「抖动」，逐级加目标；只有已经顶到 200 ms 上限还空，
                 // 才算真的重新对齐一次——不许一空就 realign。
+                g_underruns.fetch_add(1);
                 MarkStress();
                 if (g_jbufTargetMs >= kJbufMaxMs) {
                     g_realigns.fetch_add(1);
@@ -751,6 +939,12 @@ void RenderLoop() {
             std::memset(buf, 0, (size_t)avail * kOutChannels * sizeof(int16_t));
         }
         g_render->ReleaseBuffer(avail, 0);
+        // G1：真正交给声卡的帧数（含预缓冲期间补的静音），这就是设备时钟的刻度。
+        if (g_dumpF) {
+            std::fwrite(buf, sizeof(int16_t) * kOutChannels, (size_t)avail, g_dumpF);
+        }
+        g_winOutFrames.fetch_add((long long)avail);
+        g_outFrames.fetch_add((long long)avail);
         BufSample();
         sml::AudioPrintStatsIfDue();
     }
@@ -850,15 +1044,22 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
         g_winReopen.store(0);
         g_winTrim.store(0);
         g_winFade.store(0);
+        g_winInFrames.store(0);
+        g_winOutFrames.store(0);
+        g_winTrimFrames.store(0);
         std::lock_guard<std::mutex> lk(g_winMtx);
         g_winBufMin = g_winBufMax = -1;
         g_winRingMax = -1;
+        g_winPktGapMax.store(0);
+        g_lastPushMs.store(0);
         g_winBufSum = g_winBufN = 0;
         g_winStartMs = NowMs();
         g_winPktLast = g_winLostLast = 0;
     }
     g_prefilling = true;
     g_stop.store(false);
+    // G2：重采样上下文在 AudioInit 里建一次，跨回调复用；建不出来就说明这条通路不能用。
+    if (!InitResampler()) return -1;
     g_active.store(true);
     return 0;
 }
@@ -868,6 +1069,10 @@ void AudioStart() {
     if (FAILED(g_client->Start())) {
         std::printf("AUDIO start failed: IAudioClient::Start 失败\n");
         return;
+    }
+    if (const char* dp = std::getenv("SML_AUDIO_DUMP")) {
+        g_dumpF = std::fopen(dp, "wb");
+        if (g_dumpF) std::printf("AUDIO dump: %s（写声卡 PCM 原样落盘）\n", dp);
     }
     g_thread = std::thread(RenderLoop);
     std::printf("AUDIO stream started（共享模式，目标缓冲 %d ms，上限 %d ms）\n", kPrebufferMs,
@@ -902,6 +1107,9 @@ void AudioCleanup() {
         g_comInit = false;
     }
     if (g_dec) avcodec_free_context(&g_dec);
+    if (g_swr) swr_free(&g_swr);
+    ResetStage();
+    g_stage.clear();
     {
         std::lock_guard<std::mutex> lk(g_ringMtx);
         g_ring.clear();
@@ -909,6 +1117,10 @@ void AudioCleanup() {
         g_ringCount = 0;
     }
     g_lastPcm.clear();
+    if (g_dumpF) {
+        std::fclose(g_dumpF);
+        g_dumpF = nullptr;
+    }
 }
 
 void AudioPush(char* data, int len) {
@@ -990,8 +1202,11 @@ void AudioPrintStatsIfDue() {
     long long elapsed = 0;
     long long bytes = 0, plc = 0, dec = 0, drops = 0, realigns = 0;
     long long stall = 0, reopen = 0, trim = 0, fade = 0;
+    long long winIn = 0, winOut = 0, winTrimFrames = 0;
     int bufMin = -1, bufMax = -1, bufAvg = -1;
     int ringMax = -1;
+    long long pkGapMax = 0;
+    int resampPpm = 0;
     {
         std::lock_guard<std::mutex> lk(g_winMtx);
         elapsed = now - g_winStartMs;
@@ -1005,6 +1220,11 @@ void AudioPrintStatsIfDue() {
         reopen = g_winReopen.exchange(0);
         trim = g_winTrim.exchange(0);
         fade = g_winFade.exchange(0);
+        winIn = g_winInFrames.exchange(0);
+        winOut = g_winOutFrames.exchange(0);
+        winTrimFrames = g_winTrimFrames.exchange(0);
+        resampPpm = (int)lrint(g_resampPpm);
+        pkGapMax = g_winPktGapMax.exchange(0);
         bufMin = g_winBufMin;
         bufMax = g_winBufMax;
         bufAvg = g_winBufN > 0 ? (int)(g_winBufSum / g_winBufN) : -1;
@@ -1025,14 +1245,18 @@ void AudioPrintStatsIfDue() {
     if (lost > 0) MarkStress();
     // recv 口径与 VSTAT 一致：窗口内字节 × 8 / 窗口毫秒数 = kbps。
     const long long recvKbps = elapsed > 0 ? bytes * 8 / elapsed : 0;
+    // G1/G4：本窗实测漂移。正数=入比出快（环在涨），负数=出比入快（环在干）。
+    // 被削掉/被丢掉的帧不算「放出去了」，所以要从入里扣掉，否则 ppm 会变成「削了多少」。
+    const long long netIn = winIn - winTrimFrames - drops;
+    const long long ppm = winOut > 0 ? (netIn - winOut) * 1000000LL / winOut : 0;
     // D1（0.3-06d）：realigns 必须有出口。原来只在 drops>0 时打第二行，没丢帧但发生过
     // 重新预缓冲就完全看不见，"不丢点"无法被证明。这里并进主行，写成「本窗 / 累计」：
     // 斜杠前是这一窗（10 s）内新增的次数，斜杠后是本次 AudioInit 以来的总数。
     // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d buf=%d/%d/%d ms ring=%d dev=%s\n",
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm=%lld resamp=%d pgap=%lld buf=%d/%d/%d ms in=%lld out=%lld dev=%s und=%lld\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
-                realigns, g_realigns.load(), fade, g_jbufTargetMs, g_jbufPeakMs,
-                bufMin, bufAvg, bufMax, ringMax, Narrow(g_devName).c_str());
+                realigns, g_realigns.load(), fade, g_jbufTargetMs, g_jbufPeakMs, ringMax, ppm,
+                resampPpm, pkGapMax, bufMin, bufAvg, bufMax, winIn, winOut, Narrow(g_devName).c_str(), g_underruns.load());
     if (drops > 0) {
         std::printf("        audio drops=%lld realigns=%lld（缓冲满丢帧/重新预缓冲，本卡口径该为 0）\n",
                     drops, realigns);

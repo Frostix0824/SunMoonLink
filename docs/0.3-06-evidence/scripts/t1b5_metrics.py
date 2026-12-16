@@ -55,7 +55,9 @@ def env_10ms(a, rate, ch):
 ASTAT_RE = re.compile(
     r'ASTAT recv=(\d+) pkt=(\d+) lost=(\d+) plc=(\d+) dec=(\d+) stall=(\d+) '
     r'reopen=(\d+) trim=(\d+) realigns=(\d+)/(\d+)'
-    r'(?: fade=(\d+) jbuf=(\d+)/(\d+))? buf=(-?\d+)/(-?\d+)/(-?\d+)')
+    r'(?: fade=(\d+) jbuf=(\d+)/(\d+))?'
+    r'(?: ring=(\d+))?(?: ppm=(-?\d+))?(?: resamp=(-?\d+))?'
+    r' buf=(-?\d+)/(-?\d+)/(-?\d+)')
 
 
 def load_astat(log):
@@ -71,7 +73,10 @@ def load_astat(log):
                     'realigns_tot': int(m.group(10)),
                     'fade': int(m.group(11)) if m.group(11) else None,
                     'jbuf': (int(m.group(12)), int(m.group(13))) if m.group(12) else None,
-                    'buf': (int(m.group(14)), int(m.group(15)), int(m.group(16))),
+                    'ring': int(m.group(14)) if m.group(14) else None,
+                    'ppm': int(m.group(15)) if m.group(15) else None,
+                    'resamp': int(m.group(16)) if m.group(16) else None,
+                    'buf': (int(m.group(17)), int(m.group(18)), int(m.group(19))),
                 })
     return rows
 
@@ -84,6 +89,10 @@ def fmt_astat(r):
             r['realigns_win'], r['realigns_tot']))
     if r['fade'] is not None:
         s += ' fade=%d jbuf=%d/%d' % (r['fade'], r['jbuf'][0], r['jbuf'][1])
+    if r['ring'] is not None:
+        s += ' ring=%d' % r['ring']
+    if r['ppm'] is not None:
+        s += ' ppm=%d resamp=%d' % (r['ppm'], r['resamp'] or 0)
     s += ' buf=%d/%d/%d' % r['buf']
     return s
 
