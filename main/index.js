@@ -2881,6 +2881,7 @@ function registerIpc() {
     // 0.2-09b：密码或设备名变了就立刻把验证材料推给 core，不用重启服务。
     // 0.3-45 B2：改密码时 core 已存旧 verifier，必须用旧密码做 current_password 校验。
     if (next.pairingPassword !== before.pairingPassword || next.hostDeviceName !== before.hostDeviceName) {
+      // 用户主动改过密码后不再弹"默认密码"提示，这是有意语义，不是遗漏。
       pushPairingSecret(next.pairingPassword !== before.pairingPassword ? '配对密码变更' : '设备名变更', {
         currentPassword: before.pairingPassword,
         newPassword: next.pairingPassword
@@ -2943,6 +2944,14 @@ function registerIpc() {
     migratePeerUuids(certs, source);
     let list = configStore.listDevices();
     const known = new Set(certs.map((c) => ukey(c && c.uuid)).filter(Boolean));
+    /* 0.3-45b：卡片状态只看 state 事实 —— 条目缺失或 enabled=false 都算「对方已删除」，
+       条目存在且启用就是「已配对」。探活结果只当提示，不许覆盖这个事实。 */
+    const enabledKnown = new Set(
+      certs
+        .filter((c) => c && !(c.enabled === false || String(c.enabled).toLowerCase() === 'false'))
+        .map((c) => ukey(c && c.uuid))
+        .filter(Boolean)
+    );
     /* 0.2-28：本机自己的 uuid 集合。信任名单里挑出来的 uuid 天然属于本机命名空间，
        但如果某个自条目混进了名单（自配对），也不许把它写成对端的 peerUuid。 */
     const selfSet = localSelfUuidSet(certs, true);
@@ -3027,9 +3036,17 @@ function registerIpc() {
       /* 0.2-28：只有「本机名单里确实找不到这条证书」才落 revoked，且必须带时间戳
          （走唯一入口，别在这里裸写字段）。peerUuid 为空的卡不参与——
          空值是「不知道」，不是「被删了」。 */
-      if (u && !known.has(u) && !d.revoked) {
+      if (u && !enabledKnown.has(u) && !d.revoked) {
         if (applyPeerVerdictById(d.id, 'revoked')) {
           appLog('INFO', `设备列表：证书已不在信任名单，标记 revoked ${d.name || d.host}`);
+        }
+      }
+      /* 0.3-45b：反过来也要收 —— 条目确实在本机信任名单里（且 enabled），
+         列表就必须显示「已配对」。revoked 只能来自 state 的真实缺失或
+         enabled=false，不能停留在上一次会话的探活结论上。 */
+      else if (u && enabledKnown.has(u) && d.revoked) {
+        if (applyPeerVerdictById(d.id, 'ok')) {
+          appLog('INFO', `设备列表：证书已回到信任名单，清除 revoked ${d.name || d.host}`);
         }
       }
     }

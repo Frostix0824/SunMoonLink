@@ -1,0 +1,20 @@
+# T10 分支 B：密码改成 1234 后的 /sml/pair 判定（密码一律打码）
+
+## t10b-new.txt
+POST /sml/pair -> HTTP 200
+  body={"cert":"-----BEGIN CERTIFICATE-----\nMIIC0jCCAbqgAwIBAgIUQ5oCb+HPrUVgHd8/owhq1ndFFe8wDQYJKoZIhvcNAQEL\nBQAwIzEhMB8GA1UEAwwYU3Vuc2hpbmUgR2FtZXN0cmVhbSBIb3N0MB4XDTI2MTIx\nMjExMjE1MVoXDTQ2MTIwNzExMjE1MVowIzEhMB8GA1UEAwwYU3Vuc2hpbmUgR2Ft\nZXN0cmVhbSBIb3N0MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApWnL\nl31xdKPsZAkcFQBSl9DRGvyhUSojh4GLLU2312hBKsp+zvS0GuIDuUzxJVMcCuSv\nDT9UW85mPmOysXDeXknd+NMTQrTs5S1S
+# 判定：200 = 该密码就是当前配对密码
+
+## t10b-old.txt
+POST /sml/pair -> HTTP 429
+  body={"error":"pair_busy","retry_after":2}
+# 判定：429 = 被限流桶锁住
+
+## t10b-old2.txt
+POST /sml/pair -> HTTP 401
+  body={"error":"bad_password"}
+# 判定：401 = 密码不是这个值（bad_password/no_secret）
+
+## t10b-unpair.txt
+POST /sml/unpair -> HTTP 200
+  body={"removed":"t10b-new","status":true}

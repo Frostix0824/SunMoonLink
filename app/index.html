@@ -1625,7 +1625,20 @@ function devFromConfig(c){
 
 function smlSetDevices(list){
   Object.keys(DEVICES).forEach(k=>{ if(!DEVICES[k].self) delete DEVICES[k]; });
+  /* 0.3-45b：同一台机器（同一 host）在名单里有多条旧证书时，只显示一条。
+     取「没被标记已删除」、最近连过的那条；其它同 host 条目在页面上不出现，
+     但配置里原样保留，不做批量删除（删设备仍由用户逐台点）。 */
+  const byHost = new Map();
   (list || []).forEach(c=>{
+    if(!c || !c.id || c.id === 'me') return;
+    const host = String(c.host || '').trim();
+    if(!host){ byHost.set('id:' + c.id, c); return; }
+    const prev = byHost.get(host);
+    if(!prev){ byHost.set(host, c); return; }
+    const score = x => (x.revoked ? 0 : 10000000000000) + (Number(x.lastConnectedAt) || 0);
+    if(score(c) >= score(prev)) byHost.set(host, c);
+  });
+  Array.from(byHost.values()).forEach(c=>{
     if(!c || !c.id || c.id === 'me') return;
     DEVICES[c.id] = devFromConfig(c);
   });
@@ -1961,8 +1974,10 @@ function renderPane(){
 function paintDeviceRow(id, status){
   const dev = DEVICES[id];
   if(!dev) return;
-  if(status === 'revoked') dev.revoked = true;
-  else if(status === 'ok') dev.revoked = false;
+  /* 0.3-45b：探活结果只当「离线/在线」提示，绝不再写 revoked。
+     「对方已删除」只能来自本机信任名单里确实没有这条证书（主进程落盘），
+     否则一次探活 403 就会把一张真在名单里的卡粘成「对方已删除」，
+     与 state 打架（0.3-45 D4 就是这么来的）。 */
   dev.probed = status;                       // 详情页顶部那枚「离线」用它
   const row = document.querySelector('#devpane .dev[data-id="' + id + '"]');
   if(!row) return;

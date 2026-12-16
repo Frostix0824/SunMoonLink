@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "management-surface-0.3-11-10",
-  "activeWhy": "0.3-11-10 主机管理面收口：正式构建把 47990 写死在 127.0.0.1、解析时丢弃 sml_web_bind（只记「被忽略」）、不再有网页界面缺失提示、只保留 API 极简响应；开发构建（-DSML_DEV_BUILD + SML_DEV=1）才认 sml_web_bind。",
-  "updatedAt": "2026-12-15",
+  "active": "pairing-lifecycle-0.3-45b",
+  "activeWhy": "0.3-45b 配对条目生命周期修复：删除按 uuid（含 peers 在同一次快照前清掉）、证书入库按 DER 指纹去重 + PEM 单一规范化、老 state 启动时补指纹并合并同指纹条目、/sml/unpair 没删到回 not_found。",
+  "updatedAt": "2026-12-16",
   "entries": [
+    {
+      "id": "pairing-lifecycle-0.3-45b",
+      "applicableVersion": "0.3-45b 配对条目生命周期修复",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 312345362,
+      "sha256": "FE637630FB748B49117907E5BD4621D99DD4EF9CE236960B43CE022F221D2B89",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.3-45b",
+        "versionStamp": "",
+        "commit": "（见 fork 提交）",
+        "commitRepo": "Sunshine-Foundation（sml-base + 0.3-45b pairing.cpp 修复，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-16 09:11:37",
+        "copiedIntoRepo": "2026-12-16 09:12"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "0.3-45 全部接口不变；新增 cert_sha256 字段与 unpair 的 not_found 语义；代码位置 src/nvhttp/pairing.cpp"
+      },
+      "evidence": "D:\\dev_fork\\Sunshine-Foundation\\build\\sunshine.exe 与 host/sunshine.exe 同 size 同 SHA256；V1-V6 证据见 docs/0.3-45b-evidence/"
+    },
     {
       "id": "official-0.2.0",
       "applicableVersion": "0.2.0 官方基线",
