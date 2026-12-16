@@ -15,6 +15,8 @@
 
 // Phase C: real decode + present, reusing the T04 modules (Gpu/Renderer/Decoder) and the
 // shared mount glue (sml::EmbedHost) that pins the picture onto the host window's slot.
+// 0.3-06：音频渲染器（WASAPI 共享模式 + FFmpeg Opus 解码）。视频路径不受影响。
+#include "sml_audio.h"
 #include "sml_decoder.h"
 #include "sml_embed.h"
 #include "sml_gpu.h"
@@ -2463,14 +2465,18 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     return wasReady;
 }
 
-static int ArInit(int /*audioConfiguration*/, const POPUS_MULTISTREAM_CONFIGURATION /*opusConfig*/,
+// 0.3-06 音频通路第一刀：真渲染器在 sml_audio.cpp（共享模式 WASAPI + FFmpeg Opus 解码，
+// 5 ms 一包、丢包走 PLC）。这里只做回调转发：不自己起线程、不在收包线程里解码、
+// 不在默认路径打高频日志（ASTAT 在音频模块里 10 s 一行）。
+// ArInit 返非 0 会让库在 STAGE_AUDIO_STREAM_START 干净失败（整路断开，不静默无声）。
+static int ArInit(int audioConfiguration, const POPUS_MULTISTREAM_CONFIGURATION opusConfig,
                   void* /*ctx*/, int /*flags*/) {
-    return 0;
+    return sml::AudioInit(audioConfiguration, opusConfig);
 }
-static void ArStart(void) {}
-static void ArStop(void) {}
-static void ArCleanup(void) {}
-static void ArSample(char* /*data*/, int /*len*/) {}
+static void ArStart(void) { sml::AudioStart(); }
+static void ArStop(void) { sml::AudioStop(); }
+static void ArCleanup(void) { sml::AudioCleanup(); }
+static void ArSample(char* data, int len) { sml::AudioPush(data, len); }
 
 // ------------------------------------------------------------------ server API
 
