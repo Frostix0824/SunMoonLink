@@ -1,0 +1,19 @@
+# T9 A 侧（FROSTIX 10.126.126.2）配对 C（PC-20260803HECV 10.126.126.22）
+# 采集时间 2026-12-16 01:45 CST；方式：App 界面 添加设备→连接其他设备 填 10.126.126.22 + 配对密码（界面显示为圆点），未使用 /api/clients/import 或本地 token
+
+## A 侧 App 日志 C:\Users\26736\AppData\Roaming\SunMoonLink\logs\app-20261216.log
+[2026-12-15T17:20:50.178Z] [INFO] SMLDevSync: read n=1 source=startup
+[2026-12-15T17:20:51.934Z] [INFO] SMLDevSync: read n=2 source=focus
+[2026-12-15T17:21:10.634Z] [INFO] SMLDevSync: read n=3 source=push
+[2026-12-15T17:45:01.958Z] [INFO] devices:pair 开始 host=10.126.126.22 name=PC-20260803HECV
+[2026-12-15T17:45:02.015Z] [INFO] devices:pair 结束 code=ok host=10.126.126.22 name=PC-20260803HECV bidirectional=true cert=client
+[2026-12-15T17:45:02.023Z] [INFO] SMLDevSync: read n=4 source=pair
+
+## A 侧 host 日志 C:\Program Files\SunMoonLink\config\sunshine.log（配对前 C 未配对时被 SML 门拒绝的记录）
+[2026-12-16 01:27:04.986]: Warning: Pairing gate refused a request from [10.126.126.22] path=/sml/vdd/status
+
+## A 侧 state（配对后）
+clients_count=1
+names: 新设备1 | 新设备2 | FROSTIX | PC-20260803HECV
+sml_peers 片段: 
+

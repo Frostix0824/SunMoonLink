@@ -1,0 +1,49 @@
+# T1 不落明文 · 文件侧取证
+# 记录时间：2026-12-16 01:08–01:10（本机 A=FROSTIX，宿主 v0.3-45 构建）
+# 说明：默认配对密码是 4 位数字，本文件中一律写作 ****，不写原值。
+
+## 1 被测文件
+路径                                                       字节     最后写入
+C:\Users\26736\AppData\Roaming\SunMoonLink\config.json      1618    2026-12-15 23:53:10
+C:\Program Files\SunMoonLink\config\sunshine_state.json     5068    2026-12-16 01:04（P0 还原后）
+C:\Program Files\SunMoonLink\config\sunshine.log            25177   2026-12-16 01:07:54（服务重启后新开）
+C:\Program Files\SunMoonLink\config\logs_archive\sunshine.log 147619 2026-12-16 00:47:25（轮转归档）
+
+## 2 config.json（明文键检查）
+| 检索项 | 命中 | 判定 |
+| --- | --- | --- |
+| `pairingPassword`（字面） | 1 | 唯一命中就是 `pairingPasswordEnc` 这一键，**没有**独立的明文 `pairingPassword` 键 → PASS |
+| `pairingPasswordEnc` | 1 | 值形如 `enc:v1:<55 字符>`（DPAPI 密文，v1 前缀标识算法族）→ PASS |
+| `enc:v1:` | 1 | 与上一行同一处 |
+| 4 位默认密码字面串 | **0** | 文件里查不到明文密码 → PASS |
+| `"pwd": ""` | 1 | 这是「二级密码」字段，值为**空串**（本机没设二级密码），空串不等于明文密码，不计入命中 → 说明项，不算缺陷 |
+
+配对密码那一行原文（值已按密文长度截断展示，密文本身可公开）：
+```
+"pairingPasswordEnc": "enc:v1:djEwUFq0oADY8Zrzed2ySiJqhVS5XuGGxvRItqFHnZgXoNY="
+```
+
+## 3 sunshine_state.json（明文检查）
+| 检索项 | 命中 | 判定 |
+| --- | --- | --- |
+| 4 位默认密码字面串 | 1 | 唯一命中在 `"sml_pairing_iter": "100000"` —— PBKDF2 迭代次数，数字串**误报** → 非明文 |
+| `pairingPassword` / `pairingPasswordEnc` | 0 / 0 | state 只存 `sml_pairing_salt`(32 hex)、`sml_pairing_iter`(100000)、`sml_pairing_verifier`(64 hex)，**没有**密码本体 → PASS |
+
+state 里与配对相关的字段（密码本体不存在）：
+```
+root.sml_pairing_salt     = e76cc3857e9bbc12a5e59ff15985f2e7
+root.sml_pairing_iter     = 100000
+root.sml_pairing_verifier = da0206c9d563c40fc00a046c79cb20db97079347e530677f2c0e4333994eae2d
+```
+
+## 4 sunshine.log（含轮转归档）逐行判定
+命中总数：当前日志 8 处 / 归档 23 处（同一行的多处 hex 会被重复计数）。逐行（已把疑似密码串替换为 <MASK4>）：
+
+| # | 行 | 内容（打码后） | 判定 |
+| --- | --- | --- | --- |
+| 1 | 当前 L88 | `vmouse: Found virtual mouse device at \\?\hid#hidclass#1&2d595ca7&4&<MASK4>#{4d1e55b2-...}` | hid 实例路径里的硬件序号 → 误报 |
+| 2 | 当前 L100 | `Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x<MASK4>10DE, Device ID: 0x<MASK4>28E0, ... Feature Level: 0x<MASK4>B100` | 显卡 Vendor/Device/FeatureLevel 的 8 位十六进制，前四位恰好是 0 → 误报 |
+| 3 | 当前 L123 | 同上（第二次枚举） | 误报 |
+| 4–8 | 归档 L79/L100/L125/L910/L929/L981/L1196/L1384 | 同两类：vmouse hid 路径 1 行 + 显卡枚举 7 行 | 误报 |
+
+**结论**：三份文件（config.json / sunshine_state.json / sunshine.log 及其归档）里**都没有**配对密码明文。日志里的数字串全部是硬件 ID / PBKDF2 迭代次数的误报，没有一行是密码。

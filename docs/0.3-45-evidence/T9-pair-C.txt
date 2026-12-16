@@ -1,0 +1,25 @@
+# T9 C 侧（PC-20260803HECV / 10.126.126.22）配对记录
+# 方向：A(App) -> C(host)，由 A 侧 App「添加设备」真机配对发起；未使用 /api/clients/import 或本地 token
+# 采集时间：2026-12-16 01:52 CST（配对发生于 01:44:56）
+
+## C 侧 host 日志 C:\Program Files\SunMoonLink\config\sunshine.log
+[2026-12-16 01:26:58.927]: Info: SMLPair: legacy pairing hash loaded, awaiting PBKDF2 migration
+[2026-12-16 01:26:59.472]: Info: SetPairingSecret: pairing verifier updated, device name [本机]
+[2026-12-16 01:44:56.588]: Info: SMLPair: enter [10.126.126.2]
+[2026-12-16 01:44:56.599]: Info: SMLPair: locked t=10ms
+[2026-12-16 01:44:56.599]: Info: Client paired again with its certificate; keeping its entry [client=BC24AE0C...]
+[2026-12-16 01:44:56.599]: Info: SMLPair: done t=11ms [10.126.126.2] accepted name=PC-20260803HECV uuid=BC24AE0C...
+[2026-12-16 01:44:56.659]: Info: SMLPeerCheck: 200 [10.126.126.2] name=PC-20260803HECV uuid=BC24AE0C...
+
+## C 侧 App 日志（C 对 A 的探活，证明互信成立；3 条历史条目全部 200 ok）
+[2026-12-15T17:50:49.701Z] [INFO] SMLDevSync: read n=2 source=focus
+[2026-12-15T17:50:49.709Z] [INFO] SMLProbe id=dev_1797174084781_0 host=10.126.126.2 status=ok changed=true code=http_200 body={"enabled":true,"name":"PC-20260803HECV","status":true}
+[2026-12-15T17:50:49.739Z] [INFO] SMLProbe id=dev_1797248129263_2 host=10.126.126.2 status=ok changed=false code=http_200 body={"enabled":true,"name":"PC-20260803HECV","status":true}
+
+## C 侧 state sml_peers（配对后）
+"sml_peers": [{"ip":"10.126.126.2","name":"FROSTIX","uuid":"BC24AE0C-D9CE-4C01-ADE2-AA7A4911BA27","at":"1797248129"}]
+
+## 备注
+1. C 机原为旧包（host sha 07252479… / App sha 71C30AF5…），已换成与 A 同一版包（host 312296407B sha 7955F89D…、App 250531328B sha 90E6D1F3…），见正文换包说明。
+2. C 侧 UI 无法通过自动化操作（本机 CU 通道超时），故 C->A 方向沿用 C 升级后仍有效的历史条目（探活 200 ok 为真实互信证据），未通过接口造卡。
+

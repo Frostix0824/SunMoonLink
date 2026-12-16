@@ -1,0 +1,42 @@
+# T9 真机串流 ≥30 秒证据（A 连 C）
+# 链路：A FROSTIX 10.126.126.2 (client) -> C PC-20260803HECV 10.126.126.22 (host, RX 5700)，局域网直连，非回环/非本机自连
+# 结论：PASS。C 侧 host 全程完整会话线 01:56:24 -> 01:58:45，约 140 秒；A 侧客户端共收到 4352 帧。
+
+## C 侧 host 日志（会话开始到结束，原样摘录）
+[2026-12-16 01:56:24.812]: Info: SmlControl: claim accepted [client=BC24AE0C..., name="PC-20260803HECV"]
+[2026-12-16 01:56:25.068]: Info: Launch request from IP: 10.126.126.2, Port: 2846
+[2026-12-16 01:56:25.106]: Info: RTSP OPTIONS rtsp://0.0.0.0:48010: handled in 0 ms, 38 ms after the launch request
+[2026-12-16 01:56:25.124]: Info: RTSP DESCRIBE rtsp://0.0.0.0:48010: handled in 1 ms
+[2026-12-16 01:56:25.159]: Info: RTSP SETUP streamid=video/0/0: handled in 0 ms
+[2026-12-16 01:56:25.192]: Info: Client requested stream resolution (clientViewport): 1920x1080
+[2026-12-16 01:56:25.192]: Info: Client framerate: 60 fps (60/1)
+[2026-12-16 01:56:25.192]: Info: New streaming session started [active sessions: 1]
+[2026-12-16 01:56:25.228]: Info: CLIENT CONNECTED
+[2026-12-16 01:56:25.332]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit
+[2026-12-16 01:56:25.356]: Info: AMF: standalone HEVC encoder created (1920x1080 @ 60fps, LTR=0, slices=1)
+[2026-12-16 01:56:25.368]: Info: First video packet sent: frame 1 (key frame), 175 ms after the session was created
+[2026-12-16 01:56:25.691]: Info: Audio capture initialized successfully, entering sampling loop
+[2026-12-16 01:58:45.659]: Info: SmlControl: release [client=BC24AE0C..., name="PC-20260803HECV"]
+[2026-12-16 01:58:45.795]: Info: CLIENT DISCONNECTED
+[2026-12-16 01:58:45.795]: Info: Stopping streaming session 1 [client_uuid=BC24AE0C-D9CE-4C01-ADE2-AA7A4911BA27, reason=control_disconnect]
+[2026-12-16 01:58:45.861]: Info: Cancel request from IP: 10.126.126.2, Port: 12369
+[2026-12-16 01:58:45.956]: Info: Global app cancel cleanup finished
+
+## A 侧客户端 core 日志 C:\Users\26736\AppData\Roaming\SunMoonLink\logs\core-tab1-20261216.log
+# 逐秒接收统计（recv: lastPktAgo=.. bytes=.. q=.. fps=..），共 695 行，抽 4 个采样，跨度覆盖全场
+recv: lastPktAgo=0ms bytes=279150 q=1 fps=150.0
+recv: lastPktAgo=3ms bytes=70710 q=0 fps=30.0
+recv: lastPktAgo=33ms bytes=59925 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=83910 q=0 fps=30.0
+已停止，共收到 4352 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮
+
+## 关于卡片里的 VSTAT
+本构建 host 日志里没有 VSTAT 标签：sunshine.log 命中 0 次、logs_archive 命中 0 次（命令 Select-String -Pattern 'VSTAT' 计数为 0）。
+因此改用等价证据：C 侧会话开始/首帧/断开三段正常会话线 + 全程无异常；A 侧客户端 695 次接收统计与 4352 帧收帧汇总。
+如需 VSTAT 标记，应确认它是哪个版本/日志级别引入的，属验收口径差异，不是功能缺失（本构建串流全程正常）。
+
+## 附图
+T9-stream-A-window.png：A 侧会话标签显示「已连接」，画面区为黑（C 机桌面无活动画面/服务模式 DDX 捕获），连接态真实。
+

@@ -1,0 +1,17 @@
+V4 列表状态与条目一致（D4） — 2026-12-16 A 机（FROSTIX 10.126.126.2）
+
+造数（App 配置手写 3 张同 host 10.126.126.22 的卡，均在 state 里能找到的/找不到的 uuid）：
+  A-有效    peerUuid=72745039-10D5-4383-A6F5-619613C1C37F (v2-c，enabled=true)  lastConnectedAt=最新
+  A-旧证书  peerUuid=DDA18183-3F94-434D-AC11-9454F291CB5C (新设备1，enabled=true)
+  A-已删    peerUuid=99999999-8888-7777-6666-555555555555 (state 中不存在)
+
+重启 App 后结果（V4-cards-A.png）：
+  左侧"其它设备"只显示 1 条：A-有效（已配对 1 屏 离线）
+  三条 config 卡片的 revoked 落盘（V4-appconfig-after.json）：
+    A-有效 false / A-旧证书 false / A-已删 true
+  → 按 host 去重取"未 revoked 且 lastConnectedAt 最新"的一条显示；uuid 在 state 缺失的 A-已删 被判"对方已删除"并被去重淘汰，符合 F3「状态只来自 state 真实缺失」。
+  → 对照 state（V4-state-after.json）：4 条信任条目 enabled 均为 true，被显示的 A-有效 指向 v2-c(enabled=true)，显示"已配对"与 state 一致。
+
+口径说明（观察项，不判缺陷）：
+  1) 首轮造数用 FROSTIX 的 uuid 作"有效"条目，App 侧把 peerUuid 判成自身而清空（A-有效 peerUuid=""），三条卡片全被标 revoked。本轮改用非自身证书 uuid 复测即通过。
+  2) 卡片去重的"胜出者"规则（未 revoked + lastConnectedAt 最大）决定了同 host 多条时显示哪条；state 里 enabled=false 的条目会先被同步标 revoked 而落选。首轮造数把 enabled=false 给的是 v2-c（同 host 另一张卡），获胜者是另一条未 revoked 卡片，因此当时显示 A-旧证书而非 A-有效。此轮把 v2-c 恢复 enabled=true 后即显示 A-有效。
