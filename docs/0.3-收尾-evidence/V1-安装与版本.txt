@@ -1,0 +1,28 @@
+# V1 取证：0.3.0 实构建与安装后版本（2026-12-16）
+
+## 产物
+包名: SunMoonLink-Setup-0.3.0.exe
+字节: 221443777
+时间: 12/16/2026 11:42:39
+SHA256: 8EF5827400B355DD149911B3A6D544EE7C55009C54C693923D51D5B8100EA318
+
+## 包内 host（dist\win-unpacked\sunshine.exe）
+bytes=312371486 sha256=E022AA0276916A0F2CAE022A44E3AEFEA4A44FF82525C51FABD40EB6F1EE8B9A
+
+## 安装后（A / FROSTIX 覆盖安装，/S 静默）
+应用和功能: SunMoonLink 0.3.0 | DisplayVersion=0.3.0 | Uninstall=1f8f3444-a1ff-5170-90e8-9db27588d024
+SunMoonLink.exe: FileVersion=0.3.0 ProductVersion=0.3.0.0
+已装 host: bytes=312371486 sha256=E022AA0276916A0F2CAE022A44E3AEFEA4A44FF82525C51FABD40EB6F1EE8B9A ; mtime=12/16/2026 11:42:36
+台账清单 active: cleanup-0.3-minframemsg
+
+## 启动日志（%APPDATA%\SunMoonLink\logs\app-20261216.log）
+[2026-12-16T03:52:27.205Z] [INFO] 应用启动 version=0.3.0 packaged=true electron=45.5.0 userData=C:\Users\26736\AppData\Roaming\SunMoonLink logDir=C:\Users\26736\AppData\Roaming\SunMoonLink\logs
+
+## 覆盖安装后配置仍在
+config.json: devices=3 hostDeviceName=本机 version(schema)=1
+sunshine_state.json: named_devices=3 sml_peers=0 uniqueid=E6FAB80A-037C-477F-A50F-7F813081CA06
+
+## node tools/verify-host.js --check-packaged
+[template-check] OK config-template 已纳入版本库且无未提交改动（跟踪 2 个文件：apps.json、sunshine.conf）
+[web-check] OK 0.3-11 C1: no web UI directory in the package payload
+[template-check] OK 包里模板与仓库逐字节一致 apps.json=25DDCD448BDE66669145BD77B3D40B91D6C9A8839D377132DE56FBEF272A2627 sunshine.conf=333DDE9759FC23C38519E7ACB866CB613E0D9272482ABBA9FE12A6748BD6B58C

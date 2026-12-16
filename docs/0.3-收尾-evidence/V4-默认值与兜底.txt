@@ -1,0 +1,16 @@
+# V4 取证：弹窗默认值 + 空名字兜底
+
+## 1) 弹窗默认值（安装版 0.3.0，App 带取证调试端口启动，CDP 调 askAdd() 读 #addName）
+{"open":true,"name":"本机","placeholder":"设备名称（可留空）"}
+截图: V4-配对弹窗预填.png
+
+## 2) 空名字兜底（表单传空串，看主进程最终上报名）
+调用: window.sunmoon.devices.pair({ host:'127.0.0.2', password:'1234', name:'' })
+返回: [2026-12-16T03:52:48.988Z] [INFO] devices:pair 开始 host=127.0.0.2 name=本机
+（127.0.0.2 是回环别名，请求打到了本机 host，被 401 拒 = bad_password；主进程日志里上报名是「本机」，不是空串。）
+
+## 3) 这一步没改任何名单
+config.json devices=3 ; sunshine_state named_devices=3 sml_peers=0
+
+## 4) 未重跑的一项（如实标注）
+「不改直接提交 → 对方列表显示『本机』」需要另一台机配合（A↔C 已配对，重配对会动 C 的条目），本轮没跑；只证到上报名这一步。

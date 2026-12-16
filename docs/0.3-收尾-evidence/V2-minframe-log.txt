@@ -1,0 +1,24 @@
+# V2 取证：Minimum frame time 日志（安装版 0.3.0 包内 host 312,371,486 / E022AA02…8B9A）
+# 取法：安装版 App 带 --remote-debugging-port=9222（仅取证用）启动，经 CDP 直连本机 host(10.126.126.2) 各起一路流，读 host 日志。
+
+## 144fps 那一路（host 日志原文，行号 872/886/887）
+[2026-12-16 11:40:41.995]: Info: Client framerate: 144 fps (144/1)
+[2026-12-16 11:40:42.653]: Info: Adjusted capture rate to 143.999fps to better match display
+[2026-12-16 11:40:42.718]: Info: Minimum frame time set to 13.8889ms (= 2 x 6.94444ms frame period), based on client-requested target framerate 144 fps.
+[2026-12-16 11:41:07.926]: Info: Client framerate: 60 fps (60/1)
+[2026-12-16 11:41:08.572]: Info: Adjusted capture rate to 59.951fps to better match display
+
+## 60fps 那一路（host 日志原文）
+[2026-12-16 11:41:08.572]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [59.951Hz], Requested frame rate [60fps]
+[2026-12-16 11:41:08.639]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+
+## 客户端实测帧率（144 那一路的 VSTAT 首行，客户端日志 logs\core-v2-144-20261216.log）
+VSTAT recv=1730 req=14988 err=0 gap=21 ses=1 host=3.7/4.0/14.9 dec=0.1/0.2/29.6 q=1.0/1.4/74.7 au=1434 fr=1433 mg=0 lost=0 mx=0 收到=1434 解码=1433 显示=1433 队列峰值=1 帧率=143.4 分辨率=1920x1080
+## 客户端收尾（同上日志尾部）
+已停止，共收到 1918 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮
+主机状态: SUNSHINE_SERVER_BUSY
+
+## 60 那一路的 VSTAT（logs\core-v2-60-20261216.log）
+VSTAT recv=1473 req=14988 err=0 gap=21 ses=1 host=4.3/5.4/14.1 dec=0.2/0.2/24.4 q=0.8/1.2/50.7 au=602 fr=601 mg=0 lost=0 mx=0 收到=602 解码=601 显示=601 队列峰值=1 帧率=60.1 分辨率=1920x1080
