@@ -4935,6 +4935,14 @@ function closeAdd(){
   pairBusy = false;
 }
 
+/* 0.3 收尾：配对弹窗里「设备名称」的默认值 = 配置里的本机设备名（hostDeviceName，默认「本机」）。
+   DEVICES.me.name 由 bridge 从 config.hostDeviceName 抄来；没读到时退回「本机」。
+   注意：这里只决定输入框里预填什么，上报/入库仍走主进程（空值由 main/index.js 兜到 hostDeviceName）。 */
+function selfDeviceName(){
+  const n = String((DEVICES && DEVICES.me && DEVICES.me.name) || '').trim();
+  return (!n || n === '—') ? '本机' : n;
+}
+
 /* 弹窗两页：左边是栏目，右边是内容。默认停在「连接其他设备」 */
 function addShowTab(which){
   const c = document.getElementById('addPageClient');
@@ -4967,7 +4975,7 @@ function askAdd(dev){
       <div class="add2-page" id="addPageClient">
         <div class="ct">连接其他设备</div>
         <div class="cd">填对方在「被其他设备连接」里设过的配对密码。</div>
-        <input class="pwdin" id="addName" type="text" maxlength="24" placeholder="设备名称（可留空）" value="${d ? esc(d.name) : ''}">
+        <input class="pwdin" id="addName" type="text" maxlength="24" placeholder="设备名称（可留空）" value="${d ? esc(d.name) : esc(selfDeviceName())}">
         <input class="pwdin" id="addHost" type="text" maxlength="64" placeholder="对方 IP，例如 192.168.1.10" value="${d ? esc(d.host || '') : ''}">
         <input class="pwdin" id="addPwd" type="password" maxlength="16" placeholder="对方配对密码" autocomplete="new-password">
         <div class="pairerr" id="addErr"></div>
