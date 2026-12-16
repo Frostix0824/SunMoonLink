@@ -57,11 +57,27 @@ constexpr int kTrimBurstCap = kOutRate / 100;        // 单次最多削 10 ms，
 constexpr int kTrimFadeMs = 2;
 constexpr int kTrimFadeFrames = kOutRate * kTrimFadeMs / 1000;
 
-// 解码停摆判定（A1）：连续失败累计 ≥2 s，或连续兜底（重复上一帧）累计 ≈400 ms，
-// 都按 stall 处理。兜底阈值用时间口径：主机 5 ms 一包 -> 400 ms 约 80 包。
+// 解码停摆判定（A1）：连续失败累计 ≥2 s 按 stall 处理。
 constexpr long long kStallWindowMs = 2000;
-constexpr long long kHeldStreakMs = 400;
-constexpr int kHeldStreakLimit = 80;
+
+// 0.3-06e E2：兜底（重复上一帧）上限定死 6 次。
+// 老值 80 = 一包 5 ms 时允许连续重复同一帧 400 ms，400 ms 同一帧在耳朵里就是机器音。
+// **硬规定：任何情况下同一帧不许连续出现超过 6 次。** 超过就不许再重复，
+// 只能等功率淡出到静音（真包回来再淡入），宁可没声音也不给机器音。
+constexpr int kHeldStreakLimit = 6;
+constexpr int kFadeMs = 25;                             // 淡出/淡入 20–30 ms
+constexpr int kFadeFrames = kOutRate * kFadeMs / 1000;  // 1200 samples @48k
+
+// 0.3-06e E3：自适应抖动缓冲。和 A3 的漂移 trim 是两个口径，不许混：
+//   trim 削的是「长期漂移累积的水位」，jbuf 吸的是「链路抖动造成的包空窗」。
+// 干净时 60 ms；出现 plc / lost>0 / 欠载 → 每 200 ms 最多 +5 ms，上限 kRingCapMs(200)；
+// 连续 10 s 干净 → 每 10 s 回落 5 ms，回到 60 ms 停。
+constexpr int kJbufMinMs = kPrebufferMs;
+constexpr int kJbufMaxMs = kRingCapMs;
+constexpr int kJbufStepMs = 5;
+constexpr long long kJbufRiseIntervalMs = 200;
+constexpr long long kJbufQuietMs = 10000;
+constexpr long long kJbufDecayIntervalMs = 10000;
 
 // 这些参数不许靠调大 kRingCapMs / kPrebufferMs 来吸收漂移（0.3-06b 禁止项）。
 
@@ -89,9 +105,26 @@ std::atomic<long long> g_trimMs{0};
 // 0.3-06b：解码健康度跟踪（只在解码线程里改）。
 int g_failStreak = 0;          // 连续解码失败包数
 long long g_failStartMs = 0;   // 这一串失败的起点（0 = 没在失败）
-int g_heldStreak = 0;          // 连续兜底（重复上一帧）次数
+int g_heldStreak = 0;          // 连续兜底（重复上一帧）次数，硬上限 kHeldStreakLimit=6
 bool g_flushed = false;        // 本轮失败里是否已经 flush 过（flush 还救不回来就重建）
 bool g_reopenPending = false;  // 刚重建过，等第一帧成功再打 "dec resumed"
+
+// 0.3-06e E2：等功率淡出/淡入。g_outGain 是当前输出增益，用逐样本斜坡从给定值走到目标值，
+// 斜坡长度 kFadeFrames（25 ms）。重复帧超过 6 次就淡到 0（静音），真包回来再淡回 1。
+double g_outGain = 1.0;
+double g_gainTarget = 1.0;
+double g_gainStep = 0.0;
+long long g_gainRemain = 0;
+bool g_fadeActive = false;             // 处在「淡出到静音」状态
+std::atomic<long long> g_fades{0};     // 累计淡出次数（E2 fade 口径）
+std::atomic<bool> g_jbufReset{false};  // AudioInit 时让播放线程重置抖动缓冲
+
+// 0.3-06e E3：自适应抖动缓冲目标（播放线程独占，AudioInit 前先写 60）。
+int g_jbufTargetMs = kJbufMinMs;
+int g_jbufPeakMs = kJbufMinMs;
+std::atomic<long long> g_lastStressMs{0};  // 最近一次 plc / 丢包 / 欠载的时刻
+long long g_lastRiseMs = 0;
+long long g_lastDecayMs = 0;
 
 // 重建用的原始 Opus 配置（音频初始化时记下，重建时只动解码器，不动 WASAPI）。
 int g_cfgRate = 48000;
@@ -143,7 +176,7 @@ bool g_comInit = false;
 // ASTAT 的窗口累加。计数用原子量（解码线程写、播放线程读），
 // min/avg/max 这三个需要锁（采样频率 ~200 次/秒，锁开销可以忽略）。
 std::atomic<long long> g_winBytes{0}, g_winPlc{0}, g_winDec{0}, g_winDrops{0}, g_winRealigns{0};
-std::atomic<long long> g_winStall{0}, g_winReopen{0}, g_winTrim{0};
+std::atomic<long long> g_winStall{0}, g_winReopen{0}, g_winTrim{0}, g_winFade{0};
 std::mutex g_winMtx;
 int g_winBufMin = -1, g_winBufMax = -1;
 long long g_winBufSum = 0, g_winBufN = 0;
@@ -247,6 +280,32 @@ long long TrimRing(int frames) {
 
 int PendingMs() { return LiGetPendingAudioDuration() + RingMs(); }
 
+// 0.3-06e：记录一次「抖动事件」（PLC / 丢包 / 欠载），抖动缓冲据此逐级加。
+void MarkStress() { g_lastStressMs.store(NowMs(), std::memory_order_relaxed); }
+
+// 0.3-06e E2：设置增益目标，启动一条 kFadeFrames 的线性斜坡（对幅度而言，等功率意义上
+// 25 ms 已足够平滑，听感是收音/放开，不是断电/爆点）。
+void StartGainRamp(double target) {
+    if (target == g_gainTarget && g_gainRemain == 0) return;
+    g_gainTarget = target;
+    g_gainStep = (target - g_outGain) / (double)kFadeFrames;
+    g_gainRemain = kFadeFrames;
+}
+
+// 逐样本推进增益斜坡；斜坡走完时精确落在目标值，不留残差。
+void ApplyGainRamp(int16_t* pcm, int frames) {
+    for (int f = 0; f < frames; ++f) {
+        if (g_gainRemain > 0) {
+            g_outGain += g_gainStep;
+            if (--g_gainRemain == 0) g_outGain = g_gainTarget;
+        }
+        if (g_outGain >= 1.0) continue;  // 常态：不碰样本
+        const double g = g_outGain;
+        pcm[(size_t)f * kOutChannels + 0] = (int16_t)lrint((double)pcm[(size_t)f * kOutChannels + 0] * g);
+        pcm[(size_t)f * kOutChannels + 1] = (int16_t)lrint((double)pcm[(size_t)f * kOutChannels + 1] * g);
+    }
+}
+
 // A3 水位收敛：高于高水位时按预算渐进削最旧的音频（每秒最多 1 ms 采样）。
 // 只削减、不加缓冲；削峰期间播放时间轴是连续的（从头往前挪），不是丢一段。
 void ApplyTrimIfNeeded() {
@@ -316,7 +375,8 @@ void PushFrame(const AVFrame* frame) {
         default:
             return;  // 没见过的格式：宁可不放，也不乱放
     }
-    g_lastPcm = pcm;
+    g_lastPcm = pcm;            // 兜底重复用未加增益的原样，避免增益叠两次
+    ApplyGainRamp(pcm.data(), n);
     RingPush(pcm.data(), n);
 }
 
@@ -355,7 +415,39 @@ bool DecodePacket(const char* data, int len, int* gotFrames) {
 
 void PushHeldFrame() {
     if (g_lastPcm.empty()) return;
-    RingPush(g_lastPcm.data(), (int)(g_lastPcm.size() / kOutChannels));
+    std::vector<int16_t> pcm = g_lastPcm;
+    const int n = (int)(pcm.size() / kOutChannels);
+    ApplyGainRamp(pcm.data(), n);
+    RingPush(pcm.data(), n);
+}
+
+// 0.3-06e E2：兜底到达上限之后不再重复同一帧，改用等长静音占住时间轴
+// （仍在淡出斜坡里推进增益，听感是收音，不是断电）。这样「同一帧连续出现」永远 ≤ 6 次。
+void PushSilentFrame(int frames) {
+    if (frames <= 0) return;
+    std::vector<int16_t> pcm((size_t)frames * kOutChannels, 0);
+    ApplyGainRamp(pcm.data(), frames);
+    RingPush(pcm.data(), frames);
+}
+
+// 0.3-06e E2：所有兜底的唯一出口。
+//   前 kHeldStreakLimit(6) 次：重复上一帧，撑住时间轴；
+//   第 7 次起：淡出到静音，之后只放静音，等真包回来再淡入。
+void PushFallback() {
+    g_heldStreak++;
+    if (g_heldStreak <= kHeldStreakLimit) {
+        PushHeldFrame();
+        return;
+    }
+    if (!g_fadeActive) {
+        g_fadeActive = true;
+        StartGainRamp(0.0);
+        g_fades.fetch_add(1);
+        g_winFade.fetch_add(1);
+        std::printf("AUDIO: fade out (held=%d, limit=%d)\n", g_heldStreak, kHeldStreakLimit);
+        std::fflush(stdout);
+    }
+    PushSilentFrame(g_frameSamples > 0 ? g_frameSamples : 240);
 }
 
 bool InitDecoder(const _OPUS_MULTISTREAM_CONFIGURATION* cfg) {
@@ -522,6 +614,35 @@ bool InitWasapi() {    const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITH
     return true;
 }
 
+// 0.3-06e E3：抖动缓冲自适应。只改「起播/重填阈值」，不改 kRingCapMs（上限仍是 200）。
+//   有抖动（最近 200 ms 内出过 PLC/丢包/欠载）：每 200 ms 最多 +5 ms，逐级顶到 200 ms。
+//   连续 10 s 干净：每 10 s 回落 5 ms，回 60 ms 停。
+void UpdateJbuf(long long now) {
+    const long long lastStress = g_lastStressMs.load(std::memory_order_relaxed);
+    if (now - lastStress < kJbufRiseIntervalMs) {
+        if (g_lastRiseMs == 0) g_lastRiseMs = now;
+        if (now - g_lastRiseMs >= kJbufRiseIntervalMs && g_jbufTargetMs < kJbufMaxMs) {
+            g_jbufTargetMs += kJbufStepMs;
+            if (g_jbufTargetMs > kJbufMaxMs) g_jbufTargetMs = kJbufMaxMs;
+            if (g_jbufTargetMs > g_jbufPeakMs) g_jbufPeakMs = g_jbufTargetMs;
+            g_lastRiseMs = now;
+        }
+        g_lastDecayMs = now;
+        return;
+    }
+    if (now - lastStress < kJbufQuietMs) {
+        g_lastDecayMs = now;  // 安静观察期还没满 10 s：不回退
+        return;
+    }
+    if (g_jbufTargetMs <= kJbufMinMs) return;
+    if (g_lastDecayMs == 0) g_lastDecayMs = now;
+    if (now - g_lastDecayMs >= kJbufDecayIntervalMs) {
+        g_jbufTargetMs -= kJbufStepMs;
+        if (g_jbufTargetMs < kJbufMinMs) g_jbufTargetMs = kJbufMinMs;
+        g_lastDecayMs = now;
+    }
+}
+
 void RenderLoop() {
     while (!g_stop.load(std::memory_order_relaxed)) {
         if (g_event) {
@@ -544,23 +665,29 @@ void RenderLoop() {
 
         ApplyTrimIfNeeded();  // A3：高于高水位时按预算渐进削，不一次丢一大段
 
+        UpdateJbuf(NowMs());  // E3：起播/重填阈值随抖动自适应（上限仍是 kRingCapMs）
         const int ringMs = RingMs();
         int filled = 0;
         if (g_prefilling) {
-            if (ringMs >= kPrebufferMs) {
+            if (ringMs >= g_jbufTargetMs) {
                 g_prefilling = false;
             }
         }
         if (!g_prefilling) {
             filled = RingRead((int16_t*)buf, (int)avail);
             if (filled < (int)avail) {
-                // 欠载：剩下的补静音，然后回到预缓冲，等够 60 ms 再继续。
+                // 欠载：剩下的补静音，然后回到预缓冲，等够 jbuf 目标再继续。
                 // 口径是「宁多一点延迟」，所以不加速、不跳帧。
                 std::memset(buf + (size_t)filled * kOutChannels * sizeof(int16_t), 0,
                             (size_t)((int)avail - filled) * kOutChannels * sizeof(int16_t));
+                // E3：缓冲真空先认「抖动」，逐级加目标；只有已经顶到 200 ms 上限还空，
+                // 才算真的重新对齐一次——不许一空就 realign。
+                MarkStress();
+                if (g_jbufTargetMs >= kJbufMaxMs) {
+                    g_realigns.fetch_add(1);
+                    g_winRealigns.fetch_add(1);
+                }
                 g_prefilling = true;
-                g_realigns.fetch_add(1);
-                g_winRealigns.fetch_add(1);
             }
         } else {
             std::memset(buf, 0, (size_t)avail * kOutChannels * sizeof(int16_t));
@@ -614,6 +741,18 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
     g_reopenPending = false;
     g_trimBudget = 0;
     g_trimLastMs = 0;
+    // 0.3-06e E2/E3 状态复位
+    g_jbufTargetMs = kJbufMinMs;
+    g_jbufPeakMs = kJbufMinMs;
+    g_lastStressMs.store(0);
+    g_lastRiseMs = 0;
+    g_lastDecayMs = 0;
+    g_outGain = 1.0;
+    g_gainTarget = 1.0;
+    g_gainStep = 0.0;
+    g_gainRemain = 0;
+    g_fadeActive = false;
+    g_fades.store(0);
     g_audioStartMs = NowMs();
     {
         char envbuf[8] = {0};
@@ -652,6 +791,7 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
         g_winStall.store(0);
         g_winReopen.store(0);
         g_winTrim.store(0);
+        g_winFade.store(0);
         std::lock_guard<std::mutex> lk(g_winMtx);
         g_winBufMin = g_winBufMax = -1;
         g_winBufSum = g_winBufN = 0;
@@ -718,11 +858,21 @@ void AudioPush(char* data, int len) {
     ApplyTrimIfNeeded();  // A3：进水端也看一眼水位，别等环形缓冲被突发撑满才削
 
     if (len <= 0) {
-        // 库明确告诉我们这一包没了：叫解码器做 PLC；不行就重复上一帧（不静默丢）。
+        // 库明确告诉我们这一包没了：先叫解码器做 PLC；PLC 也不给帧才走兜底。
+        // E2：兜底最多重复 6 次，之后淡出到静音（不再重复同一帧）。
         int frames = 0;
-        if (!DecodePacket(nullptr, 0, &frames) && frames == 0) PushHeldFrame();
+        if (!DecodePacket(nullptr, 0, &frames) && frames == 0) {
+            PushFallback();
+        } else if (g_fadeActive) {
+            g_fadeActive = false;
+            g_heldStreak = 0;
+            StartGainRamp(1.0);
+        } else {
+            g_heldStreak = 0;
+        }
         g_plc.fetch_add(1);
         g_winPlc.fetch_add(1);
+        MarkStress();
         BufSample();
         return;
     }
@@ -738,14 +888,14 @@ void AudioPush(char* data, int len) {
     int frames = 0;
     const bool ok = !injected && DecodePacket(data, len, &frames) && frames > 0;
     if (!ok) {
-        // 解不出来先占住时间轴（重复上一帧），但**兜底有上限**：连续兜底超过 20 次
-        // 说明解码器已经死了，继续重复只会把故障伪装成"有声音"，按 stall 处理。
-        PushHeldFrame();
-        g_heldStreak++;
+        // 解不出来先占住时间轴，但兜底有硬上限（E2：≤6 次重复，之后淡出到静音）。
+        PushFallback();
         g_failStreak++;
         if (g_failStartMs == 0) g_failStartMs = now;
         const long long since = now - g_failStartMs;
-        if (g_heldStreak > kHeldStreakLimit || since >= kStallWindowMs) {
+        MarkStress();
+        // 停摆判定改成纯时间口径（≥2 s）：兜底现在 6 帧就转静音，不再靠「重复了多少帧」触发。
+        if (since >= kStallWindowMs) {
             HandleStall(injected ? "injected fault (SML_AUDIO_STALL_TEST)" : "decode failing",
                         g_failStreak, since);
         }
@@ -760,6 +910,11 @@ void AudioPush(char* data, int len) {
     g_failStartMs = 0;
     g_heldStreak = 0;
     g_flushed = false;
+    // E2：断音期间淡出过，真包回来用 25 ms 淡入，避免硬切。
+    if (g_fadeActive) {
+        g_fadeActive = false;
+        StartGainRamp(1.0);
+    }
     if (g_reopenPending) {
         g_reopenPending = false;
         std::printf("AUDIO: decoder reopened, dec resumed\n");
@@ -775,7 +930,7 @@ void AudioPrintStatsIfDue() {
     const long long now = NowMs();
     long long elapsed = 0;
     long long bytes = 0, plc = 0, dec = 0, drops = 0, realigns = 0;
-    long long stall = 0, reopen = 0, trim = 0;
+    long long stall = 0, reopen = 0, trim = 0, fade = 0;
     int bufMin = -1, bufMax = -1, bufAvg = -1;
     {
         std::lock_guard<std::mutex> lk(g_winMtx);
@@ -789,6 +944,7 @@ void AudioPrintStatsIfDue() {
         stall = g_winStall.exchange(0);
         reopen = g_winReopen.exchange(0);
         trim = g_winTrim.exchange(0);
+        fade = g_winFade.exchange(0);
         bufMin = g_winBufMin;
         bufMax = g_winBufMax;
         bufAvg = g_winBufN > 0 ? (int)(g_winBufSum / g_winBufN) : -1;
@@ -803,14 +959,17 @@ void AudioPrintStatsIfDue() {
     const long long lost = (long long)st.packetCountFecFailed - g_winLostLast;
     g_winPktLast = (long long)st.packetCountAudio;
     g_winLostLast = (long long)st.packetCountFecFailed;
+    // E3：本窗有丢包也当抖动处理（PLC 计数之外的口径，两者都算）。
+    if (lost > 0) MarkStress();
     // recv 口径与 VSTAT 一致：窗口内字节 × 8 / 窗口毫秒数 = kbps。
     const long long recvKbps = elapsed > 0 ? bytes * 8 / elapsed : 0;
     // D1（0.3-06d）：realigns 必须有出口。原来只在 drops>0 时打第二行，没丢帧但发生过
     // 重新预缓冲就完全看不见，"不丢点"无法被证明。这里并进主行，写成「本窗 / 累计」：
     // 斜杠前是这一窗（10 s）内新增的次数，斜杠后是本次 AudioInit 以来的总数。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld buf=%d/%d/%d ms dev=%s\n",
+    // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d buf=%d/%d/%d ms dev=%s\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
-                realigns, g_realigns.load(),
+                realigns, g_realigns.load(), fade, g_jbufTargetMs, g_jbufPeakMs,
                 bufMin, bufAvg, bufMax, Narrow(g_devName).c_str());
     if (drops > 0) {
         std::printf("        audio drops=%lld realigns=%lld（缓冲满丢帧/重新预缓冲，本卡口径该为 0）\n",
