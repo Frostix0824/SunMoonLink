@@ -2388,7 +2388,9 @@ const UNAVAIL_NOTE = {
   mic:'本版不采集麦克风、也不传音频，这一节五项当前无效。',
   forward:'本版不提供设备转发，这一节当前无效。',
   transfer:'本版不提供文件传输，断点续传 / 传输限速 / 剪贴板同步当前无效。',
-  audio:'本版不采集音频、也没有静音控制，「音质」与两个声音开关当前无效。',
+  /* 0.3-06：第一刀已经把声音打通（主机声音能在本机播，--no-audio 能关）。
+     这一节的四个控件（播放开关 / 被控端静音 / 音量 / 音质）后端还没接，如实标「暂不生效（下一刀）」。 */
+  audio:'声音已经能在本机播（串流时能听到主机的声音，可用 --no-audio 关掉）；这一节的「在本机播放」「被控端静音」「音量」「音质」暂不生效（下一刀）。本版仍不采集麦克风。',
   hotkey:'「显示/隐藏悬浮球」「小窗模式」两个快捷键不会触发；每行的「全局」按钮只变外观、不注册全局快捷键（切换全屏那一项始终是全局注册）。'
 };
 /* 串流里三级菜单的同一句话（只覆盖菜单里存在的节） */
@@ -2539,10 +2541,11 @@ const SET_DEFS = {
   `},
 
   /* 音质档位：高 = 24 位 / 48000 Hz；中 = 16 位 / 48000 Hz；低 = 16 位 / 44100 Hz */
-  audio:{ n:'音频', ic:'i-volume', d:'声音输出与音质', t:'（部分功能）', body:()=>`
-    ${row('在本机播放被控端声音','关闭后只串画面不同步声音', sw('audioOn',S.tg.audioOn))}
-    ${row('串流时被控端静音','被控那台电脑本机不出声，声音只在这边播', sw('muteRemote',S.tg.muteRemote))}
-    ${row('音质','高 24位/48000Hz · 中 16位/48000Hz · 低 16位/44100Hz', seg('aQuality',['高','中','低'], opt('aQuality','高')))}
+  audio:{ n:'音频', ic:'i-volume', d:'声音输出与音质', t:'（部分功能）',
+    tail:'声音已能播；下面四项暂不生效（下一刀）', body:()=>`
+    ${row('在本机播放被控端声音','暂不生效（下一刀）：声音现在始终在本机播，这个开关还不起作用', sw('audioOn',S.tg.audioOn))}
+    ${row('串流时被控端静音','暂不生效（下一刀）：被控端本机静音还没接后端', sw('muteRemote',S.tg.muteRemote))}
+    ${row('音质','暂不生效（下一刀）：高 24位/48000Hz · 中 16位/48000Hz · 低 16位/44100Hz', seg('aQuality',['高','中','低'], opt('aQuality','高')))}
   `},
 
   forward:{ n:'设备转发', ic:'i-network', d:'把连接转发给其他设备', x:'串流时本地不会显示该设备', t:'（仅UI）', body:()=>`
@@ -2681,8 +2684,9 @@ function viewSettings(){
      说明按节来，不按项来——十五段重复文案没人看。 */
   const note = UNAVAIL_NOTE[S.set] ? `<p class="panel-note">${UNAVAIL_NOTE[S.set]}</p>` : '';
   /* 整节未接入的，副标题如实写「不会保存」，不写「修改即时保存在本机」 */
-  const tail = (S.set==='gamepad' && def.x) ? def.x
-             : (UNAVAIL_SEC.includes(S.set) ? '本版本未实现，这里改了不会保存' : (def.x || '修改即时保存在本机'));
+  const tail = def.tail ? def.tail
+             : ((S.set==='gamepad' && def.x) ? def.x
+             : (UNAVAIL_SEC.includes(S.set) ? '本版本未实现，这里改了不会保存' : (def.x || '修改即时保存在本机')));
   return `<div class="set-page">
     <div class="set-brand">
       <div class="big2"><svg class="ic"><use href="#${def.ic}"/></svg></div>
@@ -2923,8 +2927,9 @@ const RMENUS = {
     ${rSld('小窗不透明度','@winAlpha',20,100,S.rd.winAlpha,'%')}`,
 
   audio: () => `<div class="mt">音频</div>
-    ${rSld('音量','@vol',0,100,S.rd.vol,'%')}
+    ${rSld('音量（暂不生效，下一刀）','@vol',0,100,S.rd.vol,'%')}
     ${rSw('被控端静音','muteRemote',S.tg.muteRemote)}
+    ${rHint('暂不生效（下一刀）：被控端静音、音质两项后端还没接。')}
     ${rChips('音质',['高','中','低'],opt('aQuality','高'),'aQuality')}`,
 
   periph: () => `<div class="mt">外设</div>

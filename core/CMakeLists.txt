@@ -85,10 +85,13 @@ add_executable(smcore
     src/smcore_crypto.cpp
     src/smcore_http.cpp
     src/sml_input.cpp
+    # 0.3-06 音频通路：WASAPI 共享模式 + FFmpeg Opus 解码，只挂在 smcore 上，不进 sml_core。
+    src/sml_audio.cpp
 )
 target_link_libraries(smcore PRIVATE moonlight-common-c mbedtls mbedx509 ws2_32)
 # Phase C: smcore now decodes and presents, so it links the T04 graph modules.
-target_link_libraries(smcore PRIVATE sml_core dwmapi.lib)
+# 0.3-06：音频走 WASAPI（IAudioClient），需要 ole32（COM）。共享模式，不独占声卡。
+target_link_libraries(smcore PRIVATE sml_core dwmapi.lib ole32.lib)
 # smcore talks to mbedTLS directly (cert generation + TLS client), so it needs the headers.
 target_include_directories(smcore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mbedtls/include)
 if(MSVC)
