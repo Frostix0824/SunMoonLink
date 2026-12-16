@@ -1,0 +1,15 @@
+F5-a post-write self-check (0.3-45b hardening)
+build: 312,370,318 / AF88B2F33C17CE0B492028DD6795562DD522CC9C8D7F748CC6AC5196723402A0
+location: write_state_tree(), after the [] literal patch, before MoveFileEx
+rule: re-read temp file, both named_devices & sml_peers must start with '['; otherwise log FAIL + throw -> temp dropped, previous state kept
+
+log (A machine):
+[2026-12-16 10:42:25.696]: Info: state: post-write check ok
+[2026-12-16 10:42:07.411]: Info: state: post-write check ok
+[2026-12-16 10:42:09.405]: Info: unpair: uuid=5C94F71D-D553-4036-AC1F-217131A08ECC named_devices_removed=1 peers_removed=1
+[2026-12-16 10:42:09.423]: Info: state: post-write check ok
+[2026-12-16 10:16:35.690]: Info: unpair: uuid=C448F6F4-CF55-4364-9E10-81941E6514A6 named_devices_removed=1 peers_removed=1
+
+state after: named_devices array len 3 (新设备1|新设备2|FROSTIX), sml_peers []
+C machine: same build installed, state named_devices [] sml_peers [] (uniqueid 1FF7458C kept)
+
