@@ -46,3 +46,16 @@
 | `T1b-buf-longrun.txt` | B2 | 60 个 10 s 窗表 + drops 原文 + 汇总；buf 峰值 190 ms、5 窗贴 180+、drops=1440/480（2 次 realign）；并记录 drops 之后 dec=0（解码停摆）的缺陷 |
 | `T1b-buf-longrun.log` | B2 原始日志 | 10 分钟（**--seconds 600**）全量输出 |
 | `T1b-stream60.log` | B2 对照 | 同日 75 s 干净复跑：dec=1998–2004、buf avg 79–105、无 drops |
+
+## 0.3-06b（解码停摆 + 缓冲漂移修复后复测，2026-12-16）
+
+构建：`smcore.exe` 1,228,800 B / sha256 `6367d112def1`；host 与 manifest 未动。
+
+| 项 | 文件 | 结论 |
+| --- | --- | --- |
+| V1 10 分钟长跑 | `T1b2-v1-10min.txt`（横表）、`T1b2-v1c-10min.log`（原始） | 过：drops=0、无 ring overflow、dec≈pkt（−0.069%）、stall=0 reopen=0、buf 均值 75–125 ms（峰值 140）不触 200 |
+| V1 对照（链路劣化轮） | `T1b2-v1-10min.log` | 中途 recv 掉到 256–408 kbps、lost 30–75/窗，触发 26 次 realign；后半段恢复后一切正常，说明 A4 的 realign 是"劣化时按设计动作"，不是新缺陷 |
+| V2 停摆自恢复 | `T1b2-v2-stall.md`、`T1b2-v2-stall.log`、`T1b2-v2-loopback-40s.wav` | 过：注入 3 s 后出现 `stall detected … flushing/reopening` → `decoder reopened` → `dec resumed`；dec 1402/2002 → 2000/2000；录音频谱纯度 23622→693→23622 |
+| V3 60 s 回环 | `T1b2-v3-loopback.md`、`T1b2-v3-loopback-60s.wav`、`T1b2-v3d-run.log` | 部分：FFT 峰值 660.0 Hz、逐段全 660 Hz、无假音；爆音 29 次未达 <3，全部可归到 C 端源文件 20 s 循环换轨与录音起手抖动 |
+| V4 视频不受影响 | 同 V1 日志的 VSTAT | 过：帧率均值 56.16 vs 基线 57.68（差 1.52）；dec avg 段 0.34 ms vs 基线 0.358 ms |
+| V5 文档 | `docs/0.3-06b-音频稳定性.md` | 已写：「为什么不用加大缓冲解决漂移」、目标水位、削峰速率、stall 阈值、400 ms 兜底上限的理由 |
