@@ -179,6 +179,10 @@ std::atomic<long long> g_winBytes{0}, g_winPlc{0}, g_winDec{0}, g_winDrops{0}, g
 std::atomic<long long> g_winStall{0}, g_winReopen{0}, g_winTrim{0}, g_winFade{0};
 std::mutex g_winMtx;
 int g_winBufMin = -1, g_winBufMax = -1;
+// H3（0.3-06f）：buf 峰值要能单独对上 kRingCapMs=200，所以把「环缓冲占用」和
+// 「buf 总量（环 + 还没解码的包队列）」分开统计。原来的 250 ms 是两者之和，
+// 不是环缓冲越界。ring 那一项才能拿来验上限。
+int g_winRingMax = -1;
 long long g_winBufSum = 0, g_winBufN = 0;
 long long g_winStartMs = 0;
 long long g_winPktLast = 0, g_winLostLast = 0;
@@ -202,30 +206,82 @@ void BufSample() {
     std::lock_guard<std::mutex> lk(g_winMtx);
     if (g_winBufMin < 0 || pending < g_winBufMin) g_winBufMin = pending;
     if (pending > g_winBufMax) g_winBufMax = pending;
+    if (ringMs > g_winRingMax) g_winRingMax = ringMs;  // H3：环缓冲单独记峰值，用来验 kRingCapMs
     g_winBufSum += pending;
     g_winBufN++;
 }
 
+// TrimRing 定义在 RingPush 之后（它要用 kTrimFadeFrames），RingPush 到顶时也要用它，先声明。
+long long TrimRing(int frames);
+// 0.3-06f V3'：环形缓冲到顶时不再「整环清空 + 重新对齐」。
+// 整环清空丢的是约 200 ms 已收音频，客户端就是一段 200 ms 以上的静音（实测 450–800 ms），
+// 这正是 V3' 判不过的那类断音。改成：先按等功率交叉淡化把最旧的削到目标水位（kTrimTargetMs），
+// 腾出空间继续放；只有「削不动」（削完还塞不下这一包）才退回整环重置。
+// 注意：不许因此调大 kRingCapMs，上限仍是 200 ms。
 void RingPush(const int16_t* frames, int n) {
     if (n <= 0) return;
-    std::lock_guard<std::mutex> lk(g_ringMtx);
-    size_t need = g_ringCount + (size_t)n;
-    if (need > (size_t)kRingCapFrames) {
-        // A4：溢出不许"丢最旧但照旧接着放"（那会把时间轴撕开还不报警）。
-        // 记一笔、打日志、清空旧帧回到预缓冲，重新对齐后再继续。
-        const long long droppedFrames = (long long)g_ringCount;
-        g_drops.fetch_add(droppedFrames);
-        g_winDrops.fetch_add(droppedFrames);
-        g_realigns.fetch_add(1);
-        g_winRealigns.fetch_add(1);
-        std::printf("AUDIO: ring overflow dropped=%lld frames, forcing realign\n", droppedFrames);
-        std::fflush(stdout);
-        g_ringHead = 0;
-        g_ringCount = 0;
-        g_prefilling = true;
-        need = (size_t)n;
-        if (need > (size_t)kRingCapFrames) need = (size_t)kRingCapFrames;  // 理论上到不了：一包 <= 20 ms
+    size_t need;
+    {
+        std::lock_guard<std::mutex> lk(g_ringMtx);
+        need = g_ringCount + (size_t)n;
+        if (need <= (size_t)kRingCapFrames) {
+            for (int f = 0; f < n; ++f) {
+                const size_t idx = (g_ringHead + g_ringCount) % (size_t)kRingCapFrames;
+                g_ring[idx * kOutChannels + 0] = frames[f * kOutChannels + 0];
+                g_ring[idx * kOutChannels + 1] = frames[f * kOutChannels + 1];
+                g_ringCount++;
+            }
+            return;
+        }
     }
+
+    // 到顶了。不再整环清空：先按等功率交叉淡化削到目标水位（kTrimTargetMs），腾出空间继续放。
+    const size_t targetFrames = (size_t)(kOutRate * g_trimTargetMs / 1000);
+    size_t ringCount;
+    {
+        std::lock_guard<std::mutex> lk(g_ringMtx);
+        ringCount = g_ringCount;
+    }
+    const long long cutWanted = (long long)(ringCount + (size_t)n) - (long long)targetFrames;
+    if (cutWanted > 0 && (size_t)cutWanted < ringCount) {
+        const long long cut = TrimRing((int)cutWanted);  // 等功率交叉淡化，时间轴连续
+        if (cut > 0) {
+            const long long cutMs = cut * 1000 / kOutRate;
+            g_trimMs.fetch_add(cutMs);
+            g_winTrim.fetch_add(1);
+            std::printf("AUDIO: ring at cap, trimmed=%lld frames (~%lld ms) instead of flushing\n", cut,
+                        cutMs);
+            std::fflush(stdout);
+            std::lock_guard<std::mutex> lk(g_ringMtx);
+            need = g_ringCount + (size_t)n;
+            if (need <= (size_t)kRingCapFrames) {
+                for (int f = 0; f < n; ++f) {
+                    const size_t idx = (g_ringHead + g_ringCount) % (size_t)kRingCapFrames;
+                    g_ring[idx * kOutChannels + 0] = frames[f * kOutChannels + 0];
+                    g_ring[idx * kOutChannels + 1] = frames[f * kOutChannels + 1];
+                    g_ringCount++;
+                }
+                return;
+            }
+        }
+    }
+
+    // 兜底：真削不动（例如一包就超过目标水位），才整环重置并报警。
+    std::lock_guard<std::mutex> lk(g_ringMtx);
+    // A4：溢出不许"丢最旧但照旧接着放"（那会把时间轴撕开还不报警）。
+    // 记一笔、打日志、清空旧帧回到预缓冲，重新对齐后再继续。
+    const long long droppedFrames = (long long)g_ringCount;
+    g_drops.fetch_add(droppedFrames);
+    g_winDrops.fetch_add(droppedFrames);
+    g_realigns.fetch_add(1);
+    g_winRealigns.fetch_add(1);
+    std::printf("AUDIO: ring overflow dropped=%lld frames, forcing realign\n", droppedFrames);
+    std::fflush(stdout);
+    g_ringHead = 0;
+    g_ringCount = 0;
+    g_prefilling = true;
+    need = (size_t)n;
+    if (need > (size_t)kRingCapFrames) need = (size_t)kRingCapFrames;  // 理论上到不了：一包 <= 20 ms
     for (int f = 0; f < n; ++f) {
         const size_t idx = (g_ringHead + g_ringCount) % (size_t)kRingCapFrames;
         g_ring[idx * kOutChannels + 0] = frames[f * kOutChannels + 0];
@@ -309,6 +365,8 @@ void ApplyGainRamp(int16_t* pcm, int frames) {
 // A3 水位收敛：高于高水位时按预算渐进削最旧的音频（每秒最多 1 ms 采样）。
 // 只削减、不加缓冲；削峰期间播放时间轴是连续的（从头往前挪），不是丢一段。
 void ApplyTrimIfNeeded() {
+    // 0.3-06f 实测记录：prefill 期间也削峰（试过）会让水位被削到 prefill 阈值以下，
+    // 反而制造 20+ 段欠载空窗（T1b9-v3：27 段、最长 28 s）。恢复为 prefill 期间不削。
     if (g_prefilling) {
         g_trimLastMs = NowMs();
         return;
@@ -794,6 +852,7 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
         g_winFade.store(0);
         std::lock_guard<std::mutex> lk(g_winMtx);
         g_winBufMin = g_winBufMax = -1;
+        g_winRingMax = -1;
         g_winBufSum = g_winBufN = 0;
         g_winStartMs = NowMs();
         g_winPktLast = g_winLostLast = 0;
@@ -932,6 +991,7 @@ void AudioPrintStatsIfDue() {
     long long bytes = 0, plc = 0, dec = 0, drops = 0, realigns = 0;
     long long stall = 0, reopen = 0, trim = 0, fade = 0;
     int bufMin = -1, bufMax = -1, bufAvg = -1;
+    int ringMax = -1;
     {
         std::lock_guard<std::mutex> lk(g_winMtx);
         elapsed = now - g_winStartMs;
@@ -948,7 +1008,9 @@ void AudioPrintStatsIfDue() {
         bufMin = g_winBufMin;
         bufMax = g_winBufMax;
         bufAvg = g_winBufN > 0 ? (int)(g_winBufSum / g_winBufN) : -1;
+        ringMax = g_winRingMax;
         g_winBufMin = g_winBufMax = -1;
+        g_winRingMax = -1;
         g_winBufSum = g_winBufN = 0;
         g_winStartMs = now;
     }
@@ -967,10 +1029,10 @@ void AudioPrintStatsIfDue() {
     // 重新预缓冲就完全看不见，"不丢点"无法被证明。这里并进主行，写成「本窗 / 累计」：
     // 斜杠前是这一窗（10 s）内新增的次数，斜杠后是本次 AudioInit 以来的总数。
     // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d buf=%d/%d/%d ms dev=%s\n",
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d buf=%d/%d/%d ms ring=%d dev=%s\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
                 realigns, g_realigns.load(), fade, g_jbufTargetMs, g_jbufPeakMs,
-                bufMin, bufAvg, bufMax, Narrow(g_devName).c_str());
+                bufMin, bufAvg, bufMax, ringMax, Narrow(g_devName).c_str());
     if (drops > 0) {
         std::printf("        audio drops=%lld realigns=%lld（缓冲满丢帧/重新预缓冲，本卡口径该为 0）\n",
                     drops, realigns);
