@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "cleanup-0.3-minframemsg",
-  "activeWhy": "0.3 收尾 B：只改 video.cpp 的 Minimum frame time 日志措辞（2 x / 1 x 帧周期），计算与调度未动；相对 0.3-45b F5-a 版本仅差这一处字符串，故字节 +1,168。",
+  "active": "audio-capture-selfheal-0.3-06f",
+  "activeWhy": "0.3-06f H1：音频采集自愈。重复初始化失败不再退线程，改 1s→2s→5s→10s 退避重试永不放弃；rebuild() 幂等，只有端点真丢才整链重开，格式变化只原地重建 IAudioClient；sample() 加 2 s 无包健康检查。相对 cleanup-0.3-minframemsg 版本字节 +19,624（三文件改动：platform/common.h、platform/windows/audio.cpp、audio.cpp）。",
   "updatedAt": "2026-12-16",
   "entries": [
+    {
+      "id": "audio-capture-selfheal-0.3-06f",
+      "applicableVersion": "0.3-06f 主机采集自愈（放行改 host）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 312391110,
+      "sha256": "836C1D616BA9C2F992D5E53CD3B9B7B3C597E75F12516439384D2BCA2BCCA1FA",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.3-06f",
+        "versionStamp": "",
+        "commit": "7d7b6c46",
+        "commitRepo": "Sunshine-Foundation（sml-base + 0.3-06f 音频采集自愈，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-16 22:45",
+        "copiedIntoRepo": "2026-12-16 23:58"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；新增 mic_t::rebuild()（ok/reinit/error）；audio.cpp 用 reinit_capture() 取代 reopen_microphone，固定日志 Audio capture: reinit #<n> failed (<reason>), retry in <x>s 与 ... reinit #<n> ok after <x>s；sample() 2 s 无包即判失败重试；shutdown 之外永不退出采样线程"
+      },
+      "evidence": "D:\\dev_fork\\Sunshine-Foundation\\build\\sunshine.exe 与 host/sunshine.exe 同 size 同 SHA256（312,391,110 / 836C1D61…）；C 机实装同份；H1-a/b/c 证据见 docs/0.3-06f-主机采集自愈与单音验收.md 与 docs/0.3-06-evidence/T1b5-h1*、T1b6-clean"
+    },
     {
       "id": "cleanup-0.3-minframemsg",
       "applicableVersion": "0.3 收尾（版本号 0.3.0 / 帧时间日志自解释）",
