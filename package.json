@@ -18,8 +18,10 @@
   "scripts": {
     "dev": "electron .",
     "start": "electron .",
-    "pack": "node tools/verify-host.js && electron-builder --dir && node tools/verify-host.js --check-packaged",
-    "dist": "node tools/verify-host.js && electron-builder --dir && node tools/verify-host.js --check-packaged && electron-builder --win nsis",
+    "pack": "node tools/apply-vendor-patches.js && node tools/verify-host.js && electron-builder --dir && node tools/verify-host.js --check-packaged",
+    "dist": "node tools/apply-vendor-patches.js && node tools/verify-host.js && electron-builder --dir && node tools/verify-host.js --check-packaged && electron-builder --win nsis",
+    "vendor:patch": "node tools/apply-vendor-patches.js",
+    "vendor:check": "node tools/apply-vendor-patches.js --check",
     "host:verify": "node tools/verify-host.js",
     "host:verify:packaged": "node tools/verify-host.js --check-packaged",
     "host:selftest": "electron main/selftest-main.js"

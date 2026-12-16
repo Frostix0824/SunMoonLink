@@ -301,6 +301,97 @@ function checkBinary() {
 }
 
 const trackedTemplate = checkTemplate();
+/* ═══════════ C. vendor 补丁处于"基准 + 已应用"状态（0.3-06） ═══════════ */
+// 背景：moonlight-common-c 的音频改动从"子模块本地提交 44ecd5e"改成了 patch 承载。
+// 子模块一旦不在上游基准 f007641 上，或者补丁没打，编出来的 smcore 就缺音频握手 /
+// 少了 --no-audio 的关闭分支，而且这种事不会编译失败 —— 只有真连上才发现没声音。
+// 所以出包前硬拦：
+//   1. 子模块 HEAD 必须等于 patch 文件头写的基准 commit；
+//   2. patch 必须已应用（git apply --check --reverse 通过）。
+//   任一不满足 → exit 1，提示先跑 tools/apply-vendor-patches.js。
+const VENDOR_TAG = '[vendor-check]';
+const PATCH_DIR_REL = 'tools/vendor-patches';
+
+function failVendor(lines) {
+  console.error(VENDOR_TAG + ' FAIL ' + lines[0]);
+  for (const l of lines.slice(1)) console.error(VENDOR_TAG + '      ' + l);
+  console.error(VENDOR_TAG + ' 已中止出包：vendor 未在基准状态，先跑 node tools/apply-vendor-patches.js');
+  process.exit(1);
+}
+
+function runGitRaw(args, cwd) {
+  for (const exe of gitCandidates()) {
+    try {
+      return {
+        ok: true,
+        out: execFileSync(exe, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) || '',
+      };
+    } catch (e) {
+      if (e.code === 'ENOENT') continue;
+      return { ok: false, out: ((e.stderr || '') + (e.stdout || '')).toString() };
+    }
+  }
+  return { ok: false, out: '找不到 git 可执行文件（试过：' + gitCandidates().join(' / ') + '）' };
+}
+
+function checkVendorPatches() {
+  const patchDir = path.join(repoRoot, PATCH_DIR_REL);
+  if (!fs.existsSync(patchDir)) failVendor(['找不到补丁目录 ' + PATCH_DIR_REL]);
+  const patches = fs.readdirSync(patchDir).filter((n) => n.endsWith('.patch')).sort();
+  if (!patches.length) failVendor([PATCH_DIR_REL + ' 下没有任何 .patch 文件']);
+
+  for (const name of patches) {
+    const patchPath = path.join(patchDir, name);
+    const text = fs.readFileSync(patchPath, 'utf8');
+    const repoM = text.match(/^#\s*适用仓库:\s*(.+)$/m);
+    const baseM = text.match(/^#\s*基准\s*commit:\s*([0-9a-fA-F]{7,40})/m);
+    if (!repoM || !baseM) {
+      failVendor([name + ' 的文件头缺「# 适用仓库:」或「# 基准 commit:」']);
+    }
+    const vendorDir = path.join(repoRoot, repoM[1].trim());
+    const base = baseM[1].trim().toLowerCase();
+    if (!fs.existsSync(path.join(vendorDir, 'src'))) {
+      failVendor([
+        name + ' 的适用仓库不完整：' + repoM[1].trim(),
+        '先 git submodule update --init --recursive',
+      ]);
+    }
+
+    const rev = runGitRaw(['rev-parse', 'HEAD'], vendorDir);
+    if (!rev.ok) failVendor([name + '：读不到子模块 HEAD', rev.out.trim()]);
+    const headSha = rev.out.trim().toLowerCase();
+    if (!headSha.startsWith(base)) {
+      failVendor([
+        name + '：子模块不在基准 commit 上（当前 ' + headSha.slice(0, 7) + '，基准 ' + base.slice(0, 7) + '）',
+        'submodule = ' + repoM[1].trim(),
+        '回到基准：git -C ' + repoM[1].trim() + ' checkout ' + base,
+        '再跑：node tools/apply-vendor-patches.js',
+      ]);
+    }
+
+    const reverse = runGitRaw(['apply', '--check', '--reverse', patchPath], vendorDir);
+    if (!reverse.ok) {
+      const files = [];
+      for (const line of reverse.out.split('\n')) {
+        const m = line.match(/error: patch failed: (\S+):/);
+        if (m && !files.includes(m[1])) files.push(m[1]);
+        const m2 = line.match(/error: (\S+): patch does not apply/);
+        if (m2 && !files.includes(m2[1])) files.push(m2[1]);
+      }
+      failVendor([
+        name + ' 没有应用到这个子模块上（反向检查不通过）',
+        files.length ? '受影响的文件：' + files.join('、') : '（git 没报出具体文件）',
+        '跑一次：node tools/apply-vendor-patches.js',
+      ]);
+    }
+  }
+
+  if (!quiet) {
+    console.log(VENDOR_TAG + ' OK ' + patches.length + ' 张 vendor 补丁已应用，子模块在上游基准上');
+  }
+}
+
+checkVendorPatches();
 // 0.3-11 C1：v0.3 不做 web UI —— 出包自检断言「装完/打完之后包里不存在 web 目录」。
 // 这里在出包链路里也拦一道，避免有人把前端页面又塞回 assets。发现就中止，不靠人眼。
 const WEB_TAG = '[web-check]';

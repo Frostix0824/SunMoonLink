@@ -1,3 +1,6 @@
+# 适用仓库: core/third_party/moonlight-common-c
+# 基准 commit: f007641bd148a0d2f3b611178f4f606facb9156b (Bump nanors)
+# 用途: 音频握手（audio streamid=audio 照常 SETUP）+ --no-audio 关闭支持，供 SunMoonLink 0.3-06 使用（.gitmodules 指向上游 moonlight-stream/moonlight-common-c，改动不落在子模块提交里）
 diff --git a/src/AudioStream.c b/src/AudioStream.c
 index 4310716..fb6c952 100644
 --- a/src/AudioStream.c
