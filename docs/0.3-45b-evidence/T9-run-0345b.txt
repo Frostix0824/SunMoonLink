@@ -1,0 +1,15 @@
+T9 real-machine pairing + stream (0.3-45b V5 rerun, local channel: CDP + desktop capture)
+
+Pairing (App UI, no cert import, no local token):
+- A App dialog "连接其他设备" filled: 设备名称=PC-20260803HECV, 对方 IP=10.126.126.22, 对方配对密码=****
+- A app log: devices:pair 开始 host=10.126.126.22 -> devices:pair 结束 code=ok bidirectional=true cert=client
+- C host log: SMLPair: done t=11ms [10.126.126.2] accepted name=PC-20260803HECV uuid=7E2F5606...
+- A host state gained trust entry PC-20260803HECV uuid=22433F64 (C's cert); C host state gained PC-20260803HECV uuid=7E2F5606
+- Cards: A T9-card-A.png (PC-20260803HECV 已配对 10.126.126.22); C T9-card-C.png (same card on C)
+
+Stream:
+- A app log: render:mount 拉起 key=tab1 at 02:58:18Z, render:stop at 03:00:56Z => 158 s (>=30 s)
+- A core-tab1 log recv stats: lastPktAgo=1..17ms bytes=15372..16653 q=0..1 fps=60.0
+- C host log: SMLTick clients=1 for 119 consecutive lines, 10:57:35 -> 10:59:33
+- Screenshot of the stream window: T9-stream-30s-A.png (taken at 10:59, 36 s after start)
+- Stop cause: C service stopped for cleanup at ~11:00:5x (A saw "主机上的应用已关闭", reconnect-failed stopReason=user)
