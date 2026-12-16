@@ -1,0 +1,59 @@
+T3 物理断网（拔网线等价操作）——0.3-06 补测
+日期：2026-12-16
+拓扑：C = PC-20260803HECV（被控，ZeroTier 192.168.192.6）→ A = FROSTIX（主控，192.168.192.2）
+视频：H.264 1080p60；客户端参数 --init-stress 1 --seconds 90
+"拔线"方式：A 侧禁用承载串流的 ZeroTier 虚拟网卡（Disable-NetAdapter "ZeroTier One [b6079f73c6fc33ef]"），
+            25 秒后 Enable-NetAdapter 恢复。这比"停主机服务"更接近真实断网：TCP/ENet 全部静默，没有 RST，也没有 SQ 收尾。
+
+原始日志：T3-cable-pull.log（断网那轮 90 s）、T3-reconnect.log（恢复后重连 20 s）
+
+一、断网前（音频正常，recv 满速）
+  AUDIO device: 解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO) (shared, 4800 frames / 100 ms engine buffer)
+  ASTAT recv=275 pkt=1078 ...     （首个窗口，音频刚起步）
+  ASTAT recv=512 pkt=2002 lost=0 plc=0 dec=2002 buf=0/65/90 ms
+  ASTAT recv=511 pkt=1998 lost=0 plc=0 dec=1998 buf=0/119/160 ms
+  ASTAT recv=512 pkt=2002 lost=0 plc=0 dec=2002 buf=40/150/160 ms
+  ASTAT recv=507 pkt=1982 lost=0 plc=0 dec=1982 buf=40/144/160 ms
+  （链路开始抖，buf 从 90 ms 爬到 160 ms，然后继续往上顶到 205 ms——按设计"宁多一点延迟"，不丢帧硬凑）
+
+二、断网中（网卡已 Disable）
+  ASTAT recv=303 pkt=1184 lost=0 plc=0 dec=1184 buf=0/101/205 ms   （断网瞬间的那个窗口，还残着半窗包）
+  ASTAT recv=0 pkt=0 lost=0 plc=0 dec=0 buf=0/0/0 ms
+  ASTAT recv=0 pkt=0 lost=0 plc=0 dec=0 buf=0/0/0 ms
+  ASTAT recv=0 pkt=0 lost=0 plc=0 dec=0 buf=0/0/0 ms
+  [冻结诊断 14:32:26 t=89s] 帧间隔 599 ms（>=500ms，累计 6 次）
+  视频侧开始攒 gap（丢帧白等），音频侧干净归零：recv=0、pkt=0、dec=0，没有卡死，没有异常弹窗。
+  断网 25 秒内进程存活（Get-Process smcore 仍为 1 个，未崩、未卡死）。
+
+三、收尾（进程自行退出，不是被杀）
+  ml: Stopping input stream...    done
+  ml: Stopping audio stream...    ENet wait interrupted
+  ml: Stopping video stream...    Failed to queue video decode unit: 1
+  ml: Stopping control stream...  ENet peer acknowledged disconnection
+  ml: Cleaning up input stream... done
+  ml: Cleaning up video stream... done
+  ml: Cleaning up control stream... done
+  ml: Cleaning up audio stream... done        ← 音频线程/解码器正常释放
+  ml: Cleaning up platform...     done
+  已停止，共收到 5335 帧
+  冻结诊断汇总: >500ms 帧间隔 6 次，最大 599 ms，队列丢弃 0 帧
+  主机状态: SUNSHINE_SERVER_BUSY
+  跑完后 Get-Process smcore -ErrorAction SilentlyContinue 计数 = 0（无残留进程，无残留音频线程）。
+
+四、恢复网络后重连
+  Enable-NetAdapter 后重跑 20 s：
+  AUDIO device: 解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO) (shared, 4800 frames / 100 ms engine buffer)
+  ASTAT recv=0 pkt=0 ...（当时主机侧没在放音，属正常基线）
+  VSTAT 帧率=60.4 / 59.6，host=8.7 ms，lost=0
+  已停止，共收到 1214 帧
+  重连正常，无 "ASTAT 残留"（每轮 ASTAT 从 recv=0 起算，窗口随 AudioInit 重建）。
+
+判定：
+  不崩            —— 是（断网 25 s 进程存活，自行走完清理流程退出，exit 状态正常）
+  卡死            —— 无（视频侧只是攒 gap，控制面有 ENet 超时收尾）
+  音频线程退出    —— 是（"Cleaning up audio stream... done"）
+  重连            —— 正常（60.4/59.6 fps，音频设备重新以 shared 打开）
+  残留            —— 无（进程计数 0）
+
+补充说明：本轮断的是客户端侧网卡，主机侧 SunshineService 全程 Running 未动。任务卡要求的"停主机服务"已在此前的 V4 覆盖
+（V4-cutoff.log：停服务后 exit=0、无残留线程）。

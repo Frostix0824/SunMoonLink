@@ -11,7 +11,7 @@
 | `V3-audio-off.log` | V3（关） | 60 s `--no-audio`：`帧率=60.1/59.9/60.0/60.0`，`dec=0.1/0.1/0.2`，无音频行 |
 | `V4-cutoff.log` | V4 断流 | 串流中停 `SunshineService`：客户端 exit=0、`ml: Stopping audio stream... done`、无残留进程；断前 ASTAT 正常、断后两窗 `recv=0` |
 | `V4-restart.log` | V4 重启 | 服务重启后 15 s 串流：`AUDIO device` 重新打开，`ASTAT recv=0 ...`（无声音输入时的基线），无历史统计遗留 |
-| `V5-ui-audio-panel.png` | V5 文案 | 设置 → 音频 面板：标题仍标「(部分功能)」，副标题「声音输出与音质…下面四项暂不生效（下一刀）」；说明句已是「声音已经能在本机播放…可用 --no-audio 关掉」；「音质」三档（高/中/低）标「暂不生效（下一刀）」；全页无「当前无效」字样。渲染方式：Edge headless + `--virtual-time-budget` 直接渲染 `app/index.html`（dev 版受单实例锁限制无法启动），脚本自动点进设置-音频页 |
+| `V5-ui-audio-panel.png` | V5 文案（历史记录，已被 T2 取代） | 设置 → 音频 面板：标题仍标「(部分功能)」，副标题「声音输出与音质…下面四项暂不生效（下一刀）」；说明句已是「声音已经能在本机播放…可用 --no-audio 关掉」；「音质」三档（高/中/低）标「暂不生效（下一刀）」；全页无「当前无效」字样。渲染方式：Edge headless + `--virtual-time-budget` 直接渲染 `app/index.html`（dev 版受单实例锁限制无法启动），脚本自动点进设置-音频页 |
 | `tone.wav` | 测试音 | 660 Hz + `tremolo f=1.5 d=0.9`，30 s，48 kHz/2 ch，5,760,078 B |
 | `V1-audio-tone.log` / `V1-audio-tone2.log` | 中间记录 | 早期两次带音跑（第二次修完中文设备名打印），保留作对照 |
 
@@ -19,4 +19,20 @@
 
 - 主机日志原始位置 `C:\Program Files\SunMoonLink\config\sunshine.log`（服务模式，按 100 MB 轮转；`V1/V2-host-window.log` 是从 `sunshine.log.1` 按分钟窗口截取的片段）。
 - 本机回环下，主机只在系统真的有声音时才产生音频包：不放音的窗口 `ASTAT recv=0`，客户端收尾会打 `No audio traffic was ever received from the host!`。这不是 bug。
-- 断流测试用的是"停主机服务"，不是拔网线。
+- 断流测试原用"停主机服务"；物理断网（禁用承载串流的网卡）另见下方补测 T3。
+
+## 补测（2026-12-16，跨机 + 装机版）
+
+跨机拓扑：C = `PC-20260803HECV`（RX 5700，SunshineService）当被控，A = `FROSTIX` 当主控，ZeroTier `192.168.192.6 ↔ 192.168.192.2`。首次跨机需在主机本机 `POST 127.0.0.1:47990/api/pin`（带 `X-CSRF-Token`）批准 PIN。
+
+| 文件 | 对应项 | 内容要点 |
+| --- | --- | --- |
+| `T1-audio-hear.md` | T1 | 跨机 C→A 60 s：主机 `Opus initialized ... 512 kbps (total), LOWDELAY`；客户端 ASTAT `328→512/512/512/512`、`pkt≈2000 lost=0 plc=0 dec≈pkt`、`buf` 峰值 120 ms；人耳结论待听者给出；反向 A→C 因主机管理面口令未知 + C 无听者未做 |
+| `T1-C-to-A.log` | T1 原始日志 | 跨机 60 s 全量输出（AUDIO device / ASTAT / VSTAT / 冻结诊断） |
+| `T2-audio-panel-installed.png` | T2 / 取代 V5 截图 | 真实安装版 App（`C:\Program Files\SunMoonLink\SunMoonLink.exe`，0.3.0）设置→音频：全页无「当前无效」，声音输出写"已能播"，四设备项与音质三档标「暂不生效（下一刀）」；经 Electron `--remote-debugging-port` + CDP 截图，非浏览器渲染 |
+| `T3-cable-pull.txt` | T3 | 禁用 ZeroTier 网卡 25 s 模拟拔线：不崩、音频三窗 `recv=0`、`Cleaning up audio stream... done`、无残留进程；恢复网卡后 20 s 重连 60.4/59.6 fps |
+| `T3-cable-pull.log` / `T3-reconnect.log` | T3 原始日志 | 断网那轮 90 s 全量 + 恢复后 20 s |
+
+**T4（recv 首窗偏低 337/328 vs 512）**：归因为统计口径——`g_winStartMs` 在 `AudioInit()` 起算，首窗只有约 6.6 s 真有包，`512 × 6.6/10 ≈ 338`，与实测吻合；`lost=0 plc=0 dec=pkt` 说明非丢包、非重采样。详见 `docs/0.3-06-音频通路.md` 第八节。
+
+**T5（--no-audio 时主机仍 96 kbps 采集）**：不修，已写入 `docs/0.3-06-音频通路.md` 第九节"已知限制"第 1 条。
