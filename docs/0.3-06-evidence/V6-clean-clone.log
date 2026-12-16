@@ -1,0 +1,56 @@
+# V6 干净 clone 实测（0.3-06 收尾：vendor 改走 patch）
+
+日期：2026-12-16
+做法：从主仓克隆到全新目录 `D:\dev\_0306-clone`（不复制任何工作区文件），拉子模块，打补丁，编 smcore，跑串流。
+
+## 1. clone + 子模块（上游基准，不再是本地提交）
+
+```
+git clone D:\dev\SunMoonLink D:\dev\_0306-clone
+git -C _0306-clone log --oneline -1
+  eaf75fd 0.3-06: vendor audio changes carried by patch (tools/apply-vendor-patches.js + verify assertion + docs)
+git submodule update --init --recursive
+  Submodule path 'core/third_party/moonlight-common-c/enet': checked out 'dc2b340ad5014bdda041b331a118410569475e04'
+  Submodule path 'core/third_party/moonlight-common-c/nanors': checked out '5438d0e7a3740edd3986b3d844a0988113bfa228'
+git -C core/third_party/moonlight-common-c log --oneline -1
+  f007641 Bump nanors from `a9b1636` to `5438d0e`     ← 上游基准，clone 拿得到
+```
+
+## 2. 打补丁（幂等）
+
+```
+node tools/apply-vendor-patches.js
+  [vendor-patch] APPLY moonlight-common-c-audio.patch -> core/third_party/moonlight-common-c (...)
+  [vendor-patch] OK 1 张补丁就绪（本次新打 1，已应用 0）
+node tools/apply-vendor-patches.js --check
+  [vendor-patch] OK 全部补丁已应用（moonlight-common-c-audio.patch）
+```
+
+## 3. 编译
+
+```
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DFFMPEG_ROOT=C:/dev/ffmpeg
+  -- Configuring done (48.7s) / -- Generating done (0.3s)
+cmake --build build --config Release --target smcore -j 8
+  smcore.vcxproj -> D:\dev\_0306-clone\core\build\Release\smcore.exe
+  Copying FFmpeg runtime DLLs next to smcore.exe
+```
+
+## 4. 跑串流，ASTAT 打出来了
+
+```
+smcore.exe --host 127.0.0.1 --appid 1191261554 --init-stress 1 --seconds 20
+  AUDIO device: 解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO) (shared, 4800 frames / 100 ms engine buffer)
+  ASTAT recv=0 pkt=0 lost=0 plc=0 dec=0 buf=0/0/0 ms dev=解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)
+  VSTAT recv=14586 req=14988 err=0 gap=35 ses=1 ... 帧率=60.0 分辨率=1920x1080
+  ASTAT recv=0 pkt=0 lost=0 plc=0 dec=0 buf=0/0/0 ms dev=解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)
+```
+
+`recv=0` 是这台机器那 20 秒里没有系统声音被采集（同 `README.md` 里"无声时 recv=0 不是 bug"的说明）；
+有音频流量的那次证据见 `V1-audio-run.log`（同一份源码、同一份补丁，`recv=512 pkt=2000 dec=2000`）。
+
+## 5. 补充：干净 clone 里 verify-host 会拦在 host 二进制
+
+`node tools/verify-host.js` 在 clone 里必然失败于 `找不到 host 二进制：host/sunshine.exe` ——
+`host/` 被 `.gitignore` 排除、二进制不入库，这是既有设计，不是本次改动引入的问题。
+vendor 那道断言在 clone 里是通过的（`[vendor-check] OK 1 张 vendor 补丁已应用，子模块在上游基准上`）。
