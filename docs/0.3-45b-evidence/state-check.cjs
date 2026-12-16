@@ -1,0 +1,10 @@
+const fs = require('fs');
+const p = process.argv[2];
+const t = fs.readFileSync(p, 'utf8');
+const s = JSON.parse(t);
+const named = s.root.named_devices;
+const peers = s.root.sml_peers;
+console.log('named_devices type:', Array.isArray(named) ? 'array' : typeof named, 'len:', Array.isArray(named) ? named.length : '-');
+console.log('sml_peers type   :', Array.isArray(peers) ? 'array' : typeof peers, 'len:', Array.isArray(peers) ? peers.length : '-');
+console.log('peers content    :', JSON.stringify(peers).slice(0, 200));
+console.log('empty-array literal:', t.includes('"sml_peers": []'), t.includes('"named_devices": []'));
