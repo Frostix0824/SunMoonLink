@@ -1,7 +1,7 @@
 {
   "name": "sunmoonlink",
   "productName": "SunMoonLink",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "SunMoonLink - 轻量级局域网低延迟游戏串流客户端（Moonlight 兼容）",
   "main": "main/index.js",
   "author": "Frostix",
@@ -61,7 +61,10 @@
       {
         "from": "host/config-template",
         "to": "config-template",
-        "filter": ["**/*", "!*.bak*"]
+        "filter": [
+          "**/*",
+          "!*.bak*"
+        ]
       },
       {
         "from": "installer/host-setup.ps1",
@@ -74,7 +77,11 @@
       {
         "from": "installer/vdd",
         "to": "resources/vdd",
-        "filter": ["**/*", "!*.bak*", "!*.bak-*"]
+        "filter": [
+          "**/*",
+          "!*.bak*",
+          "!*.bak-*"
+        ]
       },
       {
         "from": "tools/vdd-manifest.json",
@@ -125,4 +132,3 @@
     }
   }
 }
-
