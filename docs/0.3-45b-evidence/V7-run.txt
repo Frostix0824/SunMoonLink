@@ -1,0 +1,27 @@
+V7 状态类型自愈 — 2026-12-16 A 机（FROSTIX）
+
+造数（docs/0.3-45b-evidence/state-craft.cjs）：
+  分支 1：root.named_devices = "", root.sml_peers = null
+  分支 2：root.named_devices = ""
+每次都先确认 SunshineService = Stopped 再改文件，再 Start-Service，等 8 秒。
+
+结果：
+  分支 1（null）
+    日志 sunshine.log.1 10:13:43.599
+      Warning: state: named_devices was null, coerced to []
+      Warning: state: sml_peers was null, coerced to []
+    文件：named_devices = [] / sml_peers = []（isArray 均为 true，0 条设备）
+  分支 2（空字符串）
+    日志 sunshine.log 10:14:00.458
+      Warning: state: named_devices was string, coerced to []
+    文件：named_devices = [] / sml_peers = []（0 条设备，无报错）
+
+判定：PASS。
+
+实现位置与原因：
+  boost::property_tree 分不清 `""` 与 `[]`（两者都表现为"没有 data 的叶子"），所以类型判定放在读文件那层，
+  直接看原始 JSON 文本里 key 后面第一个非空白字符（[ → array，\" → string，n → null，找不到 key → missing），
+  见 pairing.cpp 的 state_file_list_kind()。写盘侧由 write_state_tree() 处理：
+    · 写之前强制校验两个列表是不是数组，不是就拒绝写并报 "state: refusing to write, ... is not an array"；
+    · ptree 无法表达空数组（空容器会写成 ""），所以写完后把 `"named_devices": ""` / `"sml_peers": ""`
+      这两个字面量就地改成 `[]`，保证下一次读是真数组。
