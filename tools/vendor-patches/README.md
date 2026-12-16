@@ -43,6 +43,9 @@ git -C core/third_party/moonlight-common-c checkout -- .
 node tools/apply-vendor-patches.js
 ```
 
+注意：补丁打过之后，主仓 `git status` 会显示 ` M core/third_party/moonlight-common-c`（子模块工作区有改动）。
+**这是正常的，不要提交它** —— 那个指针必须一直等于上游基准提交，改动只走 patch。
+
 ## 现有补丁
 
 | 文件 | 模块 | 基准 | 用途 |
