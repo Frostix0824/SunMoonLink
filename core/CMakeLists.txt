@@ -67,6 +67,7 @@ target_link_libraries(sml_core PUBLIC
     ${FFMPEG_ROOT}/lib/avcodec.lib
     ${FFMPEG_ROOT}/lib/avformat.lib
     ${FFMPEG_ROOT}/lib/avutil.lib
+    ${FFMPEG_ROOT}/lib/swresample.lib
     ${FFMPEG_ROOT}/lib/swscale.lib
     d3d11.lib
     dxgi.lib
