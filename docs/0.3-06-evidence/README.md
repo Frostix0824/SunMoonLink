@@ -59,3 +59,15 @@
 | V3 60 s 回环 | `T1b2-v3-loopback.md`、`T1b2-v3-loopback-60s.wav`、`T1b2-v3d-run.log` | 部分：FFT 峰值 660.0 Hz、逐段全 660 Hz、无假音；爆音 29 次未达 <3，全部可归到 C 端源文件 20 s 循环换轨与录音起手抖动 |
 | V4 视频不受影响 | 同 V1 日志的 VSTAT | 过：帧率均值 56.16 vs 基线 57.68（差 1.52）；dec avg 段 0.34 ms vs 基线 0.358 ms |
 | V5 文档 | `docs/0.3-06b-音频稳定性.md` | 已写：「为什么不用加大缓冲解决漂移」、目标水位、削峰速率、stall 阈值、400 ms 兜底上限的理由 |
+
+## 0.3-06c（削采样交叉淡化，V3 重测）
+
+构建：`smcore.exe` 1,230,336 B / sha256 `F0B2E30C09DF`；host 与 manifest 未动，未出包。
+
+| 项 | 文件 | 结论 |
+| --- | --- | --- |
+| V1 10 分钟长跑 | `T1b3-v1d-10min.txt`（逐窗表）、`T1b3-v1d-10min.log` | 过：64 窗 lost=0 plc=0、drops=0、stall=0、reopen=0、dec≡pkt（0.000%）、buf 均值 113.6（峰值 140 不触 200）；trim=0（本轮 buf 未破 150，无需削） |
+| V1 对照（A 侧掉链路的轮次） | `T1b3-v1c-10min.log` | 前 410 s 全绿，随后 WLAN 掉链路：lost 35–106/窗、`Network dropped audio data`、`Waiting for IDR frame`；A2/A4 按设计自愈 —— 属网络事件，不是音频通路 |
+| V3' 60 s 回环 | `T1b3-v3p-loopback.md`、`T1b3-v3p-60s.wav`、`T1b3-v3p-run.log` | 过：总爆音 6 次全在源换轨 3 道缝，排除 ±0.5 s 后 0 次；FFT 660 Hz、逐段全 660 Hz |
+| C1 A/B（压力档 trim） | `T1b3-xfade-60s.wav`（交叉淡化）、`T1b3-raw-60s.wav`（裸删）、`T1b3-trim-xfade.log`、`T1b3-trim-raw.log` | 现场判据分不出（16 vs 17，爆音被欠载主导）；交叉淡化有效性由 `t1b3_cutfade.py` 的 max_step 证明（裸删 1.037 → 交叉淡化 0.086–0.111） |
+| V4' 视频 | 同 V1 日志 VSTAT | 帧率均值 59.94 vs 基线 57.68；dec 三段 0.308 ms vs 基线 0.358 ms，未恶化 |

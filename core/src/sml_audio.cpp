@@ -51,6 +51,11 @@ constexpr int kTrimTargetMs = 140;  // 触发后往回削到目标带上沿，�
 constexpr int kLowWaterMs = 50;  // 低水位沿用现有 prefill 机制（60 ms），这里只做口径说明
 constexpr int kTrimSamplesPerSec = kOutRate / 1000;  // 48
 constexpr int kTrimBurstCap = kOutRate / 100;        // 单次最多削 10 ms，防止一阵猛削
+// 0.3-06c C1：削采样不许裸删中间一段（那是自己制造爆音的元凶）。削的时候拿
+// 「本来接着该放的那段」和「削完之后真正接着放的那段」做等功率交叉淡化，
+// 淡化长度 2 ms（96 samples @48k），时间轴连续，听感上是极轻微的加速。
+constexpr int kTrimFadeMs = 2;
+constexpr int kTrimFadeFrames = kOutRate * kTrimFadeMs / 1000;
 
 // 解码停摆判定（A1）：连续失败累计 ≥2 s，或连续兜底（重复上一帧）累计 ≈400 ms，
 // 都按 stall 处理。兜底阈值用时间口径：主机 5 ms 一包 -> 400 ms 约 80 包。
@@ -93,8 +98,19 @@ int g_cfgRate = 48000;
 int g_cfgChannels = 2;
 
 // A3 削峰预算（播放线程专用）：每秒 1 ms 采样，单次最多 10 ms。
-long long g_trimBudget = 0;
+// 0.3-06c：预算必须用小数累加。原来写 dt * 48 / 1000（long long 整数除法），
+// 每次回调 dt≈10 ms 算出来是 0，预算永远攒不起来，trim 一直是 0 —— A3 等于没接上。
+double g_trimBudget = 0.0;
 long long g_trimLastMs = 0;
+// C1 测试开关（只为取证，生产默认关）：
+//   SML_AUDIO_TRIM_RAW=1   削的时候裸删（老的错误做法），用来 A/B 证明交叉淡化有效
+//   SML_AUDIO_TRIM_TEST=1  压低高水位、加大削峰速率，逼 trim 高频触发，便于看爆音
+bool g_trimRaw = false;
+bool g_trimStress = false;
+long long g_trimLogLastMs = 0;
+int g_trimHighWaterMs = kHighWaterMs;
+int g_trimTargetMs = kTrimTargetMs;
+double g_trimRatePerSec = (double)kTrimSamplesPerSec;
 
 // V2 故障注入：SML_AUDIO_STALL_TEST=1 时，音频跑满 20 s 后人为让 3 s 的包全部解码失败。
 constexpr long long kStallTestStartMs = 20000;
@@ -199,11 +215,31 @@ int RingRead(int16_t* out, int maxFrames) {
 }
 
 // 从环形缓冲头部削掉 n 帧（最旧的），返回实际削掉的帧数。A3 用。
+// C1：默认做等功率交叉淡化——把「被削那段的头 fade 帧」和「削完真正接着播的 fade 帧」
+// 混音后写回新头部，过渡没有台阶，不制造爆音。SML_AUDIO_TRIM_RAW=1 时才退回裸删。
 long long TrimRing(int frames) {
     if (frames <= 0) return 0;
     std::lock_guard<std::mutex> lk(g_ringMtx);
     size_t n = (size_t)frames;
     if (n > g_ringCount) n = g_ringCount;
+    if (n == 0) return 0;
+    if (!g_trimRaw && g_ringCount > n) {
+        size_t fade = (size_t)kTrimFadeFrames;
+        if (fade > n) fade = n;                      // 削得比淡化还短：淡化跟着缩短
+        if (fade > g_ringCount - n) fade = g_ringCount - n;  // 后面没帧可混就不混
+        for (size_t i = 0; i < fade; ++i) {
+            const size_t oldIdx = (g_ringHead + i) % (size_t)kRingCapFrames;          // 本来接着该放的
+            const size_t newIdx = (g_ringHead + n + i) % (size_t)kRingCapFrames;      // 削完之后接着放的
+            const double w = (double)(i + 1) / (double)(fade + 1);
+            const double wOut = std::cos(w * 1.5707963267948966);  // 等功率：cos 淡出
+            const double wIn = std::sin(w * 1.5707963267948966);   // 等功率：sin 淡入
+            for (int c = 0; c < kOutChannels; ++c) {
+                const double a = (double)g_ring[oldIdx * kOutChannels + c];
+                const double b = (double)g_ring[newIdx * kOutChannels + c];
+                g_ring[newIdx * kOutChannels + c] = (int16_t)lrint(a * wOut + b * wIn);
+            }
+        }
+    }
     g_ringHead = (g_ringHead + n) % (size_t)kRingCapFrames;
     g_ringCount -= n;
     return (long long)n;
@@ -222,22 +258,29 @@ void ApplyTrimIfNeeded() {
     if (g_trimLastMs == 0) g_trimLastMs = now;
     const long long dt = now - g_trimLastMs;
     if (dt > 0) {
-        g_trimBudget += dt * kTrimSamplesPerSec / 1000;
-        if (g_trimBudget > kTrimBurstCap) g_trimBudget = kTrimBurstCap;
+        // 小数累加：老写法用整数除法，dt≈10 ms 时每次都算成 0，预算永远攒不出来。
+        g_trimBudget += (double)dt / 1000.0 * g_trimRatePerSec;
+        if (g_trimBudget > (double)kTrimBurstCap) g_trimBudget = (double)kTrimBurstCap;
         g_trimLastMs = now;
     }
     const int pending = PendingMs();
-    if (pending <= kHighWaterMs || g_trimBudget <= 0) return;
-    long long want = (long long)(pending - kTrimTargetMs) * kOutRate / 1000;
-    if (want > g_trimBudget) want = g_trimBudget;
+    if (pending <= g_trimHighWaterMs || g_trimBudget <= 0.0) return;
+    long long want = (long long)(pending - g_trimTargetMs) * kOutRate / 1000;
+    if ((double)want > g_trimBudget) want = (long long)g_trimBudget;
     if (want <= 0) return;
     const long long cut = TrimRing((int)want);
     if (cut <= 0) return;
-    g_trimBudget -= cut;
+    g_trimBudget -= (double)cut;
     const long long cutMs = cut * 1000 / kOutRate;
     if (cutMs > 0) {
         g_trimMs.fetch_add(cutMs);
         g_winTrim.fetch_add(cutMs);
+    }
+    // 削一条日志，但限流：每秒最多一条，不然 48 samples/s 会把日志刷满。
+    if (now - g_trimLogLastMs >= 1000) {
+        g_trimLogLastMs = now;
+        std::printf("AUDIO: trim %lld samples (buf=%d ms)\n", cut, pending);
+        std::fflush(stdout);
     }
 }
 
@@ -580,6 +623,25 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
             std::printf("AUDIO: stall fault injection enabled（%lld s 起人为让 %lld ms 的包解码失败）\n",
                         kStallTestStartMs / 1000, kStallTestDurMs);
         }
+    }
+    {
+        // C1 取证开关，只影响削采样怎么做/做多频繁，不改缓冲上限也不关掉削峰。
+        char envbuf[8] = {0};
+        g_trimRaw = GetEnvironmentVariableA("SML_AUDIO_TRIM_RAW", envbuf, sizeof(envbuf)) > 0 &&
+                    envbuf[0] == '1';
+        envbuf[0] = 0;
+        g_trimStress = GetEnvironmentVariableA("SML_AUDIO_TRIM_TEST", envbuf, sizeof(envbuf)) > 0 &&
+                       envbuf[0] == '1';
+        g_trimHighWaterMs = g_trimStress ? 90 : kHighWaterMs;
+        g_trimTargetMs = g_trimStress ? 75 : kTrimTargetMs;
+        g_trimRatePerSec = g_trimStress ? (double)(kOutRate / 50) /* 20 ms/s */ : (double)kTrimSamplesPerSec;
+        if (g_trimStress) {
+            std::printf("AUDIO: trim stress mode enabled（high=%d ms, target=%d ms, rate=%.0f samples/s, raw=%d）\n",
+                        g_trimHighWaterMs, g_trimTargetMs, g_trimRatePerSec, g_trimRaw ? 1 : 0);
+        } else if (g_trimRaw) {
+            std::printf("AUDIO: trim raw mode enabled（裸删，用于 A/B 对比）\n");
+        }
+        g_trimLogLastMs = 0;
     }
     {
         g_winBytes.store(0);
