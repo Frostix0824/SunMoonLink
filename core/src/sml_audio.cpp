@@ -53,11 +53,21 @@ constexpr int kTrimTargetMs = 140;  // 触发后往回削到目标带上沿，�
 constexpr int kLowWaterMs = 50;  // 低水位沿用现有 prefill 机制（60 ms），这里只做口径说明
 constexpr int kTrimSamplesPerSec = kOutRate / 1000;  // 48
 constexpr int kTrimBurstCap = kOutRate / 100;        // 单次最多削 10 ms，防止一阵猛削
+// 0.3-06m：触顶那条路的单步上限。06l 实测这条分支一次从 200 ms 砍到 140 ms
+// （rimax=130 ms，直接换来两段 0.6 s 静音）。现在一律切成 ≤20 ms 的小步，
+// 每步都由 TrimRing 做 2 ms 等功率交叉淡化，削到目标水位为止。
+constexpr int kTrimStepMs = 10;
+// 大误差口径：水位偏离目标超过这个量，不许再靠变频硬追（会把音高整体拉偏几千 ppm），
+// 改用「丢一段 / 插一段 + 2 ms 淡化」把水位搬回来。
+constexpr double kBigErrMs = 30.0;
 // 0.3-06c C1：削采样不许裸删中间一段（那是自己制造爆音的元凶）。削的时候拿
 // 「本来接着该放的那段」和「削完之后真正接着放的那段」做等功率交叉淡化，
 // 淡化长度 2 ms（96 samples @48k），时间轴连续，听感上是极轻微的加速。
-constexpr int kTrimFadeMs = 2;
+constexpr int kTrimFadeMs = 4;
 constexpr int kTrimFadeFrames = kOutRate * kTrimFadeMs / 1000;
+// 0.3-06m：欠载补静音前后的接缝淡化。原来音频尾巴直接硬切到 0、恢复时又硬起，
+// 每次都是 4–6 倍自然斜率的台阶 —— 30 dB 的宽带能量，连续几次就是"滋啦"。
+constexpr int kSeamFadeFrames = kOutRate * kTrimFadeMs / 1000;
 
 // 解码停摆判定（A1）：连续失败累计 ≥2 s 按 stall 处理。
 constexpr long long kStallWindowMs = 2000;
@@ -91,7 +101,7 @@ constexpr long long kJbufDecayIntervalMs = 10000;
 constexpr int kWaterTargetMs = 110;                 // 闭环目标水位
 constexpr double kResampKp = 80.0;                  // ppm / ms
 constexpr double kResampKi = 4.0;                 // ppm / (ms·s)
-constexpr double kResampMaxPpm = 10000.0;           // 限幅 ±1%
+constexpr double kResampMaxPpm = 1500.0;             // 限幅 ±0.15%：只做慢速小幅修正
 constexpr long long kResampUpdateMs = 100;          // 闭环更新周期
 constexpr int kResampWindowFrames = kOutRate / 10;  // 补偿距离 100 ms
 constexpr int kStageKeepFrames = kOutRate / 100;    // 输出暂存保留 10 ms，吸收整帧误差
@@ -118,6 +128,23 @@ std::atomic<long long> g_realigns{0};
 std::atomic<long long> g_stall{0};
 std::atomic<long long> g_reopen{0};
 std::atomic<long long> g_trimMs{0};
+
+// 0.3-06l-b 观测：trim 只有次数没有削量，无法证伪「一次砍整段」。
+// 本窗累计削量 / 单次最大削量 / 削前 ring 水位（毫秒），窗口汇出后清零。
+std::atomic<long long> g_winTrimMs{0};
+std::atomic<long long> g_winRimaxMs{0};
+std::atomic<int> g_winRingBeforeMax{-1};
+std::atomic<long long> g_trimEvents{0};  // trim 事件总数（拿「次数」口径对账用）
+
+// 0.3-06m：输出流相位跳变（听感上的「咔嗒」）检测。
+// 判据：相邻两个输出样本的跳变量超过「本底斜率」的若干倍（并超过绝对门限）。
+// 这样「trim=0 却听到咔嗒」也能被记下来，并且能反查是哪一路（削段接缝 / 丢插段 / 重采样相位跳）。
+std::atomic<long long> g_phaseJumps{0};
+std::atomic<long long> g_winPhaseJumps{0};
+std::atomic<long long> g_pjMax{0};      // 最大跳变幅度（千分之一满量程）
+std::atomic<long long> g_winPjMax{0};
+std::atomic<long long> g_inserts{0};    // 插段次数（大误差向上修正）
+std::atomic<long long> g_winInserts{0};
 
 // 0.3-06b：解码健康度跟踪（只在解码线程里改）。
 int g_failStreak = 0;          // 连续解码失败包数
@@ -284,7 +311,7 @@ void BufSample() {
 }
 
 // TrimRing 定义在 RingPush 之后（它要用 kTrimFadeFrames），RingPush 到顶时也要用它，先声明。
-long long TrimRing(int frames);
+long long TrimRing(int frames, int fadeFrames);
 // 0.3-06f V3'：环形缓冲到顶时不再「整环清空 + 重新对齐」。
 // 整环清空丢的是约 200 ms 已收音频，客户端就是一段 200 ms 以上的静音（实测 450–800 ms），
 // 这正是 V3' 判不过的那类断音。改成：先按等功率交叉淡化把最旧的削到目标水位（kTrimTargetMs），
@@ -331,26 +358,43 @@ void RingPush(const int16_t* frames, int n) {
         }
     }
 
-    // 到顶了。不再整环清空：先按等功率交叉淡化削到目标水位（kTrimTargetMs），腾出空间继续放。
+    // 0.3-06m（第二版）：合并成一次带长淡化的削。
+    // 第一版把 130 ms 拆成 7×10 ms 小步，结果 4 ms 短淡化留下 7 个相位接缝，
+    // 实测 60.84 s 一串 |dx| 最大 0.146 的硬台阶（宽带能量高出本底 50 dB）→ 还是"咔"。
+    // 现在：按需要一次削够，淡化长度随削量放大（need/8，4–12 ms 之间），只留一个接缝。
     const size_t targetFrames = (size_t)(kOutRate * g_trimTargetMs / 1000);
-    size_t ringCount;
     {
-        std::lock_guard<std::mutex> lk(g_ringMtx);
-        ringCount = g_ringCount;
-    }
-    const long long cutWanted = (long long)(ringCount + (size_t)n) - (long long)targetFrames;
-    if (cutWanted > 0 && (size_t)cutWanted < ringCount) {
-        const long long cut = TrimRing((int)cutWanted);  // 等功率交叉淡化，时间轴连续
-        if (cut > 0) {
-            const long long cutMs = cut * 1000 / kOutRate;
-            g_trimMs.fetch_add(cutMs);
-            g_winTrim.fetch_add(1);
-            std::printf("AUDIO: ring at cap, trimmed=%lld frames (~%lld ms) instead of flushing\n", cut,
-                        cutMs);
-            std::fflush(stdout);
+        size_t ringCount;
+        {
             std::lock_guard<std::mutex> lk(g_ringMtx);
-            need = g_ringCount + (size_t)n;
-            if (need <= (size_t)kRingCapFrames) {
+            ringCount = g_ringCount;
+            if (ringCount + (size_t)n <= (size_t)kRingCapFrames) {
+                for (int f = 0; f < n; ++f) {
+                    const size_t idx = (g_ringHead + g_ringCount) % (size_t)kRingCapFrames;
+                    g_ring[idx * kOutChannels + 0] = frames[f * kOutChannels + 0];
+                    g_ring[idx * kOutChannels + 1] = frames[f * kOutChannels + 1];
+                    g_ringCount++;
+                }
+                return;
+            }
+        }
+        long long cutWanted = (long long)(ringCount + (size_t)n) - (long long)targetFrames;
+        if (cutWanted > 0) {
+            int fade = (int)(cutWanted / 8);
+            if (fade < kTrimFadeFrames) fade = kTrimFadeFrames;
+            if (fade > kOutRate * 12 / 1000) fade = kOutRate * 12 / 1000;
+            const long long cut = TrimRing((int)cutWanted, fade);
+            if (cut > 0) {
+                const long long cutMs = cut * 1000 / kOutRate;
+                g_trimMs.fetch_add(cutMs);
+                g_trimEvents.fetch_add(1);
+                g_winTrim.fetch_add(1);
+                std::printf("AUDIO: ring at cap, merged-trim=%lld frames (~%lld ms), fade=%d frames, ring=%zu\n",
+                            cut, cutMs, fade, ringCount);
+                std::fflush(stdout);
+            }
+            std::lock_guard<std::mutex> lk(g_ringMtx);
+            if (g_ringCount + (size_t)n <= (size_t)kRingCapFrames) {
                 for (int f = 0; f < n; ++f) {
                     const size_t idx = (g_ringHead + g_ringCount) % (size_t)kRingCapFrames;
                     g_ring[idx * kOutChannels + 0] = frames[f * kOutChannels + 0];
@@ -402,14 +446,18 @@ int RingRead(int16_t* out, int maxFrames) {
 // 从环形缓冲头部削掉 n 帧（最旧的），返回实际削掉的帧数。A3 用。
 // C1：默认做等功率交叉淡化——把「被削那段的头 fade 帧」和「削完真正接着播的 fade 帧」
 // 混音后写回新头部，过渡没有台阶，不制造爆音。SML_AUDIO_TRIM_RAW=1 时才退回裸删。
-long long TrimRing(int frames) {
+long long TrimRing(int frames, int fadeFrames = -1) {
     if (frames <= 0) return 0;
     std::lock_guard<std::mutex> lk(g_ringMtx);
     size_t n = (size_t)frames;
     if (n > g_ringCount) n = g_ringCount;
     if (n == 0) return 0;
+    // 0.3-06m：淡化长度可以按本次削量放大（合并削时用），默认仍是 kTrimFadeFrames。
+    if (fadeFrames <= 0) fadeFrames = kTrimFadeFrames;
+    // 0.3-06l-b：削前水位（毫秒），用于判断「是不是打满才削」。
+    const int ringBeforeMs = (int)(g_ringCount * 1000 / kOutRate);
     if (!g_trimRaw && g_ringCount > n) {
-        size_t fade = (size_t)kTrimFadeFrames;
+        size_t fade = (size_t)fadeFrames;
         if (fade > n) fade = n;                      // 削得比淡化还短：淡化跟着缩短
         if (fade > g_ringCount - n) fade = g_ringCount - n;  // 后面没帧可混就不混
         for (size_t i = 0; i < fade; ++i) {
@@ -427,6 +475,19 @@ long long TrimRing(int frames) {
     }
     g_ringHead = (g_ringHead + n) % (size_t)kRingCapFrames;
     g_ringCount -= n;
+    // 0.3-06l-b：削量记账。trim 次数之外必须能看出「每次削了多少毫秒」，否则
+    // 「一次砍掉 150 ms」和「削 20 次各 10 ms」在日志里长得一模一样。
+    {
+        const long long cutMs = (long long)n * 1000 / kOutRate;
+        g_winTrimMs.fetch_add(cutMs);
+        long long prev = g_winRimaxMs.load();
+        while (cutMs > prev && !g_winRimaxMs.compare_exchange_weak(prev, cutMs)) {
+        }
+        int prevRing = g_winRingBeforeMax.load();
+        while (ringBeforeMs > prevRing &&
+               !g_winRingBeforeMax.compare_exchange_weak(prevRing, ringBeforeMs)) {
+        }
+    }
     // G4：削掉的帧记进「不算进声卡」的账上，ppm 才能只反映真漂移。
     g_winTrimFrames.fetch_add((long long)n);
     g_trimFrames.fetch_add((long long)n);
@@ -434,6 +495,64 @@ long long TrimRing(int frames) {
 }
 
 int PendingMs() { return LiGetPendingAudioDuration() + RingMs(); }
+
+// 0.3-06m：插一段（大误差向上修正）。把「即将要放的前 frames 帧」复制一份插在它前面，
+// 时间轴延长 frames，接缝处用 2 ms 等功率交叉淡化混过去。
+// 只在闭环判断「水位被打得太低、再等就必然欠载」时调用，且有空间才做。
+long long SpliceInsert(int frames) {
+    if (frames <= 0) return 0;
+    std::lock_guard<std::mutex> lk(g_ringMtx);
+    if (g_ringCount == 0) return 0;
+    size_t f = (size_t)frames;
+    if (f > g_ringCount) f = g_ringCount;
+    if (g_ringCount + f > (size_t)kRingCapFrames) {
+        const size_t room = (size_t)kRingCapFrames - g_ringCount;
+        if (room == 0) return 0;
+        f = room;
+    }
+    static std::vector<int16_t> tmp;
+    tmp.resize((g_ringCount + f) * kOutChannels);
+    for (size_t i = 0; i < g_ringCount; ++i) {
+        const size_t idx = ((g_ringHead + i) % (size_t)kRingCapFrames) * kOutChannels;
+        tmp[i * kOutChannels + 0] = g_ring[idx + 0];
+        tmp[i * kOutChannels + 1] = g_ring[idx + 1];
+    }
+    // 前 f 帧复制到最前面（要倒着写，避免覆盖源）
+    for (size_t i = f; i-- > 0;) {
+        const size_t src = i + f;
+        tmp[i * kOutChannels + 0] = tmp[src * kOutChannels + 0];
+        tmp[i * kOutChannels + 1] = tmp[src * kOutChannels + 1];
+    }
+    // 接缝淡化：复制段尾部 [f-fade, f) 与真正的续接内容 [f, f+fade) 做等功率混合
+    size_t fade = (size_t)kTrimFadeFrames;
+    if (fade > f) fade = f;
+    if (fade > g_ringCount) fade = g_ringCount;
+    for (size_t i = 0; i < fade; ++i) {
+        const size_t a = f - fade + i;   // 复制段的尾巴
+        const size_t b = f + i;          // 真实续接的头
+        const double w = (double)(i + 1) / (double)(fade + 1);
+        const double wOut = std::cos(w * 1.5707963267948966);
+        const double wIn = std::sin(w * 1.5707963267948966);
+        for (int c = 0; c < kOutChannels; ++c) {
+            const double x = (double)tmp[a * kOutChannels + c] * wOut;
+            const double y = (double)tmp[b * kOutChannels + c] * wIn;
+            tmp[a * kOutChannels + c] = (int16_t)lrint(x + y);
+        }
+    }
+    const size_t total = g_ringCount + f;
+    for (size_t i = 0; i < total; ++i) {
+        const size_t idx = ((g_ringHead + i) % (size_t)kRingCapFrames) * kOutChannels;
+        g_ring[idx + 0] = tmp[i * kOutChannels + 0];
+        g_ring[idx + 1] = tmp[i * kOutChannels + 1];
+    }
+    g_ringCount = total;
+    g_inserts.fetch_add(1);
+    g_winInserts.fetch_add(1);
+    std::printf("AUDIO: splice insert=%lld frames (~%lld ms), ring now=%zu frames\n", (long long)f,
+                (long long)f * 1000 / kOutRate, g_ringCount);
+    std::fflush(stdout);
+    return (long long)f;
+}
 
 // ── G2：输出端自适应重采样（方案 A）─────────────────────────────────────────
 // 数据流：解码 → 环缓冲(48k s16) → swr(可变比例) → 输出暂存 → WASAPI。
@@ -511,7 +630,41 @@ void UpdateResamp(long long now) {
     const double dtSec = (double)dt / 1000.0;
     const double rawErr = (double)RingMs() - (double)kWaterTargetMs;
     g_resampErrEma += kResampErrEma * (rawErr - g_resampErrEma);  // τ≈0.6 s
-    const double err = g_resampErrEma;
+    double err = g_resampErrEma;
+    // 0.3-06m：大误差不许用「变频硬追」。06l 实测跑出 resamp≈-7000 ppm 稳态、整段音高
+    // 低 0.72%，就是水位被打低后闭环猛拉比例造成的。
+    // 现在：|err| > 30 ms 一律走「丢一段 / 插一段 + 2 ms 淡化」把水位搬回来，
+    // 变频只负责 ±30 ms 以内的慢速修正（限幅 ±1500 ppm）。
+    if (err > kBigErrMs) {
+        long long want = (long long)(err - 15.0) * kOutRate / 1000;  // 追到目标 ±15 ms 以内
+        const int stepFrames = kOutRate * kTrimStepMs / 1000;
+        while (want > 0) {
+            int step = want > stepFrames ? stepFrames : (int)want;
+            const long long cut = TrimRing(step);
+            if (cut <= 0) break;
+            g_trimMs.fetch_add(cut * 1000 / kOutRate);
+            g_trimEvents.fetch_add(1);
+            g_winTrim.fetch_add(1);
+            want -= cut;
+        }
+        g_resampErrEma = 0.0;
+        g_resampInt *= 0.3;
+        err = (double)RingMs() - (double)kWaterTargetMs;
+    } else if (err < -kBigErrMs && RingMs() < 40) {
+        // 只有「水真的快见底」（<40 ms）才插段；否则起播后水位本来就从 60 ms 起步，
+        // 和 110 ms 目标的差不是故障，交给慢速变频即可（不然一起播就插两段，纯属添乱）。
+        long long want = (long long)(-err - 15.0) * kOutRate / 1000;
+        const int stepFrames = kOutRate * kTrimStepMs / 1000;
+        while (want > 0) {
+            int step = want > stepFrames ? stepFrames : (int)want;
+            const long long ins = SpliceInsert(step);
+            if (ins <= 0) break;
+            want -= ins;
+        }
+        g_resampErrEma = 0.0;
+        g_resampInt *= 0.3;
+        err = (double)RingMs() - (double)kWaterTargetMs;
+    }
     g_resampInt += err * dtSec;
     const double maxInt = kResampMaxPpm / 2.0 / kResampKi;  // 积分单独最到半程，防积到失稳
     if (g_resampInt > maxInt) g_resampInt = maxInt;
@@ -576,6 +729,53 @@ void ApplyGainRamp(int16_t* pcm, int frames) {
     }
 }
 
+// 0.3-06m：输出流相位跳变（听感"咔嗒"）检测，只看左声道。
+// 判据：相邻样本跳变量 d 超过「本底斜率的 10 倍」且超过绝对门限 0.02（≈-34 dBFS）。
+// 目的：让「trim=0 却听到咔嗒」（06l 421 s 那次）这种事件有计数器可查、可证伪，
+// 同时也能抓削段接缝 / 丢插段接缝 / 静音断口 / 重采样相位跳。
+double g_pjPrev = 0.0;      // 上一个输出样本（归一化）
+double g_pjSlopeEma = 0.0;  // 本底 |Δx| 的滑动均值
+void DetectPhaseJump(const int16_t* buf, int frames) {
+    if (!buf || frames <= 0) return;
+    for (int f = 0; f < frames; ++f) {
+        const double x = (double)buf[(size_t)f * kOutChannels] / 32768.0;
+        const double d = std::fabs(x - g_pjPrev);
+        const double thr = g_pjSlopeEma * 10.0 > 0.02 ? g_pjSlopeEma * 10.0 : 0.02;
+        if (std::fabs(g_pjPrev) > 0.01 && d > thr) {
+            g_phaseJumps.fetch_add(1);
+            g_winPhaseJumps.fetch_add(1);
+            const long long pj = (long long)lrint(d * 1000.0);  // 千分之一满量程
+            if (pj > g_pjMax.load()) g_pjMax.store(pj);
+            if (pj > g_winPjMax.load()) g_winPjMax.store(pj);
+        }
+        g_pjSlopeEma += 0.002 * (d - g_pjSlopeEma);
+        g_pjPrev = x;
+    }
+}
+
+// 0.3-06m：欠载补静音前后的接缝淡化。实测 702.9–704.6 s 有一串宽带台阶（30 dB 级），
+// 位置全落在渲染回调边界上，听感就是"咔 + 滋啦"。补静音前先把尾巴淡下去，恢复时再淡进来。
+bool g_resumeFadeNeeded = false;
+void FadeOutTail(int16_t* pcm, int frames) {
+    if (frames <= 0) return;
+    int n = frames < kSeamFadeFrames ? frames : kSeamFadeFrames;
+    for (int i = 0; i < n; ++i) {
+        const int f = frames - n + i;
+        const double g = (double)(n - i) / (double)n;
+        pcm[(size_t)f * kOutChannels + 0] = (int16_t)lrint(pcm[(size_t)f * kOutChannels + 0] * g);
+        pcm[(size_t)f * kOutChannels + 1] = (int16_t)lrint(pcm[(size_t)f * kOutChannels + 1] * g);
+    }
+}
+void FadeInHead(int16_t* pcm, int frames) {
+    if (frames <= 0) return;
+    int n = frames < kSeamFadeFrames ? frames : kSeamFadeFrames;
+    for (int i = 0; i < n; ++i) {
+        const double g = (double)(i + 1) / (double)n;
+        pcm[(size_t)i * kOutChannels + 0] = (int16_t)lrint(pcm[(size_t)i * kOutChannels + 0] * g);
+        pcm[(size_t)i * kOutChannels + 1] = (int16_t)lrint(pcm[(size_t)i * kOutChannels + 1] * g);
+    }
+}
+
 // A3 水位收敛：高于高水位时按预算渐进削最旧的音频（每秒最多 1 ms 采样）。
 // 只削减、不加缓冲；削峰期间播放时间轴是连续的（从头往前挪），不是丢一段。
 void ApplyTrimIfNeeded() {
@@ -605,7 +805,10 @@ void ApplyTrimIfNeeded() {
     const long long cutMs = cut * 1000 / kOutRate;
     if (cutMs > 0) {
         g_trimMs.fetch_add(cutMs);
-        g_winTrim.fetch_add(cutMs);
+        // 0.3-06m：trim= 统一成「次数」。以前这里加的是毫秒，和 RingPush 路径的 +1 混在一起，
+        // 导致历史 "trim=16/窗" 其实是 16 ms 而不是 16 次（docs 需按此重解）。
+        g_winTrim.fetch_add(1);
+        g_trimEvents.fetch_add(1);
     }
     // 削一条日志，但限流：每秒最多一条，不然 48 samples/s 会把日志刷满。
     if (now - g_trimLogLastMs >= 1000) {
@@ -972,9 +1175,15 @@ void RenderLoop() {
             UpdateResamp(NowMs());
             RefillStage((int)avail + kStageKeepFrames);
             filled = StagePop((int16_t*)buf, (int)avail);
+            if (filled > 0 && g_resumeFadeNeeded) {
+                FadeInHead((int16_t*)buf, filled);  // 0.3-06m：恢复放音先淡入 4 ms，别硬起
+                g_resumeFadeNeeded = false;
+            }
             if (filled < (int)avail) {
                 // 欠载：剩下的补静音，然后回到预缓冲，等够 jbuf 目标再继续。
                 // 口径是「宁多一点延迟」，所以不加速、不跳帧。
+                FadeOutTail((int16_t*)buf, filled);  // 0.3-06m：补静音前先淡出 4 ms，消接缝台阶
+                g_resumeFadeNeeded = true;
                 std::memset(buf + (size_t)filled * kOutChannels * sizeof(int16_t), 0,
                             (size_t)((int)avail - filled) * kOutChannels * sizeof(int16_t));
                 // E3：缓冲真空先认「抖动」，逐级加目标；只有已经顶到 200 ms 上限还空，
@@ -989,7 +1198,9 @@ void RenderLoop() {
             }
         } else {
             std::memset(buf, 0, (size_t)avail * kOutChannels * sizeof(int16_t));
+            g_resumeFadeNeeded = true;  // 0.3-06m：预缓冲期间打的静音，恢复时一律淡入
         }
+        DetectPhaseJump((const int16_t*)buf, (int)avail);
         g_render->ReleaseBuffer(avail, 0);
         // K0：第一次真的把「非预缓冲补的静音」写进声卡的时刻，就是第一声。
         if (filled > 0) {
@@ -1107,6 +1318,14 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
         g_winStall.store(0);
         g_winReopen.store(0);
         g_winTrim.store(0);
+        g_winTrimMs.store(0);
+        g_winRimaxMs.store(0);
+        g_winRingBeforeMax.store(-1);
+        g_winPhaseJumps.store(0);
+        g_winPjMax.store(0);
+        g_winInserts.store(0);
+        g_pjPrev = 0.0;
+        g_pjSlopeEma = 0.0;
         g_winFade.store(0);
         g_winInFrames.store(0);
         g_winOutFrames.store(0);
@@ -1283,6 +1502,9 @@ void AudioPrintStatsIfDue() {
     long long elapsed = 0;
     long long bytes = 0, plc = 0, dec = 0, drops = 0, realigns = 0;
     long long stall = 0, reopen = 0, trim = 0, fade = 0;
+    long long trimMsWin = 0, rimaxMs = 0;
+    long long pjWin = 0, pjMaxWin = 0, insWin = 0;
+    int ringBeforeTrim = -1;
     long long winIn = 0, winOut = 0, winTrimFrames = 0;
     int bufMin = -1, bufMax = -1, bufAvg = -1;
     int ringMax = -1;
@@ -1302,6 +1524,12 @@ void AudioPrintStatsIfDue() {
         stall = g_winStall.exchange(0);
         reopen = g_winReopen.exchange(0);
         trim = g_winTrim.exchange(0);
+        trimMsWin = g_winTrimMs.exchange(0);
+        rimaxMs = g_winRimaxMs.exchange(0);
+        pjWin = g_winPhaseJumps.exchange(0);
+        pjMaxWin = g_winPjMax.exchange(0);
+        insWin = g_winInserts.exchange(0);
+        ringBeforeTrim = g_winRingBeforeMax.exchange(-1);
         fade = g_winFade.exchange(0);
         winIn = g_winInFrames.exchange(0);
         winOut = g_winOutFrames.exchange(0);
@@ -1358,8 +1586,10 @@ void AudioPrintStatsIfDue() {
     // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
     // 0.3-06h H2：pgap 改成 max / p95 / n>100ms。最大值单看分不清「一次长空档」和
     // 「一堆 100–200 ms 的小空档」，p95 和计数才看得出是成簇还是偶发。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld\n",
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
+                trimMsWin, g_trimMs.load(), rimaxMs, ringBeforeTrim, pjWin, g_phaseJumps.load(),
+                pjMaxWin, insWin, g_inserts.load(),
                 realigns, g_realigns.load(), fade, g_jbufTargetMs, g_jbufPeakMs, ringMax, ppm,
                 resampPpm, gapMax, gapP95, gapN100, bufMin, bufAvg, bufMax, winIn, winOut,
                 g_devReadyMs.load(), g_firstPktMs.load(), g_firstOutMs.load(),
