@@ -73,6 +73,10 @@ static std::atomic<bool> g_connected{false};
 static std::atomic<long long> g_lastFrameMs{-1};
 static const long long kStallMs = 2000;       // 暂停：停发输入，但不补松
 static const long long kTerminateMs = 15000;  // 终止：补松 + 提示重连
+// 0.3-06l L1：会话断开判据。音频无包 且 视频无帧同时超过 3 秒才算，只坏一样不判。
+// 3 秒是用户可感知的硬边界：再短会把"主机桌面静止 + 音频短抖动"误判成断线。
+static const long long kSessLostMs = 2800;   // 判"连续约 3 秒音视频双停"；配合 200ms 轮询保证检出 <=3s
+static std::atomic<bool> g_sessLost{false};   // 已判会话断开（主循环退出后以退出码 23 交给上层重连）
 // 0.2-19 步骤1 判别实验：逐帧到达间隙。心跳只报 >=2000ms，500ms~2s 的卡顿粒度不够，
 // 这里在收帧入口逐帧算 gap，>=500ms 即记一次，用于区分编解码侧/链路侧。
 static std::atomic<long long> g_prevFrameMs{-1};
@@ -2013,6 +2017,41 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             }
         }
 
+        // 0.3-06l L1：会话断开判定（唯一一处，音频视频都看）。
+        //   判据：音频无包 且 视频无帧，同一时刻都超过 3 秒 —— 只缺一样不判
+        //   （音频链路单独坏、或画面静止但音频还在走，都不算会话断开）。
+        //   判了就把主循环收掉，由 Electron 走自动重连；这里不自己重建连接，只负责"说清断了"。
+        {
+            static auto l1Next = std::chrono::steady_clock::now();
+            static bool l1Declared = false;
+            const auto l1Now = std::chrono::steady_clock::now();
+            if (!l1Declared && l1Now >= l1Next) {
+                l1Next = l1Now + std::chrono::milliseconds(200);
+                const long long aLast = sml::AudioLastPacketMs();
+                const long long vLast = g_lastFrameMs.load();
+                // 两边都得有过数据才判，否则会把"还没开始播"当成断线。
+                // 注意不能加 g_connected 条件：控制流先断时它已经被置 false，
+                // 而"控制流断了、画面和声音也没了"恰恰就是要判的那种情况。
+                if (aLast > 0 && vLast > 0) {
+                    const long long aGap = NowMs() - aLast;
+                    const long long vGap = NowMs() - vLast;
+                    if (aGap >= kSessLostMs && vGap >= kSessLostMs) {
+                        l1Declared = true;
+                        g_sessLost.store(true);
+                        std::printf("\nSMLSESSION lost=1 agap=%lld vgap=%lld (audio/video 双停 %lld ms)\n",
+                                    aGap, vGap, kSessLostMs);
+                        std::printf("会话断开：音频 %.1f 秒无包、画面 %.1f 秒无帧 -> 交上层自动重连\n",
+                                    (double)aGap / 1000.0, (double)vGap / 1000.0);
+                        std::fflush(stdout);
+                        g_connected = false;
+                        g_paused = false;
+                        if (sml::InputPump* p = g_inputPump.load()) p->RequestReleaseAll(true);
+                        g_quit = true;
+                    }
+                }
+            }
+        }
+
         // 0.2-19 §2 recv 埋点 + §3.3 恢复分级 / IDR 重试：主循环内 200ms tick（steady_clock 轮询，
         // 与上面 500ms 心跳同一模式，不新增 setInterval/CreateTimer 之类的周期定时器）。
         {
@@ -3527,9 +3566,16 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
     std::fflush(stdout);
     LiStopConnection();
     // Telling the host the stream is over, otherwise it stays BUSY and the next launch is refused.
-    std::printf("通知主机结束应用 (/cancel) ...\n");
-    if (!QuitApp(host, si.httpsPort, uid, id, true, &auth)) {
-        std::printf("  警告：主机没能释放应用，下一次 /launch 可能回 400。用 --cancel 再清一次\n");
+    // 0.3-06l：会话已判断开时不打 /cancel——它重试 3 次 ×15 秒超时，网络死着就是 45 秒，
+    // 自动重连会被生生拖过「≤10 秒恢复」的线。主机自己会按客户端消失释放应用。
+    if (g_sessLost.load()) {
+        std::printf("会话已判断开，跳过 /cancel（网络不可用，主机侧会自行释放）\n");
+        std::fflush(stdout);
+    } else {
+        std::printf("通知主机结束应用 (/cancel) ...\n");
+        if (!QuitApp(host, si.httpsPort, uid, id, true, &auth)) {
+            std::printf("  警告：主机没能释放应用，下一次 /launch 可能回 400。用 --cancel 再清一次\n");
+        }
     }
     std::printf("已停止，共收到 %lld 帧\n", g_videoFrames.load());
     std::printf("冻结诊断汇总: >500ms 帧间隔 %lld 次，最大 %lld ms，队列丢弃 %lld 帧\n",
@@ -3538,12 +3584,17 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                 g_idrRetrySent.load(), g_idrRetryOk.load());
     std::fflush(stdout);
     // Prove the host actually went back to FREE instead of assuming it.
-    const std::string hostState = XmlTag(
+    // 0.3-06l：会话已判断开时跳过这一步——此刻网络大概率是死的，8 秒超时会把
+    // 「≤10 秒恢复」直接吃掉，收尾信息也不值这 8 秒。
+    const std::string hostState = g_sessLost.load() ? std::string() : XmlTag(
         HttpGetPlain(host, 47989, "/serverinfo?uniqueid=" + uid + "&uuid=" + RandomHex(16), 8000).body,
         "state");
     std::printf("主机状态: %s\n", hostState.empty() ? "(读不到)" : hostState.c_str());
 
     if (!ranWindow) return 21;  // 初始化超时/未出帧：main() 原样透传 21，主进程映射 init_timeout
+    // 0.3-06l L1：会话被判断开（音视频双停 >3s）。用独立退出码交给主进程走自动重连，
+    // 不许当成"正常结束"（0）静默掉——那正是 06k 里冻结后空转的根因。
+    if (g_sessLost.load()) return 23;
     return g_videoFrames.load() > 0 ? 0 : 1;
 }
 
@@ -4094,6 +4145,7 @@ int main(int argc, char** argv) {
         std::vector<long long> okMs;
         int toN = 0, failN = 0;
         bool initTimeout = false;   // 0.1.3-07：stress 模式也要把超时以 21 退出码带出
+        bool sessLostRc = false;    // 0.3-06l：会话已判断开（23）同样必须带出，不能被 stress 汇总吞成 0
         std::printf("\n===== init-stress：共 %d 次，每次串流 %d 秒 =====\n", initStress, perRun);
         std::fflush(stdout);
         for (int i = 1; i <= initStress; ++i) {
@@ -4127,6 +4179,8 @@ int main(int argc, char** argv) {
                         bplan.controlKbps, perRun, localAuth, stressHost, &sembed, packetSize,
                         mtuProbe, noAudio);
             if (streamRc == 21) initTimeout = true;
+            // 0.3-06l：会话被判断开也是硬结果，不能被 stress 循环吞成 0（那等于又回到"冻结后空转"）。
+            if (streamRc == 23) sessLostRc = true;
             const int res = g_lastInitResult.load();
             const long long ms = g_lastInitMs.load();
             if (res == 1) {
@@ -4149,6 +4203,7 @@ int main(int argc, char** argv) {
         std::printf("共 %d 次、成功 %zu、超时 %d、失败 %d、最慢 %lld ms、中位数 %lld ms\n",
                     initStress, okMs.size(), toN, failN, slowest, median);
         std::fflush(stdout);
+        if (sessLostRc) return 23;
         if (initTimeout) return 21;
         return 0;
     }
@@ -4257,6 +4312,7 @@ int main(int argc, char** argv) {
                                 mtuProbe, noAudio);
                 if (streamRc == 0) return 0;
                 if (streamRc == 21) return 21;  // 初始化超时：别落进下面的交互式重试提示
+                if (streamRc == 23) return 23;  // 0.3-06l：会话已判断开，交给主进程自动重连，别走"失败"分支
             } else {
                 std::printf("  serverinfo 里没有 appversion，无法协商协议版本\n");
             }

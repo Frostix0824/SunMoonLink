@@ -3128,7 +3128,7 @@ function syncChrome(){
     sbtnAlpha: Number(opt('sbtnAlpha',50)) || 50,
     sbtnPos: opt('sbtnPos','右上角'),
     name: txt('rName') || '当前会话',
-    mode: txt('rMode') || '',
+    mode: VIDEO.notice || txt('rMode') || '',
     time: txt('rTime') || '00:00:00'
   }).catch(()=>{});
 }
@@ -3341,7 +3341,7 @@ function renderFT(){
  */
 /* T07 带宽平分：一台设备几块屏就几路 smcore，所以画面状态必须按标签拆开存，
  * 不能再用一个全局 VIDEO。每个 tab 一条会话（key = "tab<id>"），主进程按 key 路由。 */
-const VIDEO = { sessions: new Map(), raf: 0, autoPending: false, dead: new Set(), reconnecting: new Map() };
+const VIDEO = { sessions: new Map(), raf: 0, autoPending: false, dead: new Set(), reconnecting: new Map(), notice: '' };
 /* 标签上的「已连接 / 未连接」直接看会话表，不另存一份状态——两份状态一定会对不上 */
 function tabOnline(tabId){ return VIDEO.sessions.has(tabId); }
 
@@ -4309,6 +4309,18 @@ async function videoReconnectCancel(){
   }
 }
 
+/* 0.3-06l L3：断线/恢复就写在状态栏那格（原来显示分辨率帧率的位置），不新开一层 UI。
+   装机版和开发版走同一条 syncChrome，所以提示在真实安装的 App 里一样可见。 */
+let noticeTimer = 0;
+function setLinkNotice(text, holdMs){
+  VIDEO.notice = text || '';
+  clearTimeout(noticeTimer);
+  if(text && holdMs > 0){
+    noticeTimer = setTimeout(()=>{ VIDEO.notice = ''; syncChrome(); }, holdMs);
+  }
+  syncChrome();
+}
+
 /* 0.2-04：主进程自动重连状态事件。
  * start/trying/waiting → 露「取消」按钮；success → 收按钮；failed → 露「重新连接」+ 人话原因（toast）；
  * cancelled → 收取消按钮，露「重新连接」。0.2-15：卡片底部状态文字已移除，失败 / 自行取消一律走 toast。 */
@@ -4328,7 +4340,12 @@ function onReconnectEvent(st){
   const tid = tabIdByKey(st.key);
   const isActive = !!curTab() && tid === curTab().id;
   if(st.phase === 'start' || st.phase === 'trying' || st.phase === 'waiting'){
-    if(tid != null) VIDEO.reconnecting.set(tid, { attempt: st.attempt || 0, max: st.max || 3, phase: st.phase });
+    if(tid != null) VIDEO.reconnecting.set(tid, { attempt: st.attempt || 0, max: st.max || 5, phase: st.phase });
+    /* 0.3-06l L3：状态栏常驻提示，带第 n/5 次。start 阶段还没有 attempt，写 1/5 不让它空着。 */
+    if(isActive || !curTab()) {
+      const n = Math.max(1, st.attempt || 1);
+      setLinkNotice('网络连接中断，正在重连（第 ' + n + '/' + (st.max || 5) + ' 次）', 0);
+    }
     if(isActive){
       reconnectBtn(false);
       reconnectCancelBtn(true);
@@ -4338,9 +4355,10 @@ function onReconnectEvent(st){
   }
   if(st.phase === 'success'){
     if(tid != null) VIDEO.reconnecting.delete(tid);
-    if(isActive){
-      reconnectCancelBtn(false);
+    if(isActive || !curTab()){
       reconnectBtn(false);
+      reconnectCancelBtn(false);
+      setLinkNotice('已恢复', 3000);
     }
     paintStats();
     return;
@@ -4353,6 +4371,7 @@ function onReconnectEvent(st){
     if(isActive){
       reconnectCancelBtn(false);
       reconnectBtn(true, '重新连接');
+      setLinkNotice('连接已断开，请返回重新连接', 0);
       toast(st.message || '连接中断 · 请重新连接', 5000);
     }
     paintStats();
@@ -4363,6 +4382,7 @@ function onReconnectEvent(st){
     if(isActive){
       reconnectCancelBtn(false);
       reconnectBtn(true, '重新连接');
+      setLinkNotice('', 0);
       toast('连接中断 · 已取消自动重连', 4000);
     }
     paintStats();

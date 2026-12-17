@@ -44,4 +44,8 @@ void AudioPrintStatsIfDue();
 
 bool AudioActive();
 
+// 0.3-06l L1：最近一次有音频包进环的时刻（本进程毫秒时钟），从未收到返回 0。
+// 只给会话断线判定用：音频侧有没有在走，唯一权威来源就是这里。
+long long AudioLastPacketMs();
+
 }  // namespace sml

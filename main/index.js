@@ -658,7 +658,7 @@ let renderHostHwnd = null;
 const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statusTimer, lastStatusJSON, opts, stopReason }
 
 // 串流子进程退出码 → 界面 reason（0.1.3-07）。21=初始化超时/未出帧，主进程据此给界面发 init_timeout。
-const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout' };
+const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout', 23: 'session_lost' };
 
 /* 0.3-24：初始化超时的原因（core 的 detail= 字段）。退出码 21 只说"超时"，
    但"网络没到数据"和"解码没出帧"要能分开，否则用户和我们都不知道去查哪一头。
@@ -690,8 +690,10 @@ function coreSaysReady(text) {
  * 重连逻辑只看这些标记，不许靠猜。可重连 = 网络断 / 被控端服务重启 / 会话被踢 / 心跳 15s 终止；
  * 不可重连 = 用户主动、证书/PIN 被拒、主机没应用、主机主动关应用（code 0 优雅终止）。
  * 退避 2s → 5s → 10s，最多 3 次；setTimeout + cancelled 标记，不用 setInterval。 */
-const RECONNECT_MAX_ATTEMPTS = 3;
-const RECONNECT_DELAYS_MS = [2000, 5000, 10000];
+/* 0.3-06l：退避按卡面固定 1s → 2s → 5s → 10s → 10s，最多 5 次；5 次仍失败才判死。
+   原来 2/5/10 三次的窗口太短：云主机整机冻结 3.7/10 秒那次，第三次尝试正好卡在冻结里。 */
+const RECONNECT_MAX_ATTEMPTS = 5;
+const RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10000, 10000];
 const RECONNECT_READY_TIMEOUT_MS = 20000; // 单次尝试等首帧/协商的上限（AMD 编码器重建偶尔要多等 1-2s）
 /* 0.2-23：AV1 判死窗口。从日志出现「协商结果 … AV1」起算，5 秒内没等到「第 1 帧已显示」
    就判本机解码不可用。只认首帧，不拿「连接建立」当成功。 */
