@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "audio-capture-selfheal-0.3-06f",
-  "activeWhy": "0.3-06f H1：音频采集自愈。重复初始化失败不再退线程，改 1s→2s→5s→10s 退避重试永不放弃；rebuild() 幂等，只有端点真丢才整链重开，格式变化只原地重建 IAudioClient；sample() 加 2 s 无包健康检查。相对 cleanup-0.3-minframemsg 版本字节 +19,624（三文件改动：platform/common.h、platform/windows/audio.cpp、audio.cpp）。",
-  "updatedAt": "2026-12-16",
+  "active": "audio-capture-instr-0.3-06h",
+  "activeWhy": "0.3-06h H1：上游空档归因的测量版。采集回调每 10 s 打 ACAP（cb/maxgap/sumframes），opus 编码后逐包写 AENC（pkt/t），两边时间戳对齐用。行为未改：仍是事件驱动采集、编码发包路径、缓冲、码率都没动，只是多两行时间戳。",
+  "updatedAt": "2026-12-17",
   "entries": [
+    {
+      "id": "audio-capture-instr-0.3-06h",
+      "applicableVersion": "0.3-06h 上游空档归因（采集回调/发包时刻插桩，只量不改）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 312396922,
+      "sha256": "986E05292A4169592A6D856349719A4DF98155AAC0EA7D19E13D5D5187DA5AE0",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.3-06h",
+        "versionStamp": "",
+        "commit": "ef54daba",
+        "commitRepo": "Sunshine-Foundation（sml-base + 0.3-06h 采集回调/发包时刻插桩，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-17 09:56",
+        "copiedIntoRepo": "2026-12-17 09:58"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；src/platform/windows/audio.cpp 每次采集回调后每 10 s 打 ACAP win=<k> cb=<n> maxgap=<ms> sumframes=<n>；src/audio.cpp 在 opus_multistream_encode 之后逐包写 AENC pkt=<seq> t=<epoch ms> 到 C:\\ProgramData\\SunMoonLink\\aenc.log（SML_AENC_LOG 可覆盖），每 200 包 flush；采集/编码/发包路径与缓冲、码率均未改"
+      },
+      "evidence": "D:\\dev_fork\\Sunshine-Foundation\\build\\sunshine.exe 与 host/sunshine.exe 同 size 同 SHA256（312,396,922 / 986E0529…）；fork 提交 ef54daba；对齐证据见 docs/0.3-06-evidence/T1b21-upstream-align.md"
+    },
     {
       "id": "audio-capture-selfheal-0.3-06f",
       "applicableVersion": "0.3-06f 主机采集自愈（放行改 host）",

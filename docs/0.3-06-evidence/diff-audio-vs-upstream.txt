@@ -1,0 +1,961 @@
+diff --git a/src/audio.cpp b/src/audio.cpp
+index a94b3670..c59342ff 100644
+--- a/src/audio.cpp
++++ b/src/audio.cpp
+@@ -4,6 +4,9 @@
+  */
+ // standard includes
+ #include <algorithm>
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
+ #include <optional>
+ #include <thread>
+ 
+@@ -440,6 +443,37 @@ namespace audio {
+ 
+       packet.fake_resize(bytes);
+       packets->raise(channel_data, std::move(packet));
++
++      // —— 0.3-06h H1：编码/发包时刻落盘 ——
++      // 200 包/s，不能进主日志（会把 sunshine.log 冲爆，也会拖慢编码线程）。
++      // 路径由环境变量 SML_AENC_LOG 指定，没设就整段跳过；每 200 包（约 1 s）flush 一次。
++      {
++        static FILE *aenc_fp = nullptr;
++        static bool aenc_tried = false;
++        static long long aenc_seq = 0;
++        if (!aenc_tried) {
++          aenc_tried = true;
++          const char *path = std::getenv("SML_AENC_LOG");
++          // 默认落在 ProgramData：主机以服务（LocalSystem）运行，那里一定可写。
++          const char *fallback = "C:\\ProgramData\\SunMoonLink\\aenc.log";
++          const char *use = (path && *path) ? path : fallback;
++          aenc_fp = std::fopen(use, "w");
++          if (aenc_fp) {
++            BOOST_LOG(info) << "AENC log: " << use;
++          }
++          else {
++            BOOST_LOG(warning) << "AENC log 打不开，跳过发包时刻记录: " << use;
++          }
++        }
++        if (aenc_fp) {
++          const long long t = std::chrono::duration_cast<std::chrono::milliseconds>(
++                                std::chrono::system_clock::now().time_since_epoch()).count();
++          std::fprintf(aenc_fp, "pkt=%lld t=%lld\n", ++aenc_seq, t);
++          if ((aenc_seq % 200) == 0) {
++            std::fflush(aenc_fp);
++          }
++        }
++      }
+     }
+   }
+ 
+@@ -632,49 +666,84 @@ namespace audio {
+     const std::uint8_t *capture_mapping = stream.mapping;
+     auto mic = open_microphone(applied_host_audio, capture_channels, capture_mapping);
+ 
+-    // Opens the capture endpoint again until it works or the stream ends. The system losing its default playback device while
+-    // streaming waits for a new one (one line in the log); any other failure is tried again every 5 seconds.
+-    // Nothing is opened while there is no default device (the open would only repeat its own error every second), and the host-playback
+-    // switch is read again before every attempt: a change made while this waits applies as soon as the capture opens.
++    // Re-initialization never leaves this thread. The capture client is rebuilt in place first (same endpoint, same
++    // event handle, same buffer); only an endpoint that is really gone opens the whole chain again. A failed attempt
++    // retries with a growing delay (1s, 2s, 5s, then every 10s) for as long as the stream lives, so a broken
++    // re-initialization can never leave the stream without sound.
+     audio_default_wait::once_per_session_t said_once;
+-    auto reopen_microphone = [&](bool &applied) -> std::unique_ptr<platf::mic_t> {
+-      auto waiting_fg = util::fail_guard([&]() { ref->capture_waiting_for_device.store(false); });
++    int reinit_seq = 0;
++    auto reinit_capture = [&](const char *why) -> bool {
++      ++reinit_seq;
++      const auto started = std::chrono::steady_clock::now();
++      std::uint32_t attempt = 0;
++      auto say_ok = [&]() {
++        const auto secs = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started).count();
++        BOOST_LOG(info) << "Audio capture: reinit #"sv << reinit_seq << " ok after "sv << secs << 's';
++        ref->capture_waiting_for_device.store(false);
++      };
++
+       while (!shutdown_event->peek()) {
+-        if (control->default_output_missing()) {
+-          if (said_once.first(audio_default_wait::reason::no_default)) {
+-            BOOST_LOG(warning) << "The default playback device is gone; the stream goes on without sound until one is available again"sv;
++        ++attempt;
++        std::string reason = why;
++
++        // The host-playback switch is read again before every attempt: a change made while this waits applies here
++        const bool desired = host_audio();
++        if (desired != applied_host_audio) {
++          if (target_sink_for(desired) != target_sink_for(applied_host_audio)) {
++            mic.reset();
++            if (!apply_host_audio_sink(desired)) {
++              reason = "failed to switch the audio sink";
++            }
+           }
+-          ref->capture_waiting_for_device.store(true);
+-          control->wait_for_default_output(1s);
+-          continue;
++          applied_host_audio = desired;
+         }
+-        const bool desired = host_audio();
+-        if (desired != applied) {
+-          if (target_sink_for(desired) != target_sink_for(applied) && !apply_host_audio_sink(desired)) {
+-            BOOST_LOG(error) << "Audio capture: failed to switch audio sink for host_audio change"sv;
+-            return nullptr;
++
++        bool endpoint_gone = !mic;
++        if (mic) {
++          const auto rebuilt = mic->rebuild();
++          if (rebuilt == platf::capture_e::ok) {
++            say_ok();
++            return true;
++          }
++          endpoint_gone = rebuilt == platf::capture_e::reinit;
++          if (!endpoint_gone && reason == why) {
++            reason = "the capture client could not be rebuilt";
+           }
+-          applied = desired;
+         }
+-        auto reopened = open_microphone(applied, capture_channels, capture_mapping);
+-        if (reopened) {
+-          return reopened;
++
++        if (endpoint_gone) {
++          // The endpoint itself is gone: the one case where the whole chain is opened again
++          mic.reset();
++          if (control->default_output_missing()) {
++            if (said_once.first(audio_default_wait::reason::no_default)) {
++              BOOST_LOG(warning) << "The default playback device is gone; the stream goes on without sound until one is available again"sv;
++            }
++            ref->capture_waiting_for_device.store(true);
++            reason = "no default playback device";
++          }
++          else if (auto reopened = open_microphone(applied_host_audio, capture_channels, capture_mapping)) {
++            mic = std::move(reopened);
++            say_ok();
++            return true;
++          }
++          else {
++            reason = "could not open the capture endpoint";
++          }
+         }
+-        BOOST_LOG(warning) << "Couldn't re-initialize audio input"sv;
+-        shutdown_event->view(5s);
++
++        // 1s, 2s, 5s, then every 10s: the delay stops growing at 10 seconds and the attempts never stop
++        static const std::uint32_t backoff_ms[] = { 1000, 2000, 5000, 10000 };
++        const auto delay_ms = backoff_ms[std::min<std::uint32_t>(attempt, 4) - 1];
++        BOOST_LOG(warning) << "Audio capture: reinit #"sv << reinit_seq << " failed ("sv << reason << "), retry in "sv
++                           << delay_ms / 1000 << 's';
++        shutdown_event->view(std::chrono::milliseconds { delay_ms });
+       }
+-      return nullptr;
++
++      return false;
+     };
+-    if (!mic && control->default_output_missing()) {
+-      // the device went away between the wait and the first open: wait for it again
+-      mic = reopen_microphone(applied_host_audio);
+-      if (!mic) {
+-        return;  // the stream ended while waiting
+-      }
+-    }
+-    if (!mic) {
+-      BOOST_LOG(error) << "Audio capture: failed to initialize microphone";
+-      return;
++
++    if (!mic && !reinit_capture("first open failed")) {
++      return;  // the stream ended while waiting
+     }
+ 
+     // Audio is initialized, so we don't want to print the failure message
+@@ -697,24 +766,12 @@ namespace audio {
+     const int frame_size = config.packetDuration * stream.sampleRate / 1000;
+ 
+     while (!shutdown_event->peek()) {
+-      const bool desired_host_audio = host_audio();
+-      if (desired_host_audio != applied_host_audio) {
+-        if (target_sink_for(desired_host_audio) != target_sink_for(applied_host_audio)) {
+-          mic.reset();
+-          if (!apply_host_audio_sink(desired_host_audio)) {
+-            BOOST_LOG(error) << "Audio capture: failed to switch audio sink for host_audio change"sv;
+-            return;
+-          }
+-          applied_host_audio = desired_host_audio;
+-          mic = reopen_microphone(applied_host_audio);
+-          if (!mic) {
+-            return;  // only the end of the stream leaves it empty
+-          }
+-        }
+-        else {
+-          applied_host_audio = desired_host_audio;
++      if (host_audio() != applied_host_audio) {
++        if (!reinit_capture("host playback switched")) {
++          return;  // the stream ended while waiting
+         }
+       }
++
+       std::vector<float> sample_buffer;
+       // the capture layout can change with the host-playback switch: the size follows the current one
+       sample_buffer.resize(frame_size * capture_channels);
+@@ -726,15 +783,14 @@ namespace audio {
+         case platf::capture_e::timeout:
+           continue;
+         case platf::capture_e::reinit:
+-          BOOST_LOG(info) << "Reinitializing audio capture"sv;
+-          mic.reset();
+-          mic = reopen_microphone(applied_host_audio);
+-          if (!mic) {
++        case platf::capture_e::error:
++        default:
++          // Any other result (including the no-packet health check) rebuilds the capture chain instead of
++          // ending the thread, which is what left the stream without sound before
++          if (!reinit_capture("capture failed")) {
+             return;  // the stream ended while waiting
+           }
+           continue;
+-        default:
+-          return;
+       }
+ 
+       if (capture_channels != stream.channelCount) {
+@@ -755,16 +811,6 @@ namespace audio {
+   // 确保唯一实例
+   namespace {
+     auto control_shared = safe::make_shared<audio_ctx_t>(start_audio_control, stop_audio_control);
+-
+-    // A control whose original sink has not come back yet keeps its restore pending and retries on
+-    // device notifications, so it outlives the stream that assigned the sink: it is parked here and
+-    // the next stream takes it back. Never destroyed: a restore still pending at exit is dropped.
+-    std::unique_ptr<platf::audio_control_t> &
+-    parked_control() {
+-      static auto slot = new std::unique_ptr<platf::audio_control_t>();
+-      return *slot;
+-    }
+-    std::mutex parked_control_mutex;
+   }
+ 
+   audio_ctx_ref_t
+@@ -858,14 +904,7 @@ namespace audio {
+     // The default sink has not been replaced yet.
+     ctx.restore_sink = false;
+ 
+-    // A control parked by the previous stream still waits for its original device: the new stream
+-    // takes it back so the restore either completes before the capture starts or is replaced by the
+-    // new assignment, in one place.
+-    {
+-      std::lock_guard parked_lock { parked_control_mutex };
+-      ctx.control = std::move(parked_control());
+-    }
+-    if (!ctx.control && !(ctx.control = platf::audio_control())) {
++    if (!(ctx.control = platf::audio_control())) {
+       return 0;
+     }
+ 
+@@ -905,17 +944,12 @@ namespace audio {
+     }
+ 
+     std::lock_guard lock { ctx.sink_mutex };
+-    const bool waiting_for_device = audio_sink_switch::restore_on_stop(
++    audio_sink_switch::restore_on_stop(
+       *ctx.control,
+       ctx.sink.host,
+       config::audio.sink,
++      config::audio.keep_sink_default,
+       ctx.restore_sink);
+-    if (waiting_for_device) {
+-      // The original device is away and the control restores the default when it returns: it has to
+-      // outlive the stream, so it is parked here instead of going away with the context.
+-      std::lock_guard parked_lock { parked_control_mutex };
+-      parked_control() = std::move(ctx.control);
+-    }
+   }
+ 
+   void
+diff --git a/src/platform/windows/audio.cpp b/src/platform/windows/audio.cpp
+index 15b09626..2dbbc59c 100644
+--- a/src/platform/windows/audio.cpp
++++ b/src/platform/windows/audio.cpp
+@@ -9,7 +9,6 @@
+ #include <audioclient.h>
+ #include <avrt.h>
+ #include <chrono>
+-#include <future>
+ #include <mmdeviceapi.h>
+ #include <mutex>
+ #include <newdev.h>
+@@ -442,11 +441,10 @@ namespace platf::audio {
+ 
+   /// Raises a gate when a playback device appears, becomes active, or becomes the default: the wait for a device ends at once
+   /// instead of at the next poll (IMMNotificationClient, Microsoft Learn: "Device events in the Core Audio APIs").
+-  /// The same events may be the return of the device a pending default-sink restore waits for, so the owner hears about them too.
+   class device_arrival_t: public ::IMMNotificationClient {
+   public:
+-    explicit device_arrival_t(audio_default_wait::gate_t &gate, std::function<void()> on_device_event):
+-        gate { gate }, on_device_event { std::move(on_device_event) } {}
++    explicit device_arrival_t(audio_default_wait::gate_t &gate):
++        gate { gate } {}
+ 
+     // IUnknown implementation (unused by IMMDeviceEnumerator)
+     ULONG STDMETHODCALLTYPE
+@@ -478,7 +476,6 @@ namespace platf::audio {
+       // the id is null when the last playback device went away
+       if (flow == eRender && pwstrDefaultDeviceId) {
+         gate.signal();
+-        on_device_event();
+       }
+       return S_OK;
+     }
+@@ -486,7 +483,6 @@ namespace platf::audio {
+     HRESULT STDMETHODCALLTYPE
+     OnDeviceAdded(LPCWSTR pwstrDeviceId) {
+       gate.signal();
+-      on_device_event();
+       return S_OK;
+     }
+ 
+@@ -499,7 +495,6 @@ namespace platf::audio {
+     OnDeviceStateChanged(LPCWSTR pwstrDeviceId, DWORD dwNewState) {
+       if (dwNewState & DEVICE_STATE_ACTIVE) {
+         gate.signal();
+-        on_device_event();
+       }
+       return S_OK;
+     }
+@@ -511,7 +506,6 @@ namespace platf::audio {
+ 
+   private:
+     audio_default_wait::gate_t &gate;
+-    std::function<void()> on_device_event;
+   };
+ 
+   class audio_notification_t: public ::IMMNotificationClient {
+@@ -600,6 +594,13 @@ namespace platf::audio {
+     sample(std::vector<float> &sample_out) override {
+       auto sample_size = sample_out.size();
+ 
++      // A capture client that waits on an event nobody signals looks alive but delivers nothing at all: no packet
++      // for two seconds is treated as a failure, which forces a rebuild instead of a stream without sound.
++      if (last_data_at && std::chrono::steady_clock::now() - *last_data_at > 2s) {
++        BOOST_LOG(warning) << "Audio capture: no packet for 2s, rebuilding the capture client"sv;
++        return capture_e::reinit;
++      }
++
+       // Refill the sample buffer if needed
+       while (sample_buf_pos - std::begin(sample_buf) < sample_size) {
+         auto capture_result = _fill_buffer();
+@@ -629,6 +630,11 @@ namespace platf::audio {
+ 
+     int
+     init(std::uint32_t sample_rate, std::uint32_t frame_size, std::uint32_t channels_out, bool continuous, std::optional<std::wstring> selected_device_id) {
++      this->frame_size = frame_size;
++      this->channels = channels_out;
++      this->continuous_audio = continuous;
++      this->selected_device_id = std::move(selected_device_id);
++
+       audio_event.reset(CreateEventA(nullptr, FALSE, FALSE, nullptr));
+       if (!audio_event) {
+         BOOST_LOG(error) << "Couldn't create Event handle"sv;
+@@ -636,9 +642,7 @@ namespace platf::audio {
+         return -1;
+       }
+ 
+-      HRESULT status;
+-
+-      status = CoCreateInstance(
++      HRESULT status = CoCreateInstance(
+         CLSID_MMDeviceEnumerator,
+         nullptr,
+         CLSCTX_ALL,
+@@ -658,74 +662,126 @@ namespace platf::audio {
+         return -1;
+       }
+ 
+-      device_t device;
++      HRESULT open_status = S_OK;
++      const char *open_step = "device";
++      if (open_client(&open_status, &open_step) != 0) {
++        BOOST_LOG(error) << "Couldn't open the audio capture client ("sv << open_step << "): [0x"sv << util::hex(open_status).to_string_view() << ']';
++        return -1;
++      }
++
++      return 0;
++    }
++
++    /**
++     * @brief Opens the capture client on the selected (or default) endpoint.
++     * @note Only the IAudioClient is rebuilt: the device enumerator, the event handle and the sample buffer are kept
++     *       across re-initializations, so a format change never tears the whole chain down.
++     * @param failed_status Receives the HRESULT of the failing step.
++     * @param failed_step Receives the name of the failing step, for the retry log.
++     * @return 0 when capture started, -1 with `failed_status`/`failed_step` set otherwise.
++     */
++    int
++    open_client(HRESULT *failed_status, const char **failed_step) {
++      *failed_status = S_OK;
++      *failed_step = "event";
++
++      if (!audio_event) {
++        audio_event.reset(CreateEventA(nullptr, FALSE, FALSE, nullptr));
++        if (!audio_event) {
++          *failed_status = E_OUTOFMEMORY;
++          return -1;
++        }
++      }
++      else {
++        ResetEvent(audio_event.get());
++      }
++
++      *failed_step = "get-device";
++      device_t opened_device;
+       if (selected_device_id) {
+-        auto status = device_enum->GetDevice(selected_device_id->c_str(), &device);
++        auto status = device_enum->GetDevice(selected_device_id->c_str(), &opened_device);
+         if (FAILED(status)) {
+-          BOOST_LOG(error) << "Couldn't open the selected audio sink [0x"sv << util::hex(status).to_string_view() << ']';
++          *failed_status = status;
+           return -1;
+         }
+       }
+       else {
+-        device = default_device(device_enum);
+-        if (!device) {
++        opened_device = default_device(device_enum);
++        if (!opened_device) {
++          // E_NOTFOUND here means "no playback device right now", not "this endpoint is gone"
++          *failed_status = AUDCLNT_E_ENDPOINT_CREATE_FAILED;
++          *failed_step = "no-default-device";
+           return -1;
+         }
+       }
++      device = std::move(opened_device);
+ 
++      *failed_step = "format";
++      audio_client_t opened_client;
+       for (const auto &format : formats) {
+-        if (format.channel_count != channels_out) {
++        if (format.channel_count != channels) {
+           BOOST_LOG(debug) << "Skipping audio format ["sv << format.name << "] with channel count ["sv
+-                           << format.channel_count << " != "sv << channels_out << ']';
++                           << format.channel_count << " != "sv << channels << ']';
+           continue;
+         }
+ 
+         BOOST_LOG(debug) << "Trying audio format ["sv << format.name << ']';
+-        audio_client = make_audio_client(device, format);
++        opened_client = make_audio_client(device, format);
+ 
+-        if (audio_client) {
++        if (opened_client) {
+           BOOST_LOG(debug) << "Found audio format ["sv << format.name << ']';
+-          channels = channels_out;
+           break;
+         }
+       }
+ 
+-      if (!audio_client) {
++      if (!opened_client) {
++        *failed_status = AUDCLNT_E_UNSUPPORTED_FORMAT;
+         BOOST_LOG(error) << "Couldn't find supported format for audio"sv;
+         return -1;
+       }
+ 
++      *failed_step = "buffer-size";
+       REFERENCE_TIME default_latency;
+-      audio_client->GetDevicePeriod(&default_latency, nullptr);
++      opened_client->GetDevicePeriod(&default_latency, nullptr);
+       default_latency_ms = default_latency / 1000;
+-      continuous_audio = continuous;
+ 
+       std::uint32_t frames;
+-      status = audio_client->GetBufferSize(&frames);
++      HRESULT status = opened_client->GetBufferSize(&frames);
+       if (FAILED(status)) {
++        *failed_status = status;
+         BOOST_LOG(error) << "Couldn't acquire the number of audio frames [0x"sv << util::hex(status).to_string_view() << ']';
+-
+         return -1;
+       }
+ 
+-      // *2 --> needs to fit double
+-      sample_buf = util::buffer_t<float> { std::max(frames, frame_size) * 2 * channels_out };
++      // *2 --> needs to fit double; the buffer is reused whenever it is already big enough
++      const auto needed = std::max(frames, frame_size) * 2 * channels;
++      if (sample_buf.size() == 0 || sample_buf.size() < needed) {
++        sample_buf = util::buffer_t<float> { needed };
++      }
+       sample_buf_pos = std::begin(sample_buf);
+ 
+-      status = audio_client->GetService(IID_IAudioCaptureClient, (void **) &audio_capture);
++      *failed_step = "capture-client";
++      audio_capture_t opened_capture;
++      status = opened_client->GetService(IID_IAudioCaptureClient, (void **) &opened_capture);
+       if (FAILED(status)) {
++        *failed_status = status;
+         BOOST_LOG(error) << "Couldn't initialize audio capture client [0x"sv << util::hex(status).to_string_view() << ']';
+-
+         return -1;
+       }
+ 
+-      status = audio_client->SetEventHandle(audio_event.get());
++      *failed_step = "event-handle";
++      status = opened_client->SetEventHandle(audio_event.get());
+       if (FAILED(status)) {
++        *failed_status = status;
+         BOOST_LOG(error) << "Couldn't set event handle [0x"sv << util::hex(status).to_string_view() << ']';
+-
+         return -1;
+       }
+ 
++      *failed_step = "mmcss";
++      if (mmcss_task_handle) {
++        AvRevertMmThreadCharacteristics(mmcss_task_handle);
++        mmcss_task_handle = NULL;
++      }
+       {
+         DWORD task_index = 0;
+         mmcss_task_handle = AvSetMmThreadCharacteristics("Pro Audio", &task_index);
+@@ -734,16 +790,73 @@ namespace platf::audio {
+         }
+       }
+ 
+-      status = audio_client->Start();
++      *failed_step = "start";
++      status = opened_client->Start();
+       if (FAILED(status)) {
++        *failed_status = status;
+         BOOST_LOG(error) << "Couldn't start recording [0x"sv << util::hex(status).to_string_view() << ']';
+ 
++        if (mmcss_task_handle) {
++          AvRevertMmThreadCharacteristics(mmcss_task_handle);
++          mmcss_task_handle = NULL;
++        }
+         return -1;
+       }
+ 
++      audio_client = std::move(opened_client);
++      audio_capture = std::move(opened_capture);
++      last_data_at = std::chrono::steady_clock::now();
+       return 0;
+     }
+ 
++    /**
++     * @brief Stops and releases everything the client owns, keeping the event handle and the sample buffer.
++     * @note Every failure path runs through here, so no half-initialized client is ever left behind.
++     */
++    void
++    teardown_client() {
++      if (audio_client) {
++        audio_client->Stop();
++      }
++
++      audio_capture.reset();
++      audio_client.reset();
++      device.reset();
++
++      if (mmcss_task_handle) {
++        AvRevertMmThreadCharacteristics(mmcss_task_handle);
++        mmcss_task_handle = NULL;
++      }
++
++      if (sample_buf.size() > 0) {
++        sample_buf_pos = std::begin(sample_buf);
++      }
++    }
++
++    capture_e
++    rebuild() override {
++      teardown_client();
++
++      HRESULT status = S_OK;
++      const char *step = "device";
++      if (open_client(&status, &step) == 0) {
++        return capture_e::ok;
++      }
++
++      teardown_client();
++
++      // Only an endpoint that is gone justifies opening the whole chain again
++      if (status == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) || status == AUDCLNT_E_DEVICE_INVALIDATED ||
++          status == AUDCLNT_E_SERVICE_NOT_RUNNING || status == AUDCLNT_E_ENDPOINT_CREATE_FAILED) {
++        BOOST_LOG(warning) << "Audio capture: the endpoint is gone at "sv << step << " [0x"sv << util::hex(status).to_string_view()
++                           << "], opening the chain again"sv;
++        return capture_e::reinit;
++      }
++
++      BOOST_LOG(warning) << "Audio capture: client rebuild failed at "sv << step << " [0x"sv << util::hex(status).to_string_view() << ']';
++      return capture_e::error;
++    }
++
+     ~mic_wasapi_t() override {
+       if (device_enum) {
+         device_enum->UnregisterEndpointNotificationCallback(&endpt_notification);
+@@ -839,7 +952,41 @@ namespace platf::audio {
+ 
+         sample_buf_pos += n;
+ 
++        last_data_at = std::chrono::steady_clock::now();
++
+         audio_capture->ReleaseBuffer(block_aligned.audio_sample_size);
++
++        // —— 0.3-06h H1：采集回调时刻（每 10 s 一窗）——
++        // 记录每次回调的墙钟、帧数、与上次回调的间隔。它只统计，不改变采集行为。
++        // 判据：ACAP maxgap 大 ↔ 采集线程被饿死；ACAP 干净而客户端 pgap 大 ↔ 网络成簇。
++        {
++          const long long now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
++                                     std::chrono::system_clock::now().time_since_epoch()).count();
++          static long long acap_last = 0, acap_win_start = 0;
++          static long long acap_cb = 0, acap_sumframes = 0, acap_maxgap = 0, acap_win_idx = 0;
++          if (acap_win_start == 0) {
++            acap_win_start = now_ms;
++            acap_last = now_ms;
++          }
++          if (acap_last != 0) {
++            const long long gap = now_ms - acap_last;
++            if (gap > acap_maxgap) {
++              acap_maxgap = gap;
++            }
++          }
++          acap_last = now_ms;
++          ++acap_cb;
++          acap_sumframes += (long long) block_aligned.audio_sample_size;
++          if (now_ms - acap_win_start >= 10000) {
++            BOOST_LOG(info) << "ACAP win=" << acap_win_idx << " cb=" << acap_cb
++                            << " maxgap=" << acap_maxgap << " sumframes=" << acap_sumframes;
++            ++acap_win_idx;
++            acap_cb = 0;
++            acap_sumframes = 0;
++            acap_maxgap = 0;
++            acap_win_start = now_ms;
++          }
++        }
+       }
+ 
+       if (status == AUDCLNT_E_DEVICE_INVALIDATED) {
+@@ -871,6 +1018,11 @@ namespace platf::audio {
+     int channels;
+     bool continuous_audio;
+ 
++    // In-place re-initialization keeps these: only the IAudioClient is replaced
++    std::uint32_t frame_size = 0;
++    std::optional<std::wstring> selected_device_id;
++    std::optional<std::chrono::steady_clock::time_point> last_data_at;
++
+     HANDLE mmcss_task_handle = NULL;
+   };
+ 
+@@ -1151,14 +1303,7 @@ namespace platf::audio {
+     }
+ 
+     void
+-    log_set_default_endpoint_failure(const std::string &sink, int role, HRESULT status, bool expected = false) {
+-      if (expected) {
+-        // a retry while the device is still away: nothing to act on
+-        BOOST_LOG(debug) << "Couldn't set ["sv << sink << "] to role ["sv << role << "]: 0x"sv
+-                         << util::hex(status).to_string_view();
+-        return;
+-      }
+-
++    log_set_default_endpoint_failure(const std::string &sink, int role, HRESULT status) {
+       if (status == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) || status == E_INVALIDARG) {
+         BOOST_LOG(warning) << "Audio sink not found: "sv << sink;
+       }
+@@ -1206,12 +1351,6 @@ namespace platf::audio {
+     restore_assigned_sink() {
+       std::lock_guard lock { assigned_sink_mutex };
+ 
+-      // An assignment that still waits for its device belongs to the restore flow, not to the running
+-      // stream: re-selecting it here would undo the roles the restore already moved back.
+-      if (restore_pending.load()) {
+-        return;
+-      }
+-
+       const auto &sink = assigned_sink;
+       if (!config::audio.keep_sink_default || sink.empty()) {
+         return;
+@@ -1369,66 +1508,10 @@ namespace platf::audio {
+         return true;
+       }
+ 
+-      if (restore_locked(false)) {
+-        return true;
+-      }
+-
+-      // The device may have returned between the failed attempt and the pending flag: one more attempt
+-      // covers that; the later ones come from the device notifications.
+-      schedule_restore_retry();
+-      // True as well: false makes the callers assign the sink themselves, which would drop the pending restore.
+-      return true;
+-    }
+-
+-    bool
+-    has_assigned_sink() override {
+-      std::lock_guard lock { assigned_sink_mutex };
+-      return !assigned_sink.empty();
+-    }
+-
+-    void
+-    capture_original_defaults() override {
+-      std::lock_guard lock { assigned_sink_mutex };
+-
+-      // A pending restore keeps the true original in its chain, and an active assignment means the
+-      // live default is one Sunshine chose itself: neither situation needs a snapshot.
+-      if (restore_pending || assigned_sink_device_id) {
+-        return;
+-      }
+-
+-      auto roles = capture_default_device_roles();
+-      if (!roles) {
+-        return;
+-      }
+-
+-      pre_switch_original_roles = std::move(*roles);
+-      pre_switch_roles_captured_at = std::chrono::steady_clock::now();
+-      BOOST_LOG(debug) << "Captured the default audio roles before the display switch";
+-    }
+-
+-  private:
+-    /**
+-     * @brief Move the default roles that still point at the assigned sink back to their originals.
+-     *        A role whose original device is away (the display it is attached to is off, it is unplugged)
+-     *        stays on the assigned sink and the whole assignment is kept, so the attempt triggered by
+-     *        the device coming back can finish the restore.
+-     * @pre `assigned_sink_mutex` is held.
+-     * @param retry True for an attempt triggered by a device event: a failure is expected then and logged quietly.
+-     * @return True when nothing is left to restore.
+-     */
+-    bool
+-    restore_locked(bool retry) {
+       bool restored_any {};
+-      bool waiting_for_device {};
+       for (int role = 0; role < (int) ERole_enum_count; ++role) {
+         auto current_device_id = default_device_id_for_role(role);
+-        if (!current_device_id) {
+-          // not readable right now, the devices are still changing: look again on the next event
+-          waiting_for_device = true;
+-          continue;
+-        }
+-        // the user moved this role elsewhere: it is theirs now
+-        if (*current_device_id != *assigned_sink_device_id) {
++        if (!current_device_id || *current_device_id != *assigned_sink_device_id) {
+           continue;
+         }
+ 
+@@ -1439,159 +1522,55 @@ namespace platf::audio {
+ 
+         auto status = policy->SetDefaultEndpoint(original_device_id->c_str(), (ERole) role);
+         if (FAILED(status)) {
+-          log_set_default_endpoint_failure("the original audio sink"s, role, status, retry);
+-          waiting_for_device = true;
++          log_set_default_endpoint_failure("the original audio sink"s, role, status);
+           continue;
+         }
+ 
+         restored_any = true;
+       }
+ 
+-      const bool was_waiting = restore_pending.load();
+-      restore_pending = waiting_for_device;
+-      if (waiting_for_device) {
+-        if (!was_waiting) {
+-          BOOST_LOG(info) << "The original audio sink is unavailable after streaming; "
+-                             "it will be made the default again when its device returns"sv;
+-        }
+-        return false;
+-      }
+-
+-      if (retry && restored_any) {
+-        BOOST_LOG(info) << "The original audio sink returned: its default roles are restored"sv;
+-      }
+-      else {
+-        BOOST_LOG(debug) << (restored_any ?
+-                               "Restored the original audio sink roles after streaming"sv :
+-                               "Skipped audio sink restoration because no assigned role changed"sv);
+-      }
++      BOOST_LOG(debug) << (restored_any ?
++                             "Restored the original audio sink roles after streaming"sv :
++                             "Skipped audio sink restoration because no assigned role changed"sv);
+       assigned_sink.clear();
+       assigned_sink_device_id.reset();
+       original_default_device_roles.clear();
+       return true;
+     }
+ 
+-    /**
+-     * @brief Queue one attempt of the pending restore. Safe on the MMDevice callback thread and on
+-     *        the stream teardown: it never calls COM and never waits.
+-     */
+-    void
+-    schedule_restore_retry() {
+-      if (!restore_pending.load()) {
+-        return;
+-      }
+-
+-      std::lock_guard lock { restore_retry_mutex };
+-      if (shutting_down) {
+-        return;
+-      }
+-
+-      // finished attempts are dropped; the queued and running ones are waited for at destruction
+-      std::erase_if(restore_retry_tasks, [](std::future<void> &task) {
+-        return task.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+-      });
+-      restore_retry_tasks.push_back(task_pool.push([this] { restore_retry(); }));
+-    }
+-
+-    /**
+-     * @brief One attempt of the pending restore, run by the task pool after a device event.
+-     */
+-    void
+-    restore_retry() {
+-      co_init_t co_init;
+-      if (!co_init.initialized()) {
+-        BOOST_LOG(warning) << "Couldn't initialize COM to restore the original audio sink: [0x"sv
+-                           << util::hex(co_init.result()).to_string_view() << ']';
+-        return;
+-      }
+-
++    bool
++    has_assigned_sink() override {
+       std::lock_guard lock { assigned_sink_mutex };
+-      if (!restore_pending.load() || assigned_sink.empty() || !assigned_sink_device_id) {
+-        return;
+-      }
+-
+-      restore_locked(true);
++      return !assigned_sink.empty();
+     }
+ 
++  private:
+     int
+     set_sink_locked(const std::string &sink) {
+-      // The previous assignment goes back when the new one fails: the callers ignore that error, and a
+-      // restore still waiting for its device has to stay pending so it completes when the device returns.
+-      auto previous_assigned_sink = assigned_sink;
+-      const auto previous_assigned_device_id = assigned_sink_device_id;
+-      auto previous_original_roles = std::move(original_default_device_roles);
+-      const auto give_previous_assignment_back = [&] {
+-        assigned_sink = std::move(previous_assigned_sink);
+-        assigned_sink_device_id = previous_assigned_device_id;
+-        original_default_device_roles = std::move(previous_original_roles);
+-      };
+       assigned_sink.clear();
+       assigned_sink_device_id.reset();
++      original_default_device_roles.clear();
+ 
+       auto device_id = set_format(sink);
+       if (!device_id) {
+-        give_previous_assignment_back();
+         return -1;
+       }
+ 
+-      // The roles as they are right now are where a failed assignment rolls back to.
+-      auto rollback_device_roles = capture_default_device_roles();
+-      if (!rollback_device_roles) {
+-        give_previous_assignment_back();
++      auto original_device_roles = capture_default_device_roles();
++      if (!original_device_roles) {
+         return -1;
+       }
+ 
+-      // What the roles go back to at the end of the stream. A restore still waiting for its device
+-      // hands its history over: the roles that point at the old assignment keep their true original
+-      // instead of recording that assignment as the pre-stream default.
+-      auto restore_device_roles = *rollback_device_roles;
+-      if (previous_assigned_device_id && previous_original_roles.size() == restore_device_roles.size()) {
+-        for (std::size_t role = 0; role < restore_device_roles.size(); ++role) {
+-          auto &device_role = restore_device_roles[role];
+-          if (device_role && *device_role == *previous_assigned_device_id && previous_original_roles[role]) {
+-            device_role = previous_original_roles[role];
+-          }
+-        }
+-      }
+-      else {
+-        // Without a pending chain to inherit, the roles captured before the display switch are the
+-        // true originals: the live capture only sees what Windows moved the default to after the
+-        // switch removed the device.
+-        apply_pre_switch_roles_snapshot(restore_device_roles);
+-      }
+-
+-      if (set_default_device_roles(*device_id, sink, *rollback_device_roles)) {
+-        give_previous_assignment_back();
++      if (set_default_device_roles(*device_id, sink, *original_device_roles)) {
+         return -1;
+       }
+ 
+       assigned_sink = sink;
+       assigned_sink_device_id = *device_id;
+-      original_default_device_roles = std::move(restore_device_roles);
+-      pre_switch_original_roles.clear();
+-      // The new assignment owns the default: no restore attempt may move it during the stream.
+-      restore_pending = false;
++      original_default_device_roles = std::move(*original_device_roles);
+       return 0;
+     }
+ 
+-    /**
+-     * @brief Prefer the roles captured before the display switch over the ones captured now.
+-     *        The snapshot stays until an assignment succeeds with it, so a failed one can be retried.
+-     * @pre `assigned_sink_mutex` is held.
+-     */
+-    void
+-    apply_pre_switch_roles_snapshot(std::vector<std::optional<std::wstring>> &roles) {
+-      const bool fresh = pre_switch_original_roles.size() == roles.size() &&
+-                         std::chrono::steady_clock::now() - pre_switch_roles_captured_at < std::chrono::seconds { 30 };
+-      if (fresh) {
+-        for (std::size_t role = 0; role < roles.size(); ++role) {
+-          if (pre_switch_original_roles[role]) {
+-            roles[role] = std::move(pre_switch_original_roles[role]);
+-          }
+-        }
+-      }
+-    }
+-
+   public:
+     void
+     notify_virtual_sink_managed() {
+@@ -1894,43 +1873,20 @@ namespace platf::audio {
+     }
+ 
+     ~audio_control_t() override {
+-      std::vector<std::future<void>> pending_retries;
+-      {
+-        std::lock_guard lock { restore_retry_mutex };
+-        shutting_down = true;
+-        pending_retries = std::move(restore_retry_tasks);
+-      }
+-
+       if (device_arrival_registered && device_enum) {
+         device_enum->UnregisterEndpointNotificationCallback(&device_arrival);
+       }
+-
+-      // the attempts reference this object, so they must be over before it goes away.
+-      // A restore still waiting for its device is dropped here without a word.
+-      for (auto &task : pending_retries) {
+-        task.wait();
+-      }
+     }
+ 
+     policy_t policy;
+     audio::device_enum_t device_enum;
+     audio_default_wait::gate_t default_output_gate;
+-    device_arrival_t device_arrival { default_output_gate, [this] { schedule_restore_retry(); } };
++    device_arrival_t device_arrival { default_output_gate };
+     bool device_arrival_registered = false;
+     std::string assigned_sink;
+     std::optional<std::wstring> assigned_sink_device_id;
+     std::vector<std::optional<std::wstring>> original_default_device_roles;
+     std::mutex assigned_sink_mutex;
+-    // the default roles captured before a display switch removed their device; set_sink() prefers
+-    // them over a live capture, which only sees what Windows moved the default to. Guarded by the mutex.
+-    std::vector<std::optional<std::wstring>> pre_switch_original_roles;
+-    std::chrono::steady_clock::time_point pre_switch_roles_captured_at {};
+-    // set while a restore waits for the original device; read without the mutex on the MMDevice callback thread
+-    std::atomic_bool restore_pending { false };
+-    // guards the queued attempts and `shutting_down`; never held across a COM call
+-    std::mutex restore_retry_mutex;
+-    std::vector<std::future<void>> restore_retry_tasks;
+-    bool shutting_down = false;
+     std::chrono::steady_clock::time_point last_virtual_sink_notification {};
+     std::mutex last_virtual_sink_notification_mutex;
+ 

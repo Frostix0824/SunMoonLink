@@ -14,6 +14,7 @@ static const PROPERTYKEY kFriendlyName = {
 #include "Limelight.h"
 
 #include <atomic>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -208,6 +209,16 @@ std::atomic<long long> g_winInFrames{0}, g_winOutFrames{0};
 // 说明音频不是在 5 ms 均匀到达，而是一段空、一段成簇。这个字段就是把「成簇」量出来：
 // 本窗内相邻两次 RingPush 间隔 >200 ms 的最大值。它只统计，不改变任何行为。
 std::atomic<long long> g_lastPushMs{0}, g_winPktGapMax{0};
+// 0.3-06h H2：只报最大值不够用（最大值分不清「一次 700 ms」和「一堆 250 ms」），
+// 所以本窗把每个包间隙都记下来，窗口结束时算 max / p95 / n>100ms。
+// 200 包/s × 10 s ≈ 2000 个样本，数组留 4 倍余量；写方是库的回调线程，读方是统计打印。
+static const int kGapHistMax = 8192;
+int g_gapHist[kGapHistMax];
+std::atomic<int> g_gapHistN{0};
+std::atomic<long long> g_gapMax{0};
+std::atomic<long long> g_gapN100{0};
+// 0.3-06h H3：首包到达的墙钟时刻（epoch ms），用来和主机 AENC pkt=1 对齐。
+std::atomic<long long> g_firstPktWall{0};
 std::atomic<long long> g_inFrames{0}, g_outFrames{0};
 // G4：被削掉、被丢掉的帧也要从「入」里扣掉，ppm 才是真漂移而不是「削了多少」。
 std::atomic<long long> g_winTrimFrames{0}, g_trimFrames{0};
@@ -233,6 +244,14 @@ long long NowMs() {
     static const auto t0 = std::chrono::steady_clock::now();
     return std::chrono::duration_cast<std::chrono::milliseconds>(
                std::chrono::steady_clock::now() - t0).count();
+}
+
+// 0.3-06h H3：墙钟（epoch ms）。跟 NowMs 不同，这个是「和主机同一个时间轴」的量，
+// 只用在首包对齐上：主机 AENC pkt=1 与本端首包到达各打一个墙钟，两者相减得到本会话的
+// 时钟偏移（再扣掉 RTT/2）。窗口比较一律走这个偏移，不直接拿两台的墙钟当同一把尺。
+long long WallMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
 int RingMs() {
@@ -262,13 +281,24 @@ long long TrimRing(int frames);
 // 注意：不许因此调大 kRingCapMs，上限仍是 200 ms。
 void RingPush(const int16_t* frames, int n) {
     if (n <= 0) return;
-    // 0.3-06g：量包到达间隙（成簇/空档），只统计不改行为。
+    // 0.3-06h H2：量包到达间隙（成簇/空档），只统计不改行为。
     {
         const long long now = NowMs();
         const long long prev = g_lastPushMs.exchange(now);
         if (prev != 0) {
             const long long gap = now - prev;
-            if (gap > 200 && gap > g_winPktGapMax.load()) g_winPktGapMax.store(gap);
+            const int slot = g_gapHistN.fetch_add(1);
+            if (slot < kGapHistMax) g_gapHist[slot] = (int)(gap > INT_MAX ? INT_MAX : gap);
+            if (gap > g_gapMax.load()) g_gapMax.store(gap);
+            if (gap > 100) g_gapN100.fetch_add(1);
+        } else {
+            // 本会话第一个包：打一个墙钟，用来和主机 AENC pkt=1 对齐（H3）。
+            const long long wall = WallMs();
+            long long expect = 0;
+            if (g_firstPktWall.compare_exchange_strong(expect, wall)) {
+                std::printf("AUDIO firstpkt wall=%lld\n", wall);
+                std::fflush(stdout);
+            }
         }
     }
     // G1：入环帧数（含後面顶满被丢的那部分）
@@ -1052,6 +1082,10 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
         g_winRingMax = -1;
         g_winPktGapMax.store(0);
         g_lastPushMs.store(0);
+        g_gapHistN.store(0);
+        g_gapMax.store(0);
+        g_gapN100.store(0);
+        g_firstPktWall.store(0);
         g_winBufSum = g_winBufN = 0;
         g_winStartMs = NowMs();
         g_winPktLast = g_winLostLast = 0;
@@ -1206,6 +1240,7 @@ void AudioPrintStatsIfDue() {
     int bufMin = -1, bufMax = -1, bufAvg = -1;
     int ringMax = -1;
     long long pkGapMax = 0;
+    long long gapMax = 0, gapP95 = 0, gapN100 = 0;
     int resampPpm = 0;
     {
         std::lock_guard<std::mutex> lk(g_winMtx);
@@ -1225,6 +1260,19 @@ void AudioPrintStatsIfDue() {
         winTrimFrames = g_winTrimFrames.exchange(0);
         resampPpm = (int)lrint(g_resampPpm);
         pkGapMax = g_winPktGapMax.exchange(0);
+        // H2：本窗间隙分布。p95 用 nth_element 取，不做全排序（窗口里 ~2000 个样本）。
+        gapN100 = g_gapN100.exchange(0);
+        gapMax = g_gapMax.exchange(0);
+        {
+            const int gn = g_gapHistN.exchange(0);
+            const int usable = gn < kGapHistMax ? gn : kGapHistMax;
+            if (usable > 0) {
+                std::vector<int> tmp(g_gapHist, g_gapHist + usable);
+                const size_t kth = (size_t)((usable - 1) * 0.95);
+                std::nth_element(tmp.begin(), tmp.begin() + kth, tmp.end());
+                gapP95 = tmp[kth];
+            }
+        }
         bufMin = g_winBufMin;
         bufMax = g_winBufMax;
         bufAvg = g_winBufN > 0 ? (int)(g_winBufSum / g_winBufN) : -1;
@@ -1253,10 +1301,13 @@ void AudioPrintStatsIfDue() {
     // 重新预缓冲就完全看不见，"不丢点"无法被证明。这里并进主行，写成「本窗 / 累计」：
     // 斜杠前是这一窗（10 s）内新增的次数，斜杠后是本次 AudioInit 以来的总数。
     // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm=%lld resamp=%d pgap=%lld buf=%d/%d/%d ms in=%lld out=%lld dev=%s und=%lld\n",
+    // 0.3-06h H2：pgap 改成 max / p95 / n>100ms。最大值单看分不清「一次长空档」和
+    // 「一堆 100–200 ms 的小空档」，p95 和计数才看得出是成簇还是偶发。
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld dev=%s und=%lld\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
                 realigns, g_realigns.load(), fade, g_jbufTargetMs, g_jbufPeakMs, ringMax, ppm,
-                resampPpm, pkGapMax, bufMin, bufAvg, bufMax, winIn, winOut, Narrow(g_devName).c_str(), g_underruns.load());
+                resampPpm, gapMax, gapP95, gapN100, bufMin, bufAvg, bufMax, winIn, winOut,
+                Narrow(g_devName).c_str(), g_underruns.load());
     if (drops > 0) {
         std::printf("        audio drops=%lld realigns=%lld（缓冲满丢帧/重新预缓冲，本卡口径该为 0）\n",
                     drops, realigns);

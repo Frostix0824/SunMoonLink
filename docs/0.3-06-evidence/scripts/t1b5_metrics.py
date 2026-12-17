@@ -57,6 +57,8 @@ ASTAT_RE = re.compile(
     r'reopen=(\d+) trim=(\d+) realigns=(\d+)/(\d+)'
     r'(?: fade=(\d+) jbuf=(\d+)/(\d+))?'
     r'(?: ring=(\d+))?(?: ppm=(-?\d+))?(?: resamp=(-?\d+))?'
+    # 0.3-06h H2：pgap 由单个累计值改为 max/p95/n>100ms 三量（单包间隙分布）
+    r'(?: pgap max=(\d+) p95=(\d+) n>100ms=(\d+))?'
     r' buf=(-?\d+)/(-?\d+)/(-?\d+)')
 
 
@@ -76,7 +78,10 @@ def load_astat(log):
                     'ring': int(m.group(14)) if m.group(14) else None,
                     'ppm': int(m.group(15)) if m.group(15) else None,
                     'resamp': int(m.group(16)) if m.group(16) else None,
-                    'buf': (int(m.group(17)), int(m.group(18)), int(m.group(19))),
+                    # (max, p95, n>100ms)；老日志无此段，留 None
+                    'pgap': ((int(m.group(17)), int(m.group(18)), int(m.group(19)))
+                             if m.group(17) is not None else None),
+                    'buf': (int(m.group(20)), int(m.group(21)), int(m.group(22))),
                 })
     return rows
 
@@ -93,6 +98,8 @@ def fmt_astat(r):
         s += ' ring=%d' % r['ring']
     if r['ppm'] is not None:
         s += ' ppm=%d resamp=%d' % (r['ppm'], r['resamp'] or 0)
+    if r.get('pgap'):
+        s += ' pgap max=%d p95=%d n>100ms=%d' % r['pgap']
     s += ' buf=%d/%d/%d' % r['buf']
     return s
 
