@@ -219,6 +219,14 @@ std::atomic<long long> g_gapMax{0};
 std::atomic<long long> g_gapN100{0};
 // 0.3-06h H3：首包到达的墙钟时刻（epoch ms），用来和主机 AENC pkt=1 对齐。
 std::atomic<long long> g_firstPktWall{0};
+// 0.3-06k K0/K2：起播打点（相对 g_audioStartMs 的毫秒）与瞬态监测。
+//   firstpkt = 第一个音频包进入 AudioPush 的时刻；firstout = 第一次真把非静音帧写进声卡的时刻。
+//   rgap     = 渲染线程两次 GetBuffer 的间隔（>100 ms 单独计数），用来分清「渲染停顿」与「收包停顿」。
+//   pdup     = 单次 AudioPush 内部耗时（解码+入环），大了说明收包线程被处理逻辑拖住。
+std::atomic<long long> g_firstPktMs{-1}, g_firstOutMs{-1};
+std::atomic<long long> g_devReadyMs{-1};
+std::atomic<long long> g_lastRenderMs{0}, g_winRenderGapMax{0}, g_winRenderGapN100{0};
+std::atomic<long long> g_winPushDurMax{0};
 std::atomic<long long> g_inFrames{0}, g_outFrames{0};
 // G4：被削掉、被丢掉的帧也要从「入」里扣掉，ppm 才是真漂移而不是「削了多少」。
 std::atomic<long long> g_winTrimFrames{0}, g_trimFrames{0};
@@ -927,6 +935,16 @@ void RenderLoop() {
         UINT32 pad = 0;
         if (FAILED(g_client->GetCurrentPadding(&pad))) break;
         const UINT32 avail = g_bufferFrames > pad ? g_bufferFrames - pad : 0;
+        // K2：渲染侧节奏。两次进入回调的间隔 >100 ms 单独计数，最大值进 ASTAT 的 rgap。
+        {
+            const long long now = NowMs();
+            const long long last = g_lastRenderMs.exchange(now);
+            if (last > 0) {
+                const long long d = now - last;
+                if (d > g_winRenderGapMax.load()) g_winRenderGapMax.store(d);
+                if (d > 100) g_winRenderGapN100.fetch_add(1);
+            }
+        }
         if (avail == 0) {
             sml::AudioPrintStatsIfDue();
             continue;
@@ -969,6 +987,11 @@ void RenderLoop() {
             std::memset(buf, 0, (size_t)avail * kOutChannels * sizeof(int16_t));
         }
         g_render->ReleaseBuffer(avail, 0);
+        // K0：第一次真的把「非预缓冲补的静音」写进声卡的时刻，就是第一声。
+        if (filled > 0) {
+            long long expect = -1;
+            g_firstOutMs.compare_exchange_strong(expect, NowMs() - g_audioStartMs);
+        }
         // G1：真正交给声卡的帧数（含预缓冲期间补的静音），这就是设备时钟的刻度。
         if (g_dumpF) {
             std::fwrite(buf, sizeof(int16_t) * kOutChannels, (size_t)avail, g_dumpF);
@@ -1036,6 +1059,13 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
     g_fadeActive = false;
     g_fades.store(0);
     g_audioStartMs = NowMs();
+    g_firstPktMs.store(-1);
+    g_firstOutMs.store(-1);
+    g_devReadyMs.store(-1);
+    g_lastRenderMs.store(0);
+    g_winRenderGapMax.store(0);
+    g_winRenderGapN100.store(0);
+    g_winPushDurMax.store(0);
     {
         char envbuf[8] = {0};
         g_stallTest = GetEnvironmentVariableA("SML_AUDIO_STALL_TEST", envbuf, sizeof(envbuf)) > 0 &&
@@ -1109,8 +1139,9 @@ void AudioStart() {
         if (g_dumpF) std::printf("AUDIO dump: %s（写声卡 PCM 原样落盘）\n", dp);
     }
     g_thread = std::thread(RenderLoop);
-    std::printf("AUDIO stream started（共享模式，目标缓冲 %d ms，上限 %d ms）\n", kPrebufferMs,
-                kRingCapMs);
+    g_devReadyMs.store(NowMs() - g_audioStartMs);
+    std::printf("AUDIO stream started（共享模式，目标缓冲 %d ms，上限 %d ms，就绪于 t+%lld ms）\n",
+                kPrebufferMs, kRingCapMs, g_devReadyMs.load());
 }
 
 void AudioStop() {
@@ -1160,6 +1191,12 @@ void AudioCleanup() {
 void AudioPush(char* data, int len) {
     if (!g_active.load() || !g_dec) return;
     const long long now = NowMs();
+    const long long pushT0 = now;
+    if (len > 0 && g_firstPktMs.load() < 0) {
+        long long expect = -1;
+        g_firstPktMs.compare_exchange_strong(expect, now - g_audioStartMs);
+        g_firstPktWall.store(WallMs());
+    }
     ApplyTrimIfNeeded();  // A3：进水端也看一眼水位，别等环形缓冲被突发撑满才削
 
     if (len <= 0) {
@@ -1179,6 +1216,7 @@ void AudioPush(char* data, int len) {
         g_winPlc.fetch_add(1);
         MarkStress();
         BufSample();
+        if (NowMs() - pushT0 > g_winPushDurMax.load()) g_winPushDurMax.store(NowMs() - pushT0);
         return;
     }
 
@@ -1205,6 +1243,7 @@ void AudioPush(char* data, int len) {
                         g_failStreak, since);
         }
         BufSample();
+        if (NowMs() - pushT0 > g_winPushDurMax.load()) g_winPushDurMax.store(NowMs() - pushT0);
         return;
     }
 
@@ -1226,6 +1265,7 @@ void AudioPush(char* data, int len) {
         std::fflush(stdout);
     }
     BufSample();
+    if (NowMs() - pushT0 > g_winPushDurMax.load()) g_winPushDurMax.store(NowMs() - pushT0);
 }
 
 bool AudioActive() { return g_active.load(); }
@@ -1241,6 +1281,7 @@ void AudioPrintStatsIfDue() {
     int ringMax = -1;
     long long pkGapMax = 0;
     long long gapMax = 0, gapP95 = 0, gapN100 = 0;
+    long long rgapMax = 0, rgapN100 = 0, pushDurMax = 0;
     int resampPpm = 0;
     {
         std::lock_guard<std::mutex> lk(g_winMtx);
@@ -1277,6 +1318,9 @@ void AudioPrintStatsIfDue() {
         bufMax = g_winBufMax;
         bufAvg = g_winBufN > 0 ? (int)(g_winBufSum / g_winBufN) : -1;
         ringMax = g_winRingMax;
+        rgapMax = g_winRenderGapMax.exchange(0);
+        rgapN100 = g_winRenderGapN100.exchange(0);
+        pushDurMax = g_winPushDurMax.exchange(0);
         g_winBufMin = g_winBufMax = -1;
         g_winRingMax = -1;
         g_winBufSum = g_winBufN = 0;
@@ -1295,6 +1339,10 @@ void AudioPrintStatsIfDue() {
     const long long recvKbps = elapsed > 0 ? bytes * 8 / elapsed : 0;
     // G1/G4：本窗实测漂移。正数=入比出快（环在涨），负数=出比入快（环在干）。
     // 被削掉/被丢掉的帧不算「放出去了」，所以要从入里扣掉，否则 ppm 会变成「削了多少」。
+    // 0.3-06k K1：这个字段 06g 起叫 ppm，但它是「实测漂移」不是「调节量」，两回事，
+    // 容易和 resamp= 混淆（resamp 是限幅后的调节命令，恒在 ±10000 内）。改名 ppm_raw。
+    // 语义：本 10 s 窗口内 (净入帧 - 播出帧) / 播出帧 × 1e6，含环缓冲排空/填充，无量程限制；
+    // 起播那窗恒为大负数（预缓冲 60 ms 被一次性放空），不代表任何缺陷。
     const long long netIn = winIn - winTrimFrames - drops;
     const long long ppm = winOut > 0 ? (netIn - winOut) * 1000000LL / winOut : 0;
     // D1（0.3-06d）：realigns 必须有出口。原来只在 drops>0 时打第二行，没丢帧但发生过
@@ -1303,10 +1351,13 @@ void AudioPrintStatsIfDue() {
     // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
     // 0.3-06h H2：pgap 改成 max / p95 / n>100ms。最大值单看分不清「一次长空档」和
     // 「一堆 100–200 ms 的小空档」，p95 和计数才看得出是成簇还是偶发。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld dev=%s und=%lld\n",
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
                 realigns, g_realigns.load(), fade, g_jbufTargetMs, g_jbufPeakMs, ringMax, ppm,
                 resampPpm, gapMax, gapP95, gapN100, bufMin, bufAvg, bufMax, winIn, winOut,
+                g_devReadyMs.load(), g_firstPktMs.load(), g_firstOutMs.load(),
+                g_firstPktWall.load(),
+                rgapMax, rgapN100, pushDurMax,
                 Narrow(g_devName).c_str(), g_underruns.load());
     if (drops > 0) {
         std::printf("        audio drops=%lld realigns=%lld（缓冲满丢帧/重新预缓冲，本卡口径该为 0）\n",
