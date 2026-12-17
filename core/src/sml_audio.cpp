@@ -209,6 +209,9 @@ std::atomic<long long> g_winInFrames{0}, g_winOutFrames{0};
 // 说明音频不是在 5 ms 均匀到达，而是一段空、一段成簇。这个字段就是把「成簇」量出来：
 // 本窗内相邻两次 RingPush 间隔 >200 ms 的最大值。它只统计，不改变任何行为。
 std::atomic<long long> g_lastPushMs{0}, g_winPktGapMax{0};
+// 0.3-06l L1 用：最近一次音频入环的绝对时刻，只在进程启动时为 0，不随 10s 统计窗清零。
+// g_lastPushMs 是窗口内间隙统计用的，每窗会归零，不能拿来判"多久没包"。
+static std::atomic<long long> g_lastPktMsEver{0};
 // 0.3-06h H2：只报最大值不够用（最大值分不清「一次 700 ms」和「一堆 250 ms」），
 // 所以本窗把每个包间隙都记下来，窗口结束时算 max / p95 / n>100ms。
 // 200 包/s × 10 s ≈ 2000 个样本，数组留 4 倍余量；写方是库的回调线程，读方是统计打印。
@@ -292,6 +295,7 @@ void RingPush(const int16_t* frames, int n) {
     // 0.3-06h H2：量包到达间隙（成簇/空档），只统计不改行为。
     {
         const long long now = NowMs();
+        g_lastPktMsEver.store(now);
         const long long prev = g_lastPushMs.exchange(now);
         if (prev != 0) {
             const long long gap = now - prev;
@@ -1269,6 +1273,9 @@ void AudioPush(char* data, int len) {
 }
 
 bool AudioActive() { return g_active.load(); }
+
+// 0.3-06l L1：会话断线判定要看「音频还在不在走」。返回最近一次入环的时刻（毫秒，0=还没有包）。
+long long AudioLastPacketMs() { return g_lastPktMsEver.load(); }
 
 void AudioPrintStatsIfDue() {
     if (!g_active.load()) return;
