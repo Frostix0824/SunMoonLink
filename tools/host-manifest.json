@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "audio-capture-instr-0.3-06h",
-  "activeWhy": "0.3-06h H1：上游空档归因的测量版。采集回调每 10 s 打 ACAP（cb/maxgap/sumframes），opus 编码后逐包写 AENC（pkt/t），两边时间戳对齐用。行为未改：仍是事件驱动采集、编码发包路径、缓冲、码率都没动，只是多两行时间戳。",
+  "active": "audio-idle-vs-stall-0.3-06i",
+  "activeWhy": "0.3-06i P0：主机采集假成功与硬卡死。把「2 s 无包即重建」改成先判空闲/卡死（枚举 IAudioSessionManager2 活跃会话）：端点空闲只补静音不重建，有活跃渲染流却不供包才重建；重建成功判据改成 300 ms 内真出包；连续 5 次失败升级整链重建并打 ERROR；MMCSS 先清错误码再取；新增 AOUT 10 s 窗口（pkt/gap/enc_us p95）。",
   "updatedAt": "2026-12-17",
   "entries": [
+    {
+      "id": "audio-idle-vs-stall-0.3-06i",
+      "applicableVersion": "0.3-06i 主机采集假成功与硬卡死（空闲/卡死区分 + 真出包判据）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 312430401,
+      "sha256": "F36304569794E6853B0236E75EE859DB582D9D33BD50DEF237324D794BB41ABF",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.3-06i",
+        "versionStamp": "",
+        "commit": "8c87f8bf",
+        "commitRepo": "Sunshine-Foundation（sml-base + 0.3-06i 空闲判定/真出包判据/AOUT，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-17 13:30",
+        "copiedIntoRepo": "2026-12-17 13:31"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；src/platform/windows/audio.cpp：endpoint_has_active_session() 区分空闲/卡死、verify_real_samples() 300 ms 真出包判据、idle 每 10 s 一条 warning（带 GetNextPacketSize 返回值与 packet_size）、MMCSS SetLastError(0)+task_index 日志、ACAP 保持；src/audio.cpp：连续 5 次失败整链重建 + ERROR 'host audio unavailable: capture stalled (attempts=N)'、AOUT win/pkt/gap/enc_us 每 10 s 一行、AENC 保持"
+      },
+      "evidence": "D:\\dev_fork\\Sunshine-Foundation\\build\\sunshine.exe 与 host/sunshine.exe 同 size 同 SHA256（312,430,401 / F3630456…）；证据见 docs/0.3-06-evidence/T1b26-*.log"
+    },
     {
       "id": "audio-capture-instr-0.3-06h",
       "applicableVersion": "0.3-06h 上游空档归因（采集回调/发包时刻插桩，只量不改）",
