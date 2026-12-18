@@ -134,3 +134,11 @@ if(FFMPEG_DLLS)
         COMMENT "Copying FFmpeg runtime DLLs next to smcore.exe")
 endif()
 
+
+# 0.3-06m：修剪/插段决策离线单测（纯函数 + 接缝连续性）。
+# 不连真机、不造假饥饿开关；产品二进制里没有这个入口。
+add_executable(sml_policy_test tests/trim_policy_test.cpp)
+target_include_directories(sml_policy_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(sml_policy_test PRIVATE /utf-8 /W3 /permissive-)
+endif()
