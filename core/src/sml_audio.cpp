@@ -489,6 +489,8 @@ const char* WTagName(int t) {
 std::atomic<long long> g_wtag[kWTagCount];
 std::atomic<long long> g_winWtag[kWTagCount];
 std::atomic<long long> g_holeEvents{0};   // 累计"解出来的块里带洞"的次数
+int g_curPktLen = -1;                     // 当前解码的这一包字节数（-1 = 未知/PLC）
+unsigned g_curPktToc = 0;                 // 当前包的 TOC 首字节（带宽/帧长配置在高 5 bit）
 double g_lastWritten = 0.0;               // 上一次入环的最后一个样本（归一化），只给接缝日志用
 
 void RingWriteEx(const int16_t* frames, int n, int tag, bool headFade, bool tailFade, bool log) {
@@ -521,8 +523,8 @@ void RingWriteEx(const int16_t* frames, int n, int tag, bool headFade, bool tail
     if (log) {
         const double head = (double)src[0] / 32768.0;
         const double seam = std::fabs(head - g_lastWritten);
-        std::printf("AWRITE tag=%s frames=%d allzero=%d seam=%.4f\n", WTagName(tag), n,
-                    allZero ? 1 : 0, seam);
+        std::printf("AWRITE tag=%s frames=%d allzero=%d seam=%.4f plen=%d toc=0x%02x\n",
+                    WTagName(tag), n, allZero ? 1 : 0, seam, g_curPktLen, g_curPktToc);
         std::fflush(stdout);
     }
     g_wtag[tag].fetch_add(1);
@@ -1034,6 +1036,10 @@ void PushFrame(const AVFrame* frame, int tag) {
 
 bool DecodePacket(const char* data, int len, int* gotFrames, int tag) {
     if (!g_dec) return false;
+    // 记下这一包的长度与 TOC 首字节：opus 的 DTX/静音包通常只有 1–3 字节，
+    // 正常 660 Hz 音频包远大于此。用来区分"主机真发了近静音包"还是"我们自己填的"。
+    g_curPktLen = len;
+    g_curPktToc = (len > 0) ? (unsigned char)data[0] : 0;
     AVPacket* pkt = av_packet_alloc();
     if (!pkt) return false;
     if (len > 0) {
@@ -1786,4 +1792,5 @@ void AudioPrintStatsIfDue() {
 }
 
 }  // namespace sml
+
 
