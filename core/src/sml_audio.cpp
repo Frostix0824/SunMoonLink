@@ -320,23 +320,30 @@ long long WallMs() {
                std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
-// ═══ 0.3-06o 第 1 步：日志写盘方式三档（本轮唯一变量） ══════════════════════════
-// SML_AWRITE_MODE = sync   档A：每次事件 printf + fflush（原行为，基线不动）
-//                 = silent 档B：事件只在内存累加（wtag/trim/hole 等计数照旧），
-//                            热路径既不格式化也不落盘，AWRITE/AUDIO 事件行一条都不出
-//                 = async  档C：热路径只把定长结构塞进内存队列（短锁、无 snprintf、无 I/O），
-//                            独立线程格式化并落盘，字段与档B完全相同
+// ═══ 0.3-06o 第 1 步：日志写盘方式三档（本轮唯一变量）→ 0.3-06p 收敛为默认 off ══════
+// SML_AWRITE_MODE = off    默认档：事件只在内存累加（wtag/trim/hole 等计数照旧），
+//                          热路径既不格式化也不落盘，AWRITE/AUDIO 事件行一条都不出
+//                 = async  诊断档：热路径只把定长结构塞进内存队列（短锁、无 snprintf、无 I/O），
+//                          独立线程格式化并落盘，字段与 off 档完全相同；仅诊断构建允许
+//                 = sync   历史档：每次事件 printf + fflush（06o 档 A 原行为，仅用于复现历史）
+//                          仅诊断构建允许；release 构建请求 sync 会被拒绝并落回 off（打印拒绝行）
+// 兼容：silent 作为 off 的别名保留（06o 档 B 的取证脚本可直接复用）。
 // 覆盖范围：所有「按事件打一行」的日志（firstpkt / cap-trim / overflow / AWRITE / hole /
 // splice / trim / fade out / stall / reopen）。一次性 init 日志三档一致，不在此列。
-// 说明：silent 下事件仍然被计数（ASTAT 那行照常输出），只是不出事件行。
-enum AEvMode { kAEvSync = 0, kAEvSilent = 1, kAEvAsync = 2 };
+// 说明：off 下事件仍然被计数（ASTAT 那行照常输出），只是不出事件行。
+#ifndef NDEBUG
+constexpr const char* kAEvBuild = "diagnostic";
+#else
+constexpr const char* kAEvBuild = "release";
+#endif
+enum AEvMode { kAEvSync = 0, kAEvOff = 1, kAEvAsync = 2 };
 enum AEvType {
     kEvFirstPkt = 1, kEvCapTrim, kEvOverflow, kEvRingWrite,
     kEvHoleBridge, kEvHoleHold, kEvSplice, kEvTrim, kEvFadeOut,
     kEvStall, kEvReopenOk, kEvReopenFail
 };
 
-AEvMode g_evMode = kAEvSync;
+AEvMode g_evMode = kAEvOff;   // 0.3-06p：默认档 = off（release 不写热路径）
 bool g_evInited = false;
 constexpr int kEvQCap = 8192;  // 8192 × 72 B ≈ 590 KB，够 1 s 内几千条事件
 struct AEvRec {
@@ -357,7 +364,7 @@ const char* WTagName(int t);  // 定义在下面（RingWrite 那一节）
 
 const char* AEvModeName() {
     switch (g_evMode) {
-        case kAEvSilent: return "silent";
+        case kAEvOff: return "off";
         case kAEvAsync: return "async";
         default: return "sync";
     }
@@ -465,7 +472,7 @@ void AEvWriterLoop() {
 void AEvPost(int type, long long i0 = 0, long long i1 = 0, long long i2 = 0,
              long long i3 = 0, long long i4 = 0, long long i5 = 0,
              double d0 = 0.0, double d1 = 0.0) {
-    if (g_evMode == kAEvSilent) return;
+    if (g_evMode == kAEvOff) return;
     AEvRec r;
     r.type = type;
     r.i0 = i0;
@@ -500,14 +507,34 @@ void AEvPost(int type, long long i0 = 0, long long i1 = 0, long long i2 = 0,
 void AEvInitOnce() {
     if (g_evInited) return;
     g_evInited = true;
+    // 0.3-06p：默认 off。解析严格匹配前缀，未知值不静默降级——打印拒绝行后按 off 运行。
     const char* m = std::getenv("SML_AWRITE_MODE");
-    if (m && (m[0] == 's' || m[0] == 'S') && (m[1] == 'i' || m[1] == 'I')) {
-        g_evMode = kAEvSilent;
-    } else if (m && (m[0] == 'a' || m[0] == 'A')) {
-        g_evMode = kAEvAsync;
-    } else {
-        g_evMode = kAEvSync;
+    const char* rejected = nullptr;
+    g_evMode = kAEvOff;
+    if (m && m[0]) {
+        if (m[0] == 'a' || m[0] == 'A') {
+            g_evMode = kAEvAsync;
+        } else if ((m[0] == 'o' || m[0] == 'O') && (m[1] == 'f' || m[1] == 'F')) {
+            g_evMode = kAEvOff;
+        } else if ((m[0] == 's' || m[0] == 'S') && (m[1] == 'i' || m[1] == 'I')) {
+            g_evMode = kAEvOff;   // silent 是 06o 档 B 的旧名，作 off 别名保留
+        } else if ((m[0] == 's' || m[0] == 'S') && (m[1] == 'y' || m[1] == 'Y')) {
+            g_evMode = kAEvSync;
+        } else {
+            rejected = m;         // 未知值：不认，报出来
+            g_evMode = kAEvOff;
+        }
     }
+    if (rejected) {
+        std::printf("AUDIO awrite: 无法识别的 SML_AWRITE_MODE=\"%s\"，按 off 运行（可选 off/async/sync）\n",
+                    rejected);
+    }
+#ifdef NDEBUG
+    if (g_evMode == kAEvSync) {
+        std::printf("AUDIO awrite: release 构建禁止 sync（热路径写盘），请求被拒绝，按 off 运行\n");
+        g_evMode = kAEvOff;
+    }
+#endif
     if (g_evMode == kAEvAsync) {
         const char* p = std::getenv("SML_AWRITE_FILE");
         if (p && p[0]) {
@@ -520,8 +547,8 @@ void AEvInitOnce() {
         g_evStop.store(false);
         g_evWriter = std::thread(AEvWriterLoop);
     }
-    std::printf("AUDIO awrite mode=%s（sync=每次 printf+fflush / silent=只计数 / async=入队+独立线程落盘）\n",
-                AEvModeName());
+    std::printf("AUDIO awrite mode=%s build=%s（默认 off：热路径不写盘；async=诊断档队列落盘；sync=仅诊断构建可复现历史）\n",
+                AEvModeName(), kAEvBuild);
     std::fflush(stdout);
 }
 
