@@ -15,6 +15,9 @@ KEYS = {
     'trimsingle': r'trimmax_single=(-?\d+)', 'trimwin': r'trim_win=(-?\d+)',
     'trim5s': r'trim_5s=(-?\d+)', 'undpgap': r'und_pgap=(-?\d+)',
     'undtrim': r'und_trim=(-?\d+)', 'evdrop': r'evdrop=(-?\d+)',
+    # 0.3-06r：lost 改包级口径，块级口径改名 lostblk；新增 rcv（实收包数）与断言计数
+    'lostblk': r'lostblk=(-?\d+)', 'audit': r'audit=(-?\d+)',
+    'inj': r'inj=(-?\d+)', 'rcv': r'rcv=(-?\d+)',
 }
 MODE = re.compile(r'awrite=(\w+)')
 
@@ -71,9 +74,19 @@ def report(path):
           f'累计 trim_ms={max(trimcum) if trimcum else None}')
     print(f'  und 累计={rows[-1]["und"]}  und_pgap={sum(r["undpgap"] or 0 for r in rows)}  '
           f'und_trim={sum(r["undtrim"] or 0 for r in rows)}')
-    print(f'  lost={sum(r["lost"] or 0 for r in rows)}  plc={sum(r["plc"] or 0 for r in rows)}  '
+    print(f'  lost={sum(r["lost"] or 0 for r in rows)}（包级/FEC补回）  '
+          f'lostblk={sum(r["lostblk"] or 0 for r in rows)}（块级/救不回）  '
+          f'inj={sum(r["inj"] or 0 for r in rows)}  audit={sum(r["audit"] or 0 for r in rows)}  '
+          f'plc={sum(r["plc"] or 0 for r in rows)}  '
           f'hole={rows[-1]["hole"]}  lkah={rows[-1]["lkah"]}  '
           f'phasejump={rows[-1]["phasejump"]} pjmax={max([r["pjmax"] or 0 for r in rows])}')
+    naud = 0
+    try:
+        with open(path, 'r', encoding='utf-8', errors='replace') as f:
+            naud = sum(1 for line in f if line.startswith('AUDIT '))
+    except OSError:
+        pass
+    print(f'  AUDIT 行（文件内实计）={naud}')
     print(f'  ring 范围={min([r["ring"] for r in rows])}–{max([r["ring"] for r in rows])} ms  '
           f'jbuf 峰值={max([r["jbufpeak"] or 0 for r in rows])}  evdrop={sum(r["evdrop"] or 0 for r in rows)}')
     # 冒头时刻（窗序号 × 10 s）

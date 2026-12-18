@@ -32,6 +32,12 @@ extern "C" {
 #include <libswresample/swresample.h>
 }
 
+// 0.3-06s 第 0 步：库里的丢包注入钩子（定义在 vendor RtpAudioQueue.c，C 链接）。
+// 必须放在匿名 namespace 之外，否则会变成内部链接的「已声明未定义」。
+extern "C" {
+extern bool (*LiAudioLossInjectHook)(uint16_t seq);
+}
+
 namespace {
 
 // 输出固定 48 kHz / 16 bit / 2ch，和主机侧 Opus 的采样率一致，不需要重采样。
@@ -305,6 +311,14 @@ std::vector<int16_t> g_stageIn;   // 送给 swr 的输入暂存
 std::vector<int16_t> g_stageOut;  // swr 吐出来的输出暂存
 long long g_winStartMs = 0;
 long long g_winPktLast = 0, g_winLostLast = 0;
+// 0.3-06r：lost 计数器修订
+//   lost     = 本窗「线上真丢、靠 FEC 补回」的包数（packetCountFecRecovered，包级）
+//   lostblk  = 本窗「整块救不回来」的块数（老口径 packetCountFecFailed，块级，不是包数）
+//   rcv      = 本窗真正推进解码器的数据包数（AudioPush 里 len>0 的次数），用于一致性断言
+long long g_winLostBlkLast = 0;
+std::atomic<long long> g_winRcv{0};
+std::atomic<long long> g_winAudits{0};
+std::atomic<long long> g_auditsTotal{0};
 
 long long NowMs() {
     static const auto t0 = std::chrono::steady_clock::now();
@@ -320,6 +334,134 @@ long long WallMs() {
                std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
+// 构建标记：两条仪器启动行都用它（release / diagnostic）
+#ifndef NDEBUG
+constexpr const char* kAEvBuild = "diagnostic";
+#else
+constexpr const char* kAEvBuild = "release";
+#endif
+
+// ═══ 0.3-06s 第 0 步：丢包注入（纯仪器，仅诊断构建）═════════════════════════
+// SML_AUDIO_LOSS_INJECT = off                        默认，不注入
+//                       = uniform:everyN:<N>         每 N 个 RTP 数据包丢 1 个（按序列号取模，确定性可复算）
+//                       = uniform:rate:<pct>         固定丢包率（百分比，可带小数；按序列号哈希，确定性）
+//                       = burst:<startMs>:<durMs>:<count>
+//                                                    起流后 [startMs, startMs+durMs) 内丢 count 个数据包，
+//                                                    用于复现「11 组挤在 1.05 s」的密集洞形态
+// 注入点在库的 RTP 数据包入口（RtpaAddPacket），被丢的包与「网线上没了」完全等价：
+// 不进 FEC 块、不计数，FEC 恢复 / 占位 / PLC / hole 逻辑统统照常走。
+// release 构建一律拒绝（打印拒绝行，按 off 运行），与 sync 档同等待遇，不静默降级。
+enum LossInjectMode { kInjOff = 0, kInjEveryN = 1, kInjRate = 2, kInjBurst = 3 };
+LossInjectMode g_injMode = kInjOff;
+const char* g_injParams = "off";
+long long g_injEveryN = 0;      // everyN: 每 N 包丢 1
+double g_injRatePct = 0.0;      // rate: 丢包百分比
+long long g_injStartMs = 0, g_injDurMs = 0;   // burst 时间窗（相对 g_audioStartMs）
+long long g_injBurstLeft = 0;   // burst 还要丢几个
+std::atomic<long long> g_injDrops{0};   // 累计注入丢弃数（仅观测）
+std::atomic<long long> g_winInjDrops{0};
+
+const char* InjModeName() {
+    switch (g_injMode) {
+        case kInjEveryN: return "uniform";
+        case kInjRate: return "uniform";
+        case kInjBurst: return "burst";
+        default: return "off";
+    }
+}
+
+// 库回调（收包线程）：返回 true = 这个包当作没到。必须极轻，只做整数运算。
+bool LossInjectDecide(uint16_t seq) {
+    switch (g_injMode) {
+        case kInjEveryN:
+            if (g_injEveryN > 0 && (long long)(seq % (uint16_t)g_injEveryN) == 0) {
+                g_injDrops.fetch_add(1);
+                g_winInjDrops.fetch_add(1);
+                return true;
+            }
+            return false;
+        case kInjRate: {
+            // 确定性哈希落在 [0,10000)，与 rate×100 比较；不用 rand，保证同序列可复算
+            const uint32_t h = ((uint32_t)seq * 2654435761u) % 10000u;
+            if ((double)h < g_injRatePct * 100.0) {
+                g_injDrops.fetch_add(1);
+                g_winInjDrops.fetch_add(1);
+                return true;
+            }
+            return false;
+        }
+        case kInjBurst: {
+            const long long since = NowMs() - g_audioStartMs;
+            if (g_injBurstLeft > 0 && since >= g_injStartMs && since < g_injStartMs + g_injDurMs) {
+                g_injBurstLeft--;
+                g_injDrops.fetch_add(1);
+                g_winInjDrops.fetch_add(1);
+                return true;
+            }
+            return false;
+        }
+        default:
+            return false;
+    }
+}
+
+bool g_injInited = false;
+
+void LossInjectInitOnce() {
+    if (g_injInited) return;
+    g_injInited = true;
+    g_injMode = kInjOff;
+    g_injParams = "off";
+    const char* env = std::getenv("SML_AUDIO_LOSS_INJECT");
+    if (env && env[0] && std::strncmp(env, "off", 3) != 0) {
+        // uniform:everyN:<N> / uniform:rate:<pct>
+        if (std::strncmp(env, "uniform:", 8) == 0) {
+            const char* sub = env + 8;
+            if (std::strncmp(sub, "everyN:", 7) == 0) {
+                const long long n = std::atoll(sub + 7);
+                if (n >= 2) {
+                    g_injMode = kInjEveryN;
+                    g_injEveryN = n;
+                }
+            } else if (std::strncmp(sub, "rate:", 5) == 0) {
+                const double p = std::atof(sub + 5);
+                if (p > 0.0 && p <= 100.0) {
+                    g_injMode = kInjRate;
+                    g_injRatePct = p;
+                }
+            }
+        } else if (std::strncmp(env, "burst:", 6) == 0) {
+            long long s = 0, d = 0, c = 0;
+            if (std::sscanf(env + 6, "%lld:%lld:%lld", &s, &d, &c) == 3 && d > 0 && c > 0) {
+                g_injMode = kInjBurst;
+                g_injStartMs = s;
+                g_injDurMs = d;
+                g_injBurstLeft = c;
+            }
+        }
+        g_injParams = env;
+        if (g_injMode == kInjOff) {
+            std::printf("AUDIO lossinject: 无法识别的 SML_AUDIO_LOSS_INJECT=\"%s\"，按 off 运行"
+                        "（可选 uniform:everyN:N / uniform:rate:pct / burst:startMs:durMs:count）\n",
+                        env);
+        }
+    }
+#ifdef NDEBUG
+    if (g_injMode != kInjOff) {
+        std::printf("AUDIO lossinject: release 构建禁止丢包注入，请求被拒绝，按 off 运行\n");
+        g_injMode = kInjOff;
+        g_injParams = "off(rejected)";
+    }
+#else
+    if (g_injMode != kInjOff) {
+        LiAudioLossInjectHook = &LossInjectDecide;   // 只诊断构建注册
+    }
+#endif
+    std::printf("AUDIO lossinject mode=%s params=%s build=%s（仅诊断构建可用；off=不注入）\n",
+                InjModeName(), g_injParams, kAEvBuild);
+    std::fflush(stdout);
+}
+
 // ═══ 0.3-06o 第 1 步：日志写盘方式三档（本轮唯一变量）→ 0.3-06p 收敛为默认 off ══════
 // SML_AWRITE_MODE = off    默认档：事件只在内存累加（wtag/trim/hole 等计数照旧），
 //                          热路径既不格式化也不落盘，AWRITE/AUDIO 事件行一条都不出
@@ -331,11 +473,6 @@ long long WallMs() {
 // 覆盖范围：所有「按事件打一行」的日志（firstpkt / cap-trim / overflow / AWRITE / hole /
 // splice / trim / fade out / stall / reopen）。一次性 init 日志三档一致，不在此列。
 // 说明：off 下事件仍然被计数（ASTAT 那行照常输出），只是不出事件行。
-#ifndef NDEBUG
-constexpr const char* kAEvBuild = "diagnostic";
-#else
-constexpr const char* kAEvBuild = "release";
-#endif
 enum AEvMode { kAEvSync = 0, kAEvOff = 1, kAEvAsync = 2 };
 enum AEvType {
     kEvFirstPkt = 1, kEvCapTrim, kEvOverflow, kEvRingWrite,
@@ -1827,6 +1964,13 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
     g_fadeActive = false;
     g_fades.store(0);
     g_audioStartMs = NowMs();
+    // 0.3-06s 第 0 步：解析丢包注入开关（仅诊断构建注册到库里；release 打拒绝行）
+    LossInjectInitOnce();
+    g_injDrops.store(0);
+    g_winInjDrops.store(0);
+    g_winRcv.store(0);
+    g_winAudits.store(0);
+    g_auditsTotal.store(0);
     g_firstPktMs.store(-1);
     g_firstOutMs.store(-1);
     g_devReadyMs.store(-1);
@@ -1970,6 +2114,8 @@ void AudioPush(char* data, int len) {
     if (!g_active.load() || !g_dec) return;
     const long long now = NowMs();
     const long long pushT0 = now;
+    // 0.3-06r：真正推进解码器的数据包计数（一致性断言用；PLC 占位 len<=0 不计）
+    if (len > 0) g_winRcv.fetch_add(1);
     if (len > 0 && g_firstPktMs.load() < 0) {
         long long expect = -1;
         g_firstPktMs.compare_exchange_strong(expect, now - g_audioStartMs);
@@ -2138,9 +2284,28 @@ void AudioPrintStatsIfDue() {
     std::memset(&st, 0, sizeof(st));
     LiGetRTPAudioStats(&st);
     const long long pkt = (long long)st.packetCountAudio - g_winPktLast;
-    const long long lost = (long long)st.packetCountFecFailed - g_winLostLast;
+    // 0.3-06r：lost 换成包级口径（FEC 补回 = 真丢的包），老 FEC-failed 块数改叫 lostblk 保留
+    const long long lost = (long long)st.packetCountFecRecovered - g_winLostLast;
+    const long long lostblk = (long long)st.packetCountFecFailed - g_winLostBlkLast;
+    const long long rcv = g_winRcv.exchange(0);
+    const long long injWin = g_winInjDrops.exchange(0);
     g_winPktLast = (long long)st.packetCountAudio;
-    g_winLostLast = (long long)st.packetCountFecFailed;
+    g_winLostLast = (long long)st.packetCountFecRecovered;
+    g_winLostBlkLast = (long long)st.packetCountFecFailed;
+    // 0.3-06r 一致性断言（每窗输出前）：推进解码器的包数应 = 收到的包 + FEC 补回的包。
+    // 偏差 >1（窗口边界舍入）就打一行 AUDIT，不静默。
+    long long auditWin = 0;
+    {
+        const long long expectRcv = pkt + (lost > 0 ? lost : 0);
+        const long long deltaRcv = rcv - expectRcv;
+        if (deltaRcv > 1 || deltaRcv < -1) {
+            auditWin = 1;
+            g_auditsTotal.fetch_add(1);
+            std::printf("AUDIT win pkt=%lld lost=%lld lostblk=%lld rcv=%lld expect_rcv=%lld delta=%lld inj=%lld\n",
+                        pkt, lost, lostblk, rcv, expectRcv, deltaRcv, injWin);
+            std::fflush(stdout);
+        }
+    }
     // E3：本窗有丢包也当抖动处理（PLC 计数之外的口径，两者都算）。
     if (lost > 0) MarkStress();
     // recv 口径与 VSTAT 一致：窗口内字节 × 8 / 窗口毫秒数 = kbps。
@@ -2159,8 +2324,9 @@ void AudioPrintStatsIfDue() {
     // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
     // 0.3-06h H2：pgap 改成 max / p95 / n>100ms。最大值单看分不清「一次长空档」和
     // 「一堆 100–200 ms 的小空档」，p95 和计数才看得出是成簇还是偶发。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld insblk=%lld wtag=%lld/%lld/%lld/%lld/%lld/%lld hole=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld lkah=%lld pgap_med=%lld n>50ms=%lld trimmax_single=%lld trim_win=%lld trim_5s=%lld und_pgap=%lld und_trim=%lld awrite=%s evdrop=%lld\n",
-                recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld lostblk=%lld audit=%lld inj=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld insblk=%lld wtag=%lld/%lld/%lld/%lld/%lld/%lld hole=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld lkah=%lld pgap_med=%lld n>50ms=%lld trimmax_single=%lld trim_win=%lld trim_5s=%lld und_pgap=%lld und_trim=%lld awrite=%s evdrop=%lld\n",
+                recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, lostblk > 0 ? lostblk : 0,
+                auditWin, injWin, plc, dec, stall, reopen, trim,
                 trimMsWin, g_trimMs.load(), rimaxMs, ringBeforeTrim, pjWin, g_phaseJumps.load(),
                 pjMaxWin, insWin, g_inserts.load(), g_insertBlocked.load(),
                 g_winWtag[kWTagDecoded].exchange(0), g_winWtag[kWTagPlc].exchange(0),
