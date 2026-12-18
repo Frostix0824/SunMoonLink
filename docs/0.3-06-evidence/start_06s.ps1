@@ -42,8 +42,10 @@ function Warm-Http([string]$ip, [int]$port) {
     return $n
   } catch { return -1 }
 }
+$warmTries = 0; $warmOk = 0
 for ($i = 0; $i -lt 6; $i++) {
-  if ((Warm-Http $hostIp 47989) -gt 0) { break }
+  $warmTries++
+  if ((Warm-Http $hostIp 47989) -gt 0) { $warmOk++; break }
   Start-Sleep -Milliseconds 800
 }
 
@@ -65,7 +67,7 @@ for ($k = 0; $k -lt 4; $k++) {
   Get-Process smcore -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Seconds 5
 }
-"round=$Round awrite=$Mode inject=$Inject config=$Config start=$stamp pid=" + [string]((Get-Process smcore -ErrorAction SilentlyContinue).Id) + " now=" + (Get-Date).ToString('HH:mm:ss.fff')
+"round=$Round awrite=$Mode inject=$Inject config=$Config start=$stamp warmup=$warmTries/ok$warmOk pid=" + [string]((Get-Process smcore -ErrorAction SilentlyContinue).Id) + " now=" + (Get-Date).ToString('HH:mm:ss.fff')
 "--- 启动行 ---"
 # smcore 的 stdout 重定向到文件后是块缓冲，启动行可能要几十秒才刷出来；这里最多等 90 秒
 $need = @('AUDIO awrite mode=', 'AUDIO lossinject mode=')
