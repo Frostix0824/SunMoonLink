@@ -461,6 +461,94 @@ void RingPush(const int16_t* frames, int n) {
     }
 }
 
+// 0.3-06m（第五版）：进环只有一个入口，每一块都必须带来源标签。
+//
+// 起因：T1d22 在 164.2555 s 出现一个 10 ms 零洞，同窗 trim/insert/und/lost/plc 全是 0，
+// 现有计数无法回答"这块零是谁写进去的"。所以把入环收敛成 RingWrite(frames, n, tag)，
+// tag ∈ {decoded, plc, held, fallback, pad, hole}：
+//   decoded  = 真解出来的帧，原样入环；
+//   plc      = 丢包时让 libopus 做的丢包隐藏（不是我们填零）；
+//   held     = 重复上一帧兜底；
+//   fallback = 兜底到上限后占时间轴的静音；
+//   pad      = 预缓冲/欠载补的静音；
+//   hole     = decoded 块内部突然全零（主机侧采集空档一类的"洞"）。
+// 规则：tag != decoded 的一律过等功率淡化（head 淡入 / tail 淡出，长度
+// clamp(量/8,4,12) ms），不许留裸边沿；每次非 decoded 写入打一条 AWRITE 事件日志。
+enum WTag { kWTagDecoded = 0, kWTagPlc, kWTagHeld, kWTagFallback, kWTagPad, kWTagHole, kWTagCount };
+const char* WTagName(int t) {
+    switch (t) {
+        case kWTagDecoded: return "decoded";
+        case kWTagPlc: return "plc";
+        case kWTagHeld: return "held";
+        case kWTagFallback: return "fallback";
+        case kWTagPad: return "pad";
+        case kWTagHole: return "hole";
+        default: return "?";
+    }
+}
+std::atomic<long long> g_wtag[kWTagCount];
+std::atomic<long long> g_winWtag[kWTagCount];
+std::atomic<long long> g_holeEvents{0};   // 累计"解出来的块里带洞"的次数
+double g_lastWritten = 0.0;               // 上一次入环的最后一个样本（归一化），只给接缝日志用
+
+void RingWriteEx(const int16_t* frames, int n, int tag, bool headFade, bool tailFade, bool log) {
+    if (!frames || n <= 0) return;
+    if (tag < 0 || tag >= kWTagCount) tag = kWTagPad;
+    const int16_t* src = frames;
+    std::vector<int16_t> tmp;
+    bool allZero = true;
+    for (int i = 0; i < n * kOutChannels && allZero; ++i) {
+        if (frames[i] != 0) allZero = false;
+    }
+    if (headFade || tailFade) {
+        tmp.assign(frames, frames + (size_t)n * kOutChannels);
+        const int fade = FadeFramesForFrames(n);
+        const double kPi2 = 1.5707963267948966;  // π/2，等功率升余弦
+        for (int i = 0; i < fade && i < n; ++i) {
+            const double g = std::sin(kPi2 * (double)i / (double)fade);
+            if (headFade) {
+                tmp[(size_t)i * kOutChannels + 0] = (int16_t)lrint(tmp[(size_t)i * kOutChannels + 0] * g);
+                tmp[(size_t)i * kOutChannels + 1] = (int16_t)lrint(tmp[(size_t)i * kOutChannels + 1] * g);
+            }
+            if (tailFade) {
+                const int j = n - 1 - i;
+                tmp[(size_t)j * kOutChannels + 0] = (int16_t)lrint(tmp[(size_t)j * kOutChannels + 0] * g);
+                tmp[(size_t)j * kOutChannels + 1] = (int16_t)lrint(tmp[(size_t)j * kOutChannels + 1] * g);
+            }
+        }
+        src = tmp.data();
+    }
+    if (log) {
+        const double head = (double)src[0] / 32768.0;
+        const double seam = std::fabs(head - g_lastWritten);
+        std::printf("AWRITE tag=%s frames=%d allzero=%d seam=%.4f\n", WTagName(tag), n,
+                    allZero ? 1 : 0, seam);
+        std::fflush(stdout);
+    }
+    g_wtag[tag].fetch_add(1);
+    g_winWtag[tag].fetch_add(1);
+    RingPush(src, n);
+    g_lastWritten = (double)src[(size_t)(n - 1) * kOutChannels] / 32768.0;
+}
+
+// 第六版：块与块之间一律走「扣尾 + 下一块头部等功率交叉淡化」。
+// 这样无论上一块是 decoded / hole / plc / 静音，接缝两端都是熔在一起的，
+// 不会出现"淡到零再硬跳"那种凹口 + 过冲，也不会留样本级台阶。
+// 第六版的两个"接缝缝合"尝试都失败了，代码回到第五版口径（非 decoded 块两端等功率淡化）：
+//   A) 扣尾 + 下一块头部交叉淡化：每块会少写 fade 帧，等于漏采样（T1d28 实测静音/抖动）。
+//   B) 从环里窥尾、把本块头端与环尾交叉淡化：环尾和本块头不是同一时间段，
+//      等于把旧样本塞进新时间槽，产生 200 Hz 调幅边带（T1d32 实测 dx p99 0.018、硬边沿 219k）。
+// 结论：不重叠就没有交叉淡化可言。接缝只能靠"淡化 + 相位连续"本身，不靠事后缝合。
+void RingWrite(const int16_t* frames, int n, int tag) {
+    if (!frames || n <= 0) return;
+    if (tag < 0 || tag >= kWTagCount) tag = kWTagPad;
+    if (tag == kWTagDecoded) {
+        RingWriteEx(frames, n, tag, false, false, false);
+        return;
+    }
+    RingWriteEx(frames, n, tag, true, true, true);
+}
+
 int RingRead(int16_t* out, int maxFrames) {
     std::lock_guard<std::mutex> lk(g_ringMtx);
     const int n = (int)(g_ringCount < (size_t)maxFrames ? g_ringCount : (size_t)maxFrames);
@@ -883,7 +971,14 @@ void ApplyTrimIfNeeded() {
 }
 
 // 把解码出来的一帧（任意 ffmpeg 采样格式）转成交织 s16 并进环形缓冲。
-void PushFrame(const AVFrame* frame) {
+// 0.3-06m（第五版）：加"洞"识别——解出来的块在响的语境里突然几乎全零，
+// 说明主机侧采集/编码这段给的是静音（不是我们填的零，也不是 libopus PLC）。
+// 这种块打 hole 标签、按 clamp(量/8,4,12) ms 淡化入环，并把次数记进 ASTAT。
+constexpr int kHoleSilentQ = 120;    // ≈ -49 dBFS：全零/数字静音的判定门限
+constexpr int kHoleLoudQ = 2000;     // ≈ -24 dBFS：上一块够响才算"洞里突然静音"
+int g_lastLoudMax = 0;
+
+void PushFrame(const AVFrame* frame, int tag) {
     const int ch = frame->ch_layout.nb_channels;
     const int n = frame->nb_samples;
     if (ch != kOutChannels || n <= 0) return;
@@ -914,12 +1009,30 @@ void PushFrame(const AVFrame* frame) {
         default:
             return;  // 没见过的格式：宁可不放，也不乱放
     }
-    g_lastPcm = pcm;            // 兜底重复用未加增益的原样，避免增益叠两次
+    int maxAbs = 0;
+    for (int i = 0; i < n * kOutChannels; ++i) {
+        const int a = pcm[(size_t)i] < 0 ? -pcm[(size_t)i] : pcm[(size_t)i];
+        if (a > maxAbs) maxAbs = a;
+    }
+    if (tag == kWTagDecoded && maxAbs < kHoleSilentQ && g_lastLoudMax > kHoleLoudQ) {
+        // 洞里：用上一帧撑住时间轴（和 libopus PLC 一个思路），再淡化入环，别让裸零进去。
+        if ((int)g_lastPcm.size() == n * kOutChannels) {
+            pcm = g_lastPcm;
+            tag = kWTagHole;
+            g_holeEvents.fetch_add(1);
+        } else {
+            tag = kWTagFallback;  // 没有可复用的上一帧：当兜底静音处理，两端淡化
+            g_holeEvents.fetch_add(1);
+        }
+    } else if (maxAbs >= kHoleLoudQ) {
+        g_lastLoudMax = maxAbs;
+    }
+    if (tag == kWTagDecoded) g_lastPcm = pcm;  // 兜底重复只用真解出来的帧
     ApplyGainRamp(pcm.data(), n);
-    RingPush(pcm.data(), n);
+    RingWrite(pcm.data(), n, tag);
 }
 
-bool DecodePacket(const char* data, int len, int* gotFrames) {
+bool DecodePacket(const char* data, int len, int* gotFrames, int tag) {
     if (!g_dec) return false;
     AVPacket* pkt = av_packet_alloc();
     if (!pkt) return false;
@@ -943,7 +1056,7 @@ bool DecodePacket(const char* data, int len, int* gotFrames) {
         const int ret = avcodec_receive_frame(g_dec, frame);
         if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) break;
         if (ret != 0) break;
-        PushFrame(frame);
+        PushFrame(frame, tag);
         frames++;
         av_frame_unref(frame);
     }
@@ -957,7 +1070,7 @@ void PushHeldFrame() {
     std::vector<int16_t> pcm = g_lastPcm;
     const int n = (int)(pcm.size() / kOutChannels);
     ApplyGainRamp(pcm.data(), n);
-    RingPush(pcm.data(), n);
+    RingWrite(pcm.data(), n, kWTagHeld);
 }
 
 // 0.3-06e E2：兜底到达上限之后不再重复同一帧，改用等长静音占住时间轴
@@ -966,7 +1079,7 @@ void PushSilentFrame(int frames) {
     if (frames <= 0) return;
     std::vector<int16_t> pcm((size_t)frames * kOutChannels, 0);
     ApplyGainRamp(pcm.data(), frames);
-    RingPush(pcm.data(), frames);
+    RingWrite(pcm.data(), frames, kWTagFallback);
 }
 
 // 0.3-06e E2：所有兜底的唯一出口。
@@ -1388,6 +1501,7 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
         g_winPhaseJumps.store(0);
         g_winPjMax.store(0);
         g_winInserts.store(0);
+        for (int i = 0; i < kWTagCount; ++i) g_winWtag[i].store(0);  // 0.3-06m 第五版：入环来源计数
         g_pjPrev = 0.0;
         g_pjSlopeEma = 0.0;
         g_winFade.store(0);
@@ -1490,7 +1604,7 @@ void AudioPush(char* data, int len) {
         // 库明确告诉我们这一包没了：先叫解码器做 PLC；PLC 也不给帧才走兜底。
         // E2：兜底最多重复 6 次，之后淡出到静音（不再重复同一帧）。
         int frames = 0;
-        if (!DecodePacket(nullptr, 0, &frames) && frames == 0) {
+        if (!DecodePacket(nullptr, 0, &frames, kWTagPlc) && frames == 0) {
             PushFallback();
         } else if (g_fadeActive) {
             g_fadeActive = false;
@@ -1516,7 +1630,7 @@ void AudioPush(char* data, int len) {
                           sinceStart < kStallTestStartMs + kStallTestDurMs;
 
     int frames = 0;
-    const bool ok = !injected && DecodePacket(data, len, &frames) && frames > 0;
+    const bool ok = !injected && DecodePacket(data, len, &frames, kWTagDecoded) && frames > 0;
     if (!ok) {
         // 解不出来先占住时间轴，但兜底有硬上限（E2：≤6 次重复，之后淡出到静音）。
         PushFallback();
@@ -1650,10 +1764,14 @@ void AudioPrintStatsIfDue() {
     // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
     // 0.3-06h H2：pgap 改成 max / p95 / n>100ms。最大值单看分不清「一次长空档」和
     // 「一堆 100–200 ms 的小空档」，p95 和计数才看得出是成簇还是偶发。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld insblk=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld\n",
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld insblk=%lld wtag=%lld/%lld/%lld/%lld/%lld/%lld hole=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
                 trimMsWin, g_trimMs.load(), rimaxMs, ringBeforeTrim, pjWin, g_phaseJumps.load(),
                 pjMaxWin, insWin, g_inserts.load(), g_insertBlocked.load(),
+                g_winWtag[kWTagDecoded].exchange(0), g_winWtag[kWTagPlc].exchange(0),
+                g_winWtag[kWTagHeld].exchange(0), g_winWtag[kWTagFallback].exchange(0),
+                g_winWtag[kWTagPad].exchange(0), g_winWtag[kWTagHole].exchange(0),
+                g_holeEvents.load(),
                 realigns, g_realigns.load(), fade, g_jbufTargetMs, g_jbufPeakMs, ringMax, ppm,
                 resampPpm, gapMax, gapP95, gapN100, bufMin, bufAvg, bufMax, winIn, winOut,
                 g_devReadyMs.load(), g_firstPktMs.load(), g_firstOutMs.load(),
@@ -1668,3 +1786,4 @@ void AudioPrintStatsIfDue() {
 }
 
 }  // namespace sml
+

@@ -1,0 +1,547 @@
+提示：没有 --slot-rect，等 stdin 发 rect x y w h
+smcore T05-B  host=10.126.126.22 pin=1234  1280x720@30 1500 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=1500（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 864 kbps
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-a2feacb2db0b3e1c）
+  uniqueid     : a2feacb2db0b3e1c
+  设备名       : SunMoonLink-FROSTIX
+  证书 CN      : SunMoonLink-a2feacb2db0b3e1c
+  证书指纹     : 76:48:46:37:1D:81:B3:50:8E:51:DF:DF:A5:A1:E3:B6:ED:C3:AA:1B:29:E6:06:CE:40:8A:9B:14:2F:28:B7:BD（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+
+===== init-stress：共 1 次，每次串流 45 秒 =====
+  使用 appid=1191261554
+  MTU 探测     : 接口 MTU=65535，实测路径 MTU=1350（ICMP+DF）-> packetSize=1310（总包 1350 字节）
+  [自动降级] 主机没报 AV1（codecModes=0x301）：改用 HEVC 4:2:0
+  /launch OK，sessionUrl0=rtspenc://10.126.126.22:48010
+  发起 LiStartConnection ...
+[init] 会话状态: connecting（开始尝试连接 RTSP，进程内 0.271s）
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 1280x720 30fps HEVC 请求 1500 kbps（主机侧视频上限 864 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+AUDIO decoder: libopus, 48000 Hz, 2 ch, 240 samples/frame (5 ms)
+AUDIO mix format: 48000 Hz, 2 ch, 32 bits（与送出一致，无转换）
+AUDIO device: 解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO) (shared, 4800 frames / 100 ms engine buffer)
+AUDIO resampler: libswresample 48000 Hz→48000 Hz（可变比例，目标水位 110 ms，限幅 ±10000 ppm）
+AUDIO stream started（共享模式，目标缓冲 60 ms，上限 200 ms，就绪于 t+0 ms）
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] 会话状态: established（RTSP 会话已建立，进程内 0.508s，尝试耗时 237 ms）
+[init] T1 会话已建立（进程内 0.508s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.001s 开始 overlay 创建
+[init] +  0.004s 完成 overlay 创建，耗时 3 ms
+[init] +  0.004s 开始 D3D11 设备创建
+[   0.517] I ---- DXGI adapters ----
+[   0.517] I adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00013E60 flags=0x0
+[   0.517] I     output[0] "\\.\DISPLAY1" monitor=0x0000000000020003 rect=(0,0)-(2560,1440) attached=1
+[   0.517] I     output[1] "\\.\DISPLAY2" monitor=0x0000000000020065 rect=(-2560,0)-(0,1600) attached=1
+[   0.517] I adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00028E0F flags=0x0
+[   0.517] I     (no outputs: not driving a display)
+[   0.517] I adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:000288EE flags=0x0
+[   0.517] I     (no outputs: not driving a display)
+[   0.517] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:000166BD flags=0x2
+[   0.517] I     (no outputs: not driving a display)
+[   0.517] I ---- end adapters ----
+[   0.517] I monitor 0x0000000000020003 is driven by the selected adapter
+[   0.671] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.671] I selected adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE vram=7956MB luid=00000000:00013E60
+[init] +  0.162s 完成 D3D11 设备创建，耗时 158 ms
+[init] +  0.162s 开始 adapter 选择
+[init]   选中的 adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" LUID=00000000:00013E60 VRAM=7956 MB vendor=0x10DE 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:00013E60）
+[init] +  0.162s 完成 adapter 选择，耗时 0 ms
+[init] +  0.162s 开始 渲染器初始化
+[   0.678] I video processor available on this device
+[   0.680] I swapchain created: 1280x720 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.171s 完成 渲染器初始化，耗时 9 ms
+[init] +  0.171s 开始 解码器初始化
+[   0.680] I hw frame pool: 1280x720 NV12, 24 slices, decoder|shader-resource
+[   0.680] I stream mode: hevc 1280x720 (pool 1280x720), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[init] +  0.172s 完成 解码器初始化，耗时 1 ms
+[init] +  0.172s 初始化设备完成，等首帧（到这里为止 172 ms）
+  画面输出就绪: 1280x720 | 解码 hevc (HEVC (High Efficiency Video Coding)) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.683] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000000220C24
+[   0.683] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000000220C24
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+[   0.683] I host dpi=96 (scale 100%)
+[   0.685] I overlay placed: 88,111 1264x681 (host client 1264x681 at screen 88,111, dpi 96)
+[   0.685] I rectcheck page=(0,0 1280x720) client=(88,111 1264x681) ours=(88,111 1264x681) expect=(88,111) CLAMPED
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+[   0.686] I ResizeBuffers ok: 1264x681
+[   2.686] I rectcheck page=(0,0 1280x720) client=(88,111 1264x681) ours=(88,111 1264x681) expect=(88,111) CLAMPED
+[   4.687] I rectcheck page=(0,0 1280x720) client=(88,111 1264x681) ours=(88,111 1264x681) expect=(88,111) CLAMPED
+    ml: Received first video packet after 5000 ms
+[   5.494] I ffmpeg[16] sps_id 0 out of range
+[   5.494] I ffmpeg[16] non-existing PPS 175 referenced
+[   5.494] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   5.494] I ffmpeg[16] sps_id 0 out of range
+[   5.494] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 2437 字节 -> 0x0，耗时 0.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 1280x720 重开解码器（SPS 0 B / PPS 1172 B）
+[   5.494] I hw frame pool: 1280x720 NV12, 24 slices, decoder|shader-resource
+[   5.494] I stream mode: hevc 1280x720 (pool 1280x720), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[   5.494] I ffmpeg[16] PPS id out of range: 0
+[   5.494] I ffmpeg[24] Skipping invalid undecodable NALU: 20
+[   5.494] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+[   5.518] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1280x720
+[   5.518] I hw frames context: 1280x768, sw_format=nv12, is NOT our pool
+[init] 就绪：第 1 帧已解码，T2 起 5009 ms（收到 1 / 解码 1 / 显示 0 / visible=1）
+[init] 初始化超过 2 秒，现场已写到 init-slow-5009ms-24800.txt
+[   5.582] W CreateShaderResourceView(mode=0 plane=0 slice=27 first=54 fmt=103) failed: 0x80070057 (E_INVALIDARG) [tex 1280x768 array=28 bind=0x208]
+[   5.582] W CreateShaderResourceView(mode=1 plane=0 slice=27 first=54 fmt=61) failed: 0x80070057 (E_INVALIDARG) [tex 1280x768 array=28 bind=0x208]
+[   5.582] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   5.583] I video processor conversion ready: NV12 1280x720 -> BGRA (video engine, no CPU copy)
+[   5.583] I 画幅映射: 缓冲 1264x681 视频 1280x720 -> 矩形 26,0 1211x681（等比系数 0.9458）
+[   5.585] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.585] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   5.596] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   5.596] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+    ml: Received first audio packet after 5000 ms
+    ml: Initial audio resync period: 500 milliseconds
+    ml: Network dropped 146 frames (frames 4 to 149)
+    ml: Waiting for IDR frame
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Waiting for IDR frame
+       重复帧: 同字节数 0/2 = 0.0% ，完全同内容 0.0%
+[   5.683] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1839,1010
+[   5.683] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+    ml: Unrecoverable frame 154: 78+0=78 received < 113 needed
+    ml: Network dropped 1 frame (frame 154)
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Waiting for IDR frame
+    ml: Unrecoverable frame 158: 78+0=78 received < 121 needed
+    ml: Network dropped 1 frame (frame 158)
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Waiting for IDR frame
+    ml: Unrecoverable frame 162: 77+0=77 received < 130 needed
+    ml: Network dropped 1 frame (frame 162)
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Unrecoverable frame 165: 77+0=77 received < 125 needed
+    ml: Network dropped 1 frame (frame 165)
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Unrecoverable frame 168: 81+0=81 received < 109 needed
+    ml: Network dropped 1 frame (frame 168)
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Unrecoverable frame 171: 79+0=79 received < 105 needed
+    ml: Network dropped 1 frame (frame 171)
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Unrecoverable frame 174: 77+0=77 received < 101 needed
+    ml: Network dropped 1 frame (frame 174)
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Network dropped audio data (expected 1052, but received 1056)
+    ml: Unrecoverable frame 177: 81+0=81 received < 98 needed
+    ml: Network dropped 1 frame (frame 177)
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Unable to recover audio data block 1064 to 1067 (2+0=2 received < 4 needed)
+    ml:     ml: Unrecoverable frame 180: 78+0=78 received < 93 needed
+Network dropped audio data (expected 1066, but received 1068)
+    ml: Network dropped 1 frame (frame 180)
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+AUDIO: fade out (held=7, limit=6)
+    ml: Waiting for IDR frame
+    ml: Unrecoverable frame 183: 77+0=77 received < 93 needed
+    ml: Network dropped 1 frame (frame 183)
+    ml: Waiting for IDR frame
+    ml: IDR frame request sent
+    ml: Network dropped audio data (expected 1080, but received 1084)
+    ml: Waiting for IDR frame
+[冻结诊断 00:04:05 t=6s] 帧间隔 822 ms（>=500ms，累计 1 次）
+[   6.420] I ffmpeg[16] sps_id 0 out of range
+[   6.420] I ffmpeg[16] non-existing PPS 175 referenced
+[   6.420] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   6.420] I ffmpeg[16] sps_id 0 out of range
+[   6.420] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 237957 字节 -> 0x0，耗时 0.00 ms
+  [重建] 第 2 次：流内 SPS/PPS 变化，按当前 1280x720 重开解码器（SPS 0 B / PPS 118932 B）
+[   6.420] I hw frame pool: 1280x720 NV12, 24 slices, decoder|shader-resource
+[   6.420] I stream mode: hevc 1280x720 (pool 1280x720), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[   6.421] I ffmpeg[16] PPS id out of range: 0
+[   6.421] I ffmpeg[24] Skipping invalid undecodable NALU: 20
+[   6.421] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+[   6.427] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1280x720
+[   6.427] I hw frames context: 1280x768, sw_format=nv12, is NOT our pool
+[   6.427] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.427] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.439] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.439] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.463] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.463] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.495] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.495] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.528] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.528] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.561] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.561] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.597] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.597] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.628] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.628] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.663] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.663] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.688] I rectcheck page=(0,0 1280x720) client=(88,111 1264x681) ours=(88,111 1264x681) expect=(88,111) CLAMPED
+[   6.693] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.693] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.727] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.727] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.760] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.760] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.793] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.793] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.827] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.827] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.861] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.861] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.896] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.896] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.928] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.928] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.963] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.963] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   6.995] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   6.995] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.028] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.028] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.060] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.060] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.095] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.095] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.128] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.128] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.162] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.162] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.196] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.196] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=0ms bytes=194110 q=1 fps=150.0
+[   7.231] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.231] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.261] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.261] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.293] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.293] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.327] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.327] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.363] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.363] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.393] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.393] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.428] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.428] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=5ms bytes=7590 q=0 fps=30.0
+[   7.462] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.462] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.494] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.494] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.527] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.527] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.560] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.560] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.594] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.594] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.628] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.628] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=6ms bytes=7590 q=0 fps=30.0
+[   7.661] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.661] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.694] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.694] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.727] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.727] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.762] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.762] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.794] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.794] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.830] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.830] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=4ms bytes=7590 q=0 fps=30.0
+[   7.862] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.862] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.893] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.893] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.928] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.928] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.960] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.960] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   7.993] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   7.993] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.027] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.027] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=6ms bytes=7590 q=0 fps=30.0
+[   8.062] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.062] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.095] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.095] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.129] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.129] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.159] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.159] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.193] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.193] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.227] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.227] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=7ms bytes=7590 q=0 fps=30.0
+[   8.264] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.264] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+AUDIO: decoder stall detected (packets=401, since=2004 ms), flushing decoder
+[   8.300] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.300] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.327] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.327] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.362] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.362] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.395] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.395] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.427] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.427] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=8ms bytes=7590 q=0 fps=30.0
+[   8.464] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.464] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.494] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.494] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.527] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.527] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.561] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.561] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.597] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.597] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.628] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.628] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=7ms bytes=7590 q=0 fps=30.0
+[   8.664] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.664] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.689] I rectcheck page=(0,0 1280x720) client=(88,111 1264x681) ours=(88,111 1264x681) expect=(88,111) CLAMPED
+[   8.693] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.693] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.728] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.728] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.763] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.763] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.793] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.793] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.827] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.827] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=10ms bytes=7590 q=0 fps=30.0
+[   8.862] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.862] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.896] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.896] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.928] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.928] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.960] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.960] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   8.995] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   8.995] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.027] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.027] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=12ms bytes=7590 q=0 fps=30.0
+[   9.061] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.061] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.094] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.094] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.128] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.128] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.162] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.162] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.195] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.195] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.229] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.229] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=10ms bytes=7590 q=0 fps=30.0
+[   9.261] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.261] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.294] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.294] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.327] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.327] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.362] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.362] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.395] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.395] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.429] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.429] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=12ms bytes=7590 q=0 fps=30.0
+[   9.462] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.462] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.494] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.494] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.527] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.527] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.561] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.561] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.594] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.594] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.628] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.628] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=13ms bytes=7590 q=0 fps=30.0
+[   9.659] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.659] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.694] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.694] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.728] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.728] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.761] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.761] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.793] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.793] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.827] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.827] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=16ms bytes=7590 q=0 fps=30.0
+[   9.861] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.861] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.893] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.893] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.927] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.927] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.960] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.960] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   9.994] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[   9.994] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.026] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.026] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=17ms bytes=7590 q=0 fps=30.0
+[  10.061] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.061] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.093] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.093] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.127] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.127] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.161] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.161] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.195] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.195] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.228] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.228] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=18ms bytes=7590 q=0 fps=30.0
+[  10.262] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.262] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.294] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.294] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.327] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.327] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[  10.361] I ffmpeg[16] Two slices reporting being the first in the same frame.
+[  10.361] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+recv: lastPktAgo=83ms bytes=5060 q=0 fps=20.0
+ASTAT recv=40 pkt=846 lost=1 plc=2 dec=443 stall=1 reopen=0 trim=0 trim_ms=0/0 rimax=0 rpre=-1 realigns=0/0 fade=1 jbuf=120/120 ring=80 ppm_raw=-581188 resamp=-3794 pgap max=54 p95=11 n>100ms=0 buf=0/45/80 ms in=203040 out=484800 devready=0 firstpkt=5647 firstout=5717 firstwall=1797523445346 rgap=10/0 pdup=1 dev=解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO) und=2
+recv: lastPktAgo=284ms bytes=0 q=0 fps=0.0
+       重复帧: 同字节数 119/123 = 96.7% ，完全同内容 0.0%
+[  10.684] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1839,1010
+[  10.684] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  10.689] I rectcheck page=(0,0 1280x720) client=(88,111 1264x681) ours=(88,111 1264x681) expect=(88,111) CLAMPED
+recv: lastPktAgo=485ms bytes=0 q=0 fps=0.0
+[恢复] 轻微卡顿 0.5 秒（>400ms）：抖动缓冲补偿（§4）
+recv: lastPktAgo=687ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=888ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=1089ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=1289ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=1489ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=1690ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=1892ms bytes=0 q=0 fps=0.0
+recv: lastPktAgo=2093ms bytes=0 q=0 fps=0.0
+[恢复] 严重卡顿 2.1 秒（>2s）：开始 IDR 重试（200ms×10）
+[恢复] IDR 请求 #1/10（t=12s）
+    ml: IDR frame request sent
+recv: lastPktAgo=2293ms bytes=0 q=0 fps=0.0
+[恢复] IDR 请求 #2/10（t=12s）
+    ml: IDR frame request sent
+[  12.690] I rectcheck page=(0,0 1280x720) client=(88,111 1264x681) ours=(88,111 1264x681) expect=(88,111) CLAMPED
+
+画面暂停：连续 2.3 秒没有收到画面（输入已暂停，按住的键不动）
+recv: lastPktAgo=2493ms bytes=0 q=0 fps=0.0
+[恢复] IDR 请求 #3/10（t=12s）
+    ml: IDR frame request sent
+recv: lastPktAgo=2694ms bytes=0 q=0 fps=0.0
+[恢复] IDR 请求 #4/10（t=13s）
+    ml: IDR frame request sent
+
+SMLSESSION lost=1 agap=3310 vgap=2854 (audio/video 双停 2800 ms)
+会话断开：音频 3.3 秒无包、画面 2.9 秒无帧 -> 交上层自动重连
+SMLINIT result=ok init_ms=5009
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...    ml: ENet wait interrupted
+    ml: Control stream connection failed: 10004
+    ml: done
+    ml: Stopping video stream...    ml: done
+    ml: Stopping control stream...    ml: Timed out waiting for ENet peer to acknowledge disconnection
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+会话已判断开，跳过 /cancel（网络不可用，主机侧会自行释放）
+已停止，共收到 124 帧
+冻结诊断汇总: >500ms 帧间隔 1 次，最大 822 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 4 次，重试后收到 IDR 0 轮
+主机状态: (读不到)
+[stress] #1 就绪 5009 ms
+
+===== init-stress 汇总 =====
+共 1 次、成功 1、超时 0、失败 0、最慢 5009 ms、中位数 5009 ms

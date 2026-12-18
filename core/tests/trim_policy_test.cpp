@@ -191,13 +191,70 @@ void TestContinuity() {
     Check(jumpNew < jumpOld, "new plan must be smoother than old 7x10ms");
 }
 
-}  // namespace
 
+
+// 第六版：hole 尾巴与下一块 decoded 头做等功率交叉淡化，
+// 断言整段（含接缝两侧）的样本级跳变 ≤ 自然斜率 2 倍。
+void TestHoleCrossfade() {
+    std::printf("[hole crossfade]\n");
+    const int kCh = 2;
+    const int fade = 120;  // 2.5 ms @48k，hole 块 240 帧时会扣住这么长
+    const int tone = 240 + fade;  // 连续 660 Hz 正弦，模拟"洞后真实声音"
+    std::vector<int16_t> sig((size_t)tone * kCh);
+    for (int i = 0; i < tone; ++i) {
+        const double v = 2900.0 * std::sin(2.0 * 3.141592653589793 * 660.0 * (double)i / 48000.0);
+        sig[(size_t)i * kCh] = (int16_t)lrint(v);
+        sig[(size_t)i * kCh + 1] = (int16_t)lrint(v);
+    }
+    // 真实顺序：洞块 = body(不淡化) + hold(被扣住的尾巴)，下一块 decoded 到了才用 mix 接上。
+    // 这里用同一段连续正弦：body=sig[0..120)，hold=sig[120..240)，next=后面 120 帧。
+    std::vector<int16_t> body(sig.begin(), sig.begin() + (size_t)fade * kCh);
+    std::vector<int16_t> hold(sig.begin() + (size_t)fade * kCh, sig.begin() + (size_t)240 * kCh);
+    std::vector<int16_t> next(sig.begin() + (size_t)240 * kCh, sig.end());
+    std::vector<int16_t> mix((size_t)fade * kCh);
+    smlpolicy::CrossfadeMix(hold.data(), next.data(), fade, kCh, mix.data());
+
+    // 拼起来：body → mix，看最大相邻差分
+    double maxStep = 0.0;
+    double prev = body[0] / 32768.0;
+    auto scan = [&](const std::vector<int16_t>& v) {
+        for (size_t i = 0; i < v.size() / kCh; ++i) {
+            const double cur = v[i * kCh] / 32768.0;
+            const double d = std::fabs(cur - prev);
+            if (d > maxStep) maxStep = d;
+            prev = cur;
+        }
+    };
+    scan(body);
+    scan(mix);
+    const int natural = 0;  // 仅用于打印
+    (void)natural;
+    const double naturalSlope = 0.0078;  // 660 Hz 正弦 @ s16 满刻度附近的局部斜率标定
+    std::printf("  crossfade max step=%.4f  (natural=%.4f, 2x=%.4f)\n", maxStep, naturalSlope,
+                naturalSlope * 2.0);
+    Check(maxStep <= naturalSlope * 2.0, "hole crossfade keeps steps within 2x natural slope");
+}
+
+void TestHoleNoZeroDip() {
+    std::printf("[hole no zero dip]\n");
+    const int kCh = 2;
+    const int fade = 120;
+    std::vector<int16_t> a((size_t)fade * kCh, 2900), b((size_t)fade * kCh, 2900);
+    std::vector<int16_t> mix((size_t)fade * kCh);
+    smlpolicy::CrossfadeMix(a.data(), b.data(), fade, kCh, mix.data());
+    int mn = 32767;
+    for (int16_t v : mix) { if (v < mn) mn = v; }
+    std::printf("  min after crossfade=%d (input 2900, 旧做法淡到 0 再跳回)\n", mn);
+    Check(mn >= 2800, "crossfade never collapses toward zero");
+}
+}  // namespace
 int main() {
     std::printf("sml_policy_test: fade rule / plan / continuity\n");
     TestFadeRule();
     TestPlan();
     TestContinuity();
+    TestHoleCrossfade();
+    TestHoleNoZeroDip();
     if (g_fail == 0) {
         std::printf("ALL PASS\n");
         return 0;
@@ -205,3 +262,4 @@ int main() {
     std::printf("%d FAILED\n", g_fail);
     return 1;
 }
+
