@@ -83,6 +83,47 @@ index a72f780..b698cec 100644
      }
      stage++;
      LC_ASSERT(stage == STAGE_AUDIO_STREAM_START);
+diff --git a/src/RtpAudioQueue.c b/src/RtpAudioQueue.c
+index 8fbbe19..5139ba3 100644
+--- a/src/RtpAudioQueue.c
++++ b/src/RtpAudioQueue.c
+@@ -563,6 +563,11 @@ static void handleMissingPackets(PRTP_AUDIO_QUEUE queue) {
+     }
+ }
+ 
++// 0.3-06s: audio loss injection hook (local fork only; registered by diagnostic builds).
++// Returning true means "treat this data packet as never received": it never enters an FEC
++// block and is not counted. NULL = no injection. No effect on production behavior.
++bool (*LiAudioLossInjectHook)(uint16_t seq) = NULL;
++
+ int RtpaAddPacket(PRTP_AUDIO_QUEUE queue, PRTP_PACKET packet, uint16_t length) {
+     if (queue->incompatibleServer) {
+         // Just feed audio data straight through to the decoder. We lose handling of out-of-order
+@@ -576,6 +581,12 @@ int RtpaAddPacket(PRTP_AUDIO_QUEUE queue, PRTP_PACKET packet, uint16_t length) {
+         }
+     }
+ 
++    // 0.3-06s: injection point is the real RTP data packet ingress (equivalent to wire loss)
++    if (packet->packetType == RTP_PAYLOAD_TYPE_AUDIO &&
++        LiAudioLossInjectHook != NULL && LiAudioLossInjectHook(packet->sequenceNumber)) {
++        return 0;
++    }
++
+     PRTPA_FEC_BLOCK fecBlock = getFecBlockForRtpPacket(queue, packet, length);
+     if (fecBlock == NULL) {
+         // Reject the packet
+diff --git a/src/RtpAudioQueue.h b/src/RtpAudioQueue.h
+index 8950b2a..5700ddb 100644
+--- a/src/RtpAudioQueue.h
++++ b/src/RtpAudioQueue.h
+@@ -92,3 +92,7 @@ void RtpaCleanupQueue(PRTP_AUDIO_QUEUE queue);
+ int RtpaAddPacket(PRTP_AUDIO_QUEUE queue, PRTP_PACKET packet, uint16_t length);
+ PRTP_PACKET RtpaGetQueuedPacket(PRTP_AUDIO_QUEUE queue, uint16_t customHeaderLength, uint16_t* length);
+ void RtpaGetStats(PRTP_AUDIO_QUEUE queue, PRTP_AUDIO_STATS stats);
++
++// 0.3-06s: audio loss injection hook (return true = treat this RTP data packet as never received).
++// Only diagnostic client builds register it; NULL means no injection.
++extern bool (*LiAudioLossInjectHook)(uint16_t seq);
 diff --git a/src/RtspConnection.c b/src/RtspConnection.c
 index 20c2e69..ca47185 100644
 --- a/src/RtspConnection.c
