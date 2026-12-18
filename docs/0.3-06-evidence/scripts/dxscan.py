@@ -1,38 +1,20 @@
-# 0.3-06s：PCM 数字静音（全零）段扫描
-# 用法：python dxscan.py <pcm 文件> [最短段毫秒，默认 2]
-# 输出：时长、空档段数、每段起点/长度（毫秒）。仅内部筛查，不替代人耳终判。
+# 0.3-06 取证实录：本脚本的历史版本已丢失，请勿直接引用
+#
+# 现状（2026-12-19 审计）：
+# - 该文件在仓库里长期是一个 1 字节的空壳（199 次提交里都没有它的真实内容），跑不起来。
+# - 它此前被用于 `0.3-06-evidence/06o-step1-T1e01-20261219-0110.md` §四 的
+#   "hits / clusters / dx_max 相对自然斜率" 统计，那些数字无法用现有仓库内容复现，
+#   来源不可考，一律标注"来源不明，仅作参考"，不得作为判据依据。
+#
+# 需要重做同类统计时，用下面两个已提交、可运行的脚本：
+# - `dxclusters.py <pcm> <lo_s> <hi_s>`：逐簇列时刻与幅度（>2x 自然斜率口径）
+# - `silscan.py <pcm> [min_ms]`：数字静音（全零）段扫描，输出段数/起点/长度
+#
+# 本文件保留为占位，避免再次被误当成可用工具。
+
 import sys
-import numpy as np
 
-path = sys.argv[1]
-min_ms = int(sys.argv[2]) if len(sys.argv) > 2 else 2
-
-frame_ms = 5  # 06 系列一律 5 ms/包（48 kHz，240 采样）
-per_frame = 48000 * frame_ms // 1000
-
-a = np.fromfile(path, dtype='<i2').reshape(-1, 2)
-n = len(a) // per_frame
-if n == 0:
-    print(f"{path}: 空文件")
-    sys.exit(0)
-
-zero = (np.abs(a[:n * per_frame]).max(axis=1) == 0).reshape(n, per_frame).all(axis=1)
-
-runs, i = [], 0
-while i < n:
-    if zero[i]:
-        j = i
-        while j < n and zero[j]:
-            j += 1
-        start_ms, len_ms = i * frame_ms, (j - i) * frame_ms
-        if len_ms >= min_ms:
-            runs.append((start_ms, len_ms))
-        i = j
-    else:
-        i += 1
-
-print(f"{path}: 时长={n * frame_ms / 1000:.1f}s 空档段数={len(runs)}（阈值 {min_ms} ms）")
-for s, l in runs[:50]:
-    print(f"  {s / 1000:.3f}s 长{l}ms")
-if len(runs) > 50:
-    print(f"  ... 其余 {len(runs) - 50} 段略")
+sys.exit(
+    "dxscan.py 的历史版本已丢失（曾为 1 字节空壳）。"
+    "簇检测请用 dxclusters.py，静音段扫描请用 silscan.py；历史数字来源不明，仅作参考。"
+)
