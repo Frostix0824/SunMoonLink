@@ -1,4 +1,5 @@
 #include "sml_audio.h"
+#include "sml_audio_policy.h"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -53,18 +54,30 @@ constexpr int kTrimTargetMs = 140;  // 触发后往回削到目标带上沿，�
 constexpr int kLowWaterMs = 50;  // 低水位沿用现有 prefill 机制（60 ms），这里只做口径说明
 constexpr int kTrimSamplesPerSec = kOutRate / 1000;  // 48
 constexpr int kTrimBurstCap = kOutRate / 100;        // 单次最多削 10 ms，防止一阵猛削
-// 0.3-06m：触顶那条路的单步上限。06l 实测这条分支一次从 200 ms 砍到 140 ms
-// （rimax=130 ms，直接换来两段 0.6 s 静音）。现在一律切成 ≤20 ms 的小步，
-// 每步都由 TrimRing 做 2 ms 等功率交叉淡化，削到目标水位为止。
-constexpr int kTrimStepMs = 10;
+// 0.3-06m（第三版，口径已改）：接缝数 = 咔声数。
+// 「拆成多次小削」是错误方向——T1d13 实测 7 次 10 ms 小削 + 4 ms 淡化，
+// 在 60.84 s 留下 7 道相位台阶（相邻样本跳变最大 0.146，宽带能量高出本底 50 dB）。
+// 正解：同一窗里一次削够，单次削量仍 ≤20 ms（130 ms 大砍的教训不能丢），
+// 超过 20 ms 的部分按 20 ms 分批，但淡化长度按「总削量」算，各批淡化首尾相接 = 一道接缝。
+constexpr int kTrimStepMs = 20;
 // 大误差口径：水位偏离目标超过这个量，不许再靠变频硬追（会把音高整体拉偏几千 ppm），
-// 改用「丢一段 / 插一段 + 2 ms 淡化」把水位搬回来。
+// 改用「丢一段 / 插一段 + 淡化」把水位搬回来。
 constexpr double kBigErrMs = 30.0;
 // 0.3-06c C1：削采样不许裸删中间一段（那是自己制造爆音的元凶）。削的时候拿
-// 「本来接着该放的那段」和「削完之后真正接着放的那段」做等功率交叉淡化，
-// 淡化长度 2 ms（96 samples @48k），时间轴连续，听感上是极轻微的加速。
+// 「本来接着该放的那段」和「削完之后真正接着放的那段」做等功率交叉淡化。
+// 0.3-06m（第三版）：淡化时长统一规则 fade = clamp(量/8, 4, 12) ms，trim 与 splice 共用。
 constexpr int kTrimFadeMs = 4;
 constexpr int kTrimFadeFrames = kOutRate * kTrimFadeMs / 1000;
+constexpr int kFadeMinMs = 4;
+constexpr int kFadeMaxMs = 12;
+constexpr int kFadeMinFrames = kOutRate * kFadeMinMs / 1000;
+constexpr int kFadeMaxFrames = kOutRate * kFadeMaxMs / 1000;
+
+// fade = clamp(量/8, 4, 12) ms。削/插得越多，相位变化越要摊得更开。
+// 决策本身抽在 sml_audio_policy.h 里（纯函数），离线单测直接喂它，产品里不留人为饥饿开关。
+inline int FadeFramesForFrames(long long amountFrames) {
+    return smlpolicy::FadeFramesForAmount(amountFrames, kFadeMinFrames, kFadeMaxFrames);
+}
 // 0.3-06m：欠载补静音前后的接缝淡化。原来音频尾巴直接硬切到 0、恢复时又硬起，
 // 每次都是 4–6 倍自然斜率的台阶 —— 30 dB 的宽带能量，连续几次就是"滋啦"。
 constexpr int kSeamFadeFrames = kOutRate * kTrimFadeMs / 1000;
@@ -358,10 +371,10 @@ void RingPush(const int16_t* frames, int n) {
         }
     }
 
-    // 0.3-06m（第二版）：合并成一次带长淡化的削。
-    // 第一版把 130 ms 拆成 7×10 ms 小步，结果 4 ms 短淡化留下 7 个相位接缝，
-    // 实测 60.84 s 一串 |dx| 最大 0.146 的硬台阶（宽带能量高出本底 50 dB）→ 还是"咔"。
-    // 现在：按需要一次削够，淡化长度随削量放大（need/8，4–12 ms 之间），只留一个接缝。
+    // 0.3-06m（第三版）：接缝数 = 咔声数。同一窗里一次削够，只留一道接缝。
+    // 单次削量上限仍是 20 ms（130 ms 大砍的教训不能丢）；超过 20 ms 的部分按 20 ms 分批，
+    // 但淡化长度按「总削量」算（fade = clamp(总/8, 4, 12) ms），各批淡化首尾相接，
+    // 听感上是一道连续的过渡，而不是 N 道台阶。
     const size_t targetFrames = (size_t)(kOutRate * g_trimTargetMs / 1000);
     {
         size_t ringCount;
@@ -380,17 +393,27 @@ void RingPush(const int16_t* frames, int n) {
         }
         long long cutWanted = (long long)(ringCount + (size_t)n) - (long long)targetFrames;
         if (cutWanted > 0) {
-            int fade = (int)(cutWanted / 8);
-            if (fade < kTrimFadeFrames) fade = kTrimFadeFrames;
-            if (fade > kOutRate * 12 / 1000) fade = kOutRate * 12 / 1000;
-            const long long cut = TrimRing((int)cutWanted, fade);
-            if (cut > 0) {
-                const long long cutMs = cut * 1000 / kOutRate;
-                g_trimMs.fetch_add(cutMs);
+            const int fade = FadeFramesForFrames(cutWanted);
+            const long long stepFrames = kOutRate * kTrimStepMs / 1000;
+            long long done = 0;
+            int batches = 0;
+            while (done < cutWanted && batches < 32) {
+                long long chunk = cutWanted - done;
+                if (chunk > stepFrames) chunk = stepFrames;
+                const long long cut = TrimRing((int)chunk, fade);
+                if (cut <= 0) break;
+                done += cut;
+                batches++;
+                g_trimMs.fetch_add(cut * 1000 / kOutRate);
                 g_trimEvents.fetch_add(1);
                 g_winTrim.fetch_add(1);
-                std::printf("AUDIO: ring at cap, merged-trim=%lld frames (~%lld ms), fade=%d frames, ring=%zu\n",
-                            cut, cutMs, fade, ringCount);
+                if (cut < chunk) break;
+            }
+            if (done > 0) {
+                std::printf(
+                    "AUDIO: ring at cap, cap-trim=%lld frames (~%lld ms) in %d batch(es), "
+                    "fade=%d frames (~%d ms), ring=%zu\n",
+                    done, done * 1000 / kOutRate, batches, fade, fade * 1000 / kOutRate, ringCount);
                 std::fflush(stdout);
             }
             std::lock_guard<std::mutex> lk(g_ringMtx);
@@ -523,10 +546,26 @@ long long SpliceInsert(int frames) {
         tmp[i * kOutChannels + 0] = tmp[src * kOutChannels + 0];
         tmp[i * kOutChannels + 1] = tmp[src * kOutChannels + 1];
     }
-    // 接缝淡化：复制段尾部 [f-fade, f) 与真正的续接内容 [f, f+fade) 做等功率混合
-    size_t fade = (size_t)kTrimFadeFrames;
+    // 接缝淡化（两端都要做，06m 修正）：原来只淡了尾部，头部是裸跳——
+    // 上一帧接到 O[f] 而不是 O[0]，相位差直接成台阶。T1d14 16.3 s 那声「咔」
+    // 就是这条：insert=8、pjmax=80、相邻样本跳变 0.080、高频高出本底 37 dB。
+    // 头端淡入：从「本来该放的 O[i]」混到「复制段的 O[f+i]」，w 从 0 涨到 1，起点连续。
+    // 尾端淡出：从复制段尾巴混回真正的续接内容，终点连续。
+    size_t fade = (size_t)FadeFramesForFrames((long long)f);
     if (fade > f) fade = f;
     if (fade > g_ringCount) fade = g_ringCount;
+    for (size_t i = 0; i < fade; ++i) {
+        const size_t dup = i;            // 复制段（= O[f+i]）
+        const size_t orig = f + i;       // 本来该放的（= O[i]）
+        const double w = (double)(i + 1) / (double)(fade + 1);
+        const double wOut = std::cos(w * 1.5707963267948966);
+        const double wIn = std::sin(w * 1.5707963267948966);
+        for (int c = 0; c < kOutChannels; ++c) {
+            const double x = (double)tmp[orig * kOutChannels + c] * wOut;
+            const double y = (double)tmp[dup * kOutChannels + c] * wIn;
+            tmp[dup * kOutChannels + c] = (int16_t)lrint(x + y);
+        }
+    }
     for (size_t i = 0; i < fade; ++i) {
         const size_t a = f - fade + i;   // 复制段的尾巴
         const size_t b = f + i;          // 真实续接的头
@@ -637,10 +676,13 @@ void UpdateResamp(long long now) {
     // 变频只负责 ±30 ms 以内的慢速修正（限幅 ±1500 ppm）。
     if (err > kBigErrMs) {
         long long want = (long long)(err - 15.0) * kOutRate / 1000;  // 追到目标 ±15 ms 以内
+        // 0.3-06m（第三版）：同一窗内只留一道接缝——淡化长度按「这一次要削的总量」算，
+        // 超过 20 ms 的部分照样按 20 ms 分批，但各批共用同一个 fade，首尾相接。
+        const int fade = FadeFramesForFrames(want);
         const int stepFrames = kOutRate * kTrimStepMs / 1000;
         while (want > 0) {
             int step = want > stepFrames ? stepFrames : (int)want;
-            const long long cut = TrimRing(step);
+            const long long cut = TrimRing(step, fade);
             if (cut <= 0) break;
             g_trimMs.fetch_add(cut * 1000 / kOutRate);
             g_trimEvents.fetch_add(1);
@@ -799,7 +841,7 @@ void ApplyTrimIfNeeded() {
     long long want = (long long)(pending - g_trimTargetMs) * kOutRate / 1000;
     if ((double)want > g_trimBudget) want = (long long)g_trimBudget;
     if (want <= 0) return;
-    const long long cut = TrimRing((int)want);
+    const long long cut = TrimRing((int)want, FadeFramesForFrames(want));
     if (cut <= 0) return;
     g_trimBudget -= (double)cut;
     const long long cutMs = cut * 1000 / kOutRate;
