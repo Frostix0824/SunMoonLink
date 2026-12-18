@@ -136,16 +136,21 @@ void TestPlan() {
         }
         Check(eachLeStep, "each batch <= 20ms", tag);
         Check(sum == need, "batches sum == need", tag);
-        Check(smlpolicy::SeamCount(p) == 1, "seam count == 1", tag);
+        // 裁定 2：不再要求「接缝数=1」，改为「批间不许裸跳」——每批 ≤ fade，淡化窗口相邻。
+        Check(smlpolicy::FadesAdjacent(p), "batches <= fade (no raw gap)", tag);
         Check(p.fadeFrames >= kLoFrames && p.fadeFrames <= kHiFrames, "fade in [4,12]ms", tag);
         Check(p.fadeFrames == smlpolicy::FadeFramesForAmount(need, kLoFrames, kHiFrames),
               "fade follows total amount", tag);
     }
-    // 130 ms 大砍：必须 7 批 × 20 ms（≤20ms），但只算 1 道接缝
+    // 130 ms 大砍：每批 ≤20 ms，且批间无裸跳（fade=12ms 时按 12ms 一批）
     const smlpolicy::CutPlan big =
         smlpolicy::PlanCapCuts(130 * kOutRate / 1000, kStepFrames, kLoFrames, kHiFrames);
-    Check(big.n == 7, "130ms -> 7 batches");
-    Check(smlpolicy::SeamCount(big) == 1, "130ms -> 1 seam");
+    bool eachLe20 = true;
+    for (int i = 0; i < big.n; ++i) if (big.batches[i] > kStepFrames) eachLe20 = false;
+    Check(eachLe20, "130ms: every batch <= 20ms");
+    Check(smlpolicy::FadesAdjacent(big), "130ms: no raw gap between batches");
+    std::printf("  130ms plan: %d batches, fade=%d frames, batch0=%d\n", big.n, big.fadeFrames,
+                big.n > 0 ? big.batches[0] : 0);
 }
 
 void TestContinuity() {

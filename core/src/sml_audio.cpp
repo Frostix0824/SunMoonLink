@@ -63,6 +63,9 @@ constexpr int kTrimStepMs = 20;
 // 大误差口径：水位偏离目标超过这个量，不许再靠变频硬追（会把音高整体拉偏几千 ppm），
 // 改用「丢一段 / 插一段 + 淡化」把水位搬回来。
 constexpr double kBigErrMs = 30.0;
+// 0.3-06m 裁定 1：起播爬坡期（首声之后 3 s 内，或水位比目标低 30 ms 以上）禁止插段。
+constexpr long long kWarmupNoInsertMs = 3000;
+constexpr int kWarmupRingMarginMs = 30;
 // 0.3-06c C1：削采样不许裸删中间一段（那是自己制造爆音的元凶）。削的时候拿
 // 「本来接着该放的那段」和「削完之后真正接着放的那段」做等功率交叉淡化。
 // 0.3-06m（第三版）：淡化时长统一规则 fade = clamp(量/8, 4, 12) ms，trim 与 splice 共用。
@@ -157,6 +160,9 @@ std::atomic<long long> g_winPhaseJumps{0};
 std::atomic<long long> g_pjMax{0};      // 最大跳变幅度（千分之一满量程）
 std::atomic<long long> g_winPjMax{0};
 std::atomic<long long> g_inserts{0};    // 插段次数（大误差向上修正）
+// 起播爬坡期被拦下的插段次数（裁定 1）。只统计不改变行为之外的东西：
+// 这个数 >0 就说明「本该插但没插」，用来证明预填充/变频扛住了起播爬坡。
+std::atomic<long long> g_insertBlocked{0};
 std::atomic<long long> g_winInserts{0};
 
 // 0.3-06b：解码健康度跟踪（只在解码线程里改）。
@@ -395,11 +401,13 @@ void RingPush(const int16_t* frames, int n) {
         if (cutWanted > 0) {
             const int fade = FadeFramesForFrames(cutWanted);
             const long long stepFrames = kOutRate * kTrimStepMs / 1000;
+            // 裁定 2：批间不许裸跳——每批不长于淡化窗口，相邻批的淡化首尾相接。
+            const long long chunkLimit = (stepFrames < fade) ? stepFrames : fade;
             long long done = 0;
             int batches = 0;
-            while (done < cutWanted && batches < 32) {
+            while (done < cutWanted && batches < 256) {
                 long long chunk = cutWanted - done;
-                if (chunk > stepFrames) chunk = stepFrames;
+                if (chunk > chunkLimit) chunk = chunkLimit;
                 const long long cut = TrimRing((int)chunk, fade);
                 if (cut <= 0) break;
                 done += cut;
@@ -680,8 +688,9 @@ void UpdateResamp(long long now) {
         // 超过 20 ms 的部分照样按 20 ms 分批，但各批共用同一个 fade，首尾相接。
         const int fade = FadeFramesForFrames(want);
         const int stepFrames = kOutRate * kTrimStepMs / 1000;
+        const int chunkLimit = stepFrames < fade ? stepFrames : fade;
         while (want > 0) {
-            int step = want > stepFrames ? stepFrames : (int)want;
+            int step = want > chunkLimit ? chunkLimit : (int)want;
             const long long cut = TrimRing(step, fade);
             if (cut <= 0) break;
             g_trimMs.fetch_add(cut * 1000 / kOutRate);
@@ -695,6 +704,19 @@ void UpdateResamp(long long now) {
     } else if (err < -kBigErrMs && RingMs() < 40) {
         // 只有「水真的快见底」（<40 ms）才插段；否则起播后水位本来就从 60 ms 起步，
         // 和 110 ms 目标的差不是故障，交给慢速变频即可（不然一起播就插两段，纯属添乱）。
+        //
+        // 0.3-06m 裁定 1：起播爬坡期一律禁止插段。
+        // 实测 T1d18 起播 9.58 s 那声咔就是这里的锅：prebuffer 刚过、水位在爬坡，
+        // err 天然比 30 ms 大，插段被反复触发（insert=3、phasejump=7、pjmax=168‰）。
+        // 起播期水位不足靠多预填充补，不许用插段去追。
+        const long long firstOutMs = g_firstOutMs.load();
+        const bool inWarmup =
+            (firstOutMs < 0) || (NowMs() - g_audioStartMs - firstOutMs <= kWarmupNoInsertMs);
+        const bool ringBelowTarget = RingMs() < (g_trimTargetMs - kWarmupRingMarginMs);
+        if (g_prefilling || inWarmup || ringBelowTarget) {
+            g_insertBlocked.fetch_add(1);
+            return;  // 只留 trim 与慢速变频，不插段
+        }
         long long want = (long long)(-err - 15.0) * kOutRate / 1000;
         const int stepFrames = kOutRate * kTrimStepMs / 1000;
         while (want > 0) {
@@ -1628,10 +1650,10 @@ void AudioPrintStatsIfDue() {
     // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
     // 0.3-06h H2：pgap 改成 max / p95 / n>100ms。最大值单看分不清「一次长空档」和
     // 「一堆 100–200 ms 的小空档」，p95 和计数才看得出是成簇还是偶发。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld\n",
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld insblk=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
                 trimMsWin, g_trimMs.load(), rimaxMs, ringBeforeTrim, pjWin, g_phaseJumps.load(),
-                pjMaxWin, insWin, g_inserts.load(),
+                pjMaxWin, insWin, g_inserts.load(), g_insertBlocked.load(),
                 realigns, g_realigns.load(), fade, g_jbufTargetMs, g_jbufPeakMs, ringMax, ppm,
                 resampPpm, gapMax, gapP95, gapN100, bufMin, bufAvg, bufMax, winIn, winOut,
                 g_devReadyMs.load(), g_firstPktMs.load(), g_firstOutMs.load(),
