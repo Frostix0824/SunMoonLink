@@ -492,6 +492,7 @@ std::atomic<long long> g_holeEvents{0};   // 累计"解出来的块里带洞"的
 int g_curPktLen = -1;                     // 当前解码的这一包字节数（-1 = 未知/PLC）
 unsigned g_curPktToc = 0;                 // 当前包的 TOC 首字节（带宽/帧长配置在高 5 bit）
 double g_lastWritten = 0.0;               // 上一次入环的最后一个样本（归一化），只给接缝日志用
+double g_prevWritten = 0.0;               // 倒数第二个入环样本（算斜率用）
 
 void RingWriteEx(const int16_t* frames, int n, int tag, bool headFade, bool tailFade, bool log) {
     if (!frames || n <= 0) return;
@@ -530,6 +531,7 @@ void RingWriteEx(const int16_t* frames, int n, int tag, bool headFade, bool tail
     g_wtag[tag].fetch_add(1);
     g_winWtag[tag].fetch_add(1);
     RingPush(src, n);
+    g_prevWritten = (n >= 2) ? (double)src[(size_t)(n - 2) * kOutChannels] / 32768.0 : g_lastWritten;
     g_lastWritten = (double)src[(size_t)(n - 1) * kOutChannels] / 32768.0;
 }
 
@@ -980,6 +982,79 @@ constexpr int kHoleSilentQ = 120;    // ≈ -49 dBFS：全零/数字静音的判
 constexpr int kHoleLoudQ = 2000;     // ≈ -24 dBFS：上一块够响才算"洞里突然静音"
 int g_lastLoudMax = 0;
 
+// 第七版（枫思批的 lookahead，常态零延迟）：
+//   检测到洞的那一刻不写任何东西，把这块"暂存"下来（不入环、不填零、不重复），
+//   等下一块真包到达，一次性写出一段"上一块尾巴按相位对齐后循环 → 等功率淡出 /
+//   本块头部等功率淡入"的缝合块。整件事只产生一道接缝，且接缝两端都是连续波形。
+//   没洞的时候这条路径一次都不走，prebuffer / target / resamp 时序完全不变。
+bool g_holdPending = false;
+int g_holdFrames = 0;                       // 已暂存的帧数（= 被洞占掉的时间）
+constexpr int kHoldCapFrames = 480;         // 暂存上限 10ms：连洞超过它就兜底填时间轴
+std::atomic<long long> g_lookaheadEvents{0};
+int g_lastSpliceConsumed = 0;               // 缝合块已经用掉了真包头部的多少帧
+
+void FlushHoldWithoutNext();
+
+// 第七版：把暂存的洞和刚到手的真包缝成一块（长度 = 暂存帧数 + 本块帧数），然后写进环。
+// 缝合块由两段构成：
+//   1) 上一块的"乒乓镜像"淡出到 0 —— 顶上被洞占掉的那段时间；
+//   2) 本块整块淡入 —— 结尾正好是真实最后一个样本，后一块接着写不会有台阶。
+// 总帧数 = 洞帧数 + 本块帧数，等于真实经过的时间，环里不多不少，不制造水位突变。
+void WriteHeldSplice(const int16_t* pcm, int n) {
+    const int H = g_holdFrames;
+    const int lastN = (int)(g_lastPcm.size() / kOutChannels);
+    if (H <= 0 || lastN <= 0 || !pcm || n <= 0) {
+        g_holdPending = false;
+        g_holdFrames = 0;
+        g_lastSpliceConsumed = 0;
+        return;
+    }
+    const int total = H + n;
+    std::vector<int16_t> ext((size_t)H * kOutChannels);
+    std::vector<int16_t> out((size_t)total * kOutChannels);
+    // 填充 = 上一块从末尾往回"乒乓"读：第一样本就是上一块最后那个样本，接缝无跳变。
+    for (int i = 0; i < H; ++i) {
+        const int s = smlpolicy::PingPongIndex(i, lastN);
+        ext[(size_t)i * kOutChannels + 0] = g_lastPcm[(size_t)s * kOutChannels + 0];
+        ext[(size_t)i * kOutChannels + 1] = g_lastPcm[(size_t)s * kOutChannels + 1];
+    }
+    smlpolicy::HoleBridge(ext.data(), pcm, H, n, kOutChannels, out.data());
+    const double head = (double)out[0] / 32768.0;
+    std::printf("AWRITE tag=hole frames=%d skipped=0 bridge=1 mirror=1 lookahead=5ms seam=%.4f plen=%d toc=0x%02x\n",
+                total, std::fabs(head - g_lastWritten), g_curPktLen, g_curPktToc);
+    std::fflush(stdout);
+    g_wtag[kWTagHole].fetch_add(1);
+    g_winWtag[kWTagHole].fetch_add(1);
+    RingPush(out.data(), total);
+    g_prevWritten = (double)out[(size_t)(total - 2) * kOutChannels] / 32768.0;
+    g_lastWritten = (double)out[(size_t)(total - 1) * kOutChannels] / 32768.0;
+    g_lastSpliceConsumed = n;  // 本块整块都已经写进缝合块
+    g_holdPending = false;
+    g_holdFrames = 0;
+}
+
+// 连洞太久（暂存到上限还没等来真包）：不能再等了，用相位对齐的上一块把时间轴撑住，
+// 尾巴按 clamp 规则淡出，避免环被抽干。这条路只在连续洞时走。
+void FlushHoldWithoutNext() {
+    const int H = g_holdFrames;
+    const int lastN = (int)(g_lastPcm.size() / kOutChannels);
+    if (H <= 0 || lastN <= 0) {
+        g_holdPending = false;
+        g_holdFrames = 0;
+        return;
+    }
+    std::vector<int16_t> ext((size_t)H * kOutChannels);
+    // 填充 = 上一块从末尾往回"乒乓"读：第一样本就是上一块最后那个样本，接缝无跳变。
+    for (int i = 0; i < H; ++i) {
+        const int s = smlpolicy::PingPongIndex(i, lastN);
+        ext[(size_t)i * kOutChannels + 0] = g_lastPcm[(size_t)s * kOutChannels + 0];
+        ext[(size_t)i * kOutChannels + 1] = g_lastPcm[(size_t)s * kOutChannels + 1];
+    }
+    RingWriteEx(ext.data(), H, kWTagHeld, false, true, true);
+    g_holdPending = false;
+    g_holdFrames = 0;
+}
+
 void PushFrame(const AVFrame* frame, int tag) {
     const int ch = frame->ch_layout.nb_channels;
     const int n = frame->nb_samples;
@@ -1017,17 +1092,35 @@ void PushFrame(const AVFrame* frame, int tag) {
         if (a > maxAbs) maxAbs = a;
     }
     if (tag == kWTagDecoded && maxAbs < kHoleSilentQ && g_lastLoudMax > kHoleLoudQ) {
-        // 洞里：用上一帧撑住时间轴（和 libopus PLC 一个思路），再淡化入环，别让裸零进去。
+        // 第七版：洞块本身是近乎全零的，不要它的样本，也不要重复上一帧硬塞进时间轴。
+        // 暂存这笔"欠账"，等下一块真包到达后一次性缝合（只留一道接缝）。
+        g_holeEvents.fetch_add(1);
         if ((int)g_lastPcm.size() == n * kOutChannels) {
-            pcm = g_lastPcm;
-            tag = kWTagHole;
-            g_holeEvents.fetch_add(1);
-        } else {
-            tag = kWTagFallback;  // 没有可复用的上一帧：当兜底静音处理，两端淡化
-            g_holeEvents.fetch_add(1);
+            g_holdPending = true;
+            g_holdFrames += n;
+            g_lookaheadEvents.fetch_add(1);
+            std::printf("AWRITE tag=hole frames=%d skipped=1 hold=%d lookahead=5ms plen=%d toc=0x%02x\n",
+                        n, g_holdFrames, g_curPktLen, g_curPktToc);
+            std::fflush(stdout);
+            if (g_holdFrames >= kHoldCapFrames) FlushHoldWithoutNext();
+            return;
         }
+        tag = kWTagFallback;  // 没有可复用的上一帧：当兜底静音处理，两端淡化
     } else if (maxAbs >= kHoleLoudQ) {
         g_lastLoudMax = maxAbs;
+    }
+    if (tag == kWTagDecoded && g_holdPending) {
+        // 真包回来了：先把它和暂存的洞缝在一起，再决定后面还剩多少要正常写。
+        WriteHeldSplice(pcm.data(), n);
+        if (n > g_lastSpliceConsumed) {
+            ApplyGainRamp(pcm.data() + (size_t)g_lastSpliceConsumed * kOutChannels,
+                          n - g_lastSpliceConsumed);
+            RingWrite(pcm.data() + (size_t)g_lastSpliceConsumed * kOutChannels,
+                      n - g_lastSpliceConsumed, kWTagDecoded);
+        }
+        g_lastPcm = pcm;
+        g_lastSpliceConsumed = 0;
+        return;
     }
     if (tag == kWTagDecoded) g_lastPcm = pcm;  // 兜底重复只用真解出来的帧
     ApplyGainRamp(pcm.data(), n);
@@ -1770,7 +1863,7 @@ void AudioPrintStatsIfDue() {
     // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
     // 0.3-06h H2：pgap 改成 max / p95 / n>100ms。最大值单看分不清「一次长空档」和
     // 「一堆 100–200 ms 的小空档」，p95 和计数才看得出是成簇还是偶发。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld insblk=%lld wtag=%lld/%lld/%lld/%lld/%lld/%lld hole=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld\n",
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld insblk=%lld wtag=%lld/%lld/%lld/%lld/%lld/%lld hole=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld lkah=%lld\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
                 trimMsWin, g_trimMs.load(), rimaxMs, ringBeforeTrim, pjWin, g_phaseJumps.load(),
                 pjMaxWin, insWin, g_inserts.load(), g_insertBlocked.load(),
@@ -1783,7 +1876,7 @@ void AudioPrintStatsIfDue() {
                 g_devReadyMs.load(), g_firstPktMs.load(), g_firstOutMs.load(),
                 g_firstPktWall.load(),
                 rgapMax, rgapN100, pushDurMax,
-                Narrow(g_devName).c_str(), g_underruns.load());
+                Narrow(g_devName).c_str(), g_underruns.load(), g_lookaheadEvents.load());
     if (drops > 0) {
         std::printf("        audio drops=%lld realigns=%lld（缓冲满丢帧/重新预缓冲，本卡口径该为 0）\n",
                     drops, realigns);
@@ -1792,5 +1885,9 @@ void AudioPrintStatsIfDue() {
 }
 
 }  // namespace sml
+
+
+
+
 
 

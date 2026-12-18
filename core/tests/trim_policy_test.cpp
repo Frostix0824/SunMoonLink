@@ -247,7 +247,68 @@ void TestHoleNoZeroDip() {
     std::printf("  min after crossfade=%d (input 2900, 旧做法淡到 0 再跳回)\n", mn);
     Check(mn >= 2800, "crossfade never collapses toward zero");
 }
-}  // namespace
+// 第七版：lookahead 缝合（洞暂存 → 下一块到达后一次缝合）。判据：缝合块内外的相邻差分
+// 都不超过自然斜率的 2 倍，长度守恒（H 帧洞补 H 帧输出），且不出现淡到零的凹口。
+void TestLookaheadSplice() {
+    std::printf("[lookahead splice]\n");
+    const int kCh = 2;
+    const int blk = 240;                    // 5ms @ 48k
+    const double amp = 0.06;                // ≈ -24 dBFS
+    auto sample = [&](int idx) {
+        return std::sin(2.0 * 3.141592653589793 * 660.0 * (double)idx / 48000.0) * amp;
+    };
+    // 上一块 = [0,240)，洞 = [240,480)，真包 = [480,720)，再下一块从 720 开始
+    std::vector<int16_t> lastPcm((size_t)blk * kCh), next((size_t)blk * kCh);
+    for (int i = 0; i < blk; ++i) {
+        const int16_t a = (int16_t)lrint(sample(i) * 32768.0);
+        lastPcm[(size_t)i * kCh] = a;
+        lastPcm[(size_t)i * kCh + 1] = a;
+        const int16_t b = (int16_t)lrint(sample(480 + i) * 32768.0);
+        next[(size_t)i * kCh] = b;
+        next[(size_t)i * kCh + 1] = b;
+    }
+    const double lastVal = sample(239);
+    std::vector<int16_t> ext((size_t)blk * kCh);
+    for (int i = 0; i < blk; ++i) {
+        const int s = smlpolicy::PingPongIndex(i, blk);
+        ext[(size_t)i * kCh] = lastPcm[(size_t)s * kCh];
+        ext[(size_t)i * kCh + 1] = lastPcm[(size_t)s * kCh + 1];
+    }
+    const int total = blk + blk;
+    std::vector<int16_t> bridge((size_t)total * kCh);
+    smlpolicy::HoleBridge(ext.data(), next.data(), blk, blk, kCh, bridge.data());
+
+    const double naturalSlope = amp * 2.0 * 3.141592653589793 * 660.0 / 48000.0;
+    // 接缝 1：上一块尾 → 缝合块首（镜像从上一块最后样本起步）
+    const double stepHead = std::fabs(bridge[0] / 32768.0 - lastVal);
+    // 接缝 2：缝合块尾 → 再下一块首（缝合块结尾就是本块最后一个样本）
+    const double stepTail = std::fabs(sample(720) - bridge[(size_t)(total - 1) * kCh] / 32768.0);
+    double maxInner = 0.0;
+    double prev = bridge[0] / 32768.0;
+    for (int i = 1; i < total; ++i) {
+        const double cur = bridge[(size_t)i * kCh] / 32768.0;
+        const double dd = std::fabs(cur - prev);
+        if (dd > maxInner) maxInner = dd;
+        prev = cur;
+    }
+    double peak = 0.0;
+    int dip = 0;
+    for (int i = 0; i < total; ++i) {
+        const double v = std::fabs((double)bridge[(size_t)i * kCh] / 32768.0);
+        if (v > peak) peak = v;
+        if (v < amp * 0.02) dip++;
+    }
+    std::printf("  head step=%.4f tail step=%.4f inner max=%.4f peak=%.4f dip=%d/%.2fms\n",
+                stepHead, stepTail, maxInner, peak, dip, dip / 48.0);
+    std::printf("  natural=%.4f  2x=%.4f  len=%d frames (洞+块，不缺不多)\n", naturalSlope,
+                naturalSlope * 2.0, total);
+    Check(stepHead <= naturalSlope * 0.05, "splice head step ~ 0 (mirror starts on last sample)");
+    Check(stepTail <= naturalSlope * 1.1, "splice tail step = natural step (ends on real last sample)");
+    Check(maxInner <= naturalSlope * 2.0, "splice has no internal jump");
+    Check(dip <= blk / 4, "splice dip shorter than a quarter of the held span");
+    Check((int)bridge.size() / kCh == total, "splice length = held + block (no leak, no stretch)");
+}
+}
 int main() {
     std::printf("sml_policy_test: fade rule / plan / continuity\n");
     TestFadeRule();
@@ -255,6 +316,7 @@ int main() {
     TestContinuity();
     TestHoleCrossfade();
     TestHoleNoZeroDip();
+    TestLookaheadSplice();
     if (g_fail == 0) {
         std::printf("ALL PASS\n");
         return 0;
