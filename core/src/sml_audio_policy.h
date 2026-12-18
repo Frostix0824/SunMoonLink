@@ -11,6 +11,7 @@
 // 取而代之：批与批之间不留未淡化片段，接缝跳变按自然斜率卡。
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 namespace smlpolicy {
@@ -62,6 +63,21 @@ inline bool FadesAdjacent(const CutPlan& p) {
         if (p.batches[i] > p.fadeFrames) return false;
     }
     return true;
+}
+
+// 洞（hole）尾巴与下一块 decoded 头的等功率交叉淡化。
+// 目的：洞块不许"淡到零再硬跳"，而是用这几十帧把两段波形熔在一起。
+inline void CrossfadeMix(const int16_t* hold, const int16_t* next, int frames, int ch, int16_t* out) {
+    if (!hold || !next || !out || frames <= 0) return;
+    constexpr double kPi2 = 1.5707963267948966;
+    for (int i = 0; i < frames; ++i) {
+        const double w = std::sin(kPi2 * (double)(i + 1) / (double)(frames + 1));  // 0→1
+        for (int c = 0; c < ch; ++c) {
+            const double a = (double)hold[(size_t)i * ch + c];
+            const double b = (double)next[(size_t)i * ch + c];
+            out[(size_t)i * ch + c] = (int16_t)lrint(a * (1.0 - w) + b * w);
+        }
+    }
 }
 
 }  // namespace smlpolicy
