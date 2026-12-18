@@ -19,6 +19,7 @@ static const PROPERTYKEY kFriendlyName = {
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -266,6 +267,14 @@ int g_gapHist[kGapHistMax];
 std::atomic<int> g_gapHistN{0};
 std::atomic<long long> g_gapMax{0};
 std::atomic<long long> g_gapN100{0};
+// 0.3-06o 第 1 步：pgap >50 ms 直接计数（以前只有 p95 和 >100，>50 只能拿每窗 max 当下界）
+std::atomic<long long> g_gapN50{0};
+// 0.3-06o 第 1 步：trim 5 s 累计桶（固定 5 s 翻桶，不是滑动窗；口径写在 docs）
+std::mutex g_trim5sMtx;
+long long g_trim5sCur = 0, g_trim5sPeak = 0, g_trim5sStartMs = 0;
+// 0.3-06o 第 1 步：最近一次真削掉的时刻，用来给 und 分因（削后 1 s 内欠载 = und_trim）
+std::atomic<long long> g_lastTrimEventMs{0};
+std::atomic<long long> g_winUndPgap{0}, g_winUndTrim{0};
 // 0.3-06h H3：首包到达的墙钟时刻（epoch ms），用来和主机 AENC pkt=1 对齐。
 std::atomic<long long> g_firstPktWall{0};
 // 0.3-06k K0/K2：起播打点（相对 g_audioStartMs 的毫秒）与瞬态监测。
@@ -311,9 +320,248 @@ long long WallMs() {
                std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
+// ═══ 0.3-06o 第 1 步：日志写盘方式三档（本轮唯一变量） ══════════════════════════
+// SML_AWRITE_MODE = sync   档A：每次事件 printf + fflush（原行为，基线不动）
+//                 = silent 档B：事件只在内存累加（wtag/trim/hole 等计数照旧），
+//                            热路径既不格式化也不落盘，AWRITE/AUDIO 事件行一条都不出
+//                 = async  档C：热路径只把定长结构塞进内存队列（短锁、无 snprintf、无 I/O），
+//                            独立线程格式化并落盘，字段与档B完全相同
+// 覆盖范围：所有「按事件打一行」的日志（firstpkt / cap-trim / overflow / AWRITE / hole /
+// splice / trim / fade out / stall / reopen）。一次性 init 日志三档一致，不在此列。
+// 说明：silent 下事件仍然被计数（ASTAT 那行照常输出），只是不出事件行。
+enum AEvMode { kAEvSync = 0, kAEvSilent = 1, kAEvAsync = 2 };
+enum AEvType {
+    kEvFirstPkt = 1, kEvCapTrim, kEvOverflow, kEvRingWrite,
+    kEvHoleBridge, kEvHoleHold, kEvSplice, kEvTrim, kEvFadeOut,
+    kEvStall, kEvReopenOk, kEvReopenFail
+};
+
+AEvMode g_evMode = kAEvSync;
+bool g_evInited = false;
+constexpr int kEvQCap = 8192;  // 8192 × 72 B ≈ 590 KB，够 1 s 内几千条事件
+struct AEvRec {
+    int type;
+    long long i0, i1, i2, i3, i4, i5;
+    double d0, d1;
+};
+AEvRec g_evQ[kEvQCap];
+std::mutex g_evMtx;
+int g_evHead = 0, g_evCount = 0;
+long long g_evDropped = 0;
+std::atomic<bool> g_evStop{false};
+std::thread g_evWriter;
+HANDLE g_evWake = nullptr;
+FILE* g_evFile = nullptr;
+
+const char* WTagName(int t);  // 定义在下面（RingWrite 那一节）
+
+const char* AEvModeName() {
+    switch (g_evMode) {
+        case kAEvSilent: return "silent";
+        case kAEvAsync: return "async";
+        default: return "sync";
+    }
+}
+
+void AEvFormat(const AEvRec& r, char* b, size_t cap) {
+    switch (r.type) {
+        case kEvFirstPkt:
+            std::snprintf(b, cap, "AUDIO firstpkt wall=%lld\n", r.i0);
+            break;
+        case kEvCapTrim:
+            std::snprintf(b, cap,
+                          "AUDIO: ring at cap, cap-trim=%lld frames (~%lld ms) in %lld batch(es), "
+                          "fade=%lld frames (~%lld ms), ring=%lld\n",
+                          r.i0, r.i1, r.i2, r.i3, r.i4, r.i5);
+            break;
+        case kEvOverflow:
+            std::snprintf(b, cap, "AUDIO: ring overflow dropped=%lld frames, forcing realign\n",
+                          r.i0);
+            break;
+        case kEvRingWrite:
+            std::snprintf(b, cap,
+                          "AWRITE tag=%s frames=%lld allzero=%lld seam=%.4f plen=%lld toc=0x%02llx\n",
+                          WTagName((int)r.i0), r.i1, r.i2, r.d0, r.i3,
+                          (unsigned long long)r.i4);
+            break;
+        case kEvHoleBridge:
+            std::snprintf(b, cap,
+                          "AWRITE tag=hole frames=%lld skipped=0 bridge=1 mirror=1 lookahead=5ms "
+                          "seam=%.4f plen=%lld toc=0x%02llx\n",
+                          r.i0, r.d0, r.i1, (unsigned long long)r.i2);
+            break;
+        case kEvHoleHold:
+            std::snprintf(b, cap,
+                          "AWRITE tag=hole frames=%lld skipped=1 hold=%lld lookahead=5ms plen=%lld "
+                          "toc=0x%02llx\n",
+                          r.i0, r.i1, r.i2, (unsigned long long)r.i3);
+            break;
+        case kEvSplice:
+            std::snprintf(b, cap, "AUDIO: splice insert=%lld frames (~%lld ms), ring now=%lld frames\n",
+                          r.i0, r.i1, r.i2);
+            break;
+        case kEvTrim:
+            std::snprintf(b, cap, "AUDIO: trim %lld samples (buf=%lld ms)\n", r.i0, r.i1);
+            break;
+        case kEvFadeOut:
+            std::snprintf(b, cap, "AUDIO: fade out (held=%lld, limit=%lld)\n", r.i0, r.i1);
+            break;
+        case kEvStall:
+            std::snprintf(b, cap, "AUDIO: decoder stall detected (packets=%lld, since=%lld ms), %s\n",
+                          r.i0, r.i1, r.i2 ? "reopening decoder" : "flushing decoder");
+            break;
+        case kEvReopenOk:
+            std::snprintf(b, cap, "AUDIO: decoder reopened\n");
+            break;
+        case kEvReopenFail:
+            std::snprintf(b, cap, "AUDIO: decoder reopen failed（本会话音频不可用，视频不受影响）\n");
+            break;
+        default:
+            b[0] = '\0';
+            break;
+    }
+}
+
+void AEvWriterLoop() {
+    std::vector<AEvRec> batch;
+    batch.reserve(512);
+    char b[256];
+    long long lastFlush = 0;
+    for (;;) {
+        batch.clear();
+        {
+            std::lock_guard<std::mutex> lk(g_evMtx);
+            while (g_evCount > 0 && (int)batch.size() < 512) {
+                batch.push_back(g_evQ[g_evHead]);
+                g_evHead = (g_evHead + 1) % kEvQCap;
+                g_evCount--;
+            }
+        }
+        FILE* f = g_evFile ? g_evFile : stdout;
+        for (size_t i = 0; i < batch.size(); ++i) {
+            AEvFormat(batch[i], b, sizeof(b));
+            std::fputs(b, f);
+        }
+        const bool stopping = g_evStop.load();
+        if (!batch.empty()) {
+            const long long now = NowMs();
+            if (stopping || now - lastFlush >= 200) {
+                std::fflush(f);
+                lastFlush = now;
+            }
+        } else {
+            std::fflush(f);
+            if (stopping) break;
+            if (g_evWake) {
+                WaitForSingleObject(g_evWake, 50);
+            } else {
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            }
+        }
+    }
+}
+
+// 事件入口。silent 直接返回；async 只入队；sync 是原来的 printf + fflush。
+void AEvPost(int type, long long i0 = 0, long long i1 = 0, long long i2 = 0,
+             long long i3 = 0, long long i4 = 0, long long i5 = 0,
+             double d0 = 0.0, double d1 = 0.0) {
+    if (g_evMode == kAEvSilent) return;
+    AEvRec r;
+    r.type = type;
+    r.i0 = i0;
+    r.i1 = i1;
+    r.i2 = i2;
+    r.i3 = i3;
+    r.i4 = i4;
+    r.i5 = i5;
+    r.d0 = d0;
+    r.d1 = d1;
+    if (g_evMode == kAEvAsync) {
+        bool wasEmpty = false;
+        {
+            std::lock_guard<std::mutex> lk(g_evMtx);
+            if (g_evCount >= kEvQCap) {
+                g_evDropped++;
+                return;
+            }
+            wasEmpty = (g_evCount == 0);
+            g_evQ[(g_evHead + g_evCount) % kEvQCap] = r;
+            g_evCount++;
+        }
+        if (wasEmpty && g_evWake) SetEvent(g_evWake);
+        return;
+    }
+    char b[256];
+    AEvFormat(r, b, sizeof(b));
+    std::fputs(b, stdout);
+    std::fflush(stdout);
+}
+
+void AEvInitOnce() {
+    if (g_evInited) return;
+    g_evInited = true;
+    const char* m = std::getenv("SML_AWRITE_MODE");
+    if (m && (m[0] == 's' || m[0] == 'S') && (m[1] == 'i' || m[1] == 'I')) {
+        g_evMode = kAEvSilent;
+    } else if (m && (m[0] == 'a' || m[0] == 'A')) {
+        g_evMode = kAEvAsync;
+    } else {
+        g_evMode = kAEvSync;
+    }
+    if (g_evMode == kAEvAsync) {
+        const char* p = std::getenv("SML_AWRITE_FILE");
+        if (p && p[0]) {
+            g_evFile = std::fopen(p, "w");
+            if (!g_evFile) {
+                std::printf("AUDIO awrite: 打不开事件文件 %s，退回 stdout\n", p);
+            }
+        }
+        g_evWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        g_evStop.store(false);
+        g_evWriter = std::thread(AEvWriterLoop);
+    }
+    std::printf("AUDIO awrite mode=%s（sync=每次 printf+fflush / silent=只计数 / async=入队+独立线程落盘）\n",
+                AEvModeName());
+    std::fflush(stdout);
+}
+
+void AEvShutdown() {
+    if (g_evMode != kAEvAsync) return;
+    if (!g_evInited) return;
+    g_evStop.store(true);
+    if (g_evWake) SetEvent(g_evWake);
+    if (g_evWriter.joinable()) g_evWriter.join();
+    if (g_evFile) {
+        std::fflush(g_evFile);
+        std::fclose(g_evFile);
+        g_evFile = nullptr;
+    }
+    if (g_evWake) {
+        CloseHandle(g_evWake);
+        g_evWake = nullptr;
+    }
+    g_evInited = false;  // 允许下一次 AudioInit 重新起线程（模式仍沿用 env）
+}
+
 int RingMs() {
     std::lock_guard<std::mutex> lk(g_ringMtx);
     return (int)((long long)g_ringCount * 1000 / kOutRate);
+}
+
+// 0.3-06o：每次真削掉（毫秒）登记一笔。5 s 桶按「满 5 s 翻桶、记峰值」算，
+// 与 ASTAT 的 10 s 窗解耦：trim_5s 报的是本窗内出现过的最大 5 s 累计削量。
+void NoteTrimApplied(long long ms) {
+    const long long now = NowMs();
+    g_lastTrimEventMs.store(now);
+    if (ms <= 0) return;
+    std::lock_guard<std::mutex> lk(g_trim5sMtx);
+    if (g_trim5sStartMs == 0) g_trim5sStartMs = now;
+    if (now - g_trim5sStartMs >= 5000) {
+        g_trim5sCur = 0;
+        g_trim5sStartMs = now;
+    }
+    g_trim5sCur += ms;
+    if (g_trim5sCur > g_trim5sPeak) g_trim5sPeak = g_trim5sCur;
 }
 
 void BufSample() {
@@ -349,13 +597,13 @@ void RingPush(const int16_t* frames, int n) {
             if (slot < kGapHistMax) g_gapHist[slot] = (int)(gap > INT_MAX ? INT_MAX : gap);
             if (gap > g_gapMax.load()) g_gapMax.store(gap);
             if (gap > 100) g_gapN100.fetch_add(1);
+            if (gap > 50) g_gapN50.fetch_add(1);
         } else {
             // 本会话第一个包：打一个墙钟，用来和主机 AENC pkt=1 对齐（H3）。
             const long long wall = WallMs();
             long long expect = 0;
             if (g_firstPktWall.compare_exchange_strong(expect, wall)) {
-                std::printf("AUDIO firstpkt wall=%lld\n", wall);
-                std::fflush(stdout);
+                AEvPost(kEvFirstPkt, wall);
             }
         }
     }
@@ -415,14 +663,12 @@ void RingPush(const int16_t* frames, int n) {
                 g_trimMs.fetch_add(cut * 1000 / kOutRate);
                 g_trimEvents.fetch_add(1);
                 g_winTrim.fetch_add(1);
+                NoteTrimApplied(cut * 1000 / kOutRate);
                 if (cut < chunk) break;
             }
             if (done > 0) {
-                std::printf(
-                    "AUDIO: ring at cap, cap-trim=%lld frames (~%lld ms) in %d batch(es), "
-                    "fade=%d frames (~%d ms), ring=%zu\n",
-                    done, done * 1000 / kOutRate, batches, fade, fade * 1000 / kOutRate, ringCount);
-                std::fflush(stdout);
+                AEvPost(kEvCapTrim, done, done * 1000 / kOutRate, batches, fade,
+                        fade * 1000 / kOutRate, (long long)ringCount);
             }
             std::lock_guard<std::mutex> lk(g_ringMtx);
             if (g_ringCount + (size_t)n <= (size_t)kRingCapFrames) {
@@ -446,8 +692,7 @@ void RingPush(const int16_t* frames, int n) {
     g_winDrops.fetch_add(droppedFrames);
     g_realigns.fetch_add(1);
     g_winRealigns.fetch_add(1);
-    std::printf("AUDIO: ring overflow dropped=%lld frames, forcing realign\n", droppedFrames);
-    std::fflush(stdout);
+    AEvPost(kEvOverflow, droppedFrames);
     g_ringHead = 0;
     g_ringCount = 0;
     g_prefilling = true;
@@ -524,9 +769,8 @@ void RingWriteEx(const int16_t* frames, int n, int tag, bool headFade, bool tail
     if (log) {
         const double head = (double)src[0] / 32768.0;
         const double seam = std::fabs(head - g_lastWritten);
-        std::printf("AWRITE tag=%s frames=%d allzero=%d seam=%.4f plen=%d toc=0x%02x\n",
-                    WTagName(tag), n, allZero ? 1 : 0, seam, g_curPktLen, g_curPktToc);
-        std::fflush(stdout);
+        AEvPost(kEvRingWrite, tag, n, allZero ? 1 : 0, g_curPktLen, (long long)g_curPktToc,
+                0, seam);
     }
     g_wtag[tag].fetch_add(1);
     g_winWtag[tag].fetch_add(1);
@@ -687,9 +931,7 @@ long long SpliceInsert(int frames) {
     g_ringCount = total;
     g_inserts.fetch_add(1);
     g_winInserts.fetch_add(1);
-    std::printf("AUDIO: splice insert=%lld frames (~%lld ms), ring now=%zu frames\n", (long long)f,
-                (long long)f * 1000 / kOutRate, g_ringCount);
-    std::fflush(stdout);
+    AEvPost(kEvSplice, (long long)f, (long long)f * 1000 / kOutRate, (long long)g_ringCount);
     return (long long)f;
 }
 
@@ -966,11 +1208,11 @@ void ApplyTrimIfNeeded() {
         g_winTrim.fetch_add(1);
         g_trimEvents.fetch_add(1);
     }
+    NoteTrimApplied(cutMs);
     // 削一条日志，但限流：每秒最多一条，不然 48 samples/s 会把日志刷满。
     if (now - g_trimLogLastMs >= 1000) {
         g_trimLogLastMs = now;
-        std::printf("AUDIO: trim %lld samples (buf=%d ms)\n", cut, pending);
-        std::fflush(stdout);
+        AEvPost(kEvTrim, cut, pending);
     }
 }
 
@@ -1020,9 +1262,8 @@ void WriteHeldSplice(const int16_t* pcm, int n) {
     }
     smlpolicy::HoleBridge(ext.data(), pcm, H, n, kOutChannels, out.data());
     const double head = (double)out[0] / 32768.0;
-    std::printf("AWRITE tag=hole frames=%d skipped=0 bridge=1 mirror=1 lookahead=5ms seam=%.4f plen=%d toc=0x%02x\n",
-                total, std::fabs(head - g_lastWritten), g_curPktLen, g_curPktToc);
-    std::fflush(stdout);
+    AEvPost(kEvHoleBridge, total, g_curPktLen, (long long)g_curPktToc, 0, 0, 0,
+            std::fabs(head - g_lastWritten));
     g_wtag[kWTagHole].fetch_add(1);
     g_winWtag[kWTagHole].fetch_add(1);
     RingPush(out.data(), total);
@@ -1099,9 +1340,7 @@ void PushFrame(const AVFrame* frame, int tag) {
             g_holdPending = true;
             g_holdFrames += n;
             g_lookaheadEvents.fetch_add(1);
-            std::printf("AWRITE tag=hole frames=%d skipped=1 hold=%d lookahead=5ms plen=%d toc=0x%02x\n",
-                        n, g_holdFrames, g_curPktLen, g_curPktToc);
-            std::fflush(stdout);
+            AEvPost(kEvHoleHold, n, g_holdFrames, g_curPktLen, (long long)g_curPktToc);
             if (g_holdFrames >= kHoldCapFrames) FlushHoldWithoutNext();
             return;
         }
@@ -1195,8 +1434,7 @@ void PushFallback() {
         StartGainRamp(0.0);
         g_fades.fetch_add(1);
         g_winFade.fetch_add(1);
-        std::printf("AUDIO: fade out (held=%d, limit=%d)\n", g_heldStreak, kHeldStreakLimit);
-        std::fflush(stdout);
+        AEvPost(kEvFadeOut, g_heldStreak, kHeldStreakLimit);
     }
     PushSilentFrame(g_frameSamples > 0 ? g_frameSamples : 240);
 }
@@ -1262,17 +1500,15 @@ bool ReopenDecoder() {
 void HandleStall(const char* why, long long packets, long long sinceMs) {
     g_stall.fetch_add(1);
     g_winStall.fetch_add(1);
-    std::printf("AUDIO: decoder stall detected (packets=%lld, since=%lld ms), %s\n", packets,
-                sinceMs, g_flushed ? "reopening decoder" : "flushing decoder");
-    std::fflush(stdout);
+    AEvPost(kEvStall, packets, sinceMs, g_flushed ? 1 : 0);
     if (g_flushed) {
         g_reopen.fetch_add(1);
         g_winReopen.fetch_add(1);
         if (ReopenDecoder()) {
-            std::printf("AUDIO: decoder reopened\n");
+            AEvPost(kEvReopenOk);
             g_reopenPending = true;
         } else {
-            std::printf("AUDIO: decoder reopen failed（本会话音频不可用，视频不受影响）\n");
+            AEvPost(kEvReopenFail);
         }
     } else {
         if (g_dec) avcodec_flush_buffers(g_dec);
@@ -1465,6 +1701,19 @@ void RenderLoop() {
                 // E3：缓冲真空先认「抖动」，逐级加目标；只有已经顶到 200 ms 上限还空，
                 // 才算真的重新对齐一次——不许一空就 realign。
                 g_underruns.fetch_add(1);
+                // 0.3-06o：und 分因（口径写死在 docs）。规则：本次欠载距「最近一次真削」
+                // ≤1000 ms → und_trim（刚削完就干，是削过头）；否则 → und_pgap
+                // （环被收包空档抽干）。1 s 的量级依据：trim 后环从目标水位重新长回
+                // jbuf 目标只要 60–120 ms，超过 1 s 就不再能归因到那一次削。
+                {
+                    const long long undNow = NowMs();
+                    const long long lastTrimMs2 = g_lastTrimEventMs.load();
+                    if (lastTrimMs2 > 0 && undNow - lastTrimMs2 <= 1000) {
+                        g_winUndTrim.fetch_add(1);
+                    } else {
+                        g_winUndPgap.fetch_add(1);
+                    }
+                }
                 MarkStress();
                 if (g_jbufTargetMs >= kJbufMaxMs) {
                     g_realigns.fetch_add(1);
@@ -1509,6 +1758,7 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
         return -1;
     }
     AudioCleanup();
+    AEvInitOnce();  // 0.3-06o：按 SML_AWRITE_MODE 起三档日志（async 在这里起落盘线程）
 
     if (!InitDecoder(opusConfig)) return -1;
     if (!InitWasapi()) {
@@ -1686,6 +1936,7 @@ void AudioCleanup() {
         std::fclose(g_dumpF);
         g_dumpF = nullptr;
     }
+    AEvShutdown();  // 0.3-06o：async 档收尾——排空队列、落盘、join
 }
 
 void AudioPush(char* data, int len) {
@@ -1761,8 +2012,7 @@ void AudioPush(char* data, int len) {
     }
     if (g_reopenPending) {
         g_reopenPending = false;
-        std::printf("AUDIO: decoder reopened, dec resumed\n");
-        std::fflush(stdout);
+        AEvPost(kEvReopenOk);
     }
     BufSample();
     if (NowMs() - pushT0 > g_winPushDurMax.load()) g_winPushDurMax.store(NowMs() - pushT0);
@@ -1781,12 +2031,14 @@ void AudioPrintStatsIfDue() {
     long long stall = 0, reopen = 0, trim = 0, fade = 0;
     long long trimMsWin = 0, rimaxMs = 0;
     long long pjWin = 0, pjMaxWin = 0, insWin = 0;
+    long long trim5s = 0, undPgap = 0, undTrim = 0;
     int ringBeforeTrim = -1;
     long long winIn = 0, winOut = 0, winTrimFrames = 0;
     int bufMin = -1, bufMax = -1, bufAvg = -1;
     int ringMax = -1;
     long long pkGapMax = 0;
     long long gapMax = 0, gapP95 = 0, gapN100 = 0;
+    long long gapMed = 0, gapN50 = 0;
     long long rgapMax = 0, rgapN100 = 0, pushDurMax = 0;
     int resampPpm = 0;
     {
@@ -1815,6 +2067,7 @@ void AudioPrintStatsIfDue() {
         pkGapMax = g_winPktGapMax.exchange(0);
         // H2：本窗间隙分布。p95 用 nth_element 取，不做全排序（窗口里 ~2000 个样本）。
         gapN100 = g_gapN100.exchange(0);
+        gapN50 = g_gapN50.exchange(0);
         gapMax = g_gapMax.exchange(0);
         {
             const int gn = g_gapHistN.exchange(0);
@@ -1824,6 +2077,12 @@ void AudioPrintStatsIfDue() {
                 const size_t kth = (size_t)((usable - 1) * 0.95);
                 std::nth_element(tmp.begin(), tmp.begin() + kth, tmp.end());
                 gapP95 = tmp[kth];
+                // 0.3-06o：本窗 pgap 中位数。以前只有 max/p95，中位数靠人眼估，
+                // 这也是 (a) 判据「回落到 ≈20 ms 量级」的直接量。
+                std::vector<int> tmp2(g_gapHist, g_gapHist + usable);
+                const size_t km = (size_t)((usable - 1) * 0.5);
+                std::nth_element(tmp2.begin(), tmp2.begin() + km, tmp2.end());
+                gapMed = tmp2[km];
             }
         }
         bufMin = g_winBufMin;
@@ -1833,6 +2092,16 @@ void AudioPrintStatsIfDue() {
         rgapMax = g_winRenderGapMax.exchange(0);
         rgapN100 = g_winRenderGapN100.exchange(0);
         pushDurMax = g_winPushDurMax.exchange(0);
+        // 0.3-06o：trim 5 s 桶与 und 分因在窗口结束时取走并清零
+        {
+            std::lock_guard<std::mutex> lk5(g_trim5sMtx);
+            trim5s = g_trim5sPeak;
+            g_trim5sPeak = 0;
+            g_trim5sCur = 0;
+            g_trim5sStartMs = 0;
+        }
+        undPgap = g_winUndPgap.exchange(0);
+        undTrim = g_winUndTrim.exchange(0);
         g_winBufMin = g_winBufMax = -1;
         g_winRingMax = -1;
         g_winBufSum = g_winBufN = 0;
@@ -1863,7 +2132,7 @@ void AudioPrintStatsIfDue() {
     // 0.3-06e：再加 fade=（本窗淡出次数，E2）与 jbuf=<当前目标>/<峰值>（E3）。
     // 0.3-06h H2：pgap 改成 max / p95 / n>100ms。最大值单看分不清「一次长空档」和
     // 「一堆 100–200 ms 的小空档」，p95 和计数才看得出是成簇还是偶发。
-    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld insblk=%lld wtag=%lld/%lld/%lld/%lld/%lld/%lld hole=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld lkah=%lld\n",
+    std::printf("ASTAT recv=%lld pkt=%lld lost=%lld plc=%lld dec=%lld stall=%lld reopen=%lld trim=%lld trim_ms=%lld/%lld rimax=%lld rpre=%d phasejump=%lld/%lld pjmax=%lld insert=%lld/%lld insblk=%lld wtag=%lld/%lld/%lld/%lld/%lld/%lld hole=%lld realigns=%lld/%lld fade=%lld jbuf=%d/%d ring=%d ppm_raw=%lld resamp=%d pgap max=%lld p95=%lld n>100ms=%lld buf=%d/%d/%d ms in=%lld out=%lld devready=%lld firstpkt=%lld firstout=%lld firstwall=%lld rgap=%lld/%lld pdup=%lld dev=%s und=%lld lkah=%lld pgap_med=%lld n>50ms=%lld trimmax_single=%lld trim_win=%lld trim_5s=%lld und_pgap=%lld und_trim=%lld awrite=%s evdrop=%lld\n",
                 recvKbps, pkt > 0 ? pkt : 0, lost > 0 ? lost : 0, plc, dec, stall, reopen, trim,
                 trimMsWin, g_trimMs.load(), rimaxMs, ringBeforeTrim, pjWin, g_phaseJumps.load(),
                 pjMaxWin, insWin, g_inserts.load(), g_insertBlocked.load(),
@@ -1876,7 +2145,9 @@ void AudioPrintStatsIfDue() {
                 g_devReadyMs.load(), g_firstPktMs.load(), g_firstOutMs.load(),
                 g_firstPktWall.load(),
                 rgapMax, rgapN100, pushDurMax,
-                Narrow(g_devName).c_str(), g_underruns.load(), g_lookaheadEvents.load());
+                Narrow(g_devName).c_str(), g_underruns.load(), g_lookaheadEvents.load(),
+                gapMed, gapN50, rimaxMs, trimMsWin, trim5s, undPgap, undTrim,
+                AEvModeName(), g_evDropped);
     if (drops > 0) {
         std::printf("        audio drops=%lld realigns=%lld（缓冲满丢帧/重新预缓冲，本卡口径该为 0）\n",
                     drops, realigns);
