@@ -115,6 +115,15 @@ constexpr int kFillChunkMs = 20;        // 单块 20 ms（4 个 5 ms 帧）
 constexpr long long kFillCapMs = 200;   // 单次调用上限（分块累加到此为止，下一包再评估）
 constexpr int kFadeMs = 20;                              // 淡出/淡入 20 ms（06uD7 由 25 收到 20）
 constexpr int kFadeFrames = kOutRate * kFadeMs / 1000;  // 960 samples @48k
+// 0.3-06u 06uD7b（枫思裁定）：渐变静音听感上并不比硬切好（G ≈ C），"断"救不回来，
+// 淡出只保留防"咔"的作用。最后一条可试路径是 G'：静音段不写数字零，改填 -60 dBFS 级舒适噪声，
+// 淡出淡入与 G 完全一致。仅私有诊断构建可开（SML_AUDIO_CN_DBFS），发布构建恒为数字零。
+bool g_cnOn = false;
+double g_cnAmp = 0.0;        // 底噪峰值幅度（int16 计数）
+// 实测校准（06uD7b R18）：按 32768*10^(dB/20) 直算时，设定 -60 dBFS 实测只有 -71.7 dBFS
+//（白噪 RMS 实测 8.5，预期 18.9，差 ≈11.7 dB；原因未查清，暂按常数补偿，别当理论值用）。
+constexpr double kCnCal = 3.85;
+unsigned g_cnState = 0x9E3779B9u;
 
 // 0.3-06e E3：自适应抖动缓冲。和 A3 的漂移 trim 是两个口径，不许混：
 //   trim 削的是「长期漂移累积的水位」，jbuf 吸的是「链路抖动造成的包空窗」。
@@ -570,6 +579,24 @@ void RepeatMaxInitOnce() {
 #endif
     std::printf("AUDIO fade mode=%s ms=%d private=%s（grad=淡出走有声内容；hard=旧行为，斜坡落在静音上）\n",
                 g_fadeOnSilence ? "hard" : "grad", kFadeMs, kPrivateDiag ? "on" : "off");
+    // 0.3-06u 06uD7b：G'（舒适噪声）——静音段填 -60 dBFS 级底噪，仅私有诊断构建
+    g_cnOn = false;
+    g_cnAmp = 0.0;
+#if defined(SML_PRIVATE_DIAG)
+    const char* cn = std::getenv("SML_AUDIO_CN_DBFS");
+    if (cn && cn[0]) {
+        const long long db = std::atoll(cn);
+        if (db >= -90 && db <= -30) {                  // -30 以上会变成能听见的"嘶"，拒绝
+            g_cnOn = true;
+            g_cnAmp = 32768.0 * std::pow(10.0, (double)db / 20.0) * kCnCal;
+        } else {
+            std::printf("AUDIO fill: SML_AUDIO_CN_DBFS=%s 越界（允许 -90..-30），按数字零\n", cn);
+        }
+    }
+#endif
+    std::printf("AUDIO fill=%s cn_dbfs=%.0f dbfs_amp=%.1f private=%s（off=数字零；cn=舒适噪声）\n",
+                g_cnOn ? "cn" : "off", g_cnOn ? 20.0 * std::log10(g_cnAmp / 32768.0) : -999.0,
+                g_cnAmp, kPrivateDiag ? "on" : "off");
     std::fflush(stdout);
 }
 
@@ -1558,6 +1585,14 @@ void WriteHeldSplice(const int16_t* pcm, int n) {
         ext[(size_t)i * kOutChannels + 1] = g_lastPcm[(size_t)s * kOutChannels + 1];
     }
     smlpolicy::HoleBridge(ext.data(), pcm, H, n, kOutChannels, out.data());
+    // 0.3-06u 06uD7b（必修）：淡入必须落在**真实音频**上。
+    // 缝合块 = 洞段(H，伪造) + 真块(n)。之前整个缝合块绕过了 ApplyGainRamp，
+    // 洞块暂存这条路一旦走到，淡入就完全没生效（H 段实测：静音结束第一块直接 -53 dBFS，阶跃），
+    // 而 g_gainRemain 留着 960 没被消费，反而漏给了下一块真帧（制造一次莫名的 20 ms 低电平）。
+    // 这里把斜坡只作用在 out 的后 n 个样本（真实块）。
+    if (g_gainRemain > 0 && g_gainTarget >= 1.0) {
+        ApplyGainRamp(out.data() + (size_t)H * kOutChannels, n);
+    }
     const double head = (double)out[0] / 32768.0;
     AEvPost(kEvHoleBridge, total, g_curPktLen, (long long)g_curPktToc, 0, 0, 0,
             std::fabs(head - g_lastWritten));
@@ -1781,7 +1816,21 @@ void PushHeldFrame() {
 void PushSilentFrame(int frames) {
     if (frames <= 0) return;
     std::vector<int16_t> pcm((size_t)frames * kOutChannels, 0);
-    ApplyGainRamp(pcm.data(), frames);
+    if (g_cnOn && g_cnAmp > 0.0) {
+        // 0.3-06u 06uD7b：静音体填舒适噪声（-60 dBFS 白噪，xorshift32）。
+        // 注意：这时的 g_outGain 已经是 0（淡出已完成），若再乘一次增益会把底噪乘没，
+        // 所以底噪段只在斜坡未走完时才乘增益。
+        for (int i = 0; i < frames; ++i) {
+            g_cnState ^= g_cnState << 13; g_cnState ^= g_cnState >> 17; g_cnState ^= g_cnState << 5;
+            const int r = (int)((g_cnState >> 16) & 0xFFFF) - 32768;   // -32768..32767
+            const int16_t s = (int16_t)((double)r * g_cnAmp / 32768.0);
+            pcm[(size_t)i * kOutChannels + 0] = s;
+            pcm[(size_t)i * kOutChannels + 1] = s;                     // 两声道同一底噪，居中不飘
+        }
+        if (g_gainRemain > 0) ApplyGainRamp(pcm.data(), frames);
+    } else {
+        ApplyGainRamp(pcm.data(), frames);
+    }
     RingWrite(pcm.data(), frames, kWTagFallback);
     g_winFillSilent.fetch_add(frames);  // 0.3-06u 硬验收③：时间轴守恒用（按帧计）
 }
