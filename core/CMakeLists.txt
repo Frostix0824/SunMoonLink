@@ -99,6 +99,20 @@ if(MSVC)
     target_compile_options(smcore PRIVATE /utf-8 /W3 /permissive-)
 endif()
 
+# 0.3-06u 私有诊断构建（2026-12-19 裁定）：取证开关（丢包注入 / sync 写盘）只在带这个宏的
+# Release 私有构建里存在，发布包不带该宏 → 相关代码编译期剔除。
+# 不使用 NDEBUG 判定，理由：取证不能跑 Debug（调度开销会污染音频时序，06o 教训），
+# 但也不能让发布包带着注入能力上路。
+#   cmake -DSML_PRIVATE_DIAG=ON ...   → 私有诊断构建（build=%s 打 release-private / private=on）
+#   不带该宏                          → 发布构建（注入与 sync 被剔除，请求时打拒绝行）
+option(SML_PRIVATE_DIAG "私有诊断构建：允许丢包注入/同步写盘等取证开关（不可发布，编译期剔除）" OFF)
+if(SML_PRIVATE_DIAG)
+    target_compile_definitions(smcore PRIVATE SML_PRIVATE_DIAG=1)
+    message(STATUS "SML_PRIVATE_DIAG=ON: 私有诊断构建（含取证开关，禁止发布）")
+else()
+    message(STATUS "SML_PRIVATE_DIAG=OFF: 发布构建（取证开关编译期剔除）")
+endif()
+
 # DEV-ONLY (仅开发用): T04 phase-B file-playback harness. It mounts into a host window via the
 # same sml::EmbedHost as smcore, and is NOT part of the installer, so it is not a second
 # presentation path — the app only ever spawns smcore.exe.

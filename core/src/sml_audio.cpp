@@ -358,11 +358,17 @@ long long WallMs() {
                std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
-// 构建标记：两条仪器启动行都用它（release / diagnostic）
-#ifndef NDEBUG
-constexpr const char* kAEvBuild = "diagnostic";
+// 构建标记：两条仪器启动行都用它。
+// 判据是显式宏 SML_PRIVATE_DIAG（CMake: -DSML_PRIVATE_DIAG=ON），**不看 NDEBUG**。
+// 原因（2026-12-19 裁定）：全部取证都跑 Debug 会与用户 Release 环境不一致，
+// 而 Debug 的调度开销会污染音频时序（06o 已记过一次同类教训）。
+// 所以：取证 = Release + 私有诊断宏；发布包不带该宏 → 注入/同步写盘在编译期剔除。
+#ifdef SML_PRIVATE_DIAG
+constexpr const char* kAEvBuild = "release-private";
+constexpr bool kPrivateDiag = true;
 #else
 constexpr const char* kAEvBuild = "release";
+constexpr bool kPrivateDiag = false;
 #endif
 
 // ═══ 0.3-06s 第 0 步：丢包注入（纯仪器，仅诊断构建）═════════════════════════
@@ -396,6 +402,11 @@ const char* InjModeName() {
 
 // 库回调（收包线程）：返回 true = 这个包当作没到。必须极轻，只做整数运算。
 bool LossInjectDecide(uint16_t seq) {
+#if !defined(SML_PRIVATE_DIAG)
+    // 发布构建：注入逻辑在编译期剔除，不留可达路径（连开关解析也只是为了打拒绝行）。
+    (void)seq;
+    return false;
+#else
     switch (g_injMode) {
         case kInjEveryN:
             if (g_injEveryN > 0 && (long long)(seq % (uint16_t)g_injEveryN) == 0) {
@@ -427,6 +438,7 @@ bool LossInjectDecide(uint16_t seq) {
         default:
             return false;
     }
+#endif  // SML_PRIVATE_DIAG
 }
 
 bool g_injInited = false;
@@ -470,19 +482,19 @@ void LossInjectInitOnce() {
                         env);
         }
     }
-#ifdef NDEBUG
+#if !defined(SML_PRIVATE_DIAG)
     if (g_injMode != kInjOff) {
-        std::printf("AUDIO lossinject: release 构建禁止丢包注入，请求被拒绝，按 off 运行\n");
+        std::printf("AUDIO lossinject: 发布构建已剔除丢包注入，请求被拒绝，按 off 运行\n");
         g_injMode = kInjOff;
         g_injParams = "off(rejected)";
     }
 #else
     if (g_injMode != kInjOff) {
-        LiAudioLossInjectHook = &LossInjectDecide;   // 只诊断构建注册
+        LiAudioLossInjectHook = &LossInjectDecide;   // 只有私有诊断构建注册
     }
 #endif
-    std::printf("AUDIO lossinject mode=%s params=%s build=%s（仅诊断构建可用；off=不注入）\n",
-                InjModeName(), g_injParams, kAEvBuild);
+    std::printf("AUDIO lossinject mode=%s params=%s build=%s private=%s（off=不注入；注入仅在私有诊断构建可用）\n",
+                InjModeName(), g_injParams, kAEvBuild, kPrivateDiag ? "on" : "off");
     std::fflush(stdout);
 }
 
@@ -712,9 +724,9 @@ void AEvInitOnce() {
         std::printf("AUDIO awrite: 无法识别的 SML_AWRITE_MODE=\"%s\"，按 off 运行（可选 off/async/sync）\n",
                     rejected);
     }
-#ifdef NDEBUG
+#if !defined(SML_PRIVATE_DIAG)
     if (g_evMode == kAEvSync) {
-        std::printf("AUDIO awrite: release 构建禁止 sync（热路径写盘），请求被拒绝，按 off 运行\n");
+        std::printf("AUDIO awrite: 发布构建已剔除 sync（热路径写盘），请求被拒绝，按 off 运行\n");
         g_evMode = kAEvOff;
     }
 #endif
@@ -730,8 +742,8 @@ void AEvInitOnce() {
         g_evStop.store(false);
         g_evWriter = std::thread(AEvWriterLoop);
     }
-    std::printf("AUDIO awrite mode=%s build=%s（默认 off：热路径不写盘；async=诊断档队列落盘；sync=仅诊断构建可复现历史）\n",
-                AEvModeName(), kAEvBuild);
+    std::printf("AUDIO awrite mode=%s build=%s private=%s（默认 off：热路径不写盘；async=诊断档队列落盘；sync=仅私有诊断构建可复现历史）\n",
+                AEvModeName(), kAEvBuild, kPrivateDiag ? "on" : "off");
     std::fflush(stdout);
 }
 
