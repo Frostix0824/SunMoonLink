@@ -1810,23 +1810,17 @@ int PushFallback() {
         g_fades.fetch_add(1);
         g_winFade.fetch_add(1);
         AEvPost(kEvFadeOut, g_heldStreak, g_repeatMaxMs);
-        // 0.3-06u 06uD7（渐变静音）：斜坡必须走**有声内容**。
-        // 旧实现里紧接着写的是数字零，ApplyGainRamp 乘在零上等于没淡出，
-        // 听感是"一刀切断"（C 段实测可辨的断感，正是这条）。改为先补 kFadeMs 的重复帧，
-        // 让斜坡在音频上跑完，再进静音；这些样本记 held，不记 silent（时间轴不变）。
-        // g_fadeOnSilence=true 是旧行为开关，只用于 G vs C 同条件对比（私有诊断构建）。
-        if (!g_fadeOnSilence && !g_lastPcm.empty()) {
-            const int fsRamp = g_frameSamples > 0 ? g_frameSamples : 240;
-            int rampFrames = (kFadeFrames + fsRamp - 1) / fsRamp;
-            if (rampFrames < 1) rampFrames = 1;
-            long long rampWritten = 0;
-            for (int i = 0; i < rampFrames; ++i) {
-                PushHeldFrame();
-                rampWritten += fsRamp;
-            }
-            g_fillFrames += rampWritten;
-            return (int)rampWritten;
-        }
+    }
+    // 0.3-06u 06uD7（渐变静音）：淡出斜坡必须走**有声内容**。
+    // 旧实现里紧接着写的是数字零，ApplyGainRamp 乘在零上等于没淡出，听感是"一刀切断"
+    // （C 段实测可辨的断感，正是这条）。这里让斜坡期的每个缺失包都用「上一帧」占位，
+    // 斜坡走完（≤kFadeMs）再进静音。
+    // 关键：**一次调用只写一帧**，不预支后续包的时间轴 —— 06uD7 首版曾在这里一次写满
+    // 斜坡（4 帧 / 1 包），守恒当场算出 delta=-720（多写 3 帧）并判 LEAK。
+    // g_fadeOnSilence=true 是旧行为开关，只用于 G vs C 同条件对比（私有诊断构建）。
+    if (!g_fadeOnSilence && g_gainRemain > 0 && !g_lastPcm.empty()) {
+        PushHeldFrame();   // 记 held（不记 silent），时间轴按一次调用一帧推进
+        return g_frameSamples > 0 ? g_frameSamples : 240;
     }
     const int fs = g_frameSamples > 0 ? g_frameSamples : 240;
     const long long capFrames = kFillCapMs * kOutRate / 1000;
