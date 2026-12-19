@@ -205,6 +205,21 @@ long long g_fillFrames = 0;    // 本轮缺口已经补进去的静音帧数（�
 long long g_gapRealMaxAll = 0;  // 全程最长"真音频空档"（ms），T_repeat 分档用
 long long g_winGapRealMax = 0;  // 本窗最长空档（ms），AGAP 行用
 long long g_atimeHoleSeen = 0;  // 0.3-06u：ATIME 里 hole 要算「本窗新增」，不是开流以来的累计
+// 0.3-06u 06uD8：缺口长度直方图 + 恢复延迟四段（只量不改，判据「≤50 ms 占比 ≥95%」的基线）
+//   直方图按 10 ms 分桶，0..390 各自一桶，第 41 桶 = ≥400 ms；每窗清零。
+//   四段定义（全部以「真帧到达时刻」为唯一时钟，见指标字典）：
+//     a = 末个成功帧到达 → 首个失败包到达（FEC/重排等待，我们的"犹豫"在这）
+//     b = 首个失败包 → PLC 启动（缺口首次超过 T_repeat，开始淡出补位）
+//     c = PLC 启动 → 首个成功解码帧到达（补位持续多久）
+//     d（推导）= a + b + c，与 gap_real 应一致（核对用）
+constexpr int kRgapBins = 41;
+long long g_winRgapHist[kRgapBins] = {0};
+long long g_epLastGood = 0;   // 本轮最后一次真帧到达
+long long g_epFirstFail = 0;  // 本轮首个失败包到达（0 = 没在失败）
+long long g_epPlcStart = 0;   // 本轮 PLC 启动时刻
+std::vector<long long> g_winEpA, g_winEpB, g_winEpC;  // 本窗各轮的四段耗时（ms）
+long long g_winRgapLe50 = 0;                          // 本窗 gap ≤50 ms 的次数（判据①分子）
+std::mutex g_epMtx;                                   // 保护上面四个窗口量（解码线程写、打印线程读）
 std::atomic<long long> g_winFillHeld{0};    // 本窗"重复上一帧"补进去的帧数
 std::atomic<long long> g_winFillSilent{0};  // 本窗"写静音"补进去的帧数
 std::atomic<long long> g_eofCount{0};  // 硬验收②：AVERROR_EOF 出现次数，修后必须为 0
@@ -1668,7 +1683,26 @@ void PushFrame(const AVFrame* frame, int tag) {
             const long long gap = arriveT - g_lastGoodMs;
             if (gap > g_winGapRealMax) g_winGapRealMax = gap;
             if (gap > g_gapRealMaxAll) g_gapRealMaxAll = gap;
+            // 06uD8：缺口长度直方图（10 ms 桶）
+            int bin = (int)(gap / 10);
+            if (bin < 0) bin = 0;
+            if (bin >= kRgapBins) bin = kRgapBins - 1;
+            {
+                std::lock_guard<std::mutex> lk(g_epMtx);
+                g_winRgapHist[bin]++;
+                if (gap <= 50) g_winRgapLe50++;
+                // 06uD8：一轮失败到此结束，结算四段耗时
+                if (g_epFirstFail > 0) {
+                    const long long plcStart = (g_epPlcStart > 0) ? g_epPlcStart : g_epFirstFail;
+                    g_winEpA.push_back(g_epFirstFail - g_epLastGood);
+                    g_winEpB.push_back(plcStart - g_epFirstFail);
+                    g_winEpC.push_back(arriveT - plcStart);
+                    g_epFirstFail = 0;
+                    g_epPlcStart = 0;
+                }
+            }
         }
+        g_epLastGood = arriveT;
         g_lastGoodMs = arriveT;
         g_fillFrames = 0;
     }
@@ -1855,6 +1889,7 @@ int PushFallback() {
         // 从「重复帧」切到「静音」的那一下必须有淡出，否则重复帧硬切零是「咔」。
         g_fadeActive = true;
         g_fillFrames = 0;
+        if (g_epPlcStart == 0) g_epPlcStart = NowMs();   // 06uD8：恢复延迟四段的 b/c 分界
         StartGainRamp(0.0);
         g_fades.fetch_add(1);
         g_winFade.fetch_add(1);
@@ -2433,6 +2468,9 @@ void AudioPush(char* data, int len) {
     ApplyTrimIfNeeded();  // A3：进水端也看一眼水位，别等环形缓冲被突发撑满才削
 
     if (len <= 0) {
+        // 0.3-06u 06uD8：这一轮缺失的起点（恢复延迟四段的 a 段终点）。
+        // 注：丢包走的是这条 len<=0 路（不解码），不走下面的解码失败分支，两处都要记。
+        if (g_epFirstFail == 0 && g_lastGoodMs > 0 && now > g_lastGoodMs) g_epFirstFail = now;
         // 0.3-06u 修法①：丢包占位不再叫解码器做 PLC（送 NULL = drain，会把解码器推成终态）。
         // 缺失长度就地补：≤ T_repeat 重复上一帧，> T_repeat 一次静音 + 单次淡入。
         const int filled = PushFallback();
@@ -2469,6 +2507,7 @@ void AudioPush(char* data, int len) {
         PushFallback();
         g_failStreak++;
         if (g_failStartMs == 0) g_failStartMs = now;
+        if (g_epFirstFail == 0) g_epFirstFail = now;   // 06uD8：恢复延迟四段的 a 起点
         const long long since = now - g_failStartMs;
         // 0.3-06u 打点：一行一包；第 7 次及以后（已转写静音）同样要打
         g_decFailSeq++;
@@ -2641,6 +2680,50 @@ void AudioPrintStatsIfDue() {
         const long long gapWin = g_winGapRealMax;
         g_winGapRealMax = 0;
         std::printf("AGAP win gap_real_max=%lld gap_real_all=%lld\n", gapWin, g_gapRealMaxAll);
+    }
+    // 0.3-06u 06uD8（只量不改）：缺口长度直方图 + 恢复延迟四段分解。
+    //   直方图 10 ms 一桶，用于回答"单次缺失 ≤50 ms 的占比能不能到 95%"——先有基线再谈可达。
+    //   四段：a=末个真帧→首个失败包（FEC/重排等待）；b=首个失败→PLC 启动；
+    //         c=PLC 启动→首个成功解码帧；flush 重试次数（正常应恒为 0，非 0 才另议）。
+    {
+        std::lock_guard<std::mutex> lk(g_epMtx);
+        long long tot = 0, le50 = g_winRgapLe50;
+        char bins[640];
+        int off = 0;
+        bins[0] = '\0';
+        for (int i = 0; i < kRgapBins; ++i) {
+            const long long c = g_winRgapHist[i];
+            g_winRgapHist[i] = 0;
+            tot += c;
+            if (c > 0 && off < 560) {
+                if (i == kRgapBins - 1) {
+                    off += std::snprintf(bins + off, sizeof(bins) - (size_t)off, " ge400:%lld", c);
+                } else {
+                    off += std::snprintf(bins + off, sizeof(bins) - (size_t)off, " %d:%lld", i * 10, c);
+                }
+            }
+        }
+        g_winRgapLe50 = 0;
+        auto stat = [](std::vector<long long>& v, long long* med, long long* p95, long long* mx) {
+            *med = *p95 = *mx = 0;
+            if (v.empty()) return;
+            std::sort(v.begin(), v.end());
+            *med = v[(v.size() - 1) / 2];
+            *p95 = v[(size_t)((double)(v.size() - 1) * 0.95)];
+            *mx = v.back();
+        };
+        long long aM, aP, aX, bM, bP, bX, cM, cP, cX;
+        stat(g_winEpA, &aM, &aP, &aX);
+        stat(g_winEpB, &bM, &bP, &bX);
+        stat(g_winEpC, &cM, &cP, &cX);
+        const size_t epN = g_winEpA.size();
+        g_winEpA.clear(); g_winEpB.clear(); g_winEpC.clear();
+        std::printf("AGHIST win n=%lld le50=%lld pct=%.1f bins=%s\n",
+                    tot, le50, tot > 0 ? 100.0 * (double)le50 / (double)tot : 0.0,
+                    bins[0] ? bins : " none");
+        std::printf("AREC win n=%zu a_med=%lld a_p95=%lld a_max=%lld b_med=%lld b_p95=%lld b_max=%lld "
+                    "c_med=%lld c_p95=%lld c_max=%lld flush=%lld\n",
+                    epN, aM, aP, aX, bM, bP, bX, cM, cP, cX, g_eofFlush.load());
     }
     // 0.3-06u 硬验收③：时间轴守恒。len<=0 直接返回后，推进时间轴的责任转移到调用方，
     // 必须证明"每个包（真包 + 缺包）都换回一份 5 ms 的时间轴"，账没漏。
