@@ -176,6 +176,13 @@ std::atomic<long long> g_winInserts{0};
 int g_failStreak = 0;          // 连续解码失败包数
 long long g_failStartMs = 0;   // 这一串失败的起点（0 = 没在失败）
 int g_heldStreak = 0;          // 连续兜底（重复上一帧）次数，硬上限 kHeldStreakLimit=6
+// 0.3-06u 打点（仅 diagnostic 事件通道，不改行为）：
+//   g_decFailSeq   本轮这一串失败里的第几个失败事件（1 起）
+//   g_prevCalledDecode  上一个失败事件的 calledDecode，用于定位 1→0 翻转序号
+//   g_pktSeq       全轮到达包序号（len>0 计数，含被注入丢掉的包）
+long long g_decFailSeq = 0;
+int g_prevCalledDecode = -1;
+long long g_pktSeq = 0;
 bool g_flushed = false;        // 本轮失败里是否已经 flush 过（flush 还救不回来就重建）
 bool g_reopenPending = false;  // 刚重建过，等第一帧成功再打 "dec resumed"
 
@@ -477,7 +484,8 @@ enum AEvMode { kAEvSync = 0, kAEvOff = 1, kAEvAsync = 2 };
 enum AEvType {
     kEvFirstPkt = 1, kEvCapTrim, kEvOverflow, kEvRingWrite,
     kEvHoleBridge, kEvHoleHold, kEvSplice, kEvTrim, kEvFadeOut,
-    kEvStall, kEvReopenOk, kEvReopenFail
+    kEvStall, kEvReopenOk, kEvReopenFail,
+    kEvDecFail, kEvDecGiveUp, kEvDecRecover   // 0.3-06u：打点三件（不给 ASTAT 加列）
 };
 
 AEvMode g_evMode = kAEvOff;   // 0.3-06p：默认档 = off（release 不写热路径）
@@ -559,6 +567,20 @@ void AEvFormat(const AEvRec& r, char* b, size_t cap) {
             break;
         case kEvReopenFail:
             std::snprintf(b, cap, "AUDIO: decoder reopen failed（本会话音频不可用，视频不受影响）\n");
+            break;
+        // 0.3-06u 打点：一行一包，字段顺序与打点卡 §2.1 一致
+        case kEvDecFail:
+            std::snprintf(b, cap,
+                          "DECFAIL since_fail_ms=%lld called_decode=%lld send_ret=%lld recv_ret=%lld "
+                          "frames=%lld pktlen=%lld held=%lld\n",
+                          r.i0, r.i1, r.i2, r.i3, r.i4, r.i5, (long long)r.d0);
+            break;
+        case kEvDecGiveUp:
+            std::snprintf(b, cap, "DECGIVEUP idx=%lld held=%lld since_fail_ms=%lld pkt_seq=%lld\n",
+                          r.i0, r.i1, r.i2, r.i3);
+            break;
+        case kEvDecRecover:
+            std::snprintf(b, cap, "DECRECOVER fail_pkts=%lld since_fail_ms=%lld\n", r.i0, r.i1);
             break;
         default:
             b[0] = '\0';
@@ -1530,17 +1552,30 @@ void PushFrame(const AVFrame* frame, int tag) {
     RingWrite(pcm.data(), n, tag);
 }
 
-bool DecodePacket(const char* data, int len, int* gotFrames, int tag) {
-    if (!g_dec) return false;
+// 0.3-06u：sendRet/recvRet 通过出参带出，供失败分支打点（不在本函数内打日志，避免热路径 printf）
+bool DecodePacket(const char* data, int len, int* gotFrames, int tag,
+                  int* sendRetOut = nullptr, int* recvRetOut = nullptr) {
+    auto setRet = [&](int s, int rv) {
+        if (sendRetOut) *sendRetOut = s;
+        if (recvRetOut) *recvRetOut = rv;
+    };
+    if (!g_dec) {
+        setRet(0, 0);
+        return false;
+    }
     // 记下这一包的长度与 TOC 首字节：opus 的 DTX/静音包通常只有 1–3 字节，
     // 正常 660 Hz 音频包远大于此。用来区分"主机真发了近静音包"还是"我们自己填的"。
     g_curPktLen = len;
     g_curPktToc = (len > 0) ? (unsigned char)data[0] : 0;
     AVPacket* pkt = av_packet_alloc();
-    if (!pkt) return false;
+    if (!pkt) {
+        setRet(0, 0);
+        return false;
+    }
     if (len > 0) {
         if (av_new_packet(pkt, len) != 0) {
             av_packet_free(&pkt);
+            setRet(0, 0);
             return false;
         }
         std::memcpy(pkt->data, data, (size_t)len);
@@ -1549,13 +1584,21 @@ bool DecodePacket(const char* data, int len, int* gotFrames, int tag) {
     av_packet_free(&pkt);
     // len==0（丢包占位）：送空包让解码器做 PLC。有的版本/解码器会直接报错，
     // 那就落到调用方的「重复上一帧」兜底，不静默丢。
-    if (sendRet != 0 && sendRet != AVERROR(EAGAIN)) return false;
+    if (sendRet != 0 && sendRet != AVERROR(EAGAIN)) {
+        setRet(sendRet, 0);
+        return false;
+    }
 
     AVFrame* frame = av_frame_alloc();
-    if (!frame) return false;
+    if (!frame) {
+        setRet(sendRet, 0);
+        return false;
+    }
     int frames = 0;
+    int lastRecv = AVERROR(EAGAIN);
     while (true) {
         const int ret = avcodec_receive_frame(g_dec, frame);
+        lastRecv = ret;
         if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) break;
         if (ret != 0) break;
         PushFrame(frame, tag);
@@ -1563,6 +1606,7 @@ bool DecodePacket(const char* data, int len, int* gotFrames, int tag) {
         av_frame_unref(frame);
     }
     av_frame_free(&frame);
+    setRet(sendRet, lastRecv);
     if (gotFrames) *gotFrames = frames;
     return frames > 0;
 }
@@ -1947,6 +1991,9 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
     g_failStreak = 0;
     g_failStartMs = 0;
     g_heldStreak = 0;
+    g_decFailSeq = 0;         // 0.3-06u 打点状态复位
+    g_prevCalledDecode = -1;
+    g_pktSeq = 0;
     g_flushed = false;
     g_reopenPending = false;
     g_trimBudget = 0;
@@ -2115,7 +2162,10 @@ void AudioPush(char* data, int len) {
     const long long now = NowMs();
     const long long pushT0 = now;
     // 0.3-06r：真正推进解码器的数据包计数（一致性断言用；PLC 占位 len<=0 不计）
-    if (len > 0) g_winRcv.fetch_add(1);
+    if (len > 0) {
+        g_winRcv.fetch_add(1);
+        g_pktSeq++;   // 0.3-06u 打点：全轮到达包序号（含被注入丢掉的包）
+    }
     if (len > 0 && g_firstPktMs.load() < 0) {
         long long expect = -1;
         g_firstPktMs.compare_exchange_strong(expect, now - g_audioStartMs);
@@ -2127,8 +2177,14 @@ void AudioPush(char* data, int len) {
         // 库明确告诉我们这一包没了：先叫解码器做 PLC；PLC 也不给帧才走兜底。
         // E2：兜底最多重复 6 次，之后淡出到静音（不再重复同一帧）。
         int frames = 0;
-        if (!DecodePacket(nullptr, 0, &frames, kWTagPlc) && frames == 0) {
+        int sendRet = 0, recvRet = 0;
+        const bool decOk = DecodePacket(nullptr, 0, &frames, kWTagPlc, &sendRet, &recvRet);
+        if (!decOk && frames == 0) {
             PushFallback();
+            // 0.3-06u 打点：PLC 分支同样落一条 DECFAIL（pktlen=0 用于与真包失败区分）
+            g_decFailSeq++;
+            AEvPost(kEvDecFail, (g_failStartMs > 0) ? (now - g_failStartMs) : 0, 1, sendRet, recvRet,
+                    frames, 0, (double)g_heldStreak);
         } else if (g_fadeActive) {
             g_fadeActive = false;
             g_heldStreak = 0;
@@ -2153,13 +2209,30 @@ void AudioPush(char* data, int len) {
                           sinceStart < kStallTestStartMs + kStallTestDurMs;
 
     int frames = 0;
-    const bool ok = !injected && DecodePacket(data, len, &frames, kWTagDecoded) && frames > 0;
+    int sendRet = 0, recvRet = 0;
+    // 0.3-06u：calledDecode 必须实打 —— 注入包里我们确实"没去解"，这个 0 也要记，
+    // 才能把"没解"与"解不出"分开；判读时按 pktlen/since_fail 把注入窗排除在外。
+    const bool calledDecode = !injected;
+    bool ok = false;
+    if (calledDecode) {
+        ok = DecodePacket(data, len, &frames, kWTagDecoded, &sendRet, &recvRet) && frames > 0;
+    }
     if (!ok) {
         // 解不出来先占住时间轴，但兜底有硬上限（E2：≤6 次重复，之后淡出到静音）。
         PushFallback();
         g_failStreak++;
         if (g_failStartMs == 0) g_failStartMs = now;
         const long long since = now - g_failStartMs;
+        // 0.3-06u 打点：一行一包；第 7 次及以后（已转写静音）同样要打
+        g_decFailSeq++;
+        const int calledNow = calledDecode ? 1 : 0;
+        AEvPost(kEvDecFail, since, calledNow, sendRet, recvRet, frames, len,
+                (double)g_heldStreak);
+        // 1→0 翻转：记录"首个放弃序号"，序号 = 本轮第几个失败事件
+        if (g_prevCalledDecode == 1 && calledNow == 0) {
+            AEvPost(kEvDecGiveUp, g_decFailSeq, g_heldStreak, since, g_pktSeq);
+        }
+        g_prevCalledDecode = calledNow;
         MarkStress();
         // 停摆判定改成纯时间口径（≥2 s）：兜底现在 6 帧就转静音，不再靠「重复了多少帧」触发。
         if (since >= kStallWindowMs) {
@@ -2174,9 +2247,15 @@ void AudioPush(char* data, int len) {
     // 真解出帧了：这才是 dec。重复帧永远不计入 dec（A5 口径）。
     g_decFrames.fetch_add(1);
     g_winDec.fetch_add(1);
+    // 0.3-06u 打点：失败串刚恢复，先记"首失败→首成功经过的包数"（喂阈值推导）
+    if (g_failStreak > 0) {
+        AEvPost(kEvDecRecover, g_failStreak, now - g_failStartMs);
+    }
     g_failStreak = 0;
     g_failStartMs = 0;
     g_heldStreak = 0;
+    g_decFailSeq = 0;
+    g_prevCalledDecode = -1;
     g_flushed = false;
     // E2：断音期间淡出过，真包回来用 25 ms 淡入，避免硬切。
     if (g_fadeActive) {
