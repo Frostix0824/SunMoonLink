@@ -1549,6 +1549,19 @@ void PushFrame(const AVFrame* frame, int tag) {
         default:
             return;  // 没见过的格式：宁可不放，也不乱放
     }
+    // 0.3-06u 口径：唯一时钟 = 距上一帧真实音频的时长。记账点选在「真帧到达」这一刻，
+    // 不等落环：洞块暂存/缝合会推迟落环，用落环时刻记账会把缝合等待算成空档
+    //（06uD5 实测：每窗 gap_real_max 恒 ≈920 ms，与注入无关，正是这条路径造成的）。
+    if (tag == kWTagDecoded) {
+        const long long arriveT = NowMs();
+        if (g_lastGoodMs > 0 && arriveT > g_lastGoodMs) {
+            const long long gap = arriveT - g_lastGoodMs;
+            if (gap > g_winGapRealMax) g_winGapRealMax = gap;
+            if (gap > g_gapRealMaxAll) g_gapRealMaxAll = gap;
+        }
+        g_lastGoodMs = arriveT;
+        g_fillFrames = 0;
+    }
     int maxAbs = 0;
     for (int i = 0; i < n * kOutChannels; ++i) {
         const int a = pcm[(size_t)i] < 0 ? -pcm[(size_t)i] : pcm[(size_t)i];
@@ -1584,17 +1597,7 @@ void PushFrame(const AVFrame* frame, int tag) {
         return;
     }
     if (tag == kWTagDecoded) {
-        g_lastPcm = pcm;  // 兜底重复只用真解出来的帧
-        // 0.3-06u：缺失时长的基准点 = 真实音频落环的时刻；真声一回来就把缺口账清零。
-        // 同一个量也当"真音频空档"记下来（gap_real_max），T_repeat 分档只用它，不看注入参数。
-        const long long t = NowMs();
-        if (g_lastGoodMs > 0 && t > g_lastGoodMs) {
-            const long long gap = t - g_lastGoodMs;
-            if (gap > g_winGapRealMax) g_winGapRealMax = gap;
-            if (gap > g_gapRealMaxAll) g_gapRealMaxAll = gap;
-        }
-        g_lastGoodMs = t;
-        g_fillFrames = 0;
+        g_lastPcm = pcm;  // 兜底重复只用真解出来的帧（时钟已在到达时刻记过）
     }
     ApplyGainRamp(pcm.data(), n);
     RingWrite(pcm.data(), n, tag);
