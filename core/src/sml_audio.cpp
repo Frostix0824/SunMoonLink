@@ -113,7 +113,12 @@ constexpr long long kRepeatMaxMs = 50;  // T_repeat 定稿值（06uD6 E/F 实测
 // "帧"在本项目至少三个含义（协议包 5 ms / 一次解码输出块 20 ms / 样本帧 1 样本×声道），
 // 混用会把 10 ms 的限写成 20 ms。本条的真实量级：纯复制 2 次 × 5 ms = 10 ms，
 // 连同淡出占位，单次残留实测 ≤20 ms（960 样本 @48k，等于一次解码输出块）。
-constexpr int kRepeatMaxCopies = 2;                       // = 2 × 5 ms = 10 ms 纯复制
+// 0.3-06u 06uD10（定性，枫思 2026-12-19）：**这两个常量在当前架构下永不触发，属保险，不是生效的修法。**
+// 事实链：兜底只在"包判定为丢(len<=0)"或"解码失败"时调用；而判死本身要先等 a≈38–42 ms（等下一块到达）。
+// 于是首个兜底调用时 missing 恒 ≥40 ms，早已越过 kRepeatHardMs，第一次判断即不放行（R31：ARPT n=0、maxall=0）。
+// 它的价值只在"未来把 a 压到 20 ms 以下之后"——那时首个兜底可能落在 10–20 ms，这一层闸门才真正生效。
+// 附带口径：`heldf` 从此只有一个含义 = 淡出占位（斜坡期写上一帧），不再解释为"复制"，也不进验收。
+constexpr int kRepeatMaxCopies = 2;                       // = 2 × 5 ms = 10 ms 纯复制（当前不触发）
 constexpr long long kRepeatHardMs = 20;                   // 单次残留总长上限（含淡出占位）
 constexpr long long kRepeatHardSamples = kOutRate * kRepeatHardMs / 1000;  // 960 样本 @48k
 // 0.3-06u 06uD6：T_repeat 允许在私有诊断构建里用 SML_AUDIO_REPEAT_MS 临时抬高，
