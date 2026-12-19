@@ -238,6 +238,11 @@ static std::string g_decoderForce;
    给了就按顺序挨个看主机 /serverinfo 报的 codecModes，第一个支持的就是本次请求的家族。
    退档一律打 CODEC order 行，不许静默换格式。 */
 static std::string g_codecOrder;
+/* 0.3-06y：--codec 显式指定了单一家族（不是 auto / 没给）时为 true。
+   这种模式下「主机没报这个家族」只能按错误终止，不许像 old auto 路径那样静默降级——
+   客户端请求的编码必须等于主机实际跑的编码，用户选的不能被悄悄换掉。 */
+static bool g_codecExplicit = false;
+static std::string g_codecName;   // g_codecExplicit 时用户指定的那个家族名（只用于日志/报错）
 /* BuildVideoFormatMask 定义在 StartStream 之后（注释在 T06 那一段），这里先声明，
    让 StartStream 里的顺序选档能复用同一张掩码表，别复制一份。 */
 static int BuildVideoFormatMask(const std::string& codec, int colorBits, bool wantHdr);
@@ -572,6 +577,17 @@ static void ReportNoSession(const char* why) {
     std::fflush(stdout);
 }
 
+// 0.3-06l V6b V2：首声证据。会话就绪时打一次、退出时打一次，字段固定：
+// audio=active|none / first_packet_ms / first_play_ms / last_packet_ms。
+// 「首包」不等于「首声」：包到了只说明数据在走，要等解码后真写进声卡才算听见。
+// 两个时刻分开写，没发生的那一段如实留 -1，不用任何一个去冒充另一个。
+static void PrintAudioEvidence(const char* where) {
+    std::printf("[audio] where=%s audio=%s first_packet_ms=%lld first_play_ms=%lld last_packet_ms=%lld\n",
+                where, sml::AudioActive() ? "active" : "none", sml::AudioFirstPacketMs(),
+                sml::AudioFirstPlayMs(), sml::AudioLastPacketMs());
+    std::fflush(stdout);
+}
+
 static HWND CreateStressWindow() {
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
@@ -887,7 +903,12 @@ static void OnConnectionStarted(void) {
 }
 static void OnConnectionTerminated(int errorCode) {
     g_connected = false;
-    std::printf("\n连接断开 (code %d)\n", errorCode);
+    /* 0.3-06l V6b-5 取证行：库把 Sunshine 的 0x80030023（NVST_DISCONN_SERVER_TERMINATED_CLOSED，
+       源码注释即 graceful termination）折成 ML_ERROR_GRACEFUL_TERMINATION=0，所以这里只如实标注
+       kind，不参与任何判定 —— 是「应用被关」还是「服务重启导致的断链」由主进程按 47989 探活后归因。
+       下面那行「连接断开 (code N)」是主进程/验收脚本的既有解析口径，一个字都不动。 */
+    std::printf("\n[SMLTerm] kind=%s code=%d\n连接断开 (code %d)\n",
+                errorCode == 0 ? "graceful" : "other", errorCode, errorCode);
     std::fflush(stdout);
     // 断流补全抬起：按住键的这段时间客户端一个包都不发，主机就会一直按着那个键。
     // 这里只递标志，由 input 线程把按下的键和鼠标按钮各补一个 UP（控制通道若已死，包也送不出去，
@@ -945,7 +966,7 @@ static void DrCleanup(void) {}
 // tagged PICDATA by the depacketizer, and Sunshine does ship in-band SPS/PPS when it rebuilds
 // the encoder (resolution change). Scanning the bytes covers both packing styles.
 static void ScanParamSets(const std::vector<unsigned char>& au, std::vector<unsigned char>* sps,
-                          std::vector<unsigned char>* pps) {
+                          std::vector<unsigned char>* pps, bool hevc) {
     const size_t n = au.size();
     size_t i = 0;
     while (i + 3 < n) {
@@ -961,8 +982,12 @@ static void ScanParamSets(const std::vector<unsigned char>& au, std::vector<unsi
         }
         const size_t start = i;
         const size_t hdr = i + sc;
-        const int type = au[hdr] & 0x1F;
-        i = hdr + 1;
+        // 0.3-06x：HEVC 的 NAL 头是 2 字节，类型在 (b0>>1)&0x3F（VPS=32 / SPS=33 / PPS=34）。
+        // 拿 H.264 的 b0&0x1F 去读 HEVC，IDR 切片（VCL type 19，首字节 0x27）会正好命中 7，
+        // 于是每个关键帧都被当成"新 SPS"，AMF 的 GOP 240 就表现成每 4 秒重开一次解码器
+        // （日志里 SPS 0 B / PPS 16739 B 就是整个 AU 被误当参数集的结果）。
+        const int type = hevc ? ((au[hdr] >> 1) & 0x3F) : (au[hdr] & 0x1F);
+        i = hdr + (hevc ? 2 : 1);  // HEVC 的 NAL 头占 2 字节，跳过时一起跨过
         size_t end = n;
         while (i + 3 <= n) {
             if (au[i] == 0 && au[i + 1] == 0 &&
@@ -972,10 +997,18 @@ static void ScanParamSets(const std::vector<unsigned char>& au, std::vector<unsi
             }
             ++i;
         }
-        if (type == 7) {
-            sps->assign(au.begin() + start, au.begin() + end);
-        } else if (type == 8) {
-            pps->assign(au.begin() + start, au.begin() + end);
+        if (hevc) {
+            if (type == 33) {
+                sps->assign(au.begin() + start, au.begin() + end);
+            } else if (type == 34) {
+                pps->assign(au.begin() + start, au.begin() + end);
+            }
+        } else {
+            if (type == 7) {
+                sps->assign(au.begin() + start, au.begin() + end);
+            } else if (type == 8) {
+                pps->assign(au.begin() + start, au.begin() + end);
+            }
         }
     }
 }
@@ -1331,7 +1364,8 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostM
     // 拿 H.264 的 NAL 类型去扫 AV1 字节会把普通 OBU 误判成"新 SPS"，每帧都重建解码器
     // （实测 20 秒只解出 4 帧）。
     if (!g_av1Stream) {
-        ScanParamSets(au, &sps, &pps);
+        // 0.3-06x：HEVC 必须用 HEVC 的 NAL 类型规则扫，否则 IDR 切片会被当成 SPS。
+        ScanParamSets(au, &sps, &pps, cid == AV_CODEC_ID_HEVC);
         if (!sps.empty()) g_spsSeen++;
     }
 
@@ -2301,6 +2335,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                                 ms, g_videoFrames.load(), g_framesDecoded.load(),
                                 g_framesPresented.load(), g_visible.load());
                     std::fflush(stdout);
+                    // 0.3-06l V6b V2：就绪这一刻的首声证据（首包 / 首声分开写，没到就留 -1）
+                    PrintAudioEvidence("ready");
                     if (g_stressMode && ms > 2000) {
                         char name[128];
                         std::snprintf(name, sizeof(name), "init-slow-%lldms-%lu.txt", ms,
@@ -2493,6 +2529,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
                     g_framesDecoded.load(), g_framesPresented.load(), g_visible.load());
         std::fflush(stdout);
     }
+    // 0.3-06l V6b V2：退出这一刻再打一次首声证据（和就绪那次同一个格式，便于对照）
+    PrintAudioEvidence("exit");
     dec.Close();
     {
         std::lock_guard<std::mutex> g(g_vmu);
@@ -2529,13 +2567,100 @@ struct ServerInfo {
     int httpsPort = 47984;
 };
 
+// 0.3-06l V6b-3 A1b：明文首请求的单次预算（connect + send + recv 合计）。
+// 定值依据：主机正常、服务已就绪时实测 10 次 /serverinfo 全部 30–41 ms；
+// 但服务刚起的交接窗口里首个 SYN 会丢，Windows 的 SYN 重传阶梯是 1/3/7 s。
+// 实测（V3 第 4 轮）预算 2000 ms 时连续 4 次都掐在重传点之前，一直等不到 SYN-ACK，
+// 第 5 次才 29 ms 秒通，点击→首帧退到 13.7 s。改成 3000 才能盖住第 1 次重传（3 s）。
+// 只有串流入口这一处用 5 次 × 1000 ms 退避覆盖住主机启动后 10 s 级的不应期，
+// 其它调用点（配对 / 复核 / release）仍是 attempt=1 的老行为，不受这个预算影响。
+static const int kServerInfoBudgetMs = 3000;
+// 两次失败之间的内部退避。不复用 WaitRetryOrExit()：那条是给人按 R 的交互分支，
+// Electron 拉起时 stdin 不是 TTY，走进去只会白等。
+static const int kServerInfoRetryGapMs = 1000;
+
+// 只重试「等一等可能就好」的失败：
+//   连接超时 / 连接被重置 / 主机不可达 / 网络不可达 / 收包超时 / 空响应 / 503 / starting / SERVER_BUSY。
+// 不重试：WSAECONNREFUSED（端口没开）、证书/TLS 握手错、401/403/404、非法参数 ——
+// 这几种再等 6 秒也不会有别的结果，只会把用户晾在那儿。
+static bool IsTransientServerInfoFailure(const HttpResponse& r) {
+    if (!r.err.empty()) {
+        switch (r.stage) {
+            case kHttpStageConnect:
+                return r.sockErr == WSAETIMEDOUT || r.sockErr == WSAEHOSTUNREACH ||
+                       r.sockErr == WSAENETUNREACH || r.sockErr == WSAENETDOWN ||
+                       r.sockErr == WSAECONNRESET || r.sockErr == WSAECONNABORTED ||
+                       r.sockErr == WSAEWOULDBLOCK;
+            case kHttpStageRecv:
+                return r.timedOut || r.sockErr == WSAETIMEDOUT || r.sockErr == WSAECONNRESET ||
+                       r.sockErr == WSAECONNABORTED || r.sockErr == 0;  // 0 = 一个字节没给就被关掉
+            case kHttpStageSend:
+                return r.sockErr == WSAETIMEDOUT || r.sockErr == WSAECONNRESET ||
+                       r.sockErr == WSAECONNABORTED;
+            default:
+                return false;   // 解析错 / 地址非法：不是瞬时类
+        }
+    }
+    if (r.status == 503) return true;   // 主机正在起 / 正忙：过几秒再问一次有意义
+    if (r.status == 401 || r.status == 403 || r.status == 404) return false;
+    // 200 不会走到这里（拿到 200 就已经有 appversion 了，循环直接 break），所以
+    // SERVER_BUSY / starting 只在它们以非 200 形态出现时才作为重试依据。
+    std::string low = r.body;
+    for (auto& c : low) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
+    if (low.find("server_busy") != std::string::npos) return true;
+    if (low.find("starting") != std::string::npos) return true;
+    return false;
+}
+
 static ServerInfo FetchServerInfo(const std::string& host, const std::string& uid,
-                                  const std::string& certPem, const std::string& keyPem) {
+                                  const std::string& certPem, const std::string& keyPem,
+                                  int plainAttempts = 1) {
     ServerInfo si;
     const std::string query = "/serverinfo?uniqueid=" + uid + "&uuid=" + RandomHex(16);
 
     // Plain HTTP first: it answers while unpaired and tells us the real HTTPS port.
-    auto r = HttpGetPlain(host, 47989, query, 8000);
+    // 0.3-06l V6b-3 A2：只有串流入口传 plainAttempts=5（首发 + 4 次重发，每次失败等 1000 ms，
+    // 主机启动后那 10 s 级的不应期靠这条退避覆盖）。配对 / 复核 / release 仍按 1 次走，语义没变。
+    const int attempts = plainAttempts < 1 ? 1 : plainAttempts;
+    HttpResponse r;
+    for (int attempt = 1; attempt <= attempts; ++attempt) {
+        const auto a0 = std::chrono::steady_clock::now();
+        r = HttpGetPlain(host, 47989, query, kServerInfoBudgetMs);
+        const int elapsedMs = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                   std::chrono::steady_clock::now() - a0).count());
+        if (attempts > 1) {
+            // A3 打点：字段固定 attempt / elapsed_ms / ok / err，steady_clock 计时。
+            std::printf("[SMLServerInfo] attempt=%d/%d elapsed_ms=%d ok=%d err=%s\n", attempt, attempts,
+                        elapsedMs, r.Ok() ? 1 : 0, r.Ok() ? "-" : ErrText(r).c_str());
+            std::fflush(stdout);
+        }
+        if (r.Ok()) {
+            if (attempts > 1 && attempt > 1) {
+                std::printf("[serverinfo] 第 %d/%d 次请求成功（elapsed_ms=%d）\n", attempt, attempts, elapsedMs);
+                std::fflush(stdout);
+            }
+            break;
+        }
+        if (attempts == 1) break;   // 老行为：单次调用不重试、不打重试日志
+        const bool transient = IsTransientServerInfoFailure(r);
+        if (!transient) {
+            std::printf("[serverinfo] 第 %d/%d 次请求失败: %s（不可重试类，立即返回）\n", attempt, attempts,
+                        ErrText(r).c_str());
+            std::fflush(stdout);
+            break;
+        }
+        if (attempt >= attempts) {
+            std::printf("[serverinfo] 第 %d/%d 次请求失败: %s（重试次数已用完）\n", attempt, attempts,
+                        ErrText(r).c_str());
+            std::fflush(stdout);
+            break;
+        }
+        std::printf("[serverinfo] 第 %d/%d 次请求失败: %s\n", attempt, attempts, ErrText(r).c_str());
+        std::printf("[serverinfo] %d ms 后进行第 %d/%d 次内部重发\n", kServerInfoRetryGapMs, attempt + 1,
+                    attempts);
+        std::fflush(stdout);
+        Sleep(kServerInfoRetryGapMs);
+    }
     if (!r.Ok()) {
         std::printf("  serverinfo(http) 失败: %s\n", ErrText(r).c_str());
         return si;
@@ -3372,7 +3497,27 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                                               VIDEO_FORMAT_AV1_HIGH8_444 |
                                               VIDEO_FORMAT_AV1_HIGH10_444)) != 0;
         const bool wantHdr = (videoFormats & VIDEO_FORMAT_MASK_10BIT) != 0;
-        if (!g_codecOrder.empty()) {
+        /* 0.3-06y strict：用户显式指定了单一编码（--codec av1|hevc|h264）时，
+           主机 /serverinfo 的 codecModes 里没有这个家族就**报错终止**（退出码 24），
+           绝不静默降到下一个——「客户端请求的编码」必须等于「主机实际跑的编码」。
+           这条分支只负责这一件事：不降级、不重试、不换码率。auto / --codec-order 不走这里。 */
+        if (g_codecExplicit) {
+            const bool wantAv1 = (videoFormats & FAM_AV1) != 0;
+            const bool wantHevc = (videoFormats & FAM_HEVC) != 0;
+            const bool hostOk = wantAv1 ? ((si.codecModes & HOST_AV1) != 0)
+                                        : (wantHevc ? ((si.codecModes & HOST_HEVC) != 0)
+                                                    : ((si.codecModes & HOST_H264) != 0));
+            if (!hostOk) {
+                std::printf("CODEC strict fail=%s host_support=no (codecModes=0x%x)\n",
+                            g_codecName.c_str(), si.codecModes);
+                std::printf("  终止会话：--codec %s 是显式指定的编码，主机没报这个家族，"
+                            "不许换成别的编码（退出码 24）\n", g_codecName.c_str());
+                std::fflush(stdout);
+                return 24;
+            }
+            std::printf("CODEC strict ok=%s (codecModes=0x%x)\n", g_codecName.c_str(), si.codecModes);
+            std::fflush(stdout);
+        } else if (!g_codecOrder.empty()) {
             /* 0.3-40：按用户给的顺序挨个看主机报的能力。只请求一个家族，主机再按 SDP 协商；
                主机没报的家族直接跳过并写日志——顺序是「先试谁」，不是「一定能给」。
                这一段和下面的两段降级是同一套判断，只是不再写死 AV1→HEVC→H264。 */
@@ -4087,6 +4232,17 @@ int main(int argc, char** argv) {
         std::printf("  --codec 只认 auto|av1|hevc|h264，收到 \"%s\"\n", codec.c_str());
         return 1;
     }
+    /* 0.3-06y：--codec 显式给了单一家族 → strict。StartStream 里「主机 codecModes 没报这个家族」
+       一律报错终止（退出码 24），不再像 auto 那样静默降到下一个。
+       auto / --codec-order 保持原行为：顺序轴自己决定先试谁、退到谁。 */
+    g_codecExplicit = (codec == "av1" || codec == "hevc" || codec == "h264");
+    if (g_codecExplicit) g_codecName = codec;
+    if (g_codecExplicit && !g_codecOrder.empty()) {
+        std::printf("  --codec %s 与 --codec-order 同时给了：按 strict 单编码处理，忽略顺序轴\n"
+                    "  （客户端应当二选一：单一格式带 --codec，自动才带 --codec-order）\n",
+                    codec.c_str());
+        g_codecOrder.clear();
+    }
     /* 0.3-40：--codec-order 的取值只在启动时校验一次；认不认得出先挑谁在 StartStream 里按
        主机 codecModes 做。名字写错就明确报错退出，不猜也不静默当 auto。 */
     if (!g_codecOrder.empty()) {
@@ -4211,7 +4367,10 @@ int main(int argc, char** argv) {
 
     for (int attempt = 1;; ++attempt) {
         std::printf("=== 第 %d 次尝试 ===\n", attempt);
-        ServerInfo si = FetchServerInfo(host, uid, identity.CertPem(), identity.KeyPem());
+        // 0.3-06l V6b-3 A2：串流入口的首发明文请求最多 5 次（首发 + 4 次内部重发，每次失败等 1000 ms），
+        // 只重试瞬时类失败；5 次都失败仍是空 ServerInfo -> no_session -> 退出码 3。
+        // 不包 /launch、LiStartConnection()、解码阶段；HTTPS 配对复核的 2 次语义没动。
+        ServerInfo si = FetchServerInfo(host, uid, identity.CertPem(), identity.KeyPem(), 5);
         if (si.xml.empty()) {
             std::printf("连不上 %s 的 HTTP API (47989)，检查网络与端口\n", host.c_str());
             /* 0.3-36：主机不可达 = 会话根本没建，归 no_session，别让它落成一句「失败」。 */
@@ -4313,6 +4472,7 @@ int main(int argc, char** argv) {
                 if (streamRc == 0) return 0;
                 if (streamRc == 21) return 21;  // 初始化超时：别落进下面的交互式重试提示
                 if (streamRc == 23) return 23;  // 0.3-06l：会话已判断开，交给主进程自动重连，别走"失败"分支
+                if (streamRc == 24) return 24;  // 0.3-06y：--codec 指定的编码主机不支持，按错误终止（不重连、不降级）
             } else {
                 std::printf("  serverinfo 里没有 appversion，无法协商协议版本\n");
             }
