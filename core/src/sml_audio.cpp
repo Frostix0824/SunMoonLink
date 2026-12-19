@@ -2507,11 +2507,16 @@ void AudioPrintStatsIfDue() {
     //   delta = (真包数 + 缺包数) − (解码帧 + 重复帧 + 静音帧)
     // hole>0 的窗口不判定（洞块暂存/缝合会暂时吃掉帧，属既有机制）。
     {
+        // 单位统一成「样本」再比：dec 是解码帧数（每帧 g_frameSamples 个样本），
+        // held/silent 两个计数器本来就是样本数。06uD5 实测：混单位会算出 delta=-1912，
+        // 而实际时间轴一帧不差（1992×240 + 1920 == (1992+8)×240），是个假 LEAK。
         const long long heldF = g_winFillHeld.exchange(0);
         const long long silentF = g_winFillSilent.exchange(0);
-        const long long delta = (rcv + plc) - (dec + heldF + silentF);
+        const long long fs = (g_frameSamples > 0) ? g_frameSamples : 240;
+        const long long delta = (rcv + plc) * fs - (dec * fs + heldF + silentF);
         const long long holeW = g_winWtag[kWTagHole].load();
-        const char* verdict = (holeW > 0) ? "hold" : ((delta >= -2 && delta <= 2) ? "ok" : "LEAK");
+        const char* verdict =
+            (holeW > 0) ? "hold" : ((delta >= -fs && delta <= fs) ? "ok" : "LEAK");
         std::printf("ATIME win pkt=%lld plc=%lld dec=%lld heldf=%lld silentf=%lld delta=%lld hole=%lld verdict=%s\n",
                     rcv, plc, dec, heldF, silentF, delta, holeW, verdict);
     }
