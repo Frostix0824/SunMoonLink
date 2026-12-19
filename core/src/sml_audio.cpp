@@ -95,11 +95,18 @@ constexpr int kSeamFadeFrames = kOutRate * kTrimFadeMs / 1000;
 // 解码停摆判定（A1）：连续失败累计 ≥2 s 按 stall 处理。
 constexpr long long kStallWindowMs = 2000;
 
-// 0.3-06e E2：兜底（重复上一帧）上限定死 6 次。
-// 老值 80 = 一包 5 ms 时允许连续重复同一帧 400 ms，400 ms 同一帧在耳朵里就是机器音。
-// **硬规定：任何情况下同一帧不许连续出现超过 6 次。** 超过就不许再重复，
-// 只能等功率淡出到静音（真包回来再淡入），宁可没声音也不给机器音。
-constexpr int kHeldStreakLimit = 6;
+// 0.3-06e E2 → 0.3-06u 修法①：兜底切换从「失败第 N 次」改成「缺失时长」。
+// 为什么不能按次数：次数跟真实缺口长度无关（一包 5 ms 时 6 次才 30 ms），
+// 更糟的是解码器被推成终态后次数会一路涨到几百，把 25 ms 的缺口写成 2 s 静音（06uD3 实证）。
+// 现在的分级（06u 卡 §一①；T_repeat 是待实测项，实测回填前不得当结论）：
+//   缺失 ≤ kRepeatMaxMs → 重复上一帧（同一帧连续出现的时长也被这一条卡住）；
+//   缺失 > kRepeatMaxMs → 一次性写静音 + 单次淡入（fade 仍是 kFadeMs 一条斜坡）。
+// **硬规定不变：同一帧不许无限重复**（无限重复 = 周期性音染，06s 例 2 同款）。
+constexpr long long kRepeatMaxMs = 50;  // T_repeat 初值（06u 卡 §三 burst 实测回填）
+// 0.3-06u 口径裁定（2026-12-19）：补静音分块补，块间重新评估真音频是否已恢复。
+// 200 ms 只是"一次调用最多补多少"的上限，不是"一次填满多少"的目标值 —— 不许把 200 用成填满常量。
+constexpr int kFillChunkMs = 20;        // 单块 20 ms（4 个 5 ms 帧）
+constexpr long long kFillCapMs = 200;   // 单次调用上限（分块累加到此为止，下一包再评估）
 constexpr int kFadeMs = 25;                             // 淡出/淡入 20–30 ms
 constexpr int kFadeFrames = kOutRate * kFadeMs / 1000;  // 1200 samples @48k
 
@@ -175,7 +182,17 @@ std::atomic<long long> g_winInserts{0};
 // 0.3-06b：解码健康度跟踪（只在解码线程里改）。
 int g_failStreak = 0;          // 连续解码失败包数
 long long g_failStartMs = 0;   // 这一串失败的起点（0 = 没在失败）
-int g_heldStreak = 0;          // 连续兜底（重复上一帧）次数，硬上限 kHeldStreakLimit=6
+int g_heldStreak = 0;          // 连续兜底次数（只用于打点/日志，不再作为切换条件）
+// 0.3-06u 修法①：兜底分级只认「缺失时长」，唯一基准是上一帧真实音频落环的时刻。
+// **以"包到达与否"为时钟的判据一律作废**（2026-12-19 口径裁定），所以这里不留包时钟。
+long long g_lastGoodMs = 0;    // 上一帧真实音频写入环形缓冲的时刻（0 = 本轮还没出过声）
+long long g_fillFrames = 0;    // 本轮缺口已经补进去的静音帧数（按实际缺失长度补足，防重复补）
+long long g_gapRealMaxAll = 0;  // 全程最长"真音频空档"（ms），T_repeat 分档用
+long long g_winGapRealMax = 0;  // 本窗最长空档（ms），AGAP 行用
+std::atomic<long long> g_winFillHeld{0};    // 本窗"重复上一帧"补进去的帧数
+std::atomic<long long> g_winFillSilent{0};  // 本窗"写静音"补进去的帧数
+std::atomic<long long> g_eofCount{0};  // 硬验收②：AVERROR_EOF 出现次数，修后必须为 0
+std::atomic<long long> g_eofFlush{0};  // 兜底②：遇 EOF 当场 flush + 重发一次的次数
 // 0.3-06u 打点（仅 diagnostic 事件通道，不改行为）：
 //   g_decFailSeq   本轮这一串失败里的第几个失败事件（1 起）
 //   g_prevCalledDecode  上一个失败事件的 calledDecode，用于定位 1→0 翻转序号
@@ -485,7 +502,8 @@ enum AEvType {
     kEvFirstPkt = 1, kEvCapTrim, kEvOverflow, kEvRingWrite,
     kEvHoleBridge, kEvHoleHold, kEvSplice, kEvTrim, kEvFadeOut,
     kEvStall, kEvReopenOk, kEvReopenFail,
-    kEvDecFail, kEvDecGiveUp, kEvDecRecover   // 0.3-06u：打点三件（不给 ASTAT 加列）
+    kEvDecFail, kEvDecGiveUp, kEvDecRecover,  // 0.3-06u：打点三件（不给 ASTAT 加列）
+    kEvPlcFill                                // 0.3-06u 修法①：PLC 就地补，不再过解码器
 };
 
 AEvMode g_evMode = kAEvOff;   // 0.3-06p：默认档 = off（release 不写热路径）
@@ -581,6 +599,12 @@ void AEvFormat(const AEvRec& r, char* b, size_t cap) {
             break;
         case kEvDecRecover:
             std::snprintf(b, cap, "DECRECOVER fail_pkts=%lld since_fail_ms=%lld\n", r.i0, r.i1);
+            break;
+        // 0.3-06u 修法①：PLC 不再送 NULL 包，这一行替代原来的 "DECFAIL pktlen=0"。
+        // 刻意不带 send_ret/recv_ret —— 修好后 PLC 分支根本不该碰解码器，字段消失本身是证据。
+        case kEvPlcFill:
+            std::snprintf(b, cap, "PLCFILL missing_ms=%lld held=%lld mode=%s frames=%lld\n",
+                          r.i0, r.i1, r.i2 ? "silence" : "repeat", r.i3);
             break;
         default:
             b[0] = '\0';
@@ -1547,7 +1571,19 @@ void PushFrame(const AVFrame* frame, int tag) {
         g_lastSpliceConsumed = 0;
         return;
     }
-    if (tag == kWTagDecoded) g_lastPcm = pcm;  // 兜底重复只用真解出来的帧
+    if (tag == kWTagDecoded) {
+        g_lastPcm = pcm;  // 兜底重复只用真解出来的帧
+        // 0.3-06u：缺失时长的基准点 = 真实音频落环的时刻；真声一回来就把缺口账清零。
+        // 同一个量也当"真音频空档"记下来（gap_real_max），T_repeat 分档只用它，不看注入参数。
+        const long long t = NowMs();
+        if (g_lastGoodMs > 0 && t > g_lastGoodMs) {
+            const long long gap = t - g_lastGoodMs;
+            if (gap > g_winGapRealMax) g_winGapRealMax = gap;
+            if (gap > g_gapRealMaxAll) g_gapRealMaxAll = gap;
+        }
+        g_lastGoodMs = t;
+        g_fillFrames = 0;
+    }
     ApplyGainRamp(pcm.data(), n);
     RingWrite(pcm.data(), n, tag);
 }
@@ -1563,6 +1599,15 @@ bool DecodePacket(const char* data, int len, int* gotFrames, int tag,
         setRet(0, 0);
         return false;
     }
+    // 0.3-06u 修法①：丢包占位（len<=0）不再交给解码器。
+    // 送 NULL 在 libavcodec 里是「排空/结束（drain）」语义，解码器一进终态，后续每个真包
+    // 都返回 AVERROR_EOF（06uD3 实测 404 条），要等 flush 才恢复 —— 2 s 静音就是这么来的。
+    // PLC 改由调用方按缺失长度做（重复上一帧 / 一次静音），解码器完全不参与。
+    if (len <= 0) {
+        setRet(0, 0);
+        if (gotFrames) *gotFrames = 0;
+        return false;
+    }
     // 记下这一包的长度与 TOC 首字节：opus 的 DTX/静音包通常只有 1–3 字节，
     // 正常 660 Hz 音频包远大于此。用来区分"主机真发了近静音包"还是"我们自己填的"。
     g_curPktLen = len;
@@ -1572,40 +1617,61 @@ bool DecodePacket(const char* data, int len, int* gotFrames, int tag,
         setRet(0, 0);
         return false;
     }
-    if (len > 0) {
-        if (av_new_packet(pkt, len) != 0) {
-            av_packet_free(&pkt);
-            setRet(0, 0);
-            return false;
-        }
-        std::memcpy(pkt->data, data, (size_t)len);
+    if (av_new_packet(pkt, len) != 0) {
+        av_packet_free(&pkt);
+        setRet(0, 0);
+        return false;
     }
-    const int sendRet = avcodec_send_packet(g_dec, len > 0 ? pkt : nullptr);
-    av_packet_free(&pkt);
-    // len==0（丢包占位）：送空包让解码器做 PLC。有的版本/解码器会直接报错，
-    // 那就落到调用方的「重复上一帧」兜底，不静默丢。
+    std::memcpy(pkt->data, data, (size_t)len);
+    int sendRet = avcodec_send_packet(g_dec, pkt);
+    if (sendRet == AVERROR_EOF) {
+        // 兜底②（不是主修）：解码器已经在终态时当场 flush —— flush 顺带丢掉未取出的旧帧 ——
+        // 再把当前包重发一次。只发一次、不进循环：循环重发会把同一包解两遍，变成重复段。
+        g_eofCount.fetch_add(1);
+        g_eofFlush.fetch_add(1);
+        avcodec_flush_buffers(g_dec);
+        sendRet = avcodec_send_packet(g_dec, pkt);
+    }
     if (sendRet != 0 && sendRet != AVERROR(EAGAIN)) {
+        av_packet_free(&pkt);
         setRet(sendRet, 0);
+        if (gotFrames) *gotFrames = 0;
         return false;
     }
 
     AVFrame* frame = av_frame_alloc();
     if (!frame) {
+        av_packet_free(&pkt);
         setRet(sendRet, 0);
         return false;
     }
     int frames = 0;
     int lastRecv = AVERROR(EAGAIN);
+    bool eofRetried = false;
     while (true) {
         const int ret = avcodec_receive_frame(g_dec, frame);
         lastRecv = ret;
-        if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) break;
+        if (ret == AVERROR(EAGAIN)) break;
+        if (ret == AVERROR_EOF) {
+            // 接收侧也进了终态：同一条兜底，flush 后把当前包再送一次（只一次）。
+            g_eofCount.fetch_add(1);
+            if (!eofRetried) {
+                eofRetried = true;
+                g_eofFlush.fetch_add(1);
+                avcodec_flush_buffers(g_dec);
+                const int r2 = avcodec_send_packet(g_dec, pkt);
+                lastRecv = r2;
+                if (r2 == 0 || r2 == AVERROR(EAGAIN)) continue;
+            }
+            break;
+        }
         if (ret != 0) break;
         PushFrame(frame, tag);
         frames++;
         av_frame_unref(frame);
     }
     av_frame_free(&frame);
+    av_packet_free(&pkt);
     setRet(sendRet, lastRecv);
     if (gotFrames) *gotFrames = frames;
     return frames > 0;
@@ -1617,34 +1683,70 @@ void PushHeldFrame() {
     const int n = (int)(pcm.size() / kOutChannels);
     ApplyGainRamp(pcm.data(), n);
     RingWrite(pcm.data(), n, kWTagHeld);
+    g_winFillHeld.fetch_add(n);  // 0.3-06u 硬验收③：时间轴守恒用（按帧计，不按次数）
 }
 
-// 0.3-06e E2：兜底到达上限之后不再重复同一帧，改用等长静音占住时间轴
-// （仍在淡出斜坡里推进增益，听感是收音，不是断电）。这样「同一帧连续出现」永远 ≤ 6 次。
+// 0.3-06e E2：兜底到「缺失超过 T_repeat」之后不再重复同一帧，改用静音占住时间轴
+// （仍在淡出斜坡里推进增益，听感是收音，不是断电）。
 void PushSilentFrame(int frames) {
     if (frames <= 0) return;
     std::vector<int16_t> pcm((size_t)frames * kOutChannels, 0);
     ApplyGainRamp(pcm.data(), frames);
     RingWrite(pcm.data(), frames, kWTagFallback);
+    g_winFillSilent.fetch_add(frames);  // 0.3-06u 硬验收③：时间轴守恒用（按帧计）
 }
 
-// 0.3-06e E2：所有兜底的唯一出口。
-//   前 kHeldStreakLimit(6) 次：重复上一帧，撑住时间轴；
-//   第 7 次起：淡出到静音，之后只放静音，等真包回来再淡入。
-void PushFallback() {
+// 0.3-06e E2 → 0.3-06u 修法①：所有兜底的唯一出口。
+//   唯一时钟：距上一帧真实音频多久（g_lastGoodMs）。包时钟、失败次数一律不作判据。
+//   缺失 ≤ kRepeatMaxMs：重复上一帧撑住时间轴；
+//   缺失 > kRepeatMaxMs：起一条淡出斜坡（只起一次），再按「实际缺失长度 − T_repeat」补静音，
+//   但**分块补**（kFillChunkMs 一块，块间重新评估），200 ms 只是单次调用上限，不是填满目标。
+//   缺失长度只由实际缺口决定，kStallWindowMs 之类窗口常量不参与长度计算（06u ④）。
+// 返回本次补进去的帧数（打点用）。
+int PushFallback() {
+    const long long now = NowMs();
+    const long long base = (g_lastGoodMs > 0 && g_lastGoodMs <= now) ? g_lastGoodMs : 0;
+    const long long missing = base > 0 ? (now - base) : 0;  // 还没出过声 = 不算缺失
     g_heldStreak++;
-    if (g_heldStreak <= kHeldStreakLimit) {
+    if (missing <= kRepeatMaxMs) {
         PushHeldFrame();
-        return;
+        return g_frameSamples > 0 ? g_frameSamples : 240;
     }
     if (!g_fadeActive) {
+        // 从「重复帧」切到「静音」的那一下必须有淡出，否则重复帧硬切零是「咔」。
         g_fadeActive = true;
+        g_fillFrames = 0;
         StartGainRamp(0.0);
         g_fades.fetch_add(1);
         g_winFade.fetch_add(1);
-        AEvPost(kEvFadeOut, g_heldStreak, kHeldStreakLimit);
+        AEvPost(kEvFadeOut, g_heldStreak, kRepeatMaxMs);
     }
-    PushSilentFrame(g_frameSamples > 0 ? g_frameSamples : 240);
+    const int fs = g_frameSamples > 0 ? g_frameSamples : 240;
+    const long long capFrames = kFillCapMs * kOutRate / 1000;
+    const int chunkFrames = kFillChunkMs * kOutRate / 1000;
+    long long written = 0;
+    while (written < capFrames) {
+        // 块间重新评估：真音频已经回来了就不再补。同一线程下这条通常不变，
+        // 但它是不变量（不是优化），防"一次填满 200 ms"把回流的真声埋在静音里。
+        if (g_lastGoodMs > base && base > 0) break;
+        const long long now2 = NowMs();
+        const long long missing2 = (base > 0 && now2 > base) ? (now2 - base) : missing;
+        const long long want = (missing2 - kRepeatMaxMs) * kOutRate / 1000 - g_fillFrames - written;
+        if (want <= 0) break;
+        long long chunk = want < chunkFrames ? want : chunkFrames;
+        if (chunk > capFrames - written) chunk = capFrames - written;
+        chunk = chunk / fs * fs;                       // 整帧对齐
+        if (chunk < fs) chunk = fs;                    // 至少一帧，时间轴不许停
+        PushSilentFrame((int)chunk);
+        written += chunk;
+        if (chunk < chunkFrames) break;                // 缺口已补完，剩下的交给下一包
+    }
+    if (written == 0) {                                // 极端情况保时间轴：只补一帧
+        PushSilentFrame(fs);
+        written = fs;
+    }
+    g_fillFrames += written;
+    return (int)written;
 }
 
 bool InitDecoder(const _OPUS_MULTISTREAM_CONFIGURATION* cfg) {
@@ -1725,6 +1827,8 @@ void HandleStall(const char* why, long long packets, long long sinceMs) {
     g_failStreak = 0;
     g_failStartMs = 0;
     g_heldStreak = 0;
+    g_lastGoodMs = 0;   // 0.3-06u：重建/清帧后没有"上一帧真声"可作基准
+    g_fillFrames = 0;
     g_lastPcm.clear();  // 不再拿"上一次成功帧"冒充声音
     std::fflush(stdout);
 }
@@ -2174,24 +2278,12 @@ void AudioPush(char* data, int len) {
     ApplyTrimIfNeeded();  // A3：进水端也看一眼水位，别等环形缓冲被突发撑满才削
 
     if (len <= 0) {
-        // 库明确告诉我们这一包没了：先叫解码器做 PLC；PLC 也不给帧才走兜底。
-        // E2：兜底最多重复 6 次，之后淡出到静音（不再重复同一帧）。
-        int frames = 0;
-        int sendRet = 0, recvRet = 0;
-        const bool decOk = DecodePacket(nullptr, 0, &frames, kWTagPlc, &sendRet, &recvRet);
-        if (!decOk && frames == 0) {
-            PushFallback();
-            // 0.3-06u 打点：PLC 分支同样落一条 DECFAIL（pktlen=0 用于与真包失败区分）
-            g_decFailSeq++;
-            AEvPost(kEvDecFail, (g_failStartMs > 0) ? (now - g_failStartMs) : 0, 1, sendRet, recvRet,
-                    frames, 0, (double)g_heldStreak);
-        } else if (g_fadeActive) {
-            g_fadeActive = false;
-            g_heldStreak = 0;
-            StartGainRamp(1.0);
-        } else {
-            g_heldStreak = 0;
-        }
+        // 0.3-06u 修法①：丢包占位不再叫解码器做 PLC（送 NULL = drain，会把解码器推成终态）。
+        // 缺失长度就地补：≤ T_repeat 重复上一帧，> T_repeat 一次静音 + 单次淡入。
+        const int filled = PushFallback();
+        // 唯一时钟：距上一帧真实音频（GAP 口径与 AGAP 行同一个量）
+        const long long missing = (g_lastGoodMs > 0 && now > g_lastGoodMs) ? (now - g_lastGoodMs) : 0;
+        AEvPost(kEvPlcFill, missing, g_heldStreak, (missing > kRepeatMaxMs) ? 1 : 0, filled);
         g_plc.fetch_add(1);
         g_winPlc.fetch_add(1);
         MarkStress();
@@ -2385,6 +2477,30 @@ void AudioPrintStatsIfDue() {
             std::fflush(stdout);
         }
     }
+    // 0.3-06u 硬验收②：AVERROR_EOF 计数必须为 0。每窗都打一行（0 也要有据可查），
+    // 因为修法①生效后这个数恒为 0，不能靠"日志里没有 DECFAIL"来反推。
+    std::printf("AEOF win eof=%lld flush_retry=%lld\n", g_eofCount.load(), g_eofFlush.load());
+    // 0.3-06u 口径裁定：T_repeat 分档只看"实测真音频空档"，不看注入参数。
+    // gap_real_max = 本窗最长空档（距上一帧真实音频），gap_real_all = 全程最长。
+    {
+        const long long gapWin = g_winGapRealMax;
+        g_winGapRealMax = 0;
+        std::printf("AGAP win gap_real_max=%lld gap_real_all=%lld\n", gapWin, g_gapRealMaxAll);
+    }
+    // 0.3-06u 硬验收③：时间轴守恒。len<=0 直接返回后，推进时间轴的责任转移到调用方，
+    // 必须证明"每个包（真包 + 缺包）都换回一份 5 ms 的时间轴"，账没漏。
+    //   delta = (真包数 + 缺包数) − (解码帧 + 重复帧 + 静音帧)
+    // hole>0 的窗口不判定（洞块暂存/缝合会暂时吃掉帧，属既有机制）。
+    {
+        const long long heldF = g_winFillHeld.exchange(0);
+        const long long silentF = g_winFillSilent.exchange(0);
+        const long long delta = (rcv + plc) - (dec + heldF + silentF);
+        const long long holeW = g_winWtag[kWTagHole].load();
+        const char* verdict = (holeW > 0) ? "hold" : ((delta >= -2 && delta <= 2) ? "ok" : "LEAK");
+        std::printf("ATIME win pkt=%lld plc=%lld dec=%lld heldf=%lld silentf=%lld delta=%lld hole=%lld verdict=%s\n",
+                    rcv, plc, dec, heldF, silentF, delta, holeW, verdict);
+    }
+    std::fflush(stdout);
     // E3：本窗有丢包也当抖动处理（PLC 计数之外的口径，两者都算）。
     if (lost > 0) MarkStress();
     // recv 口径与 VSTAT 一致：窗口内字节 × 8 / 窗口毫秒数 = kbps。
