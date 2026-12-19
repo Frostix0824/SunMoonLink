@@ -189,6 +189,7 @@ long long g_lastGoodMs = 0;    // 上一帧真实音频写入环形缓冲的时�
 long long g_fillFrames = 0;    // 本轮缺口已经补进去的静音帧数（按实际缺失长度补足，防重复补）
 long long g_gapRealMaxAll = 0;  // 全程最长"真音频空档"（ms），T_repeat 分档用
 long long g_winGapRealMax = 0;  // 本窗最长空档（ms），AGAP 行用
+long long g_atimeHoleSeen = 0;  // 0.3-06u：ATIME 里 hole 要算「本窗新增」，不是开流以来的累计
 std::atomic<long long> g_winFillHeld{0};    // 本窗"重复上一帧"补进去的帧数
 std::atomic<long long> g_winFillSilent{0};  // 本窗"写静音"补进去的帧数
 std::atomic<long long> g_eofCount{0};  // 硬验收②：AVERROR_EOF 出现次数，修后必须为 0
@@ -2514,7 +2515,9 @@ void AudioPrintStatsIfDue() {
         const long long silentF = g_winFillSilent.exchange(0);
         const long long fs = (g_frameSamples > 0) ? g_frameSamples : 240;
         const long long delta = (rcv + plc) * fs - (dec * fs + heldF + silentF);
-        const long long holeW = g_winWtag[kWTagHole].load();
+        const long long holeTotal = g_winWtag[kWTagHole].load();
+        const long long holeW = holeTotal - g_atimeHoleSeen;   // 本窗新增，不是累计
+        g_atimeHoleSeen = holeTotal;
         const char* verdict =
             (holeW > 0) ? "hold" : ((delta >= -fs && delta <= fs) ? "ok" : "LEAK");
         std::printf("ATIME win pkt=%lld plc=%lld dec=%lld heldf=%lld silentf=%lld delta=%lld hole=%lld verdict=%s\n",
