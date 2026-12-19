@@ -1820,7 +1820,11 @@ int PushFallback() {
     // g_fadeOnSilence=true 是旧行为开关，只用于 G vs C 同条件对比（私有诊断构建）。
     if (!g_fadeOnSilence && g_gainRemain > 0 && !g_lastPcm.empty()) {
         PushHeldFrame();   // 记 held（不记 silent），时间轴按一次调用一帧推进
-        return g_frameSamples > 0 ? g_frameSamples : 240;
+        // 斜坡占位也要计入 g_fillFrames：静音预算按 (缺失 − T_repeat) 算，
+        // 斜坡这几帧已经用有声内容占了时间轴，不扣掉就会重复填（首版 -720、修正版 -1200 皆此故）。
+        const int fsRamp = g_frameSamples > 0 ? g_frameSamples : 240;
+        g_fillFrames += fsRamp;
+        return fsRamp;
     }
     const int fs = g_frameSamples > 0 ? g_frameSamples : 240;
     const long long capFrames = kFillCapMs * kOutRate / 1000;
