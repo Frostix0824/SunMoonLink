@@ -106,10 +106,16 @@ constexpr long long kRepeatMaxMs = 50;  // T_repeat 定稿值（06uD6 E/F 实测
 // 0.3-06u 06uD9：复制帧硬上限（枫思裁定，收口前必落的一条）。
 // 现有门槛只按"缺失时长 ≤ T_repeat"放行，一个 20 ms 的洞会被复制成 50 ms 的同一帧循环
 // （5 ms 周期 → 200 Hz 线谱，就是"嗡嗡/卡死"）。这里再叠两条与 T_repeat 无关的硬限：
-//   ① 连续复制不超过 kRepeatMaxFrames 帧；② 复制累计不超过 kRepeatHardMs 毫秒。
+//   ① 连续纯复制不超过 kRepeatMaxCopies 次；② 缺失时长不超过 kRepeatHardMs 毫秒。
 // 任一条触顶即转入渐变静音（斜坡仍跑在真实内容上，防"咔"）。只收紧，不放宽。
-constexpr int kRepeatMaxFrames = 2;
-constexpr long long kRepeatHardMs = 20;
+//
+// 0.3-06u 06uD10 口径钉子（枫思 2026-12-19 裁定）：凡上限/阈值/判据**一律写毫秒或样本，禁止写"帧"**。
+// "帧"在本项目至少三个含义（协议包 5 ms / 一次解码输出块 20 ms / 样本帧 1 样本×声道），
+// 混用会把 10 ms 的限写成 20 ms。本条的真实量级：纯复制 2 次 × 5 ms = 10 ms，
+// 连同淡出占位，单次残留实测 ≤20 ms（960 样本 @48k，等于一次解码输出块）。
+constexpr int kRepeatMaxCopies = 2;                       // = 2 × 5 ms = 10 ms 纯复制
+constexpr long long kRepeatHardMs = 20;                   // 单次残留总长上限（含淡出占位）
+constexpr long long kRepeatHardSamples = kOutRate * kRepeatHardMs / 1000;  // 960 样本 @48k
 // 0.3-06u 06uD6：T_repeat 允许在私有诊断构建里用 SML_AUDIO_REPEAT_MS 临时抬高，
 // 目的是测"重复这条路的听感上界"（E/F 两档），不是把默认值改掉。
 // 发布构建读不到这个开关（编译期剔除），常量仍以 kRepeatMaxMs 为准。
@@ -205,7 +211,15 @@ std::atomic<long long> g_winInserts{0};
 int g_failStreak = 0;          // 连续解码失败包数
 long long g_failStartMs = 0;   // 这一串失败的起点（0 = 没在失败）
 int g_heldStreak = 0;          // 连续兜底次数（只用于打点/日志，不再作为切换条件）
-int g_repeatFrames = 0;        // 0.3-06u 06uD9：本次缺失里"纯复制"已用掉的帧数（真声回来后清零）
+int g_repeatFrames = 0;        // 0.3-06u 06uD9：本次缺失里"纯复制"已用掉的次数（真声回来后清零）
+// 0.3-06u 06uD10（只记账，不改行为）：复制 episode 的长度分布。
+//   为什么需要：heldf 只有一个窗口累计值（1920 → 960 样本），分不清是"次数减半"还是"每次变短"；
+//   而判据是「单次残留 ≤20 ms」，只能按单次判，窗口累计降一半不代表任何一次变短。
+//   单位一律样本/毫秒。一次 episode = 从"开始纯复制"到"真声回来"之间连续复制的总样本数。
+long long g_repEpSamples = 0;             // 当前 episode 已纯复制的样本数（真声回来时结算并清零）
+std::atomic<long long> g_repMaxMsAll{0};  // 全程单次最长（ms），跨窗保留
+std::mutex g_repMtx;
+std::vector<long long> g_winRepMs;        // 本窗每次 episode 的长度（ms），出窗即清
 // 0.3-06u 修法①：兜底分级只认「缺失时长」，唯一基准是上一帧真实音频落环的时刻。
 // **以"包到达与否"为时钟的判据一律作废**（2026-12-19 口径裁定），所以这里不留包时钟。
 long long g_lastGoodMs = 0;    // 上一帧真实音频写入环形缓冲的时刻（0 = 本轮还没出过声）
@@ -1877,6 +1891,23 @@ void PushSilentFrame(int frames) {
     g_winFillSilent.fetch_add(frames);  // 0.3-06u 硬验收③：时间轴守恒用（按帧计）
 }
 
+// 0.3-06u 06uD10（只记账）：结算一次"纯复制 episode"的长度（ms）。
+//   调用点：真声回来时（复制预算清零处）与每窗出窗时（把还没结算的那次也记上）。
+//   长度口径 = 这串连续复制一共写进去多少样本 ÷ 采样率；不含淡出占位与静音，
+//   所以它一定 ≤ kRepeatHardSamples(960) + 一次复制（240）—— 与"单次残留 ≤20 ms"分开看。
+void CloseRepeatEpisode() {
+    if (g_repEpSamples <= 0) return;
+    const long long ms = g_repEpSamples * 1000 / kOutRate;
+    g_repEpSamples = 0;
+    {
+        std::lock_guard<std::mutex> lk(g_repMtx);
+        g_winRepMs.push_back(ms);
+    }
+    long long cur = g_repMaxMsAll.load();
+    while (ms > cur && !g_repMaxMsAll.compare_exchange_weak(cur, ms)) {
+    }
+}
+
 // 0.3-06e E2 → 0.3-06u 修法①：所有兜底的唯一出口。
 //   唯一时钟：距上一帧真实音频多久（g_lastGoodMs）。包时钟、失败次数一律不作判据。
 //   缺失 ≤ kRepeatMaxMs：重复上一帧撑住时间轴；
@@ -1892,10 +1923,11 @@ int PushFallback() {
     // 0.3-06u 06uD9：复制帧硬上限。缺 20 ms 而放行到 50 ms，等于把 5 ms 的同一段波形循环十次
     // （200 Hz 线谱）；这里三重闸门，任一不满足就立刻转渐变静音：缺失 ≤T_repeat、缺失 ≤kRepeatHardMs、已复制帧数 <kRepeatMaxFrames。
     const bool repeatAllowed = (missing <= g_repeatMaxMs) && (missing <= kRepeatHardMs) &&
-                               (g_repeatFrames < kRepeatMaxFrames);
+                               (g_repeatFrames < kRepeatMaxCopies);
     if (repeatAllowed) {
         PushHeldFrame();
         g_repeatFrames++;
+        g_repEpSamples += (g_frameSamples > 0 ? g_frameSamples : 240);   // 06uD10：记账
         return g_frameSamples > 0 ? g_frameSamples : 240;
     }
     if (!g_fadeActive) {
@@ -2554,6 +2586,7 @@ void AudioPush(char* data, int len) {
     g_failStartMs = 0;
     g_heldStreak = 0;
     g_repeatFrames = 0;   // 06uD9：真声回来了，复制预算重置
+    CloseRepeatEpisode();  // 06uD10：这一串复制到此结束，结算一次长度（记账）
     g_decFailSeq = 0;
     g_prevCalledDecode = -1;
     g_flushed = false;
@@ -2738,6 +2771,26 @@ void AudioPrintStatsIfDue() {
         std::printf("AREC win n=%zu a_med=%lld a_p95=%lld a_max=%lld b_med=%lld b_p95=%lld b_max=%lld "
                     "c_med=%lld c_p95=%lld c_max=%lld flush=%lld\n",
                     epN, aM, aP, aX, bM, bP, bX, cM, cP, cX, g_eofFlush.load());
+    }
+    // 0.3-06u 06uD10（只记账，不改行为）：复制 episode 的"次数 + 单次长度分布"。
+    //   为什么单独打一行：heldf 是窗口累计样本数，降一半既可能是次数减半，也可能是每次变短；
+    //   而"单次残留 ≤20 ms"只能按单次判。单位一律毫秒，不写"帧"。
+    //   maxall 是全程单次最长，跨窗保留（判据看这个，不看窗口累计）。
+    {
+        CloseRepeatEpisode();   // 跨窗还没结算的那一次也记上（会在本窗算一次、下窗重新开始）
+        std::lock_guard<std::mutex> lk(g_repMtx);
+        const size_t n = g_winRepMs.size();
+        long long med = 0, p95 = 0, mx = 0, sum = 0;
+        if (n > 0) {
+            std::sort(g_winRepMs.begin(), g_winRepMs.end());
+            med = g_winRepMs[(n - 1) / 2];
+            p95 = g_winRepMs[(size_t)((double)(n - 1) * 0.95)];
+            mx = g_winRepMs.back();
+            for (long long v : g_winRepMs) sum += v;
+        }
+        g_winRepMs.clear();
+        std::printf("ARPT win n=%zu med_ms=%lld p95_ms=%lld max_ms=%lld sum_ms=%lld maxall_ms=%lld cap_ms=%lld\n",
+                    n, med, p95, mx, sum, g_repMaxMsAll.load(), kRepeatHardMs);
     }
     // 0.3-06u 硬验收③：时间轴守恒。len<=0 直接返回后，推进时间轴的责任转移到调用方，
     // 必须证明"每个包（真包 + 缺包）都换回一份 5 ms 的时间轴"，账没漏。
