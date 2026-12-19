@@ -103,6 +103,10 @@ constexpr long long kStallWindowMs = 2000;
 //   缺失 > kRepeatMaxMs → 一次性写静音 + 单次淡入（fade 仍是 kFadeMs 一条斜坡）。
 // **硬规定不变：同一帧不许无限重复**（无限重复 = 周期性音染，06s 例 2 同款）。
 constexpr long long kRepeatMaxMs = 50;  // T_repeat 初值（06u 卡 §三 burst 实测回填）
+// 0.3-06u 06uD6：T_repeat 允许在私有诊断构建里用 SML_AUDIO_REPEAT_MS 临时抬高，
+// 目的是测"重复这条路的听感上界"（E/F 两档），不是把默认值改掉。
+// 发布构建读不到这个开关（编译期剔除），常量仍以 kRepeatMaxMs 为准。
+long long g_repeatMaxMs = kRepeatMaxMs;
 // 0.3-06u 口径裁定（2026-12-19）：补静音分块补，块间重新评估真音频是否已恢复。
 // 200 ms 只是"一次调用最多补多少"的上限，不是"一次填满多少"的目标值 —— 不许把 200 用成填满常量。
 constexpr int kFillChunkMs = 20;        // 单块 20 ms（4 个 5 ms 帧）
@@ -379,6 +383,8 @@ constexpr bool kPrivateDiag = false;
 //                       = burst:<startMs>:<durMs>:<count>
 //                                                    起流后 [startMs, startMs+durMs) 内丢 count 个数据包，
 //                                                    用于复现「11 组挤在 1.05 s」的密集洞形态
+//                       = burst:... , burst:...      （06uD6）一轮多档：逗号分隔，最多 4 段，
+//                                                    每段独立计数；档间必须留 ≥10 s 干净间隔
 // 注入点在库的 RTP 数据包入口（RtpaAddPacket），被丢的包与「网线上没了」完全等价：
 // 不进 FEC 块、不计数，FEC 恢复 / 占位 / PLC / hole 逻辑统统照常走。
 // release 构建一律拒绝（打印拒绝行，按 off 运行），与 sync 档同等待遇，不静默降级。
@@ -387,8 +393,13 @@ LossInjectMode g_injMode = kInjOff;
 const char* g_injParams = "off";
 long long g_injEveryN = 0;      // everyN: 每 N 包丢 1
 double g_injRatePct = 0.0;      // rate: 丢包百分比
-long long g_injStartMs = 0, g_injDurMs = 0;   // burst 时间窗（相对 g_audioStartMs）
+long long g_injStartMs = 0, g_injDurMs = 0;   // burst 时间窗（相对 g_audioStartMs）——单段时保留的原字段
 long long g_injBurstLeft = 0;   // burst 还要丢几个
+// 0.3-06u 06uD6：一轮多档。每段独立窗/独立余量，互不影响；最多 kMaxBursts 段。
+constexpr int kMaxBursts = 4;
+struct LossBurstSpec { long long startMs; long long durMs; long long left; };
+LossBurstSpec g_injBursts[kMaxBursts];
+int g_injBurstN = 0;
 std::atomic<long long> g_injDrops{0};   // 累计注入丢弃数（仅观测）
 std::atomic<long long> g_winInjDrops{0};
 
@@ -428,11 +439,14 @@ bool LossInjectDecide(uint16_t seq) {
         }
         case kInjBurst: {
             const long long since = NowMs() - g_audioStartMs;
-            if (g_injBurstLeft > 0 && since >= g_injStartMs && since < g_injStartMs + g_injDurMs) {
-                g_injBurstLeft--;
-                g_injDrops.fetch_add(1);
-                g_winInjDrops.fetch_add(1);
-                return true;
+            for (int i = 0; i < g_injBurstN; ++i) {
+                LossBurstSpec& b = g_injBursts[i];
+                if (b.left > 0 && since >= b.startMs && since < b.startMs + b.durMs) {
+                    b.left--;
+                    g_injDrops.fetch_add(1);
+                    g_winInjDrops.fetch_add(1);
+                    return true;
+                }
             }
             return false;
         }
@@ -468,12 +482,31 @@ void LossInjectInitOnce() {
                 }
             }
         } else if (std::strncmp(env, "burst:", 6) == 0) {
-            long long s = 0, d = 0, c = 0;
-            if (std::sscanf(env + 6, "%lld:%lld:%lld", &s, &d, &c) == 3 && d > 0 && c > 0) {
+            // 06uD6：逗号分隔多段（一轮多档），每段独立计数；识别不了就整串按 off 处理，避免半生效。
+            int n = 0;
+            const char* p = env;
+            bool bad = false;
+            while (p && *p && n < kMaxBursts) {
+                long long s = 0, d = 0, c = 0;
+                if (std::sscanf(p, "burst:%lld:%lld:%lld", &s, &d, &c) != 3 || d <= 0 || c <= 0) {
+                    bad = true;
+                    break;
+                }
+                g_injBursts[n].startMs = s;
+                g_injBursts[n].durMs = d;
+                g_injBursts[n].left = c;
+                ++n;
+                const char* comma = std::strchr(p, ',');
+                if (!comma) break;
+                p = comma + 1;
+                while (*p == ' ') ++p;   // 允许逗号后空格
+            }
+            if (n > 0 && !bad) {
+                g_injBurstN = n;
                 g_injMode = kInjBurst;
-                g_injStartMs = s;
-                g_injDurMs = d;
-                g_injBurstLeft = c;
+                g_injStartMs = g_injBursts[0].startMs;   // 兼容单段读数
+                g_injDurMs = g_injBursts[0].durMs;
+                g_injBurstLeft = g_injBursts[0].left;
             }
         }
         g_injParams = env;
@@ -496,6 +529,35 @@ void LossInjectInitOnce() {
 #endif
     std::printf("AUDIO lossinject mode=%s params=%s build=%s private=%s（off=不注入；注入仅在私有诊断构建可用）\n",
                 InjModeName(), g_injParams, kAEvBuild, kPrivateDiag ? "on" : "off");
+    if (g_injMode == kInjBurst) {
+        for (int i = 0; i < g_injBurstN; ++i) {
+            std::printf("AUDIO lossinject burst[%d] at=%lldms dur=%lldms count=%lld\n",
+                        i, g_injBursts[i].startMs, g_injBursts[i].durMs, g_injBursts[i].left);
+        }
+    }
+    std::fflush(stdout);
+}
+
+// 0.3-06u 06uD6：T_repeat（重复上一帧的上限）临时覆盖，只供测"重复到多久开始嗡"。
+// 发布构建编译期剔除：读不到开关，g_repeatMaxMs 恒为 kRepeatMaxMs。
+void RepeatMaxInitOnce() {
+    g_repeatMaxMs = kRepeatMaxMs;
+#if defined(SML_PRIVATE_DIAG)
+    const char* env = std::getenv("SML_AUDIO_REPEAT_MS");
+    if (env && env[0]) {
+        const long long v = std::atoll(env);
+        if (v >= 0 && v <= 1000) {
+            g_repeatMaxMs = v;
+        } else {
+            std::printf("AUDIO T_repeat: SML_AUDIO_REPEAT_MS=%s 越界（允许 0..1000），按默认 %lld ms\n",
+                        env, kRepeatMaxMs);
+        }
+    }
+#else
+    (void)0;
+#endif
+    std::printf("AUDIO T_repeat ms=%lld default=%lld private=%s（重复上一帧的上限；超过则淡出+补静音）\n",
+                g_repeatMaxMs, kRepeatMaxMs, kPrivateDiag ? "on" : "off");
     std::fflush(stdout);
 }
 
@@ -1724,7 +1786,7 @@ int PushFallback() {
     const long long base = (g_lastGoodMs > 0 && g_lastGoodMs <= now) ? g_lastGoodMs : 0;
     const long long missing = base > 0 ? (now - base) : 0;  // 还没出过声 = 不算缺失
     g_heldStreak++;
-    if (missing <= kRepeatMaxMs) {
+    if (missing <= g_repeatMaxMs) {
         PushHeldFrame();
         return g_frameSamples > 0 ? g_frameSamples : 240;
     }
@@ -1735,7 +1797,7 @@ int PushFallback() {
         StartGainRamp(0.0);
         g_fades.fetch_add(1);
         g_winFade.fetch_add(1);
-        AEvPost(kEvFadeOut, g_heldStreak, kRepeatMaxMs);
+        AEvPost(kEvFadeOut, g_heldStreak, g_repeatMaxMs);
     }
     const int fs = g_frameSamples > 0 ? g_frameSamples : 240;
     const long long capFrames = kFillCapMs * kOutRate / 1000;
@@ -1747,7 +1809,7 @@ int PushFallback() {
         if (g_lastGoodMs > base && base > 0) break;
         const long long now2 = NowMs();
         const long long missing2 = (base > 0 && now2 > base) ? (now2 - base) : missing;
-        const long long want = (missing2 - kRepeatMaxMs) * kOutRate / 1000 - g_fillFrames - written;
+        const long long want = (missing2 - g_repeatMaxMs) * kOutRate / 1000 - g_fillFrames - written;
         if (want <= 0) break;
         long long chunk = want < chunkFrames ? want : chunkFrames;
         if (chunk > capFrames - written) chunk = capFrames - written;
@@ -2133,6 +2195,7 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
     g_audioStartMs = NowMs();
     // 0.3-06s 第 0 步：解析丢包注入开关（仅诊断构建注册到库里；release 打拒绝行）
     LossInjectInitOnce();
+    RepeatMaxInitOnce();
     g_injDrops.store(0);
     g_winInjDrops.store(0);
     g_winRcv.store(0);
@@ -2299,7 +2362,7 @@ void AudioPush(char* data, int len) {
         const int filled = PushFallback();
         // 唯一时钟：距上一帧真实音频（GAP 口径与 AGAP 行同一个量）
         const long long missing = (g_lastGoodMs > 0 && now > g_lastGoodMs) ? (now - g_lastGoodMs) : 0;
-        AEvPost(kEvPlcFill, missing, g_heldStreak, (missing > kRepeatMaxMs) ? 1 : 0, filled);
+        AEvPost(kEvPlcFill, missing, g_heldStreak, (missing > g_repeatMaxMs) ? 1 : 0, filled);
         g_plc.fetch_add(1);
         g_winPlc.fetch_add(1);
         MarkStress();
