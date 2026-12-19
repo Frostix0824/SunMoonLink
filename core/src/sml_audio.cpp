@@ -98,11 +98,11 @@ constexpr long long kStallWindowMs = 2000;
 // 0.3-06e E2 → 0.3-06u 修法①：兜底切换从「失败第 N 次」改成「缺失时长」。
 // 为什么不能按次数：次数跟真实缺口长度无关（一包 5 ms 时 6 次才 30 ms），
 // 更糟的是解码器被推成终态后次数会一路涨到几百，把 25 ms 的缺口写成 2 s 静音（06uD3 实证）。
-// 现在的分级（06u 卡 §一①；T_repeat 是待实测项，实测回填前不得当结论）：
+// 现在的分级（06u 卡 §一①定2，06uD7 定稿）：
 //   缺失 ≤ kRepeatMaxMs → 重复上一帧（同一帧连续出现的时长也被这一条卡住）；
-//   缺失 > kRepeatMaxMs → 一次性写静音 + 单次淡入（fade 仍是 kFadeMs 一条斜坡）。
+//   缺失 > kRepeatMaxMs → 渐变静音（≤kFadeMs 淡出，斜坡跑在上一帧上 → 静音 → 真声回来时淡入）。
 // **硬规定不变：同一帧不许无限重复**（无限重复 = 周期性音染，06s 例 2 同款）。
-constexpr long long kRepeatMaxMs = 50;  // T_repeat 初值（06u 卡 §三 burst 实测回填）
+constexpr long long kRepeatMaxMs = 50;  // T_repeat 定稿值（06uD6 E/F 实测：50 ms 不可听、100 ms 可听；按最坏情况取，不回填）
 // 0.3-06u 06uD6：T_repeat 允许在私有诊断构建里用 SML_AUDIO_REPEAT_MS 临时抬高，
 // 目的是测"重复这条路的听感上界"（E/F 两档），不是把默认值改掉。
 // 发布构建读不到这个开关（编译期剔除），常量仍以 kRepeatMaxMs 为准。
