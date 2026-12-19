@@ -107,12 +107,14 @@ constexpr long long kRepeatMaxMs = 50;  // T_repeat 初值（06u 卡 §三 burst
 // 目的是测"重复这条路的听感上界"（E/F 两档），不是把默认值改掉。
 // 发布构建读不到这个开关（编译期剔除），常量仍以 kRepeatMaxMs 为准。
 long long g_repeatMaxMs = kRepeatMaxMs;
+// 0.3-06u 06uD7：true = 旧行为（淡出斜坡落在数字零上，等于没淡出），只用于 G vs C 对比。
+bool g_fadeOnSilence = false;
 // 0.3-06u 口径裁定（2026-12-19）：补静音分块补，块间重新评估真音频是否已恢复。
 // 200 ms 只是"一次调用最多补多少"的上限，不是"一次填满多少"的目标值 —— 不许把 200 用成填满常量。
 constexpr int kFillChunkMs = 20;        // 单块 20 ms（4 个 5 ms 帧）
 constexpr long long kFillCapMs = 200;   // 单次调用上限（分块累加到此为止，下一包再评估）
-constexpr int kFadeMs = 25;                             // 淡出/淡入 20–30 ms
-constexpr int kFadeFrames = kOutRate * kFadeMs / 1000;  // 1200 samples @48k
+constexpr int kFadeMs = 20;                              // 淡出/淡入 20 ms（06uD7 由 25 收到 20）
+constexpr int kFadeFrames = kOutRate * kFadeMs / 1000;  // 960 samples @48k
 
 // 0.3-06e E3：自适应抖动缓冲。和 A3 的漂移 trim 是两个口径，不许混：
 //   trim 削的是「长期漂移累积的水位」，jbuf 吸的是「链路抖动造成的包空窗」。
@@ -558,6 +560,16 @@ void RepeatMaxInitOnce() {
 #endif
     std::printf("AUDIO T_repeat ms=%lld default=%lld private=%s（重复上一帧的上限；超过则淡出+补静音）\n",
                 g_repeatMaxMs, kRepeatMaxMs, kPrivateDiag ? "on" : "off");
+    // 0.3-06u 06uD7：渐变静音 vs 旧"斜坡落零"（G vs C 对比用，仅私有诊断构建）
+    g_fadeOnSilence = false;
+#if defined(SML_PRIVATE_DIAG)
+    const char* fm = std::getenv("SML_AUDIO_FADE_MODE");
+    if (fm && std::strncmp(fm, "hard", 4) == 0) g_fadeOnSilence = true;
+#else
+    const char* fm = nullptr;
+#endif
+    std::printf("AUDIO fade mode=%s ms=%d private=%s（grad=淡出走有声内容；hard=旧行为，斜坡落在静音上）\n",
+                g_fadeOnSilence ? "hard" : "grad", kFadeMs, kPrivateDiag ? "on" : "off");
     std::fflush(stdout);
 }
 
@@ -1798,6 +1810,23 @@ int PushFallback() {
         g_fades.fetch_add(1);
         g_winFade.fetch_add(1);
         AEvPost(kEvFadeOut, g_heldStreak, g_repeatMaxMs);
+        // 0.3-06u 06uD7（渐变静音）：斜坡必须走**有声内容**。
+        // 旧实现里紧接着写的是数字零，ApplyGainRamp 乘在零上等于没淡出，
+        // 听感是"一刀切断"（C 段实测可辨的断感，正是这条）。改为先补 kFadeMs 的重复帧，
+        // 让斜坡在音频上跑完，再进静音；这些样本记 held，不记 silent（时间轴不变）。
+        // g_fadeOnSilence=true 是旧行为开关，只用于 G vs C 同条件对比（私有诊断构建）。
+        if (!g_fadeOnSilence && !g_lastPcm.empty()) {
+            const int fsRamp = g_frameSamples > 0 ? g_frameSamples : 240;
+            int rampFrames = (kFadeFrames + fsRamp - 1) / fsRamp;
+            if (rampFrames < 1) rampFrames = 1;
+            long long rampWritten = 0;
+            for (int i = 0; i < rampFrames; ++i) {
+                PushHeldFrame();
+                rampWritten += fsRamp;
+            }
+            g_fillFrames += rampWritten;
+            return (int)rampWritten;
+        }
     }
     const int fs = g_frameSamples > 0 ? g_frameSamples : 240;
     const long long capFrames = kFillCapMs * kOutRate / 1000;
