@@ -32,6 +32,14 @@
     color:#ffd9a8; font-size:12px; white-space:nowrap; backdrop-filter:blur(8px);
     pointer-events:none; }
   .bwhint.show { display:block; }
+  /* 0.3-06l V6b V2 B1：连接/重连状态条的全屏版。全屏时页面被 core 的原生画面盖住，
+     页面里那条 #videoReconnectNotice 看不见，只能由这层浮层画。琥珀色，和页面内那条同一套语义。 */
+  .cnotice { position:absolute; display:none; left:50%; transform:translateX(-50%); top:14px;
+    height:32px; line-height:32px; padding:0 14px; border-radius:9px;
+    background:rgba(36,26,9,.90); border:1px solid rgba(255,196,107,.40);
+    color:#ffc46b; font-size:12px; white-space:nowrap; backdrop-filter:blur(8px);
+    pointer-events:none; }
+  .cnotice.show { display:block; }
 </style>
 </head>
 <body>
@@ -49,6 +57,7 @@
   </svg>
 </div>
 <div class="bwhint" id="cbw">当前网速较低，建议降低码率</div>
+<div class="cnotice" id="cnotice"></div>
 <script>
   const S = window.sunmoon && window.sunmoon.chrome;
   const statEl = document.getElementById('cstat');
@@ -107,6 +116,11 @@
     if(s.hint){
       bwEl.style.top = (s.compact ? 11 : (((!!s.statFull) && last.stat) ? 54 : 14)) + 'px';
     }
+    // V6b V2 B1：连接/重连状态条（全屏版）。有状态字就画，和码率提示错开上下位置。
+    const cn = document.getElementById('cnotice');
+    cn.textContent = s.notice || '';
+    cn.classList.toggle('show', !!s.notice);
+    if(s.notice) cn.style.top = s.hint ? '54px' : '14px';
   }
 
   // 拖动（状态栏 / 悬浮球都能拖）

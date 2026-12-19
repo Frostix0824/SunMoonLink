@@ -60,16 +60,25 @@ const DEFAULT_CONFIG = {
   tg: {},
   rd: {},
   /* 0.2-19 步骤0：本版默认 H.264。AV1 只在界面标「实验功能」，不锁死，用户手选仍生效。
-     旧配置里的 AV1/HEVC 在 load() 里一次性迁移到 H.264，codecMigrated 记「只迁一次」。 */
+     旧配置里的 AV1/HEVC 在 load() 里一次性迁移到 H.264，codecMigrated 记「只迁一次」。
+     0.3-06y：这个数组自 0.3-40 起**不再参与任何决策**（没有读者），只是历史值原样留着做兼容：
+     0.3-40 把它迁成了 codecOrder，用户在设置页能选的是 codecMode + codecOrder。
+     新的读取路径只有一条：config.codecMode（自动 / 单一）→ main/index.js 拼 --codec 或 --codec-order。 */
   codec: ['H.264'],
   codecMigrated: true,
   /* 0.3-04：解码器优先级（实际下发给 core 的 --decoder-priority）。
      硬解在前、软件在后是默认，不是"调优"，别为了看起来快把顺序改掉。
      codec 数组是编码家族的老开关，保留但不再当解码器优先级用。 */
   decPriority: ['d3d11va', 'software'],
+  /* 0.3-06y：设置页「编码格式」的唯一权威字段。
+     auto = 按 codecOrder 顺序挨个试（主机不支持就退下一个）；
+     av1 / hevc / h264 = 只请求这一种，下发给 core 的是 --codec（不带 --codec-order），
+     主机不支持就按错误终止会话，绝不静默换成别的编码。 */
+  codecMode: 'auto',
   /* 0.3-40：设置页「优先请求的编码格式」的顺序。只是「先试谁」：core 按主机 /serverinfo 报的
      codecModes 挨个试，主机不支持就退下一个并写日志；最终用哪种由主机协商决定。
-     默认 AV1 → HEVC → H.264。界面可上下移改顺序，三项永远是这三项。 */
+     默认 AV1 → HEVC → H.264。界面可上下移改顺序，三项永远是这三项。
+     0.3-06y：只在 codecMode === 'auto' 时下发（--codec-order）；单一编码模式下一律不带。 */
   codecOrder: ['av1', 'hevc', 'h264'],
   /* 0.3-40：格式选择从「会话菜单的编码格式下拉」搬到设置页的「优先请求的编码格式」顺序上。
      老配置里 opts.dec 存的都是格式（H.264 编码是当年的默认值），一次性归位到「自动」，
@@ -299,6 +308,12 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (Array.isArray(patch.decPriority)) {
     const ok = patch.decPriority.filter((d) => d === 'd3d11va' || d === 'software');
     if (ok.length > 0) base.decPriority = ok.slice(0, 2);
+  }
+  /* 0.3-06y 编码格式的唯一决策字段：只认 auto/av1/hevc/h264，脏值丢掉回落 auto。
+     注意它和 codecOrder 是「二选一」的两条路：auto 走顺序，其余走单一 --codec。 */
+  if (typeof patch.codecMode === 'string') {
+    const ok = ['auto', 'av1', 'hevc', 'h264'];
+    if (ok.includes(patch.codecMode)) base.codecMode = patch.codecMode;
   }
   /* 0.3-40 格式顺序：只认 av1/hevc/h264；脏值丢掉，缺的那项补在最后，顺序本身原样保留。 */
   if (Array.isArray(patch.codecOrder)) {
