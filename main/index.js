@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
 const https = require('node:https');
+const http = require('node:http');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, ipcMain, shell, screen, globalShortcut, dialog } = require('electron');
@@ -658,7 +659,8 @@ let renderHostHwnd = null;
 const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statusTimer, lastStatusJSON, opts, stopReason }
 
 // 串流子进程退出码 → 界面 reason（0.1.3-07）。21=初始化超时/未出帧，主进程据此给界面发 init_timeout。
-const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout', 23: 'session_lost' };
+// 0.3-06y：24=用户指定了单一编码但主机不支持（core 的 strict 分支），会话按错误终止、不降级也不重连。
+const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout', 23: 'session_lost', 24: 'codec_unsupported' };
 
 /* 0.3-24：初始化超时的原因（core 的 detail= 字段）。退出码 21 只说"超时"，
    但"网络没到数据"和"解码没出帧"要能分开，否则用户和我们都不知道去查哪一头。
@@ -675,6 +677,19 @@ function readCoreInitDetail(logPath) {
   const m = tail.match(/detail=(no_session|no_data|no_decode|timeout_15s)/);
   const detail = m ? m[1] : '';
   return { detail, text: STREAM_INIT_DETAIL_TEXT[detail] || '' };
+}
+
+/* 0.3-06y：core 的 strict 分支（--codec 指定了单一编码、主机 codecModes 里没有）会打一行
+   「CODEC strict fail=<fam> …」并以退出码 24 结束。这里把那个编码名读出来给界面/日志，
+   别让用户看到一个「exit code 24」还得自己去翻 core 日志。 */
+const CODEC_FAMILY_TEXT = { av1: 'AV1', hevc: 'HEVC（H.265）', h264: 'H.264' };
+function readCodecStrictFail(logPath) {
+  const tail = readCoreLogTail(logPath, 40);
+  const m = tail.match(/CODEC strict fail=(av1|hevc|h264)/);
+  return m ? m[1] : '';
+}
+function codecFailText(fam) {
+  return `主机不支持所选编码 ${CODEC_FAMILY_TEXT[fam] || fam || '（未知）'}，会话已终止（不会自动换成别的编码）`;
 }
 
 /* 0.3-24：core 的就绪口径改成「解码出第 1 帧」（不再要求已经显示）。
@@ -1330,6 +1345,9 @@ function startStatusWatch(key) {
         }
         const status = parseStreamStatus(text);
         status.key = key;
+        /* 0.3-06l V6b V2：首帧就绪要能被界面看见 —— 「正在连接…」提示的消失时机就是这一刻
+           （core 打了「就绪：第 1 帧已解码」）。只加一个布尔位，不改任何既有判定。 */
+        if (cur.readySeen) status.ready = true;
         /* 0.3-17：带上本路最新一个统计窗口的帧数，只给界面展示（界面不拿它做任何决策）。
            没有窗口（刚连上/一行 VSTAT 都还没出）时不给，界面显示「—」。 */
         if (cur.frames) status.frames = cur.frames;
@@ -1409,12 +1427,92 @@ function releaseHost(host, timeoutMs = 10000) {
   });
 }
 
+/* ---------- 0.3-06l-BUSY：重连窗口内先等主机回落，再 mount ----------
+ * 背景：SIGTERM 掉自家 core 之后，主机那头的 RTSP 会话还没散，Sunshine 仍报「主机上还有应用没结束」，
+ * 紧接着的 /launch 拿到 busy 就以 code 3 退出，只能重启主机服务才清。
+ * releaseHost（smcore --release → 主机 /cancel）本身已经有，缺的是「时机」——放完立刻 mount，
+ * 主机还没回落就撞 BUSY。这里只在「本客户端自己刚弄掉 core」的 30 s 窗口内补一步「等主机 FREE」，
+ * 首次连接、用户主动停止/关标签/切标签/换档都不进这个窗口（不能把用户真在用的应用杀掉）。
+ * 红线：/serverinfo 免鉴权，这里只用它的 state 决定「等不等」，绝不参与配对/信任判定（0.2-27）。
+ */
+const HOST_SETTLE_WINDOW_MS = 30000;  // 「自己刚弄掉 core」之后多久内算重连窗口
+const HOST_FREE_WAIT_MS = 5000;       // 每次最多等多久
+const HOST_FREE_POLL_MS = 300;        // 轮询间隔
+let selfCoreDownAt = 0;               // 最近一次「我们自己弄掉 core」的时刻
+
+function markSelfCoreDown(why) {
+  selfCoreDownAt = Date.now();
+  writeRenderLog(`self-core-down(${why}) window=${HOST_SETTLE_WINDOW_MS}ms`);
+}
+
+/** 读一次明文 /serverinfo 的 <state>（拿不到就返回空串）。只做「等不等」的判断依据。 */
+function plainServerState(host, timeoutMs = 2000) {
+  return new Promise((resolve) => {
+    if (!host) return resolve('');
+    let settled = false;
+    const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+    let req;
+    try {
+      req = http.request({
+        host, port: PLAIN_PROBE_PORT, path: '/serverinfo', method: 'GET',
+        timeout: timeoutMs, agent: false
+      }, (res) => {
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (d) => { if (body.length < 4096) body += d; });
+        res.on('end', () => {
+          const m = /<state>([^<]*)<\/state>/.exec(body);
+          done(m ? m[1] : '');
+        });
+        res.on('error', () => done(''));
+      });
+    } catch {
+      return done('');
+    }
+    req.on('timeout', () => {
+      const err = new Error('plain state timeout');
+      err.code = 'ETIMEDOUT';
+      req.destroy(err);
+    });
+    req.on('error', () => done(''));
+    req.end();
+  });
+}
+
+/** 轮询到主机 FREE。
+ *  state 空（拿不到）不再当「空闲」直接放行：主机刚被掐掉 core 时 47989 会短暂不应答，
+ *  这时立刻 /launch 正好撞上「还有应用没结束」。所以空状态也继续轮询到预算用完；
+ *  只有「连续 3 次都是秒失败」才认定主机真的不在（离线时 mount 自己会给出原因，不等）。 */
+async function waitHostFree(host, budgetMs = HOST_FREE_WAIT_MS) {
+  const t0 = Date.now();
+  let last = '';
+  let fastFail = 0;
+  for (;;) {
+    const p0 = Date.now();
+    last = await plainServerState(host);
+    const dt = Date.now() - p0;
+    if (/FREE/i.test(last)) return { state: last, free: true, offline: false, waitedMs: Date.now() - t0 };
+    if (!last) {
+      fastFail = dt < 1000 ? fastFail + 1 : 0;
+      if (fastFail >= 3) return { state: 'unknown', free: false, offline: true, waitedMs: Date.now() - t0 };
+    } else {
+      fastFail = 0;
+    }
+    if (Date.now() - t0 >= budgetMs) {
+      return { state: last || 'unknown', free: false, offline: false, waitedMs: Date.now() - t0 };
+    }
+    await new Promise((r) => setTimeout(r, HOST_FREE_POLL_MS));
+  }
+}
+
 function stopSession(key, reason, graceMs = 6000) {
   const s = sessions.get(key);
   if (!s) return Promise.resolve();
   // 0.2-04：主动停会话先打标记再摘表。exit 处理器看到 sessions 里已没有自己会直接返回，
   // 不会误触发自动重连；日志里的 stopReason 是验收「关标签不重连」的硬证据。
   s.stopReason = stopReasonFor(reason);
+  // 0.3-06l-BUSY：只有重连这条路算「本客户端自己弄掉 core」，用户关标签/切标签/换档一律不记
+  if (reason === 'reconnect') markSelfCoreDown(`stop:${reason}`);
   /* 0.3-04 第一段查出：主动停流（关标签 / 断开 / 切标签 / 关窗）以前不落历史。
      这一路先在这里摘表，proc 的 exit 处理器看到 sessions 里没有自己就直接 return，
      于是 recordBwHistory 只在「自己断掉」的路径上被执行——正常用完关掉的那一场永远不写历史，
@@ -1471,25 +1569,24 @@ function stopAllSessions(reason, graceMs = 6000) {
 /* ---------- 0.2-04：自动重连状态机 ---------- */
 let mountSessionImpl = null; // registerIpc 内把 doMount 赋进来，reconnectSession 复用同一条挂载路径
 
-function humanReconnectFailMessage(errMsg) {
+/* 0.3-06l 收尾：终态文案只此一份。用户的处境只有一种——连不上主机——
+   所以界面只说一句「主机已离线，请稍后重试」。graceful 耗尽 / exit code 3 / 其他连不上
+   全走这一句；分档信息只进日志（detail=），不进界面。 */
+const TERMINAL_OFFLINE_TEXT = '主机已离线，请稍后重试';
+
+/** errMsg / reason 收成一枚短诊断码，只写日志用，不进界面。 */
+function reconnectFailDetail(errMsg, reason) {
+  if (reason === 'graceful-unverified') return 'graceful-unverified';
   const m = String(errMsg || '');
-  /* 0.3-24：初始化超时不再只甩一个退出码。核心进程已经把原因写在 detail= 里
-     （no_data=网络没到数据 / no_decode=解码没出帧），这里原样翻成人话。
-     0.3-36：多一档 no_session —— 会话没建起来，指向主机连通性。 */
   const init = m.match(/init_timeout:(no_session|no_data|no_decode|timeout_15s)/);
-  if (init) {
-    return init[1] === 'no_session'
-      ? '连不上主机（会话没建立），已停止自动重连（主机在线/端口侧）'
-      : init[1] === 'no_data'
-        ? '会话已建立但没收到视频数据，已停止自动重连（视频发送侧）'
-        : init[1] === 'no_decode'
-          ? '视频包到了但解码没出帧，已停止自动重连（解码器侧）'
-          : '15 秒内没完成初始化，已停止自动重连';
-  }
-  if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|超时|连不上|没有主机|没有上一次/i.test(m)) {
-    return '主机没响应，已停止自动重连';
-  }
-  return '连接失败，已停止自动重连';
+  if (init) return init[1];
+  if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|超时|连不上|没有主机|没有上一次/i.test(m)) return 'net';
+  return 'other';
+}
+
+function humanReconnectFailMessage(errMsg, reason) {
+  appLog('WARN', `自动重连终态 detail=${reconnectFailDetail(errMsg, reason)} reason=${reason} err=${String(errMsg || '').slice(0, 120)}`);
+  return TERMINAL_OFFLINE_TEXT;
 }
 
 /** 终态失败：不重试，收掉挂着的旧进程，给界面一句人话原因。 */
@@ -1501,13 +1598,79 @@ async function terminalReconnectFailure(key, reason, message) {
   sendReconnectEvent(key, 'failed', { attempt: 0, reason, message });
 }
 
+/* ---------- 0.3-06l V6b-5：明文 47989 /serverinfo 探活 ----------
+ * 只回答一个问题：这一秒主机到底还在不在。
+ * 红线：它只用于「优雅终止后要不要把主机判成离线」的归因，绝不参与配对/信任判定
+ * （0.2-27 锁死：配对只走 /sml/pair，探活只走 /sml/peercheck）。返回 boolean，到没到。
+ * 预算 2 s —— sc stop 之后 47989 会先关监听，这一点时间刚好够区分「主机重启中」和「主机没了」。
+ */
+const PLAIN_PROBE_PORT = 47989;
+const PLAIN_PROBE_TIMEOUT_MS = 2000;
+
+function plainServerInfo(host) {
+  return new Promise((resolve) => {
+    if (!host) return resolve(false);
+    let settled = false;
+    const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+    let req;
+    try {
+      req = http.request({
+        host, port: PLAIN_PROBE_PORT, path: '/serverinfo', method: 'GET',
+        timeout: PLAIN_PROBE_TIMEOUT_MS,
+        // 同 peerHttps：一次一连接，别复用被服务端关掉的 socket
+        agent: false
+      }, (res) => {
+        res.on('data', () => { /* 体不重要，拿到响应就算到了 */ });
+        res.on('end', () => done(res.statusCode >= 200 && res.statusCode < 300));
+        res.on('error', () => done(false));
+      });
+    } catch {
+      return done(false);
+    }
+    req.on('timeout', () => {
+      const err = new Error('plain probe timeout');
+      err.code = 'ETIMEDOUT';
+      req.destroy(err);
+    });
+    req.on('error', () => done(false));
+    req.end();
+  });
+}
+
+/* 0.3-06l V6b-5：主机发来的「优雅终止」（Sunshine 0x80030023，库折成 ML_ERROR_GRACEFUL_TERMINATION=0）。
+ * 以前见 0 就直接判「主机上的应用已关闭」，可 sc stop 走的也是这条路 —— 断链被当成应用关闭，
+ * 界面永久停在终态，自动重连一次都不跑。
+ * 现在的口径：
+ *   - 先花 2 s 看一眼 47989（只用来分档，不参与任何判定）
+ *   - 不管探没探到，一律进既有自动重连；走的是「断链重连」那条文案与 5 次退避
+ *   - 「主机已离线，请稍后重试」只在重连 5 次耗尽后出现（见 humanReconnectFailMessage）
+ *   - 真·主机上没有可启动的应用仍然是 host_no_app 那条终态，不在这里新造分支
+ */
+async function onGracefulTermination(key) {
+  const sess = sessions.get(key);
+  if (!sess || sess.stopReason) return;
+  if (reconnectJobs.has(key)) return;
+  if (sess.gracefulPending) return;   // 状态轮询和 exit 处理器会同时到，只放一个进去
+  sess.gracefulPending = true;
+  const o = sess.opts || lastOptsByKey.get(key) || lastMountOpts || {};
+  const host = String(o.host || process.env.SML_STREAM_HOST || '');
+  const reached = await plainServerInfo(host);
+  writeRenderLog(`graceful(${key}) probe=${reached ? 'http_200' : 'timeout'} host=${host}`);
+  appLog('WARN', `[SMLGraceful] probe=${reached ? 'http_200' : 'timeout'} reason=${reached ? 'graceful' : 'graceful-unverified'} key=${key} host=${host || '-'}`);
+  // 探活这 2 s 里用户可能已经断开，或者另一条路径已经起了重连任务：都不再重复触发
+  if (sessions.get(key) !== sess) return;
+  if (sess.stopReason || reconnectJobs.has(key)) return;
+  startAutoReconnect(key, reached ? 'graceful' : 'graceful-unverified');
+}
+
 /** 状态轮询信号（进程可能还挂着：心跳终止 / 主机优雅终止都不退出 core）。 */
 function handleSessionSignals(key, sess, status) {
   if (reconnectJobs.has(key)) return;          // 已有自动流程在跑，不重复触发
   if (!sess || sess.stopReason) return;        // 主进程主动停的，不重连
   if (status.hostClosed) {
-    // code=0 优雅终止 = 主机侧应用退出（/api/apps/close）。有意为之，不重试。
-    terminalReconnectFailure(key, 'app_closed', '主机上的应用已关闭');
+    // 0.3-06l V6b-5：code 0（优雅终止）不再直判「应用关闭」，先探一次 47989 再一律走重连。
+    // 只有主机真没有可启动的应用（host_no_app）才停手。
+    onGracefulTermination(key);
     return;
   }
   if (status.termCode !== undefined && status.termCode !== 0) {
@@ -1528,10 +1691,20 @@ function handleUnexpectedExit(key, sess, code, logTail) {
     return true;
   }
   if (sess.stopReason) return false; // 主动停的（兜底，正常 exit 处理器已提前 return）
+  // 0.3-06y：显式单一编码但主机不支持（core strict 分支，退出码 24）。
+  // 这是终态：不许自动重连（重连只会用同一个编码再失败一次），也不许在这里换编码。
+  if (code === 24) {
+    const fam = readCodecStrictFail(sess.logPath);
+    appLog('WARN', `编码不被主机支持 key=${key} codec=${fam || '(未标)'} code=24`);
+    terminalReconnectFailure(key, 'codec_unsupported', codecFailText(fam));
+    return true;
+  }
   const tail = String(logTail || '');
   // 主机优雅终止（应用被关）：code 0 + 「连接断开 (code 0)」标记。
+  // 0.3-06l V6b-5：不再直判「主机上的应用已关闭」—— sc stop 也是这条路。
+  // 交给 onGracefulTermination 先探 47989，再一律走自动重连（终态只在 5 次耗尽后出现）。
   if (code === 0 && /连接断开 \(code 0\)/.test(tail)) {
-    terminalReconnectFailure(key, 'app_closed', '主机上的应用已关闭');
+    onGracefulTermination(key);
     return true;
   }
   // 主机上没有可启动的应用：/launch 没给 RTSP 会话且不是「还有应用没结束」的时序竞争。
@@ -1614,6 +1787,9 @@ function startAutoReconnect(key, reason) {
       reconnectJobs.delete(key);
       writeRenderLog(`auto-reconnect(${key}) 成功 attempt=${job.attempt}`);
       appLog('INFO', `自动重连成功 key=${key} attempt=${job.attempt}`);
+      /* 0.3-06l 收尾：成功即不是「死」的一路 —— 渲染层收到 success 会清 VIDEO.dead，
+         这里留一行日志，便于核对该次清理确实发生。 */
+      appLog('INFO', `[SMLDead] cleared key=${key} attempt=${job.attempt}`);
       sendReconnectEvent(key, 'success', { attempt: job.attempt });
       return;
     }
@@ -1622,7 +1798,7 @@ function startAutoReconnect(key, reason) {
     if (s) await stopSession(key, 'reconnect-failed');
     if (job.attempt >= RECONNECT_MAX_ATTEMPTS) {
       reconnectJobs.delete(key);
-      const message = humanReconnectFailMessage(errMsg);
+      const message = humanReconnectFailMessage(errMsg, job.reason);
       writeRenderLog(`auto-reconnect(${key}) ${RECONNECT_MAX_ATTEMPTS} 次失败停手 lastErr=${errMsg}`);
       appLog('ERROR', `自动重连 ${RECONNECT_MAX_ATTEMPTS} 次失败 key=${key} lastErr=${errMsg}`);
       sendReconnectEvent(key, 'failed', { attempt: job.attempt, reason: 'peer-lost', message });
@@ -1650,7 +1826,28 @@ async function reconnectSession(key, payload = {}, opts = {}) {
   // 重连前确认旧 smcore 真的退出（stopSession 等 exit），否则会有两个进程连同一台主机。
   if (sess) await stopSession(key, 'reconnect');
   const freed = await releaseHost(host);
-  writeRenderLog(`reconnect(${key}) manual=${manual} release(${host})=${freed} slot=${JSON.stringify(mountOpts.slot)}`);
+  /* 0.3-06l-BUSY：release 已经放过了，这里补的是「时机」——
+     release 返回 ok 不等于主机那头的应用状态已经回落，立刻 /launch 会拿到「还有应用没结束」。
+     只在「自己刚弄掉 core」的 30 s 窗口内多等一步主机 FREE；/cancel 再忙也只补放一次，不循环。 */
+  let settle = '-';
+  let cancelRetry = 0;
+  if (selfCoreDownAt && Date.now() - selfCoreDownAt <= HOST_SETTLE_WINDOW_MS) {
+    /* 第一次等待：release 成功也照样等，因为 release 返回 ok 只是「命令跑完了」，
+       主机那头把应用状态落回去还要时间；release 失败（freed=false）就更要等。 */
+    const w1 = await waitHostFree(host, HOST_FREE_WAIT_MS);
+    settle = w1.state;
+    if (!w1.free && !w1.offline) {
+      // 主机能应答但还没回落（BUSY / 状态不明）：补放一次，不循环
+      cancelRetry = 1;
+      const again = await releaseHost(host);
+      const w2 = await waitHostFree(host, HOST_FREE_WAIT_MS);
+      settle = `${w2.state}${again ? '' : ' release-failed'}`;
+    } else if (!w1.free && w1.offline) {
+      settle = 'unknown(host-unreachable)';
+    }
+    appLog('INFO', `[SMLBusy] settle key=${key} state=${settle} cancelRetry=${cancelRetry} freed=${freed} waited_ms=${w1.waitedMs}`);
+  }
+  writeRenderLog(`reconnect(${key}) manual=${manual} release(${host})=${freed} settle=${settle} slot=${JSON.stringify(mountOpts.slot)}`);
   if (!sess && !lastOptsByKey.has(key) && !lastMountOpts) {
     return { ok: false, error: '没有上一次的挂载参数' };
   }
@@ -2484,18 +2681,32 @@ function registerIpc() {
        显式选 AV1 → 直落 H.264（验收口径就是这一条）；自动 → 走 HEVC，
        主机没报 HEVC 时 core 自己会前置降到 H.264（smcore_main.cpp 已有）。
        只在这里改一次请求参数，连上之后绝不重协商、不自动降级。 */
-    let codec = opts.codec && opts.codec !== 'auto' ? String(opts.codec) : '';
-    let codecNote = '';
-    /* 0.3-40：格式轴从「一个值」变成「顺序」。会话菜单不再选格式，opts.codecOrder 就是设置页的顺序；
-       兼容老调用：若显式带了 opts.codec，就只请求那一种。顺序整串交给 core（--codec-order），
-       由 core 按主机 /serverinfo 报的 codecModes 挨个试、主机不支持就退下一个并写日志。 */
+    /* 0.3-06y：编码格式只有一条读取路径。
+       权威字段是 config.codecMode（设置页「编码格式」）：auto = 按 codecOrder 顺序试；
+       av1/hevc/h264 = 只请求这一种（--codec，且不带 --codec-order）。
+       config.codec 是 0.2 时代的老数组，0.3-40 已把用户选择迁进 codecOrder，此后没有任何读者，
+       这里也绝不读它——旧值原样留在文件里做兼容，但不再参与决策。
+       会话级覆盖仍走 opts.codec（老调用方显式传的那一种）。 */
     const OK_FMT = ['av1', 'hevc', 'h264'];
+    const fmt = (v) => (v === 'av1' || v === 'hevc' || v === 'h264' ? v : '');
+    let codec = (opts.codec && opts.codec !== 'auto') ? fmt(String(opts.codec)) : '';
+    if (!codec && configStore) {
+      const c = configStore.get();
+      const cm = String((c && c.codecMode) || 'auto');
+      if (cm !== 'auto') codec = fmt(cm);
+    }
+    let codecNote = '';
+    /* 0.3-40：顺序轴。会话菜单不再选格式，opts.codecOrder 就是设置页的顺序；
+       顺序整串交给 core（--codec-order），由 core 按主机 /serverinfo 报的 codecModes
+       挨个试、主机不支持就退下一个并写日志。只在「自动」下才会被下发。 */
     let codecOrder = Array.isArray(opts.codecOrder) ? opts.codecOrder : null;
     if (!codecOrder && configStore) {
       const c = configStore.get();
       if (c && Array.isArray(c.codecOrder)) codecOrder = c.codecOrder;
     }
     codecOrder = Array.isArray(codecOrder) ? codecOrder.filter((x) => OK_FMT.includes(x)) : [];
+    // 显式单一编码 = 两条路只走一条：带上 --codec 就不许再带 --codec-order（否则 core 会按顺序降级）
+    if (codec) codecOrder = [];
     const av1Bad = configStore ? configStore.get().av1_decode_unsupported === true : false;
     if (av1Bad) {
       if (codec === 'av1') {
@@ -2510,10 +2721,13 @@ function registerIpc() {
         }
       }
     }
-    if (codec) args.push('--codec', codec);
-    else if (codecOrder.length) {
+    if (codec) {
+      args.push('--codec', codec);
+      // 0.3-06y：单一编码模式只下发 --codec，绝不同时下发 --codec-order（core 侧同样按 strict 处理）
+      writeRenderLog(`CODEC mode=single codec=${codec} src=${Array.isArray(opts.codec) ? 'session' : 'config.codecMode'}`);
+    } else if (codecOrder.length) {
       args.push('--codec-order', codecOrder.join(','));
-      writeRenderLog(`CODEC order=${codecOrder.join(',')} src=${Array.isArray(opts.codecOrder) ? 'ui' : 'config'}`);
+      writeRenderLog(`CODEC mode=auto order=${codecOrder.join(',')} src=${Array.isArray(opts.codecOrder) ? 'ui' : 'config'}`);
     }
     // 0.3-04 解码器优先级：列表是全局设置，落盘在 config.decPriority；opts 里带了就用 opts
     // （会话级临时覆盖），否则按配置（数组顺序原样下发，不在这里排/删）。
@@ -2709,6 +2923,9 @@ function registerIpc() {
       try { fs.closeSync(sess.logFd); } catch { /* already closed */ }
       const cur = sessions.get(key);
       if (cur !== sess) return;   // 已被 stopSession 摘掉，别二次清理
+      // 0.3-06l-BUSY：core 被外部弄掉（信号 / 非 0 退出）也记一次「自己刚弄掉 core」，
+      // 让紧接着的自动重连在 mount 前先等主机回落；主动停的（stopReason 有值）不算。
+      if (!sess.stopReason && (signal || code !== 0)) markSelfCoreDown(`exit:${signal || code}`);
       sessions.delete(key);
       recordBwHistory(sess); // 0.3-02b T02：成功会话才落历史（内部判 readySeen + vstats）
       if (sess.statusTimer) clearInterval(sess.statusTimer);
@@ -2719,7 +2936,9 @@ function registerIpc() {
       const initFail = code ? readCoreInitDetail(sess.logPath) : { detail: '', text: '' };
       sess.initDetail = initFail.detail;
       if (sess.readyReject) {
-        const msg = initFail.detail
+        const msg = code === 24
+          ? `codec_unsupported:${readCodecStrictFail(sess.logPath) || 'unknown'}`
+          : initFail.detail
           ? `init_timeout:${initFail.detail}`
           : (code === 21 ? 'init_timeout:timeout_15s' : `exit code ${code}`);
         try { sess.readyReject(new Error(msg)); } catch { /* ignore */ }
@@ -3611,6 +3830,11 @@ function resetLegacyExclusiveMode() {
 async function peerClaim(host) {
   if (!host) return { ok: false, code: 'bad_host', verdict: 'unknown' };
   const claimPath = '/sml/session/claim';
+  /* 0.3-06l V6b V2 A3：控制权申请打点。计时用单调时钟 process.hrtime.bigint()，
+     不拿 Date.now() 的差值当耗时（系统时间被校正时会算出负数或跳变）。
+     只记 host / 时长 / 结果码，不记请求体。 */
+  const startedAt = new Date().toISOString();
+  const t0 = process.hrtime.bigint();
   const r = await peerHttps(host, claimPath, { body: { action: 'claim' } });
   // 0.2-27：配对门拒绝 claim 的实测形态有两种——显式 HTTP 401/403，或 HTTP 200 +
   // XML <root status_code="401" .../>（on_verify_failed 不写 HTTP 状态码，见基底
@@ -3618,13 +3842,19 @@ async function peerClaim(host) {
   // classifyPeer 据此落 revoked。若抓到其它不明形态，classifyPeer 只给 unknown，
   // 绝不靠猜写 revoked；被删判定的唯一权威是 /sml/peercheck 探活。
   const verdict = classifyPeer(r, claimPath);
-  if (!r.reached) return { ok: false, code: r.code, detail: r.detail, verdict };
-  if (r.status === 404) return { ok: false, code: 'peer_old_version', verdict }; // 老版本：unknown，不动 revoked
-  if (verdict === 'revoked') return { ok: false, code: 'not_paired', verdict };
-  if (!r.json) return { ok: false, code: 'bad_response', verdict };
-  if (r.json.ok === true) return { ok: true, verdict };
+  const durationMs = Math.round(Number(process.hrtime.bigint() - t0) / 1e6);
+  const claimLog = (res) => {
+    appLog('INFO', `[SMLClaim] host=${host} start=${startedAt} end=${new Date().toISOString()} `
+      + `duration_ms=${durationMs} ok=${res.ok ? 1 : 0} code=${res.code || '-'} verdict=${verdict}`);
+    return res;
+  };
+  if (!r.reached) return claimLog({ ok: false, code: r.code, detail: r.detail, verdict });
+  if (r.status === 404) return claimLog({ ok: false, code: 'peer_old_version', verdict }); // 老版本：unknown，不动 revoked
+  if (verdict === 'revoked') return claimLog({ ok: false, code: 'not_paired', verdict });
+  if (!r.json) return claimLog({ ok: false, code: 'bad_response', verdict });
+  if (r.json.ok === true) return claimLog({ ok: true, verdict });
   // 200 + ok:false = 对方在线、只是不给控制权（occupied 等）：verdict 仍是 ok，不算被删
-  return { ok: false, code: String(r.json.reason || 'refused'), by: String(r.json.by || ''), verdict };
+  return claimLog({ ok: false, code: String(r.json.reason || 'refused'), by: String(r.json.by || ''), verdict });
 }
 
 /** 交还控制权：只有当前持有者有效，别人交还只会拿到 not_controller */

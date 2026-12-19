@@ -73,6 +73,11 @@
     if (c.rd && typeof c.rd === 'object') Object.assign(S.rd, c.rd);
     // 0.2-19：默认迁移后 codec 可能只有 ['H.264'] 一项，不能再要求 length===3
     if (Array.isArray(c.codec) && c.codec.length > 0) S.codec = c.codec.slice();
+    /* 0.3-06y：编码格式的唯一权威字段（auto / av1 / hevc / h264）。脏值丢掉，回落自动。
+       注意 codec 数组（上面那一行）只用来兼容老配置，不参与任何决策，也不参与下发。 */
+    if (typeof c.codecMode === 'string' && ['auto', 'av1', 'hevc', 'h264'].includes(c.codecMode)) {
+      S.codecMode = c.codecMode;
+    }
     /* 0.3-40：优先请求的编码格式顺序（三项）。脏值丢掉；缺的那项由页面 codecOrderCur 补在后面，
        这里不替用户决定顺序。 */
     if (Array.isArray(c.codecOrder)) {
@@ -141,7 +146,10 @@
       tg: dropKeys({ ...S.tg }, UNAVAIL_TG),
       autoStart: !!S.tg.boot,
       rd: S.rd,
+      /* 0.3-06y：codec 数组已不是决策字段（0.3-40 起没有读者），继续原样写回只为不抹掉老配置；
+         真正决定下发的是下面这行 codecMode。 */
       codec: S.codec,
+      codecMode: S.codecMode || 'auto',
       codecOrder: S.codecOrder,
       accent: S.accent,
       accentCustom: S.accentCustom,

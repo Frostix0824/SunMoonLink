@@ -92,6 +92,9 @@ html[data-theme=dark] body::-webkit-scrollbar-thumb{background:rgba(255,255,255,
 .tab .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
 .tab .tst{flex:none;font-size:10.5px;line-height:15px;padding:0 5px;border-radius:5px;color:#78829a;border:1px solid #2c3644;background:#141a24}
 .tab .tst.on{color:#5ee0a0;border-color:#255c43;background:#12241c}
+/* 0.3-06l V6b V2 B2：重连中是第三种状态，单独一档琥珀色 —— 不复用绿色成功色（.tst.on），
+   否则「重连中」和「已连接」在标签上长得一模一样。 */
+.tab .tst.reconnect{color:#ffc46b;border-color:#6b4a1f;background:#241a09}
 .tab .x{width:16px;height:16px;border-radius:5px;display:grid;place-items:center;color:#a3aab6;flex:none}
 .tab .x:hover{background:#e5e8ee;color:#5f6776}
 .tab .x svg{width:8px;height:8px;stroke:currentColor;stroke-width:1.8;fill:none}
@@ -1162,6 +1165,12 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
 .vcard-foot .vsep{color:#3a4658}
 .vcard-foot .vsp{flex:1}
 .vcard-stats{padding:0 14px 10px;font-size:11.5px;color:#6f7f93;line-height:18px}
+/* 0.3-06l V6b V2 B1：视频卡片内的状态条（正在连接 / 重连中 / 失败原因）。
+   夹在 .vcard-body 与 .vcard-foot 之间，用琥珀色系，不用绿色成功色 —— 这条永远是「还没成」的状态。 */
+.vnotice{display:flex;align-items:center;gap:7px;padding:4px 14px 6px;font-size:12px;line-height:18px;
+  color:#ffc46b;background:rgba(36,26,9,.86);border-top:1px solid rgba(107,74,31,.55)}
+.vnotice .vn-dot{width:7px;height:7px;border-radius:50%;background:#ffc46b;flex:none;animation:vnPulse 1.1s ease-in-out infinite}
+@keyframes vnPulse{0%,100%{opacity:.35}50%{opacity:1}}
 
 /* 0.2-12 完成度标记：跟原名后面，字号缩小、用次要文字色，不换行、不加框 */
 .cm{font-size:11px;color:var(--sub);font-weight:400;white-space:nowrap;margin-left:2px}
@@ -1286,6 +1295,10 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
             <div id="videoSlots" class="vslots"></div>
             <div class="lock-hint" id="lockHint"></div>
           </div>
+          <!-- 0.3-06l V6b V2 B1：连接/重连状态条。以前状态字写在顶栏 rMode 里，窗口态那条根本没画
+               （syncChrome 只在全屏浮层生效），所以第 3 轮重连时用户什么都看不见。这里放进卡片内，
+               窗口态、无边框全屏态都看得见；文案由 paintLinkNotice() 统一写，不另存一份。 -->
+          <div class="vnotice" id="videoReconnectNotice" style="display:none"><span class="vn-dot"></span><span id="videoReconnectNoticeText"></span></div>
           <div class="vcard-foot">
             <span class="vsp"></span>
             <button id="videoReconnect" data-act="reconnectvideo" style="display:none;padding:4px 10px;border-radius:8px;border:1px solid #6b3a2b;background:#2a1712;color:#ffd7c4;cursor:pointer;font:inherit">重新连接</button>
@@ -1777,6 +1790,11 @@ const S = {
   /* 0.3-13：原来这里写着 quality:'2K', fps:'144'。全文件没有一处读过这两个字段，
      属于死默认值，已删——档位唯一来源是 RES_MAP / FPS_MAP / BPS_MAP 与 RES_LIST / FPS_LIST / BPS_LIST。 */
   codec:['H.264'],
+  /* 0.3-06y：编码格式的唯一权威字段（落盘 config.codecMode）。
+     'auto' = 按下面的 codecOrder 顺序挨个试；'av1'/'hevc'/'h264' = 只请求这一种。
+     单选模式下发 --codec（不带 --codec-order），主机不支持就报错终止，不静默换编码。
+     codec:['H.264'] 那一行是 0.2 时代的老数组，0.3-40 起没有读者，只为兼容旧配置留着。 */
+  codecMode:'auto',
   /* 0.3-04：解码器优先级列表的唯一数据源。硬解在前、软件在后是默认；
      顺序由用户上/下移，原样下发 --decoder-priority，core 按顺序尝试、失败回退。 */
   decPriority:['d3d11va','software'],
@@ -1866,15 +1884,19 @@ function renderTabs(){
   + S.tabs.map(t=>{
     const d = DEVICES[t.dev];
     const sname = ((t.screen !== null && t.screen !== undefined && d.screensList && d.screensList[t.screen]) ? ' · ' + d.screensList[t.screen].n : '') + (t.onlyView ? ' · 仅观看' : '');
+    // 0.3-06l V6b V2 B2：状态取 tabStatus()（重连中 / 已连接 / 未连接三档），不再直接看 tabOnline()
+    const tst = tabStatus(t.id);
     return `<div class="tab ${S.active===t.id && S.remote ? 'on':''}" data-act="tab" data-id="${t.id}">
       <svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg>
       <span class="nm">${esc(d.name)}${sname}</span>
-      <span class="tst ${tabOnline(t.id)?'on':''}">${tabOnline(t.id)?'已连接':'未连接'}</span>
+      <span class="tst ${tst.cls}">${tst.text}</span>
       <button class="x" data-act="closetab" data-id="${t.id}" title="关闭"><svg><use href="#i-x"/></svg></button>
     </div>`;
   }).join('')
   + `<div class="spacer"></div>
      <span class="tcount">${S.tabs.length + S.floats.length} 个会话</span>`;
+  // 0.3-06l V6b V2 B1：切标签 / 重连都会重画标签栏，状态条跟着一起重画（只画当前活动标签那一条）
+  paintLinkNotice();
 }
 
 /* ===================== 中栏：设备 / 设置二级菜单 ===================== */
@@ -2536,7 +2558,8 @@ const SET_DEFS = {
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
     ${row('编码加速（本机被控端）','自动会按 NVENC → AMF → QSV → 软件 依次尝试，失败自动退下一个；不能指定同族里的具体哪块显卡。', `<select class="sel" data-encfamily>${encOptions().map(o=>`<option value="${o.v}"${encCur()===o.v?' selected':''}>${esc(encOptText(o))}</option>`).join('')}</select>`)}
     ${row('解码方式','自动：先硬解，失败回退软解；仅硬解：只用硬解，失败直接报错，不退回软解；仅软解：强制 CPU 软解', seg('decMode',['自动','仅硬解','仅软解'], decModeText()))}
-    ${row('优先请求的编码格式','按顺序先试谁，主机不支持就退到下一个；最终用哪种由主机协商决定', `<button class="btn-mini" data-act="resetAv1">重新检测解码能力</button>`)}
+    ${row('编码格式','自动＝按下面的顺序挨个试；选定某一项＝只请求这一种，主机不支持就报错停止，不会偷偷换成别的', seg('codecMode',['自动','AV1','HEVC','H.264'], codecModeText()))}
+    ${row('优先请求的编码格式','只在「自动」下生效：按顺序先试谁，主机不支持就退到下一个', `<button class="btn-mini" data-act="resetAv1">重新检测解码能力</button>`)}
     ${codecOrderRows()}
   `},
 
@@ -3118,9 +3141,15 @@ function syncChrome(){
     return;
   }
   const txt = id => { const el = document.getElementById(id); return el ? el.textContent : ''; };
+  /* V6b V2 B1：「真全屏会被原生 core 画面盖住」——页面里那条 #videoReconnectNotice 在全屏下看不见，
+     所以同一个 VIDEO.notice 也交给浮层窗画（chrome.html 的 cnotice）。只传当前活动标签那一条。 */
+  const cur = curTab();
+  const noticeShown = !!VIDEO.notice &&
+    (VIDEO.noticeTabId == null || !cur || VIDEO.noticeTabId === cur.id) ? VIDEO.notice : '';
   api.sync({
     on: true,
     hint: bwHintOverlay === 'full' ? 1 : 0,
+    notice: noticeShown,
     statFull: !!S.rd.statFull,
     statFullOp: Number(S.rd.statFullOp) || 50,
     sbtnShow: !!S.tg.sbtnShow,
@@ -3341,9 +3370,26 @@ function renderFT(){
  */
 /* T07 带宽平分：一台设备几块屏就几路 smcore，所以画面状态必须按标签拆开存，
  * 不能再用一个全局 VIDEO。每个 tab 一条会话（key = "tab<id>"），主进程按 key 路由。 */
-const VIDEO = { sessions: new Map(), raf: 0, autoPending: false, dead: new Set(), reconnecting: new Map(), notice: '' };
+/* 0.3-06l V6b-5：mounting = 正在挂载中的标签 id。终态后点「开始串流」既要显式挂一次，
+   render() 又会排一次 autoMountSoon，两边撞在一起就是两条 /launch；这一格只做去重，不改任何判定。 */
+const VIDEO = { sessions: new Map(), raf: 0, autoPending: false, dead: new Set(), reconnecting: new Map(), mounting: new Set(), notice: '', noticeTabId: null };
+/* 0.3-06l 收尾：终态文案只此一份（与 main/index.js 的 TERMINAL_OFFLINE_TEXT 同字）。
+   连不上主机的任何终态分支都用它，分档原因只进日志，不进界面。 */
+const TERMINAL_OFFLINE_TEXT = '主机已离线，请稍后重试';
 /* 标签上的「已连接 / 未连接」直接看会话表，不另存一份状态——两份状态一定会对不上 */
 function tabOnline(tabId){ return VIDEO.sessions.has(tabId); }
+/* 0.3-06l V6b V2 B2：标签状态改三档。重连中既不是「已连接」也不是「未连接」，
+   以前直接看 tabOnline()，重连那几秒标签还挂着绿色「已连接」，与画面全黑自相矛盾。
+   优先级：重连中 > 有会话 > 没有会话。 */
+function tabStatus(tabId){
+  if(VIDEO.reconnecting.has(tabId)) return { cls:'reconnect', text:'重连中' };
+  /* 0.3-06l V6b-3 B2：首次连接也算这一档。会话一 mount 完 tabOnline() 就为真，
+     可画面还没出来；实测点击后 0.66 s 标签就挂上了绿色「已连接」，与「正在连接…」自相矛盾。 */
+  if(VIDEO.notice === '正在连接…' && (VIDEO.noticeTabId == null || VIDEO.noticeTabId === tabId))
+    return { cls:'reconnect', text:'连接中' };
+  if(tabOnline(tabId)) return { cls:'on', text:'已连接' };
+  return { cls:'', text:'未连接' };
+}
 
 const devTabsOf = (devId) => S.tabs.filter(t=>t.dev===devId);
 const sessKeyOf = (tabId) => 'tab' + tabId;
@@ -3697,6 +3743,16 @@ function decModeOf(){
   return DEC_MODE_TEXT[m] ? m : (DEC_MODE_MAP[m] || 'auto');
 }
 function decModeText(){ return DEC_MODE_TEXT[decModeOf()]; }
+/* 0.3-06y：编码格式（格式轴的唯一权威）。四档：自动 = 按顺序试；其余 = 只要这一种。
+   「自动」走 --codec-order；单选走 --codec，主机不支持就报错，不静默换。 */
+const CODEC_MODE_KEYS = ['auto','av1','hevc','h264'];
+const CODEC_MODE_LABEL = { auto:'自动', av1:'AV1', hevc:'HEVC', h264:'H.264' };
+const CODEC_MODE_MAP = { '自动':'auto', 'AV1':'av1', 'HEVC':'hevc', 'H.264':'h264' };
+function codecModeOf(){
+  const m = String(S.codecMode || 'auto');
+  return CODEC_MODE_KEYS.includes(m) ? m : 'auto';
+}
+function codecModeText(){ return CODEC_MODE_LABEL[codecModeOf()]; }
 /* 顺序永远凑齐三项：脏值丢掉，缺的补在后面（顺序按用户，不按默认表） */
 function codecOrderCur(){
   const list = Array.isArray(S.codecOrder) ? S.codecOrder.filter(c=>FMT_KEYS.includes(c)) : [];
@@ -3712,7 +3768,13 @@ function av1RowNote(){
 }
 function codecOrderRows(){
   const list = codecOrderCur();
-  return list.map((c,i)=>{
+  // 0.3-06y：单选模式下这个顺序不参与决策（启动参数只带 --codec），必须说明白，别让人以为还在生效
+  const fixed = codecModeOf() !== 'auto';
+  const head = fixed
+    ? `<p class="panel-note">当前「编码格式」是固定的 <b>${codecModeText()}</b>：启动只带这一个编码，
+       下面这个顺序<b>不参与决策</b>（主机不支持就报错停止，不会退到下一个）。改回「自动」它才生效。</p>`
+    : '';
+  return head + list.map((c,i)=>{
     const last = i === list.length - 1;
     const note = i === 0 ? '优先请求'
       : (last ? '没有下一个，主机不支持就直接报错' : '主机不支持就退到下一个');
@@ -3760,9 +3822,11 @@ function videoRequestOptions(dev){
   if(BPS_MAP[bps]) o.bitrate = BPS_MAP[bps];
   // 0.3-14：自定义档直接取用户填的 Mbps ×1000，原值透传，不套 min(...) 也不取整
   else if(bps === BPS_CUSTOM && bpsCustomMbps()) o.bitrate = bpsCustomKbps();
-  /* 0.3-40：格式只由设置页的顺序决定（会话菜单不再选格式）。
-     顺序整串交给 core，由它按主机报的能力挨个试、退下一个并写日志。 */
-  o.codecOrder = codecOrderCur();
+  /* 0.3-06y：格式轴只有一条规则——固定编码就只报这一个（--codec），自动才报顺序（--codec-order）。
+     两者互斥，绝不同时下发；core 侧 --codec 是 strict，主机不支持就报错，不静默换。 */
+  const cmode = codecModeOf();
+  if(cmode === 'auto') o.codecOrder = codecOrderCur();
+  else o.codec = cmode;
   /* 0.3-40 B3（收法 a：合并）：解码后端只有一个入口 —— 设置页「解码方式」。
      会话画质菜单的「软件解码（CPU）」已删除；老配置里那个值由 main/config.js 一次性迁成
      opts.decMode='sw'（保留用户的意图，不静默丢弃）。这里不再有第二份 --decoder-force 来源。 */
@@ -3777,6 +3841,7 @@ function videoRequestOptions(dev){
 
 /* 0.2-15：卡片底部读数（预算 / 实际码率 / 实测 / 帧尺寸）已移除。
    保留这一处只为「同时串多台会共享带宽」的提示；状态本身改由顶栏与 toast 承担。 */function paintStats(){
+  paintLinkNotice();
   paintFrames();
   const note = document.getElementById('videoBandNote');
   if(!note) return;
@@ -4025,9 +4090,28 @@ async function videoMount(tab){
   const dev = DEVICES[tb.dev] || {};
   if(!dev.host){ toast('这台设备还没填 IP'); return; }
   if(dev.revoked){ toast(CTL_MSG.not_paired); return; }
-  /* 0.2-11：连上前协商一次控制权。对方已把本机删掉时就别再挂了，直接挡住。 */
-  const ctl = await controlOnConnect(tb, dev);
-  if(ctl && ctl.block){ return; }
+  /* 0.3-06l V6b-5：同一条标签已经有一次 mount 在飞（终态后的显式挂载 vs autoMountSoon 排队）就直接返回，
+     两边都发主机侧会看到两条 /launch。只去重，不改任何判定。 */
+  if(VIDEO.mounting.has(tb.id)) return;
+  VIDEO.mounting.add(tb.id);
+  /* 0.3-06l V6b-3 A4：claim 与 spawn core 并行。
+     以前 claim 排在 mount 前面，同一段「主机没应答」被串行等两遍：claim 先吃满
+     应用级探测预算（实测 12.02 s），core 再等一遍。现在 claim 只发起、不 await，
+     mount 立刻往主机侧起 core；claim 的结果晚到就晚处理（被占用 → 推 watch 1，
+     被删除 → 收掉刚起来的会话），都不占用户可见等待。 */
+  const ctlP = controlOnConnect(tb, dev);
+  const applyCtl = async (ctl)=>{
+    if(!ctl) return;
+    if(ctl.block){
+      // 对方已删除本机：claim 说不能进，但 core 可能已经起来了 —— 收干净，别白挂着
+      const s = sessOf(tb.id);
+      if(s && s.mounted){ try{ await videoUnmount(tb.id); }catch(_){ /* 收不干净也不影响提示 */ } }
+      return;
+    }
+    // 被占用 / 用户选仅观看：挂载时 tb.onlyView 可能还没回填，这里补推一次，保证一个输入包都不发
+    if(tb.onlyView) await watchSet(tb, true);
+  };
+  ctlP.then(applyCtl).catch(()=>{});
   const req = videoRequestOptions(dev);
   /* V0.1：设备内恒一路，所以平分不启用——screenCount 恒为 1，smcore 拿到的就是全额预算。
    * 平分代码留在主进程里，V1.x 开多屏同时显示时把屏数真正传下来即可。 */
@@ -4035,11 +4119,18 @@ async function videoMount(tab){
   /* 0.3-41 收尾：只有「扩展虚拟屏」这一档会额外告诉主进程先切屏；
      物理屏（以及还没做的独占两档）照旧什么也不传。 */
   const vddAsk = (tb.mode === 'extend' || S.mode === 'extend') ? { mode: 'extend' } : {};
-  const res = await window.sunmoon.renderer.mount({
-    key: sessKeyOf(tb.id), slot: rect, host: dev.host, ...req, ...vddAsk,
-    screenCount: screens, bitrateTotal: Number(req.bitrate || 0)
-  });
+  let res;
+  try{
+    res = await window.sunmoon.renderer.mount({
+      key: sessKeyOf(tb.id), slot: rect, host: dev.host, ...req, ...vddAsk,
+      screenCount: screens, bitrateTotal: Number(req.bitrate || 0)
+    });
+  }catch(err){
+    VIDEO.mounting.delete(tb.id);
+    throw err;
+  }
   if(!res || !res.ok){
+    VIDEO.mounting.delete(tb.id);
     const why = (res && res.error) || '未知错误';
     /* 虚拟屏那边拒绝时，错误里已经写明是哪一步（status/enable/mode/output_name），
        这里原样透给用户，别糊成「未知错误」。 */
@@ -4063,6 +4154,7 @@ async function videoMount(tab){
   await watchSet(tb, !!tb.onlyView);
   renderTabs();
   paintStats();
+  VIDEO.mounting.delete(tb.id);
   if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);
 }
 
@@ -4260,10 +4352,15 @@ function autoMountSoon(){
     if(VIDEO.dead.has(t.id)) return;   // 主机拒绝过的这一路别再重试，免得一直砸主机
     const s = sessOf(t.id);
     if(s && s.mounted) return;
+    if(VIDEO.mounting.has(t.id)) return;   // 0.3-06l V6b-5：已有一次挂载在飞，别叠第二条 /launch
     // 给主机一点时间把上一路标成 FREE，否则新的 /launch 会拿到「还有应用没结束」
     await new Promise(r=>setTimeout(r, 350));
     if(!S.remote || !curTab() || curTab().id !== t.id) return;
-    try { await videoMount(t); } catch(err){ console.warn('[mount]', err && err.message); }
+    try { await videoMount(t); } catch(err){
+      console.warn('[mount]', err && err.message);
+      /* 0.3-06l V6b-5 C2：挂载失败要重新打回「死」标记，否则下一次 autoMountSoon 会反复砸主机 */
+      VIDEO.dead.add(t.id);
+    }
   }, 200);
 }
 
@@ -4312,13 +4409,38 @@ async function videoReconnectCancel(){
 /* 0.3-06l L3：断线/恢复就写在状态栏那格（原来显示分辨率帧率的位置），不新开一层 UI。
    装机版和开发版走同一条 syncChrome，所以提示在真实安装的 App 里一样可见。 */
 let noticeTimer = 0;
-function setLinkNotice(text, holdMs){
+/* 0.3-06l V6b V2 B1：状态条唯一写入口。tabId 给了就只对这一路说（正在连接 / 重连中 / 失败原因），
+   不给（undefined）沿用上一次的归属，慢慢退回全局。 */
+function setLinkNotice(text, holdMs, tabId){
   VIDEO.notice = text || '';
+  if(text){
+    if(tabId !== undefined) VIDEO.noticeTabId = (tabId === null ? null : tabId);
+  }else{
+    VIDEO.noticeTabId = null;
+  }
   clearTimeout(noticeTimer);
   if(text && holdMs > 0){
-    noticeTimer = setTimeout(()=>{ VIDEO.notice = ''; syncChrome(); }, holdMs);
+    noticeTimer = setTimeout(()=>{ VIDEO.notice = ''; VIDEO.noticeTabId = null; paintLinkNotice(); renderTabs(); syncChrome(); }, holdMs);
   }
+  paintLinkNotice();
+  /* 0.3-06l V6b-3 B2：标签三态里「连接中」这一档取自 VIDEO.notice，所以提示一变就重画标签栏 */
+  renderTabs();
   syncChrome();
+}
+
+/* 0.3-06l V6b V2 B1：把 VIDEO.notice 画进卡片内那条（#videoReconnectNotice）。
+   多标签时只画当前活动标签那一条：noticeTabId 与当前标签对不上就不画，
+   免得切到别路还挂着上一路的「正在连接」。 */
+function paintLinkNotice(){
+  const el = document.getElementById('videoReconnectNotice');
+  if(!el) return;
+  const t = curTab();
+  const active = t ? t.id : null;
+  const show = !!VIDEO.notice &&
+    (VIDEO.noticeTabId == null || active == null || VIDEO.noticeTabId === active);
+  const tx = document.getElementById('videoReconnectNoticeText');
+  if(tx) tx.textContent = show ? VIDEO.notice : '';
+  el.style.display = show ? 'flex' : 'none';
 }
 
 /* 0.2-04：主进程自动重连状态事件。
@@ -4341,25 +4463,33 @@ function onReconnectEvent(st){
   const isActive = !!curTab() && tid === curTab().id;
   if(st.phase === 'start' || st.phase === 'trying' || st.phase === 'waiting'){
     if(tid != null) VIDEO.reconnecting.set(tid, { attempt: st.attempt || 0, max: st.max || 5, phase: st.phase });
-    /* 0.3-06l L3：状态栏常驻提示，带第 n/5 次。start 阶段还没有 attempt，写 1/5 不让它空着。 */
+    /* 0.3-06l L3：状态栏常驻提示，带第 n/5 次。start 阶段还没有 attempt，写 1/5 不让它空着。
+       V6b V2 B1/B2/B3：文案只此一份，同时写进卡片内那条与标签第三档（重连中），并带上 tabId。 */
     if(isActive || !curTab()) {
       const n = Math.max(1, st.attempt || 1);
-      setLinkNotice('网络连接中断，正在重连（第 ' + n + '/' + (st.max || 5) + ' 次）', 0);
+      setLinkNotice('网络连接中断，正在重连（第 ' + n + '/' + (st.max || 5) + ' 次）', 0, tid);
     }
     if(isActive){
       reconnectBtn(false);
       reconnectCancelBtn(true);
     }
+    renderTabs();
     paintStats();
     return;
   }
   if(st.phase === 'success'){
-    if(tid != null) VIDEO.reconnecting.delete(tid);
+    /* 0.3-06l 收尾：成功即不再重连、也不再是「死」的一路 —— 两格一起清。
+       死标记留着会把后续自动路径永久封在 autoMountSoon 的 if(VIDEO.dead.has) 处。 */
+    if(tid != null){
+      VIDEO.reconnecting.delete(tid);
+      VIDEO.dead.delete(tid);
+    }
     if(isActive || !curTab()){
       reconnectBtn(false);
       reconnectCancelBtn(false);
-      setLinkNotice('已恢复', 3000);
+      setLinkNotice('已恢复', 3000, tid);
     }
+    renderTabs();
     paintStats();
     return;
   }
@@ -4371,9 +4501,12 @@ function onReconnectEvent(st){
     if(isActive){
       reconnectCancelBtn(false);
       reconnectBtn(true, '重新连接');
-      setLinkNotice('连接已断开，请返回重新连接', 0);
+      /* V6b V2 B4：失败只给可读原因，不写「连接失败」这种对整条链路下结论的话。
+         主进程给的 st.message 已经是人话（主机没响应 / 证书被拒 / 没收到视频数据…）。 */
+      setLinkNotice(st.message || '主机无响应，请稍后重试', 0, tid);
       toast(st.message || '连接中断 · 请重新连接', 5000);
     }
+    renderTabs();
     paintStats();
     return;
   }
@@ -4385,6 +4518,7 @@ function onReconnectEvent(st){
       setLinkNotice('', 0);
       toast('连接中断 · 已取消自动重连', 4000);
     }
+    renderTabs();
     paintStats();
   }
 }
@@ -5671,6 +5805,7 @@ document.addEventListener('click', async e=>{
     const prevTab = curTab();
     S.active = Number(el.dataset.id);
     const ct2 = curTab();
+    paintLinkNotice();   // V6b V2 B1：切标签后状态条只显示新活动标签那一条
     // 切到另一台设备的标签：原来那台的控制权先还回去（release 三个时机之一）
     if(prevTab && ct2 && prevTab.dev !== ct2.dev) await releaseControl(prevTab);
     if(ct2){
@@ -5692,6 +5827,7 @@ document.addEventListener('click', async e=>{
     const tb2 = S.tabs[idx];
     await releaseControl(tb2);              // 断开串流：控制权先还回去（release 三个时机之一）
     VIDEO.dead.delete(id);
+    if(VIDEO.noticeTabId === id) setLinkNotice('', 0);   // V6b V2：关掉贴着自己状态的标签，提示一起走
     if(VIDEO.sessions.has(id)) await videoUnmount(id);
     S.tabs.splice(idx,1);
     if(S.active === id){
@@ -5935,17 +6071,44 @@ document.addEventListener('click', async e=>{
     });
     S.active = last.id;
     S.lastView = S.view;
+    /* 0.3-06l V6b-5 C1：点「开始串流」时这一路可能还挂着上一轮的重连任务，或者被打了「死」标记。
+       顺序死板：先停掉活动重连（否则两条 mount 会让主机看到两次 /launch），再清标记，最后才挂载。
+       不清标记的话 autoMountSoon 会在 if(VIDEO.dead.has(...)) 处静默返回，界面永久停在「正在连接…」。 */
+    for(const x of targets){
+      if(VIDEO.reconnecting.has(x.id)){
+        try{
+          if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.reconnectCancel){
+            await window.sunmoon.renderer.reconnectCancel({ key: sessKeyOf(x.id) });
+          }
+        }catch(_){ /* 取消失败也继续往下走，后面 mount 会自己把旧会话收掉 */ }
+      }
+      VIDEO.reconnecting.delete(x.id);
+      VIDEO.dead.delete(x.id);
+    }
     S.remote = true; render(); startTimer();
+    /* 0.3-06l V6b V2 B4：点下去立刻给一行「正在连接…」，不等 core 起来 ——
+       core 起不来那几秒正是用户最慌的时候。首帧就绪（render:status.ready）时由 onStatus 清掉；
+       中途进入重连时，重连文案直接顶替这一行（同一个 VIDEO.notice 槽 + 同一个元素），
+       绝不会同时挂两条。 */
+    setLinkNotice('正在连接…', 0, last.id);
     toast(onlyView
       ? '已进入仅观看 · 键鼠不会生效'
       : (targets.length > 1
           ? '已打开 ' + targets.length + ' 个屏标签 · 同时只串一路，切标签自动切换'
           : '串流已开始 · 8 ms'));
+    /* 0.3-06l V6b-5 C1 第三步：显式挂一次。render() 已经排了 autoMountSoon，但终态回来这一次不能只靠它排队
+       （排到一半遇上死标记或旧重连就静默返回了）。显式这次与 autoMountSoon 由 VIDEO.mounting 去重。 */
+    try { await videoMount(last); }
+    catch(err){
+      console.warn('[mount]', err && err.message);
+      VIDEO.dead.add(last.id);   /* C2：失败就重新打回死标记，别让后续自动路径反复砸主机 */
+    }
     return;
   }
 
   if(act==='disconnect'){
     await releaseControl(curTab());          // 断开串流：控制权先还回去（release 三个时机之一）
+    setLinkNotice('', 0);                     // V6b V2 B4：用户主动断开，状态条立刻清空
     if(dispLabel()!=='窗口') await setDispMode('窗口');   // 0.3-07：断流就把窗口形态收回默认，别留着整屏
     S.remote = false; S.full = false; S.menu = null; S.ft.open = false; clearInterval(S.timerId); render();
     toast('已断开串流');
@@ -5983,6 +6146,8 @@ document.addEventListener('click', async e=>{
     if(k==='quality') S.quality = v;
     else if(k==='fps') S.fps = v;
     else if(k==='decMode') S.opts.decMode = DEC_MODE_MAP[v] || 'auto';   // 0.3-40：存 auto/hw/sw，不存中文
+    /* 0.3-06y：编码格式是三段/四段单选，落盘存键（auto/av1/hevc/h264），不存中文名 */
+    else if(k==='codecMode') S.codecMode = CODEC_MODE_MAP[v] || 'auto';
     else S.opts[k] = v;
     el.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b===el));
     if(k === 'theme') applyTheme();
@@ -6382,6 +6547,10 @@ try{
     const list = cfg.codecOrder.filter(c=>FMT_KEYS.includes(c));
     if(list.length) S.codecOrder = list.slice(0,3);
   }
+  // 0.3-06y：编码格式（自动 / 单一）。只认四个合法值，脏值回落自动。
+  if(cfg && typeof cfg.codecMode === 'string' && CODEC_MODE_KEYS.includes(cfg.codecMode)){
+    S.codecMode = cfg.codecMode;
+  }
   /* 0.3-21 S1.3：老配置里存的是旧文案（「H.264 硬解」之类）。读回来翻译成新名字并落盘，
      只换字不改传参——--codec/--decoder-force 的映射结果完全一致。 */
   if(cfg && S.opts && DEC_ALIAS[S.opts.dec]){
@@ -6581,12 +6750,14 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
         return;
       }
       if(isActive){
-        const timedOut = st.reason === 'init_timeout';
         const btn = document.getElementById('videoReconnect');
         if(btn){ btn.style.display = ''; btn.textContent = '重试'; }
-        // 0.3-24：超时要说清是哪一头没通（core 给 detailText：网络没到数据 / 解码没出帧）
-        toast(timedOut ? ('连接未建立（' + (st.detailText || '初始化超时') + '）')
-                       : ('连接失败（退出码 ' + code + '）'), 4000);
+        /* 0.3-06l 收尾：这条兜底路径同样属于「连不上主机」的终态，界面只说那一句。
+           init_timeout 属于哪一头（no_data / no_decode）只写进控制台，不铺到界面上。 */
+        console.warn('[SMLTerm] ui-fallback exit=' + code + ' reason=' + (st.reason || '')
+                     + ' detail=' + (st.detailText || ''));
+        toast(TERMINAL_OFFLINE_TEXT, 4000);
+        setLinkNotice(TERMINAL_OFFLINE_TEXT, 0, tid);
       }
       if(s0) s0.status = st;
       paintStats();
@@ -6594,6 +6765,8 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
     }
     if(!s) return;
     s.status = st;
+    /* V6b V2 B4：首帧就绪 → 「正在连接…」这一条消失（只清这一条，重连文案不归它管） */
+    if(st.ready && VIDEO.notice === '正在连接…') setLinkNotice('', 0, s.tabId);
     /* 0.3-17：这一路最新的统计窗口（只做展示；没有任何分支拿它改参数） */
     if(st.frames) s.frames = st.frames;
     paintFrames();
