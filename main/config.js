@@ -498,6 +498,23 @@ function createConfigStore(userDataDir) {
         vrrDropped = true;
         console.log('SMLVrr: dropped legacy tg.vrr=legacy —— 该开关已于 0.3-04 删除，值不参与任何逻辑');
       }
+      /* 0.3-40 三尾巴收口：老配置「归位自动」，只认一种情况——
+         config.json 里**没有** codecMode，且 codecOrder 为空或恰好等于默认 ["av1","hevc","h264"]。
+         用户手工排过顺序的（例如 ["h264","hevc","av1"]）一律不补、不覆盖；
+         codecMode 已存在（哪怕是脏值）也不动，脏值交给 normalize 回落。
+         补进去的就是默认档 "auto"，不写任何别的偏好，也不碰 codec / codecOrder。 */
+      let codecModeFilled = false;
+      if (isPlainObject(raw) && !('codecMode' in raw)) {
+        const ord = Array.isArray(raw.codecOrder) ? raw.codecOrder : [];
+        const defaultOrder = ord.length === 3 && ord[0] === 'av1' && ord[1] === 'hevc' && ord[2] === 'h264';
+        if (ord.length === 0 || defaultOrder) {
+          raw.codecMode = 'auto';
+          codecModeFilled = true;
+          console.log(`SMLCodec: codecMode 缺省 + codecOrder=${ord.length ? ord.join(',') : '(空)'}（空/默认）→ 归位 auto`);
+        } else {
+          console.log(`SMLCodec: codecMode 缺省但 codecOrder=${ord.join(',')} 是用户排的 → 不补、不改`);
+        }
+      }
       /* 0.3-45 A2：老配置明文 pairingPassword 一次性迁移到 DPAPI 密文。
          已有密文时以密文为准；无论加密成功与否都删掉明文字段，绝不让明文留在文件里。 */
       let pairingSecretMigrated = false;
@@ -517,7 +534,7 @@ function createConfigStore(userDataDir) {
       }
       data = normalize(raw);
       // 迁移结果立刻落盘，避免渲染层还没保存就退出、下次启动重复判定
-      if (vrrDropped || codecMigratedNow || decFollowMigrated || pairingSecretMigrated || pairingSecretPlainRemoved) writeNow(true);
+      if (vrrDropped || codecMigratedNow || decFollowMigrated || codecModeFilled || pairingSecretMigrated || pairingSecretPlainRemoved) writeNow(true);
     } catch (err) {
       if (err && err.code === 'ENOENT') {
         // 全新安装：不给假设备，列表空着等用户添加
