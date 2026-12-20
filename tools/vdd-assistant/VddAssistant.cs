@@ -1049,11 +1049,19 @@ namespace SunMoonLink.VddAssistant
 
         // 0.3-42 格式：头行补 screens_total= / screens_on=，每块屏末尾补 attached= / mode_ok=。
         // 旧格式（7 列）仍然能读：解析端缺列按 attached=1 / mode_ok=1 处理。
+        // 0.3-44：头行插 mode=extend|exclusive（顺序定死 at → deviceState → mode → lastEnd），
+        // deviceState 仍写「恢复目标」（启用前状态，正常是 disabled），不写 enabled。
         public static string Serialize(List<Screen> screens, string deviceState, string lastEnd)
+        {
+            return Serialize(screens, deviceState, lastEnd, "extend");
+        }
+
+        public static string Serialize(List<Screen> screens, string deviceState, string lastEnd, string mode)
         {
             var sb = new StringBuilder();
             sb.AppendLine("at=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             sb.AppendLine("deviceState=" + deviceState);
+            sb.AppendLine("mode=" + (string.IsNullOrEmpty(mode) ? "extend" : mode));
             sb.AppendLine("lastEnd=" + lastEnd);
             sb.AppendLine("screens_total=" + screens.Count);
             sb.AppendLine("screens_on=" + screens.Count(s => s.Attached));
@@ -1072,6 +1080,8 @@ namespace SunMoonLink.VddAssistant
         public sealed class Data
         {
             public string At, DeviceState, LastEnd;
+            /// <summary>0.3-44：extend / exclusive。旧快照没有这一行 → 空，由调用方按「有摘屏=独占残留」判。</summary>
+            public string Mode;
             public int ScreensTotal = -1, ScreensOn = -1;
             public List<Screen> Screens = new List<Screen>();
         }
@@ -1098,6 +1108,7 @@ namespace SunMoonLink.VddAssistant
                 var val = line.Substring(idx + 1);
                 if (key == "at") d.At = val;
                 else if (key == "deviceState") d.DeviceState = val;
+                else if (key == "mode") d.Mode = val;
                 else if (key == "lastEnd") d.LastEnd = val;
                 else if (key == "screens_total") { int v; if (int.TryParse(val, out v)) d.ScreensTotal = v; }
                 else if (key == "screens_on") { int v; if (int.TryParse(val, out v)) d.ScreensOn = v; }
@@ -1138,12 +1149,92 @@ namespace SunMoonLink.VddAssistant
             return d;
         }
 
+        /// <summary>
+        /// 0.3-44 P1：我方虚拟屏在桌面上的设备名（\\.\DISPLAYn）。
+        /// 按 HKLM 记录里的显示器硬件标记（如 MTT1337）反查，不按 ROOT\DISPLAY\000N 序号猜。
+        /// 用途：恢复目标=禁用时，这块屏「从桌面消失」是正确结果，不能算少屏、更不能置人工标记。
+        /// </summary>
+        internal static string OurDisplayName()
+        {
+            try
+            {
+                var ident = VddIdentity.Read();
+                var marker = ident.HardwareMarker;
+                if (string.IsNullOrEmpty(marker)) return "";
+                for (uint i = 0; i < 16; i++)
+                {
+                    var dd = new DISPLAY_DEVICE();
+                    dd.cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE));
+                    if (!EnumDisplayDevices(null, i, ref dd, 0)) break;
+                    var mon = new DISPLAY_DEVICE();
+                    mon.cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE));
+                    if (!EnumDisplayDevices(dd.DeviceName, 0, ref mon, 0)) continue;
+                    if (mon.DeviceID != null && mon.DeviceID.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0)
+                        return dd.DeviceName;
+                }
+            }
+            catch (Exception e) { Log.Warn("反查我方虚拟屏失败：" + e.Message); }
+            return "";
+        }
+
+        /// <summary>
+        /// 把「我方虚拟屏此刻叫 \\.\DISPLAYn」记下来。快照格式里没有接口路径，等设备按目标关掉之后
+        /// 就再也枚举不到它了，所以只能在设备还亮着的时候记一次；过期（>7 天）就不采信。
+        /// </summary>
+        internal static void RecordOurDisplay()
+        {
+            try
+            {
+                var name = OurDisplayName();
+                if (name.Length == 0) return;
+                string mon = "";
+                try { mon = VddIdentity.Read().MonitorInstanceId ?? ""; } catch { }
+                File.WriteAllText(AssistantService.OurDisplayFile,
+                    name + "|" + mon + "|" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Encoding.UTF8);
+                Log.Info("记下我方虚拟屏：" + name + "（恢复目标=禁用时它从桌面消失属正常，不算少屏）");
+            }
+            catch (Exception e) { Log.Warn("记我方虚拟屏失败：" + e.Message); }
+        }
+
+        internal static string RecordedOurDisplay()
+        {
+            try
+            {
+                if (!File.Exists(AssistantService.OurDisplayFile)) return "";
+                var parts = File.ReadAllText(AssistantService.OurDisplayFile).Trim().Split('|');
+                var name = parts.Length > 0 ? parts[0].Trim() : "";
+                if (name.Length == 0) return "";
+                DateTime at;
+                if (parts.Length > 2 && DateTime.TryParse(parts[2], out at) && (DateTime.Now - at).TotalDays > 7)
+                {
+                    Log.Warn("我方虚拟屏记录已过期（" + parts[2] + "），不采信");
+                    return "";
+                }
+                return name;
+            }
+            catch { return ""; }
+        }
+
         // 在交互会话里先把被摘掉的屏装回（CCD），再把分辨率/刷新率/位置/主屏套回去。
         // 返回失败项列表（空 = 全部成功）；屏数少于快照一定算失败（不许把少一块屏当成功）。
         public static List<string> Replay(Data snapshot)
         {
             var errors = new List<string>();
             var before = snapshot.ScreensOn >= 0 ? snapshot.ScreensOn : snapshot.Screens.Count(s => s.Attached);
+            // 0.3-44 P1：恢复目标是「禁用我方虚拟屏」时，快照里它 attached=1（那是会话进行中），
+            // 恢复后它不在桌面才是对的。以前把它算进「少屏」→ 回放 exit=2 → 无脑置 needs_manual，
+            // 11:19:20 那次就是这么误伤的（物理上其实恢复成功）。
+            var targetDisabled = string.Equals(snapshot.DeviceState, "disabled", StringComparison.OrdinalIgnoreCase);
+            var ourDev = "";
+            if (targetDisabled)
+            {
+                ourDev = RecordedOurDisplay();                       // 关屏后枚举不到，只能靠「亮着时记的名字」
+                if (ourDev.Length == 0) ourDev = OurDisplayName();   // 兜底：万一设备此刻还亮着
+                if (ourDev.Length > 0 && !snapshot.Screens.Any(x => string.Equals(x.Device, ourDev, StringComparison.OrdinalIgnoreCase)))
+                    ourDev = "";                                     // 快照里本来就没它，不用特判
+            }
+            if (ourDev.Length > 0)
+                Log.Info("恢复目标=disabled：我方虚拟屏 " + ourDev + " 不参与「装回/少屏」判定");
 
             // 1) 装回屏：这一步必须在这里做 —— 恢复是跑在交互会话里的，session 0 的助手做不了拓扑
             string attachDetail;
@@ -1158,6 +1249,11 @@ namespace SunMoonLink.VddAssistant
                 if (!s.Attached) continue;
                 if (!nowAttached.Contains(s.Device))
                 {
+                    if (ourDev.Length > 0 && string.Equals(s.Device, ourDev, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Log.Warn("回放跳过 " + s.Device + "（我方虚拟屏；恢复目标是 disabled，它不在桌面才是对的）");
+                        continue;
+                    }
                     errors.Add("屏幕未挂上: " + s.Device + "（装回后仍不在桌面）");
                     continue;
                 }
@@ -1187,9 +1283,16 @@ namespace SunMoonLink.VddAssistant
             var onNow = new HashSet<string>(Capture().Where(s => s.Attached).Select(s => s.Device), StringComparer.OrdinalIgnoreCase);
             var snapDevices = new HashSet<string>(snapshot.Screens.Select(s => s.Device), StringComparer.OrdinalIgnoreCase);
             var wantedOn = snapshot.Screens.Where(s => s.Attached).ToList();
-            var landed = wantedOn.Count(s => onNow.Contains(s.Device));
+            // 我方虚拟屏在「恢复目标=disabled」时按「已到位」计：它本来就该从桌面消失
+            var oursGone = ourDev.Length > 0
+                ? wantedOn.Where(s => string.Equals(s.Device, ourDev, StringComparison.OrdinalIgnoreCase)
+                                      && !onNow.Contains(s.Device)).ToList()
+                : new List<Screen>();
+            var landed = wantedOn.Count(s => onNow.Contains(s.Device)) + oursGone.Count;
             var wantCount = wantedOn.Count > 0 ? wantedOn.Count : before;
-            var missing = wantedOn.Where(s => !onNow.Contains(s.Device)).Select(s => s.Device).ToList();
+            var missing = wantedOn.Where(s => !onNow.Contains(s.Device))
+                                  .Where(s => !(ourDev.Length > 0 && string.Equals(s.Device, ourDev, StringComparison.OrdinalIgnoreCase)))
+                                  .Select(s => s.Device).ToList();
             var extra = onNow.Where(d => !snapDevices.Contains(d))
                              .OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToList();
             var cameBack = onNow.Where(d => snapDevices.Contains(d)
@@ -1365,6 +1468,11 @@ namespace SunMoonLink.VddAssistant
             if (cmd == "disarm") return AssistantService.Disarm();
             // 0.3-42 返工：交互会话装回失败时置人工标记（服务以 SYSTEM 写，交互会话没有目录权限保证）
             if (cmd == "needs_manual") return AssistantService.SetNeedsManual(string.Join("|", fields.Skip(2)));
+            // 0.3-44：这三条也不针对「我方设备」，必须在 Target.Resolve 之前处理 ——
+            // 开机自检写原拓扑摘要/待回放待办时，设备可能正处在 1167 断开态，Resolve 会直接失败。
+            if (cmd == "topology") return AssistantService.SaveTopology(string.Join("|", fields.Skip(2)));
+            if (cmd == "pending_replay") return AssistantService.SetPendingReplay(string.Join("|", fields.Skip(2)));
+            if (cmd == "clear_pending_replay") return AssistantService.ClearPendingReplay();
             string why;
             var target = Target.Resolve(out why);
             if (target == null)
@@ -1546,6 +1654,8 @@ namespace SunMoonLink.VddAssistant
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SunMoonLink", "VddAssistant");
         public static readonly string SnapshotFile = Path.Combine(RootDir, "session-snapshot.txt");
         public static readonly string LogFile = Path.Combine(RootDir, "assistant.log");
+        /// <summary>「我方虚拟屏此刻叫 \\.\DISPLAYn」的记录（关屏后枚举不到，只能提前记）。</summary>
+        public static readonly string OurDisplayFile = Path.Combine(RootDir, "our-display.txt");
         public static readonly string TokenFile = Path.Combine(RootDir, "pipe.token");
 
         private IntPtr _pipe = IntPtr.Zero;
@@ -1568,6 +1678,10 @@ namespace SunMoonLink.VddAssistant
             var deadline = new System.Threading.Thread(DeadlineLoop) { IsBackground = true };
             deadline.Start();
             Log.Info("硬上限线程已起：默认 " + DefaultDeadlineSec + "s，心跳窗口 120s（主机死了由它们兜底）");
+            // 0.3-44 P2：待回放待办线程 —— 开机黑屏时拓扑做不了，等有人登录再补跑一次 replay
+            var pending = new System.Threading.Thread(LoginWatchLoop) { IsBackground = true };
+            pending.Start();
+            Log.Info("待回放线程已起：有 pending-replay.flag 且出现活动交互会话时补跑 --in-session replay（30s 一轮）");
         }
 
         // ---------- 0.3-42 T03：独占资格闸门 ----------
@@ -1760,13 +1874,42 @@ namespace SunMoonLink.VddAssistant
         internal static string GuardOkFilePath { get { return GuardOkFile; } }
         internal static string GuardStopFilePath { get { return GuardStopFile; } }
 
+        /// <summary>
+        /// 0.3-44 P1：回执文件里带上守门进程 PID（格式 pid|时间），服务才能判断「写回执的那个实例是否还活着」。
+        /// 旧格式（纯时间戳）解析失败 → 当过期，重生一个。
+        /// </summary>
+        private static int GuardAlivePid()
+        {
+            try
+            {
+                if (!File.Exists(GuardOkFile)) return 0;
+                var first = File.ReadAllText(GuardOkFile).Trim().Split('|')[0].Trim();
+                int pid;
+                if (!int.TryParse(first, out pid) || pid <= 0) return 0;
+                var p = System.Diagnostics.Process.GetProcessById(pid);
+                if (p == null || p.HasExited) return 0;
+                if (!string.Equals(p.ProcessName, "VddAssistant", StringComparison.OrdinalIgnoreCase)) return 0;
+                return pid;
+            }
+            catch { return 0; }
+        }
+
         /// <summary>起交互会话里的热键守门进程（session 0 里 RegisterHotKey 收不到桌面按键，这条实测过）。</summary>
         private static bool StartHotkeyGuard()
         {
             try
             {
-                if (File.Exists(GuardOkFile)) File.Delete(GuardOkFile);
+                // 0.3-44 P1 修：先看有没有「已经在跑」的守门实例（自查/重连会连着打多次 arm）。
+                // 以前每次都新起一个 → 新实例 RegisterHotKey 撞 1409（已被注册）→ 3s 等不到回执 → 假报 unavailable，
+                // 而 Start 又先把 ok 文件删了，把活着的那个也一起判死。2026-12-20 12:37:26~43 连续 5 次就是这么来的。
                 if (File.Exists(GuardStopFile)) File.Delete(GuardStopFile);
+                var alive = GuardAlivePid();
+                if (alive > 0)
+                {
+                    Log.Info("hotkey_guard=ok（复用已在跑的守门进程 pid=" + alive + "，不重复注册）");
+                    return true;
+                }
+                if (File.Exists(GuardOkFile)) File.Delete(GuardOkFile);
                 var sid = WTSGetActiveConsoleSessionId();
                 if (sid == 0xFFFFFFFF) { Log.Warn("hotkey_guard=unavailable：没有活动 console 会话"); return false; }
                 int ec; string why;
@@ -1775,12 +1918,17 @@ namespace SunMoonLink.VddAssistant
                     Log.Warn("hotkey_guard=unavailable：" + why);
                     return false;
                 }
-                for (var i = 0; i < 30; i++)
+                // 5s（原 3s）：CreateProcessAsUser + .NET 起进程本身要几百毫秒，机器忙时 3s 不够
+                for (var i = 0; i < 50; i++)
                 {
-                    if (File.Exists(GuardOkFile)) { Log.Info("hotkey_guard=ok（Ctrl+Alt+Shift+F 已注册在交互会话）"); return true; }
+                    if (GuardAlivePid() > 0)
+                    {
+                        Log.Info("hotkey_guard=ok（Ctrl+Alt+Shift+F 已注册在交互会话 pid=" + GuardAlivePid() + "）");
+                        return true;
+                    }
                     System.Threading.Thread.Sleep(100);
                 }
-                Log.Warn("hotkey_guard=unavailable：3s 内没等到注册成功回执");
+                Log.Warn("hotkey_guard=unavailable：5s 内没等到注册成功回执");
                 return false;
             }
             catch (Exception e)
@@ -1792,7 +1940,17 @@ namespace SunMoonLink.VddAssistant
 
         private static void StopHotkeyGuard()
         {
-            try { File.WriteAllText(GuardStopFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Encoding.UTF8); }
+            try
+            {
+                File.WriteAllText(GuardStopFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Encoding.UTF8);
+                // 等守门进程自己退（它 200ms 轮询一次停止标记），退干净再清回执，别留下「ok 在、进程没了」的假状态
+                for (var i = 0; i < 10; i++)
+                {
+                    if (GuardAlivePid() == 0) break;
+                    System.Threading.Thread.Sleep(100);
+                }
+                if (GuardAlivePid() == 0 && File.Exists(GuardOkFile)) File.Delete(GuardOkFile);
+            }
             catch (Exception e) { Log.Warn("写 hotkey-guard 停止标记失败：" + e.Message); }
         }
 
@@ -1906,34 +2064,48 @@ namespace SunMoonLink.VddAssistant
             try
             {
                 string w;
+                // 0.3-44 P1：先趁设备还亮着记下我方虚拟屏名字 —— 关掉之后枚举不到，
+                // 回放就没法把它和「真少了一块物理屏」区分开（11:19:20 那次误伤的根因）。
+                try
+                {
+                    var sidPre = WTSGetActiveConsoleSessionId();
+                    int ecPre; var whyPre = "";
+                    if (sidPre != 0xFFFFFFFF && RunInSession(sidPre, "--in-session our-display", true, out ecPre, out whyPre))
+                        Log.Info("[VDD] 收尾前已记下我方虚拟屏名字（exit=" + ecPre + "）");
+                    else
+                        Log.Warn("[VDD] 收尾前记我方虚拟屏名字没跑成（" + whyPre + "），回放按「快照里每块屏都必须回来」严格判");
+                }
+                catch (Exception e2) { Log.Warn("[VDD] 收尾前记名字异常：" + e2.Message); }
                 var ok = RestoreDeviceState(out w);
                 Log.Warn("助手自行恢复（" + why + "）：设备态=" + (ok ? "已按快照恢复" : "失败 " + w));
             }
             catch (Exception e) { Log.Error("助手自行恢复：设备态异常 " + e.Message); }
+            // 0.3-44 P1：这里不再「无脑置 needs_manual」。原则：
+            //   · 可重试的失败（还没人登录、交互会话还没起来）→ 只记「待回放」待办，让 LoginWatchLoop 60s 一轮补跑；
+            //   · 真·救不回来（回放跑起来了、复核确实少了物理屏）→ 由回放子进程按复核结果置标记。
+            //   以前两条都直接置，11:19:20 那次「回放 exit=2」其实就是我方虚拟屏按目标消失了，误伤。
             var sid = WTSGetActiveConsoleSessionId();
             if (sid == 0xFFFFFFFF)
             {
-                Log.Error("助手自行恢复：没有活动 console 会话，显示回放做不了（等人工）");
-                SetNeedsManual("assistant " + why + "：无交互会话，装回/回放未完成");
+                Log.Error("助手自行恢复：没有活动 console 会话（可重试）→ 记待回放待办，不置人工标记");
+                WritePendingReplayLocal("assistant " + why + "：无交互会话");
                 return;
             }
             int ec; string why2;
             if (!RunInSession(sid, "--in-session replay", true, out ec, out why2))
             {
-                Log.Error("助手自行恢复：交互会话回放起不来（" + why2 + "）");
-                SetNeedsManual("assistant " + why + "：交互会话回放起不来（" + why2 + "）");
+                Log.Error("助手自行恢复：交互会话回放起不来（" + why2 + "，可重试）→ 记待回放待办，不置人工标记");
+                WritePendingReplayLocal("assistant " + why + "：进会话失败 " + why2);
+                return;
             }
-            else if (ec == 0)
+            if (ec == 0)
             {
                 Log.Warn("助手自行恢复：交互会话回放 exit=0（装回并复核通过）");
+                ClearPendingReplay();
+                return;
             }
-            else
-            {
-                // 2 = 少屏/装回失败：绝不当成功，置人工标记，lastEnd 保持 dirty（mark_restored 没被调用）
-                Log.Error("[VDD] restore: 装回屏失败（assistant " + why + " 触发）交互会话回放 exit=" + ec
-                          + "，已置人工标记 vdd_needs_manual=1，lastEnd 保持 dirty");
-                SetNeedsManual("assistant " + why + "：回放 exit=" + ec + "（少屏/装回失败）");
-            }
+            Log.Error("[VDD] 回放 exit=" + ec + "（assistant " + why + " 触发）：父进程不重复置人工标记，"
+                      + "置不置由回放子进程按「物理屏是否真少」的复核结果决定");
         }
 
         protected override void OnStop()
@@ -2053,6 +2225,161 @@ namespace SunMoonLink.VddAssistant
             File.WriteAllText(SnapshotFile, text, Encoding.UTF8);
         }
 
+        // ---------- 0.3-44 P2：原拓扑摘要 + 「登录后补回放」待办 ----------
+
+        /// <summary>开机黑屏 → 有人登录 → 屏回来：这条闭环的待办文件。存在 = 还没补跑过。</summary>
+        public static string PendingReplayFile { get { return Path.Combine(RootDir, "pending-replay.flag"); } }
+
+        /// <summary>
+        /// 落盘原拓扑摘要 vdd-topology-&lt;at&gt;.json（host 在摘屏之前生成，服务以 SYSTEM 写）。
+        /// 只靠快照头一行 mode=exclusive，重启后没有「原拓扑」这个依据，物理屏装不回去。
+        /// </summary>
+        public static string SaveTopology(string payloadB64)
+        {
+            try
+            {
+                Directory.CreateDirectory(RootDir);
+                var payload = string.IsNullOrEmpty(payloadB64) ? "" : Encoding.UTF8.GetString(Convert.FromBase64String(payloadB64));
+                if (payload.Length == 0)
+                {
+                    Log.Error("topology：载荷为空，拒绝写空摘要");
+                    return "ERR|topology payload empty";
+                }
+                var at = "";
+                var m = System.Text.RegularExpressions.Regex.Match(payload, "\"at\"\\s*:\\s*\"([^\"]*)\"");
+                if (m.Success) at = m.Groups[1].Value;
+                if (at.Length == 0) at = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                // 文件名用 at（换掉 Windows 文件名非法字符：: 和空格）
+                var stamp = at.Replace("-", "").Replace(":", "").Replace(" ", "-");
+                var path = Path.Combine(RootDir, "vdd-topology-" + stamp + ".json");
+                File.WriteAllText(path, payload, Encoding.UTF8);
+                PruneTopology(10);
+                Log.Info("原拓扑摘要已落盘：" + Path.GetFileName(path) + "（" + payload.Length + " 字节）");
+                return "OK|" + Path.GetFileName(path);
+            }
+            catch (Exception e)
+            {
+                Log.Error("写原拓扑摘要失败：" + e.Message);
+                return "ERR|" + e.Message;
+            }
+        }
+
+        /// <summary>
+        /// 可重试的恢复失败：只记「登录后补回放」待办（LoginWatchLoop 60s 一轮自动补跑），不惊动人。
+        /// 与 SetNeedsManual 的分工：needs_manual 表示「试了确定救不回来」，这条表示「再等等就好了」。
+        /// </summary>
+        private static void WritePendingReplayLocal(string why)
+        {
+            try
+            {
+                Directory.CreateDirectory(RootDir);
+                File.WriteAllText(PendingReplayFile,
+                    "set_at=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + Environment.NewLine
+                    + "why=" + why + Environment.NewLine, Encoding.UTF8);
+                Log.Warn("待回放待办已写（可重试，不置人工标记）：" + why);
+            }
+            catch (Exception e) { Log.Warn("写待回放待办失败：" + e.Message); }
+        }
+
+        /// <summary>只留最近 10 份摘要，别把 ProgramData 撑爆。</summary>
+        private static void PruneTopology(int keep)
+        {
+            try
+            {
+                var files = new DirectoryInfo(RootDir).GetFiles("vdd-topology-*.json");
+                if (files.Length <= keep) return;
+                Array.Sort(files, delegate(FileInfo a, FileInfo b) { return b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc); });
+                for (var i = keep; i < files.Length; i++)
+                {
+                    try { files[i].Delete(); } catch { }
+                }
+            }
+            catch (Exception e) { Log.Warn("清理旧拓扑摘要失败：" + e.Message); }
+        }
+
+        /// <summary>写「待回放」待办（含 at/mode/屏清单摘要），等有人登录后由 LoginWatchLoop 补跑。</summary>
+        public static string SetPendingReplay(string payloadB64)
+        {
+            try
+            {
+                Directory.CreateDirectory(RootDir);
+                var payload = string.IsNullOrEmpty(payloadB64) ? "" : Encoding.UTF8.GetString(Convert.FromBase64String(payloadB64));
+                if (payload.Length == 0) payload = "set_at=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + Environment.NewLine;
+                File.WriteAllText(PendingReplayFile, payload, Encoding.UTF8);
+                Log.Warn("待回放待办已写：" + PendingReplayFile);
+                return "OK|pending-replay written";
+            }
+            catch (Exception e)
+            {
+                Log.Error("写待回放待办失败：" + e.Message);
+                return "ERR|" + e.Message;
+            }
+        }
+
+        public static string ClearPendingReplay()
+        {
+            try
+            {
+                if (File.Exists(PendingReplayFile))
+                {
+                    File.Delete(PendingReplayFile);
+                    Log.Info("待回放待办已清（登录后补回放已完成）");
+                }
+                return "OK|pending-replay cleared";
+            }
+            catch (Exception e)
+            {
+                Log.Error("清待回放待办失败：" + e.Message);
+                return "ERR|" + e.Message;
+            }
+        }
+
+        /// <summary>
+        /// 0.3-44 P2：「开机黑屏 → 有人登录 → 屏回来」的闭环。
+        /// 服务在 session 0 时拓扑做不了（EnumDisplayDevices 返回 0 块屏），所以只在**出现活动交互会话**时补跑一次
+        /// --in-session replay；补跑成功才清待办，失败保持待办 + dirty（绝不当成功）。
+        /// 这不是第四条恢复路径：责任矩阵仍是「设备态=助手/宿主兜底，拓扑=交互会话」，只是把「会话出现」当触发条件。
+        /// </summary>
+        private static void LoginWatchLoop()
+        {
+            var lastTryUtc = DateTime.MinValue;
+            while (true)
+            {
+                System.Threading.Thread.Sleep(30000);
+                try
+                {
+                    if (!File.Exists(PendingReplayFile)) continue;
+                    var sid = WTSGetActiveConsoleSessionId();
+                    if (sid == 0xFFFFFFFF) continue;
+                    if (string.IsNullOrWhiteSpace(QuerySessionString(sid, WTSUserName))) continue;
+                    if (QuerySessionInt(sid, WTSConnectState) != WTSActive) continue;
+                    if ((DateTime.UtcNow - lastTryUtc).TotalSeconds < 60) continue;
+                    lastTryUtc = DateTime.UtcNow;
+                    Log.Warn("pending-replay：检测到活动交互会话 session=" + sid + "，补跑一次 --in-session replay");
+                    int ec;
+                    string why;
+                    if (!RunInSession(sid, "--in-session replay", true, out ec, out why))
+                    {
+                        Log.Error("pending-replay：进会话跑 replay 起不来（" + why + "），60s 后重试");
+                        continue;
+                    }
+                    if (ec == 0)
+                    {
+                        ClearPendingReplay();
+                        Log.Warn("pending-replay：登录后补回放完成（exit=0），快照由 replay 自己标 clean");
+                    }
+                    else
+                    {
+                        Log.Error("pending-replay：补回放 exit=" + ec + "（装回/复核未过），保持待办与 dirty，60s 后重试");
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log.Warn("pending-replay 线程异常：" + e.Message);
+                }
+            }
+        }
+
         public static void RunInteractive()
         {
             Log.Init(LogFile);
@@ -2081,6 +2408,8 @@ namespace SunMoonLink.VddAssistant
             var text = SunMoonLink.VddAssistant.Snapshot.Serialize(screens, state, "dirty");
             Log.Info("交互会话采集快照：screen_total=" + screens.Count + " 挂着=" + screens.Count(s => s.Attached)
                      + " 被摘=" + screens.Count(s => !s.Attached) + " 设备态=" + state);
+            // 顺手记下我方虚拟屏名字（设备此刻亮着才记得到；关掉之后枚举不到，回放判定要用）
+            SunMoonLink.VddAssistant.Snapshot.RecordOurDisplay();
             var reply = PipeCall("snapshot", Convert.ToBase64String(Encoding.UTF8.GetBytes(text)));
             Console.WriteLine(reply);
             return reply.StartsWith("OK") ? "OK" : reply;
@@ -2123,6 +2452,14 @@ namespace SunMoonLink.VddAssistant
             Console.WriteLine(PipeCall("snapshot", Convert.ToBase64String(Encoding.UTF8.GetBytes(freshText))));
             Log.Info("显示回放完成并复核通过，快照已按恢复后现状重写：屏数=" + after.Count(s => s.Attached)
                      + "（快照 screens_on=" + beforeOn + "，attached_off=" + data.Screens.Count(s => !s.Attached) + "）");
+            return "OK";
+        }
+
+        // 0.3-44 P1：关屏前先把我方虚拟屏名字记下来（设备一亮着就能枚举到，关掉就没了）
+        public static string RecordOurDisplay()
+        {
+            Log.Init(AssistantService.LogFile);
+            SunMoonLink.VddAssistant.Snapshot.RecordOurDisplay();
             return "OK";
         }
 
@@ -2177,14 +2514,18 @@ namespace SunMoonLink.VddAssistant
         {
             Log.Init(AssistantService.LogFile);
             const int id = 0x4242;
+            var self = System.Diagnostics.Process.GetCurrentProcess().Id;
             // MOD_ALT=1 | MOD_CONTROL=2 | MOD_SHIFT=4，VK_F=0x46
             if (!RegisterHotKey(IntPtr.Zero, id, 1 | 2 | 4, 0x46))
             {
-                Log.Warn("hotkey-guard：RegisterHotKey(Ctrl+Alt+Shift+F) 失败 err=" + Marshal.GetLastWin32Error());
-                Console.WriteLine("ERR|register");
-                return "ERR|register";
+                var err = Marshal.GetLastWin32Error();
+                // 1409 = ERROR_HOTKEY_ALREADY_REGISTERED：别的守门实例还占着这个热键
+                Log.Warn("hotkey-guard：RegisterHotKey(Ctrl+Alt+Shift+F) 失败 err=" + err);
+                Console.WriteLine(err == 1409 ? "ERR|already_running" : "ERR|register");
+                return err == 1409 ? "OK|already_running" : "ERR|register";
             }
-            try { File.WriteAllText(AssistantService.GuardOkFilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Encoding.UTF8); }
+            // 回执带自己的 PID：服务靠它判断「写回执的实例还活着吗」，不再只看文件在不在
+            try { File.WriteAllText(AssistantService.GuardOkFilePath, self + "|" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), Encoding.UTF8); }
             catch (Exception e) { Log.Warn("hotkey-guard 写回执失败: " + e.Message); }
             Log.Info("hotkey-guard：Ctrl+Alt+Shift+F 已注册（交互会话内），等待用户强制恢复");
             var started = DateTime.UtcNow;
@@ -2238,6 +2579,16 @@ namespace SunMoonLink.VddAssistant
             }
         done:
             UnregisterHotKey(IntPtr.Zero, id);
+            // 只删自己那份回执：别把新一代守门进程刚写的 ok 抹掉
+            try
+            {
+                if (File.Exists(AssistantService.GuardOkFilePath))
+                {
+                    var first = File.ReadAllText(AssistantService.GuardOkFilePath).Trim().Split('|')[0].Trim();
+                    if (first == self.ToString()) File.Delete(AssistantService.GuardOkFilePath);
+                }
+            }
+            catch { }
             return fired ? "OK" : "OK|stopped";
         }
 
@@ -2434,6 +2785,8 @@ namespace SunMoonLink.VddAssistant
                                 return InSession.Probe(args.Length >= 3 ? args[2] : null) == "OK" ? 0 : 1;
                             case "hotkey-guard":
                                 return InSession.HotkeyGuard() == "OK" ? 0 : 1;
+                            case "our-display":
+                                return InSession.RecordOurDisplay() == "OK" ? 0 : 1;
                             case "detach":
                                 // 演练用：--in-session detach \\.\DISPLAY2 --drill 把屏摘掉（等价独占关屏那一下）。
                                 // 这是能真改拓扑的入口，生产环境不该随手能调 → 必须显式带 --drill（vdd_dev_mode 侧由 host 管 dryrun）。
