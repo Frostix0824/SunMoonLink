@@ -1821,6 +1821,8 @@ async function reconnectSession(key, payload = {}, opts = {}) {
   // 0.3-15 S0.2：bwReuse 只用于把「重连沿用上一场已选码率」与「用户手动选档」在日志上分开，
   // 不参与任何判定：挂载参数、码率原值、透传逻辑一处都没动。
   const mountOpts = { ...base, bwReuse: true };
+  /* 0.3-47 收口卡 2.2：「重新连接」也是用户手动点，同样要先清 host 的 vdd_needs_manual（见 doMount 里 opts.manual 那段） */
+  if (manual) mountOpts.manual = true;
   if (payload && payload.slot) mountOpts.slot = payload.slot;
   const host = mountOpts.host || process.env.SML_STREAM_HOST || '';
   // 重连前确认旧 smcore 真的退出（stopSession 等 exit），否则会有两个进程连同一台主机。
@@ -2616,22 +2618,49 @@ function registerIpc() {
        任何一步失败都在这里返回错误，不 spawn smcore —— 会话开始前就拒绝，
        不会出现「显示已连接、画面是黑的」。 */
     if (vddWanted(opts)) {
+      /* 0.3-47 E6：心跳先起，再打 prepare（以前只在 prepare 成功后才起）。
+         死掉的是「自动重试 prepare」这件事，不是「客户端还活着」这个事实 ——
+         进了 dead 就停心跳，被控端 90s 后会判客户端失联自动收屏，
+         用户稍后手动再点串流时屏已经没了，E2-2（断开会话再登录）也就永远做不成。
+         心跳的停止点仍然是会话收尾：vddRestoreIfArmed / 客户端「恢复显示」成功。 */
+      startVddBeat(host);
+      /* 0.3-47 收口卡 2.2：用户手动点的这一路（开始串流 / 重新连接），先清掉上次留下的
+         vdd_needs_manual —— 否则 prepare 成功也白搭：host tick 见到 needs_manual=1 就一直跳过，
+         界面停在「已加屏但不自动补」的半死状态，用户只能再去找入口。 */
+      if (opts.manual) {
+        const cm = await vddClearManual(host, 'client_manual_retry:' + key);
+        if (cm.ok) writeRenderLog(`mount(${key}) 手动重试：人工标记已清，继续 prepare`);
+      }
       const prep = await vddPrepare(host, opts);
       if (!prep.ok) {
         writeRenderLog(`mount(${key}) 虚拟屏不可用，拒绝开始会话: ${prep.error}${prep.detail ? '｜' + prep.detail : ''}`);
+        /* 0.3-47 P2 D：加屏失败一律按终态。
+           除了「压根连不上被控端」（网络抖动，值得自动重试）以外，prepare 失败都是被控端
+           加屏这一步没成（再分 11 秒一轮去砸它只是空转）；目标机没人登录（session）还是原样。
+           终态 → 渲染层进 dead 常驻、只提示一次，等用户手动点串流再清 dead 重试。 */
+        const unreachable = prep.reached === false;
+        const noSession = prep.step === 'session' || /no_interactive_session/.test(String(prep.error || ''));
+        const code = noSession ? 'no_interactive_session' : 'vdd_add_screen';
+        const terminal = noSession || !unreachable;
+        if (terminal) {
+          writeRenderLog(`mount(${key}) 终态：${code}（step=${prep.step || 'unknown'}），不再自动重试（等用户手动点）`);
+          appLog('WARN', `[VDD] mount(${key}) 终态：${code}（step=${prep.step || 'unknown'}），不再自动重试`);
+        }
         // 0.3-45 修 C：主机没人登录时，把 host 给的那句人话（登录后自动恢复显示）原样交给现有错误提示
         return {
           ok: false,
           error: prep.error,
           detail: prep.detail || '',
           vddStep: prep.step || 'unknown',
+          terminal,
+          code,
           mode: 'extend'
         };
       }
       vddArmed = { host, detail: prep.detail, target: prep.target };
       // 0.3-44 P1：从切成功这一刻起给被控端持续打心跳 —— 第二道看门狗靠它区分
       // 「客户端还活着只是没画面」和「客户端已经没了」。会话收尾/失败统一在 vddRestoreIfArmed 里停。
-      startVddBeat(host);
+      // 0.3-47 E6：上面进 prepare 之前已经起过了，这里不再重复（startVddBeat 内部会先停再起，纯净起见去掉）
     }
     const hwnd = hwndToHex(w.getNativeWindowHandle());
     renderHostHwnd = hwnd;
@@ -3751,17 +3780,17 @@ function vddFailureText(r) {
 }
 
 async function vddStatus(host) {
-  if (!host) return { ok: false, error: '没有主机地址' };
+  if (!host) return { ok: false, error: '没有主机地址', reached: false };
   const r = await peerHttps(host, '/sml/vdd/status', { method: 'GET', timeout: 8000 });
-  if (!r.reached) return { ok: false, error: vddFailureText(r) };
+  if (!r.reached) return { ok: false, error: vddFailureText(r), reached: false };
   if (r.json && r.json.ok) return { ok: true, detail: r.json.detail || '', target: r.json.target || '' };
-  return { ok: false, error: vddFailureText(r), step: (r.json && r.json.step) || 'status' };
+  return { ok: false, error: vddFailureText(r), step: (r.json && r.json.step) || 'status', reached: true };
 }
 
 async function vddPrepare(host, opts) {
   const st = await vddStatus(host);
   // 备注：host 侧的 /sml/vdd/status 失败时自己就带「虚拟屏不可用：」前缀了，这里别再加一遍
-  if (!st.ok) return { ok: false, step: st.step || 'status', error: st.error || '虚拟屏不可用' };
+  if (!st.ok) return { ok: false, step: st.step || 'status', error: st.error || '虚拟屏不可用', reached: st.reached !== false };
   const vdd = (opts && opts.vdd) || {};
   /* 0.3-42 T03：mode 必须透传到 host —— 之前只发 width/height/hz，独占档在 host 侧根本收不到。
      extend 是常规档；physlock / exclusive 由 host 先做会话资格判断再拒；dryrun 只在演练脚本里用。 */
@@ -3797,6 +3826,19 @@ async function vddConfirm(host, key, firstFrameAt) {
   appLog(ok ? 'INFO' : 'WARN',
     `[VDD] confirm: ${ok ? '首帧已确认，看门狗已 disarm，助手硬上限已续' : '首帧确认发送失败（看门狗仍会超时恢复）：' + vddFailureText(r)}`);
   return { ok, key };
+}
+
+/** 0.3-47 收口卡 2.2：手动重试前清 vdd_needs_manual。
+ *  以前客户端只读不写（main/index.js 旧注释：只从 detail 里读 vdd_needs_manual=1），
+ *  横幅让人「清标记」却没有任何入口，只能人工删文件。host 侧 0.3-47 已放开「已配对客户端」这条通道。
+ *  清失败不拦路：prepare 自己会再报一次，别让用户点了没反应。 */
+async function vddClearManual(host, why) {
+  if (!host) return { ok: false, error: '没有主机地址' };
+  const r = await peerHttps(host, '/sml/vdd/clear-manual', { body: { reason: why || 'client_manual_retry' }, timeout: 8000 });
+  const ok = !!(r.reached && r.json && r.json.ok);
+  appLog(ok ? 'INFO' : 'WARN',
+    `[VDD] 手动重试前清人工标记：${ok ? '已清（' + (r.json.detail || '') + '）' : '没清成（忽略，继续 prepare）：' + vddFailureText(r)}`);
+  return { ok, text: r.json ? (r.json.detail || r.json.error || '') : vddFailureText(r) };
 }
 
 async function vddRestore(host, why) {

@@ -274,6 +274,129 @@ namespace SunMoonLink.VddAssistant
     }
 
     /// <summary>
+    /// 0.3-46 E3：我方虚拟屏的「实时」身份。只走 PnP（session 0 也能用），不碰记录里的旧 UID：
+    /// 先按硬件 ID 找我们的 adapter → 找它名下的 monitor 子节点 → 向 CM 要真实的设备接口路径。
+    /// 记录（HKLM\SOFTWARE\SunMoonLink\Vdd）只当辅助，实时拿不到时才回落到它。
+    /// </summary>
+    internal static class OurMonitor
+    {
+        public sealed class Live
+        {
+            public string AdapterInstanceId;
+            public string MonitorInstanceId;
+            public string InterfacePath;
+        }
+
+        private static readonly Guid GUID_DEVINTERFACE_MONITOR = new Guid("e6f07b5f-ee97-4a90-b076-33f57bf4eaa7");
+        private static readonly Guid GUID_DEVCLASS_MONITOR = new Guid("4d36e96e-e325-11ce-bfc1-08002be10318");
+        private const uint DIGCF_PRESENT = 0x02;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SP_DEVINFO_DATA
+        {
+            public uint cbClassGuid;
+            public Guid ClassGuid;
+            public uint DevInst;
+            public IntPtr Reserved;
+        }
+
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr SetupDiGetClassDevs(ref Guid classGuid, IntPtr enumerator, IntPtr hwnd, uint flags);
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        private static extern bool SetupDiEnumDeviceInfo(IntPtr set, uint index, ref SP_DEVINFO_DATA data);
+
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool SetupDiGetDeviceInstanceId(IntPtr set, ref SP_DEVINFO_DATA data,
+            StringBuilder id, uint size, out uint need);
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        private static extern bool SetupDiDestroyDeviceInfoList(IntPtr set);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Get_Parent(out uint parent, uint devInst, uint flags);
+
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint CM_Get_Device_ID(uint devInst, StringBuilder buffer, uint len, uint flags);
+
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint CM_Get_Device_Interface_List_Size(out uint len, ref Guid classGuid, string deviceId, uint flags);
+
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint CM_Get_Device_Interface_List(ref Guid classGuid, string deviceId,
+            StringBuilder buffer, uint bufferLen, uint flags);
+
+        /// <summary>找到我方屏此刻的 monitor 实例与真接口路径；找不到返回 null（调用方再回落记录）。</summary>
+        public static Live Resolve(out string why)
+        {
+            why = "";
+            var adapter = DeviceEnum.ByHardwareId(VddIdentity.AdapterHardwareId);
+            if (adapter.Count == 0) adapter = DeviceEnum.ByHardwareId(VddIdentity.AdapterHardwareId, true);
+            if (adapter.Count != 1)
+            {
+                why = "按硬件 ID " + VddIdentity.AdapterHardwareId + " 枚举到 " + adapter.Count + " 块适配器";
+                return null;
+            }
+            var adapterId = adapter[0].InstanceId;
+
+            var monClass = GUID_DEVCLASS_MONITOR;
+            IntPtr set = SetupDiGetClassDevs(ref monClass, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT);
+            if (set == IntPtr.Zero)
+            {
+                why = "枚举 monitor 类设备失败";
+                return null;
+            }
+            try
+            {
+                for (uint i = 0; ; i++)
+                {
+                    var data = new SP_DEVINFO_DATA { cbClassGuid = (uint)Marshal.SizeOf(typeof(SP_DEVINFO_DATA)) };
+                    if (!SetupDiEnumDeviceInfo(set, i, ref data)) break;
+                    var sb = new StringBuilder(512);
+                    uint need;
+                    if (!SetupDiGetDeviceInstanceId(set, ref data, sb, (uint)sb.Capacity, out need)) continue;
+                    var monId = sb.ToString();
+
+                    uint parent;
+                    if (CM_Get_Parent(out parent, data.DevInst, 0) != 0) continue;
+                    var pid = new StringBuilder(512);
+                    if (CM_Get_Device_ID(parent, pid, (uint)pid.Capacity, 0) != 0) continue;
+                    if (!string.Equals(pid.ToString(), adapterId, StringComparison.OrdinalIgnoreCase)) continue;
+
+                    var path = DeviceInterfacePath(monId);
+                    if (string.IsNullOrEmpty(path)) continue;
+                    return new Live { AdapterInstanceId = adapterId, MonitorInstanceId = monId, InterfacePath = path };
+                }
+                why = "我方适配器 " + adapterId + " 名下没有在线的 monitor 子节点";
+                return null;
+            }
+            finally { SetupDiDestroyDeviceInfoList(set); }
+        }
+
+        /// <summary>向 CM 要 monitor 的真实设备接口路径（不是拿记录里的 UID 拼字符串）。</summary>
+        public static string DeviceInterfacePath(string monitorInstanceId)
+        {
+            if (string.IsNullOrEmpty(monitorInstanceId)) return "";
+            try
+            {
+                uint len;
+                var guid = GUID_DEVINTERFACE_MONITOR;
+                if (CM_Get_Device_Interface_List_Size(out len, ref guid, monitorInstanceId, 0) != 0 || len == 0) return "";
+                var buf = new StringBuilder((int)len);
+                if (CM_Get_Device_Interface_List(ref guid, monitorInstanceId, buf, len, 0) != 0) return "";
+                var text = buf.ToString();
+                // 多字符串：取第一条非空的；没有就返回空
+                foreach (var part in text.Split('\0'))
+                {
+                    if (!string.IsNullOrWhiteSpace(part)) return part.Trim();
+                }
+                return "";
+            }
+            catch { return ""; }
+        }
+    }
+
+    /// <summary>
     /// cfgmgr32 那一层：定位 devnode（含断开/幻影态）、读状态、直接启用、父节点重扫。
     /// 0.3-41 收尾：SetupAPI 全局禁用 + 重启会把设备打成非 present，此时 pnputil /enable-device
     /// 只回 1167「设备没有连接」，必须靠这一层带 PHANTOM 标志定位后才能救回来。
@@ -611,12 +734,13 @@ namespace SunMoonLink.VddAssistant
             }
 
             var hit = matches[0];
+            /* 0.3-46 E3：记录里的设备实例只当辅助。以前不一致就整体拒绝，
+               于是「手工 Enable 后实例号变了」会让整条链在这里断掉。现在以实时枚举为准，只记一笔 WARN。 */
             if (!string.IsNullOrEmpty(identity.DeviceInstanceIdFromRecord) &&
                 !string.Equals(identity.DeviceInstanceIdFromRecord, hit.InstanceId, StringComparison.OrdinalIgnoreCase))
             {
-                reason = "记录里的设备实例 " + identity.DeviceInstanceIdFromRecord + " 与本机按硬件 ID 枚举到的 "
-                         + hit.InstanceId + " 对不上（不按序号猜，直接拒绝）";
-                return null;
+                Log.Warn("记录里的设备实例 " + identity.DeviceInstanceIdFromRecord + " 与本机按硬件 ID 枚举到的 "
+                         + hit.InstanceId + " 不一致（0.3-46 E3：以实时枚举为准，记录不采信，不拒绝）");
             }
             if (!hit.HardwareIds.ToUpperInvariant().Contains(VddIdentity.AdapterHardwareId.ToUpperInvariant()))
             {
@@ -649,6 +773,7 @@ namespace SunMoonLink.VddAssistant
         internal const uint SDC_TOPOLOGY_EXTEND = 0x00000004;
         internal const uint SDC_TOPOLOGY_SUPPLIED = 0x00000010;
         internal const uint SDC_USE_SUPPLIED_DISPLAY_CONFIG = 0x00000020;
+        internal const uint SDC_SAVE_TO_DATABASE = 0x00000002;
         internal const uint SDC_APPLY = 0x00000080;
         internal const uint DISPLAYCONFIG_PATH_ACTIVE = 0x00000001;
         internal const uint MODE_IDX_INVALID = 0xFFFFFFFF;
@@ -872,8 +997,11 @@ namespace SunMoonLink.VddAssistant
         /// <summary>
         /// 演练用：把某块屏从桌面摘掉（清 ACTIVE 再 apply），等价于独占时关物理屏那一下。
         /// 只给 --in-session detach 调用，不参与运行时逻辑。
+        /// 0.3-47：save=true 时带上 SDC_SAVE_TO_DATABASE —— 真独占是把物理屏在设备层关掉，
+        /// 显示栈重载也不会自己回来；不写库的话，我方虚拟屏一禁用，系统按旧配置就把物理屏装回来了
+        /// （A 机实测），演练根本复现不了「少一块」。只在演练里用，默认不写库。
         /// </summary>
-        public static int Detach(string device)
+        public static int Detach(string device, bool save = false)
         {
             Ccd.PATH_INFO[] paths;
             Ccd.MODE_INFO[] modes;
@@ -889,9 +1017,9 @@ namespace SunMoonLink.VddAssistant
             }
             if (!hit) { Log.Error("detach: 路径表里没有处于活动态的 " + device); return -2; }
             var rc = SetDisplayConfig((uint)paths.Length, paths, (uint)modes.Length, modes,
-                SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG);
+                SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | (save ? SDC_SAVE_TO_DATABASE : 0));
             LastSetRc = rc;
-            Log.Warn("[VDD] detach（演练用）: " + device + " SetDisplayConfig rc=" + rc);
+            Log.Warn("[VDD] detach（演练用）: " + device + " SetDisplayConfig rc=" + rc + (save ? "（已写显示库）" : ""));
             return rc;
         }
 
@@ -1001,6 +1129,9 @@ namespace SunMoonLink.VddAssistant
             public bool Attached = true;
             /// <summary>0.3-42：模式是否已知。被摘下来又查不到原模式时为 false，宽高留空而不是写 0。</summary>
             public bool ModeOk = true;
+            /// <summary>0.3-47 P0：这块屏的显示器接口路径（\\?\DISPLAY#...#{guid}），恢复比对的身份键。
+            /// \\.\DISPLAYn 是位置名，会被后挂上的屏复用（正是「物理屏少一块被凑数」的漏洞），不能当身份。</summary>
+            public string Path;
         }
 
         private const uint ENUM_CURRENT_SETTINGS = 0xFFFFFFFF;
@@ -1070,7 +1201,8 @@ namespace SunMoonLink.VddAssistant
                 {
                     if (seen.Contains(e.Gdi)) continue;
                     seen.Add(e.Gdi);
-                    var s = new Screen { Device = e.Gdi, Attached = e.Active };
+                    var s = new Screen { Device = e.Gdi, Attached = e.Active, Path = e.MonitorPath ?? "" };
+                    if (s.Path.Length == 0) s.Path = MonitorPathOf(e.Gdi);   // CCD 没给目标名时补一次
                     if (e.HasMode && e.W > 0 && e.H > 0)
                     {
                         s.W = e.W; s.H = e.H; s.Hz = e.Hz; s.X = e.X; s.Y = e.Y; s.ModeOk = true;
@@ -1093,7 +1225,7 @@ namespace SunMoonLink.VddAssistant
                 if ((dd.StateFlags & ENUM_DISPLAY_DEVICE_MIRRORING_DRIVER) != 0) continue;
                 var attached = (dd.StateFlags & ENUM_DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) != 0;
                 if (seen.Contains(dd.DeviceName)) continue;
-                var s = new Screen { Device = dd.DeviceName, Attached = attached };
+                var s = new Screen { Device = dd.DeviceName, Attached = attached, Path = MonitorPathOf(dd.DeviceName) };
                 if (attached)
                 {
                     var dm = NewDevMode();
@@ -1129,13 +1261,133 @@ namespace SunMoonLink.VddAssistant
             return list;
         }
 
+        /// <summary>
+        /// 0.3-47 P0：当前「挂在桌面上」的屏 + 各自的接口路径。
+        /// 以 CCD 路径表（QDC_ALL_PATHS 里 ACTIVE 的项）为主源；取不到才退回桌面枚举。
+        /// 身份比对只认这里的 Path，不认 \\.\DISPLAYn（名字会被后挂上的屏复用）。
+        /// </summary>
+        internal static List<Screen> LiveNow()
+        {
+            var list = new List<Screen>();
+            try
+            {
+                Ccd.PATH_INFO[] paths;
+                Ccd.MODE_INFO[] modes;
+                var tbl = Ccd.Query(Ccd.QDC_ALL_PATHS, out paths, out modes);
+                if (tbl != null)
+                {
+                    foreach (var e in tbl)
+                    {
+                        if (!e.Active || string.IsNullOrEmpty(e.Gdi)) continue;
+                        var p = e.MonitorPath ?? "";
+                        /* 刚装回来的屏，即时问 CCD 目标名有时还拿不到接口路径（实测绘返回空）。
+                           身份键不能因此丢：退回按 GDI 名问 EnumDisplayDevices 补一次。 */
+                        if (p.Length == 0) p = MonitorPathOf(e.Gdi);
+                        list.Add(new Screen
+                        {
+                            Device = e.Gdi,
+                            Path = p,
+                            Attached = true,
+                            W = e.W,
+                            H = e.H,
+                            Hz = e.Hz,
+                            ModeOk = e.HasMode
+                        });
+                    }
+                }
+            }
+            catch (Exception e) { Log.Warn("取路径表失败：" + e.Message); }
+            if (list.Count == 0)
+            {
+                foreach (var s in Capture())
+                {
+                    if (s.Attached) list.Add(s);
+                }
+                if (list.Count > 0) Log.Warn("路径表没有可用的活动项（桌面枚举到 " + list.Count + " 块），身份按接口路径补");
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// 0.3-47 P0：在现状里按「身份」找快照里的那块屏。
+        /// 有接口路径 → 只认路径；旧快照没有路径 → 才按设备名找，且必须排除我方虚拟屏（防凑数）。
+        /// </summary>
+        internal static Screen FindOn(List<Screen> list, Screen want, Func<Screen, bool> isOursNow)
+        {
+            if (!string.IsNullOrEmpty(want.Path))
+            {
+                foreach (var x in list)
+                {
+                    if (!string.IsNullOrEmpty(x.Path) &&
+                        string.Equals(x.Path.Trim(), want.Path.Trim(), StringComparison.OrdinalIgnoreCase))
+                        return x;
+                }
+                /* 0.3-47 容错：整条路径不同、但型号段一致（DISPLAY#XXXX#）时按同一块屏认。
+                   换线/重装驱动/显示库重写会把 UID 段换掉，整条路径就变了；这时如果只认全等，
+                   好好的恢复会被判成「缺屏」→ 误置人工标记。型号段不同（例如我方 MTT1337）照样判缺。 */
+                var wantKey = PathKey(want.Path);
+                if (wantKey.Length > 0)
+                {
+                    foreach (var x in list)
+                    {
+                        if (PathKey(x.Path) != wantKey) continue;
+                        Log.Warn("身份近似匹配：" + want.Device + " 快照路径 " + want.Path + " → 现状 " + x.Device + " " + x.Path
+                                 + "（型号段一致，UID 段被系统改过）");
+                        return x;
+                    }
+                }
+                return null;
+            }
+            foreach (var x in list)
+            {
+                if (!string.Equals(x.Device, want.Device, StringComparison.OrdinalIgnoreCase)) continue;
+                if (isOursNow != null && isOursNow(x)) continue;
+                return x;
+            }
+            return null;
+        }
+
+        /// <summary>接口路径里的型号段（\\?\DISPLAY#SKG2773#5&amp;...#{guid} → SKG2773）。取不到返回空。</summary>
+        internal static string PathKey(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return "";
+            var parts = path.Split('#');
+            return parts.Length >= 2 ? parts[1].Trim().ToUpperInvariant() : "";
+        }
+
         /// <summary>这块 GDI 屏背后还有没有显示器记录（真屏被摘下来时记录还在，只有幽灵残留项会没有）。</summary>
         private static bool HasMonitorRecord(string device)
         {
-            var mon = new DISPLAY_DEVICE { cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE)) };
-            const uint EDD_GET_DEVICE_INTERFACE_NAME = 0x00000001;
-            if (!EnumDisplayDevices(device, 0, ref mon, EDD_GET_DEVICE_INTERFACE_NAME)) return false;
-            return !string.IsNullOrEmpty(mon.DeviceID);
+            return MonitorPathOf(device).Length > 0;
+        }
+
+        /// <summary>
+        /// 0.3-47 P0：某块 GDI 屏的显示器接口路径（\\?\DISPLAY#...#{guid}）。拿不到返回空。
+        /// 这是恢复比对的「身份键」：\\.\DISPLAYn 只是位置名，换一块屏接着用同一个名字是常事。
+        /// </summary>
+        internal static string MonitorPathOf(string device)
+        {
+            if (string.IsNullOrEmpty(device)) return "";
+            try
+            {
+                const uint EDD_GET_DEVICE_INTERFACE_NAME = 0x00000001;
+                const uint ATTACHED_TO_DESKTOP = 0x00000001;
+                // 0.3-47 P0b：一个 GDI 屏下面可能同时留着「之前挂过的显示器记录」（刚被摘掉那块
+                // 会以 StateFlags 没有 ATTACHED_TO_DESKTOP 的形式排在 index 0），只取 index 0 会把
+                // 身份错挂到 ghost 上 → 复核点错屏。逐个找挂着桌面的那条，都没有才退回第一条。
+                string fallback = "";
+                for (uint i = 0; i < 8; i++)
+                {
+                    var mon = new DISPLAY_DEVICE { cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE)) };
+                    if (!EnumDisplayDevices(device, i, ref mon, EDD_GET_DEVICE_INTERFACE_NAME)) break;
+                    var id = mon.DeviceID ?? "";
+                    if (id.Length == 0) continue;
+                    if ((mon.StateFlags & ATTACHED_TO_DESKTOP) != 0) return id;
+                    if (fallback.Length == 0) fallback = id;
+                }
+                return fallback;
+            }
+            catch { return ""; }
         }
 
         private static bool TryRegistryMode(Screen s)
@@ -1177,7 +1429,10 @@ namespace SunMoonLink.VddAssistant
                 else sb.Append("||");            // 模式未知：留空
                 sb.Append("|" + s.X + "|" + s.Y + "|" + (s.Attached ? (s.Primary ? "primary" : "secondary") : "off"));
                 sb.Append("|attached=" + (s.Attached ? 1 : 0));
-                sb.AppendLine("|mode_ok=" + (s.ModeOk ? 1 : 0));
+                sb.Append("|mode_ok=" + (s.ModeOk ? 1 : 0));
+                // 0.3-47 P0：身份键（接口路径）随快照落盘。拿不到就留空，读端按「旧快照 / 无身份」处理。
+                if (!string.IsNullOrEmpty(s.Path)) sb.Append("|path=" + s.Path);
+                sb.AppendLine();
             }
             return sb.ToString();
         }
@@ -1247,6 +1502,7 @@ namespace SunMoonLink.VddAssistant
                     {
                         if (f[i].StartsWith("attached=")) s.Attached = f[i] != "attached=0";
                         else if (f[i].StartsWith("mode_ok=")) s.ModeOk = f[i] != "mode_ok=0";
+                        else if (f[i].StartsWith("path=")) s.Path = f[i].Substring(5).Trim();
                     }
                     d.Screens.Add(s);
                 }
@@ -1263,19 +1519,33 @@ namespace SunMoonLink.VddAssistant
         {
             try
             {
+                /* 0.3-46 E3：先按「实时枚举到的 monitor 实例」等值匹配（实例做什么变化都以实时为准），
+                   匹配不到再用记录里的硬件标记兜底。两个都拿不到才算未识别。 */
+                string liveWhy;
+                var live = OurMonitor.Resolve(out liveWhy);
+                var liveMonitor = live != null ? live.MonitorInstanceId : "";
                 var ident = VddIdentity.Read();
                 var marker = ident.HardwareMarker;
-                if (string.IsNullOrEmpty(marker)) return "";
-                for (uint i = 0; i < 16; i++)
+                if (string.IsNullOrEmpty(marker) && liveMonitor.Length == 0) return "";
+
+                for (var pass = 0; pass < 2; pass++)
                 {
-                    var dd = new DISPLAY_DEVICE();
-                    dd.cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE));
-                    if (!EnumDisplayDevices(null, i, ref dd, 0)) break;
-                    var mon = new DISPLAY_DEVICE();
-                    mon.cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE));
-                    if (!EnumDisplayDevices(dd.DeviceName, 0, ref mon, 0)) continue;
-                    if (mon.DeviceID != null && mon.DeviceID.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0)
-                        return dd.DeviceName;
+                    for (uint i = 0; i < 16; i++)
+                    {
+                        var dd = new DISPLAY_DEVICE();
+                        dd.cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE));
+                        if (!EnumDisplayDevices(null, i, ref dd, 0)) break;
+                        var mon = new DISPLAY_DEVICE();
+                        mon.cb = (uint)Marshal.SizeOf(typeof(DISPLAY_DEVICE));
+                        if (!EnumDisplayDevices(dd.DeviceName, 0, ref mon, 0)) continue;
+                        if (mon.DeviceID == null) continue;
+                        if (pass == 0 && liveMonitor.Length > 0 &&
+                            string.Equals(mon.DeviceID, liveMonitor, StringComparison.OrdinalIgnoreCase))
+                            return dd.DeviceName;
+                        if (pass == 1 && !string.IsNullOrEmpty(marker) &&
+                            mon.DeviceID.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0)
+                            return dd.DeviceName;
+                    }
                 }
             }
             catch (Exception e) { Log.Warn("反查我方虚拟屏失败：" + e.Message); }
@@ -1322,14 +1592,28 @@ namespace SunMoonLink.VddAssistant
 
         // 在交互会话里先把被摘掉的屏装回（CCD），再把分辨率/刷新率/位置/主屏套回去。
         // 返回失败项列表（空 = 全部成功）；屏数少于快照一定算失败（不许把少一块屏当成功）。
-        public static List<string> Replay(Data snapshot)
+        // 0.3-46 E2：noAttach=true 只做「现状复核 + 套回已挂着的屏的模式」，不装回任何屏 ——
+        // 用于「flag 还在、但已经没有任何客户端在用」的现场：只收设备态+清待办，别在桌面上留一块没人用的扩展屏。
+        public static List<string> Replay(Data snapshot, bool noAttach = false)
         {
             var errors = new List<string>();
             var before = snapshot.ScreensOn >= 0 ? snapshot.ScreensOn : snapshot.Screens.Count(s => s.Attached);
             // 0.3-44 P1：恢复目标是「禁用我方虚拟屏」时，快照里它 attached=1（那是会话进行中），
             // 恢复后它不在桌面才是对的。以前把它算进「少屏」→ 回放 exit=2 → 无脑置 needs_manual，
             // 11:19:20 那次就是这么误伤的（物理上其实恢复成功）。
+            /* 0.3-47 P0（红线）：身份两套 —— 接口路径（实时，优先）与桌面名（记录兜底）。
+               以前只按 \\.\DISPLAYn 比：物理屏被摘掉后我方虚拟屏会接管同一个名字，
+               于是「少一块物理屏」被「我方屏凑数」抹平（0.3-46 drill 实测反了红线）。
+               接口路径才是身份；名字只是位置，会被别人复用。 */
             var targetDisabled = string.Equals(snapshot.DeviceState, "disabled", StringComparison.OrdinalIgnoreCase);
+            var ourPath = "";
+            try
+            {
+                string liveWhy;
+                var live = OurMonitor.Resolve(out liveWhy);
+                if (live != null) ourPath = live.InterfacePath ?? "";
+            }
+            catch (Exception e) { Log.Warn("回放：取我方屏接口路径失败 " + e.Message); }
             var ourDev = "";
             if (targetDisabled)
             {
@@ -1338,28 +1622,54 @@ namespace SunMoonLink.VddAssistant
                 if (ourDev.Length > 0 && !snapshot.Screens.Any(x => string.Equals(x.Device, ourDev, StringComparison.OrdinalIgnoreCase)))
                     ourDev = "";                                     // 快照里本来就没它，不用特判
             }
-            if (ourDev.Length > 0)
-                Log.Info("恢复目标=disabled：我方虚拟屏 " + ourDev + " 不参与「装回/少屏」判定");
+            if (ourPath.Length > 0 || ourDev.Length > 0)
+                Log.Info("恢复目标=disabled：我方虚拟屏 接口路径=" + (ourPath.Length > 0 ? ourPath : "未取到")
+                         + " 桌面名=" + (ourDev.Length > 0 ? ourDev : "未识别") + "（不参与「装回/少屏」判定）");
+            else
+                Log.Warn("恢复目标=disabled：我方虚拟屏两套身份都没拿到（接口路径/桌面名皆空），严格口径复核");
 
-            // 1) 装回屏：这一步必须在这里做 —— 恢复是跑在交互会话里的，session 0 的助手做不了拓扑
+            // 有接口路径就只认路径；没有路径的旧快照才退回桌面名（且必须排除我方屏，防凑数）
+            Func<Screen, bool> oursSnap = s =>
+                (!string.IsNullOrEmpty(s.Path) && ourPath.Length > 0)
+                    ? string.Equals(s.Path.Trim(), ourPath.Trim(), StringComparison.OrdinalIgnoreCase)
+                    : (ourDev.Length > 0 && string.Equals(s.Device, ourDev, StringComparison.OrdinalIgnoreCase));
+            Func<Screen, bool> oursNow = s =>
+                (ourPath.Length > 0 && !string.IsNullOrEmpty(s.Path))
+                    ? string.Equals(s.Path.Trim(), ourPath.Trim(), StringComparison.OrdinalIgnoreCase)
+                    : (ourDev.Length > 0 && string.Equals(s.Device, ourDev, StringComparison.OrdinalIgnoreCase));
+
+            // 1) 装回屏：这一步必须在这里做 —— 恢复是跑在交互会话里的，session 0 的助手做不了拓扑。
+            //    0.3-46 E2：noAttach 时整段跳过（不加屏），其余复核一条都不许放宽。
+            int attachRc = 0;
             string attachDetail;
-            var attachRc = Ccd.Attach(snapshot.Screens, out attachDetail);
-            if (attachRc != 0) errors.Add("attach rc=" + attachRc + "（" + attachDetail + "）");
+            if (noAttach)
+            {
+                attachDetail = "skipped(noAttach)";
+                Log.Warn("回放：noAttach —— 跳过装回/加屏（本机没有活着的客户端会话）");
+            }
+            else
+            {
+                attachRc = Ccd.Attach(snapshot.Screens, out attachDetail);
+                if (attachRc != 0) errors.Add("attach rc=" + attachRc + "（" + attachDetail + "）");
+            }
 
-            // 2) 只对"现在真的挂着"的屏套模式，摘着没回来的屏套模式没意义
+            // 2) 只对「身份对得上、现在真的挂着」的屏套模式。身份对不上就一律不套 ——
+            //    否则会把快照里那块屏的模式，套到接管了这个名字的别的屏（含我方虚拟屏）上。
             var cdsRc = 0;   // 与 attachRc 分开记账：把 "装回屏失败 rc=0" 这种自相矛盾的日志拆开
-            var nowAttached = new HashSet<string>(Capture().Where(s => s.Attached).Select(s => s.Device), StringComparer.OrdinalIgnoreCase);
+            var nowList = LiveNow();
             foreach (var s in snapshot.Screens)
             {
                 if (!s.Attached) continue;
-                if (!nowAttached.Contains(s.Device))
+                if (oursSnap(s))
                 {
-                    if (ourDev.Length > 0 && string.Equals(s.Device, ourDev, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Log.Warn("回放跳过 " + s.Device + "（我方虚拟屏；恢复目标是 disabled，它不在桌面才是对的）");
-                        continue;
-                    }
-                    errors.Add("屏幕未挂上: " + s.Device + "（装回后仍不在桌面）");
+                    Log.Warn("回放跳过 " + s.Device + "（我方虚拟屏；恢复目标是 disabled，它不在桌面才是对的）");
+                    continue;
+                }
+                var hit = FindOn(nowList, s, oursNow);
+                if (hit == null)
+                {
+                    Log.Warn("回放跳过 " + s.Device + "（接口路径 " + (string.IsNullOrEmpty(s.Path) ? "未知（旧快照）" : s.Path)
+                             + " 不在当前路径表；不套模式，交给逐块复核点名）");
                     continue;
                 }
                 var dm = NewDevMode();
@@ -1371,61 +1681,66 @@ namespace SunMoonLink.VddAssistant
                 dm.dmFields = DM_PELSWIDTH | DM_PELSHIGHT | DM_DISPLAYFREQUENCY | DM_POSITION;
                 uint flags = CDS_UPDATEREGISTRY | CDS_NORESET;
                 if (s.Primary) flags |= CDS_SET_PRIMARY;
-                var rc = ChangeDisplaySettingsEx(s.Device, ref dm, IntPtr.Zero, flags, IntPtr.Zero);
-                Log.Info("回放 " + s.Device + " → " + s.W + "x" + s.H + "@" + s.Hz + " @(" + s.X + "," + s.Y + ")"
+                var rc = ChangeDisplaySettingsEx(hit.Device, ref dm, IntPtr.Zero, flags, IntPtr.Zero);
+                Log.Info("回放 " + hit.Device + " → " + s.W + "x" + s.H + "@" + s.Hz + " @(" + s.X + "," + s.Y + ")"
                          + (s.Primary ? " primary" : "") + " rc=" + rc);
-                if (rc != 0) errors.Add(s.Device + " rc=" + rc);
+                if (rc != 0) errors.Add(hit.Device + " rc=" + rc);
                 if (rc != 0 && cdsRc == 0) cdsRc = (int)rc;
             }
             var apply = ChangeDisplaySettingsEx(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
             Log.Info("应用显示更改 rc=" + apply);
             if (apply != 0) errors.Add("apply rc=" + apply);
 
-            // 3) 复核：少一块算失败；凭空多出快照里根本没有的屏也判失败 —— 装回退到
-            //    SDC_APPLY|SDC_TOPOLOGY_EXTEND 时是 Windows 自选拓扑，会把别的虚拟屏（Zako/GameViewer）一起纳管。
-            //    注意"多"的口径：快照里本来就记着、只是当时 attached=0 的屏被装回来不算失败（那是它该回来的），
-            //    单列成一行日志；只有快照之外冒出来的屏才是 restore_extra。
-            var onNow = new HashSet<string>(Capture().Where(s => s.Attached).Select(s => s.Device), StringComparer.OrdinalIgnoreCase);
-            var snapDevices = new HashSet<string>(snapshot.Screens.Select(s => s.Device), StringComparer.OrdinalIgnoreCase);
-            var wantedOn = snapshot.Screens.Where(s => s.Attached).ToList();
-            // 我方虚拟屏在「恢复目标=disabled」时按「已到位」计：它本来就该从桌面消失
-            var oursGone = ourDev.Length > 0
-                ? wantedOn.Where(s => string.Equals(s.Device, ourDev, StringComparison.OrdinalIgnoreCase)
-                                      && !onNow.Contains(s.Device)).ToList()
-                : new List<Screen>();
-            var landed = wantedOn.Count(s => onNow.Contains(s.Device)) + oursGone.Count;
-            var wantCount = wantedOn.Count > 0 ? wantedOn.Count : before;
-            var missing = wantedOn.Where(s => !onNow.Contains(s.Device))
-                                  .Where(s => !(ourDev.Length > 0 && string.Equals(s.Device, ourDev, StringComparison.OrdinalIgnoreCase)))
-                                  .Select(s => s.Device).ToList();
-            var extra = onNow.Where(d => !snapDevices.Contains(d))
-                             .OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToList();
-            var cameBack = onNow.Where(d => snapDevices.Contains(d)
-                                            && !wantedOn.Any(s => string.Equals(s.Device, d, StringComparison.OrdinalIgnoreCase)))
-                                .OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToList();
-            if (missing.Count > 0 || extra.Count > 0)
+            // 3) 复核：0.3-47 P0 —— 逐块身份比对，两条必须同时成立：
+            //    ① 快照里每一块（除我方虚拟屏）都能在当前路径表里按接口路径找到；
+            //    ② 剔除我方虚拟屏后的实际屏数 == 快照屏数。
+            //    不看总数凑数、不认 \\.\DISPLAYn 复用；任一块找不到就点名「缺=<设备名>（接口路径=…）」。
+            var finalNow = LiveNow();
+            var expected = snapshot.Screens.Where(s => s.Attached && !oursSnap(s)).ToList();
+            var missing = new List<Screen>();
+            foreach (var e in expected)
             {
-                Log.Error("[VDD] restore: 装回屏失败 attach_rc=" + attachRc + " cds_rc=" + cdsRc
-                          + " 期望=" + wantCount + " 实际=" + landed + " 桌面=" + onNow.Count
-                          + (missing.Count > 0 ? " 缺=" + string.Join(",", missing) : "")
-                          + (extra.Count > 0 ? " 多=" + string.Join(",", extra) : "")
-                          + "（少一块或冒出快照外的屏都算失败：lastEnd 保持 dirty，置人工标记）");
-                errors.Add("restore_incomplete before=" + wantCount + " after=" + landed);
-                if (extra.Count > 0)
+                if (FindOn(finalNow, e, oursNow) == null) missing.Add(e);
+            }
+            var actualCount = finalNow.Count(x => !oursNow(x));
+            var snapPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var s in snapshot.Screens) if (!string.IsNullOrEmpty(s.Path)) snapPaths.Add(s.Path.Trim());
+            var extra = new List<Screen>();
+            foreach (var x in finalNow)
+            {
+                if (oursNow(x)) continue;
+                if (!string.IsNullOrEmpty(x.Path))
                 {
-                    Log.Error("[VDD] restore: 快照外的屏 " + string.Join(",", extra)
-                              + "（不是这次会话的桌面组成部分，判 restore_extra）");
-                    errors.Add("restore_extra want=" + wantCount + " got=" + onNow.Count + " extra=" + string.Join(",", extra));
+                    if (!snapPaths.Contains(x.Path.Trim())) extra.Add(x);
+                }
+                else if (!snapshot.Screens.Any(e => string.Equals(e.Device, x.Device, StringComparison.OrdinalIgnoreCase)))
+                {
+                    extra.Add(x);
                 }
             }
-            else if (cameBack.Count > 0)
+            var wantCount = expected.Count > 0 ? expected.Count : before;
+            Func<Screen, string> describe = s => s.Device + "（接口路径="
+                + (string.IsNullOrEmpty(s.Path) ? "未知（旧快照按设备名判）" : s.Path) + "）";
+            if (missing.Count > 0 || extra.Count > 0 || actualCount != wantCount)
             {
-                Log.Warn("[VDD] restore: 比快照多装了 " + cameBack.Count + " 块（快照里记着、当时 attached=0，现在回到桌面）："
-                         + string.Join(",", cameBack) + "；快照要求挂着的是 " + wantCount + " 块，已全部到位，不算 restore_extra");
+                Log.Error("[VDD] restore: 逐块身份比对未过 attach_rc=" + attachRc + " cds_rc=" + cdsRc
+                          + " 快照=" + wantCount + " 实际=" + actualCount + " 桌面=" + finalNow.Count
+                          + (missing.Count > 0 ? " 缺=" + string.Join(",", missing.Select(describe).ToArray()) : "")
+                          + (extra.Count > 0 ? " 多=" + string.Join(",", extra.Select(describe).ToArray()) : "")
+                          + "（身份按接口路径比对；少一块或冒出快照外的屏都算失败：lastEnd 保持 dirty，置人工标记）");
+                errors.Add("restore_incomplete before=" + wantCount + " after=" + actualCount);
+                if (extra.Count > 0)
+                {
+                    Log.Error("[VDD] restore: 快照外的屏 " + string.Join(",", extra.Select(describe).ToArray())
+                              + "（不是这次会话的桌面组成部分，判 restore_extra）");
+                    errors.Add("restore_extra want=" + wantCount + " got=" + finalNow.Count
+                               + " extra=" + string.Join(",", extra.Select(x => x.Device).ToArray()));
+                }
             }
             else
             {
-                Log.Info("复核通过：快照要求 " + wantCount + " 块屏全部在桌面上，桌面也没有多出来的屏（attached_off="
+                Log.Info("复核通过：快照要求 " + wantCount + " 块屏逐块按接口路径对上（实际=" + actualCount
+                         + "，桌面=" + finalNow.Count + "，被我方屏占名的不算；attached_off="
                          + snapshot.Screens.Count(s => !s.Attached) + "）");
             }
             return errors;
@@ -1610,14 +1925,23 @@ namespace SunMoonLink.VddAssistant
                         var st = DevNode.Of(target.InstanceId);
                         string connLine;
                         var disc = PnP.IsDisconnected(target.InstanceId, out connLine);
+                        /* 0.3-46 E3：displayId/monitor 以实时枚举为准，记录路径只在实时拿不到时兜底，
+                           但两条都下发（host 两条都比对），并写明来源，别让调用方猜。 */
+                        string liveWhy;
+                        var live = OurMonitor.Resolve(out liveWhy);
+                        var monLive = live != null ? live.MonitorInstanceId : ident.MonitorInstanceId;
+                        var dispLive = live != null ? live.InterfacePath : ident.MonitorDeviceInterfacePath();
+                        var dispFrom = live != null ? "live" : "record";
                         return "OK|device=" + target.InstanceId + " hardware=" + target.HardwareIds
                                + " state=" + (DevNode.Started(st) ? "enabled" : (DevNode.Disabled(st) ? "disabled" : "disconnected"))
                                + " setupapiPresent=" + (st.Present ? "yes" : "no")
                                + " pnputilStatus=" + connLine + (disc ? "(1167)" : "")
                                + " problem=" + (st.Problem == uint.MaxValue ? "unreadable" : st.Problem.ToString())
-                               + " monitor=" + ident.MonitorInstanceId
-                               + " displayId=" + ident.MonitorDeviceInterfacePath()
-                               + " hasSnapshot=" + File.Exists(AssistantService.SnapshotFile);
+                               + " monitor=" + monLive
+                               + " displayId=" + dispLive
+                               + " hasSnapshot=" + File.Exists(AssistantService.SnapshotFile)
+                               + " displayIdRecord=" + ident.MonitorDeviceInterfacePath()
+                               + " displayIdFrom=" + dispFrom;
                     }
                 case "snapshot":
                     {
@@ -1719,6 +2043,13 @@ namespace SunMoonLink.VddAssistant
                     }
                 case "restore":
                     {
+                        /* 0.3-47 P1 B：会话进行中就拒，连设备态都不碰 —— 这条是给人工/遗留入口用的，
+                           host 的正常恢复走 disable_our_vdd，不经过这里。 */
+                        if (AssistantService.HostArmed())
+                        {
+                            Log.Warn("[VDD] restore 被拒：host 仍 armed（会话进行中），reason=session_active；未做设备态恢复");
+                            return "ERR|session_active";
+                        }
                         if (AssistantService.Dryrun)
                         {
                             Log.Warn("[VDD] 演练模式：restore 不调 SetDisplayConfig/ChangeDisplaySettingsEx，不改 lastEnd，不清人工标记");
@@ -2197,7 +2528,7 @@ namespace SunMoonLink.VddAssistant
                 return;
             }
             int ec; string why2;
-            if (!RunInSession(sid, "--in-session replay", true, out ec, out why2))
+                    if (!RunInSession(sid, "--in-session replay --internal", true, out ec, out why2))
             {
                 Log.Error("助手自行恢复：交互会话回放起不来（" + why2 + "，可重试）→ 记待回放待办，不置人工标记");
                 WritePendingReplayLocal("assistant " + why + "：进会话失败 " + why2);
@@ -2335,6 +2666,30 @@ namespace SunMoonLink.VddAssistant
         /// <summary>开机黑屏 → 有人登录 → 屏回来：这条闭环的待办文件。存在 = 还没补跑过。</summary>
         public static string PendingReplayFile { get { return Path.Combine(RootDir, "pending-replay.flag"); } }
 
+        /// <summary>0.3-46 E2：host 写的客户端存活账（armed=0|1 / lastSeen=&lt;epoch&gt;）。
+        /// 补回放前先读它决定「加不加屏」：没有活客户端就不加，别在桌面上留一块没人用的扩展屏。</summary>
+        public static string ClientLiveFile { get { return Path.Combine(RootDir, "client-live.state"); } }
+
+        /// <summary>
+        /// 0.3-47 P1 B：host 是否还 armed（= 会话正在进行）。读 host 落的 client-live.state 的 armed 行。
+        /// 会话进行中跑 replay/restore 会把桌面上正在用的拓扑拆掉，所以入口先拒，reason=session_active。
+        /// </summary>
+        public static bool HostArmed()
+        {
+            try
+            {
+                if (!File.Exists(ClientLiveFile)) return false;
+                foreach (var raw in File.ReadAllLines(ClientLiveFile, Encoding.UTF8))
+                {
+                    var line = raw.Trim();
+                    if (line.StartsWith("armed=", StringComparison.OrdinalIgnoreCase))
+                        return line.Substring(6).Trim() == "1";
+                }
+            }
+            catch (Exception e) { Log.Warn("读 client-live.state 的 armed 失败：" + e.Message); }
+            return false;
+        }
+
         /// <summary>
         /// 落盘原拓扑摘要 vdd-topology-&lt;at&gt;.json（host 在摘屏之前生成，服务以 SYSTEM 写）。
         /// 只靠快照头一行 mode=exclusive，重启后没有「原拓扑」这个依据，物理屏装不回去。
@@ -2410,6 +2765,17 @@ namespace SunMoonLink.VddAssistant
                 Directory.CreateDirectory(RootDir);
                 var payload = string.IsNullOrEmpty(payloadB64) ? "" : Encoding.UTF8.GetString(Convert.FromBase64String(payloadB64));
                 if (payload.Length == 0) payload = "set_at=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + Environment.NewLine;
+                /* 0.3-46 E1：幂等。同一份待办（why / 快照摘要一致，只有 set_at 会变）不重写、不重复刷日志。
+                   host 每被 409 挡回一次就写一次，以前这里无条件 WriteAllText，日志和 mtime 一起刷屏。 */
+                var fresh = StripSetAt(payload);
+                if (File.Exists(PendingReplayFile))
+                {
+                    var old = StripSetAt(File.ReadAllText(PendingReplayFile, Encoding.UTF8));
+                    if (old == fresh)
+                    {
+                        return "OK|pending-replay unchanged";
+                    }
+                }
                 File.WriteAllText(PendingReplayFile, payload, Encoding.UTF8);
                 Log.Warn("待回放待办已写：" + PendingReplayFile);
                 return "OK|pending-replay written";
@@ -2419,6 +2785,15 @@ namespace SunMoonLink.VddAssistant
                 Log.Error("写待回放待办失败：" + e.Message);
                 return "ERR|" + e.Message;
             }
+        }
+
+        /// <summary>去掉 set_at 那行再比较：同一份待办只差写入时刻时算「没变」。</summary>
+        private static string StripSetAt(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            var lines = text.Replace("\r\n", "\n").Split('\n');
+            var kept = lines.Where(l => !l.StartsWith("set_at=", StringComparison.OrdinalIgnoreCase));
+            return string.Join("\n", kept).Trim();
         }
 
         public static string ClearPendingReplay()
@@ -2436,6 +2811,69 @@ namespace SunMoonLink.VddAssistant
             {
                 Log.Error("清待回放待办失败：" + e.Message);
                 return "ERR|" + e.Message;
+            }
+        }
+
+        /// <summary>
+        /// 0.3-46 E2：判「现在有没有活的客户端会话」。只认 host 落的 client-live.state：
+        /// armed=1，或 armed=0 但 lastSeen 在 90s 内，都算还有人在用；文件不存在/过期 = 没人在用。
+        /// 读不到时按「没人在用」处理（宁可少加一块屏，也不在桌面上留一块没人用的屏）。
+        /// </summary>
+        private static bool ClientIsLive(out string why)
+        {
+            why = "";
+            try
+            {
+                if (!File.Exists(ClientLiveFile))
+                {
+                    why = "没有 client-live.state";
+                    return false;
+                }
+                var armed = false;
+                long lastSeen = 0;
+                foreach (var raw in File.ReadAllLines(ClientLiveFile, Encoding.UTF8))
+                {
+                    var line = raw.Trim();
+                    if (line.StartsWith("armed=", StringComparison.OrdinalIgnoreCase))
+                        armed = line.Substring(6).Trim() == "1";
+                    else if (line.StartsWith("lastSeen=", StringComparison.OrdinalIgnoreCase))
+                        long.TryParse(line.Substring(9).Trim(), out lastSeen);
+                }
+                var now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+                if (armed)
+                {
+                    why = "armed=1";
+                    return true;
+                }
+                if (lastSeen > 0 && now - lastSeen <= 90)
+                {
+                    why = "armed=0，lastSeen " + (now - lastSeen) + "s 前";
+                    return true;
+                }
+                why = "armed=0，lastSeen=" + (lastSeen > 0 ? (now - lastSeen) + "s 前" : "从未");
+                return false;
+            }
+            catch (Exception e)
+            {
+                why = "读 client-live.state 失败：" + e.Message;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 0.3-47 E7：待办里的 mode 是不是 extend（0.3-47 之前写的老待办没有 mode 字段 → 不算）。
+        /// 只做判断，不改待办；加屏的活由 host 侧的 extend_attach_locked 干。
+        /// </summary>
+        private static bool FlagWantsExtend()
+        {
+            try
+            {
+                var text = File.ReadAllText(PendingReplayFile);
+                return System.Text.RegularExpressions.Regex.IsMatch(text, "\"mode\"\\s*:\\s*\"extend\"");
+            }
+            catch
+            {
+                return false;
             }
         }
 
@@ -2460,10 +2898,31 @@ namespace SunMoonLink.VddAssistant
                     if (QuerySessionInt(sid, WTSConnectState) != WTSActive) continue;
                     if ((DateTime.UtcNow - lastTryUtc).TotalSeconds < 60) continue;
                     lastTryUtc = DateTime.UtcNow;
-                    Log.Warn("pending-replay：检测到活动交互会话 session=" + sid + "，补跑一次 --in-session replay");
+                    /* 0.3-46 E2：补回放前先判「现在还有没有活的客户端会话」。
+                       有 → 正常回放（会加屏，串流马上要用它）；没有 → 只收设备态 + 清待办，不加屏，
+                       否则桌面上会留一块没人用的扩展屏，还得再发一次 restore 才收。
+                       判据来源是 host 落的 client-live.state（arm/beat/confirm/disarm 都会写），不新造通道。 */
+                    string liveWhy;
+                    var clientLive = ClientIsLive(out liveWhy);
+                    /* 0.3-47 收口卡 1.1：0.3-47 补验卡 9 的 4.3 现场证明「助手 replay 会抢在 host tick 前面
+                       把 extend 待办吃掉」（client-live 陈旧时按会话前快照回放 → 判无需装回 → 清 flag，加屏=否）。
+                       所以这里改成一律让路：只要 flag 明说要 extend，就不看 client-live，也不碰这条待办 ——
+                       消费方只有 host 的 login_attach_tick（client-live 新鲜→加屏；陈旧<300s→等；≥300s→清）。 */
+                    if (FlagWantsExtend())
+                    {
+                        lastTryUtc = DateTime.UtcNow;   // 让路也算一轮，别 30s 内反复刷
+                        Log.Warn("pending-replay：mode=extend 归 host 补加屏，助手不消费（客户端存活="
+                                 + (clientLive ? "有" : "无") + "，" + liveWhy + "）");
+                        continue;
+                    }
+                    var replayCmd = clientLive ? "--in-session replay --internal" : "--in-session replay --no-attach --internal";
+                    Log.Warn("pending-replay：检测到活动交互会话 session=" + sid + "，客户端存活="
+                             + (clientLive ? "有" : "无") + "（" + liveWhy + "），执行 " + replayCmd);
+                    if (!clientLive)
+                        Log.Warn("pending-replay：无客户端在用，跳过加屏（只收设备态并清待办）");
                     int ec;
                     string why;
-                    if (!RunInSession(sid, "--in-session replay", true, out ec, out why))
+                    if (!RunInSession(sid, replayCmd, true, out ec, out why))
                     {
                         Log.Error("pending-replay：进会话跑 replay 起不来（" + why + "），60s 后重试");
                         continue;
@@ -2471,7 +2930,8 @@ namespace SunMoonLink.VddAssistant
                     if (ec == 0)
                     {
                         ClearPendingReplay();
-                        Log.Warn("pending-replay：登录后补回放完成（exit=0），快照由 replay 自己标 clean");
+                        Log.Warn("pending-replay：补回放完成（exit=0），快照由 replay 自己标 clean（加屏="
+                                 + (clientLive ? "是" : "否") + "）");
                     }
                     else
                     {
@@ -2521,9 +2981,18 @@ namespace SunMoonLink.VddAssistant
         }
 
         // 交互会话侧：按服务里的快照回放分辨率/位置/主屏
-        public static string ReplayFromSnapshot()
+        public static string ReplayFromSnapshot(bool noAttach = false, bool internalCall = false)
         {
             Log.Init(AssistantService.LogFile);
+            /* 0.3-47 P1 B：会话进行中（host armed=1）直接拒。不跑复核、不写盘、不置 needs_manual ——
+               这时候回放会把正在用的拓扑拆掉。会话收尾那条内部链路（SelfRestore / LoginWatchLoop）
+               显式带 --internal 走，不受这条拦；拦的只是「会话中有人手工调 replay」。 */
+            if (!internalCall && AssistantService.HostArmed())
+            {
+                Log.Warn("[VDD] replay 被拒：host 仍 armed（会话进行中），reason=session_active；未复核、未写盘、未置人工标记");
+                Console.WriteLine("ERR|session_active");
+                return "ERR|session_active";
+            }
             var reply = PipeCall("get_snapshot", null);
             if (!reply.StartsWith("OK|"))
             {
@@ -2536,7 +3005,9 @@ namespace SunMoonLink.VddAssistant
             if (beforeOn > 0 && data.Screens.Count(s => !s.Attached) > 0)
                 Log.Warn("回放前快照：screens_total=" + data.Screens.Count + " screens_on=" + beforeOn
                          + " attached_off=" + data.Screens.Count(s => !s.Attached) + "（被摘屏要装回）");
-            var errors = SunMoonLink.VddAssistant.Snapshot.Replay(data);
+            if (noAttach)
+                Log.Warn("回放模式=noAttach（无客户端在用：只复核 + 写 clean，不装回、不加屏）");
+            var errors = SunMoonLink.VddAssistant.Snapshot.Replay(data, noAttach);
             if (errors.Count > 0)
             {
                 var reason = errors.FirstOrDefault(e => e.StartsWith("restore_incomplete"))
@@ -2871,8 +3342,12 @@ namespace SunMoonLink.VddAssistant
                                 return InSession.Capture() == "OK" ? 0 : 1;
                             case "replay":
                                 {
-                                    var r = InSession.ReplayFromSnapshot();
+                                    var noAttach = args.Any(a => string.Equals(a, "--no-attach", StringComparison.OrdinalIgnoreCase));
+                                    var internalCall = args.Any(a => string.Equals(a, "--internal", StringComparison.OrdinalIgnoreCase));
+                                    var r = InSession.ReplayFromSnapshot(noAttach, internalCall);
                                     if (r == "OK") return 0;
+                                    // 3 = 会话进行中（armed=1）：拒绝且未做任何改动
+                                    if (r.StartsWith("ERR|session_active")) return 3;
                                     // 2 = 装回/复核没通过（少屏）：调用方必须按失败处理，不许当 exit=0
                                     return (r.StartsWith("ERR|restore_incomplete") || r.StartsWith("ERR|restore_extra")) ? 2 : 1;
                                 }
@@ -2905,8 +3380,10 @@ namespace SunMoonLink.VddAssistant
                                 }
                                 {
                                     Log.Init(AssistantService.LogFile);
-                                    Log.Warn("[VDD] 演练模式：detach " + args[2] + "（--drill 已显式声明）");
-                                    var rc = Ccd.Detach(args[2]);
+                                    var save = args.Any(a => string.Equals(a, "--save", StringComparison.OrdinalIgnoreCase));
+                                    Log.Warn("[VDD] 演练模式：detach " + args[2] + "（--drill 已显式声明"
+                                             + (save ? "，--save 写显示库）" : "）"));
+                                    var rc = Ccd.Detach(args[2], save);
                                     Console.WriteLine(rc == 0 ? "OK|detached " + args[2] : "ERR|rc=" + rc);
                                     return rc == 0 ? 0 : 1;
                                 }
