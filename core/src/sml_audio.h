@@ -48,4 +48,10 @@ bool AudioActive();
 // 只给会话断线判定用：音频侧有没有在走，唯一权威来源就是这里。
 long long AudioLastPacketMs();
 
+// 0.3-06l V6b V2 首声证据（只观测，不参与任何决策；-1 = 还没有）。
+// AudioFirstPacketMs 是「首包」：AudioPush 第一次收到非空载荷，只证明包到了，不能当首声。
+// AudioFirstPlayMs   是「首声」：解码后第一次真的把音频帧写进声卡。
+long long AudioFirstPacketMs();
+long long AudioFirstPlayMs();
+
 }  // namespace sml

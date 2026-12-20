@@ -2613,6 +2613,10 @@ bool AudioActive() { return g_active.load(); }
 // 0.3-06l L1：会话断线判定要看「音频还在不在走」。返回最近一次入环的时刻（毫秒，0=还没有包）。
 long long AudioLastPacketMs() { return g_lastPktMsEver.load(); }
 
+// 0.3-06l V6b V2：首包 / 首声两个时刻，只给取证用。-1 = 本次会话还没有。
+long long AudioFirstPacketMs() { return g_firstPktMs.load(); }
+long long AudioFirstPlayMs() { return g_firstOutMs.load(); }
+
 void AudioPrintStatsIfDue() {
     if (!g_active.load()) return;
     const long long now = NowMs();
