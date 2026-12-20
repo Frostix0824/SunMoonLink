@@ -92,3 +92,13 @@ docs/0.3-06-evidence/*-cpu.csv
 # 音频 dump（勿入库）
 core/48000
 core/*.pcm
+
+# 发版本地目录：core 下各类 CMake 构建目录（core/build/ 已在上面单独忽略，这里收 build-06x/ build-diag/ 等）
+core/build-*/
+
+# 仓库根的初始化耗时 dump（2026-12 前 30 余份历史遗留，已整批移到 docs/_archive/init-timeout/）
+init-timeout-*.txt
+init-slow-*.txt
+
+# docs 下取证用的 8MB 级裸 BMP 帧只留本机（文档里已写明路径，不入库）
+/docs/**/*.bmp
