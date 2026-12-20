@@ -138,6 +138,8 @@ contextBridge.exposeInMainWorld('sunmoon', {
     vddStatus: (payload) => ipcRenderer.invoke('vdd:status', payload || {}),
     // 0.3-44 P3：「让主机恢复显示」—— 不看主机屏幕也能退出扩展/独占会话（要求已配对）
     vddRestoreHostDisplay: (payload) => ipcRenderer.invoke('vdd:restore-host-display', payload || {}),
+    // 0.3-48 卡3：横幅上「清除标记并重试」的唯一入口（主机侧要求已配对；失败会带明确原因回来）
+    vddClearManual: (payload) => ipcRenderer.invoke('vdd:clear-manual', payload || {}),
     setRect: (slot) => ipcRenderer.invoke('render:rect', slot),
     // 任务 B 状态提示：smcore 只在变化时推 {mouse, keyboard}
     // mouse = 光标在画面里（能操作，描边亮），keyboard = 键盘在转发（状态行单独写"键盘：远端"）

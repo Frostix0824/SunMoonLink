@@ -258,6 +258,14 @@ function applyLoginItem(enabled) {
 let hostManager = null;
 let trayAlive = false;
 
+/* ---------- 0.3-48 卡 1：关窗必须退干净 ----------
+ * 收尾预算只有这一份：先让 smcore 自己走完 teardown（LiStopConnection + /cancel，主机才看得到
+ * session_stop），最多等 QUIT_GRACE_MS；到点还没退掉就强退，绝不留在那儿当幽灵进程。 */
+const QUIT_GRACE_MS = 5000;
+let quitReady = false;    // before-quit 只做一轮收尾，第二轮直接放行
+let quitDeadline = null;  // 强退兜底定时器
+let quitReason = 'app quit'; // 取证口径：关窗退出必须留 why=session_stop:window closed
+
 /**
  * 0.2-09：全应用只有一个主窗口。托盘「配对…」与首次运行都走这里：
  * 确保主窗口存在并前置，再通知渲染层打开「+」弹窗。
@@ -657,6 +665,9 @@ let renderHostHwnd = null;
  * 每一路用 key 区分（渲染层传 "tab<id>"），日志、状态、hud、矩形、关闭全部按 key 走。
  */
 const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statusTimer, lastStatusJSON, opts, stopReason }
+/* 0.3-48：还活着的串流子进程名单。停会话时会先把会话从 sessions 摘掉再等它退，
+   所以 sessions 不能当「要杀谁」的名单用；强退按这一份清，确保一个 smcore 都不留。 */
+const sessionProcs = new Set();
 
 // 串流子进程退出码 → 界面 reason（0.1.3-07）。21=初始化超时/未出帧，主进程据此给界面发 init_timeout。
 // 0.3-06y：24=用户指定了单一编码但主机不支持（core 的 strict 分支），会话按错误终止、不降级也不重连。
@@ -2090,7 +2101,8 @@ function createMainWindow() {
 
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => {
-    stopAllSessions('window closed');
+    // 0.3-48：关窗就是退出的起点，收尾预算跟退出那一份对齐（不能这里等 6 秒、那边 5 秒就强退）
+    stopAllSessions('window closed', QUIT_GRACE_MS);
     if (menuWin && !menuWin.isDestroyed()) menuWin.destroy();
     menuWin = null;
     if (chromeWin && !chromeWin.isDestroyed()) chromeWin.destroy();
@@ -2576,6 +2588,16 @@ function registerIpc() {
     return vddRestoreHostDisplay(host);
   });
 
+  /** 0.3-48 卡3：横幅上「清除标记并重试」的唯一入口。
+   *  只做「清标记」这一件事；重试由渲染层决定（清成功 → 立刻发起手动串流）。
+   *  失败必须把原因原样带回去，界面据此置灰 + 说明，不许静默吞掉。 */
+  ipcMain.handle('vdd:clear-manual', async (_event, payload = {}) => {
+    const host = (payload && payload.host) || (lastMountOpts && lastMountOpts.host) || process.env.SML_STREAM_HOST || '';
+    const dev = String((payload && payload.dev) || 'dev');
+    const r = await vddClearManual(host, 'client_ui_clear:' + dev);
+    return { ...r, host };
+  });
+
   /** 手动重连：统一走 reconnectSession（自动流程复用同一函数，不复制两份）。
    *  手动点击会先取消正在跑的自动计时器，避免两个流程同时挂会话。 */
   ipcMain.handle('render:reconnect', async (_event, payload = {}) => {
@@ -2852,6 +2874,8 @@ function registerIpc() {
     });
     sess.readyPromise.catch(() => { /* 手动重连/未竞速时避免 unhandledRejection */ });
     sessions.set(key, sess);
+    sessionProcs.add(proc); // 0.3-48：退出收尾的杀进程名单（见 forceQuit）
+    proc.once('exit', () => sessionProcs.delete(proc));
 
     appLog('INFO', `render:mount 拉起 key=${key} pid=${proc.pid} args=${args.join(' ')}`, [streamPin]);
 
@@ -3833,12 +3857,18 @@ async function vddConfirm(host, key, firstFrameAt) {
  *  横幅让人「清标记」却没有任何入口，只能人工删文件。host 侧 0.3-47 已放开「已配对客户端」这条通道。
  *  清失败不拦路：prepare 自己会再报一次，别让用户点了没反应。 */
 async function vddClearManual(host, why) {
-  if (!host) return { ok: false, error: '没有主机地址' };
+  if (!host) return { ok: false, error: '没有主机地址', text: '这台设备还没填 IP' };
   const r = await peerHttps(host, '/sml/vdd/clear-manual', { body: { reason: why || 'client_manual_retry' }, timeout: 8000 });
   const ok = !!(r.reached && r.json && r.json.ok);
+  /* 0.3-48 卡3 1.3：失败要把「为什么」翻成人话带回界面（界面据此置灰 + 说明）。
+     401 pairing_required 和 409 dev_mode_required 是两条真实会遇到的，单独说清。 */
+  let text = r.json ? (r.json.detail || r.json.error || '') : '';
+  if (!ok && /pairing_required/.test(text)) text = '主机不认这对证书（401）：请重新配对这台设备';
+  else if (!ok && /dev_mode_required/.test(text)) text = '主机不允许清标记（未开 vdd_dev_mode，也不是已配对客户端）';
+  else if (!ok && !text) text = vddFailureText(r);
   appLog(ok ? 'INFO' : 'WARN',
-    `[VDD] 手动重试前清人工标记：${ok ? '已清（' + (r.json.detail || '') + '）' : '没清成（忽略，继续 prepare）：' + vddFailureText(r)}`);
-  return { ok, text: r.json ? (r.json.detail || r.json.error || '') : vddFailureText(r) };
+    `[VDD] 清人工标记（why=${why || 'client_manual_retry'}）：${ok ? '已清（' + (r.json.detail || '') + '）' : '失败：' + text}`);
+  return { ok, text };
 }
 
 async function vddRestore(host, why) {
@@ -4473,9 +4503,24 @@ if (!app.requestSingleInstanceLock()) {
     });
   });
 
-  let quitReady = false;
+  /* ---------- 0.3-48 卡 1：退出路径（唯一一处，别的分支不许自己 app.exit） ----------
+   * 顺序固定：先优雅收尾（让主机收屏）→ 再退进程；收尾最多 QUIT_GRACE_MS，超时就强退。
+   * 强退兜底是硬定时器，不依赖任何网络/子进程回调，所以断网时也一定会退。 */
+  function forceQuit(why) {
+    for (const p of sessionProcs) {
+      appLog('WARN', `强退前清子进程 pid=${p && p.pid} why=${why}`);
+      try { p.kill(); } catch { /* 已经退了 */ }
+    }
+    sessionProcs.clear();
+    trayAlive = false;
+    try { trayMod.destroyTray(); } catch { /* 已销毁 */ }
+    appLog('WARN', `强退 app.exit(0) why=${why}`);
+    // app.exit 不走 before-quit/will-quit，上面几步就是它要的全部收尾
+    app.exit(0);
+  }
+
   app.on('before-quit', (event) => {
-    appLog('INFO', '应用退出 before-quit');
+    appLog('INFO', `应用退出 before-quit reason=${quitReason}`);
     try { globalShortcut.unregisterAll(); } catch { /* 已注销 */ }
     devEventsStop();
     if (quitReady) {
@@ -4486,16 +4531,33 @@ if (!app.requestSingleInstanceLock()) {
     // Holding the quit for a moment is the only way smcore gets to run its own teardown
     // (LiStopConnection + /cancel). Killing the child on quit leaves the host BUSY.
     event.preventDefault();
-    stopAllSessions('app quit');
-    Promise.race([renderExit, new Promise((resolve) => setTimeout(resolve, 8000))]).then(() => {
+    // 托盘先收掉：退出过程里不许再留一个图标（以前关窗不退、图标也在，用户只能去任务管理器杀）
+    trayAlive = false;
+    try { trayMod.destroyTray(); } catch { /* 已销毁 */ }
+    stopAllSessions(quitReason, QUIT_GRACE_MS);
+    if (quitDeadline) clearTimeout(quitDeadline);
+    // 兜底比预算晚半秒：正常收尾先走完，走不完就强退
+    quitDeadline = setTimeout(() => forceQuit('quit-timeout'), QUIT_GRACE_MS + 500);
+    quitDeadline.unref?.();
+    Promise.race([renderExit, new Promise((resolve) => setTimeout(resolve, QUIT_GRACE_MS))]).then(() => {
       if (configStore) configStore.flush();
       app.quit();
     });
   });
 
+  app.on('will-quit', () => {
+    // 走到这里说明收尾已经完成，兜底定时器没用了
+    if (quitDeadline) { clearTimeout(quitDeadline); quitDeadline = null; }
+    trayAlive = false;
+    try { trayMod.destroyTray(); } catch { /* 已销毁 */ }
+  });
+
   app.on('window-all-closed', () => {
-    // 托盘还在就不退出：关窗口只是收起来，退出要从托盘菜单点
-    if (trayAlive) return;
+    /* 0.3-48：以前这里 `if (trayAlive) return;`——托盘一建好，关窗就只关窗口不退进程，
+       主进程就地变幽灵（A 机残留 41848 就是这么来的）。现在只有 --tray（开机自启）才允许驻托盘，
+       普通启动关窗一律真退出；驻托盘时真退出走托盘菜单「退出 SunMoonLink」（tray.js:40）。 */
+    if (startToTray) return;
+    quitReason = 'window closed';
     if (process.platform !== 'darwin') app.quit();
   });
 }

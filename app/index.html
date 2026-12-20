@@ -1714,6 +1714,9 @@ function normMode(m){ return LEGACY_EXCLUSIVE_MODES.has(m) ? 'physical' : (m || 
 /* 0.3-41 收尾 W4：扩展虚拟屏这一条能不能选，必须问被控端（GET /sml/vdd/status），不靠猜。
    没装助手 / 服务没启 / 记录对不上 / 设备被手动禁用 → 置灰 + 一句人话；点不动就别装成能点。 */
 const VDD_CACHE = new Map(); // devId 或 host → { checked, ok, error, detail }
+/* 0.3-48 卡3：清标记失败要留在界面上（置灰 + 原因），不能一点就没声音。
+   devId → 失败原因文本；清成功后删掉这一格，按钮恢复可点。 */
+const VDD_CLEAR_FAIL = new Map();
 function vddOf(d){
   if(!d || !d.host) return { checked:true, ok:false, error:'这台设备还没填 IP' };
   const k = d.id || d.host;
@@ -2221,9 +2224,21 @@ function viewHost(){
           const detail = (v && v.detail) || '';
           if(!/vdd_needs_manual=1/.test(detail)) return '';
           const at = (/set_at=([^\n]*)/.exec(detail) || [])[1] || '未知时间';
+          /* 0.3-48 卡3：横幅上必须有个能点的入口 —— 以前只让人「去清标记」，却没有任何地方可点，
+             最后的办法是去被控端手工删 needs-manual.txt。这里给一个按钮，二次确认后才清。
+             清失败（无权 / 接口不通）→ 按钮置灰 + 写明原因，不许静默吞掉。 */
+          const ck = d.id || d.host;
+          const cfail = VDD_CLEAR_FAIL.get(ck) || '';
           return `<div class="panel" style="margin-top:8px;border-left:3px solid #e5484d">
             <div class="t" style="font-weight:600">需要人工确认：上次会话没有正常收尾</div>
             <div class="d">被控端标记 vdd_needs_manual=1（set_at=${esc(at)}）。可能有屏幕还没装回，请先到被控端确认物理屏已全部点亮，再清标记。</div>
+            <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button class="fcbtn" data-act="vddclear" data-dev="${esc(ck)}"${cfail?' disabled style="opacity:.45;cursor:not-allowed"':''}>清除标记并重试</button>
+              ${cfail
+                ? `<span class="cm" style="color:#e5484d">清除失败：${esc(cfail)}</span>
+                   <button class="fcbtn" data-act="vddrecheck" data-dev="${esc(ck)}">重新检查</button>`
+                : `<span class="cm">清除前会再确认一次</span>`}
+            </div>
           </div>`;
         })()}
       </div></div>
@@ -4080,6 +4095,71 @@ function probeOnEnterHost(d){
   if(Date.now() - last < 3000) return;
   PROBE_ONCE.set(d.id, Date.now());
   probeDevice(d.id, 'enter');
+}
+
+/* 0.3-48 卡3：把「点开始串流」这一整套抽成函数。清标记成功后要按原路重试，
+   必须复用同一条路径 —— 另写一份 mount 迟早走偏（重连取消、死标记、通知槽都会漏）。 */
+async function startStreamFlow(onlyView){
+  const d = curDev();
+  if(!d) return;
+  if(d.self) return;
+  if(!d.paired){ askAdd(d); return; }
+  if(!d.host){ toast('这台设备还没填 IP'); askAdd(d); return; }
+  const lst = d.screensList || [];
+  const physIdx = lst.map((s,i)=>i).filter(i=>!lst[i].virtual);
+  let targets;
+  if(S.mode === 'physical') targets = S.screens.filter(i=>physIdx.includes(i));
+  else if(S.mode === 'physlock') targets = [physIdx.includes(S.screen) ? S.screen : physIdx[0]];
+  else targets = [null];
+  if(!targets.length){ toast('请先选择至少一块显示器'); return; }
+
+  let last = null;
+  /* 0.3-44 P1 修复：这一轮要挂的**标签**单独收集。
+     targets 是「屏幕」列表，扩展档固定 [null] —— null 的语义是「不指定显示器，虚拟屏由主机自选」，
+     它本来就没有 id。0.3-06y 加的重连清理却拿 targets 里的元素当标签读 x.id，
+     扩展档直接 TypeError（null.id），点「开始串流」毫无反应。这里改成迭代真正建出来的标签。 */
+  const made = [];
+  targets.forEach(sc=>{
+    let t = S.tabs.find(x=>x.dev===d.id && (x.screen ?? null) === (sc ?? null));
+    if(!t){ t = { id:S.nextTabId++, dev:d.id, screen:sc, mode:S.mode, onlyView:onlyView }; S.tabs.push(t); }
+    t.onlyView = onlyView;
+    made.push(t);
+    last = t;
+  });
+  S.active = last.id;
+  S.lastView = S.view;
+  /* 0.3-06l V6b-5 C1：点「开始串流」时这一路可能还挂着上一轮的重连任务，或者被打了「死」标记。
+     顺序死板：先停掉活动重连（否则两条 mount 会让主机看到两次 /launch），再清标记，最后才挂载。
+     不清标记的话 autoMountSoon 会在 if(VIDEO.dead.has(...)) 处静默返回，界面永久停在「正在连接…」。 */
+  for(const t of made){
+    if(VIDEO.reconnecting.has(t.id)){
+      try{
+        if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.reconnectCancel){
+          await window.sunmoon.renderer.reconnectCancel({ key: sessKeyOf(t.id) });
+        }
+      }catch(_){ /* 取消失败也继续往下走，后面 mount 会自己把旧会话收掉 */ }
+    }
+    VIDEO.reconnecting.delete(t.id);
+    VIDEO.dead.delete(t.id);
+  }
+  S.remote = true; render(); startTimer();
+  /* 0.3-06l V6b V2 B4：点下去立刻给一行「正在连接…」，不等 core 起来 ——
+     core 起不来那几秒正是用户最慌的时候。首帧就绪（render:status.ready）时由 onStatus 清掉；
+     中途进入重连时，重连文案直接顶替这一行（同一个 VIDEO.notice 槽 + 同一个元素），
+     绝不会同时挂两条。 */
+  setLinkNotice('正在连接…', 0, last.id);
+  toast(onlyView
+    ? '已进入仅观看 · 键鼠不会生效'
+    : (targets.length > 1
+        ? '已打开 ' + targets.length + ' 个屏标签 · 同时只串一路，切标签自动切换'
+        : '串流已开始 · 8 ms'));
+  /* 0.3-06l V6b-5 C1 第三步：显式挂一次。render() 已经排了 autoMountSoon，但终态回来这一次不能只靠它排队
+     （排到一半遇上死标记或旧重连就静默返回了）。显式这次与 autoMountSoon 由 VIDEO.mounting 去重。 */
+  try { await videoMount(last, { force: true }); }
+  catch(err){
+    console.warn('[mount]', err && err.message);
+    VIDEO.dead.add(last.id);   /* C2：失败就重新打回死标记，别让后续自动路径反复砸主机 */
+  }
 }
 
 async function videoMount(tab, opt){
@@ -6082,68 +6162,60 @@ document.addEventListener('click', async e=>{
     return;
   }
 
-  if(act==='stream' || act==='viewonly'){
-    const onlyView = act === 'viewonly';
-    const d = curDev();
-    if(!d) return;
-    if(d.self) return;
-    if(!d.paired){ askAdd(d); return; }
-    if(!d.host){ toast('这台设备还没填 IP'); askAdd(d); return; }
-    const lst = d.screensList || [];
-    const physIdx = lst.map((s,i)=>i).filter(i=>!lst[i].virtual);
-    let targets;
-    if(S.mode === 'physical') targets = S.screens.filter(i=>physIdx.includes(i));
-    else if(S.mode === 'physlock') targets = [physIdx.includes(S.screen) ? S.screen : physIdx[0]];
-    else targets = [null];
-    if(!targets.length){ toast('请先选择至少一块显示器'); return; }
-
-    let last = null;
-    /* 0.3-44 P1 修复：这一轮要挂的**标签**单独收集。
-       targets 是「屏幕」列表，扩展档固定 [null] —— null 的语义是「不指定显示器，虚拟屏由主机自选」，
-       它本来就没有 id。0.3-06y 加的重连清理却拿 targets 里的元素当标签读 x.id，
-       扩展档直接 TypeError（null.id），点「开始串流」毫无反应。这里改成迭代真正建出来的标签。 */
-    const made = [];
-    targets.forEach(sc=>{
-      let t = S.tabs.find(x=>x.dev===d.id && (x.screen ?? null) === (sc ?? null));
-      if(!t){ t = { id:S.nextTabId++, dev:d.id, screen:sc, mode:S.mode, onlyView:onlyView }; S.tabs.push(t); }
-      t.onlyView = onlyView;
-      made.push(t);
-      last = t;
-    });
-    S.active = last.id;
-    S.lastView = S.view;
-    /* 0.3-06l V6b-5 C1：点「开始串流」时这一路可能还挂着上一轮的重连任务，或者被打了「死」标记。
-       顺序死板：先停掉活动重连（否则两条 mount 会让主机看到两次 /launch），再清标记，最后才挂载。
-       不清标记的话 autoMountSoon 会在 if(VIDEO.dead.has(...)) 处静默返回，界面永久停在「正在连接…」。 */
-    for(const t of made){
-      if(VIDEO.reconnecting.has(t.id)){
+  /* 0.3-48 卡3：横幅上「清除标记并重试」。
+     这是要人复核过的标记，一点就清太随意 —— 必须过一道二次确认（文案固定）。
+     清成功：清掉本机的失败记录与状态缓存 → 横幅消失 → 立刻按当前桌面重试串流。
+     清失败（无权 / 接口不通）：按钮置灰 + 原因留在横幅上，同时给一条 toast，不许静默吞掉。 */
+  if(act==='vddclear'){
+    const d = DEVICES[el.dataset.dev] || curDev();
+    if(!d || !d.host) return;
+    const ck = d.id || d.host;
+    if(VDD_CLEAR_FAIL.get(ck)) return;   // 已经失败过：按钮本来就是灰的，再点也不打主机
+    askConfirm({
+      title:'清除人工标记？',
+      desc:'清除后本次会话将按当前桌面状态重新核对，确认清除？',
+      ok:'清除并重试',
+      onOk: async ()=>{
+        let r = { ok:false, text:'当前环境没有原生桥' };
         try{
-          if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.reconnectCancel){
-            await window.sunmoon.renderer.reconnectCancel({ key: sessKeyOf(t.id) });
-          }
-        }catch(_){ /* 取消失败也继续往下走，后面 mount 会自己把旧会话收掉 */ }
+          const bridge = window.sunmoon && window.sunmoon.renderer;
+          if(bridge && bridge.vddClearManual) r = await bridge.vddClearManual({ host:d.host, dev:String(d.id || '') });
+        }catch(err){ r = { ok:false, text:String((err && err.message) || err) }; }
+        if(!r || !r.ok){
+          const why = (r && r.text) || '未知原因';
+          VDD_CLEAR_FAIL.set(ck, why);
+          /* 注意：这里**不清** VDD_CACHE —— 保留这条设备最后一次读到的 detail，
+             横幅才不会因为「刚清失败」而整条消失（那样用户既看不到按钮，也看不到原因）。 */
+          render();
+          toast('清标记失败：' + why, 8000);
+          return;
+        }
+        VDD_CLEAR_FAIL.delete(ck);
+        VDD_CACHE.delete(ck);   // 标记已清：让横幅重查一次，应当整条消失
+        render();
+        toast('标记已清除 · 正按当前桌面重试串流');
+        try{ await startStreamFlow(false); }
+        catch(err){ console.warn('[vddclear]', err && err.message); }
       }
-      VIDEO.reconnecting.delete(t.id);
-      VIDEO.dead.delete(t.id);
-    }
-    S.remote = true; render(); startTimer();
-    /* 0.3-06l V6b V2 B4：点下去立刻给一行「正在连接…」，不等 core 起来 ——
-       core 起不来那几秒正是用户最慌的时候。首帧就绪（render:status.ready）时由 onStatus 清掉；
-       中途进入重连时，重连文案直接顶替这一行（同一个 VIDEO.notice 槽 + 同一个元素），
-       绝不会同时挂两条。 */
-    setLinkNotice('正在连接…', 0, last.id);
-    toast(onlyView
-      ? '已进入仅观看 · 键鼠不会生效'
-      : (targets.length > 1
-          ? '已打开 ' + targets.length + ' 个屏标签 · 同时只串一路，切标签自动切换'
-          : '串流已开始 · 8 ms'));
-    /* 0.3-06l V6b-5 C1 第三步：显式挂一次。render() 已经排了 autoMountSoon，但终态回来这一次不能只靠它排队
-       （排到一半遇上死标记或旧重连就静默返回了）。显式这次与 autoMountSoon 由 VIDEO.mounting 去重。 */
-    try { await videoMount(last, { force: true }); }
-    catch(err){
-      console.warn('[mount]', err && err.message);
-      VIDEO.dead.add(last.id);   /* C2：失败就重新打回死标记，别让后续自动路径反复砸主机 */
-    }
+    });
+    return;
+  }
+
+  /* 卡3 1.3 配套：清标记失败后按钮是灰的，但得留一条自己恢复的路 ——
+     主机只是网络抖动/服务刚起，用户重开整个界面才能再试太粗暴。这里只重查状态，不打主机写接口。 */
+  if(act==='vddrecheck'){
+    const d = DEVICES[el.dataset.dev] || curDev();
+    if(!d) return;
+    const ck = d.id || d.host;
+    VDD_CLEAR_FAIL.delete(ck);
+    VDD_CACHE.delete(ck);
+    render();
+    toast('已重新检查主机状态');
+    return;
+  }
+
+  if(act==='stream' || act==='viewonly'){
+    await startStreamFlow(act === 'viewonly');
     return;
   }
 
