@@ -3378,6 +3378,8 @@ const VIDEO = { sessions: new Map(), raf: 0, autoPending: false, dead: new Set()
 /* 0.3-06l 收尾：终态文案只此一份（与 main/index.js 的 TERMINAL_OFFLINE_TEXT 同字）。
    连不上主机的任何终态分支都用它，分档原因只进日志，不进界面。 */
 const TERMINAL_OFFLINE_TEXT = '主机已离线，请稍后重试';
+/* 0.3-47 P2 D：加屏失败（扩展虚拟屏启用/装回没成）的终态文案，只此一份，界面只出一次。 */
+const VDD_ADD_SCREEN_TEXT = '主机当前无法加屏，请稍后手动重试';
 /* 标签上的「已连接 / 未连接」直接看会话表，不另存一份状态——两份状态一定会对不上 */
 function tabOnline(tabId){ return VIDEO.sessions.has(tabId); }
 /* 0.3-06l V6b V2 B2：标签状态改三档。重连中既不是「已连接」也不是「未连接」，
@@ -4080,12 +4082,22 @@ function probeOnEnterHost(d){
   probeDevice(d.id, 'enter');
 }
 
-async function videoMount(tab){
+async function videoMount(tab, opt){
   const tb = tab || curTab();
   if(!tb) return;
   if(!window.sunmoon || !window.sunmoon.renderer){ toast('当前环境没有原生渲染桥'); return; }
+  const force = !!(opt && opt.force);   /* 用户手动点「开始串流」= 强制重挂，见下面 old.mounted 那一行 */
   const old = sessOf(tb.id);
-  if(old && old.mounted) return;
+  /* 0.3-47 收口卡 2.1：这里以前是 `if(old && old.mounted) return;` —— 空手返回，界面毫无反应。
+     smcore 起不来（例如 4.4 的 ETIMEDOUT）时渲染层的 mounted 只会留着：会话对象在 mount 成功那一刻
+     就置了 mounted=true，core 退出走的是重连/终态那条路，不改这一格。于是用户再点「开始串流」就被
+     这一行静默吃掉，主机那边根本收不到 prepare（现场：A 日志 23:03 只有 beat，没有 prepare request）。
+     现在：自动路径照旧去重，手动路径强制把这一格丢掉重挂（主进程 mount 本来就会先 stopSession）。 */
+  if(old && old.mounted){
+    if(!force) return;
+    VIDEO.sessions.delete(tb.id);
+    if(!VIDEO.sessions.size && VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; }
+  }
   const el = slotElOf(tb.id);
   const rect = rectOfEl(el);
   if(!rect){ toast('找不到画面区域'); return; }
@@ -4096,6 +4108,9 @@ async function videoMount(tab){
      两边都发主机侧会看到两条 /launch。只去重，不改任何判定。 */
   if(VIDEO.mounting.has(tb.id)) return;
   VIDEO.mounting.add(tb.id);
+  /* 0.3-46 E1：进到这里就是「有人明确要求挂载」（用户手动点，或 autoMountSoon 已确认没被钉死），
+     把上一次的终态标记撤掉，否则手动再点也起不来。自动重试那条路在 autoMountSoon 里由 dead 拦住。 */
+  VIDEO.dead.delete(tb.id);
   /* 0.3-06l V6b-3 A4：claim 与 spawn core 并行。
      以前 claim 排在 mount 前面，同一段「主机没应答」被串行等两遍：claim 先吃满
      应用级探测预算（实测 12.02 s），core 再等一遍。现在 claim 只发起、不 await，
@@ -4125,7 +4140,9 @@ async function videoMount(tab){
   try{
     res = await window.sunmoon.renderer.mount({
       key: sessKeyOf(tb.id), slot: rect, host: dev.host, ...req, ...vddAsk,
-      screenCount: screens, bitrateTotal: Number(req.bitrate || 0)
+      screenCount: screens, bitrateTotal: Number(req.bitrate || 0),
+      /* 0.3-47 收口卡 2.2：手动这一路告诉主进程「先清 host 的 vdd_needs_manual 再 prepare」 */
+      manual: force
     });
   }catch(err){
     VIDEO.mounting.delete(tb.id);
@@ -4133,6 +4150,20 @@ async function videoMount(tab){
   }
   if(!res || !res.ok){
     VIDEO.mounting.delete(tb.id);
+    /* 0.3-46 E1：no_interactive_session 是**终态**错误（目标机没人登录/桌面已断开），不是网络抖动。
+       以前这里照常走自动重排，于是每 ~0.7s 打一次 prepare、每 409 一次、日志刷屏。
+       现在：钉死这条标签（autoMountSoon 看到 dead 就不再自动重试）、提示只出这一次，等用户手动点。 */
+    if(res && res.terminal){
+      VIDEO.dead.add(tb.id);
+      /* 0.3-47 P2 D：加屏失败（enable/attach/回滚那几步）也按终态 —— 主机当前就是加不了屏，
+         再自动重排就是 11 秒一轮空转砸主机。文案只出一次，等用户手动点（videoMount 入口会清 dead）。 */
+      const addScreen = res.code === 'vdd_add_screen';
+      const whyT = addScreen ? VDD_ADD_SCREEN_TEXT : (res.detail || res.error || '主机当前无人登录');
+      setLinkNotice(whyT, addScreen ? 0 : 8000, tb.id);
+      probeDevice(dev && dev.id, 'connect-fail');
+      render();
+      return;
+    }
     /* 0.3-45 修 C：主进程把 host 给的人话放在 detail 里（例如「主机当前无人登录…登录后会自动恢复显示」），
        这里优先显示这句人话；没有 detail 时退回原错误串，仍是同一处 toast，不新增 UI 组件。 */
     const why = (res && (res.detail || res.error)) || '未知错误';
@@ -6108,7 +6139,7 @@ document.addEventListener('click', async e=>{
           : '串流已开始 · 8 ms'));
     /* 0.3-06l V6b-5 C1 第三步：显式挂一次。render() 已经排了 autoMountSoon，但终态回来这一次不能只靠它排队
        （排到一半遇上死标记或旧重连就静默返回了）。显式这次与 autoMountSoon 由 VIDEO.mounting 去重。 */
-    try { await videoMount(last); }
+    try { await videoMount(last, { force: true }); }
     catch(err){
       console.warn('[mount]', err && err.message);
       VIDEO.dead.add(last.id);   /* C2：失败就重新打回死标记，别让后续自动路径反复砸主机 */
