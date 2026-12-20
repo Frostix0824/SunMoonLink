@@ -2618,8 +2618,15 @@ function registerIpc() {
     if (vddWanted(opts)) {
       const prep = await vddPrepare(host, opts);
       if (!prep.ok) {
-        writeRenderLog(`mount(${key}) 虚拟屏不可用，拒绝开始会话: ${prep.error}`);
-        return { ok: false, error: prep.error, vddStep: prep.step || 'unknown', mode: 'extend' };
+        writeRenderLog(`mount(${key}) 虚拟屏不可用，拒绝开始会话: ${prep.error}${prep.detail ? '｜' + prep.detail : ''}`);
+        // 0.3-45 修 C：主机没人登录时，把 host 给的那句人话（登录后自动恢复显示）原样交给现有错误提示
+        return {
+          ok: false,
+          error: prep.error,
+          detail: prep.detail || '',
+          vddStep: prep.step || 'unknown',
+          mode: 'extend'
+        };
       }
       vddArmed = { host, detail: prep.detail, target: prep.target };
       // 0.3-44 P1：从切成功这一刻起给被控端持续打心跳 —— 第二道看门狗靠它区分
@@ -3773,8 +3780,11 @@ async function vddPrepare(host, opts) {
   }
   const step = (r.json && r.json.step) || 'unknown';
   const error = vddFailureText(r);
-  appLog('ERROR', `[VDD] 切换失败 step=${step}：${error}`);
-  return { ok: false, step, error };
+  /* 0.3-45 修 C：host 在「目标机没人登录」时会返回 step=session 且带一句人话 detail。
+     这句要原样带到界面上（复用现有错误提示，不新增 UI 组件），别让用户只看到码。 */
+  const detail = (r.json && r.json.detail) || '';
+  appLog('ERROR', `[VDD] 切换失败 step=${step}：${error}${detail ? '｜' + detail : ''}`);
+  return { ok: false, step, error, detail };
 }
 
 /* 0.3-42 T04.1：客户端首帧到达后通知被控端 —— host 的看门狗靠它 disarm，
