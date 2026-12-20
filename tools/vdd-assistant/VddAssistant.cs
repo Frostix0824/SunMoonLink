@@ -118,6 +118,76 @@ namespace SunMoonLink.VddAssistant
         [DllImport("cfgmgr32.dll")]
         private static extern uint CM_Get_DevNode_Status(out uint status, out uint problemNumber, uint devInst, uint flags);
 
+        // ---------- 0.3-45 修 D：配置级禁用（DICS_DISABLE + CONFIGSPECIFIC）----------
+        // 不能用 DICS_FLAG_GLOBAL：全局禁用会把设备打成「非 present」，重启后 pnputil 只回 1167，
+        // 整个扩展档就再也起不来（0.3-41 收尾那条注释记的就是这个现场）。
+        private const uint DIF_PROPERTYCHANGE = 0x00000012;
+        private const uint DICS_DISABLE = 0x00000002;
+        private const uint DICS_FLAG_CONFIGSPECIFIC = 0x00000002;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SP_CLASSINSTALL_HEADER
+        {
+            public uint cbSize;
+            public uint InstallFunction;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SP_PROPCHANGE_PARAMS
+        {
+            public SP_CLASSINSTALL_HEADER ClassInstallHeader;
+            public uint StateChange;
+            public uint Scope;
+            public uint HwProfile;
+        }
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        private static extern bool SetupDiSetClassInstallParams(IntPtr deviceInfoSet, ref SP_DEVINFO_DATA deviceInfoData,
+            ref SP_PROPCHANGE_PARAMS classInstallParams, uint classInstallParamsSize);
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        private static extern bool SetupDiCallClassInstaller(uint installFunction, IntPtr deviceInfoSet, ref SP_DEVINFO_DATA deviceInfoData);
+
+        /// <summary>
+        /// 按实例路径发 DICS_DISABLE（配置级），复核 problem=22 才算成功。
+        /// 只枚举 PRESENT：设备此刻应该是亮着的（扩展档会话中），不在场就交给 CM/PHANTOM 那条路。
+        /// </summary>
+        public static bool DisableConfigSpecific(string instanceId, out string detail)
+        {
+            detail = "";
+            IntPtr set = SetupDiGetClassDevs(IntPtr.Zero, null, IntPtr.Zero, DIGCF_ALLCLASSES | DIGCF_PRESENT);
+            if (set == IntPtr.Zero) { detail = "SetupDiGetClassDevs 失败"; return false; }
+            try
+            {
+                for (uint i = 0; ; i++)
+                {
+                    var data = new SP_DEVINFO_DATA { cbClassGuid = (uint)Marshal.SizeOf(typeof(SP_DEVINFO_DATA)) };
+                    if (!SetupDiEnumDeviceInfo(set, i, ref data)) break;
+                    var sb = new StringBuilder(512);
+                    uint need;
+                    if (!SetupDiGetDeviceInstanceId(set, ref data, sb, (uint)sb.Capacity, out need)) continue;
+                    if (!string.Equals(sb.ToString(), instanceId, StringComparison.OrdinalIgnoreCase)) continue;
+
+                    var pc = new SP_PROPCHANGE_PARAMS();
+                    pc.ClassInstallHeader.cbSize = (uint)Marshal.SizeOf(typeof(SP_CLASSINSTALL_HEADER));
+                    pc.ClassInstallHeader.InstallFunction = DIF_PROPERTYCHANGE;
+                    pc.StateChange = DICS_DISABLE;
+                    pc.Scope = DICS_FLAG_CONFIGSPECIFIC;
+                    pc.HwProfile = 0;
+                    var setRc = SetupDiSetClassInstallParams(set, ref data, ref pc, (uint)Marshal.SizeOf(typeof(SP_PROPCHANGE_PARAMS)));
+                    var callRc = setRc && SetupDiCallClassInstaller(DIF_PROPERTYCHANGE, set, ref data);
+                    uint st, problem = uint.MaxValue;
+                    var qRc = CM_Get_DevNode_Status(out st, out problem, data.DevInst, 0);
+                    detail = " setParams=" + setRc + " callInstaller=" + callRc + " statusRc=" + qRc
+                             + " problem=" + (problem == uint.MaxValue ? "unreadable" : problem.ToString());
+                    return callRc && problem == CM_PROB_DISABLED;
+                }
+                detail = " PRESENT 枚举里没找到该实例";
+                return false;
+            }
+            finally { SetupDiDestroyDeviceInfoList(set); }
+        }
+
         internal sealed class Found
         {
             public string InstanceId;
@@ -351,9 +421,11 @@ namespace SunMoonLink.VddAssistant
 
         /// <summary>
         /// 启用链路（顺序固定，每一步都打日志写清尝试了哪条、返回码多少）：
-        ///   ① pnputil /enable-device
-        ///   ② 失败 → CM_Enable_DevNode（带 PHANTOM 定位，救「断开态」）
-        ///   ③ 仍失败 → 父节点 CM_Reenumerate_DevNode 重扫后再启用
+        /// <summary>
+        /// 启用链路（0.3-45 修 D：CM API 首选，pnputil 降为兜底）。顺序固定，每步打日志写清 rc：
+        ///   ① CM_Enable_DevNode（PRESENT 枚举拿 devInst，拿不到再 CM_Locate PHANTOM=0x1）
+        ///   ② 父节点 CM_Reenumerate_DevNode 重扫后再 CM_Enable 一次
+        ///   ③ pnputil /enable-device 兜底（只在前两步都没起来时才试，1167 时它本来也救不了）
         ///   ④ 全失败 → 返回 false，调用方必须报「虚拟显示设备处于断开状态，请跑安装器修复」
         /// 判定一律「在场且 problem=0」，不许把「看着像」当成功。
         /// </summary>
@@ -367,27 +439,19 @@ namespace SunMoonLink.VddAssistant
                       + (disc0 ? "（禁用后不可启用/1167 现场）" : ""));
             if (DevNode.Started(st0)) { log = sb.Append("；已是启用态，不重复启用").ToString(); return true; }
 
-            // ① pnputil
-            string output;
-            var ok1 = Run("/enable-device \"" + instanceId + "\"", out output);
-            var st1 = DevNode.Of(instanceId);
-            sb.Append("；① pnputil /enable-device exit=" + (ok1 ? "0" : "非0") + "（" + Short(output) + "）复核: " + DevNode.Describe(st1));
-            if (!ok1 && Looks1167(output)) sb.Append(" → 命中「禁用后不可启用（1167）」：pnputil 报设备未连接，转②");
-            if (DevNode.Started(st1)) { log = sb.ToString(); return true; }
-
-            // ② CM_Enable_DevNode（devInst 优先用 SetupAPI PRESENT 枚举拿到的句柄；
+            // ① CM_Enable_DevNode（devInst 优先用 SetupAPI PRESENT 枚举拿到的句柄；
             //    这台机上 CM_Locate 连在场设备都回 30，所以 PHANTOM 定位只当备选）
-            uint inst = st1.DevInst;
+            uint inst = st0.DevInst;
             var locateRc = inst != 0 ? 0u : DevNodeLocatePhantom(instanceId, out inst);
             uint enableRc = uint.MaxValue;
             if (inst != 0) enableRc = DevNodeEnable(inst);
-            var st2 = DevNode.Of(instanceId);
-            sb.Append("；② CM_Enable_DevNode devInst=" + inst + "（来源=" + (st1.DevInst != 0 ? "SetupAPI PRESENT 枚举" : "CM_Locate(PHANTOM=0x1)") + "）locateRc=" + locateRc
-                      + " enableRc=" + enableRc + " 复核: " + DevNode.Describe(st2));
-            if (DevNode.Started(st2)) { log = sb.ToString(); return true; }
+            var st1 = DevNode.Of(instanceId);
+            sb.Append("；① CM_Enable_DevNode devInst=" + inst + "（来源=" + (st0.DevInst != 0 ? "SetupAPI PRESENT 枚举" : "CM_Locate(PHANTOM=0x1)") + "）locateRc=" + locateRc
+                      + " enableRc=" + enableRc + " 复核: " + DevNode.Describe(st1));
+            if (DevNode.Started(st1)) { log = sb.ToString(); return true; }
 
-            // ③ 父节点重扫后再启用
-            uint node = st2.DevInst != 0 ? st2.DevInst : inst;
+            // ② 父节点重扫后再 CM_Enable（断开态常见：父节点需要重新枚举才认得这个孩子）
+            uint node = st1.DevInst != 0 ? st1.DevInst : inst;
             if (node != 0)
             {
                 uint parent = 0;
@@ -395,33 +459,69 @@ namespace SunMoonLink.VddAssistant
                 uint reenumRc = uint.MaxValue;
                 if (parentRc == 0) reenumRc = DevNodeReenumerate(parent);
                 System.Threading.Thread.Sleep(2000);
-                var ok3 = Run("/enable-device \"" + instanceId + "\"", out output);
-                var st3 = DevNode.Of(instanceId);
-                sb.Append("；③ 父节点重扫 parentRc=" + parentRc + " reenumerateRc=" + reenumRc
-                          + "，再 pnputil exit=" + (ok3 ? "0" : "非0") + "（" + Short(output) + "）复核: " + DevNode.Describe(st3));
-                if (DevNode.Started(st3)) { log = sb.ToString(); return true; }
+                var st2b = DevNode.Of(instanceId);
+                uint inst2 = st2b.DevInst != 0 ? st2b.DevInst : node;
+                var enable2 = DevNodeEnable(inst2);
+                var st2 = DevNode.Of(instanceId);
+                sb.Append("；② 父节点重扫 parentRc=" + parentRc + " reenumerateRc=" + reenumRc
+                          + "，再 CM_Enable_DevNode(" + inst2 + ") rc=" + enable2 + " 复核: " + DevNode.Describe(st2));
+                if (DevNode.Started(st2)) { log = sb.ToString(); return true; }
             }
             else
             {
-                sb.Append("；③ 跳过：连 CM_Locate(PHANTOM=0x1) 都定位不到（locateRc=" + locateRc + "），无从重扫父节点");
+                sb.Append("；② 跳过：连 CM_Locate(PHANTOM=0x1) 都定位不到（locateRc=" + locateRc + "），无从重扫父节点");
             }
+
+            // ③ pnputil 兜底
+            string output;
+            var ok3 = Run("/enable-device \"" + instanceId + "\"", out output);
+            var st3 = DevNode.Of(instanceId);
+            sb.Append("；③ pnputil /enable-device exit=" + (ok3 ? "0" : "非0") + "（" + Short(output) + "）"
+                      + (Looks1167(output) ? "（1167/未连接）" : "") + " 复核: " + DevNode.Describe(st3));
+            if (DevNode.Started(st3)) { log = sb.ToString(); return true; }
 
             log = sb.ToString();
             return false;
         }
 
-        /// <summary>禁用：pnputil /disable-device 优先，失败重试一次，复核 problem=22；不强行写注册表也不做全局禁用。</summary>
+        /// <summary>
+        /// 禁用（0.3-45 修 D：CM API 首选）：
+        ///   ① CM_Disable_DevNode（不受「反复开关后 pnputil 回 1167」影响）
+        ///   ② SetupAPI DICS_DISABLE（配置级，兜底一）
+        ///   ③ pnputil /disable-device（兜底二，两次）
+        /// 每步复核 problem=22；三条都不成就返回 false，调用方不许当成功。
+        /// </summary>
         public static bool EnsureDisabled(string instanceId, out string log)
         {
             var sb = new StringBuilder();
             var st0 = DevNode.Of(instanceId);
             sb.Append("起始: " + DevNode.Describe(st0));
+            if (DevNode.Disabled(st0)) { log = sb.Append("；已是禁用态，不重复禁用").ToString(); return true; }
+
+            // ① CM_Disable_DevNode
+            uint inst = st0.DevInst;
+            var locateRc = inst != 0 ? 0u : DevNodeLocatePhantom(instanceId, out inst);
+            uint disableRc = uint.MaxValue;
+            if (inst != 0) disableRc = DevNodeDisable(inst);
+            var st1 = DevNode.Of(instanceId);
+            sb.Append("；① CM_Disable_DevNode devInst=" + inst + "（来源=" + (st0.DevInst != 0 ? "SetupAPI PRESENT 枚举" : "CM_Locate(PHANTOM=0x1)") + "）locateRc=" + locateRc
+                      + " disableRc=" + disableRc + " 复核: " + DevNode.Describe(st1));
+            if (DevNode.Disabled(st1)) { log = sb.ToString(); return true; }
+
+            // ② SetupAPI DICS_DISABLE（配置级，绝不做全局禁用）
+            string detail;
+            var ok2 = DeviceEnum.DisableConfigSpecific(instanceId, out detail);
+            var st2 = DevNode.Of(instanceId);
+            sb.Append("；② SetupAPI DICS_DISABLE(CONFIGSPECIFIC) ok=" + ok2 + detail + " 复核: " + DevNode.Describe(st2));
+            if (DevNode.Disabled(st2)) { log = sb.ToString(); return true; }
+
+            // ③ pnputil 兜底（保留原来的两次重试语义）
             for (int attempt = 1; attempt <= 2; attempt++)
             {
                 string output;
                 var ok = Run("/disable-device \"" + instanceId + "\"", out output);
                 var st = DevNode.Of(instanceId);
-                sb.Append("；pnputil 第 " + attempt + " 次 /disable-device exit=" + (ok ? "0" : "非0")
+                sb.Append("；③ pnputil 第 " + attempt + " 次 /disable-device exit=" + (ok ? "0" : "非0")
                           + "（" + Short(output) + "）复核: " + DevNode.Describe(st));
                 if (DevNode.Disabled(st)) { log = sb.ToString(); return true; }
             }
@@ -436,6 +536,9 @@ namespace SunMoonLink.VddAssistant
         private static extern uint CM_Enable_DevNode(uint devInst, uint flags);
 
         [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Disable_DevNode(uint devInst, uint flags);
+
+        [DllImport("cfgmgr32.dll")]
         private static extern uint CM_Get_Parent(out uint parent, uint devInst, uint flags);
 
         [DllImport("cfgmgr32.dll")]
@@ -447,6 +550,8 @@ namespace SunMoonLink.VddAssistant
         }
 
         private static uint DevNodeEnable(uint inst) { return CM_Enable_DevNode(inst, 0); }
+
+        private static uint DevNodeDisable(uint inst) { return CM_Disable_DevNode(inst, 0); }
 
         private static uint DevNodeParent(uint inst, out uint parent) { return CM_Get_Parent(out parent, inst, 0); }
 
@@ -1665,12 +1770,12 @@ namespace SunMoonLink.VddAssistant
         {
             Log.Init(LogFile);
             Log.Info("服务启动：LocalSystem，仅本地命名管道 " + PipeName + "，不监听外部端口，ACL=SYSTEM+Administrators");
-            try { SelfCheck(); }
-            catch (Exception e)
-            {
-                Log.Error("启动自检恢复失败，服务拒绝启动（非零退出，绝不静默）: " + e.Message);
-                Environment.Exit(2);
-            }
+            /* 0.3-45 修 B：开机自检的权威收到 host 一家。
+               以前这里先跑 SelfCheck()，等于助手上电就先把设备态按快照改了一遍，host 再按 dirty 跑
+               restore 时两边口径打架（C 机现场）；而且自检失败会 Environment.Exit(2)，把管道一起带走，
+               host 连兜底的机会都没有。现在开机只做三件事：起日志、起管道、起两个后台循环。
+               设备态/拓扑一律交给 host 的 startup_recover；助手只在 LoginWatchLoop 里补跑 pending-replay。 */
+            Log.Info("[VDD] 启动自检：交给 host 执行（助手开机不再做设备态恢复，只保留 pending-replay 补跑）");
             _pipe = SecurePipe.Create(PipeName);
             _worker = new System.Threading.Thread(PipeLoop) { IsBackground = true };
             _worker.Start();

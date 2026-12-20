@@ -4133,7 +4133,9 @@ async function videoMount(tab){
   }
   if(!res || !res.ok){
     VIDEO.mounting.delete(tb.id);
-    const why = (res && res.error) || '未知错误';
+    /* 0.3-45 修 C：主进程把 host 给的人话放在 detail 里（例如「主机当前无人登录…登录后会自动恢复显示」），
+       这里优先显示这句人话；没有 detail 时退回原错误串，仍是同一处 toast，不新增 UI 组件。 */
+    const why = (res && (res.detail || res.error)) || '未知错误';
     /* 虚拟屏那边拒绝时，错误里已经写明是哪一步（status/enable/mode/output_name），
        这里原样透给用户，别糊成「未知错误」。 */
     toast('挂载失败：' + why, res && res.vddStep ? 8000 : 4000);
