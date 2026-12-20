@@ -64,3 +64,34 @@ CODEC request=h264 order=h264,av1,hevc（主机最终用哪种看 SDP 协商）
 DECODER selected=d3d11va hw=1
 [   3.099] I stream mode: h264 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
 DECODER selected=d3d11va hw=1
+
+===== 0.3-40 三尾巴收口（2026-12-20，FROSTIX 自连 127.0.0.1）=====
+
+## 尾巴一 AV1 端到端（设置页点 AV1，请求 20000，主机侧上限 14988）
+[render] CODEC mode=single codec=av1 src=config.codecMode
+[render] args(tab1)=--host 127.0.0.1 --pin 1234 --child-of 0x3D1510 --slot-rect 0,134,1200,643 --seconds 0 --width 1920 --height 1080 --bitrate 20000 --codec av1 --decoder-priority d3d11va,software
+[2026-12-20 02:52:03.575]: Info: Creating encoder [av1_nvenc], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-20 02:52:03.622]: Info: NvEnc: created encoder v1301 AV1 P4 async cbr two-pass rfi spatial-aq
+CODEC strict ok=av1 (codecModes=0x1f0301)
+协商结果: 1920x1080 60fps AV1 请求 20000 kbps（主机侧视频上限 14988 kbps）
+[   1.396] I stream mode: av1 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER selected=d3d11va hw=1
+画面输出就绪: 1920x1080 | 解码 av1 (Alliance for Open Media AV1) | 渲染 unknown | 挂载方式 overlay(child-of)
+VSTAT recv=9790 req=14988 err=0 gap=32 ses=1 host=3.4/3.7/20.5 dec=0.2/0.2/31.4 q=0.9/1.4/47.7 au=600 fr=599 mg=-1 lost=0 mx=-1 收到=600 解码=599 显示=599 队列峰值=1 帧率=60.0 分辨率=1920x1080
+（纯 core 40 秒对照跑 av1-20000.core.log：[ 1.223] I stream mode: av1 … d3d11va；主机侧 02:45:30 Creating encoder [av1_nvenc]）
+（解码后静帧 av1-20000-静帧240.png：1920x1080，--dump-back 回读 back buffer，不是屏幕截图）
+
+## 尾巴二 老配置 codecMode 归位（main/config.js:501-517 / 537）
+SMLCodec: codecMode 缺省 + codecOrder=av1,hevc,h264（空/默认）→ 归位 auto
+SMLCodec: codecMode 缺省但 codecOrder=h264,hevc,av1 是用户排的 → 不补、不改
+反例一：顺序 ["h264","hevc","av1"] 重启后仍 ["h264","hevc","av1"]，下发 codecOrder:["h264","hevc","av1"]
+反例二：codecMode:"h264" 重启后仍 "h264"，下发 codec:"h264"（--codec h264），无迁移日志行
+
+## 尾巴三 软解入口收法 a（会话菜单只读 + 设置页唯一写入口，app/index.html:2942-2946 / 3836-3837 / 6150）
+会话菜单只读行：解码方式：自动（只读显示 · 改在 设置 → 视频 → 解码方式）；data-act="dec" 计数 0 / data-opt="dec" 计数 0
+点只读行前后 config.json codecMode/codecOrder/opts.decMode 与 mtime 完全一致（1797706322168.5676）
+设置页改「仅软解」后重连：args(tab1)=… --decoder-priority d3d11va,software --decoder-force software
+[   1.344] I stream mode: av1 1920x1080 (pool 1920x1088), software (CPU decode -> NV12/P010 upload)
+DECODER selected=software hw=0
+强制不偷退：DECODER try=d3d11va result=fail reason=injected(SML_DECODER_FAIL) -> next=none / selected=none forced=d3d11va / 解码器初始化失败 / exit 21
+强制不偷退：DECODER try=software result=fail reason=injected(SML_DECODER_FAIL) -> next=none / selected=none forced=software / 解码器初始化失败 / exit 21

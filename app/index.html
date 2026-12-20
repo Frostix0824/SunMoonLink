@@ -2938,10 +2938,12 @@ const RMENUS = {
     ${rSel('码率','bps',BPS_LIST,'自动')}
     ${opt('bps','自动') === BPS_CUSTOM && bpsCustomMbps() ? `<div class="rhint">自定义 ${bpsCustomMbps()} Mbps = ${bpsCustomKbps()} kbps（原值透传，不封顶）</div>` : ''}
     ${rSw('HDR','hdr',S.tg.hdr)}
-    ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}`,
-    /* 0.3-40 B3：会话画质菜单不再有「软件解码（CPU）」。
-       软解入口只留设置页「解码方式」一轴（自动 / 仅硬解 / 仅软解），两处都能写盘、
-       语义还不一样是病根，所以这里直接收掉，不给第二份入口。见 docs/0.3-40-尾巴收口.md。 */
+    ${rChips('色彩采样',['4:2:0','4:2:2','4:4:4'],chromaCur(),'chroma',CHROMA_UNSUP)}
+    ${rHint(`解码方式：${decModeText()}（只读显示 · 改在 设置 → 视频 → 解码方式）`)}`,
+    /* 0.3-40 B3（收法 a）：会话画质菜单不再有「软件解码（CPU）」这个写入口，
+       只剩上面这行只读显示（rHint 不带 data-opt / data-act，点它不写盘）。
+       唯一写入口是设置页「解码方式」一轴（自动 / 仅硬解 / 仅软解 → opts.decMode）。
+       见 docs/0.3-40-编码加速文案与解码两轴.md 的「三尾巴收口」。 */
 
   win: () => `<div class="mt">窗口</div>
     ${rChips('屏幕模式',DISP_MODES,S.rd.dispMode,'@dispMode')}
