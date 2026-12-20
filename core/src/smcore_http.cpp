@@ -127,6 +127,34 @@ HttpResponse ParseResponse(const std::string& raw) {
 
 }  // namespace
 
+namespace {
+
+// 0.3-06l V6b V2：connect / send / recv 三段共用一条 deadline 的工具。
+// 返回值单位毫秒，已经过期就给 0（调用方按「预算用完」处理，不再等）。
+long long MsLeftUntil(const std::chrono::steady_clock::time_point& deadline) {
+    const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                             deadline - std::chrono::steady_clock::now()).count();
+    return ms > 0 ? ms : 0;
+}
+
+// 把 WSA 错误码翻成能直接判类型的一句话。四个关键字固定：connection refused / timeout /
+// host unreachable / network unreachable —— 上层重试判定和日志检索都靠它们，别随便改词。
+std::string SockErrText(int code) {
+    switch (code) {
+        case WSAECONNREFUSED: return "connection refused (WSAECONNREFUSED 10061)";
+        case WSAETIMEDOUT: return "timeout (WSAETIMEDOUT 10060)";
+        case WSAEHOSTUNREACH: return "host unreachable (WSAEHOSTUNREACH 10065)";
+        case WSAENETUNREACH: return "network unreachable (WSAENETUNREACH 10051)";
+        case WSAENETDOWN: return "network down (WSAENETDOWN 10050)";
+        case WSAECONNRESET: return "connection reset (WSAECONNRESET 10054)";
+        case WSAECONNABORTED: return "connection aborted (WSAECONNABORTED 10053)";
+        case WSAEWOULDBLOCK: return "would block (WSAEWOULDBLOCK 10035)";
+        default: return "WSA error " + std::to_string(code);
+    }
+}
+
+}  // namespace
+
 HttpResponse HttpGetPlain(const std::string& host, int port, const std::string& path, int timeoutMs,
                           int progressEverySec) {
     EnsureWsa();
@@ -142,33 +170,123 @@ HttpResponse HttpGetPlain(const std::string& host, int port, const std::string& 
 
     SOCKET s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s == INVALID_SOCKET) {
-        result.err = "socket() failed";
+        result.sockErr = WSAGetLastError();
+        result.err = "socket() failed: " + SockErrText(result.sockErr);
         return result;
     }
-    // Short per-read timeout so a pending reply can still emit heartbeats; the overall budget
-    // is enforced by the elapsed-time check in the loop below.
-    DWORD tv = static_cast<DWORD>(progressEverySec > 0 ? 5000 : timeoutMs);
-    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&tv), sizeof(tv));
-    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&tv), sizeof(tv));
 
-    if (::connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR) {
-        result.err = "connect failed (port " + std::to_string(port) + ")";
-        closesocket(s);
-        return result;
+    // 整条请求共用一条 deadline：connect 用掉的时间会从后面的收发预算里扣掉。
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+
+    // 0.3-06l V6b V2：阻塞 connect 没有超时 —— 主机丢 SYN 时它会一直等到系统 TCP 重传超时
+    // （Windows 上 21 秒量级），把整个连接预算撑破。这里改非阻塞 connect + select。
+    {
+        u_long nonBlocking = 1;
+        ioctlsocket(s, FIONBIO, &nonBlocking);
+        const int rc = ::connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+        if (rc == SOCKET_ERROR) {
+            const int e = WSAGetLastError();
+            if (e != WSAEWOULDBLOCK) {   // 立刻失败（典型：本机网络栈直接拒绝），不用等
+                result.stage = kHttpStageConnect;
+                result.sockErr = e;
+                result.err = "connect to " + host + ":" + std::to_string(port) + " failed: " + SockErrText(e);
+                closesocket(s);
+                return result;
+            }
+            fd_set writeSet, errSet;
+            FD_ZERO(&writeSet);
+            FD_ZERO(&errSet);
+            FD_SET(s, &writeSet);
+            FD_SET(s, &errSet);
+            const long long left = MsLeftUntil(deadline);
+            timeval tv{};
+            tv.tv_sec = static_cast<long>(left / 1000);
+            tv.tv_usec = static_cast<long>((left % 1000) * 1000);
+            const int sel = select(0, nullptr, &writeSet, &errSet, &tv);
+            if (sel == 0) {
+                result.stage = kHttpStageConnect;
+                result.timedOut = true;
+                result.sockErr = WSAETIMEDOUT;
+                result.err = "connect timeout after " + std::to_string(timeoutMs) + " ms (port " +
+                             std::to_string(port) + ")";
+                closesocket(s);
+                return result;
+            }
+            if (sel == SOCKET_ERROR) {
+                result.stage = kHttpStageConnect;
+                result.sockErr = WSAGetLastError();
+                result.err = "connect select failed: " + SockErrText(result.sockErr);
+                closesocket(s);
+                return result;
+            }
+            // select 说「可写或出错」都要用 SO_ERROR 定论：可写也可能是异步失败。
+            int soErr = 0;
+            int soLen = sizeof(soErr);
+            if (getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&soErr), &soLen) != 0) {
+                soErr = WSAGetLastError();
+            }
+            if (soErr != 0) {
+                result.stage = kHttpStageConnect;
+                result.sockErr = soErr;
+                result.timedOut = (soErr == WSAETIMEDOUT);
+                result.err = "connect to " + host + ":" + std::to_string(port) + " failed: " + SockErrText(soErr);
+                closesocket(s);
+                return result;
+            }
+        }
+        // 连上了：恢复阻塞语义，收发超时交给下面的 deadline 控制。
+        nonBlocking = 0;
+        ioctlsocket(s, FIONBIO, &nonBlocking);
     }
 
     const std::string req = BuildRequest(host, port, path);
-    if (::send(s, req.c_str(), static_cast<int>(req.size()), 0) == SOCKET_ERROR) {
-        result.err = "send failed";
-        closesocket(s);
-        return result;
+    {
+        size_t sent = 0;
+        while (sent < req.size()) {
+            long long left = MsLeftUntil(deadline);
+            if (left <= 0) {
+                result.stage = kHttpStageSend;
+                result.timedOut = true;
+                result.sockErr = WSAETIMEDOUT;
+                result.err = "send timeout after " + std::to_string(timeoutMs) + " ms";
+                closesocket(s);
+                return result;
+            }
+            if (left > 60000) left = 60000;
+            DWORD stv = static_cast<DWORD>(left);
+            setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&stv), sizeof(stv));
+            const int n = ::send(s, req.c_str() + sent, static_cast<int>(req.size() - sent), 0);
+            if (n > 0) {
+                sent += static_cast<size_t>(n);
+                continue;
+            }
+            result.stage = kHttpStageSend;
+            result.sockErr = WSAGetLastError();
+            result.timedOut = (result.sockErr == WSAETIMEDOUT);
+            result.err = "send failed: " + SockErrText(result.sockErr);
+            closesocket(s);
+            return result;
+        }
     }
 
     std::string raw;
     char buf[4096];
     const auto t0 = std::chrono::steady_clock::now();
     int nextBeat = progressEverySec;
+    bool recvTimedOut = false;
+    int recvErr = 0;
     while (true) {
+        // Short per-read timeout so a pending reply can still emit heartbeats; the overall budget
+        // is enforced by the remaining-time check below (same deadline as connect).
+        long long left = MsLeftUntil(deadline);
+        if (left <= 0) {
+            recvTimedOut = true;
+            break;
+        }
+        if (left > 5000) left = 5000;
+        DWORD rtv = static_cast<DWORD>(left < 1 ? 1 : left);
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&rtv), sizeof(rtv));
+
         int n = ::recv(s, buf, sizeof(buf), 0);
         if (n > 0) {
             raw.append(buf, static_cast<size_t>(n));
@@ -185,20 +303,44 @@ HttpResponse HttpGetPlain(const std::string& host, int port, const std::string& 
             continue;
         }
         if (n == 0) break;   // host closed the connection: the response is complete
-        if (WSAGetLastError() != WSAETIMEDOUT) break;
+        const int e = WSAGetLastError();
+        if (e != WSAETIMEDOUT) {   // 连接被重置 / 主机不可达：不再是「再等等」能救的
+            recvErr = e;
+            break;
+        }
         const int elapsedMs = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                                    std::chrono::steady_clock::now() - t0).count());
-        if (elapsedMs >= timeoutMs) break;
         if (progressEverySec > 0 && elapsedMs >= nextBeat * 1000) {
             std::printf("  · 还在等主机响应（已等 %d 秒，最多 %d 秒）\n", elapsedMs / 1000, timeoutMs / 1000);
             std::fflush(stdout);
             nextBeat += progressEverySec;
         }
+        if (MsLeftUntil(deadline) <= 0) {
+            recvTimedOut = true;
+            break;
+        }
     }
     closesocket(s);
 
+    if (recvErr != 0) {
+        result.stage = kHttpStageRecv;
+        result.sockErr = recvErr;
+        result.err = "recv failed: " + SockErrText(recvErr);
+        return result;
+    }
+    if (recvTimedOut) {
+        result.stage = kHttpStageRecv;
+        result.sockErr = WSAETIMEDOUT;
+        result.timedOut = true;
+        result.err = raw.empty()
+                         ? ("recv timeout after " + std::to_string(timeoutMs) + " ms (empty response)")
+                         : ("recv timeout after " + std::to_string(timeoutMs) + " ms (incomplete response, " +
+                            std::to_string(raw.size()) + " B)");
+        return result;
+    }
     if (raw.empty()) {
-        result.err = "empty response (timeout or closed)";
+        result.stage = kHttpStageRecv;
+        result.err = "empty response (host closed before any data)";
         return result;
     }
     return ParseResponse(raw);
