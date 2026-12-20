@@ -2567,6 +2567,13 @@ function registerIpc() {
     return { ...st, host, mode: (lastMountOpts && lastMountOpts.mode) || null };
   });
 
+  /** 0.3-44 P3：客户端「恢复显示」入口（要求被控端确认已配对；不配对会被 401 挡回来，
+   *  不是「点了没反应」）。走的是和看门狗同一条恢复队列，不会和自动恢复打架。 */
+  ipcMain.handle('vdd:restore-host-display', async (_event, payload = {}) => {
+    const host = (payload && payload.host) || (vddArmed && vddArmed.host) || (lastMountOpts && lastMountOpts.host) || process.env.SML_STREAM_HOST || '';
+    return vddRestoreHostDisplay(host);
+  });
+
   /** 手动重连：统一走 reconnectSession（自动流程复用同一函数，不复制两份）。
    *  手动点击会先取消正在跑的自动计时器，避免两个流程同时挂会话。 */
   ipcMain.handle('render:reconnect', async (_event, payload = {}) => {
@@ -2615,6 +2622,9 @@ function registerIpc() {
         return { ok: false, error: prep.error, vddStep: prep.step || 'unknown', mode: 'extend' };
       }
       vddArmed = { host, detail: prep.detail, target: prep.target };
+      // 0.3-44 P1：从切成功这一刻起给被控端持续打心跳 —— 第二道看门狗靠它区分
+      // 「客户端还活着只是没画面」和「客户端已经没了」。会话收尾/失败统一在 vddRestoreIfArmed 里停。
+      startVddBeat(host);
     }
     const hwnd = hwndToHex(w.getNativeWindowHandle());
     renderHostHwnd = hwnd;
@@ -3790,11 +3800,55 @@ async function vddRestore(host, why) {
 
 /** 会话结束统一收尾：只有真的切过一次（vddArmed 置位）才回滚，物理屏会话一个字节都不动。 */
 async function vddRestoreIfArmed(why) {
+  stopVddBeat();
   if (!vddArmed) return;
   const { host } = vddArmed;
   const res = await vddRestore(host, why);
   if (res.ok) vddArmed = null;
   return res;
+}
+
+/* ---------- 0.3-44 P1：客户端存活心跳 ----------
+   以前 confirm 一到，被控端那条看门狗线程就只剩「喂助手硬上限」，客户端被杀/断网没人管，
+   屏永远留在虚拟屏上。现在客户端在会话期间每 30s 打一次 /sml/vdd/beat，
+   被控端拿它（外加「串流会话还在不在」）判活，超过 90s 没证据就自己恢复。
+   失败只记一行日志，不重试、不打断会话：断网时本来就连不上，重试只会刷屏。 */
+const VDD_BEAT_MS = 30000;
+let vddBeatTimer = null;
+
+function stopVddBeat() {
+  if (vddBeatTimer) {
+    clearInterval(vddBeatTimer);
+    vddBeatTimer = null;
+  }
+}
+
+function startVddBeat(host) {
+  stopVddBeat();
+  if (!host) return;
+  vddBeatTimer = setInterval(() => {
+    peerHttps(host, '/sml/vdd/beat', { body: { session: 0 }, timeout: 8000 })
+      .then((r) => {
+        if (!(r.reached && r.json && r.json.ok)) {
+          appLog('WARN', `[VDD] beat 没送到被控端（${vddFailureText(r)}）—— 90s 无证据会被判失联`);
+        }
+      })
+      .catch((e) => appLog('WARN', `[VDD] beat 异常：${e && e.message ? e.message : e}`));
+  }, VDD_BEAT_MS);
+}
+
+/** 0.3-44 P3：客户端侧正规入口 —— 不看主机屏幕也能让主机把显示恢复回来（走 /sml/vdd/client-restore，要求已配对）。 */
+async function vddRestoreHostDisplay(host) {
+  if (!host) return { ok: false, error: '没有主机地址' };
+  const r = await peerHttps(host, '/sml/vdd/client-restore', { body: { note: 'client_ui' }, timeout: 190000 });
+  const ok = !!(r.reached && r.json && r.json.ok);
+  const text = r.json ? (r.json.detail || r.json.error || '') : vddFailureText(r);
+  appLog(ok ? 'INFO' : 'ERROR', `[VDD] 客户端「恢复显示」：${ok ? '已恢复' : '恢复失败'}｜${text}`);
+  if (ok) {
+    stopVddBeat();
+    vddArmed = null;
+  }
+  return { ok, text, needsManual: !!(r.json && /vdd_needs_manual=1/.test(String(r.json.detail || ''))) };
 }
 
 /* 0.3-42 T05：独占两档（physlock / exclusive）在 0.3-43/44 真正实现前一律不可选。

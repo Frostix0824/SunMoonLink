@@ -6065,10 +6065,16 @@ document.addEventListener('click', async e=>{
     if(!targets.length){ toast('请先选择至少一块显示器'); return; }
 
     let last = null;
+    /* 0.3-44 P1 修复：这一轮要挂的**标签**单独收集。
+       targets 是「屏幕」列表，扩展档固定 [null] —— null 的语义是「不指定显示器，虚拟屏由主机自选」，
+       它本来就没有 id。0.3-06y 加的重连清理却拿 targets 里的元素当标签读 x.id，
+       扩展档直接 TypeError（null.id），点「开始串流」毫无反应。这里改成迭代真正建出来的标签。 */
+    const made = [];
     targets.forEach(sc=>{
       let t = S.tabs.find(x=>x.dev===d.id && (x.screen ?? null) === (sc ?? null));
       if(!t){ t = { id:S.nextTabId++, dev:d.id, screen:sc, mode:S.mode, onlyView:onlyView }; S.tabs.push(t); }
       t.onlyView = onlyView;
+      made.push(t);
       last = t;
     });
     S.active = last.id;
@@ -6076,16 +6082,16 @@ document.addEventListener('click', async e=>{
     /* 0.3-06l V6b-5 C1：点「开始串流」时这一路可能还挂着上一轮的重连任务，或者被打了「死」标记。
        顺序死板：先停掉活动重连（否则两条 mount 会让主机看到两次 /launch），再清标记，最后才挂载。
        不清标记的话 autoMountSoon 会在 if(VIDEO.dead.has(...)) 处静默返回，界面永久停在「正在连接…」。 */
-    for(const x of targets){
-      if(VIDEO.reconnecting.has(x.id)){
+    for(const t of made){
+      if(VIDEO.reconnecting.has(t.id)){
         try{
           if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.reconnectCancel){
-            await window.sunmoon.renderer.reconnectCancel({ key: sessKeyOf(x.id) });
+            await window.sunmoon.renderer.reconnectCancel({ key: sessKeyOf(t.id) });
           }
         }catch(_){ /* 取消失败也继续往下走，后面 mount 会自己把旧会话收掉 */ }
       }
-      VIDEO.reconnecting.delete(x.id);
-      VIDEO.dead.delete(x.id);
+      VIDEO.reconnecting.delete(t.id);
+      VIDEO.dead.delete(t.id);
     }
     S.remote = true; render(); startTimer();
     /* 0.3-06l V6b V2 B4：点下去立刻给一行「正在连接…」，不等 core 起来 ——
