@@ -625,9 +625,11 @@ try {
       if (-not $raw.EndsWith("`n")) { $raw += "`r`n" }
       $raw += $line + "`r`n"
     }
-    Set-Content -LiteralPath $conf -Value $raw -Encoding UTF8 -NoNewline
+    # 无 BOM 写回：5.1 的 Set-Content -Encoding UTF8 会加 EF BB BF，主机 parse_config 不认 BOM
+    # （src/config.cpp:688-695 只把空格/制表/换行当空白），BOM 会粘在首行键名上静默失效。
+    [System.IO.File]::WriteAllText($conf, $raw, (New-Object System.Text.UTF8Encoding($false)))
   } else {
-    Set-Content -LiteralPath $conf -Value ($line + "`r`n") -Encoding UTF8
+    [System.IO.File]::WriteAllText($conf, ($line + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
   }
   Write-Log "sml_client_cert set to $certPath"
 } catch {
