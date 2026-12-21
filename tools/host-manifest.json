@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "audio-idle-vs-stall-0.3-06i",
-  "activeWhy": "0.3-06i P0：主机采集假成功与硬卡死。把「2 s 无包即重建」改成先判空闲/卡死（枚举 IAudioSessionManager2 活跃会话）：端点空闲只补静音不重建，有活跃渲染流却不供包才重建；重建成功判据改成 300 ms 内真出包；连续 5 次失败升级整链重建并打 ERROR；MMCSS 先清错误码再取；新增 AOUT 10 s 窗口（pkt/gap/enc_us p95）。",
-  "updatedAt": "2026-12-17",
+  "active": "release-0.3-48",
+  "activeWhy": "0.3-48 发版核：把 0.3-44 起的主机侧改动全部收进同一个二进制 —— 0.3-44 恢复队列与客户端存活监视（新增 /sml/vdd/beat、/sml/vdd/client-restore，clear-manual 对已配对客户端放开）、0.3-45 恢复复核排除我方屏与无会话可达、0.3-47 恢复判据红线与补加屏收口、0.3-48 退出链收口与会话切换不再误重启。上一份 active（0.3-06i）此后只作历史。",
+  "updatedAt": "2026-12-21",
   "entries": [
+    {
+      "id": "release-0.3-48",
+      "applicableVersion": "0.3-48 发版核（含 0.3-44/45/47 主机侧全部收口）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 313131138,
+      "sha256": "6E0EE92DDDF9ABBDB99204EC99F4AA8BC7886114DF84BAC1654AE66955135DFE",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.3-48",
+        "versionStamp": "2026.1215.000215.4d5d24a6（后缀为非 ASCII，读取呈乱码；构建戳沿用 1215/4d5d24a6 未重打，勿用版本串识别内核）",
+        "commit": "fbc1fea9",
+        "commitRepo": "Sunshine-Foundation（sml-base + 0.3-44/45/47/48，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-21 00:29",
+        "copiedIntoRepo": "2026-12-21 发版卡 2（host/sunshine.exe 与 host/tools/sunshinesvc.exe 一起换）"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；对比上一份 active（312,430,401）新增两条路由：^/sml/vdd/beat$（客户端 30 s 存活心跳）、^/sml/vdd/client-restore$（客户端侧「恢复显示」），二者为 0.3-44 提交 020203d8 引入；/sml/vdd/clear-manual 保留；同批提交 49f04dc7（0.3-45）、6bac26a7（0.3-47）、b0712b86/fbc1fea9（0.3-48）。路由串核对方式：从二进制抽 /sml/ 可打印串逐条比对，两份 exe 的差异集只有上述两条。"
+      },
+      "evidence": "与 D:\\dev_fork\\Sunshine-Foundation 在 HEAD fbc1fea9 的 build/sunshine.exe 同 size 同 SHA256（313,131,138 / 6E0EE92D…）；A 机 C:\\Program Files\\SunMoonLink\\sunshine.exe 实装同份（2026-12-21 00:29:47）；替换前旧件留档 dist\\_prep031\\host-sunshine.exe.before（312,430,401 / F3630456…）。"
+    },
     {
       "id": "audio-idle-vs-stall-0.3-06i",
       "applicableVersion": "0.3-06i 主机采集假成功与硬卡死（空闲/卡死区分 + 真出包判据）",
