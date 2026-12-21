@@ -634,6 +634,27 @@ try {
   Write-Log "WARN: set sml_client_cert failed: $($_.Exception.Message)"
 }
 
+# 0.3-48 卡2：主机默认 stop_on_last_video_session = false（src/config.cpp:562）。
+# 该键只在「全新安装、config 目录不存在」铺模板时带上；从 0.3.0 升级的机器 config 已存在，
+# 上面的 seed 整份跳过 → 键永远缺失 → 功能对老用户不生效。故单独补这一个键：
+# 只在缺失时追加，已存在（不论 true/false）一律不动，尊重用户已有设置；其它键与注释一字不改。
+if ($conf -and (Test-Path -LiteralPath $conf)) {
+  $raw = Get-Content -LiteralPath $conf -Raw -Encoding UTF8
+  if ($raw -notmatch '(?m)^\s*stop_on_last_video_session\s*=') {
+    if (-not $raw.EndsWith("`n")) { $raw += "`r`n" }
+    $raw += "stop_on_last_video_session = true`r`n"
+    # 必须不写 BOM：Windows PowerShell 5.1 的 Set-Content -Encoding UTF8 会加 BOM(EF BB BF)，
+    # 而主机 parse_config 只把空格/制表/换行当空白（src/config.cpp:688-695），BOM 会粘到首行键名上，
+    # 导致该键静默失效。本机现役 conf 首行就是真实键（min_log_level），故用 UTF8 无 BOM 原样写回。
+    [System.IO.File]::WriteAllText($conf, $raw, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Log "config: stop_on_last_video_session appended (was missing)"
+  } else {
+    Write-Log "config: stop_on_last_video_session kept as-is (already present)"
+  }
+} else {
+  Write-Log "WARN: config: stop_on_last_video_session skipped (no sunshine.conf)"
+}
+
 # 0.2-28（0.2-27 安装包审计第 12 条）：卸载项的 InstallLocation 一直是空值——
 # electron-builder 只把 InstallLocation 写进 Software\<APP_GUID>，不写进 Uninstall 项。
 # 这里在注册表里按 DisplayName 找到本产品的卸载项补写真实安装路径，
@@ -724,9 +745,12 @@ if ($fwCreated.Count -gt 0) {
   Write-Log "WARN: no fw rule created, fw record skipped"
 }
 
-# 0.2-08：服务包装层 tools\sunshinesvc.exe（上游预编译，我们不构建它）每次服务启动都会往
+# 0.2-08：服务包装层 tools\sunshinesvc.exe 每次服务启动都会往
 # config\telemetry\service_lifecycle.jsonl 追加本地生命周期记录（只有时间戳/PID/退出码/耗时等数字和固定词，
 # 不含账号、设备名、路径或指纹；该进程无网络代码，gated core 遥测线程不启动、不读不发）。
+# 0.3-48 更正（原文写的是「上游预编译，我们不构建它」，已不成立）：这份 exe 现在取 fork 构建目录的
+# build\tools\sunshinesvc.exe（2026-12-21 00:46 构建，与上游同源、体积同为 3,819,069 B，仅构建不同），
+# 随主机核一起从 fork 复制进 host\tools\，不再使用上游预编译那份。
 # 安装结束时清空该目录，保证首装/覆盖装完成后不留历史记录。只清 telemetry 子目录，
 # 绝不碰 config 下的 credentials、sunshine_state.json、apps.json、sunshine.conf。
 # 服务运行中删文件已实测可行（包装层按事件开关文件，不独占句柄）；目录本身保留，包装层下次启动会自建。
