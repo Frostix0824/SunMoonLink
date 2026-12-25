@@ -1,0 +1,50 @@
+== A host PC-20260803HECV 2026-12-26 01:38:13 ==
+== C:\Program Files\SunMoonLink\config listing ==
+
+Name                Length
+----                ------
+components          
+covers              
+crashes             
+credentials         
+logs_archive        
+sparxie             
+telemetry           
+apps.json           149
+fs-app-facts.json   150
+local-auth.token    64
+startup_guard.json  119
+sunshine_state.json 2263
+sunshine.conf       817
+sunshine.log        122140
+
+
+== config/sunshine.conf SHA256 ==
+BFC80EE25AD148BBDAB7819A8BD3C4789EF9F10EB87B6785C9374732E1A9353A
+== config/sunshine.conf content ==
+# SunMoonLink host core 的默认配置（安装器首次创建 config 时用）
+# 阶段 A 的 core 已经清空遥测端点，这里只补两件事：关掉遥测同意项、关掉 UPnP 自启
+sunshine_name =
+min_log_level = 2
+upnp = disabled
+system_tray = false
+telemetry_consent = false
+telemetry_errors = false
+# 0.2-02：本机 client.crt 的绝对路径，安装器会自动填写；留空时 GET /sml/client-cert 返回 404
+sml_client_cert = C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+# 0.3-48 卡 2：最后一个视频会话结束（含客户端崩溃、拔网线、被强杀）就由主机自己收尾回 FREE。
+# 关闭时主机只认客户端发来的 /cancel；客户端来不及发（或根本没发）就一直在 BUSY，下一次 /launch 被拒。
+stop_on_last_video_session = true
+== config-template/sunshine.conf SHA256 ==
+B97D29EA8FF0D81052F86152D869EDE0729209A1BA7E0C1D90FEFB161A8788A1
+== config/apps.json SHA256 ==
+0FE6BB2DC40F3F070B7AD5D855F505403717F744712F4C1BC133FE9150A11315
+== config-template/apps.json SHA256 ==
+25DDCD448BDE66669145BD77B3D40B91D6C9A8839D377132DE56FBEF272A2627
+== version file ==
+45.5.0
+== four audio keys grep in config/sunshine.conf ==
+audio_sink: ABSENT
+virtual_sink: ABSENT
+stream_audio: ABSENT
+fec_percentage: ABSENT
