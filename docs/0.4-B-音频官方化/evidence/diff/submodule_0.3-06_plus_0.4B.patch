@@ -1,0 +1,175 @@
+diff --git a/src/AudioStream.c b/src/AudioStream.c
+index 4310716..fb6c952 100644
+--- a/src/AudioStream.c
++++ b/src/AudioStream.c
+@@ -410,6 +410,13 @@ static void AudioDecoderThreadProc(void* context) {
+ }
+ 
+ void stopAudioStream(void) {
++    // SunMoonLink (0.3-06): for audioConfiguration == 0 no receive/decoder thread was ever
++    // started and no renderer exists, so there is nothing to join or stop here. The audio UDP
++    // socket and its ping thread are still torn down by destroyAudioStream().
++    if (StreamConfig.audioConfiguration == 0) {
++        return;
++    }
++
+     if (!atomic_load_explicit(&receivedDataFromPeer, memory_order_relaxed)) {
+         Limelog("No audio traffic was ever received from the host!\n");
+     }
+@@ -435,6 +442,14 @@ int startAudioStream(void* audioContext, int arFlags) {
+     int err;
+     OPUS_MULTISTREAM_CONFIGURATION chosenConfig;
+ 
++    // SunMoonLink (0.3-06): an unset audio configuration means this session asked for no
++    // audio. There is no Opus configuration to build and no audio socket was set up, so no
++    // receive/decoder threads are started and no packets are decoded.
++    if (StreamConfig.audioConfiguration == 0) {
++        Limelog("Audio stream disabled for this session\n");
++        return 0;
++    }
++
+     if (HighQualitySurroundEnabled) {
+         LC_ASSERT(HighQualitySurroundSupported);
+         LC_ASSERT(HighQualityOpusConfig.channelCount != 0);
+diff --git a/src/Connection.c b/src/Connection.c
+index a72f780..b698cec 100644
+--- a/src/Connection.c
++++ b/src/Connection.c
+@@ -287,8 +287,13 @@ int LiStartConnection(PSERVER_INFORMATION serverInfo, PSTREAM_CONFIGURATION stre
+     ConnectionInterrupted = false;
+     
+     // Validate the audio configuration
+-    if (MAGIC_BYTE_FROM_AUDIO_CONFIG(StreamConfig.audioConfiguration) != 0xCA ||
+-            CHANNEL_COUNT_FROM_AUDIO_CONFIGURATION(StreamConfig.audioConfiguration) > AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT) {
++    // SunMoonLink (0.3-06): audioConfiguration == 0 means "this session asks for no audio"
++    // (smcore --no-audio). Upstream folds 0xCA into the low byte, so 0 looks like an invalid
++    // magic byte and aborts the whole connection. Accept 0 explicitly; the audio renderer,
++    // the audio receive/decoder threads and the audio callbacks are all skipped for 0.
++    if (StreamConfig.audioConfiguration != 0 &&
++            (MAGIC_BYTE_FROM_AUDIO_CONFIG(StreamConfig.audioConfiguration) != 0xCA ||
++             CHANNEL_COUNT_FROM_AUDIO_CONFIGURATION(StreamConfig.audioConfiguration) > AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT)) {
+         Limelog("Invalid audio configuration specified\n");
+         err = -1;
+         goto Cleanup;
+@@ -509,13 +514,21 @@ int LiStartConnection(PSERVER_INFORMATION serverInfo, PSTREAM_CONFIGURATION stre
+     ListenerCallbacks.stageComplete(STAGE_VIDEO_STREAM_START);
+     Limelog("done\n");
+ 
+-    Limelog("Starting audio stream...");
+-    ListenerCallbacks.stageStarting(STAGE_AUDIO_STREAM_START);
+-    err = startAudioStream(audioContext, arFlags);
+-    if (err != 0) {
+-        Limelog("Audio stream start failed: %d\n", err);
+-        ListenerCallbacks.stageFailed(STAGE_AUDIO_STREAM_START, err);
+-        goto Cleanup;
++    // SunMoonLink (0.3-06): for audioConfiguration == 0 no audio receive/decoder thread and no
++    // renderer are created. The stage still advances so that LiStopConnection's stage-based
++    // unwinding stays symmetric (stopAudioStream returns early for 0 as well).
++    if (StreamConfig.audioConfiguration != 0) {
++        Limelog("Starting audio stream...");
++        ListenerCallbacks.stageStarting(STAGE_AUDIO_STREAM_START);
++        err = startAudioStream(audioContext, arFlags);
++        if (err != 0) {
++            Limelog("Audio stream start failed: %d\n", err);
++            ListenerCallbacks.stageFailed(STAGE_AUDIO_STREAM_START, err);
++            goto Cleanup;
++        }
++    }
++    else {
++        Limelog("Audio disabled by stream configuration (--no-audio)\n");
+     }
+     stage++;
+     LC_ASSERT(stage == STAGE_AUDIO_STREAM_START);
+diff --git a/src/RtpAudioQueue.c b/src/RtpAudioQueue.c
+index 8fbbe19..5139ba3 100644
+--- a/src/RtpAudioQueue.c
++++ b/src/RtpAudioQueue.c
+@@ -563,6 +563,11 @@ static void handleMissingPackets(PRTP_AUDIO_QUEUE queue) {
+     }
+ }
+ 
++// 0.3-06s: audio loss injection hook (local fork only; registered by diagnostic builds).
++// Returning true means "treat this data packet as never received": it never enters an FEC
++// block and is not counted. NULL = no injection. No effect on production behavior.
++bool (*LiAudioLossInjectHook)(uint16_t seq) = NULL;
++
+ int RtpaAddPacket(PRTP_AUDIO_QUEUE queue, PRTP_PACKET packet, uint16_t length) {
+     if (queue->incompatibleServer) {
+         // Just feed audio data straight through to the decoder. We lose handling of out-of-order
+@@ -576,6 +581,12 @@ int RtpaAddPacket(PRTP_AUDIO_QUEUE queue, PRTP_PACKET packet, uint16_t length) {
+         }
+     }
+ 
++    // 0.3-06s: injection point is the real RTP data packet ingress (equivalent to wire loss)
++    if (packet->packetType == RTP_PAYLOAD_TYPE_AUDIO &&
++        LiAudioLossInjectHook != NULL && LiAudioLossInjectHook(packet->sequenceNumber)) {
++        return 0;
++    }
++
+     PRTPA_FEC_BLOCK fecBlock = getFecBlockForRtpPacket(queue, packet, length);
+     if (fecBlock == NULL) {
+         // Reject the packet
+diff --git a/src/RtpAudioQueue.h b/src/RtpAudioQueue.h
+index 8950b2a..5700ddb 100644
+--- a/src/RtpAudioQueue.h
++++ b/src/RtpAudioQueue.h
+@@ -92,3 +92,7 @@ void RtpaCleanupQueue(PRTP_AUDIO_QUEUE queue);
+ int RtpaAddPacket(PRTP_AUDIO_QUEUE queue, PRTP_PACKET packet, uint16_t length);
+ PRTP_PACKET RtpaGetQueuedPacket(PRTP_AUDIO_QUEUE queue, uint16_t customHeaderLength, uint16_t* length);
+ void RtpaGetStats(PRTP_AUDIO_QUEUE queue, PRTP_AUDIO_STATS stats);
++
++// 0.3-06s: audio loss injection hook (return true = treat this RTP data packet as never received).
++// Only diagnostic client builds register it; NULL means no injection.
++extern bool (*LiAudioLossInjectHook)(uint16_t seq);
+diff --git a/src/RtspConnection.c b/src/RtspConnection.c
+index 20c2e69..a7695cd 100644
+--- a/src/RtspConnection.c
++++ b/src/RtspConnection.c
+@@ -662,6 +662,21 @@ static bool sendVideoAnnounce(PRTSP_MESSAGE response, int* error) {
+         request.flags |= FLAG_ALLOCATED_PAYLOAD;
+         request.payloadLength = payloadLength;
+ 
++        // SunMoonLink (0.4-B): optional raw SDP capture for evidence. When SML_RTSP_SDP_DUMP
++        // names a file, the exact ANNOUNCE SDP payload built for this session is written
++        // there verbatim. Purely observational: payload bytes are not modified, and normal
++        // runs never set this environment variable.
++        {
++            const char* sdpDumpPath = getenv("SML_RTSP_SDP_DUMP");
++            if (sdpDumpPath != NULL && sdpDumpPath[0] != '\0') {
++                FILE* sdpDumpFile = fopen(sdpDumpPath, "wb");
++                if (sdpDumpFile != NULL) {
++                    fwrite(request.payload, 1, (size_t)payloadLength, sdpDumpFile);
++                    fclose(sdpDumpFile);
++                }
++            }
++        }
++
+         snprintf(payloadLengthStr, sizeof(payloadLengthStr), "%d", payloadLength);
+         if (!addOption(&request, "Content-length", payloadLengthStr)) {
+             goto FreeMessage;
+@@ -751,6 +766,14 @@ static int parseOpusConfigurations(PRTSP_MESSAGE response) {
+     memset(&NormalQualityOpusConfig, 0, sizeof(NormalQualityOpusConfig));
+     memset(&HighQualityOpusConfig, 0, sizeof(HighQualityOpusConfig));
+ 
++    // SunMoonLink (0.3-06): audioConfiguration == 0 (--no-audio) means this session has no
++    // audio to configure. The SDP then carries "surround-params=0", which would fail this
++    // parser and take the whole connection down with it, so skip it deliberately.
++    if (StreamConfig.audioConfiguration == 0) {
++        Limelog("Audio disabled: skipping Opus configuration parsing\n");
++        return 0;
++    }
++
+     // Sample rate is always 48 KHz
+     HighQualityOpusConfig.sampleRate = NormalQualityOpusConfig.sampleRate = 48000;
+ 
+@@ -1131,6 +1154,10 @@ int performRtspHandshake(PSERVER_INFORMATION serverInfo) {
+         freeMessage(&response);
+     }
+ 
++    // SunMoonLink (0.3-06): the audio SETUP is sent even for --no-audio. Skipping it makes
++    // the host end the whole session about 10 s in (its log: "reason=audio_ended"), and it
++    // also supplies the RTSP session id used by every later request. The "no audio" part is
++    // expressed in the SDP instead: 0 channels, so the host sees a null audio configuration.
+     {
+         RTSP_MESSAGE response;
+         char* sessionId;

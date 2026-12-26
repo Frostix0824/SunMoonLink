@@ -1,0 +1,19 @@
+diff --git a/docs/0.3-06-evidence/scripts/_tmp/mq_app_streaming_audio_renderers_sdlaud.cpp b/core/third_party/moonlight-qt-audio/sdlaud.cpp
+index 57c0312..2096dd0 100644
+--- a/docs/0.3-06-evidence/scripts/_tmp/mq_app_streaming_audio_renderers_sdlaud.cpp
++++ b/core/third_party/moonlight-qt-audio/sdlaud.cpp
+@@ -2,6 +2,8 @@
+ 
+ #include <Limelight.h>
+ 
++namespace sml_official {
++
+ SdlAudioRenderer::SdlAudioRenderer()
+     : m_AudioDevice(0),
+       m_AudioBuffer(nullptr)
+@@ -138,3 +140,5 @@ IAudioRenderer::AudioFormat SdlAudioRenderer::getAudioBufferFormat()
+ {
+     return AudioFormat::Float32NE;
+ }
++
++}  // namespace sml_official

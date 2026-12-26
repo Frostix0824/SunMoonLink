@@ -54,4 +54,39 @@ long long AudioLastPacketMs();
 long long AudioFirstPacketMs();
 long long AudioFirstPlayMs();
 
+// 0.4-B：音频实现选择（同一二进制内两套实现，--audio-impl 切换，不需要重装）。
+//   official = 官方 SdlAudioRenderer（原样搬入）+ libopus 原生 multistream 解码（默认）
+//   legacy   = 0.3.x 自研 WASAPI + FFmpeg 解码（本版保留可回退，0.5 再删）
+enum class AudioImpl {
+    Official = 0,
+    Legacy = 1,
+};
+void SetAudioImpl(AudioImpl impl);
+AudioImpl GetAudioImpl();
+const char* AudioImplName();  // "official" / "legacy"
+
+// 当前实现对库声明的能力位（AUDIO_RENDERER_CALLBACKS.capabilities）。
+// official: CAPABILITY_SUPPORTS_ARBITRARY_AUDIO_DURATION（非慢解码，不给 SLOW_OPUS_DECODER）
+// legacy:   0（与 0.3.x 一致，永远 5 ms 包长）
+int AudioCapabilities();
+
+namespace legacy {
+// 0.3.x 自研实现（sml_audio.cpp）。只由 sml_audio_dispatch.cpp 调用；外部一律走上面的 sml:: 入口。
+int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opusConfig);
+void AudioStart();
+void AudioStop();
+void AudioCleanup();
+void AudioPush(char* data, int len);
+void AudioPrintStatsIfDue();
+bool AudioActive();
+long long AudioLastPacketMs();
+long long AudioFirstPacketMs();
+long long AudioFirstPlayMs();
+// 丢包注入钩子与构建标记的权威定义在 sml_audio.cpp；official 的统计与诊断复用它们。
+void DiagHooksInit();
+long long DiagInjectedTotal();
+const char* DiagBuildTag();
+bool DiagIsPrivate();
+}  // namespace legacy
+
 }  // namespace sml

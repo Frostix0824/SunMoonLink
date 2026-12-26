@@ -1,0 +1,15 @@
+// Minimal Qt compatibility shim for the verbatim moonlight-qt audio renderer sources.
+// The upstream files include <QtGlobal>; this project has no Qt, so only the two macros
+// those files actually use are provided here. Kept in a separate compat include dir so
+// renderer.h itself needs no include-line change.
+#pragma once
+
+#include <cstdlib>
+
+#ifndef Q_UNUSED
+#define Q_UNUSED(x) (void)(x)
+#endif
+
+#ifndef Q_UNREACHABLE
+#define Q_UNREACHABLE() std::abort()
+#endif

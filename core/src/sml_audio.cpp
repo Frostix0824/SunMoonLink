@@ -2297,6 +2297,7 @@ void RenderLoop() {
 }  // namespace
 
 namespace sml {
+namespace legacy {
 
 int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opusConfig) {
     if (audioConfiguration == 0) {
@@ -2863,6 +2864,14 @@ void AudioPrintStatsIfDue() {
     }
     std::fflush(stdout);
 }
+
+// 0.4-B：供分发层/私有诊断取证使用的轻量出口。
+void DiagHooksInit() { LossInjectInitOnce(); }
+long long DiagInjectedTotal() { return g_injDrops.load(); }
+const char* DiagBuildTag() { return kAEvBuild; }
+bool DiagIsPrivate() { return kPrivateDiag; }
+
+}  // namespace legacy
 
 }  // namespace sml
 
