@@ -1,0 +1,16 @@
+0.4-B 干净 clone 编译证据（2026-12-26）
+
+1) 干净 clone（本地仓，--no-local）：
+   git clone --no-local D:\dev\SunMoonLink C:\dev\stage04b\clean_clone
+   主仓 HEAD: 本次 0.4 提交（提交后本地 HEAD；随后 amend 在 tree 中只增补本证据文件）
+2) 子模块初始化（子模块提交 a46fd49851ea37954feaf96d970fe5ff200606ca 仅在本地仓，上游 origin 无推送权限，故 URL 指向本地子模块仓）：
+   git -c protocol.file.allow=always -c submodule.core/third_party/moonlight-common-c.url=D:/dev/SunMoonLink/core/third_party/moonlight-common-c submodule update --init --recursive
+   git -C core/third_party/moonlight-common-c rev-parse HEAD -> a46fd49851ea37954feaf96d970fe5ff200606ca（与主仓 gitlink 一致，工作区无改动）
+3) 配置（MSVC 2022 x64 Release，私有诊断关）：
+   cmake -S core -B core/build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DSDL2_OPUS_DEPS_ROOT=C:/dev/moonlight-qt-deps -DSML_PRIVATE_DIAG=OFF   -> exit 0
+4) 编译：
+   cmake --build core/build --config Release --target smcore -- /m   -> exit 0
+5) 产物对比：
+   干净 clone: C:\dev\stage04b\clean_clone\core\build\Release\smcore.exe  len=1291776  SHA256=A42CBD26C380333290C1554F66071E87B5DEDCE0BE34A49C80E5ADF4F37B181F
+   原树同参数再编: D:\dev\SunMoonLink\core\build\Release\smcore.exe  len=1291776  SHA256=BA5B68E0946B6EE584A2573B6A28D687D9F849AA3F4A4D61C54CA9EA86F2C6D1（与内部测试包内 smcore.exe 完全一致）
+6) 两份 exe 差异定位（逐字节统计）：.rsrc 0 差异；.text 5274 B、.rdata 170313 B、.data 25 B、.pdata 4306 B、.reloc 1920 B 不同。原因：mbedtls 等源码用 __FILE__ 把构建时的绝对源路径编进二进制字符串（clean clone 为 C:\dev\stage04b\clean_clone\core\...，原树为 D:\dev\SunMoonLink\core\...），字符串长度/内容不同导致地址与重定位整体偏移；PE TimeDateStamp 两份相同（3439965184）。因此 MSVC 二进制不在不同目录下逐字节可复现，但在同一路径重复编译可逐字节复现（上条 BA5B68 即原树复编值）。

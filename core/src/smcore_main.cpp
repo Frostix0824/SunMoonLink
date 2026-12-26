@@ -3645,7 +3645,13 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
     ar.stop = ArStop;
     ar.cleanup = ArCleanup;
     ar.decodeAndPlaySample = ArSample;
-    ar.capabilities = 0;
+    // 0.4-B：能力位按实现声明（official 给 SUPPORTS_ARBITRARY_AUDIO_DURATION；legacy 恒 0）。
+    ar.capabilities = sml::AudioCapabilities();
+    std::printf("  音频实现     : %s（--audio-impl；capabilities=0x%x%s）\n",
+                sml::AudioImplName(), ar.capabilities,
+                (ar.capabilities & CAPABILITY_SUPPORTS_ARBITRARY_AUDIO_DURATION)
+                    ? "，含 SUPPORTS_ARBITRARY_AUDIO_DURATION" : "");
+    std::fflush(stdout);
 
     std::printf("  发起 LiStartConnection ...\n");
     std::fflush(stdout);
@@ -3919,6 +3925,7 @@ int main(int argc, char** argv) {
     bool wantHdr = false;         // --hdr on|off：开就只在 10-bit 档里挑
     int colorBits = 420;          // --color 420|444
     bool noAudio = false;         // --no-audio：第二路串流关音频，避免两份系统音频叠音
+    std::string audioImpl = "official";  // 0.4-B --audio-impl official|legacy：音频实现，同一二进制内切换
     int initStress = 0;           // --init-stress N：循环建立/销毁会话，统计初始化耗时
 
     for (int i = 1; i < argc; ++i) {
@@ -3938,6 +3945,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--color")) colorBits = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
         else if (!std::strcmp(a, "--no-audio")) noAudio = true;
+        else if (!std::strcmp(a, "--audio-impl")) audioImpl = next();
         else if (!std::strcmp(a, "--init-stress")) initStress = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--init-stall")) g_initStallMs.store(std::atoll(next().c_str()));
         else if (!std::strcmp(a, "--appid")) appId = std::atoi(next().c_str());
@@ -3976,6 +3984,8 @@ int main(int argc, char** argv) {
                         "          0 成功，10 连不上（IP/端口不通），11 主机没响应，12 PIN 不对，13 主机有未完成的配对，14 其它\n"
                         "                 [--bitrate-video]\n"
                         "                 [--no-audio]  第二路串流用，关掉本路音频（否则两份系统音频叠音）\n"
+                        "                 [--audio-impl official|legacy]  音频实现（默认 official：官方渲染器+libopus multistream；\n"
+                        "                             legacy：0.3.x 自研实现，本版保留可回退；不需要重装）\n"
                         "                 [--codec auto|av1|hevc|h264] [--codec-order av1,hevc,h264] [--color 420|444]\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
                         "          目标就是本机时，本程序还会用它旁边的 local-auth.token 自动批准 PIN\n"
@@ -4000,6 +4010,17 @@ int main(int argc, char** argv) {
             }
             return 0;
         }
+    }
+
+    // 0.4-B：音频实现在进任何串流/重试循环之前定死（默认 official；legacy 本版保留可回退，
+    // 切换只靠参数，不需要重装）。非 official/legacy 一律拒绝，不静默回落。
+    if (audioImpl == "official") {
+        sml::SetAudioImpl(sml::AudioImpl::Official);
+    } else if (audioImpl == "legacy") {
+        sml::SetAudioImpl(sml::AudioImpl::Legacy);
+    } else {
+        std::printf("--audio-impl 只接受 official|legacy（收到 \"%s\"）\n", audioImpl.c_str());
+        return 2;
     }
 
     // --gen-identity：应用启动时调一次，确保本机有客户端身份（client.crt）。

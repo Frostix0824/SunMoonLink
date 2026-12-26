@@ -2827,6 +2827,11 @@ function registerIpc() {
     const initStallMs = Number(process.env.SML_INIT_STALL || 0);
     if (initStallMs > 0) args.push('--init-stall', String(initStallMs));
 
+    // 0.4-B：音频实现切换（同一安装不重装）。SML_AUDIO_IMPL=official|legacy 时原样递给 smcore；
+    // 不设或非法值都不传参（smcore 默认 official）。界面与音频面板不动（面板三项留 0.4-C）。
+    const audioImpl = String(process.env.SML_AUDIO_IMPL || '');
+    if (audioImpl === 'official' || audioImpl === 'legacy') args.push('--audio-impl', audioImpl);
+
     // 音频只出一路：已经有别的会话在跑，这一路就关掉音频，否则两份系统音频叠在一起。
     const noAudio = [...sessions.keys()].some((k) => k !== key);
     if (noAudio) args.push('--no-audio');

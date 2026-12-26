@@ -11,6 +11,9 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 set(FFMPEG_ROOT "C:/dev/ffmpeg" CACHE PATH "FFmpeg (shared, GPL) root directory")
+# 0.4-B: SDL2 + libopus x64 prebuilt deps (moonlight-qt-deps v22 layout: include/x64/SDL2, include/opus.h,
+# lib/x64/{SDL2.lib,SDL2.dll,opus.lib,opus.dll}). Only smcore links these; Electron never does.
+set(SDL2_OPUS_DEPS_ROOT "C:/dev/moonlight-qt-deps" CACHE PATH "SDL2 + libopus x64 root (moonlight-qt-deps v22)")
 
 # --- T05: protocol layer (moonlight-common-c + mbedTLS, both vendored as git submodules) ---
 # Everything here is STATIC on purpose: smcore.exe must be self-contained. If BUILD_SHARED_LIBS
@@ -88,8 +91,24 @@ add_executable(smcore
     src/sml_input.cpp
     # 0.3-06 音频通路：WASAPI 共享模式 + FFmpeg Opus 解码，只挂在 smcore 上，不进 sml_core。
     src/sml_audio.cpp
+    # 0.4-B：官方音频实现（moonlight-qt SdlAudioRenderer 原样搬入 + libopus 原生 multistream）+ 实现分发。
+    src/sml_audio_official.cpp
+    src/sml_audio_dispatch.cpp
+    third_party/moonlight-qt-audio/sdlaud.cpp
 )
 target_link_libraries(smcore PRIVATE moonlight-common-c mbedtls mbedx509 ws2_32)
+# 0.4-B：SDL2/libopus 只链给 smcore（Electron 侧不依赖）；SDL2.dll/opus.dll 随 smcore.exe 同目录进安装包。
+target_compile_definitions(smcore PRIVATE SDL_MAIN_HANDLED)
+target_include_directories(smcore PRIVATE
+    ${SDL2_OPUS_DEPS_ROOT}/include/x64/SDL2
+    ${SDL2_OPUS_DEPS_ROOT}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/moonlight-qt-audio
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/moonlight-qt-audio/compat
+)
+target_link_libraries(smcore PRIVATE
+    ${SDL2_OPUS_DEPS_ROOT}/lib/x64/SDL2.lib
+    ${SDL2_OPUS_DEPS_ROOT}/lib/x64/opus.lib
+)
 # Phase C: smcore now decodes and presents, so it links the T04 graph modules.
 # 0.3-06：音频走 WASAPI（IAudioClient），需要 ole32（COM）。共享模式，不独占声卡。
 target_link_libraries(smcore PRIVATE sml_core dwmapi.lib ole32.lib)
@@ -147,6 +166,17 @@ if(FFMPEG_DLLS)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_DLLS} $<TARGET_FILE_DIR:smcore>
         COMMENT "Copying FFmpeg runtime DLLs next to smcore.exe")
 endif()
+
+# 0.4-B：SDL2.dll / opus.dll 与 smcore.exe 同目录（安装包 extraResources 的 *.dll 规则会一起带走）。
+# SDL2.dll in moonlight-qt-deps v22 is sdl2-compat 2.32.75, which forwards to SDL3.dll,
+# so the runtime trio next to smcore.exe is SDL2.dll + SDL3.dll + opus.dll.
+set(SDL2_OPUS_RUNTIME_DLLS
+    "${SDL2_OPUS_DEPS_ROOT}/lib/x64/SDL2.dll"
+    "${SDL2_OPUS_DEPS_ROOT}/lib/x64/SDL3.dll"
+    "${SDL2_OPUS_DEPS_ROOT}/lib/x64/opus.dll")
+add_custom_command(TARGET smcore POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL2_OPUS_RUNTIME_DLLS} $<TARGET_FILE_DIR:smcore>
+    COMMENT "Copying SDL2.dll and opus.dll next to smcore.exe")
 
 
 # 0.3-06m：修剪/插段决策离线单测（纯函数 + 接缝连续性）。
