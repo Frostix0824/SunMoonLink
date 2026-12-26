@@ -1,0 +1,148 @@
+[2026-12-26 09:38:08.283]: Info: Launch request from IP: 10.126.126.21, Port: 13973
+[2026-12-26 09:38:08.284]: Info: Session lock check - Locked: false
+[2026-12-26 09:38:08.298]: Info: Launch timing: display and encoder setup 14 ms, application start 0 ms, total before the answer 14 ms
+[2026-12-26 09:38:08.350]: Info: RTSP OPTIONS rtspenc://10.126.126.22:48010: handled in 0 ms, 67 ms after the previous step, 67 ms after the launch request
+[2026-12-26 09:38:08.400]: Info: Clipboard sync is not offered to this client: no_agent, the Panel agent has not checked in since the service started
+[2026-12-26 09:38:08.400]: Info: RTSP DESCRIBE encryption flags: supported=0xd, requested=0x1 (CONTROL_V2=1, VIDEO=0, AUDIO=0, MIC=0)
+[2026-12-26 09:38:08.400]: Info: RTSP DESCRIBE rtspenc://10.126.126.22:48010: handled in 0 ms, 49 ms after the previous step, 116 ms after the launch request
+[2026-12-26 09:38:08.449]: Info: RTSP SETUP streamid=audio/0/0: handled in 0 ms, 48 ms after the previous step, 165 ms after the launch request
+[2026-12-26 09:38:08.497]: Info: RTSP SETUP streamid=video/0/0: handled in 0 ms, 48 ms after the previous step, 213 ms after the launch request
+[2026-12-26 09:38:08.546]: Info: RTSP SETUP streamid=control/13/0: handled in 0 ms, 48 ms after the previous step, 262 ms after the launch request
+[2026-12-26 09:38:08.605]: Info: Client requested stream resolution (clientViewport): 1920x1080
+[2026-12-26 09:38:08.605]: Info: Client framerate: 60 fps (60/1)
+[2026-12-26 09:38:08.606]: Info: New streaming session started [active sessions: 1]
+[2026-12-26 09:38:08.607]: Info: RTSP ANNOUNCE streamid=control/13/0: handled in 1 ms, 59 ms after the previous step, 322 ms after the launch request
+[2026-12-26 09:38:08.665]: Info: RTSP PLAY /: handled in 0 ms, 57 ms after the previous step, 381 ms after the launch request
+[2026-12-26 09:38:08.717]: Info: CLIENT CONNECTED
+[2026-12-26 09:38:08.847]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+[2026-12-26 09:38:08.862]: Info: First video packet sent: frame 1 (key frame), 256 ms after the session was created
+[2026-12-26 09:38:08.985]: Info: Virtual audio device will use 24-bit to match default device
+[2026-12-26 09:38:08.997]: Info: Changed virtual audio sink format to [S24 48000 2.0]
+[2026-12-26 09:38:09.015]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-26 09:38:09.021]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-26 09:38:09.021]: Info: Audio capture: mmcss ok task=0xFFFFFFFF tid=16960
+[2026-12-26 09:38:09.021]: Info: Audio capture initialized successfully, entering sampling loop
+[2026-12-26 09:38:09.021]: Info: AOUT win=15 pkt=1 gap=0 enc_us=60
+[2026-12-26 09:38:09.021]: Info: Opus DRED enabled: 100ms redundancy
+[2026-12-26 09:38:09.021]: Info: Opus initialized: 48 kHz, 2 channels, 512 kbps (total), LOWDELAY
+[2026-12-26 09:38:09.023]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-26 09:38:09.028]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-26 09:38:09.028]: Info: Audio capture: mmcss ok task=0xFFFFFFFF tid=16960
+[2026-12-26 09:38:09.329]: Info: Audio capture: reinit opened, endpoint idle (no foreign render session), padding silence
+[2026-12-26 09:38:09.329]: Info: Audio capture: reinit #1 ok after 0s
+[2026-12-26 09:38:11.032]: Warning: Audio capture: endpoint idle (no foreign render session) for 2003ms, padding silence, no rebuild (poll=0x00000000 next=0 sessions=0)
+[2026-12-26 09:38:19.044]: Info: AOUT win=16 pkt=0 gap=0 enc_us=0
+[2026-12-26 09:38:21.046]: Warning: Audio capture: endpoint idle (no foreign render session) for 12017ms, padding silence, no rebuild (poll=0x00000000 next=0 sessions=0)
+[2026-12-26 09:38:22.779]: Info: ACAP win=6 cb=103 maxgap=28959590 sumframes=49440
+[2026-12-26 09:38:22.779]: Info: Audio encryption status: encryptionFlagsEnabled=0x5, SS_ENC_AUDIO (0x04) check: enabled, will ENCRYPT audio data
+[2026-12-26 09:38:22.779]: Info: Audio cipher status: initialized=yes, key_size=16
+[2026-12-26 09:38:22.779]: Info: Audio packet encryption: plaintext_size=320, encrypted_size=336, encryption SUCCESS (data is encrypted)
+[2026-12-26 09:38:29.049]: Info: AOUT win=17 pkt=1256 gap=19 enc_us=58
+[2026-12-26 09:38:32.779]: Info: ACAP win=7 cb=1002 maxgap=19 sumframes=480576
+[2026-12-26 09:38:39.059]: Info: AOUT win=18 pkt=2002 gap=19 enc_us=58
+[2026-12-26 09:38:44.763]: Warning: Audio capture: endpoint idle (no foreign render session) for 2003ms, padding silence, no rebuild (poll=0x00000000 next=0 sessions=0)
+[2026-12-26 09:38:49.072]: Info: AOUT win=19 pkt=742 gap=11 enc_us=60
+[2026-12-26 09:38:50.942]: Info: CLIENT DISCONNECTED
+[2026-12-26 09:38:50.942]: Info: Stopping streaming session 5 [client_uuid=AF5BA586-19D6-4462-B7D8-5041FC11A2F5, reason=control_disconnect]
+[2026-12-26 09:38:50.977]: Info: AOUT win=20 pkt=0 gap=0 enc_us=0
+[2026-12-26 09:38:50.977]: Info: Audio capture sampling loop ended (shutdown requested)
+[2026-12-26 09:38:51.075]: Info: Global app cancel accepted; stopping all streaming sessions asynchronously
+[2026-12-26 09:38:51.076]: Info: ABR disabled for client "TC572"
+[2026-12-26 09:38:51.105]: Info: Session lock check - Locked: false
+[2026-12-26 09:39:53.151]: Info: Launch request from IP: 10.126.126.21, Port: 14050
+[2026-12-26 09:39:53.153]: Info: Session lock check - Locked: false
+[2026-12-26 09:39:53.166]: Info: Launch timing: display and encoder setup 14 ms, application start 0 ms, total before the answer 14 ms
+[2026-12-26 09:39:53.220]: Info: RTSP OPTIONS rtspenc://10.126.126.22:48010: handled in 0 ms, 68 ms after the previous step, 68 ms after the launch request
+[2026-12-26 09:39:53.268]: Info: Clipboard sync is not offered to this client: no_agent, the Panel agent has not checked in since the service started
+[2026-12-26 09:39:53.269]: Info: RTSP DESCRIBE encryption flags: supported=0xd, requested=0x1 (CONTROL_V2=1, VIDEO=0, AUDIO=0, MIC=0)
+[2026-12-26 09:39:53.269]: Info: RTSP DESCRIBE rtspenc://10.126.126.22:48010: handled in 0 ms, 48 ms after the previous step, 116 ms after the launch request
+[2026-12-26 09:39:53.317]: Info: RTSP SETUP streamid=audio/0/0: handled in 0 ms, 48 ms after the previous step, 165 ms after the launch request
+[2026-12-26 09:39:53.366]: Info: RTSP SETUP streamid=video/0/0: handled in 0 ms, 49 ms after the previous step, 214 ms after the launch request
+[2026-12-26 09:39:53.414]: Info: RTSP SETUP streamid=control/13/0: handled in 0 ms, 48 ms after the previous step, 262 ms after the launch request
+[2026-12-26 09:39:53.464]: Info: Client requested stream resolution (clientViewport): 1920x1080
+[2026-12-26 09:39:53.464]: Info: Client framerate: 60 fps (60/1)
+[2026-12-26 09:39:53.464]: Info: New streaming session started [active sessions: 1]
+[2026-12-26 09:39:53.465]: Info: RTSP ANNOUNCE streamid=control/13/0: handled in 1 ms, 49 ms after the previous step, 311 ms after the launch request
+[2026-12-26 09:39:53.514]: Info: RTSP PLAY /: handled in 0 ms, 48 ms after the previous step, 362 ms after the launch request
+[2026-12-26 09:39:53.564]: Info: CLIENT CONNECTED
+[2026-12-26 09:39:53.675]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+[2026-12-26 09:39:53.690]: Info: First video packet sent: frame 1 (key frame), 226 ms after the session was created
+[2026-12-26 09:39:53.854]: Info: Virtual audio device will use 24-bit to match default device
+[2026-12-26 09:39:53.865]: Info: Changed virtual audio sink format to [S24 48000 2.0]
+[2026-12-26 09:39:53.883]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-26 09:39:53.888]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-26 09:39:53.889]: Info: Audio capture: mmcss ok task=0xFFFFFFFF tid=272
+[2026-12-26 09:39:53.889]: Info: Audio capture initialized successfully, entering sampling loop
+[2026-12-26 09:39:53.889]: Info: AOUT win=21 pkt=0 gap=0 enc_us=0
+[2026-12-26 09:39:53.889]: Info: Opus DRED enabled: 100ms redundancy
+[2026-12-26 09:39:53.889]: Info: Opus initialized: 48 kHz, 2 channels, 512 kbps (total), LOWDELAY
+[2026-12-26 09:39:53.891]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-26 09:39:53.896]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-26 09:39:53.896]: Info: Audio capture: mmcss ok task=0xFFFFFFFF tid=272
+[2026-12-26 09:39:54.197]: Info: Audio capture: reinit opened, endpoint idle (no foreign render session), padding silence
+[2026-12-26 09:39:54.198]: Info: Audio capture: reinit #1 ok after 0s
+[2026-12-26 09:39:55.901]: Warning: Audio capture: endpoint idle (no foreign render session) for 2004ms, padding silence, no rebuild (poll=0x00000000 next=0 sessions=0)
+[2026-12-26 09:40:00.695]: Info: ACAP win=8 cb=999 maxgap=77936 sumframes=479520
+[2026-12-26 09:40:00.695]: Info: Audio encryption status: encryptionFlagsEnabled=0x5, SS_ENC_AUDIO (0x04) check: enabled, will ENCRYPT audio data
+[2026-12-26 09:40:00.696]: Info: Audio cipher status: initialized=yes, key_size=16
+[2026-12-26 09:40:00.696]: Info: Audio packet encryption: plaintext_size=320, encrypted_size=336, encryption SUCCESS (data is encrypted)
+[2026-12-26 09:40:03.895]: Info: AOUT win=22 pkt=642 gap=11 enc_us=64
+[2026-12-26 09:40:10.695]: Info: ACAP win=9 cb=1002 maxgap=19 sumframes=480576
+[2026-12-26 09:40:13.905]: Info: AOUT win=23 pkt=2002 gap=19 enc_us=64
+[2026-12-26 09:40:20.695]: Info: ACAP win=10 cb=1000 maxgap=19 sumframes=480000
+[2026-12-26 09:40:23.915]: Info: AOUT win=24 pkt=2002 gap=20 enc_us=63
+[2026-12-26 09:40:32.681]: Warning: Audio capture: endpoint idle (no foreign render session) for 2006ms, padding silence, no rebuild (poll=0x00000000 next=0 sessions=0)
+[2026-12-26 09:40:33.984]: Info: AOUT win=25 pkt=1354 gap=11 enc_us=64
+[2026-12-26 09:40:35.833]: Info: CLIENT DISCONNECTED
+[2026-12-26 09:40:35.833]: Info: Stopping streaming session 6 [client_uuid=AF5BA586-19D6-4462-B7D8-5041FC11A2F5, reason=control_disconnect]
+[2026-12-26 09:40:35.888]: Info: AOUT win=26 pkt=0 gap=0 enc_us=0
+[2026-12-26 09:40:35.888]: Info: Audio capture sampling loop ended (shutdown requested)
+[2026-12-26 09:40:35.961]: Info: Global app cancel accepted; stopping all streaming sessions asynchronously
+[2026-12-26 09:40:35.961]: Info: ABR disabled for client "TC572"
+[2026-12-26 09:40:35.995]: Info: Session lock check - Locked: false
+[2026-12-26 09:41:20.449]: Info: Launch request from IP: 10.126.126.21, Port: 14119
+[2026-12-26 09:41:20.451]: Info: Session lock check - Locked: false
+[2026-12-26 09:41:20.464]: Info: Launch timing: display and encoder setup 14 ms, application start 0 ms, total before the answer 14 ms
+[2026-12-26 09:41:20.517]: Info: RTSP OPTIONS rtspenc://10.126.126.22:48010: handled in 0 ms, 67 ms after the previous step, 67 ms after the launch request
+[2026-12-26 09:41:20.566]: Info: Clipboard sync is not offered to this client: no_agent, the Panel agent has not checked in since the service started
+[2026-12-26 09:41:20.566]: Info: RTSP DESCRIBE encryption flags: supported=0xd, requested=0x1 (CONTROL_V2=1, VIDEO=0, AUDIO=0, MIC=0)
+[2026-12-26 09:41:20.566]: Info: RTSP DESCRIBE rtspenc://10.126.126.22:48010: handled in 0 ms, 48 ms after the previous step, 116 ms after the launch request
+[2026-12-26 09:41:20.614]: Info: RTSP SETUP streamid=audio/0/0: handled in 0 ms, 47 ms after the previous step, 164 ms after the launch request
+[2026-12-26 09:41:20.673]: Info: RTSP SETUP streamid=video/0/0: handled in 0 ms, 59 ms after the previous step, 223 ms after the launch request
+[2026-12-26 09:41:20.721]: Info: RTSP SETUP streamid=control/13/0: handled in 0 ms, 48 ms after the previous step, 271 ms after the launch request
+[2026-12-26 09:41:20.779]: Info: Client requested stream resolution (clientViewport): 1920x1080
+[2026-12-26 09:41:20.779]: Info: Client framerate: 60 fps (60/1)
+[2026-12-26 09:41:20.780]: Info: New streaming session started [active sessions: 1]
+[2026-12-26 09:41:20.781]: Info: RTSP ANNOUNCE streamid=control/13/0: handled in 1 ms, 58 ms after the previous step, 330 ms after the launch request
+[2026-12-26 09:41:20.839]: Info: RTSP PLAY /: handled in 0 ms, 57 ms after the previous step, 389 ms after the launch request
+[2026-12-26 09:41:20.891]: Info: CLIENT CONNECTED
+[2026-12-26 09:41:21.019]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+[2026-12-26 09:41:21.033]: Info: First video packet sent: frame 1 (key frame), 253 ms after the session was created
+[2026-12-26 09:41:21.150]: Info: Virtual audio device will use 24-bit to match default device
+[2026-12-26 09:41:21.160]: Info: Changed virtual audio sink format to [S24 48000 2.0]
+[2026-12-26 09:41:21.179]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-26 09:41:21.183]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-26 09:41:21.184]: Info: Audio capture: mmcss ok task=0xFFFFFFFF tid=9640
+[2026-12-26 09:41:21.184]: Info: Audio capture initialized successfully, entering sampling loop
+[2026-12-26 09:41:21.184]: Info: AOUT win=27 pkt=0 gap=0 enc_us=0
+[2026-12-26 09:41:21.184]: Info: Opus DRED enabled: 100ms redundancy
+[2026-12-26 09:41:21.184]: Info: Opus initialized: 48 kHz, 2 channels, 512 kbps (total), LOWDELAY
+[2026-12-26 09:41:21.186]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-26 09:41:21.190]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-26 09:41:21.190]: Info: Audio capture: mmcss ok task=0xFFFFFFFF tid=9640
+[2026-12-26 09:41:21.491]: Info: Audio capture: reinit opened, endpoint idle (no foreign render session), padding silence
+[2026-12-26 09:41:21.491]: Info: Audio capture: reinit #1 ok after 0s
+[2026-12-26 09:41:23.194]: Warning: Audio capture: endpoint idle (no foreign render session) for 2003ms, padding silence, no rebuild (poll=0x00000000 next=0 sessions=0)
+[2026-12-26 09:41:31.211]: Info: AOUT win=28 pkt=0 gap=0 enc_us=0
+[2026-12-26 09:41:32.655]: Info: ACAP win=11 cb=999 maxgap=61980 sumframes=479520
+[2026-12-26 09:41:32.655]: Info: Audio encryption status: encryptionFlagsEnabled=0x5, SS_ENC_AUDIO (0x04) check: enabled, will ENCRYPT audio data
+[2026-12-26 09:41:32.655]: Info: Audio cipher status: initialized=yes, key_size=16
+[2026-12-26 09:41:32.655]: Info: Audio packet encryption: plaintext_size=320, encrypted_size=336, encryption SUCCESS (data is encrypted)
+[2026-12-26 09:41:37.689]: Warning: Audio capture: endpoint idle (no foreign render session) for 2004ms, padding silence, no rebuild (poll=0x00000000 next=0 sessions=0)
+[2026-12-26 09:41:41.152]: Info: CLIENT DISCONNECTED
+[2026-12-26 09:41:41.152]: Info: Stopping streaming session 7 [client_uuid=AF5BA586-19D6-4462-B7D8-5041FC11A2F5, reason=control_disconnect]
+[2026-12-26 09:41:41.198]: Info: AOUT win=29 pkt=610 gap=10 enc_us=25
+[2026-12-26 09:41:41.198]: Info: Audio capture sampling loop ended (shutdown requested)
+[2026-12-26 09:41:41.257]: Info: Global app cancel accepted; stopping all streaming sessions asynchronously
+[2026-12-26 09:41:41.257]: Info: ABR disabled for client "TC572"
+[2026-12-26 09:41:41.306]: Info: Session lock check - Locked: false

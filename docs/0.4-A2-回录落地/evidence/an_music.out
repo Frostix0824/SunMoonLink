@@ -1,0 +1,20 @@
+src dur 30.0 blocks 60 rms median dB -16.1 min -16.1 max -4.8 quiet blocks(<0.001) 0
+cap dur 42.2 blocks 84 rms median dB -16.1 min -240.0 max -5.4 quiet blocks(<0.001) 24
+sm dur 45.0 blocks 90 rms median dB -26.7 min -92.3 max -16.1 quiet blocks(<0.001) 30
+first_active src/cap/sm 0 372000 434400 => sec 0.0 7.75 9.05
+blk 0 src:  262Hz -13.4dB | cap:  262Hz -13.8dB | sm:  262Hz -24.5dB
+blk 1 src:  262Hz -13.4dB | cap:  392Hz -13.6dB | sm:  392Hz -24.2dB
+blk 2 src:  392Hz -13.2dB | cap:  392Hz -13.6dB | sm:  392Hz -24.2dB
+blk 3 src:  392Hz -13.2dB | cap:  440Hz -13.7dB | sm:  440Hz -24.3dB
+blk 4 src:  440Hz -13.2dB | cap:  440Hz -13.7dB | sm:  440Hz -24.3dB
+blk 5 src:  440Hz -13.2dB | cap:  392Hz -13.6dB | sm:  392Hz -24.2dB
+blk 6 src:  392Hz -13.2dB | cap:  348Hz -13.9dB | sm:  348Hz -24.5dB
+blk 7 src:  350Hz -14.0dB | cap:  348Hz -13.9dB | sm:  348Hz -24.5dB
+blk 8 src:  350Hz -14.0dB | cap:  330Hz -14.2dB | sm:  330Hz -24.8dB
+blk 9 src:  330Hz -13.4dB | cap:  330Hz -14.2dB | sm:  330Hz -24.8dB
+blk 10 src:  330Hz -13.4dB | cap:  294Hz -14.0dB | sm:  294Hz -24.6dB
+blk 11 src:  294Hz -13.3dB | cap:  294Hz -14.0dB | sm:  294Hz -24.6dB
+env corr src-cap 0.9166 src-sm 0.8985 blocks 60
+src active blocks(min rms>0.01): 60 of 60 min rms dB -16.1
+cap active blocks(min rms>0.01): 60 of 60 min rms dB -17.1
+sm active blocks(min rms>0.01): 60 of 60 min rms dB -33.0

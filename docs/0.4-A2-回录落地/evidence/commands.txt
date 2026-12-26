@@ -1,0 +1,42 @@
+# 0.4-A2 命令原文（按实际执行顺序整理；均为桌面/仓库外工具，不改产品代码）
+
+## I 机（控制端 10.126.126.21，用户 tc572\l，非管理员，未重启）
+# 声音控制面板录音页（启用立体声混音）
+rundll32.exe shell32.dll,Control_RunDLL mmsys.cpl,,1
+# 回录工具（C:\Users\L\Desktop\0.4A2-I\tools\）
+rec.exe 5.5 test_rec1.wav
+rec.exe 5.9 stereomix_sound5s_raw.wav
+rec.exe 2.5 stereomix_silence2s_raw.wav
+recstamp.exe 22 run_latency\stereomix_latency22s.wav run_latency\rec_latency.txt
+rec.exe 45 run_gated2\stereomix_gated45s.wav
+rec.exe 45 run_music\stereomix_music45s.wav
+# 串流（C:\Program Files\SunMoonLink\resources\core\smcore.exe）
+smcore.exe --host 10.126.126.22 --child-of 0x53083A --slot-rect 0,0,640,360 --seconds 42
+# gated/music 时带环境变量：SML_AUDIO_DUMP=run_gated2\smcore_dump_gated.pcm 或 run_music\smcore_dump_music.pcm
+smcore.exe --host 10.126.126.22 --child-of 0x53083A --slot-rect 0,0,640,360 --seconds 20
+# latency 时带：SML_AUDIO_DUMP=run_latency\smcore_dump_latency.pcm
+# 时钟探针
+clockprobe.exe 10.126.126.2 8093 100 > clockprobe_I.txt
+
+## A 机（被控端 10.126.126.22，Administrator）
+# 播测试音（playat.exe：winmm waveOut，48k/2ch/16bit，<wav> <delayMs> <pulseAtMs|-1> <log>）
+playat.exe tone1k_gated.wav 8000 -1 tone1k_gated.playlog.txt
+playat.exe melody30s.wav 2500 -1 melody30s.playlog.txt
+playat.exe pulse_lead1s_50ms.wav 6000 1000 pulse_lead1s_50ms.playlog.txt
+# 直接 WASAPI loopback 对照（wasapiloop.exe <seconds> <out.f32>，默认渲染端点，shared+LOOPBACK）
+wasapiloop.exe 14 loop_gated.f32              # 无串流，空闲默认=主板音响（真实扬声器）
+wasapiloop.exe 5 loop_probe.f32               # 串流进行中（smcore 22s），默认端点为“扬声器”虚拟 sink
+# 时钟探针
+clockprobe.exe 10.126.126.2 8093 100 > clockprobe_A.txt
+
+## FROSTIX（分析机 10.126.126.2）
+# 临时 UTC ticks TCP 时间服务（0.4A-work\timesrv.exe 8093）与 HTTP PUT 接收器（recv.ps1 8091）
+py -3.10 analyze_a2.py        # 客户端 dump / 立体声混音 gated 分析
+py -3.10 an_music.py          # 30 s 音乐串流回录分析
+py -3.10 an_latency.py        # 延迟试测首样本检测（最终数值见 latcalc.out / latency_final.py）
+py -3.10 clockstats.py        # A/I 时钟偏差统计
+py -3.10 an_loop2.py loop_gated.f32 > loop_real_speaker_analysis.txt
+py -3.10 an_loop2.py loop_probe.f32 > loop_stream_virtual_analysis.txt
+py -3.10 mk_offblock_spectrum2.py   # 关断块频谱截图
+py -3.10 make_clips.py              # 关断/开启 0.5 s wav 切片
+py -3.10 latency_final.py           # 按 playlog/rec_latency 计算延迟，输出 latcalc.out
