@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "release-0.3-48",
-  "activeWhy": "0.3-48 发版核：把 0.3-44 起的主机侧改动全部收进同一个二进制 —— 0.3-44 恢复队列与客户端存活监视（新增 /sml/vdd/beat、/sml/vdd/client-restore，clear-manual 对已配对客户端放开）、0.3-45 恢复复核排除我方屏与无会话可达、0.3-47 恢复判据红线与补加屏收口、0.3-48 退出链收口与会话切换不再误重启。上一份 active（0.3-06i）此后只作历史。",
-  "updatedAt": "2026-12-21",
+  "active": "release-0.4-48",
+  "activeWhy": "0.4.1 只做一件事：把 H6 那条被删掉的主机默认设备还原机制按上游 #1530（49a18e19）原语义补回 —— 原默认设备不在先挂起（parked）、设备回来/切显示器事件驱动补做还原、切屏前抓 roles 快照、失败把上一份指派还回去并留 expected 原因；06f/06h/06i 采集自愈原样保留，另加一行还原步骤观测日志。客户端行为未变，上一份 active（release-0.3-48）原样保留只作历史。",
+  "updatedAt": "2026-12-26",
   "entries": [
+    {
+      "id": "release-0.4-48",
+      "applicableVersion": "0.4-48 默认设备还原机制恢复（上游 #1530）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 313302100,
+      "sha256": "2C7ECD0873196092F69E168A49CF56B6D3642D67469A6F3BF05C9E2FEB3D8A67",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.4-48",
+        "versionStamp": "",
+        "commit": "136beb6a4f5a1efd4d094f12534f103d5744b32e",
+        "commitRepo": "Sunshine-Foundation（sml-base：fbc1fea9 + 49a18e19 #1530 原语义落位 + 还原步骤日志，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-26 23:18:15",
+        "copiedIntoRepo": "2026-12-26 23:27"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；相对 release-0.3-48 只恢复上游默认设备还原机制（#1530：parked_control、restore_pending 事件驱动补做、切屏前 roles 快照、set_sink_locked 失败回滚与继承链、restore_on_stop 返回 waiting、~audio_control_t 等 pending 任务），并加一行还原步骤观测日志 Audio sink restore: sink/original/result/elapsed_ms/parked_retry/reason；06f/06h/06i 采集自愈与插桩原样保留，未动其它路由或解码/编码/FEC/码率。"
+      },
+      "evidence": "与 D:\\dev_fork\\Sunshine-Foundation 在 HEAD 136beb6a4f5a1efd4d094f12534f103d5744b32e 的 build/sunshine.exe 同 size 同 SHA256（313,302,100 / 2C7ECD08…3D8A67）；旧件 313,131,138 / 6E0EE92D…5DFE（fbc1fea9）留档仓外 D:\\dev_fork\\_bak\\sunshine-0.3-48-fbc1fea9.exe；构建日志 D:\\dev_fork\\_bak\\build-0.4-48.log（0 告警）；详见 docs/0.4.1 - 主机音频还原.md。"
+    },
     {
       "id": "release-0.3-48",
       "applicableVersion": "0.3-48 发版核（含 0.3-44/45/47 主机侧全部收口）",
