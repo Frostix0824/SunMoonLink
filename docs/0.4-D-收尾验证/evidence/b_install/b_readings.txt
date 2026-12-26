@@ -1,0 +1,48 @@
+0.4-D 验收 b：安装版真装一次（N 机 FROSTIX，2026-12-26 20:23–20:29）
+安装包：D:\dev\SunMoonLink\dist\SunMoonLink-Setup-0.4.0-beta.1.exe，222,898,659 B，SHA256 7B2A719F782A09DD15D34A546D59FBEAF1D43AB5810652CB8BA29DA60CD507D4（开工核对一致）
+
+一、装前状态（b0_pre_state.txt，20:22:56）
+- SunshineService / SMLVddAssistant 服务：无
+- C:\Program Files\SunMoonLink：不存在；%APPDATA%\SunMoonLink：不存在；HKCU/HKLM Software\SunMoonLink：不存在
+- SunMoonLink / sunshine 进程：0；VDD 设备：无；卸载项：无
+- 安全软件：360安全卫士已安装（AV product 列表里有 360 安全卫士 state=335872；Windows Defender state=393472）
+
+二、安装
+- 方式：Start-Process 安装包 -ArgumentList '/S'（静默）；退出码 0；耗时 341.8 s（20:23:02.94 → 20:28:44.77）（b1_installer_exit.txt）
+- 安装器日志尾部（b2_install-log.txt）：`assistant --install rc=0`、`assistant service: status=Running startType=Automatic`、`assert 0.3-11 A3 ok: 47990 listeners = 127.0.0.1 (loopback only)`、`final: status=Running imagePath="C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"`
+- 拦截情况：无（360 未拦截，无弹窗、无拦截日志）
+
+三、服务（b3_services.txt）
+- SunshineService：Running，StartType=Automatic，BINARY_PATH_NAME="C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"，LocalSystem
+- SMLVddAssistant：Running，Automatic
+- sc query SunshineService：STATE=4 RUNNING（STOPPABLE, NOT_PAUSABLE, ACCEPTS_PRESHUTDOWN），WIN32_EXIT_CODE 0
+
+四、四口监听（b4_listen_netstat_raw.txt）
+- TCP 0.0.0.0:47984 LISTENING（pid 13116）
+- TCP 0.0.0.0:47989 LISTENING（pid 13116）
+- TCP 0.0.0.0:48010 LISTENING（pid 13116）
+- TCP 127.0.0.1:47990 LISTENING（pid 13116）——管理口只绑回环
+- 同机 127.0.0.1:6102 ↔ 127.0.0.1:47990 ESTABLISHED（本机组件与本机管理口）
+
+五、配置落盘（b5_config_tree.txt）
+- C:\Program Files\SunMoonLink\config\ 下有 apps.json（149 B）、local-auth.token（64 B）、sunshine.conf 等；
+  子目录：components、covers、crashes、credentials、logs_archive、sparxie、telemetry
+
+六、装机文件（b6_installed_binaries.txt）
+| 文件 | 字节 | 版本 | SHA256 |
+|---|---|---|---|
+| C:\Program Files\SunMoonLink\SunMoonLink.exe | 250,531,328 | Product 0.4.0.0 / File 0.4.0.1 | AB405A7018899260926CBE99BB96BC9A8AAB67811C3B963CDBF8E8E77D579C43 |
+| C:\Program Files\SunMoonLink\sunshine.exe | 313,131,138 | 2026.1215.000215.4d5d24a6 | 6E0EE92DDDF9ABBDB99204EC99F4AA8BC7886114DF84BAC1654AE66955135DFE（与 0.4-C 记录的未重编主机一致） |
+| C:\Program Files\SunMoonLink\resources\core\smcore.exe | 1,296,384 | - | 45A723F48AC513C6DEA162674F0651AA2240B9C414048E14BEDF8F9B9F25C119（与 0.4-C 记录一致） |
+| C:\Program Files\SunMoonLink\tools\sunshinesvc.exe | 3,819,069 | - | 3E3F6C4BE17E3E53256D78B0F907657E8F075487A036B60446AD098DB6B76FED |
+- HKCU\Software\SunMoonLink InstallDir=C:\Program Files\SunMoonLink
+
+七、配对与建连（均用安装目录里的 smcore.exe）
+- 配对：`smcore.exe --host 192.168.31.178 --pin 1234 --pair`（b7_pair_stdout.txt）
+  → 连接检查 OK（192.168.31.178:47989 可连）；主机 PC-20260803HECV；第 1 步 OK（收到主机证书）；第 2 步 OK（主机已接受 PIN；A 侧用 local-auth.token 向 https://127.0.0.1:47990/api/pin POST 返回 200）；第 5 步 OK（HTTP 200，body 88 B）；复核 PairStatus=1；`SMLPAIR result=ok`
+- 建连：`smcore.exe --child-of 0x2F90D68 --slot-rect 0,0,640,360 --seconds 20`（b7_stream.log / b7_stream_stdout.txt / b7_stream_stderr.txt）
+  → `已配对 : 是`；`/launch OK，sessionUrl0=rtspenc://192.168.31.178:48010`；`[init] 会话状态: established（RTSP 会话已建立，进程内 1.225s，尝试耗时 248 ms）`；`AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）`；`AUDIO official config: audioConfiguration=0x302ca channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000`；stderr 空文件
+  → 该轮 `[audio] where=exit audio=active first_packet_ms=-1 last_packet_ms=0 recv=0`：主机此时没有声音在播（虚拟 sink 空闲不发包），属预期；有声会话（主机播 1 kHz）另见 c_panel m1–m3 与 e_2b（e2b 轮 recv=510、门控轮 recv=3900，均有帧）
+
+八、拦截说明
+- 本轮 N 机安装未被拦截，未复现 0.4-C 在 I 机上遇到的 360 拦截（installer exit=3、sc create rc=1115）；I 机本卡不参与主判，未在 I 机重装。

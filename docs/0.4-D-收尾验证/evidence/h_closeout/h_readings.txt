@@ -1,0 +1,35 @@
+0.4-D 验收 h：收尾状态
+
+一、N 机（FROSTIX）系统声音设置还原
+- 2b 为回录临时改过的状态（during，见 e_2b/n_audio_endpoints_during.txt、n_capture_devices_during.txt）：
+  默认播放=笔记本扬声器 {0.0.0.00000000}.{7bf323ca-bf65-4e11-b104-1523c852d96a}；立体声混音 {0.0.1.00000000}.{13eecef7-613f-4e94-b398-835c1fca1a87} 启用（DeviceState 0x1）且成为默认录音（console/multimedia/communications 三角色）
+- 原状（before，见 e_2b/n_audio_endpoints_before.txt、n_capture_devices_before.txt、n_stereomix_devicestate_before.txt）：
+  默认播放（三角色）=解码耳放音响(黑) {0.0.0.00000000}.{2ea922c1-b17b-4014-8e8b-38065c87e739}；
+  默认录音 console/multimedia=博雅G30麦克风 {0.0.1.00000000}.{9799ca58-a743-4c31-8968-43066212b46b}、communications=WO麦克风 {0.0.1.00000000}.{2906242e-d6f5-48d5-9cb2-fc68fc922855}；
+  立体声混音 DeviceState=268435457（0x10000001，禁用/不枚举）；采集设备 8 个
+- 还原动作（20:59–21:00）：
+  1) setdef10.exe {0.0.0.00000000}.{2ea922c1-b17b-4014-8e8b-38065c87e739} → role 0/1/2 hr=0x00000000
+  2) setdef_role.exe {0.0.1.00000000}.{9799ca58-a743-4c31-8968-43066212b46b} role 0 / role 1 → hr=0；{0.0.1.00000000}.{2906242e-d6f5-48d5-9cb2-fc68fc922855} role 2 → hr=0（工具源码 scripts/setdef_role.cs）
+  3) 注册表 HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture\{13eecef7-…}\DeviceState 写回 0x10000001（普通写被拒，改用 RegistryKeyPermissionCheck.ReadWriteSubTree + RegistryRights.SetValue）
+  4) Restart-Service Audiosrv → Running；recmix list：8 个采集设备、顺序与 before 一致、无立体声混音（n_capture_devices_after.txt）
+- 还原后核对（n_audio_state_after_restore.txt，与 before 一致）：
+  Render 三角色=解码耳放音响(黑)；Capture console/multimedia=博雅G30麦克风、communications=WO麦克风；立体声混音 state=0x2（禁用）
+- 还原前快照：n_audio_state_before_restore.txt
+
+二、N 机安装状态（n_state_final.txt）
+- SunshineService Running / Automatic；SMLVddAssistant Running / Automatic；sunshinesvc、sunshine 进程在（服务形态，保持需求状态）
+- SunMoonLink.exe（GUI）未运行；smcore 无残留进程
+- %APPDATA%\SunMoonLink\config.json：muteHost=true、vol=100（面板已改回默认，见 c_panel/c4）
+- 本卡临时起的辅助进程（timesrv 9700、upload_server 8791、http.server 8800）已全部停止，剩余 0
+
+三、A 机（PC-20260803HECV，被控端，0.3.1 未动）
+- 4D 版采集 watcher（autocapD.ps1）已停（stop.flag；autocap.log 末行 WATCH-STOP 21:00:24）
+- wasapiloopdev 1 s default 回环核对：default_device=主板音响（与平时一致）；playat 无残留
+- SunshineService Running，sunshine 进程 1 个
+
+四、两仓状态（git_status_before_commit.txt）
+- 客户端仓 D:\dev\SunMoonLink：HEAD 543d9562481f6dd06c011de175bf66c3665cf38d（0.4-C 提交），提交前工作树只有未跟踪的 docs/0.4-D-收尾验证/（文档+证据）
+- 子模块 core/third_party/moonlight-common-c ：a46fd49851ea37954feaf96d970fe5ff200606ca（未动）；mbedtls 82e69999f91126589a28b70dd75b69fbcabe2711（未动）
+- 主机参考仓 D:\dev_fork\Sunshine-Foundation：HEAD fbc1fea92d5ddfb059cdafd18f1d314344136bb2，branch sml-base，clean，无改动、无提交、未重编
+- 无编译产物入库：本次只新增 docs/0.4-D-收尾验证.md 与 docs/0.4-D-收尾验证/evidence/（文本、json、png、wav、trace）；未出新包、未改版本号、未改代码
+- 一条 0.4 前缀提交，提交后立即 push（完整号见交回回复）

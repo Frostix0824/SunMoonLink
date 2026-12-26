@@ -1,0 +1,34 @@
+0.4-D 验收 d（2a）：客户端内部延迟（包到达 → 出声），N 机安装版 smcore.exe（release，官方音频实现）
+
+一、条件
+- 控制端 N（FROSTIX，RTX 4060），安装版 C:\Program Files\SunMoonLink\resources\core\smcore.exe
+- 被控端 A（PC-20260803HECV，RX 5700），0.3.1 主机不改，串流参数 1280x720@30、8000 kbps、H.264、立体声
+- 主判：直连路径 --host 192.168.31.178（以太网），22 s；同机对照：叠加路径 --host 10.126.126.22（et_13_pgyl），22 s
+- 逐帧 trace 由环境变量 SML_AUDIO_TRACE 写出：direct_trace.txt / tunnel_trace.txt（每帧 arr/sub/end/dec/drop），日志 direct.log / tunnel.log
+- 两轮客户端日志均含：AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）；audioConfiguration=0x302ca channels=2；Desired/Obtained audio buffer: 720 samples (5760 bytes)；AUDIO session volume SetMasterVolume=1.00；会话 established（direct 0.679 s / tunnel 0.774 s）；AUDIO panel: muteHost=on volume=100%
+  隧道轮日志另有链路报错 Control stream connection failed 10004 与 shader E_INVALIDARG 警告，会话照常跑满 22 s、音频 3900 帧无丢帧
+
+二、算法（scripts/analyze_trace.py，与 0.4-B a2 同式）
+- 记第 i 帧到达时刻 arr_i、提交给 SDL 时刻 sub_i、上一帧输出结束时刻 end_i、解码样本数 dec_i（240 样本 = 5 ms）
+- SDL 队列深度（换算成毫秒）：q_i = max(0, q_{i-1} − 48 × (end_i − end_{i−1})) + dec_i（drop=1 时不入队）；48 = 48000 样本/s ÷ 1000 ms
+- 客户端内部延迟：L_i = (sub_i − arr_i) + q_i/48 + 15.0 ms；15.0 ms = SDL 设备缓冲 720 样本 ÷ 48（日志实测 Desired=Obtained=720 samples）
+- 统计：中位、p95、p99、最大、≤40 ms 占比
+- 口径：L 只含「包到达 → 解码提交 → SDL 排队 → 设备缓冲出声」，不含网络传输、不含主机采集/编码；判据 ≤40 ms
+- 阈值未动：15 ms 缓冲、30 ms 丢帧阈值、50 ms 排队判定均为原值
+
+三、读数
+| 轮次 | 路径 | 帧数 | 窗口 | sub−arr 中位/p95/max (ms) | SDL 队列 中位/p95/max (ms) | L 中位 / p95 / p99 / max (ms) | ≤40 ms |
+|---|---|---|---|---|---|---|---|
+| direct | 直连 192.168.31.178（以太网） | 3900（data 3900，drop 0） | arr 1834 .. end 21325 ms | 0.0 / 0.0 / 1.0 | 13.0 / 19.0 / 20.0 | 28.0 / 34.0 / 34.0 / 35.0 | 100.0% |
+| tunnel | 叠加 10.126.126.22（et_13_pgyl，同局域网 P2P） | 3900（data 3900，drop 0） | arr 1773 .. end 21265 ms | 0.0 / 0.0 / 1.0 | 10.0 / 13.0 / 22.0 | 25.0 / 28.0 / 28.0 / 37.0 | 100.0% |
+
+四、结论
+- 直连内部延迟：中位 28.0 ms，p95 34.0 ms，最大 35.0 ms，≤40 ms 占 100% → 通过（判据 ≤40 ms）。
+- 同机叠加路径对照：中位 25.0 ms，p95 28.0 ms，最大 37.0 ms，≤40 ms 100% → 通过（仅同机对照，不作主判）。
+- SDL 队列深度中位数：直连 13.0 ms、叠加 10.0 ms（设备缓冲目标 15 ms，队列稳态贴近目标，没有出现 0.4-B 的 37 ms 堆积）。
+
+五、2b 两轮有声会话的 trace（同一脚本算，作补充）
+| 轮次 | 帧数 | 窗口 | sub−arr | SDL 队列 中位/p95/max | L 中位/p95/p99/max | ≤40 ms |
+|---|---|---|---|---|---|---|
+| e2b pulse（e2b_trace.txt） | 510 | 6628..9167 ms | 0/0/1 | 11.0 / 18.0 / 18.0 | 26.0 / 33.0 / 33.0 / 33.0 | 100% |
+| e2b gate（e2b_tone_trace.txt） | 3900 | 1757..21246 ms | 0/0/1 | 11.0 / 16.0 / 25.0 | 26.0 / 31.0 / 31.0 / 40.0 | 100% |

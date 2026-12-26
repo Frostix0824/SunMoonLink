@@ -1,0 +1,34 @@
+0.4-D 验收 c：安装版面板三项复验（N 机 FROSTIX，安装版 SunMoonLink.exe + 安装版 smcore.exe，2026-12-26 20:30–20:57）
+
+一、面板静态结构与持久化（CDP 驱动安装版界面，脚本 scripts/cdp.mjs；截图与 json 在同目录）
+- c1_initial_panel.png / c1_initial_panel.json（初始态）
+  - 行文本只有三项：主机静音（开关 on）；音量（range=100，number=100）；声道（立体声 on / 5.1 / 7.1）
+  - 5.1、7.1：disabled=true，title 分别为「本机默认播放设备当前输出 2 声道，不支持 5.1」「本机默认播放设备当前输出 2 声道，不支持 7.1」
+  - caps：ok=true, exit=0, mixCh=2, stereo result=ok/cap=ok, surround51 result=ok/cap=no, surround71 result=ok/cap=no
+  - %APPDATA%\SunMoonLink\config.json：muteHost=true, vol=100
+- c2_after_change.png / c2_config_after_change.json / c2_config_after_change_excerpt.txt（改动）
+  - 点开关 → tg.muteHost=false；音量滑块设 50 → rd.vol=50；config.json 落盘 "muteHost": false, "vol": 50
+- c3_after_restart_panel.png / c3_after_restart_panel.json（杀进程后同参数重开，进 设置→音频）
+  - 开关 cls="switch "（无 on，即关）；range=50、number=50；立体声 on；5.1/7.1 仍 disabled，title 同上
+  - leafTexts 只有：音频 / 声音输出与声道·修改即时保存在本机 / 主机静音 / 说明 / 音量 / 说明 / % / 声道 / 说明 / 立体声 / 5.1 / 7.1（无第四项）
+- c4_config_restored_excerpt.txt（复验后改回默认并关掉 app）：config.json "muteHost": true, "vol": 100；taskkill 后 SunMoonLink.exe 进程数 0
+
+二、面板三项「真实生效」复验：用安装版 smcore.exe 以命令行带上面板同名参数跑真会话，主机 A 机（0.3.1 不改）播 1 kHz 测试音
+刺激：A 机 C:\Users\Administrator\Desktop\0.4A-A\tone1k_20s.wav（48 kHz/2ch/16 bit，20 s 连续 1 kHz），A 机 wasapiloopdev.exe（WASAPI loopback 48 kHz/F32/2ch）回环；A 机 watcher 为 scripts/autocapD.ps1 的 0.4D 版（副本 autocapD.ps1 在 c_panel/mute/）：连接建立后 2.5 s 起播 tone，同时回环物理设备「主板音响」7 s、再回环「默认设备」2 s。
+
+| 轮次 | 客户端命令（安装版 smcore.exe，直连 192.168.31.178，24 s） | 客户端 stdout 的 AUDIO panel 行 | A 机默认播放设备（loop meta） | 物理「主板音响」回环 | 默认设备回环 | A 机 sunshine.log 关键行 |
+|---|---|---|---|---|---|---|
+| m1（runs 02_205354） | --mute-host on --volume 100 | muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo | 扬声器（虚拟 sink） | packets=0 totalFrames=0 → 无样本（-inf，静音） | 200 包 / 96000 帧 / 2.000 s，RMS 0.176755 = -15.053 dBFS，peak 0.249969 = -12.042 dBFS | Changed virtual audio sink format to [S24 48000 2.0] → Audio capture format is [F32 48000 2.0] |
+| m2（runs 03_205429） | --mute-host off --volume 100 | muteHost=off localAudioPlayMode=1 volume=100% audioChannels=stereo | 主板音响（物理） | 659 包 / 316320 帧 / 6.590 s，RMS 0.176755 = -15.053 dBFS，peak 0.249969 = -12.042 dBFS | 200 包 / 96000 帧 / 2.000 s，RMS 0.176755 = -15.053 dBFS | 无 virtual audio sink 行，仅 Audio capture format is [F32 48000 2.0] |
+| m3（runs 04_205515） | --mute-host on --volume 50 | muteHost=on localAudioPlayMode=0 volume=50% audioChannels=stereo | 扬声器（虚拟 sink） | packets=0 totalFrames=0 → 无样本（-inf，静音） | 200 包 / 96000 帧 / 2.000 s，RMS 0.176755 = -15.053 dBFS | Changed virtual audio sink format to [S24 48000 2.0] → Audio capture format is [F32 48000 2.0] |
+
+- 主机静音两态（m1 vs m2，同为 100%）：开态物理扬声器 0 包（静音）＋虚拟 sink 有声音（-15.053 dBFS，同段音源与关态默认设备读数一致）；关态物理扬声器 6.59 s 有声（-15.053 dBFS）＋默认设备即主板音响。默认播放设备名随开/关在「扬声器」与「主板音响」间切换。
+- 音量 dB（N 机立体声混音回录 n_vol100.wav / n_vol50.wav，各 28.02 s；中间 20 s 为 tone，稳态窗口 5–23 s；分析脚本 scripts/analyze_volume.py，输出 m_volume_readings.txt）：
+  - 100%（m1）：RMS 0.064889 = -23.757 dBFS，peak 0.095367 = -20.412 dBFS；smcore `AUDIO session volume: ... matched=1 SetMasterVolume=1.00 (--volume 100%)`
+  - 50%（m3）：RMS 0.032424 = -29.783 dBFS，peak 0.057251 = -24.844 dBFS；smcore `matched=1 SetMasterVolume=0.50 (--volume 50%)`
+  - 差值：RMS -6.026 dB（半功率理论 -6.02 dB），满足 ≥5 dB；主机侧回环不变（m1 默认设备 -15.053 vs m3 默认设备 -15.053 dBFS）
+- 声道档位与置灰：声卡设备只有 2 声道（mixCh=2），界面立体声可选、5.1/7.1 置灰且 title 说明原因；详见 evidence/f_channels/f_channels_readings.txt。
+- 持久化：见上 c2/c3/c4（界面改动落盘到 config.json，重启后保持；复验后已改回默认）。
+- 说明 1：本轮主机侧回环电平 -15.053 dBFS，低于 0.4-C 同法读数（-8.045 / -8.095 dBFS）约 7 dB；原因未查（A 机当轮播放大电平不同；各轮内部一致，不影响两态/两档对比，只记事实不调）。
+- 说明 2：A 机 4D 版 watcher 首次运行（runs 01_205244）时 0.4D-A 目录缺 wasapiloopdev.exe，未采到 loop 文件，该轮作废；补拷工具后 02–04 三轮成功。
+- 说明 3：面板三项在安装版 GUI 里点开关/滑块只能证明「界面→config」落盘与重启保持（c1–c4）；「参数→真后端生效」用同一安装目录的 smcore.exe 命令行同名参数（--mute-host / --volume / 声道）跑真会话取证（m1–m3）。smcore 的 stdout 原文在 m1/m2/m3_stdout.txt。

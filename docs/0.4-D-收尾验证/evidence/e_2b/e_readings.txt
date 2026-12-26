@@ -1,0 +1,48 @@
+0.4-D 验收 e（2b）：端到端延迟（A 机起播打点 → N 机回录首个样本），直连路径 192.168.31.178
+
+一、方法
+- 起点（A 机）：playat.exe 把刺激 wav 写入默认播放设备（waveOut），写完后立刻记 t_write_utc（A 机系统时钟，UTC）；刺激 wav 里已知「声音在 t_write 之后多少毫秒出现」：
+  - 轮 1 单脉冲：pulse_lead1s_50ms.wav（1.0 s 静音 + 50 ms 1 kHz + 2 s 尾，48 kHz/2ch/16 bit），playat 参数 delay_ms=1000、pulse_at_ms=1000 → 脉冲应在 t_write + 1000 ms 起
+  - 轮 2 门控音：tone1k_gated.wav（0.5 s 开 / 0.5 s 关，1 kHz，20 s，峰值 16383，共 20 个沿位于 k×1000 ms），playat 参数 delay_ms=1200、pulse_at_ms=-1 → 沿在 t_write + k×1000 ms
+- 终点（N 机）：recmix.exe 从「立体声混音 (Realtek(R) Audio)」回录（waveIn，48 kHz/16 bit/2ch），日志记 t_start_after_utc（waveInStart 返回时刻，下称 t1）；wav 首样本相对 t1 的时刻按 onset 样本序号 ÷ 48000 计
+- 统一时钟：t_N = t_A + offset；offset 由 clockprobe 测得 = N_ticks − A_ticks（A 落后 N）
+- 主机侧采集会跳过 wav 开头 0.5 s：两轮主机送出的流分别是 2.55 s（510 帧）与 19.5 s（3900 帧），恰好等于 wav 长度减 0.5 s（见 e2b_trace / e2b_tone_trace 帧数与 trace 窗口），故轮 1 脉冲落在流的 0.5 s 处、轮 2 保留的是 wav 1.0..19.0 s 的 19 个沿（0.0 s 那个沿被跳过）
+- e2e = (t1 + onset/sr) − (t_write_A + offset + 刺激在 wav 里的位置)
+- 计算脚本：scripts/analyze_e2e.py，输出原文见同目录 e2e_readings.txt
+
+二、时钟偏差（A→N），证据 clockprobe_A.csv / clockprobe_A_summary.txt / clockprobe_A_recheck.csv
+- 主测（A 机 300 点、100 ms 间隔，N 机 timesrv 9700 端口应答）：rtt max 3.003 ms；offset mean=14705.043 ms，sd=0.505 ms，min 14703.829，max 14706.796，drift -0.011
+- 复测（A 机 30 点，约 2 min 后）：mean=14705.786 ms，sd=0.486 ms（两次均值差 0.74 ms）
+- 取用值：offset = 14705.4 ms（A 落后 N 约 14.705 s）；不确定度：统计项 sd/√n≈0.03 ms，对称时延假设 ≤ rtt/2 = 1.5 ms，两次均值漂移 0.74 ms → 取 ±2 ms
+- N 自测（127.0.0.1，100 点）：mean 0.030 ms，sd 0.303 ms（a_path/clockprobe_N_self.csv / _summary.txt）
+- 旧法对照（0.4-B2，I 机隧道）：+11862 ms ±87.7；本轮 A→N 的 offset 波动只有 ±0.5 ms 量级（sd），因为两机同局域网、rtt ≤3 ms
+
+三、读数
+| 轮 | 刺激 | t_write（A 机时钟 UTC） | A 机 playlog 关键字段 | N 回录起点 t1（N 时钟 UTC） | 回录首个沿/脉冲 | e2e |
+|---|---|---|---|---|---|---|
+| 1 单脉冲 | pulse_lead1s_50ms.wav（delay_ms=1000, pulse_at_ms=1000） | 2026-12-26T12:40:09.3938696Z | waveOutWrite_hr=0；last_getpos_hr=1；last_pos_ms=0；total_play_ms=3031.0 | 12:40:24.6252749Z（n_e2b_recmix.log，录 26.02 s） | onset 样本 27779（thr=300，|x|>300）→ 0.57873 s；thr=100:27740 / 800:27795 / 2000:27816 / 5000:28010；回录脉冲峰值 6268 | 回录 12:40:25.204003Z；刺激 N 时钟 = 12:40:25.099269Z → **104.73 ms** |
+| 2 门控沿 | tone1k_gated.wav（delay_ms=1200） | 2026-12-26T12:45:31.9604566Z | waveOutWrite_hr=0；last_getpos_hr=1；last_pos_ms=0；total_play_ms=19981.2 | 12:45:44.7334236Z（n_tone_recmix.log，录 30.01 s） | 19 个上升沿，rec 3.00131 / 4.00131 / … / 21.00131 s，相邻间隔严格 1.00000 s | 首沿回录 12:45:47.734736Z；刺激 N 时钟 = 12:45:47.665856Z → **68.88 ms**（19 沿逐一相同：min=max=mean=68.88 ms） |
+
+四、误差与校准
+- 起播槽位：playat 用 waveOutGetPosition 取「写完到实际出声」的槽位；本轮两轮 last_getpos_hr 均为 1（MMSYSERR_ERROR）、last_pos_ms=0 → **起播槽位未校准**。0.4-B2 用同一工具、同一方法在 I 机测得槽位为 6.5 ms 量级；按此量级估计，未校准的系统项约 6 ms 级（方向：读数从 t_write 起算，实际出声晚于 t_write，故读数偏小、真值为读数的上界）。
+- 时钟：±2 ms（见上）。
+- 采样/阈值：回录 48 kHz，样本分辨率 0.021 ms；阈值由 100 改到 5000 时起点移动 0.0056 s（见上表 thr 序列），主值取 300。
+- recmix 录音首样本相对 t1 的滞后未校准（waveInStart 返回到实际首样本填充的固定延迟；两轮同法，未单独测量）。
+- 综合：轮 2 门控沿为稳态读数（19 沿一致），e2e = 68.9 ms，误差区间 **66.9–70.9 ms**（仅计时钟 ±2 ms），另加未校准系统项（起播槽位约 6 ms 级 + waveIn 起始滞后未量化）。
+- 两轮差：轮 1（104.7 ms）比轮 2（68.9 ms）大 35.85 ms。两轮 trace 排队状态接近（队列中位 11 vs 11 ms；sub−arr 均 ≤1 ms），未查明原因；按只验不改原则如实并列，不取平均、不调参。
+- 主机/客户端日志：轮 1 `AUDIO official summary: total_win=20628 recv=510 plc=0 dec=510 decfail=0 penddrop=0 pendmax=5`、`Received first audio packet after 5700 ms`；轮 2 `total_win=24462 recv=3900 plc=0 dec=3900 decfail=0 pendmax=10`、`Received first audio packet after 1000 ms`；两轮均有 `AUDIO official trace`、`AUDIO impl=official … release`、`AUDIO session volume SetMasterVolume=1.00`。
+- 参考（0.4-B2 旧法、隧道、I 机）：155.4 / 161.9 ms（理论 157.9 = 140.1 管线 + 15 + 2.8；旧法时钟偏差 +11862 ms ±87.7）——口径与本轮不同，仅作参照。
+- 证据：n_e2b_rec.wav、n_tone_rec.wav、n_e2b_recmix.log、n_tone_recmix.log（+.started）、a_playlog_pulse_run1.txt、a_playlog_tone_run2.txt、a_autoplayD_run1.log、a_autoplayD_run2.log、e2b_direct.log/_stdout/_stderr、e2b_tone.log/_stdout/_stderr、e2b_trace.txt、e2b_tone_trace.txt、pulse_lead1s_50ms.wav、n_*_before/during.txt（N 系统声音设置改前/改中快照）
+- 注：轮 1 时 recmix 冷启动约 8.5 s，N 在 recmix 就绪后才起 smcore（20.6 s），录音覆盖 12:40:24.6–12:40:50.7，脉冲落在其中；A 机 autoplayD 第 3 次连接（sess=3）在 +5 s 播的脉冲；轮 2 为 autoplayD 重启后 sess=1 在 +1.2 s 播的门控音。
+
+五、附：analyze_trace.py 对 2b 两份 trace 的输出（补充）
+```
+== e2b_trace.txt (510 帧)
+decode+submit(sub-arr) ms: median=0.0 p95=0.0 max=1.0
+SDL queue depth ms: median=11.0 p95=18.0 max=18.0
+internal latency L ms: median=26.0 p95=33.0 p99=33.0 max=33.0 ; <=40ms ratio=100.0%
+== e2b_tone_trace.txt (3900 帧)
+decode+submit(sub-arr) ms: median=0.0 p95=0.0 max=1.0
+SDL queue depth ms: median=11.0 p95=16.0 max=25.0
+internal latency L ms: median=26.0 p95=31.0 p99=31.0 max=40.0 ; <=40ms ratio=100.0%
+```

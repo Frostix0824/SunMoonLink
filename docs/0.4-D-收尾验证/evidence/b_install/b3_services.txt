@@ -1,0 +1,45 @@
+
+Name             Status StartType
+----             ------ ---------
+SMLVddAssistant Running Automatic
+SunshineService Running Automatic
+
+
+[SC] QueryServiceConfig SUCCESS
+
+SERVICE_NAME: SunshineService
+        TYPE               : 10  WIN32_OWN_PROCESS 
+        START_TYPE         : 2   AUTO_START
+        ERROR_CONTROL      : 1   NORMAL
+        BINARY_PATH_NAME   : "C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"
+        LOAD_ORDER_GROUP   : 
+        TAG                : 0
+        DISPLAY_NAME       : Sunshine Service
+        DEPENDENCIES       : 
+        SERVICE_START_NAME : LocalSystem
+
+
+SERVICE_NAME: SunshineService 
+        TYPE               : 10  WIN32_OWN_PROCESS  
+        STATE              : 4  RUNNING 
+                                (STOPPABLE, NOT_PAUSABLE, ACCEPTS_PRESHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+        PID                : 30132
+        FLAGS              : 
+
+[SC] QueryServiceConfig SUCCESS
+
+SERVICE_NAME: SMLVddAssistant
+        TYPE               : 10  WIN32_OWN_PROCESS 
+        START_TYPE         : 2   AUTO_START
+        ERROR_CONTROL      : 1   NORMAL
+        BINARY_PATH_NAME   : "C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe" --service
+        LOAD_ORDER_GROUP   : 
+        TAG                : 0
+        DISPLAY_NAME       : SMLVddAssistant
+        DEPENDENCIES       : 
+        SERVICE_START_NAME : LocalSystem
+
