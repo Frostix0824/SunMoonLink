@@ -1,0 +1,15 @@
+a-1 正常收尾（补跑，带主机日志切片）—— 串流 2 分钟，客户端正常结束（--seconds 120 到时退出，exit=0）
+时间：2026-12-27 00:19:37 ~ 00:21:41（FROSTIX 主机本地时钟）
+被控端：FROSTIX 192.0.2.2（安装版 0.4.1，sunshine.exe 136beb6a）；控制端：TC572 192.0.2.21（smcore 0.4.0-beta.1，--seconds 120）
+
+串流前默认设备（console/multimedia/communications）：解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)（devwatch 00:19:46.977）
+串流中默认设备：Sunshine音响 (Steam Streaming Speakers)（devwatch 00:19:55.801；主机日志 CLIENT CONNECTED 00:19:55.539）
+客户端正常退出：TC572 端 smcore exit=0，pid=2156，elapsed_ms=123691
+主机断连：00:21:55.813 CLIENT DISCONNECTED / Stopping streaming session 1 reason=control_disconnect
+还原日志：00:21:55.890 Audio sink restore: sink=[Sunshine音响 (Steam Streaming Speakers)] original=[解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)] result=ok elapsed_ms=65 parked_retry=no reason=-
+  → 断连→还原日志 = 77 ms（还原动作 65 ms）
+默认设备变化：devwatch 00:21:55.893 回到 解码耳放音响(黑) → 断连→默认回到原设备 = 80 ms
+结束后默认设备：解码耳放音响(黑)（= 串流前原设备）
+备注：本轮客户端未接收音频包（recv=0，主机日志 "endpoint idle (no foreign render session), padding silence"：串流期间本机没有播放源，自动档下主机空闲补静音、不发包），不影响 a 项判据（默认设备名 + 还原耗时）。
+说明：a-1 首次于 23:31 跑过（当时读数 elapsed_ms=71、devwatch 80 ms），但主机日志切片未留；本文件为带日志切片的补跑，读数以本次为准。
+证据：a-1-host-log.txt、a-1-host-devwatch.tsv、a-1-host-screen.png

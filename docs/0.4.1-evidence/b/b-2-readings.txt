@@ -1,0 +1,14 @@
+b-2 设备消失再回来（串流中禁用虚拟扬声器 Sunshine音响 → 会话照常结束 → 重新启用）
+时间：2026-12-26 23:50:45 ~ 23:51:55（FROSTIX 主机本地时钟）
+被控端：FROSTIX 192.0.2.2；控制端：TC572 192.0.2.21（smcore 0.4.0-beta.1，--seconds 40）
+
+串流前默认设备：解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)（devwatch 23:50:45.309）
+串流中默认设备：Sunshine音响 (Steam Streaming Speakers)（devwatch 23:50:52.428；主机日志 CLIENT CONNECTED 23:50:52.310）
+23:51:04.764 禁用虚拟扬声器后：主机日志 "Audio capture: the endpoint is gone at no-default-device [0x8889000F]"，"reinit #2 failed (no default playback device), retry in 1s"
+23:51:06.010 "reinit #2 ok after 1s"（采集重新挂上，会话未中断）
+23:51:32.551 CLIENT DISCONNECTED（reason=control_disconnect，正常收尾）
+23:51:32.566 Audio sink restore: sink=[Sunshine音响 (Steam Streaming Speakers)] original=[解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)] result=ok elapsed_ms=11 parked_retry=no reason=-
+  → 收尾耗时：断连→还原日志 = 15 ms（还原动作 11 ms）
+结束后默认设备：解码耳放音响(黑)（= 串流前原设备；Windows 在虚拟扬声器被禁用时把默认迁回原设备）
+重新启用后 10 秒内自动还原：未做到（同 b-1，驱动重新枚举时把默认切到 Sunshine音响，主机侧此时无 pending）
+证据：b-2-host-log.txt、b-2-host-devwatch.tsv、b-2-run.txt（同目录 b-2 相关文件）

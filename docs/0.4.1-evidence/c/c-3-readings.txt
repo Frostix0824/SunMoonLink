@@ -1,0 +1,13 @@
+c-3 客户端强杀（任务管理器结束客户端进程 → 主机照做还原）
+时间：2026-12-26 23:55:37 ~ 23:56:27（FROSTIX 主机时钟；TC572 时钟比主机慢约 6.5 s）
+
+串流前默认设备：解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)（devwatch 23:55:37.455）
+串流中默认设备：Sunshine音响 (Steam Streaming Speakers)（devwatch 23:55:46.643；主机日志 CLIENT CONNECTED 23:55:46.521）
+客户端强杀：Stop-Process -Force smcore pid=2376（ev\c-3\exit.txt: exit=-1 elapsed_ms=30563），TC 时钟 23:56:00.793
+主机断连：23:56:20.805 CLIENT DISCONNECTED / Stopping streaming session 13 reason=control_disconnect
+  （TC 23:56:00.793 折合主机时钟约 23:56:07.3，半开连接检测约 13.5 s 后主机感知断连）
+还原日志：23:56:20.884 Audio sink restore: sink=[Sunshine音响 (Steam Streaming Speakers)] original=[解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)] result=ok elapsed_ms=74 parked_retry=no reason=-
+  → 断连→还原日志 = 79 ms（还原动作 74 ms）
+默认设备变化：devwatch 23:56:20.903 回到 解码耳放音响(黑) → 断连→默认回到原设备 = 98 ms
+结束后默认设备：解码耳放音响(黑)（= 串流前原设备）
+证据：c-3-host-log.txt、c-3-host-devwatch.tsv、c-3-host-screen.png、c-3-run.txt、TC 端 ev\c-3\{pid.txt,exit.txt} 与 c-3-tckill.txt

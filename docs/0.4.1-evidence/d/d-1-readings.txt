@@ -1,0 +1,15 @@
+d-1 主机服务重启（会话进行中在主机上 Restart-Service SunshineService -Force）
+时间：2026-12-26 23:56:47 ~ 23:57:15（FROSTIX 主机时钟）
+被控端：FROSTIX 192.0.2.2（服务形态 SunshineService）；控制端：TC572 192.0.2.21（smcore 0.4.0-beta.1，--seconds 120）
+
+串流前默认设备：解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)（devwatch 23:56:47.763）
+串流中默认设备：Sunshine音响 (Steam Streaming Speakers)（devwatch 23:56:55.722）
+重启命令：Restart-Service SunshineService -Force 于 23:57:10.553 发出（23:57:12.574 返回，服务状态 Running）
+旧进程收尾（sunshine.log.1 轮转日志）：
+  23:57:10.569 Stopping streaming session 14 [reason=host_terminate]
+  23:57:10.570 Shutdown requested; allowing up to 10 seconds for cleanup
+  23:57:10.666 Audio sink restore: sink=[Sunshine音响 (Steam Streaming Speakers)] original=[解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)] result=ok elapsed_ms=91 parked_retry=no reason=-
+默认设备变化：devwatch 23:57:10.653 回到 解码耳放音响(黑) → 重启命令→默认回到原设备 = 100 ms；命令→还原日志 = 113 ms
+重启完成：新 sunshine.exe 进程 23:57:12.434 启动（sunshine.log 新一轮），服务 Running，sunshine 进程 1 个
+重启完成后默认设备：解码耳放音响(黑)（= 串流前原设备）
+证据：d-1-host-log.txt、d-1-host-log-rotated-tail.txt（上面收尾行摘录，原文件 sunshine.log.1 已被 d-2 轮转覆盖）、d-1-host-devwatch.tsv、d-1-host-screen.png、d-1-run.txt

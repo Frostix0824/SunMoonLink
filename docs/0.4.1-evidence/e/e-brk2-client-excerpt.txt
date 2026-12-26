@@ -1,0 +1,26 @@
+轮次: e-brk2  指定设备档 round5：串流中禁虚拟扬声器 24 秒后恢复（恢复后默认指回虚拟扬声器并重启测试音）
+--- 启动命令 ---
+C:\Program Files\SunMoonLink\resources\core\smcore.exe --host 192.0.2.2 --child-of 0x100902 --slot-rect 0,0,640,360 --seconds 100
+--- 时间 ---
+2026-12-27 00:16:27.241
+pid=20024 | exit=0 | start=2026-12-27 00:16:27.241 | end=2026-12-27 00:18:09.841 | elapsed_ms=102599 | 
+--- 客户端音频日志行 ---
+AUDIO panel: muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo audioConfiguration=0x302ca
+  音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION）
+AUDIO lossinject mode=off params=off build=release private=off（off=不注入；注入仅在私有诊断构建可用）
+AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）
+AUDIO official config: audioConfiguration=0x302ca channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000
+SDL[INFO] Desired audio buffer: 720 samples (5760 bytes)
+SDL[INFO] Obtained audio buffer: 720 samples (5760 bytes)
+SDL[INFO] SDL audio driver: wasapi
+SDL[INFO] Audio stream has 2 channels
+AUDIO session volume: pid=20024 sessions=3 matched=1 SetMasterVolume=1.00 (--volume 100%)
+AUDIO official dump: C:\Users\L\Desktop\0.4.1-C\ev\e-brk2\pcm.dump（送进 SDL 队列的 float32 交织 PCM 原样落盘）
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文）
+[audio] where=ready audio=active first_packet_ms=-1 first_play_ms=-1 last_packet_ms=0
+    ml: Received first audio packet after 1300 ms
+[audio] where=exit audio=active first_packet_ms=1871 first_play_ms=1872 last_packet_ms=100120
+AUDIO official summary: total_win=100150 recv=13314 plc=0 dec=13314 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=15 dump_bytes=25562880
+--- 客户端 PCM 回录（SML_AUDIO_DUMP float32 交织立体声 48k）---
+pcm.dump 25562880 B, 3195360 帧 = 66.57 s, rms=0.208442 (-13.62 dBFS), peak=0.57582, nonzero_ratio=0.9983, 主频=440 Hz
+说明：会话 100 s 全程保持（exit=0，last_packet_ms=100120）；采集设备中断约 31 s（00:16:52→00:17:23）期间无音频包，主机重建成功后恢复出包并持续到会话结束，回录总时长 66.57 s ≈ 100 − 33。

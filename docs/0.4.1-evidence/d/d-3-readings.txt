@@ -1,0 +1,13 @@
+d-3 主机服务重启（会话进行中在主机上 Restart-Service SunshineService -Force）
+时间：2026-12-26 23:58:15 ~ 23:59:02（FROSTIX 主机时钟）
+
+串流前默认设备：解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)（devwatch 23:58:15.637）
+串流中默认设备：Sunshine音响 (Steam Streaming Speakers)（devwatch 23:58:44.828）
+重启命令：Restart-Service SunshineService -Force 于 23:58:57.431 发出（23:58:59.205 返回，状态 Running）
+旧进程收尾（d-3-host-log-rotated-tail.txt）：
+  23:58:57.450 Audio capture sampling loop ended (shutdown requested)
+  23:58:57.546 Audio sink restore: sink=[Sunshine音响 (Steam Streaming Speakers)] original=[解码耳放音响(黑) (2- CX31993 384Khz HIFI AUDIO)] result=ok elapsed_ms=93 parked_retry=no reason=-
+默认设备变化：devwatch 23:58:57.588 回到 解码耳放音响(黑) → 重启命令→默认回到原设备 = 157 ms；命令→还原日志 = 115 ms
+重启完成：新 sunshine.exe 进程 23:58:59.837 启动（[startup] audio default device 行），服务 Running，sunshine 进程 1 个
+重启完成后默认设备：解码耳放音响(黑)（= 串流前原设备）
+证据：d-3-host-log.txt、d-3-host-log-rotated-tail.txt、d-3-host-devwatch.tsv、d-3-host-screen.png、d-3-run.txt

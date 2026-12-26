@@ -1,0 +1,22 @@
+轮次: e-brk  指定设备档 round4：串流中禁用虚拟扬声器 24 秒后恢复（首次尝试，未重启测试音源）
+--- 启动命令 ---
+C:\Program Files\SunMoonLink\resources\core\smcore.exe --host 192.0.2.2 --child-of 0x100902 --slot-rect 0,0,640,360 --seconds 100
+--- 时间 ---
+2026-12-27 00:13:49.110
+pid=11304 | exit=0 | start=2026-12-27 00:13:49.110 | end=2026-12-27 00:15:31.323 | elapsed_ms=102213 | 
+--- 客户端音频日志行 ---
+AUDIO lossinject mode=off params=off build=release private=off（off=不注入；注入仅在私有诊断构建可用）
+AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）
+AUDIO official config: audioConfiguration=0x302ca channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000
+SDL[INFO] Desired audio buffer: 720 samples (5760 bytes)
+SDL[INFO] Obtained audio buffer: 720 samples (5760 bytes)
+SDL[INFO] SDL audio driver: wasapi
+AUDIO session volume: pid=11304 sessions=3 matched=1 SetMasterVolume=1.00 (--volume 100%)
+AUDIO official dump: C:\Users\L\Desktop\0.4.1-C\ev\e-brk\pcm.dump
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动）
+    ml: Received first audio packet after 700 ms
+[audio] where=exit audio=active first_packet_ms=1258 first_play_ms=1259 last_packet_ms=8227
+AUDIO official summary: total_win=100227 recv=1398 plc=0 dec=1398 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=15 dump_bytes=2684160
+--- 客户端 PCM 回录 ---
+pcm.dump 2684160 B, 335520 帧 = 6.99 s, rms=0.212523 (-13.45 dBFS), peak=0.30677, nonzero_ratio=0.9995, 主频=440 Hz
+说明：本轮机端退避 1s→2s→5s→10s→10s 并 reinit ok，但测试音源仍挂在旧默认端点上，采集端无数据（主机日志 host audio unavailable ... padding silence）；会话全程未掉（exit=0）。属于测试音源未跟随默认设备所致，下一轮 e-brk2 恢复后把默认指回虚拟扬声器并重启测试音源即恢复出包。
