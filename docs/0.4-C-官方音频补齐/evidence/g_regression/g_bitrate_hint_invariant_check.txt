@@ -1,0 +1,10 @@
+PASS  常量：HINT_WIN_MS=60000 / HINT_MIN_WINDOWS=3 / HINT_DAMAGE=0.15 / HINT_COOLDOWN_MS=120000  win=60000 min=3 dmg=0.15 cool=120000
+PASS  干净流 6 窗不提示  sent=0
+PASS  受损 47.6% 第 3 窗提示一次  sent=1 med=0.476
+PASS  120 秒冷却内不重复提示  sent=1
+PASS  冷却后可再次提示  sent=2
+PASS  只写 sess.dmgWindows/hintAt，不含 bitrate 字段  keys=key,dmgWindows,hintAt
+PASS  恰好 15% 按 ≥ 触发  sent=1 med=0.15
+PASS  14.83% 不触发  sent=0
+PASS  判定段无 bitrate 赋值/写回（只提示不改码率）  regex .bitrate= none
+结果: 9 过 / 0 败 / 共 9 项

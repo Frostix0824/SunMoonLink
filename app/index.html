@@ -1763,10 +1763,10 @@ const ACCENTS = [
 const DEF_TG = {
   autoBitrate:true, dynamicRes:true, hdr:false, c444:false,
   confirm:true, privacy:false, lan:true,
-  boot:true, tray:true, nosleep:true, audioOn:true, mic:false, volSync:true, udp:true, reconnect:true,
+  boot:true, tray:true, nosleep:true, mic:false, volSync:true, udp:true, reconnect:true,
   winKey:true, sticky:false, wheelAccel:true, lockPointer:false, rumble:true, sbtnShow:true, sbtnAuto:true,
   resume:true, clip:true, anim:true, telemetry:false, crashLog:true, vlock:false, micNs:true, autoBackup:true,
-  allowSelf:true, pwdLock:false, muteRemote:false, fwdOn:false, privScreen:false, privAuto:true, micOn:false
+  allowSelf:true, pwdLock:false, muteHost:true, fwdOn:false, privScreen:false, privAuto:true, micOn:false
 };
 
 const S = {
@@ -1815,6 +1815,8 @@ const S = {
   streamPrefs:{},
   // 0.2-23：本机 AV1 解码记忆（落盘在主进程），页面只拿来显示与提示
   av1Bad:false, av1At:0,
+  /* 0.4-C：声道能力探测结果（主进程 audio:caps，来自 smcore --audio-probe）。null / !ok 一律不置灰。 */
+  audioCaps:null,
   tg:{ ...DEF_TG }
 };
 
@@ -2309,7 +2311,7 @@ function viewNoTab(){
 /* ===================== 设置 ===================== */
 const sw = (k,on)=>`<button class="switch ${on?'on':''}" data-act="toggle" data-key="${k}"><i></i></button>`;
 const swR = (k,on)=>`<button class="switch ${on?'on':''}" data-act="rtog" data-k="${k}"><i></i></button>`;
-const seg = (k,opts,val)=>`<div class="seg">${opts.map(o=>`<button class="${o===val?'on':''}" data-act="seg" data-key="${k}" data-val="${o}"><span>${o}</span></button>`).join('')}</div>`;
+const seg = (k,opts,val,unsup)=>{ unsup = unsup || {}; return `<div class="seg">${opts.map(o=>{ const why = unsup[o]; return `<button class="${o===val?'on':''}" data-act="seg" data-key="${k}" data-val="${o}"${why ? ` disabled title="${why}"` : ''}><span>${o}</span></button>`; }).join('')}</div>`; };
 const row = (t,d,c)=>`<div class="row"><div class="rt"><span class="t">${t}</span>${d?`<span class="d">${d}</span>`:''}</div>${c}</div>`;
 /* 0.3-37：「未接入」行。控件位留一个静态标签，不给 data-act / data-opt / data-rk，
    所以它既不读配置也不写配置——不是禁用了一个开关，而是这一行根本没有开关。 */
@@ -2425,9 +2427,7 @@ const UNAVAIL_NOTE = {
   mic:'本版不采集麦克风、也不上传麦克风声音（主机声音现在能听，见「音频」），这一节五项当前无效。',
   forward:'本版不提供设备转发，这一节当前无效。',
   transfer:'本版不提供文件传输，断点续传 / 传输限速 / 剪贴板同步当前无效。',
-  /* 0.3-06：第一刀已经把声音打通（主机声音能在本机播，--no-audio 能关）。
-     这一节的四个控件（播放开关 / 被控端静音 / 音量 / 音质）后端还没接，如实标「暂不生效（下一刀）」。 */
-  audio:'声音已经能在本机播（串流时能听到主机的声音，可用 --no-audio 关掉）；这一节的「在本机播放」「被控端静音」「音量」「音质」暂不生效（下一刀）。本版仍不采集麦克风。',
+  /* 0.4-C：音频节三项已全部接真后端，不再挂本节说明。 */
   hotkey:'「显示/隐藏悬浮球」「小窗模式」两个快捷键不会触发；每行的「全局」按钮只变外观、不注册全局快捷键（切换全屏那一项始终是全局注册）。'
 };
 /* 串流里三级菜单的同一句话（只覆盖菜单里存在的节） */
@@ -2441,7 +2441,7 @@ const UNAVAIL_NOTE_MENU = {
 
 /* 0.3-38：整节都未接入的节——副标题不能再写「修改即时保存在本机」，那是假话。
    混真项的节（通用 / 鼠标 / 快捷键）不在此列，它们的副标题仍然成立。 */
-const UNAVAIL_SEC = ['priv','keyboard','mic','forward','transfer','audio','gamepad'];
+const UNAVAIL_SEC = ['priv','keyboard','mic','forward','transfer','gamepad'];
 
 /* 本机每块屏的真实模式（来源：主进程 EnumDisplaySettings），不做四舍五入也不补默认值 */
 const selfScreensDesc = (d) => (d.screensList || [])
@@ -2561,6 +2561,46 @@ const CHROMA_UNSUP = { '4:2:2':'暂不支持', '4:4:4':'暂不支持' };
 const chromaText = (o) => o; // 0.2-18 第六轮：菜单/下拉不再追加「（暂不支持）」后缀，禁用态 + title 已表达不可选
 const chromaCur = () => { const c = opt('chroma','4:2:0'); return CHROMA_UNSUP[c] ? '4:2:0' : c; };
 
+/* 0.4-C：声道三档（官方 Audio configuration：Stereo / 5.1 / 7.1）。
+   置灰只认真实探测结果（主进程 audio:caps ← smcore --audio-probe 的 WASAPI GetMixFormat 声道数 +
+   SDL 打开结果）：探测不到 / 没这一档结果一律不置灰，不写死任何设备。 */
+const AUDIO_CH_LIST = ['立体声','5.1','7.1'];
+const AUDIO_CH_KEY = { '立体声':'stereo', '5.1':'surround51', '7.1':'surround71' };
+const audioChCur = () => { const c = opt('aChannels','立体声'); return AUDIO_CH_LIST.includes(c) ? c : '立体声'; };
+function audioUnsupMap(){
+  const caps = S.audioCaps;
+  const out = {};
+  if(!caps || !caps.ok || !caps.tiers) return out;   // 没有探测结果 → 不置灰
+  for(const label of ['5.1','7.1']){
+    const t = caps.tiers[AUDIO_CH_KEY[label]];
+    if(!t) continue;                                   // 缺这一档结果 → 不置灰
+    if(t.result === 'fail'){
+      out[label] = `本机默认播放设备打不开 ${label} 声道（${t.reason || 'SDL 打开失败'}）`;
+    } else if(t.cap === 'no'){
+      out[label] = `本机默认播放设备当前输出 ${Number(caps.mixCh || t.mixCh) || '?'} 声道，不支持 ${label}`;
+    }
+  }
+  return out;
+}
+function refreshAudioCaps(force){
+  try{
+    const api = window.sunmoon && window.sunmoon.audio;
+    if(!api || !api.caps) return;
+    api.caps({ force: !!force }).then(r=>{
+      if(!r) return;
+      S.audioCaps = r;
+      const curCh = audioChCur();
+      if(audioUnsupMap()[curCh]){
+        S.opts.aChannels = '立体声';           // 上次选的档位本机现在不支持：回落立体声并落盘
+        try{ window.sunmoon.config.set({ opts: S.opts }).catch(()=>{}); }catch(_){}
+        toast(`本机默认播放设备不支持 ${curCh}，声道已回到立体声`);
+      }
+      if(S.view === 'settings' && S.set === 'audio') render();
+      if(S.menu === 'audio' || S.floats.some(f=>f.menu === 'audio')){ renderMenu(); renderFloatMenus(); }
+    }).catch(()=>{});
+  }catch(_){ /* 探测不到就保持不置灰 */ }
+}
+
 /* 0.2-23：AV1 解码记忆的界面说明。状态落盘在主进程，这里只读 S.av1Bad/S.av1At。
    0.3-40：不再单独占一个区块，落成格式列表里 AV1 那一行的状态提示（见 av1RowNote）。 */
 
@@ -2578,12 +2618,12 @@ const SET_DEFS = {
     ${codecOrderRows()}
   `},
 
-  /* 音质档位：高 = 24 位 / 48000 Hz；中 = 16 位 / 48000 Hz；低 = 16 位 / 44100 Hz */
-  audio:{ n:'音频', ic:'i-volume', d:'声音输出与音质', t:'（部分功能）',
-    tail:'声音已能播；下面四项暂不生效（下一刀）', body:()=>`
-    ${row('在本机播放被控端声音','暂不生效（下一刀）：声音现在始终在本机播，这个开关还不起作用', sw('audioOn',S.tg.audioOn))}
-    ${row('串流时被控端静音','暂不生效（下一刀）：被控端本机静音还没接后端', sw('muteRemote',S.tg.muteRemote))}
-    ${row('音质','暂不生效（下一刀）：高 24位/48000Hz · 中 16位/48000Hz · 低 16位/44100Hz', seg('aQuality',['高','中','低'], opt('aQuality','高')))}
+  /* 0.4-C：官方音频三项（主机静音 / 音量 / 声道）—— 一对一接真后端，不加官方没有的开关。
+     旧的「在本机播放被控端声音」「串流时被控端静音」合成一个「主机静音」；旧「音质」改为「声道」。 */
+  audio:{ n:'音频', ic:'i-volume', d:'声音输出与声道', body:()=>`
+    ${row('主机静音','开启＝主机切虚拟音频设备、本机扬声器不出声；关闭＝主机物理扬声器照常出声', sw('muteHost', S.tg.muteHost !== false))}
+    ${row('音量','作用于本进程播放的主机声音（系统会话级别），0–100%', slider('@vol',0,100,5,Math.min(100,Math.max(0,Number(S.rd.vol ?? 100))),'%',true))}
+    ${row('声道','按本机默认播放设备能力置灰；探测不到的档不置灰', seg('aChannels',AUDIO_CH_LIST,audioChCur(),audioUnsupMap()))}
   `},
 
   forward:{ n:'设备转发', ic:'i-network', d:'把连接转发给其他设备', x:'串流时本地不会显示该设备', t:'（仅UI）', body:()=>`
@@ -2967,10 +3007,9 @@ const RMENUS = {
     ${rSld('小窗不透明度','@winAlpha',20,100,S.rd.winAlpha,'%')}`,
 
   audio: () => `<div class="mt">音频</div>
-    ${rSld('音量（暂不生效，下一刀）','@vol',0,100,S.rd.vol,'%')}
-    ${rSw('被控端静音','muteRemote',S.tg.muteRemote)}
-    ${rHint('暂不生效（下一刀）：被控端静音、音质两项后端还没接。')}
-    ${rChips('音质',['高','中','低'],opt('aQuality','高'),'aQuality')}`,
+    ${rSw('主机静音','muteHost',S.tg.muteHost !== false)}
+    ${rSld('音量','@vol',0,100,Math.min(100,Math.max(0,Number(S.rd.vol ?? 100))),'%')}
+    ${rChips('声道',AUDIO_CH_LIST,audioChCur(),'aChannels',audioUnsupMap())}`,
 
   periph: () => `<div class="mt">外设</div>
     ${subItems(RSUB_ITEMS)}`,
@@ -3855,6 +3894,11 @@ function videoRequestOptions(dev){
   // 4:2:2 / 4:4:4 界面已标灰；老配置里若还存着 444 也不往下传，代码路径保留（命令行 --color 444 仍可用）
   if(chroma === '4:4:4' && !CHROMA_UNSUP[chroma]) o.color = 444;
   if(S.tg && S.tg.hdr) o.hdr = true;
+  /* 0.4-C：音频面板三项随挂载参数下行（主进程翻成 --mute-host / --volume / --audio-channels）。
+     默认值 = 0.3.1 行为：主机静音开、音量 100%、立体声。 */
+  o.audioMuteHost = S.tg.muteHost !== false;
+  { const av = Number(S.rd.vol); o.audioVolume = Number.isFinite(av) ? Math.min(100, Math.max(0, av)) : 100; }
+  o.audioChannels = audioChCur();
   return o;
 }
 
@@ -5776,7 +5820,7 @@ document.addEventListener('click', async e=>{
   if(act==='reconnectvideo'){ videoReconnect(); return; }
   if(act==='reconnectcancel'){ videoReconnectCancel(); return; }
 
-  if(act==='rmenu'){ const m = el.dataset.m; S.menu = (S.menu === m ? null : m); renderMenu(); return; }
+  if(act==='rmenu'){ const m = el.dataset.m; S.menu = (S.menu === m ? null : m); if(S.menu === 'audio') refreshAudioCaps(false); renderMenu(); return; }
 
   if(act==='bpshint'){ bwHintGotoBps(); return; }
 
@@ -5784,6 +5828,7 @@ document.addEventListener('click', async e=>{
 
   if(act==='rballitem'){
     S.menu = el.dataset.m; S.ballMenu = false; S.menu2 = null;
+    if(S.menu === 'audio') refreshAudioCaps(false);
     renderRBall(); renderMenu();
     return;
   }
@@ -5795,6 +5840,7 @@ document.addEventListener('click', async e=>{
     const m = el.dataset.m;
     f.menu = f.menu === m ? null : m;
     f.menu2 = null;
+    if(f.menu === 'audio') refreshAudioCaps(false);
     renderFloatMenus();
     return;
   }
@@ -6069,6 +6115,8 @@ document.addEventListener('click', async e=>{
     S.set = el.dataset.k; S.lastView = 'settings';
     // 0.3-40：进视频页时回读一次被控端当前编码器（只读），「自动（NVENC）」就是这里刷出来的
     if(S.set === 'video') refreshEncNow();
+    // 0.4-C：进音频页时重探一次本机默认播放设备的声道能力（只读，结果用于声道置灰）
+    if(S.set === 'audio') refreshAudioCaps(false);
     render(); return;
   }
 
@@ -6711,6 +6759,8 @@ document.addEventListener('click', e=>{
 });
 window.addEventListener('resize', ()=>{ refreshScaleAvail(); });
 window.addEventListener('focus', ()=>{ refreshScaleAvail(); });
+/* 0.4-C：开屏探一次声道能力（异步；探测不到就不置灰） */
+refreshAudioCaps(false);
 render();
 loadSelfHardware();
 

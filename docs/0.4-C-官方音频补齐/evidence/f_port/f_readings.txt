@@ -1,0 +1,32 @@
+0.4-C 验收 f：移植条目复跑（正式包 0.4.0-beta.1 / buildVersion 0.4.0.1，控制端 I 机便携副本，被控端 A 机）
+证据目录 f_port/：a1_buffer_d1_fourkeys_on_smcore.log、f_c_default_sdp/、f_no_audio/、f_switch/
+
+a1 设备缓冲：
+  f_port/a1_buffer_d1_fourkeys_on_smcore.log：
+    AUDIO official config: ... channels=2 ... samplesPerFrame=240 sampleRate=48000
+    SDL[INFO] Desired audio buffer: 720 samples (5760 bytes)
+    SDL[INFO] Obtained audio buffer: 720 samples (5760 bytes)
+  720 / 48000 = 15.00 ms（want=have=720 samples = 15 ms，未改深）。
+
+c 包长（默认 SDP）：
+  f_port/f_c_default_sdp/sdp_default.txt 原文行：a=x-nv-aqos.packetDuration:5 （冒号 5 后带一空格）
+  同轮 smcore.log：AUDIO official config ... samplesPerFrame=240；session volume matched=1 SetMasterVolume=1.00；exit 0。
+
+--no-audio 无声建连：
+  f_port/f_no_audio/smcore.log：
+    ml: Audio disabled: skipping Opus configuration parsing
+    ml: Audio disabled by stream configuration (--no-audio)
+    [audio] where=exit audio=none first_packet_ms=-1 first_play_ms=-1 last_packet_ms=0
+  /launch OK，exit 0。
+
+official ↔ legacy 各切 3 次：
+  f_port/f_switch/：official_s1/2/3.log、legacy_s1/2/3.log，6 轮全部 exit=0；switch_summary.txt。
+  official 轮：AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）；AUDIO official stream started；首包 3000 ms (official_s1) / 400 ms (official_s2,s3)。
+  legacy 轮：音频实现 : legacy（--audio-impl；capabilities=0x0）；AUDIO stream started（共享模式，目标缓冲 60 ms，上限 200 ms，就绪于 t+10 ms）；首包 400 ms；exit 0。
+  切换只用命令行参数 --audio-impl，不需要重装；legacy 仍可回退，未摆进界面。
+
+注入类条目（b 排队、d 短洞、d2、d3）：正式包不可注入，一律标“未验证”。正式包日志含 AUDIO lossinject mode=off params=off build=release private=off；0.4-B 内部构建读数（非本轮正式包，不得混用）见 docs/0.4-B-音频官方化.md，来源内部构建 SHA256=662E3E5D81272ECEB33B8C799B1DC1EBDD2894B67AF6E88189A71883101816F0：
+  - b 排队（SML_AUDIO_PENDING_TEST=9000:60，official）：pending_before=5ms → 65ms peak → 7 条 pending-drop (65/60/55/50/45/40/35ms) → recovered 30ms，drop_frames=7，summary penddrop=7 pendmax=65（0.4-B 内部构建读数）。
+  - d 短洞（official burst:9000:25:5，r3）：inj=5 lost=1 lostblk=1 plc=4 dec=1805 ... pendmax=15；summary recv=4600 plc=4 dec=4604；无 ≥200 ms 静音（8.80–9.50s 5ms RMS 最低 0.1102）（0.4-B 内部构建读数）。
+  - d2 legacy（burst:5000:200:5）：inj=40 lost=0 lostblk=10 plc=40 dec=1772 stall=0，输出 180 ms 静音（9.185–9.365）；历史 2013 ms 未复现（注入窗无 ≥200 ms 静音；205 ms 出现在 2.565–2.770 早于注入窗）→ 0.4-B 历史项未通过，本轮正式包未验证。
+  - d3 official 关闭段：RMS max 1.42e-4，700–1300Hz 最大 -181.3 dBFS；legacy 898Hz -12.9 / 998Hz -27.9 / 1098Hz -13.3 dBFS，底噪 -63.4（0.4-B 内部构建读数）。

@@ -504,5 +504,51 @@ long long AudioLastPacketMs() { return g_lastPktMs.load(); }
 long long AudioFirstPacketMs() { return g_firstPktMs.load(); }
 long long AudioFirstPlayMs() { return g_firstPlayMs.load(); }
 
+// 0.4-C：--audio-probe。与官方 session.cpp 的 testAudio 同一条路径：用 SdlAudioRenderer
+// （prepareForPlayback → SDL_OpenAudioDevice，want = 48000 Hz / F32 / max(480, 240*3) samples）
+// 逐档试着打开 2 / 6 / 8 声道，打开成功就关闭。只探测，不驻留设备。
+int AudioProbeChannels() {
+    if (!g_sdlLogInstalled) {
+        SDL_LogSetOutputFunction(SDLLogToStdout, nullptr);
+        g_sdlLogInstalled = true;
+    }
+    struct Tier {
+        const char* key;
+        const char* label;
+        int audioCfg;
+        int channels;
+    };
+    static const Tier tiers[] = {
+        {"stereo", "立体声", AUDIO_CONFIGURATION_STEREO, 2},
+        {"surround51", "5.1", AUDIO_CONFIGURATION_51_SURROUND, 6},
+        {"surround71", "7.1", AUDIO_CONFIGURATION_71_SURROUND, 8},
+    };
+    SDL_version sv;
+    SDL_GetVersion(&sv);
+    // 0.4-C：真设备能力 = 默认播放端点当前混音格式的声道数（WASAPI GetMixFormat）。
+    // 查不到（0）一律按「未知」处理，界面不置灰；查到了就按「够不够该档声道数」给 cap。
+    const int mixCh = ProbeDefaultRenderMixChannels();
+    std::printf("AUDIOCAP probe=start sdl=%d.%d.%d mixCh=%d\n", sv.major, sv.minor, sv.patch, mixCh);
+    std::fflush(stdout);
+    for (const Tier& t : tiers) {
+        OPUS_MULTISTREAM_CONFIGURATION cfg;
+        std::memset(&cfg, 0, sizeof(cfg));
+        cfg.sampleRate = 48000;
+        cfg.channelCount = t.channels;
+        cfg.samplesPerFrame = 240;  // 5 ms @ 48 kHz（官方默认包长）
+        sml_official::SdlAudioRenderer* r = new sml_official::SdlAudioRenderer();
+        const bool ok = r->prepareForPlayback(&cfg);
+        const char* drv = SDL_GetCurrentAudioDriver();
+        const char* err = SDL_GetError();
+        const char* cap = mixCh <= 0 ? "unknown" : (mixCh >= t.channels ? "ok" : "no");
+        std::printf("AUDIOCAP tier=%s label=%s config=0x%x channels=%d result=%s cap=%s mixCh=%d driver=%s reason=\"%s\"\n",
+                    t.key, t.label, t.audioCfg, t.channels, ok ? "ok" : "fail", cap, mixCh,
+                    drv ? drv : "", ok ? "" : (err ? err : "open failed"));
+        std::fflush(stdout);
+        delete r;
+    }
+    return 0;
+}
+
 }  // namespace official
 }  // namespace sml

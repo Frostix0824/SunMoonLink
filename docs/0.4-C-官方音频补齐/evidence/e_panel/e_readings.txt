@@ -1,0 +1,25 @@
+0.4-C 验收 e：面板结构与持久化（I 机便携副本 C:\Users\L\Desktop\0.4C-I\app，CDP 9222，真实渲染页面）
+证据：e_panel/e_before.png、e_after_change.png、e_after_restart.png、e_after_restart.json、config_after_restart_excerpt.txt
+
+【控件数量与命名（设置 → 音频）】
+可见音频控件恰好三项（无第四项，无低延迟开关、无 legacy 界面开关、无自研音频增强项）：
+1. 主机静音：一个开关（开启＝主机切虚拟音频设备、本机扬声器不出声；关闭＝主机物理扬声器照常出声）
+2. 音量：一个 0–100% 滑块 + 数字输入（同一项，作用于本进程播放的主机声音，系统会话级别）
+3. 声道：立体声 / 5.1 / 7.1 三档分段按钮
+可见叶文本审计（e_after_restart.json）：仅“主机静音”“音量”“声道”“立体声”“5.1”“7.1”，无其他音频输出控件。
+
+【置灰（I 机本机默认设备能力）】
+I 机探测（c_channels/audio_probe_I.txt）：SDL 2.32.75，mixCh=2（默认设备 扬声器 2- Realtek High Definition 当前混音 2 声道）；
+  stereo result=ok cap=ok；5.1 result=ok cap=no；7.1 result=ok cap=no。
+界面（e_after_restart.json）：
+  立体声：enabled，选中（class on）。
+  5.1：disabled=true，title="本机默认播放设备当前输出 2 声道，不支持 5.1"。
+  7.1：disabled=true，title="本机默认播放设备当前输出 2 声道，不支持 7.1"。
+探测失败/缺字段时 ok:false、不置灰、不写死（main/index.js probeLocalAudioCaps）。
+
+【持久化】
+改动前：主机静音 on、音量 100、立体声（e_before.png）。
+操作：点击主机静音切为关；音量滑块设为 50。立即落盘 %APPDATA%\SunMoonLink\config.json：tg.muteHost=false，rd.vol=50（见 config_after_restart_excerpt.txt）。
+重启：杀进程后以同参数 --remote-debugging-port=9222 重启，进入 设置→音频：
+  主机静音 开关 off（switch 无 on）；音量 range=50、number=50；声道仍 立体声；5.1/7.1 仍置灰。
+  e_after_restart.png / e_after_restart.json；配置文件持久化值：tg.muteHost=false，rd.vol=50，ui.set="audio"。

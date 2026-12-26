@@ -70,6 +70,21 @@ const char* AudioImplName();  // "official" / "legacy"
 // legacy:   0（与 0.3.x 一致，永远 5 ms 包长）
 int AudioCapabilities();
 
+// 0.4-C：面板「音量」的真后端 —— 本进程音频会话音量（ISimpleAudioVolume，见 sml_audio_session.cpp）。
+// SetAudioVolumePercent(0..100) 记下目标值；ApplyProcessSessionVolume() 把值写到本进程在默认
+// 播放设备上的系统会话（AudioInit 成功时调一次，未命中时 AudioPush 里继续重试）。
+void SetAudioVolumePercent(int percent);
+int AudioVolumePercent();
+void ApplyProcessSessionVolume();
+
+// 0.4-C：--audio-probe 入口 —— 用官方 SdlAudioRenderer 同一路径（SDL_OpenAudioDevice，48 kHz/F32/
+// 240 samples）逐档尝试打开 2/6/8 声道，只探测后关闭，打印 AUDIOCAP 行供主进程判断置灰，返回 0。
+int AudioProbe();
+
+// 0.4-C：查默认播放端点（eRender/eConsole）的当前混音格式声道数；查不到返回 0（一律当「未知」，
+// 界面据此不置灰）。只读设备属性，不打开音频客户端，不改任何配置。
+int ProbeDefaultRenderMixChannels();
+
 namespace legacy {
 // 0.3.x 自研实现（sml_audio.cpp）。只由 sml_audio_dispatch.cpp 调用；外部一律走上面的 sml:: 入口。
 int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opusConfig);

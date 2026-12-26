@@ -1,0 +1,25 @@
+0.4-C 验收 c：声道三档（A 机被控 / I 机控制；强制 CLI --audio-channels 对照）
+客户端日志：c_channels/logs/client_c51_smcore.log、client_c71_smcore.log；stereo 见 d_template/logs/client_a2_mute_off.log 与 raw_A_runs/03_135051/sunshine.log
+主机日志：c_channels/host_log_excerpt.txt、c_channels/logs/host_run06_sunshine.log
+能力探测：c_channels/audio_probe_FROSTIX.txt（FROSTIX；I 机同源探测见 audio_probe_I.txt）
+
+stereo（立体声）：
+  客户端：AUDIO panel ... audioChannels=stereo audioConfiguration=0x302ca；AUDIO official config: channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000
+  主机：Audio capture format is [F32 48000 2.0]；Opus initialized: 48 kHz, 2 channels, 512 kbps (total), LOWDELAY
+  一致：客户端打开 2 声道 = 主机采集 2 声道；界面：可选（未置灰）。
+
+5.1：
+  客户端：AUDIO panel ... audioChannels=5.1 audioConfiguration=0x3f06ca；AUDIO official config: channels=6 streams=6 coupled=0 samplesPerFrame=240 sampleRate=48000
+          SDL Desired/Obtained audio buffer: 720 samples (17280 bytes)；Audio stream has 6 channels；driver=wasapi
+  主机：13:52:46.722 Audio capture format is [F32 48000 5.1]；Opus initialized: 48 kHz, 6 channels, 1536 kbps (total), LOWDELAY
+  一致：6 = 6。
+  置灰：I 机默认播放设备（扬声器 2- Realtek High Definition）当前混音格式 2 声道（mixCh=2）；probe 输出 tier=surround51 result=ok cap=no mixCh=2，按规则 cap=no → 界面置灰（disabled=true），title="本机默认播放设备当前输出 2 声道，不支持 5.1"。
+
+7.1：
+  客户端：AUDIO panel ... audioChannels=7.1 audioConfiguration=0x63f08ca；AUDIO official config: channels=8 streams=8 coupled=0 samplesPerFrame=240 sampleRate=48000
+          SDL Desired/Obtained audio buffer: 720 samples (23040 bytes)；Audio stream has 8 channels；driver=wasapi
+  主机：13:53:02.142 Audio capture format is [F32 48000 7.1]；Opus initialized: 48 kHz, 8 channels, 2048 kbps (total), LOWDELAY
+  一致：8 = 8。
+  置灰：同 I 机 mixCh=2；probe tier=surround71 result=ok cap=no mixCh=2，按规则 cap=no → 界面置灰（disabled=true），title="本机默认播放设备当前输出 2 声道，不支持 7.1"。
+
+说明：5.1/7.1 本轮用 CLI 强制打开以核对主机 channels 与客户端打开参数一致；界面置灰仍按本机默认播放设备能力（mixCh）判定，探测不到不置灰（main/index.js probeLocalAudioCaps：失败/缺字段 ok:false，不置灰，不写死）。

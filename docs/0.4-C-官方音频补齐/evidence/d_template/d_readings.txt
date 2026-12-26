@@ -1,0 +1,52 @@
+0.4-C 验收 d：主机 config-template 补官方音频四键（只加键不改行为）
+模板真身：客户端仓 host/config-template/sunshine.conf（模板文件属于客户端仓；主机参考仓 D:\dev_fork\Sunshine-Foundation 内无 config-template 文件，本轮未改主机仓任何文件，也不能伪造主机仓提交）。
+模板哈希：见 d_template/configs/sunshine.conf.new-template.txt；新模板 1252 B，SHA256=20977804CDD479062FE393AC35D114EEC6F1FA1E12372737871D286A32652362（A 机安装后配置 1315 B，差额为安装器填入的 sml_client_cert 绝对路径）。
+主机二进制未重编：sunshine.exe 313,131,138 B SHA256=6E0EE92DDDF9ABBDB99204EC99F4AA8BC7886114DF84BAC1654AE66955135DFE（与 0.3.1 相同）。
+
+【写入配置原文（A 机实装）】见 d_template/configs/d1_config_fourkeys.txt 与 d0_config_final_fourkeys.txt：
+  # 0.4-C：官方音频四键（只把二进制默认值显式写进模板，不改任何行为；取值语义见主机 src/config.cpp）
+  # 音频输出设备：留空 = 系统默认播放设备
+  audio_sink =
+  # 虚拟音频设备（串流建立时切过去采集、主机扬声器静音）：留空 = 沿用默认虚拟 sink 规则
+  virtual_sink =
+  # 串流音频总开关：true = 开启（官方默认）
+  stream_audio = true
+  # FEC 冗余比例（0..255）：默认 20，不动
+  fec_percentage = 20
+d1 主机启动日志确认：Modified config settings: {..., "fec_percentage": "20", ..., "stream_audio": "true", ...}（见 a_mute/host_log_excerpt_fourkeys_on_run02.txt）
+
+【逐键生效（改一个键后重启 SunshineService，A 主机日志原文）】
+1) stream_audio=false（d_key_stream_audio_false）
+   主机：d_template/logs/archive/sunshine.log00001
+     [2026-12-26 13:53:40.477] Modified config settings {..."stream_audio": "false"...}
+     [2026-12-26 13:53:54.876] Info: Audio streaming is disabled in configuration
+     无 Opus initialized 行。
+   客户端：d_template/logs/client_d_key_stream_audio_false.log（/launch OK，exit 0）。
+2) virtual_sink=0.4C-NoSuchVirtualSink（d_key_virtual_sink_bad）
+   主机：d_template/logs/archive/sunshine.log00002
+     [2026-12-26 13:54:17.978] Modified config settings {..."virtual_sink": "0.4C-NoSuchVirtualSink"...}
+     [2026-12-26 13:54:32.261] Warning: Couldn't find the specified virtual audio sink 0.4C-NoSuchVirtualSink
+     [2026-12-26 13:54:32.266] Info: Audio capture format is [F32 48000 2.0]
+     无 Changed virtual audio sink 行（回落到默认规则）。
+   客户端：d_template/logs/client_d_key_virtual_sink_bad.log。
+3) audio_sink=0.4C-NoSuchAudioSink（d_key_audio_sink_bad）
+   主机：d_template/logs/archive/sunshine.log00003
+     [2026-12-26 13:54:55.530] Modified config settings {..."audio_sink": "0.4C-NoSuchAudioSink"...}
+     [2026-12-26 13:55:06.467] Error: Couldn't find the configured audio capture sink 0.4C-NoSuchAudioSink [src/platform/windows/audio.cpp:1567:microphone]
+     ... 重试 1s/2s/5s/10s ...
+     [2026-12-26 13:55:18.476] Error: Unable to initialize audio capture. The stream will not have audio. [src/audio.cpp:619:operator()]
+   客户端：d_template/logs/client_d_key_audio_sink_bad.log（未收到音频首包）。
+4) fec_percentage=30（d_key_fec30 / d_key_fec30_debug）
+   主机：d_template/logs/archive/sunshine.log00004（info）Modified config settings {..."fec_percentage": "30"...}
+   临时 min_log_level=debug：archive/sunshine.log00006
+     [2026-12-26 13:56:35.252] Modified config settings {..."min_log_level": "debug", ..., "fec_percentage": "30"...}
+     [2026-12-26 13:56:46.441] Debug: Session bitrate budget: 20000 Kbps, encoder: 14606 Kbps, FEC: 30%
+   客户端：d_template/logs/client_d_key_fec30.log、client_d_key_fec30_debug.log。
+
+【默认值下行为与 0.3.1 一致】
+无四键基线（run01，原始 config 817 B sunshine.conf.bak-nokeys） vs 四键默认值（run02，d1_config_fourkeys.txt）：
+  主机日志：两者均 CLIENT CONNECTED → Changed virtual audio sink format to [S24 48000 2.0] → Audio capture format is [F32 48000 2.0] → Opus initialized: 48 kHz, 2 channels, 512 kbps → CLIENT DISCONNECTED；同轮无报错。
+  A 回环 default（虚拟 sink）同段音源：run01 RMS 0.39445301 = -8.080 dBFS（a_on_default_virtualsink.wav） vs run02 RMS 0.39604197 = -8.045 dBFS（a_on_fourkeys_default.wav），差 0.035 dB。
+  物理设备主板音响：两轮均 0 包（未出声）；默认设备均为 扬声器（虚拟 sink）。
+  → 默认四键不改变 0.3.1 行为。频谱：d_template/spectra/d_default_compare_01_vs_02_spectrum.png。
+

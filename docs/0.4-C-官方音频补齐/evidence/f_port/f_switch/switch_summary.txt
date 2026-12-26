@@ -1,0 +1,14 @@
+official_s1 exit=0 | AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75） | AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文） |     ml: Received first audio packet after 3000 ms
+legacy_s1 exit=0 |  | AUDIO stream started（共享模式，目标缓冲 60 ms，上限 200 ms，就绪于 t+10 ms） |     ml: Received first audio packet after 400 ms
+official_s2 exit=0 | AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75） | AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文） |     ml: Received first audio packet after 400 ms
+legacy_s2 exit=0 |  | AUDIO stream started（共享模式，目标缓冲 60 ms，上限 200 ms，就绪于 t+10 ms） |     ml: Received first audio packet after 400 ms
+official_s3 exit=0 | AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75） | AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文） |     ml: Received first audio packet after 400 ms
+legacy_s3 exit=0 |  | AUDIO stream started（共享模式，目标缓冲 60 ms，上限 200 ms，就绪于 t+10 ms） |     ml: Received first audio packet after 400 ms
+
+（补全 impl 行）
+official_s1 | impl: 音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION） | start: AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文） | ml: Received first audio packet after 3000 ms
+legacy_s1 | impl: 音频实现     : legacy（--audio-impl；capabilities=0x0） | start: AUDIO stream started（共享模式，目标缓冲 60 ms，上限 200 ms，就绪于 t+10 ms） | ml: Received first audio packet after 400 ms
+official_s2 | impl: 音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION） | start: AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文） | ml: Received first audio packet after 400 ms
+legacy_s2 | impl: 音频实现     : legacy（--audio-impl；capabilities=0x0） | start: AUDIO stream started（共享模式，目标缓冲 60 ms，上限 200 ms，就绪于 t+10 ms） | ml: Received first audio packet after 400 ms
+official_s3 | impl: 音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION） | start: AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文） | ml: Received first audio packet after 400 ms
+legacy_s3 | impl: 音频实现     : legacy（--audio-impl；capabilities=0x0） | start: AUDIO stream started（共享模式，目标缓冲 60 ms，上限 200 ms，就绪于 t+10 ms） | ml: Received first audio packet after 400 ms

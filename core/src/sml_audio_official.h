@@ -27,5 +27,9 @@ long long AudioLastPacketMs();
 long long AudioFirstPacketMs();
 long long AudioFirstPlayMs();
 
+// 0.4-C：--audio-probe。用 SdlAudioRenderer（官方渲染器原样搬入）逐档探测
+// 立体声(2) / 5.1(6) / 7.1(8) 在默认播放设备上能否打开，打印 AUDIOCAP 行后返回 0。
+int AudioProbeChannels();
+
 }  // namespace official
 }  // namespace sml

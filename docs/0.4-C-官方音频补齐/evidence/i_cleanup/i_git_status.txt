@@ -1,0 +1,15 @@
+0.4-C 收尾核对（i）
+客户端仓 D:\dev\SunMoonLink
+  基线 HEAD：0508058baa64808c8181a344a948951355cf279a
+  本轮提交：唯一一条 0.4-C 提交（提交信息前缀 0.4-C，包含代码、docs/0.4-C-官方音频补齐.md 与 docs/0.4-C-官方音频补齐/evidence/ 全部证据；完整哈希以 git log -1 与交回回复为准）
+  提交后 git status --short：为空（工作树 clean）
+  本轮相对基线改动文件：196 个（代码、模板、文档、证据；证据 182 个文件约 15.5 MB；其中 .log/.conf 备份等被仓库默认 .gitignore 命中的证据已用 git add -f 纳入）
+  编译产物检查：git diff --name-only 0508058baa64808c8181a344a948951355cf279a | 匹配 ^dist/、^build/、*.exe、*.dll、*.pdb、*.obj、*.o、*.a、*.lib = 0 个，无编译产物入库
+  子模块：core/third_party/moonlight-common-c a46fd49851ea37954feaf96d970fe5ff200606ca（未动，无变更）；core/third_party/mbedtls 82e69999f91126589a28b70dd75b69fbcabe2711（未动）
+主机参考仓 D:\dev_fork\Sunshine-Foundation
+  HEAD：fbc1fea92d5ddfb059cdafd18f1d314344136bb2（0.3-48）
+  git status --porcelain：空（clean）
+  本轮提交：无；原因：该仓无 config-template 文件（模板真身在客户端仓 host/config-template/sunshine.conf），且本卡禁止重编主机二进制，不伪造文件/提交
+发布状态：未打 tag、未发 Release
+
+

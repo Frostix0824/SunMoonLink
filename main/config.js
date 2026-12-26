@@ -291,11 +291,18 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
       !['auto', 'hw', 'sw'].includes(String(base.opts.decMode))) {
     delete base.opts.decMode;
   }
+  /* 0.4-C：声道只认「立体声 / 5.1 / 7.1」三档（对应 --audio-channels stereo|5.1|7.1）；脏值删掉回落立体声。 */
+  if (base.opts && base.opts.aChannels !== undefined &&
+      !['立体声', '5.1', '7.1'].includes(String(base.opts.aChannels))) {
+    delete base.opts.aChannels;
+  }
   /* 0.3-04 VRR 子项：这个开关已删除（界面上没有、也没有任何消费者）。
      老配置或在旧备份里带回来的 tg.vrr 一律丢掉，不报错、不影响其它开关。 */
   if (isPlainObject(patch.tg)) {
     base.tg = { ...patch.tg };
     delete base.tg.vrr;
+    /* 0.4-C：主机静音只认布尔（缺省视为开，界面按 !== false 读）；脏值删掉按缺省走。 */
+    if (base.tg.muteHost !== undefined && typeof base.tg.muteHost !== 'boolean') delete base.tg.muteHost;
   }
   if (isPlainObject(patch.rd)) base.rd = { ...patch.rd };
   if (Array.isArray(patch.codec) && patch.codec.length > 0) {

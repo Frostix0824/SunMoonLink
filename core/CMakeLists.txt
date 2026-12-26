@@ -94,6 +94,8 @@ add_executable(smcore
     # 0.4-B：官方音频实现（moonlight-qt SdlAudioRenderer 原样搬入 + libopus 原生 multistream）+ 实现分发。
     src/sml_audio_official.cpp
     src/sml_audio_dispatch.cpp
+    # 0.4-C：本进程音频会话音量（ISimpleAudioVolume）
+    src/sml_audio_session.cpp
     third_party/moonlight-qt-audio/sdlaud.cpp
 )
 target_link_libraries(smcore PRIVATE moonlight-common-c mbedtls mbedx509 ws2_32)
