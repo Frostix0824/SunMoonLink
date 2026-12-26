@@ -660,6 +660,61 @@ const RENDER_PROBE_FILE = path.join(CORE_WORK_DIR, 'testdata', 'slot-rect.json')
 const STREAM_LOG = path.join(CORE_WORK_DIR, 'stream-ui.log');
 let renderHostHwnd = null;
 
+/* ---------- 0.4-C：声道能力探测（面板「声道」三档置灰的唯一依据） ----------
+ * 跑一次 smcore.exe --audio-probe：官方 SDL 渲染路径逐档试开 2/6/8 声道（result），
+ * 并用 WASAPI GetMixFormat 读本机默认播放端点当前混音格式声道数（mixCh）。
+ * 结果缓存 15 秒；只探测、不驻留设备、不写配置。探测失败 / 缺字段一律 ok:false（界面不置灰）。 */
+let audioCapsCache = null;
+let audioCapsAt = 0;
+const AUDIO_CAPS_TTL_MS = 15000;
+function probeLocalAudioCaps(force) {
+  const now = Date.now();
+  if (!force && audioCapsCache && now - audioCapsAt < AUDIO_CAPS_TTL_MS) return Promise.resolve(audioCapsCache);
+  return new Promise((resolve) => {
+    if (!fs.existsSync(STREAM_EXE)) {
+      resolve({ ok: false, error: `smcore.exe not found: ${STREAM_EXE}`, tiers: {} });
+      return;
+    }
+    let out = '';
+    let done = false;
+    const p = spawn(STREAM_EXE, ['--audio-probe'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const finish = (res) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (res && res.ok) { audioCapsCache = res; audioCapsAt = Date.now(); }
+      else { audioCapsCache = null; audioCapsAt = 0; }
+      resolve(res);
+    };
+    const timer = setTimeout(() => {
+      try { p.kill(); } catch (_) { /* ignore */ }
+      finish({ ok: false, error: 'audio-probe timeout', tiers: {} });
+    }, 8000);
+    p.stdout.on('data', (d) => { out += d.toString('utf8'); });
+    p.stderr.on('data', (d) => { out += d.toString('utf8'); });
+    p.on('error', (err) => finish({ ok: false, error: String((err && err.message) || err), tiers: {} }));
+    p.on('close', (code) => {
+      const tiers = {};
+      let mixCh = 0;
+      for (const line of out.split(/\r?\n/)) {
+        const m = /^AUDIOCAP\s+tier=(\S+).*?\bresult=(\S+)\s+cap=(\S+)\s+mixCh=(\d+)\b.*?\breason="([^"]*)"/.exec(line);
+        if (m) {
+          tiers[m[1]] = { result: m[2], cap: m[3], mixCh: Number(m[4]), reason: m[5] };
+          continue;
+        }
+        const mm = /^AUDIOCAP\s+probe=start\b.*?\bmixCh=(\d+)/.exec(line);
+        if (mm) mixCh = Number(mm[1]);
+      }
+      const ok = code === 0 && !!tiers.stereo;
+      const res = { ok, exit: code, mixCh, tiers, at: Date.now() };
+      if (!ok) appLog('WARN', `audio:caps probe 失败 exit=${code} raw=${out.slice(-300)}`);
+      else appLog('INFO', `audio:caps probe exit=0 mixCh=${mixCh} tiers=${Object.keys(tiers).map((k) => `${k}:${tiers[k].result}/${tiers[k].cap}`).join(',')}`);
+      finish(res);
+    });
+  });
+}
+ipcMain.handle('audio:caps', (_e, payload = {}) => probeLocalAudioCaps(!!(payload && payload.force)));
+
 /* ---------- T07 带宽平分：多会话 ----------
  * 一台设备有几块屏就开几路 smcore，所以主进程不能再只有一个全局 renderProc。
  * 每一路用 key 区分（渲染层传 "tab<id>"），日志、状态、hud、矩形、关闭全部按 key 走。
@@ -2831,6 +2886,38 @@ function registerIpc() {
     // 不设或非法值都不传参（smcore 默认 official）。界面与音频面板不动（面板三项留 0.4-C）。
     const audioImpl = String(process.env.SML_AUDIO_IMPL || '');
     if (audioImpl === 'official' || audioImpl === 'legacy') args.push('--audio-impl', audioImpl);
+
+    // 0.4-C：音频面板三项（主机静音 / 音量 / 声道）→ smcore 真后端参数。
+    // 界面每次挂载都随 argv 带上 audioMuteHost/audioVolume/audioChannels；万一没带就读落盘配置，再缺按默认
+    //（默认 = 0.3.1 行为：主机静音开、音量 100%、立体声）。
+    {
+      const cAll = configStore ? configStore.get() : null;
+      const cOpts = (cAll && cAll.opts) || {};
+      const cTg = (cAll && cAll.tg) || {};
+      const cRd = (cAll && cAll.rd) || {};
+      const muteHost = (typeof opts.audioMuteHost === 'boolean') ? opts.audioMuteHost
+        : (typeof cTg.muteHost === 'boolean' ? cTg.muteHost : true);
+      let vol = Number(opts.audioVolume);
+      if (!Number.isFinite(vol)) vol = Number(cRd.vol);
+      if (!Number.isFinite(vol)) vol = 100;
+      vol = Math.max(0, Math.min(100, Math.round(vol)));
+      const chLabel = typeof opts.audioChannels === 'string' ? opts.audioChannels : String(cOpts.aChannels || '');
+      let ch = chLabel === '5.1' ? '5.1' : (chLabel === '7.1' ? '7.1' : 'stereo');
+      // 声道能力回落：只有探测明确判不支持（result=fail 或 cap=no）才回落 stereo；
+      // 探测不到 / 没结果不拦（和界面置灰同一口径：探测不到不置灰）。回落写 app 日志留痕。
+      if (ch !== 'stereo') {
+        const key = ch === '5.1' ? 'surround51' : 'surround71';
+        const caps = audioCapsCache;
+        const tier = caps && caps.ok && caps.tiers ? caps.tiers[key] : null;
+        if (tier && (tier.result === 'fail' || tier.cap === 'no')) {
+          appLog('INFO', `render:mount 声道 ${ch} 本机默认播放设备不支持（mixCh=${caps.mixCh} result=${tier.result} cap=${tier.cap}），回落立体声`);
+          ch = 'stereo';
+        }
+      }
+      args.push('--mute-host', muteHost ? 'on' : 'off');
+      args.push('--volume', String(vol));
+      args.push('--audio-channels', ch);
+    }
 
     // 音频只出一路：已经有别的会话在跑，这一路就关掉音频，否则两份系统音频叠在一起。
     const noAudio = [...sessions.keys()].some((k) => k !== key);

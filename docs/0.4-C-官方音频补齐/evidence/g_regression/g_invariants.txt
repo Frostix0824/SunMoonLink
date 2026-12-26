@@ -1,0 +1,32 @@
+0.4-C 验收 g：回归不变量（0.3.1 既有行为不退化）
+1) 配对不变量：
+   d_template/logs/client_d1_fourkeys_on.log、client_a2_mute_off.log、b_volume/smcore_vol100.log 等新鲜日志均含：
+     已配对       : 是
+   说明既有配对凭据在 0.4.0-beta.1 下可直接复用（建连成功即证明）。
+2) 建连不变量：
+   同批日志含 `/launch OK，sessionUrl0=rtspenc://10.126.126.22:48010`；主机日志含 `CLIENT CONNECTED`；video/audio stream 建立日志正常。
+   例：a_mute/host_log_excerpt_fourkeys_on_run02.txt（CLIENT CONNECTED 13:50:27.420 → CLIENT DISCONNECTED 13:50:45.659）。
+3) 退出后服务状态：
+   g_regression/g_state_A.txt：service=Running startType=Automatic；sunshine_process=14356；
+   listen=0.0.0.0:48010, 127.0.0.1:47990, 0.0.0.0:47989, 0.0.0.0:47984；
+   http://127.0.0.1:47989/serverinfo 200，body 含 <state>SUNSHINE_SERVER_FREE</state><currentgame>0</currentgame>。
+   收尾默认播放设备已恢复物理：g_regression/final_default_device_A.meta.txt：default_device=主板音响。
+4) 码率红线：
+   g_regression/autopick-selftest.txt：node main/autopick-selftest.js exit=0，22 过 / 0 败。
+   关键断言原文：
+     PASS  19 手动 20M → 原样透传，不被封顶  log="AUTOPICK skipped=manual key=k bitrate=20000" args="--bitrate 20000"
+     PASS  20 手动 40M → 原样透传，不被封顶  log="AUTOPICK skipped=manual key=k bitrate=40000" args="--bitrate 40000"
+     PASS  21 手动档一次都没调选档函数  pickCalls=0
+     PASS  22 自动档起播只选一次（pickCalls===1）  pickCalls=1 bitrate=20000
+5) 超发提示：
+   原自测 main/bitrate-hint-selftest.js 退出码 1（g_regression/bitrate-hint-selftest.txt），报
+     ReferenceError: framesOfRow is not defined at eval (... bitrate-hint-selftest.js:203)
+   定性：历史自测失效，非 0.4-C 引入。证据：
+     - 基线 0508058baa64808c8181a344a948951355cf279a 的 main/index.js 已含 `function framesOfRow(row) {` 与 `sess.frames = framesOfRow(row);`；
+     - 0.4-C 对 main/index.js 的 diff 只有两处新增（@@ -662,0 +663,55 @@ 音频能力探测；@@ -2834,0 +2890,32 @@ audio IPC 传参），未触碰超发提示段；
+     - 线上超发提示常量/逻辑仍在：main/index.js:1017 DAMAGE_THRESHOLD=0.15；1235-1238 HINT_WIN_MS=60000 / HINT_MIN_WINDOWS=3 / HINT_DAMAGE=DAMAGE_THRESHOLD / HINT_COOLDOWN_MS=120000；1244-1281 vstatDamage/noteVstatDamage；3032-3033 只提示不改码率。
+   不变量复跑（不改产品代码，g_regression/g_hint_invariant_check.js 从 main/index.js 原文切出线上函数）：
+     g_regression/g_bitrate_hint_invariant_check.txt：exit=0，9 过 / 0 败。
+     含：干净流 6 窗不提示；47.6% 受损第 3 窗提示一次；120 秒冷却内不重复、冷却后可再弹；恰好 15% 按 ≥ 触发；14.83% 不触发；
+     sess 只写 dmgWindows/hintAt、无 bitrate 字段；判定段无 .bitrate= 写回（日志固定 bitrateUnchanged=1）。
+   结论：不声称旧自测通过（如实记为历史失效）；以原文不变量复跑 + 0.4-C diff 未触碰证明超发提示不退化。

@@ -1,0 +1,23 @@
+0.4-C 验收 a：主机静音两态（A 机 10.126.126.22，WASAPI loopback）
+采集工具：A 机 wasapiloopdev.exe（WASAPI loopback，48 kHz/32-bit float/2ch）
+主机日志：raw_A_runs/01_134939、02_135027、03_135051 的 sunshine.log 与 host_log_excerpt_*.txt
+WAV：a_mute/wav/ 下 16-bit/48 kHz/立体声 PCM；频谱：a_mute/spectra/
+
+【开态 muteHost=on（run02，四键默认值；run01 无四键基线同结果）】
+主机默认播放设备：meta default_device=扬声器（虚拟 sink），device=扬声器；物理设备 pick=主板音响。
+主机日志：Changed virtual audio sink format to [S24 48000 2.0]；Audio capture format is [F32 48000 2.0]；Opus 48 kHz 2ch。
+A 机回环-物理设备（主板音响）：packets=0 totalFrames=0 → RMS 无样本（-inf），WAV 造 7s 静音 a_on_phys_mainboard_0packets_silence7s.wav。
+A 机回环-默认设备（虚拟 sink）：run02 199 包/95520 帧/1.990s，RMS 0.39604197 = -8.045 dBFS，peak -2.499 dBFS；WAV a_on_fourkeys_default.wav。
+（run01 同位置：RMS 0.39445301 = -8.080 dBFS；WAV a_on_default_virtualsink.wav。）
+
+【关态 muteHost=off（run03）】
+主机默认播放设备：meta default_device=主板音响，device=主板音响（物理）。
+主机日志：无 Changed virtual audio sink 行，仅 Audio capture format is [F32 48000 2.0]；Opus 48 kHz 2ch。
+A 机回环-物理设备（主板音响）：700 包/336000 帧/7.000s，RMS 0.39377757 = -8.095 dBFS，peak -2.499 dBFS；WAV a_off_phys_mainboard.wav。
+A 机回环-默认设备（主板音响）：200 包/96000 帧/2.000s，RMS 0.39524829 = -8.063 dBFS；WAV a_off_default_mainboard.wav。
+
+【两态差值与默认设备名变化】
+开态物理设备 0 包（无样本，-inf） vs 关态物理设备 -8.095 dBFS：关态主机物理扬声器出声，开态静音。
+开态虚拟 sink 默认设备 -8.045 dBFS vs 关态物理默认设备 -8.063 dBFS：同段 1 kHz 音源电平一致（差 0.018 dB）。
+默认播放设备名：开态 扬声器（虚拟 sink） → 关态 主板音响（物理）。
+收尾空闲时默认设备已恢复：主板音响（host_meta/final_default_device_restored.meta.txt）。

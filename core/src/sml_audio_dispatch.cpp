@@ -37,8 +37,17 @@ int AudioInit(int audioConfiguration, const _OPUS_MULTISTREAM_CONFIGURATION* opu
     // 丢包注入钩子挂在库的 RTP 音频入口（RtpAudioQueue.c）；只在私有诊断构建里真注册，
     // 发布构建会打印拒绝行并按 off 运行。legacy 的 AudioInit 内部也会再调一次（幂等）。
     legacy::DiagHooksInit();
-    if (GetAudioImpl() == AudioImpl::Legacy) return legacy::AudioInit(audioConfiguration, opusConfig);
-    return official::AudioInit(audioConfiguration, opusConfig);
+    const int rc = (GetAudioImpl() == AudioImpl::Legacy)
+        ? legacy::AudioInit(audioConfiguration, opusConfig)
+        : official::AudioInit(audioConfiguration, opusConfig);
+    // 0.4-C：设备已在 AudioInit 里打开并开始播放 → 本进程会话应已存在，写入会话音量（失败会在 AudioPush 重试）
+    if (rc == 0 && audioConfiguration != 0) ApplyProcessSessionVolume();
+    return rc;
+}
+
+int AudioProbe() {
+    // 声道能力探测只看默认（official）渲染路径：官方 SdlAudioRenderer 的 SDL 设备就是真串流时开的那个
+    return official::AudioProbeChannels();
 }
 
 void AudioStart() {
@@ -57,6 +66,8 @@ void AudioCleanup() {
 }
 
 void AudioPush(char* data, int len) {
+    // 0.4-C：会话还没拿到（或音量值刚改）时在这里补写；已写成功时是两次原子读，零开销
+    ApplyProcessSessionVolume();
     if (GetAudioImpl() == AudioImpl::Legacy) legacy::AudioPush(data, len);
     else official::AudioPush(data, len);
 }

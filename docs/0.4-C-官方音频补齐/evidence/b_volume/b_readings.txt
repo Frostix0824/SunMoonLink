@@ -1,0 +1,10 @@
+0.4-C 验收 b：音量 100% → 50%（I 机 10.126.126.21 控制端 Stereo Mix 回录，同一段 tone1k_20s.wav）
+采集：I 机 rec.exe 16.000s，Stereo Mix 48 kHz/16-bit/立体声；原始 WAV 在 b_volume/。
+分析：Python wave+numpy，取稳态 2.5s–16.0s（b_rms_output.txt），频谱 b_volume/spectra/。
+
+volume 100%：RMS 0.11399 = -18.86 dBFS，peak -12.99 dBFS；WAV stereomix_vol100.wav；smcore 日志 smcore_vol100.log。
+  smcore：AUDIO panel ... volume=100%；AUDIO session volume: pid=21016 sessions=2 matched=1 SetMasterVolume=1.00 (--volume 100%)
+volume 50%：RMS 0.05687 = -24.90 dBFS，peak -19.01 dBFS；WAV stereomix_vol50.wav；smcore 日志 smcore_vol50.log。
+  smcore：AUDIO panel ... volume=50%；AUDIO session volume: pid=4156 sessions=2 matched=1 SetMasterVolume=0.50 (--volume 50%)
+差值：RMS 下降 6.04 dB（峰值下降 6.02 dB），满足 ≥5 dB。
+主机侧不变：A 机回环 default 两轮均 -8.063 dBFS（A_host_run04_135154_default.meta.txt / A_host_run05_135219_default.meta.txt），证明音量只作用于控制端本进程音频会话。

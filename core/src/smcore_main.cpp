@@ -3441,7 +3441,8 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                         const Identity& id, int requestedAppId, int width, int height, int fps,
                         int videoFormats, int controlBitrate, int runSeconds, const LocalAuth& auth,
                         HWND hostWindow, sml::EmbedHost* embed,
-                        int forcedPacketSize = 0, bool mtuProbe = true, bool noAudio = false) {
+                        int forcedPacketSize = 0, bool mtuProbe = true, bool noAudio = false,
+                        bool muteHost = true, int panelAudioCfg = AUDIO_CONFIGURATION_STEREO) {
     g_sessionSeq.fetch_add(1);
     ResetVstatWindow();
     int appId = requestedAppId;
@@ -3475,7 +3476,7 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
     cfg.streamingRemotely = STREAM_CFG_LOCAL;   // EasyTier keeps 10.126.126.x on-link
     // --no-audio：同一台机器开第二路串流时必须关，否则两份系统音频同时播会叠音（实测）。
     // 0 表示"不要音频"，主机那边连 opus 流都不发。
-    const int audioCfg = noAudio ? 0 : AUDIO_CONFIGURATION_STEREO;
+    const int audioCfg = noAudio ? 0 : panelAudioCfg;
     cfg.audioConfiguration = audioCfg;
 
     // 主机在 /serverinfo 的 ServerCodecModeSupport 里没报的编码家族，先降级再连：否则库要到
@@ -3588,7 +3589,7 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                                    "&additionalStates=1&sops=0" +
                                    "&rikey=" + HexEncode(riKey) +
                                    "&rikeyid=" + std::to_string(keyIdHost) +
-                                   "&localAudioPlayMode=0" +
+                                   "&localAudioPlayMode=" + std::string(muteHost ? "0" : "1") +
                                    "&surroundAudioInfo=" +
                                    std::to_string(SURROUNDAUDIOINFO_FROM_AUDIO_CONFIGURATION(audioCfg)) +
                                    "&remoteControllersBitmap=0&gcmap=0&gcpersist=1" +
@@ -3926,6 +3927,11 @@ int main(int argc, char** argv) {
     int colorBits = 420;          // --color 420|444
     bool noAudio = false;         // --no-audio：第二路串流关音频，避免两份系统音频叠音
     std::string audioImpl = "official";  // 0.4-B --audio-impl official|legacy：音频实现，同一二进制内切换
+    // 0.4-C：面板三项的真后端入参（默认值 = 0.3.1/0.4-B 行为：主机静音开、音量 100%、立体声）
+    bool muteHost = true;         // --mute-host on|off：主机静音（on → localAudioPlayMode=0，主机切虚拟 sink 静音）
+    int volumePercent = 100;      // --volume 0..100：本进程音频会话音量
+    std::string audioChannels = "stereo";  // --audio-channels stereo|5.1|7.1
+    bool audioProbe = false;      // --audio-probe：探测本机默认播放设备 2/6/8 声道打开能力后退出
     int initStress = 0;           // --init-stress N：循环建立/销毁会话，统计初始化耗时
 
     for (int i = 1; i < argc; ++i) {
@@ -3946,6 +3952,22 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
         else if (!std::strcmp(a, "--no-audio")) noAudio = true;
         else if (!std::strcmp(a, "--audio-impl")) audioImpl = next();
+        else if (!std::strcmp(a, "--mute-host")) {
+            const std::string v = next();
+            if (v == "on") muteHost = true;
+            else if (v == "off") muteHost = false;
+            else {
+                std::printf("--mute-host 只接受 on|off（收到 \"%s\"）\n", v.c_str());
+                return 2;
+            }
+        }
+        else if (!std::strcmp(a, "--volume")) {
+            volumePercent = std::atoi(next().c_str());
+            if (volumePercent < 0) volumePercent = 0;
+            if (volumePercent > 100) volumePercent = 100;
+        }
+        else if (!std::strcmp(a, "--audio-channels")) audioChannels = next();
+        else if (!std::strcmp(a, "--audio-probe")) audioProbe = true;
         else if (!std::strcmp(a, "--init-stress")) initStress = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--init-stall")) g_initStallMs.store(std::atoll(next().c_str()));
         else if (!std::strcmp(a, "--appid")) appId = std::atoi(next().c_str());
@@ -3986,6 +4008,10 @@ int main(int argc, char** argv) {
                         "                 [--no-audio]  第二路串流用，关掉本路音频（否则两份系统音频叠音）\n"
                         "                 [--audio-impl official|legacy]  音频实现（默认 official：官方渲染器+libopus multistream；\n"
                         "                             legacy：0.3.x 自研实现，本版保留可回退；不需要重装）\n"
+                        "                 [--mute-host on|off]  主机静音（默认 on：主机切虚拟 sink、扬声器静音；off：主机扬声器出声）\n"
+                        "                 [--volume 0..100]     本进程音频会话音量（默认 100）\n"
+                        "                 [--audio-channels stereo|5.1|7.1]  声道（默认 stereo）\n"
+                        "                 [--audio-probe]       探测本机默认播放设备 2/6/8 声道打开能力后退出（打印 AUDIOCAP）\n"
                         "                 [--codec auto|av1|hevc|h264] [--codec-order av1,hevc,h264] [--color 420|444]\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
                         "          目标就是本机时，本程序还会用它旁边的 local-auth.token 自动批准 PIN\n"
@@ -4022,6 +4048,26 @@ int main(int argc, char** argv) {
         std::printf("--audio-impl 只接受 official|legacy（收到 \"%s\"）\n", audioImpl.c_str());
         return 2;
     }
+
+    // 0.4-C：--audio-probe 只做本机默认播放设备的声道打开能力探测，不连主机、不进屋。
+    if (audioProbe) {
+        return sml::AudioProbe();
+    }
+
+    // 0.4-C：声道三档 → Limelight audioConfiguration（立体声/5.1/7.1）
+    int panelAudioCfg = AUDIO_CONFIGURATION_STEREO;
+    if (audioChannels == "stereo") panelAudioCfg = AUDIO_CONFIGURATION_STEREO;
+    else if (audioChannels == "5.1") panelAudioCfg = AUDIO_CONFIGURATION_51_SURROUND;
+    else if (audioChannels == "7.1") panelAudioCfg = AUDIO_CONFIGURATION_71_SURROUND;
+    else {
+        std::printf("--audio-channels 只接受 stereo|5.1|7.1（收到 \"%s\"）\n", audioChannels.c_str());
+        return 2;
+    }
+    // 0.4-C：面板「音量」= 本进程音频会话音量；先记下目标值，AudioInit 打开设备后写入会话
+    sml::SetAudioVolumePercent(volumePercent);
+    std::printf("AUDIO panel: muteHost=%s localAudioPlayMode=%d volume=%d%% audioChannels=%s audioConfiguration=0x%x\n",
+                muteHost ? "on" : "off", muteHost ? 0 : 1, volumePercent, audioChannels.c_str(), panelAudioCfg);
+    std::fflush(stdout);
 
     // --gen-identity：应用启动时调一次，确保本机有客户端身份（client.crt）。
     // 有证书就直接退 0 并打印路径；没有就复用 Identity::LoadOrCreate 生成（不另写一套）。
@@ -4354,7 +4400,7 @@ int main(int argc, char** argv) {
             }
             int streamRc = StartStream(ssi, host, uid, identity, appId, width, height, fps, videoFormats,
                         bplan.controlKbps, perRun, localAuth, stressHost, &sembed, packetSize,
-                        mtuProbe, noAudio);
+                        mtuProbe, noAudio, muteHost, panelAudioCfg);
             if (streamRc == 21) initTimeout = true;
             // 0.3-06l：会话被判断开也是硬结果，不能被 stress 循环吞成 0（那等于又回到"冻结后空转"）。
             if (streamRc == 23) sessLostRc = true;
@@ -4489,7 +4535,7 @@ int main(int argc, char** argv) {
             if (!si.appVersion.empty()) {
                 int streamRc = StartStream(si, host, uid, identity, appId, width, height, fps, videoFormats,
                                 bplan.controlKbps, seconds, localAuth, hostWindow, &embed, packetSize,
-                                mtuProbe, noAudio);
+                                mtuProbe, noAudio, muteHost, panelAudioCfg);
                 if (streamRc == 0) return 0;
                 if (streamRc == 21) return 21;  // 初始化超时：别落进下面的交互式重试提示
                 if (streamRc == 23) return 23;  // 0.3-06l：会话已判断开，交给主进程自动重连，别走"失败"分支

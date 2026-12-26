@@ -24,6 +24,11 @@ contextBridge.exposeInMainWorld('sunmoon', {
     screenHz: () => ipcRenderer.invoke('sys:screenHz')
   },
 
+  /** 0.4-C：本机默认播放设备声道能力（smcore --audio-probe），声道档位置灰用；探测不到返回 ok:false */
+  audio: {
+    caps: (opts) => ipcRenderer.invoke('audio:caps', opts || {})
+  },
+
   /** 设置开机自启（主进程写 HKCU Run），返回 { ok, openAtLogin|skipped } */
   setAutoStart: (on) => ipcRenderer.invoke('app:set-autostart', !!on),
 

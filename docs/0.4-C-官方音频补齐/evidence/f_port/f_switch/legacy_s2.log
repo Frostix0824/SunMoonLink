@@ -1,0 +1,227 @@
+AUDIO panel: muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo audioConfiguration=0x302ca
+smcore T05-B  host=10.126.126.22 pin=1234  1920x1080@60 20000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=20000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 14988 kbps
+  identity     : 复用已有证书 C:\Users\L\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-c8329af1c947652c）
+  uniqueid     : c8329af1c947652c
+  设备名       : SunMoonLink-TC572
+  证书 CN      : SunMoonLink-c8329af1c947652c
+  证书指纹     : E5:D1:CB:90:AD:AC:B7:92:72:04:A3:96:92:28:13:85:96:1A:89:23:3B:EC:0F:28:10:7E:E3:01:26:7C:A6:DC（DER SHA-256，726 B）
+  身份文件     : C:\Users\L\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+[SMLServerInfo] attempt=1/5 elapsed_ms=56 ok=1 err=-
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  已配对       : 是
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554
+  MTU 探测     : 接口 MTU=65535，实测路径 MTU=1280（ICMP+DF）-> packetSize=1240（总包 1280 字节）
+  [自动降级] 主机没报 AV1（codecModes=0x301）：改用 HEVC 4:2:0
+  /launch OK，sessionUrl0=rtspenc://10.126.126.22:48010
+  音频实现     : legacy（--audio-impl；capabilities=0x0）
+  发起 LiStartConnection ...
+[init] 会话状态: connecting（开始尝试连接 RTSP，进程内 0.457s）
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 1920x1080 60fps HEVC 请求 20000 kbps（主机侧视频上限 14988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+AUDIO lossinject mode=off params=off build=release private=off（off=不注入；注入仅在私有诊断构建可用）
+AUDIO awrite mode=off build=release private=off（默认 off：热路径不写盘；async=诊断档队列落盘；sync=仅私有诊断构建可复现历史）
+AUDIO decoder: libopus, 48000 Hz, 2 ch, 240 samples/frame (5 ms)
+AUDIO mix format: 48000 Hz, 2 ch, 32 bits（与送出一致，无转换）
+AUDIO device: 扬声器 (2- Realtek High Definition Audio) (shared, 4800 frames / 100 ms engine buffer)
+AUDIO T_repeat ms=50 default=50 private=off（重复上一帧的上限；超过则淡出+补静音）
+AUDIO fade mode=grad ms=20 private=off（grad=淡出走有声内容；hard=旧行为，斜坡落在静音上）
+AUDIO fill=off cn_dbfs=-999 dbfs_amp=0.0 private=off（off=数字零；cn=舒适噪声）
+AUDIO resampler: libswresample 48000 Hz→48000 Hz（可变比例，目标水位 110 ms，限幅 ±1500 ppm）
+AUDIO session volume: pid=13828 sessions=2 matched=1 SetMasterVolume=1.00 (--volume 100%)
+AUDIO stream started（共享模式，目标缓冲 60 ms，上限 200 ms，就绪于 t+10 ms）
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] 会话状态: established（RTSP 会话已建立，进程内 0.937s，尝试耗时 480 ms）
+[init] T1 会话已建立（进程内 0.937s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.001s 开始 overlay 创建
+[init] +  0.004s 完成 overlay 创建，耗时 3 ms
+[init] +  0.004s 开始 D3D11 设备创建
+[   0.944] I ---- DXGI adapters ----
+[   0.944] I adapter[0] "Intel(R) UHD Graphics 730" vendor=0x8086 device=0x4692 vram=128MB luid=00000000:000125C2 flags=0x0
+[   0.944] I     output[0] "\\.\DISPLAY1" monitor=0x0000000000010001 rect=(0,0)-(1920,1080) attached=1
+[   0.944] I adapter[1] "Intel(R) UHD Graphics 730" vendor=0x8086 device=0x4692 vram=128MB luid=00000000:4E2CAD34 flags=0x0
+[   0.944] I     (no outputs: not driving a display)
+[   0.944] I adapter[2] "Intel(R) UHD Graphics 730" vendor=0x8086 device=0x4692 vram=128MB luid=00000000:4E2C71AB flags=0x0
+[   0.944] I     (no outputs: not driving a display)
+[   0.944] I adapter[3] "Intel(R) UHD Graphics 730" vendor=0x8086 device=0x4692 vram=128MB luid=00000000:4E2C3B71 flags=0x0
+[   0.944] I     (no outputs: not driving a display)
+[   0.944] I adapter[4] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:00012903 flags=0x2
+[   0.944] I     (no outputs: not driving a display)
+[   0.944] I ---- end adapters ----
+[   0.945] I monitor 0x0000000000010001 is driven by the selected adapter
+[   0.971] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.971] I selected adapter: "Intel(R) UHD Graphics 730" vendor=0x8086 vram=128MB luid=00000000:000125C2
+[init] +  0.034s 完成 D3D11 设备创建，耗时 30 ms
+[init] +  0.034s 开始 adapter 选择
+[init]   选中的 adapter: "Intel(R) UHD Graphics 730" LUID=00000000:000125C2 VRAM=128 MB vendor=0x8086 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:000125C2）
+[init] +  0.034s 完成 adapter 选择，耗时 0 ms
+[init] +  0.034s 开始 渲染器初始化
+[   0.985] I video processor available on this device
+[   0.988] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.051s 完成 渲染器初始化，耗时 17 ms
+[init] +  0.051s 开始 解码器初始化
+[   0.989] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   0.989] I stream mode: hevc 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[init] +  0.051s 完成 解码器初始化，耗时 0 ms
+[init] +  0.051s 初始化设备完成，等首帧（到这里为止 51 ms）
+  画面输出就绪: 1920x1080 | 解码 hevc (HEVC (High Efficiency Video Coding)) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.990] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000000B3085E
+[   0.990] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000000B3085E
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+[   0.990] I host dpi=96 (scale 100%)
+[   0.993] I overlay placed: 48,71 624x321 (host client 624x321 at screen 48,71, dpi 96)
+[   0.993] I rectcheck page=(0,0 640x360) client=(48,71 624x321) ours=(48,71 624x321) expect=(48,71) CLAMPED
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+[   0.994] I ResizeBuffers ok: 624x321
+    ml: Received first video packet after 100 ms
+[   1.030] I ffmpeg[16] non-existing PPS 175 referenced
+[   1.030] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   1.030] I ffmpeg[16] non-existing PPS 175 referenced
+[   1.030] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   1.030] I ffmpeg[16] sps_id 0 out of range
+[   1.030] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 154484 字节 -> 0x0，耗时 1.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 56 B / PPS 11 B）
+[   1.032] I hw frame pool: 1920x1088 NV12, 24 slices, decoder|shader-resource
+[   1.032] I stream mode: hevc 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[   1.032] I ffmpeg[16] VPS 0 does not exist
+[   1.032] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   1.032] I ffmpeg[16] SPS 0 does not exist.
+[   1.032] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   1.032] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+[   1.058] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   1.058] I hw frames context: 1920x1152, sw_format=nv12, is NOT our pool
+[init] 就绪：第 1 帧已解码，T2 起 121 ms（收到 9 / 解码 1 / 显示 0 / visible=1）
+[audio] where=ready audio=active first_packet_ms=-1 first_play_ms=-1 last_packet_ms=0
+[   1.140] W CreateShaderResourceView(mode=0 plane=0 slice=27 first=54 fmt=103) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1152 array=28 bind=0x208]
+[   1.140] W CreateShaderResourceView(mode=1 plane=0 slice=27 first=54 fmt=61) failed: 0x80070057 (E_INVALIDARG) [tex 1920x1152 array=28 bind=0x208]
+[   1.140] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   1.149] I video processor conversion ready: NV12 1920x1080 -> BGRA (video engine, no CPU copy)
+[   1.151] I 画幅映射: 缓冲 624x321 视频 1920x1080 -> 矩形 26,0 571x321（等比系数 0.2972）
+    ml: Received first audio packet after 400 ms
+    ml: Initial audio resync period: 500 milliseconds
+recv: lastPktAgo=1ms bytes=459198 q=1 fps=150.0
+recv: lastPktAgo=3ms bytes=162764 q=0 fps=60.0
+recv: lastPktAgo=2ms bytes=194380 q=1 fps=60.0
+recv: lastPktAgo=2ms bytes=216268 q=1 fps=60.0
+recv: lastPktAgo=2ms bytes=245452 q=1 fps=60.0
+recv: lastPktAgo=1ms bytes=292876 q=1 fps=60.0
+recv: lastPktAgo=20ms bytes=280731 q=0 fps=55.0
+recv: lastPktAgo=3ms bytes=373117 q=0 fps=65.0
+[   2.993] I rectcheck page=(0,0 640x360) client=(48,71 624x321) ours=(48,71 624x321) expect=(48,71) CLAMPED
+recv: lastPktAgo=1ms bytes=342732 q=1 fps=60.0
+recv: lastPktAgo=1ms bytes=339084 q=1 fps=60.0
+recv: lastPktAgo=2ms bytes=324492 q=1 fps=60.0
+recv: lastPktAgo=21ms bytes=283163 q=0 fps=55.0
+recv: lastPktAgo=1ms bytes=512957 q=1 fps=65.0
+recv: lastPktAgo=1ms bytes=414476 q=1 fps=60.0
+recv: lastPktAgo=2ms bytes=407180 q=1 fps=60.0
+recv: lastPktAgo=2ms bytes=379212 q=1 fps=60.0
+recv: lastPktAgo=3ms bytes=384076 q=0 fps=60.0
+recv: lastPktAgo=4ms bytes=351244 q=0 fps=60.0
+[   4.993] I rectcheck page=(0,0 640x360) client=(48,71 624x321) ours=(48,71 624x321) expect=(48,71) CLAMPED
+recv: lastPktAgo=2ms bytes=651596 q=0 fps=60.0
+recv: lastPktAgo=2ms bytes=362188 q=0 fps=60.0
+recv: lastPktAgo=3ms bytes=386508 q=0 fps=60.0
+recv: lastPktAgo=1ms bytes=436364 q=0 fps=60.0
+recv: lastPktAgo=4ms bytes=437580 q=0 fps=60.0
+       重复帧: 同字节数 0/299 = 0.0% ，完全同内容 0.0%
+[   5.991] I [输入] 绝对模式 | 采样 95/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=259,578
+[   5.991] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=1ms bytes=474060 q=1 fps=60.0
+recv: lastPktAgo=2ms bytes=452172 q=1 fps=60.0
+recv: lastPktAgo=5ms bytes=413260 q=0 fps=60.0
+recv: lastPktAgo=4ms bytes=457036 q=0 fps=60.0
+recv: lastPktAgo=6ms bytes=449740 q=0 fps=60.0
+[   6.995] I rectcheck page=(0,0 640x360) client=(48,71 624x321) ours=(48,71 624x321) expect=(48,71) CLAMPED
+recv: lastPktAgo=5ms bytes=420556 q=0 fps=60.0
+recv: lastPktAgo=3ms bytes=450956 q=0 fps=60.0
+recv: lastPktAgo=6ms bytes=398668 q=0 fps=60.0
+recv: lastPktAgo=4ms bytes=425420 q=0 fps=60.0
+recv: lastPktAgo=8ms bytes=388940 q=0 fps=60.0
+recv: lastPktAgo=8ms bytes=398668 q=0 fps=60.0
+recv: lastPktAgo=9ms bytes=401100 q=0 fps=60.0
+recv: lastPktAgo=10ms bytes=359756 q=0 fps=60.0
+recv: lastPktAgo=9ms bytes=356108 q=0 fps=60.0
+recv: lastPktAgo=12ms bytes=314764 q=0 fps=60.0
+[   8.996] I rectcheck page=(0,0 640x360) client=(48,71 624x321) ours=(48,71 624x321) expect=(48,71) CLAMPED
+recv: lastPktAgo=10ms bytes=662540 q=0 fps=60.0
+recv: lastPktAgo=7ms bytes=371916 q=0 fps=60.0
+recv: lastPktAgo=12ms bytes=385292 q=0 fps=60.0
+recv: lastPktAgo=11ms bytes=431500 q=0 fps=60.0
+recv: lastPktAgo=11ms bytes=448524 q=0 fps=60.0
+[audio] where=exit audio=active first_packet_ms=929 first_play_ms=979 last_packet_ms=9079
+SMLINIT result=ok init_ms=121
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...    ml: ENet wait interrupted
+    ml: Control stream connection failed: 10004
+    ml: done
+    ml: Stopping video stream...    ml: done
+    ml: Stopping control stream...    ml: ENet peer acknowledged disconnection
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+通知主机结束应用 (/cancel) ...
+  /cancel 第 1 次 -> status=200 cancel=1
+已停止，共收到 543 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮
+主机状态: SUNSHINE_SERVER_BUSY
