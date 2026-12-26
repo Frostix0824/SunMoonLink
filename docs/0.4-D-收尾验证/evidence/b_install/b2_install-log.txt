@@ -1,0 +1,67 @@
+﻿[2026-12-26 20:23:15] install begin: InstallDir=C:\Program Files\SunMoonLink svcExe=C:\Program Files\SunMoonLink\tools\sunshinesvc.exe
+[2026-12-26 20:23:15] tool paths (absolute): sc=C:\Windows\System32\sc.exe netsh=C:\Windows\System32\netsh.exe reg=C:\Windows\System32\reg.exe
+[2026-12-26 20:23:15] host context: 64-bit-process=True ps-edition=Desktop
+[2026-12-26 20:23:15] ps context: version=5.1.22621.6133 pshome=C:\Windows\System32\WindowsPowerShell\v1.0 getfilehash=True modules=Microsoft.PowerShell.Management|Microsoft.PowerShell.Utility
+[2026-12-26 20:23:16] vdd: payload verified MttVDD.inf (4132 bytes, sha256 ok)
+[2026-12-26 20:23:16] vdd: payload verified MttVDD.cat (13289 bytes, sha256 ok)
+[2026-12-26 20:23:16] vdd: payload verified MttVDD.dll (388440 bytes, sha256 ok)
+[2026-12-26 20:23:16] vdd: payload verified vdd_settings.xml (7772 bytes, sha256 ok)
+[2026-12-26 20:23:16] vdd: tool verified tools\nefconw.exe (NefCon by Nefarius v1.21.1, sha256 ok)
+[2026-12-26 20:23:16] vdd: publisher cert already trusted, kept: [3CF8CF26D8BA266C3A483AB7D26D4A818E317D76]
+[2026-12-26 20:23:16] vdd: publisher cert added to TrustedPublisher: CN=GlobalSign GCC R45 CodeSigning CA 2020, O=GlobalSign nv-sa, C=BE [7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32]
+[2026-12-26 20:23:16] vdd: publisher cert added to TrustedPublisher: CN=GlobalSign Code Signing Root R45, O=GlobalSign nv-sa, C=BE [4EFC31460C619ECAE59C1BCE2C008036D94C84B8]
+[2026-12-26 20:23:16] vdd: pnputil add-driver: Microsoft PnP 工具
+[2026-12-26 20:23:16] vdd: pnputil add-driver: 正在添加驱动程序包:  MttVDD.inf
+[2026-12-26 20:23:16] vdd: pnputil add-driver: 已成功添加驱动程序程序包。
+[2026-12-26 20:23:16] vdd: pnputil add-driver: 发布名称:         oem83.inf
+[2026-12-26 20:23:16] vdd: pnputil add-driver: 驱动程序包总数:  1
+[2026-12-26 20:23:16] vdd: pnputil add-driver: 已添加驱动程序包数:  1
+[2026-12-26 20:23:16] vdd: pnputil /add-driver rc=0
+[2026-12-26 20:23:17] vdd: store package oem82.inf version=12/24/2024 11.30.4.434 (expected 26.12.3.103)
+[2026-12-26 20:23:17] vdd: package staged as published name oem83.inf (Original=mttvdd.inf Provider=MikeTheTech Version=12/03/2026 26.12.3.103)
+[2026-12-26 20:23:17] vdd: nefcon: 2026-12-26 20:23:17,364 INFO [default] Device and driver installed successfully
+[2026-12-26 20:23:17] vdd: nefcon install rc=0
+[2026-12-26 20:23:19] vdd: device instance=ROOT\DISPLAY\0002 status=OK problemCode=0 children=DISPLAY\MTT1337\1&33320f0&31&UID256
+[2026-12-26 20:23:19] vdd: settings seeded: C:\VirtualDisplayDriver\vdd_settings.xml (created by us)
+[2026-12-26 20:23:19] vdd: disable-device(ROOT\DISPLAY\0002): Microsoft PnP 工具
+[2026-12-26 20:23:19] vdd: disable-device(ROOT\DISPLAY\0002): 
+[2026-12-26 20:23:21] vdd: disable-device(ROOT\DISPLAY\0002): 正在禁用设备:          ROOT\DISPLAY\0002
+[2026-12-26 20:23:21] vdd: disable-device(ROOT\DISPLAY\0002): 已成功禁用设备。
+[2026-12-26 20:23:21] vdd: disable-device(ROOT\DISPLAY\0002): 
+[2026-12-26 20:23:21] vdd: disable-device(ROOT\DISPLAY\0002) rc=0
+[2026-12-26 20:23:23] vdd: device disabled (CM_PROB_DISABLED), no virtual monitor enabled
+[2026-12-26 20:23:24] vdd: children list empty after disable, using pre-disable snapshot (1 node(s)) for record
+[2026-12-26 20:23:24] vdd: install OK (driver=26.12.3.103 published=oem83.inf instance=ROOT\DISPLAY\0002 disabled=yes settingsCreated=1 monitorNodes=1)
+[2026-12-26 20:23:24] sc create rc=0
+[2026-12-26 20:23:24] imagePath set to quoted form
+[2026-12-26 20:23:24] seed config: apps.json
+[2026-12-26 20:23:24] seed config: sunshine.conf
+[2026-12-26 20:23:24] config seeded (fresh install)
+[2026-12-26 20:23:24] sml_client_cert set to C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+[2026-12-26 20:23:24] config: stop_on_last_video_session kept as-is (already present)
+[2026-12-26 20:23:24] uninstall key InstallLocation set: LocalMachine/Registry64/1f8f3444-a1ff-5170-90e8-9db27588d024
+[2026-12-26 20:23:24] uninstall InstallLocation patched on 1 key(s)
+[2026-12-26 20:23:24] sc start final rc=0
+[2026-12-26 20:23:24] fw tcp rc=0
+[2026-12-26 20:23:24] fw udp rc=0
+[2026-12-26 20:23:25] fw rule created and recorded: 'SunMoonLink Core (TCP)' (1 instance(s))
+[2026-12-26 20:23:26] fw rule created and recorded: 'SunMoonLink Core (UDP)' (1 instance(s))
+[2026-12-26 20:23:26] fw record written: HKLM\SOFTWARE\SunMoonLink\Firewall\Rules = SunMoonLink Core (TCP) | SunMoonLink Core (UDP)
+[2026-12-26 20:23:27] cleared config\telemetry: 1 child item(s) removed
+[2026-12-26 20:23:27] assistant staged: C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe (86016 bytes)
+[2026-12-26 20:23:27] assistant: sc create: [SC] CreateService 成功
+[2026-12-26 20:23:27] assistant: sc start: SERVICE_NAME: SMLVddAssistant
+[2026-12-26 20:23:27] assistant: TYPE               : 10  WIN32_OWN_PROCESS
+[2026-12-26 20:23:27] assistant: STATE              : 2  START_PENDING
+[2026-12-26 20:23:27] assistant: (NOT_STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)
+[2026-12-26 20:23:27] assistant: WIN32_EXIT_CODE    : 0  (0x0)
+[2026-12-26 20:23:27] assistant: SERVICE_EXIT_CODE  : 0  (0x0)
+[2026-12-26 20:23:27] assistant: CHECKPOINT         : 0x0
+[2026-12-26 20:23:27] assistant: WAIT_HINT          : 0x7d0
+[2026-12-26 20:23:27] assistant: PID                : 2276
+[2026-12-26 20:23:27] assistant: FLAGS              :
+[2026-12-26 20:23:27] assistant --install rc=0
+[2026-12-26 20:23:27] assistant service: status=Running startType=Automatic
+[2026-12-26 20:23:27] assert 0.3-11 C1 ok: no assets\web in the package
+[2026-12-26 20:23:28] assert 0.3-11 A3 ok: 47990 listeners = 127.0.0.1 (loopback only)
+[2026-12-26 20:23:28] final: status=Running imagePath="C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"

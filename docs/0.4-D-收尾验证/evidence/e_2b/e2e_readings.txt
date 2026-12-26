@@ -1,0 +1,23 @@
+== n_e2b_rec.wav
+recmix device=立体声混音 (Realtek(R) Audio) t_start_after=2026-12-26T12:40:24.6252749Z  playat t_write(A clock)=2026-12-26T12:40:09.3938696Z
+clock offset(A->N)=14705.400 ms ；起播槽位校准：last_getpos_hr=1 last_pos_ms=0 → 未校准（用 0.4-B2 实测 6.5 ms 量级估误差）
+阈值灵敏度（首个越过阈值的样本序号 / 相对 rec 起点秒）：
+  thr=  100  sample=  27740  t=0.57792 s
+  thr=  300  sample=  27779  t=0.57873 s
+  thr=  800  sample=  27795  t=0.57906 s
+  thr= 2000  sample=  27816  t=0.57950 s
+  thr= 5000  sample=  28010  t=0.58354 s
+主值 thr=300：onset 样本 27779 = 0.57873 s → N 时钟回录时刻 2026-12-26T12:40:25.204003
+刺激(N 时钟)= t_write + offset + 1000 ms = 2026-12-26T12:40:25.099269
+e2e(单脉冲) = 104.73 ms
+峰值幅度(样本) = 6268
+== n_tone_rec.wav
+recmix device=立体声混音 (Realtek(R) Audio) t_start_after=2026-12-26T12:45:44.7334236Z  playat t_write(A clock)=2026-12-26T12:45:31.9604566Z
+clock offset(A->N)=14705.400 ms ；起播槽位校准：last_getpos_hr=1 last_pos_ms=0 → 未校准（用 0.4-B2 实测 6.5 ms 量级估误差）
+检测到上升沿 19 个（thr=300，debounce 0.1 s）
+  edge#00 rec=3.00131 s → N 2026-12-26T12:45:47.734736 ; 期望(N)=2026-12-26T12:45:47.665856 ; e2e=68.88 ms
+  edge#01 rec=4.00131 s → N 2026-12-26T12:45:48.734736 ; 期望(N)=2026-12-26T12:45:48.665856 ; e2e=68.88 ms
+  edge#02 rec=5.00131 s → N 2026-12-26T12:45:49.734736 ; 期望(N)=2026-12-26T12:45:49.665856 ; e2e=68.88 ms
+  edge#18 rec=21.00131 s → N 2026-12-26T12:46:05.734736 ; 期望(N)=2026-12-26T12:46:05.665856 ; e2e=68.88 ms
+沿间隔 s: min=1.00000 max=1.00000
+e2e(门控沿) ms: min=68.88 max=68.88 mean=68.88 median=68.88（n=19）
