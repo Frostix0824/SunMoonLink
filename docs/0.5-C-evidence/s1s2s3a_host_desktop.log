@@ -1,0 +1,27 @@
+# 0.5-C 回归 1/2/3a：A 机（被控端）主机日志摘录 C:\Program Files\SunMoonLink\config\sunshine.log
+# 原文照抄，未改一字；只摘 Desktop resolution / Initial display / Creating encoder 三类行。
+# 注意：每个会话起手会先探测编码器（同一时刻连着打 h264_amf / hevc_amf / av1_amf 三条，那是探测），
+#       真正用于本场的编码器是紧跟在 Initial display 之后那条 Creating encoder，摘录里保留的就是这一条。
+
+## 回归 1「跟随被控端」场（s1b）—— 主机桌面 2560×1440
+[2026-12-27 23:28:17.648]: Info: Desktop resolution [2560x1440], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-27 23:28:17.650]: Info: Initial display: 2560x1440, encoding: 2560x1440, scale: 1x1
+[2026-12-27 23:28:17.650]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+
+## 回归 2「单独设 1920×1080 / 60 帧」场（s2b）—— 主机桌面被切到 1920×1080
+[2026-12-27 23:29:10.249]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-27 23:29:10.261]: Info: Initial display: 1920x1080, encoding: 1920x1080, scale: 1x1
+[2026-12-27 23:29:10.261]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+
+## 3a「显式 AV1 撞无 AV1 主机」（多场，全部 1920×1080 + hevc_amf）
+[2026-12-27 23:30:01.166]: Info: Initial display: 1920x1080, encoding: 1920x1080, scale: 1x1
+[2026-12-27 23:30:01.166]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-27 23:30:22.891]: Info: Initial display: 1920x1080, encoding: 1920x1080, scale: 1x1
+[2026-12-27 23:30:22.891]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-27 23:30:56.965]: Info: Initial display: 1920x1080, encoding: 1920x1080, scale: 1x1
+[2026-12-27 23:30:56.965]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+
+## 说明
+- 主机侧没有「显式编码预检」这种行，那是客户端 core 打的（`CODEC precheck requested=av1 host_support=no`）；
+  主机日志这里能看到的是「实际创了哪个编码器」——全部是 hevc_amf，没有一条 av1_amf 会话编码器。
+- 这三场主机桌面刷新率都是 60Hz：A 机当时桌面模式是 2560×1440@60（180Hz 是显示器的模式，桌面没跑在 180）。

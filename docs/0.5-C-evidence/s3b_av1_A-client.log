@@ -1,0 +1,24 @@
+# 0.5-C 3b 取证：A 机（被控端侧客户端）日志摘录（2026-12-27 23:37 场，A 机 → FROSTIX 主机，显式 AV1）
+# 原文照抄 A 机 %APPDATA%\SunMoonLink\logs\app-20261227.log 与 core-tab1-20261227.log，未改一字。
+# 说明：A 机装的是 0.4.1 装机版（不是 dev 0.5），core 日志用词还是老口径 strict ok / strict fail。
+
+## app-20261227.log（挂载参数）
+[2026-12-27T15:37:15.407Z] [INFO] render:mount 拉起 key=tab1 pid=11624 args=--host 198.51.100.111 --pin **** --child-of 0x804B2 --slot-rect 0,134,1200,643 --seconds 0 --width 1920 --height 1080 --fps 60 --bitrate 10000 --codec av1 --decoder-priority d3d11va,software --mute-host on --volume 100 --audio-channels stereo
+
+## core-tab1-20261227.log（编码协商与解码）
+主机         : Frostix (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x1f0301)
+CODEC strict ok=av1 (codecModes=0x1f0301)
+协商结果: 1920x1080 60fps AV1 请求 10000 kbps（主机侧视频上限 6988 kbps）
+送包失败: avcodec_send_packet: Function not implemented
+送包失败: avcodec_send_packet: Function not implemented
+送包失败: avcodec_send_packet: Function not implemented
+
+## 前置条件与偏差（如实记）
+1. A 机 GPU 是 RX 5700，config 里 av1_decode_unsupported=true。默认状态下 app 会把显式 AV1 改写成 H.264
+   （0.5-A 结论.md「与卡面的偏离」第 1 条已记过这条路径），`--codec av1` 发不出去。
+   本场为拿到主机侧读数，临时把 A 机 config.json 的 codec 改成 ["AV1"]、av1_decode_unsupported 改成 false，
+   测完已用备份 config.json.bak-c05-3b 还原（还原后 codec=["H.264"]、av1_decode_unsupported=true、codecMode=auto）。
+2. A 机没有 AV1 解码能力，本场 `送包失败` 三行即此，画面出不来；本场只用于验「主机侧是不是真上了 AV1」，
+   不用于验「A 机能不能看 AV1」。
+3. A 机只有 0.4.1 装机版客户端，日志用词是 strict ok（0.5-B5 之后才改叫 CODEC precheck）。
+   本场 core 侧对应 precheck 的那一行就是 `CODEC strict ok=av1 (codecModes=0x1f0301)`。
