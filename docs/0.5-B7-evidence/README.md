@@ -161,3 +161,28 @@ M1b 用来排掉「画圈划过窗口触发重绘」这一替代解释：光标�
 | `fps-motion/core-m1-mouse.txt` | M1 只动鼠标（画圈）场 core 日志 |
 | `fps-motion/core-m3-anim.txt` | M3 持续动画参照场 core 日志 |
 | `fps-motion/core-m1b-jitter.txt` | M1b 光标小方块跳动补场 core 日志 |
+
+## 十、0.5-B7-4 点球菜单不再收起画面（`ball-fix/`）
+
+改法只一处语义：删掉 `rectOfEl` 里 `if(S.ballMenu) return 0×0`（文件传输那条 `S.ft.open` 的 0×0 原样留着），
+球菜单改由**路径 A** 承载——画进 `chrome.html` 那个透明全屏浮层窗（和球同一个窗，本来就压过 core 的原生画面窗），
+关菜单不做任何 rect 变化、不报 0×0。菜单仍是原来 5 项（画质/窗口/音频/外设/功能），未新增可见控件。
+
+一句话结论：**20 次点球闭环，开菜单亮度 48.02–48.03、关菜单 48.03–48.04（差 ≤0.02），core 全程 0 次
+`rect 0x0 -> overlay hidden by request`**；改前同手法是「开菜单 0.30、关菜单 58.95」。文件传输弹窗那条 0×0 仍在
+（触发后计数 0→1，`[  40.868] I rect 0x0 -> overlay hidden by request`）。
+
+三态（验收 c）如实交回：无边框全屏这一档通过；最大化/窗口态**没有悬浮球**（`syncChrome()` 非全屏直接 `on:false`，
+浮层窗整窗隐藏；主渲染层 `.rball` 也只在 `.remote.full` 才 grid），原球位置真点两次 `S.ballMenu` 恒 False，
+该两态的"点球"无法执行——按三态纪律记**未验证**，要三态都能点球属功能范围扩展，未做。
+
+| 路径 | 内容 |
+| --- | --- |
+| `ball-fix/结论.md` | 改动清单、20 次闭环表、5 项面板、三态、文件传输回归、回读帧、验收三态 |
+| `ball-fix/loop20.tsv` | 20 次闭环逐轮读数（开/关 meanL、sdL、`S.ballMenu`、`rect0x0` 累计） |
+| `ball-fix/loop/loop01open.jpg` … `loop20close.jpg` | 20 次闭环 40 张系统抓屏（原 PNG 转 JPEG q85，尺寸不变） |
+| `ball-fix/menu-items.tsv` + `item_*_screen.png` | 5 项逐项点到、面板打开 |
+| `ball-fix/three-modes.tsv` + `mode_*_screen.png` | 三态读数（含窗口态缩到 1184×792 的补场 `mode_window2_screen.png`） |
+| `ball-fix/ft_dialog_open.png` / `ft_dialog_closed.png` | 文件传输弹窗 0×0 回归 |
+| `ball-fix/dumpback-e.tsv` + `dumpback-e/*.png` | 回读帧 back_118（菜单开着）/238/359 三张，无断档 |
+| `ball-fix/run-*.ps1`、`shot2.ps1`、`cdp2.js` | 本卡取证脚本（`cdp2.js` 可按 url 挑浮层窗 target，`shot2.ps1` 抓屏前只把主窗置到前台） |

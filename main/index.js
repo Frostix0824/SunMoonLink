@@ -2650,6 +2650,13 @@ function registerIpc() {
     if (w) w.webContents.send('chrome:ball-click');
   });
 
+  /* 0.5-B7-4：浮层窗里的球菜单项被点 → 回主窗口走既有 rballitem 动作。
+     菜单项本身没变，仍然只是把 m（quality/win/audio/periph/tools）交回去。 */
+  ipcMain.on('chrome:ball-pick', (_event, m) => {
+    const w = win();
+    if (w) w.webContents.send('chrome:ball-pick', String(m || ''));
+  });
+
   /* ---------- 0.2-18 第五轮：串流菜单独立置顶窗 ----------
      主渲染层报主窗 CSS 坐标的 union/panels；这里按主窗 zoom 换算 DIP 定位，
      菜单窗 zoom 与主窗一致，回传面板坐标用 CSS px（菜单窗视口 = union + 2M）。 */

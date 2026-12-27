@@ -24,6 +24,17 @@
   .rball.show { display:grid; }
   .rball.awake { opacity:1 !important; }
   .rball svg { width:44%; height:44%; }
+  /* 0.5-B7-4：球菜单。菜单项和原来主渲染层那套一模一样（画质/窗口/音频/外设/功能），
+     只是改在这层浮层窗里画——它本来就压过 core 的原生画面窗，菜单开着画面不用收起。 */
+  .rbmenu { position:absolute; display:none; flex-direction:column; gap:4px; padding:6px;
+    box-sizing:border-box; border-radius:10px; background:rgba(14,18,26,.72);
+    border:1px solid rgba(255,255,255,.10); backdrop-filter:blur(6px); }
+  .rbmenu.show { display:flex; }
+  .rbmenu button { appearance:none; -webkit-appearance:none; border:0; height:32px; min-width:80px;
+    padding:0 12px; border-radius:7px; background:rgba(255,255,255,.06); color:#dfe7f5;
+    font:inherit; font-size:12px; cursor:pointer; white-space:nowrap; }
+  .rbmenu button:hover { background:rgba(255,255,255,.16); }
+  .rbmenu button:active { background:rgba(255,255,255,.24); }
   /* 0.3-25：码率提示条（只提示，绝不自动降）。全屏时页面顶栏收着、提示条被画面盖住，
      所以由这一层浮层来画。纯文字、pointer-events:none：永远不吃鼠标、不抢焦点。 */
   .bwhint { position:absolute; display:none; left:50%; transform:translateX(-50%); top:14px;
@@ -56,20 +67,52 @@
     <path d="M4 5.5h16M4 12h16M4 18.5h16"/>
   </svg>
 </div>
+<div class="rbmenu" id="cmenu"></div>
 <div class="bwhint" id="cbw">当前网速较低，建议降低码率</div>
 <div class="cnotice" id="cnotice"></div>
 <script>
   const S = window.sunmoon && window.sunmoon.chrome;
   const statEl = document.getElementById('cstat');
   const ballEl = document.getElementById('cball');
+  const menuEl = document.getElementById('cmenu');
   const last = { stat:null, ball:null };
   let st = null;
   let awakeTimer = null;
+
+  /* 0.5-B7-4：球菜单的 5 项。菜单项与主渲染层原来那套保持一致，不多不少。 */
+  const RBALL_ITEMS = [['quality','画质'],['win','窗口'],['audio','音频'],['periph','外设'],['tools','功能']];
+
+  function buildBallMenu(){
+    if(menuEl.dataset.built === '1') return;
+    menuEl.innerHTML = '';
+    RBALL_ITEMS.forEach(([m,t])=>{
+      const b = document.createElement('button');
+      b.dataset.m = m;
+      b.textContent = t;
+      menuEl.appendChild(b);
+    });
+    menuEl.dataset.built = '1';
+  }
+
+  /* 菜单贴着球放：球在右半屏 → 菜单右边对齐球右边；球在下半屏 → 菜单摆在球上方 */
+  function placeBallMenu(){
+    if(!menuEl.classList.contains('show') || !last.ball) return;
+    const sz = ballEl.offsetWidth || 46;
+    const bw = menuEl.offsetWidth || 92, bh = menuEl.offsetHeight || 182;
+    const gap = 8;
+    let x = (last.ball.x + sz / 2 > window.innerWidth / 2) ? (last.ball.x + sz - bw) : last.ball.x;
+    let y = (last.ball.y + sz / 2 > window.innerHeight / 2) ? (last.ball.y - bh - gap) : (last.ball.y + sz + gap);
+    x = Math.max(8, Math.min(x, window.innerWidth - bw - 8));
+    y = Math.max(8, Math.min(y, window.innerHeight - bh - 8));
+    menuEl.style.left = Math.round(x) + 'px';
+    menuEl.style.top = Math.round(y) + 'px';
+  }
 
   function place(el, pos, keep){
     if(!pos) return;
     el.style.left = Math.round(pos.x) + 'px';
     el.style.top = Math.round(pos.y) + 'px';
+    if(el === ballEl) placeBallMenu();   // 0.5-B7-4：球被拖时菜单跟着走
   }
   function clampInto(el, pos){
     const w = el.offsetWidth || 40, h = el.offsetHeight || 40;
@@ -110,6 +153,12 @@
       };
     }
     if(last.ball){ clampInto(ballEl, last.ball); place(ballEl, last.ball); }
+    // 0.5-B7-4 球菜单：状态由主窗口推过来（s.ballMenu），菜单和球同一个窗、同一套显示条件
+    const menuOpen = !!s.ballMenu && !!s.sbtnShow && !s.compact;
+    if(menuOpen) buildBallMenu();
+    menuEl.classList.toggle('show', menuOpen);
+    if(menuOpen) placeBallMenu(); else if(menuEl.innerHTML) menuEl.innerHTML = '';
+    if(!menuOpen) menuEl.dataset.built = '';
     // 0.3-25 码率提示条：顶部居中；状态栏也开着时让到它下面，避免叠字。
     const bwEl = document.getElementById('cbw');
     bwEl.classList.toggle('show', !!s.hint);
@@ -146,7 +195,7 @@
       return;
     }
     // 透明区不吃鼠标：只有落在小件上才把窗口切成可点
-    const over = !!(e.target.closest && e.target.closest('.fstat, .rball'));
+    const over = !!(e.target.closest && e.target.closest('.fstat, .rball, .rbmenu'));
     if(S && S.hover) S.hover(over);
   });
   window.addEventListener('pointerup', e=>{
@@ -156,6 +205,13 @@
     dragging.el.style.cursor = 'grab';
     dragging = null;
     if(wasBall && !moved && S && S.ballClick) S.ballClick();
+  });
+
+  // 0.5-B7-4：点菜单项 → 交回主窗口走既有 rballitem 动作（这里不改任何菜单语义）
+  menuEl.addEventListener('click', e=>{
+    const b = e.target.closest && e.target.closest('button[data-m]');
+    if(!b) return;
+    if(S && S.ballPick) S.ballPick(b.dataset.m);
   });
   document.addEventListener('mouseleave', ()=>{ if(S && S.hover) S.hover(false); });
 

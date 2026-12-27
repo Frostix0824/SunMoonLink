@@ -3210,6 +3210,8 @@ function syncChrome(){
     sbtnSize: opt('sbtnSize','中'),
     sbtnAlpha: Number(opt('sbtnAlpha',50)) || 50,
     sbtnPos: opt('sbtnPos','右上角'),
+    /* 0.5-B7-4：球菜单开合状态推给浮层窗，由它在球的同一个窗里画（画面不收） */
+    ballMenu: !!S.ballMenu && !!(S.full && S.remote),
     name: txt('rName') || '当前会话',
     mode: VIDEO.notice || txt('rMode') || '',
     time: txt('rTime') || '00:00:00'
@@ -3314,19 +3316,18 @@ function renderSub(){
   sub.style.top = Math.max(8, Math.min(top, rem.clientHeight - sub.offsetHeight - 8)) + 'px';
 }
 
+/* 0.5-B7-4 路径 A：球菜单不画在主渲染层。
+   主渲染层永远被 core 的原生画面窗盖住，菜单画在这里必然看不见——这也是原来
+   「点球 → rectOfEl 报 0×0 → core 收起画面」那套做法的由来。
+   现在菜单由全屏浮层窗（chrome.html，和球同一个窗，本来就压过 core）来画；
+   主渲染层只保留 S.ballMenu 这个状态，由 syncChrome() 推给浮层窗。 */
 function renderRBall(){
   const box = document.getElementById('rbmenu');
-  if(!box) return;
-  const open = !!S.ballMenu && S.remote && S.full;
-  box.classList.toggle('show', open);
-  if(!open){ box.innerHTML = ''; return; }
-  box.innerHTML = `
-    <button data-act="rballitem" data-m="quality">画质</button>
-    <button data-act="rballitem" data-m="win">窗口</button>
-    <button data-act="rballitem" data-m="audio">音频</button>
-    <button data-act="rballitem" data-m="periph">外设</button>
-    <button data-act="rballitem" data-m="tools">功能</button>`;
-  placeNearBall(box, 10);
+  if(box){
+    box.classList.remove('show');
+    if(box.innerHTML) box.innerHTML = '';
+  }
+  syncChrome();
 }
 
 /* ===================== 串流：文件传输窗口 ===================== */
@@ -3538,9 +3539,11 @@ function rectOfEl(el){
   y += Math.round(g.border.t * dpr);
   w -= Math.round((g.border.l + g.border.r) * dpr);
   h -= Math.round((g.border.t + g.border.b) * dpr);
-  // 全屏模态（文件传输）/悬浮球菜单：原生 overlay 会盖住 HTML，直接报 0×0 让 core 收起。
+  // 全屏模态（文件传输）：原生 overlay 会盖住 HTML，直接报 0×0 让 core 收起。
   if(S.ft && S.ft.open) return { x:0, y:0, w:0, h:0 };
-  if(S.ballMenu) return { x:0, y:0, w:0, h:0 };
+  /* 0.5-B7-4：悬浮球菜单不再走 0×0。原来这里报 0×0 → core SW_HIDE 收起画面，
+     为的是让主渲染层的菜单露出来；现在菜单改由全屏浮层窗（和球同一个窗）来画，
+     它本来就压过 core，所以点球时 rect 一点不变，画面连续、不收起、不重新 fit。 */
   // 0.2-18 复测：顶部功能菜单（画质/窗口/音频/外设/功能）不再整屏隐藏，
   // overlay 顶部让到菜单底边之下，菜单与串流画面同屏显示；菜单关闭后下一拍自动恢复。
   const avoidCss = menuAvoidBottomCss(el, g);
@@ -6903,12 +6906,23 @@ if(window.sunmoon && window.sunmoon.win && window.sunmoon.win.onHotkeyFull){
   window.sunmoon.win.onHotkeyFull(()=>{ if(S.remote) setDispMode(dispIsFull() ? '窗口' : '无边框全屏'); });
 }
 /* 全屏浮层窗里的悬浮球被点了：把「悬浮球菜单」开起来。
-   画面上有置顶浮层时菜单会盖住画面，rectOfEl 会主动把画面收起（既有逻辑，不改）。 */
+   0.5-B7-4：菜单由浮层窗自己画（和球同一个窗，压过 core 画面），
+   所以这里只翻状态；rectOfEl 不再因为球菜单报 0×0，画面全程不收。 */
 if(window.sunmoon && window.sunmoon.chrome && window.sunmoon.chrome.onBallClick){
   window.sunmoon.chrome.onBallClick(()=>{
     if(!S.remote) return;
     S.ballMenu = !S.ballMenu;
     render();
+  });
+}
+/* 0.5-B7-4：浮层窗里点了球菜单某一项，回主窗走原来那套 rballitem 动作（菜单项与动作都没变） */
+if(window.sunmoon && window.sunmoon.chrome && window.sunmoon.chrome.onBallPick){
+  window.sunmoon.chrome.onBallPick((m)=>{
+    if(!m) return;
+    S.menu = m; S.ballMenu = false; S.menu2 = null;
+    if(S.menu === 'audio') refreshAudioCaps(false);
+    renderRBall(); renderMenu();
+    ballAwake();
   });
 }
 /* 启动时把设置页现有的「切换全屏」键位推给主进程注册（同一份配置，不新造一套） */

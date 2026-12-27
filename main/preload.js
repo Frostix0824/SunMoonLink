@@ -248,6 +248,13 @@ contextBridge.exposeInMainWorld('sunmoon', {
     },
     hover: (over) => ipcRenderer.send('chrome:hover', !!over),
     ballClick: () => ipcRenderer.send('chrome:ball-click'),
+    /* 0.5-B7-4：球菜单项（菜单画在浮层窗里，点了回主窗走既有 rballitem 动作） */
+    ballPick: (m) => ipcRenderer.send('chrome:ball-pick', String(m || '')),
+    onBallPick: (cb) => {
+      const handler = (_e, m) => cb(m);
+      ipcRenderer.on('chrome:ball-pick', handler);
+      return () => ipcRenderer.removeListener('chrome:ball-pick', handler);
+    },
     onBallClick: (cb) => {
       const handler = () => cb();
       ipcRenderer.on('chrome:ball-click', handler);
