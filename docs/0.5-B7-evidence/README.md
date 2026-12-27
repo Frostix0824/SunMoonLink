@@ -110,3 +110,25 @@ $env:SML_HASH_FRAMES = '1'
 | `fps/gpu-codec.csv` | A 机 AMF `engtype_video codec 0`（sunshine.exe pid 5240）46 样本，会话期 19.18–20.01% |
 | `fps/gpu-nvenc.csv` | FROSTIX NVENC `engtype_videoencode`（sunshine.exe pid 11212）39 样本，会话期 8.38–9.59% |
 | `fps/ping.txt` | FROSTIX → A 机 40 包 ping 原文（0 丢包、0ms） |
+
+## 八、0.5-B7-3b 换客户端对照 + 三段耗时定位（`fps-ab/`）
+
+同主机（A 机 198.51.100.178）、同参数（1920×1080@60 HEVC、三个取证口全关）换控制端做 A/B：
+C1 = 装机版 0.4.1 客户端（core `45A723F4…5C119`），C2 = 当前 HEAD `d4882b2` dev 客户端，
+C3 = HEAD + `--decoder-force software`（卡面条件触发），另补 D1 = HEAD + 主机桌面持续重绘。
+
+一句话结论：**判 L2**——C1 稳态 24.0–24.1、C2 稳态 24.0–24.1（复跑一致），两者差 <0.1fps，
+与 0.5 无关；两场 host 8.4–8.6ms / dec 0.2–0.3ms / q 0.9ms（队列峰值 ≤1），三段都不涨。
+把主机画面变成持续重绘（D1）后同客户端立刻回到 60.0fps（au 600/10s），
+说明 24fps 是主机「静态桌面无新帧 → 重复帧等满 33.33ms 超时 + 8.5ms 处理 ≈ 41.8ms/帧」的供给节拍，
+不是客户端回归、不是解码问题（C3 软解同样 24）、也不是硬件不行（同机动态下满速）。
+
+| 路径 | 内容 |
+| --- | --- |
+| `fps-ab/结论.md` | 五场读数、L1/L2/L3 逐条核对、判词 L2、机制解释、与 B1/B2 60fps 的关系、验收三态 |
+| `fps-ab/三段耗时摘录.md` | 按 0.3-16 口径逐场列 host/dec/q（稳态并列 + 首窗瞬态单列 + 原始 VSTAT 行） |
+| `fps-ab/主机日志行.txt` | A 机 sunshine.log 五场原样行（Client framerate / Desktop / encoder / Minimum frame time） |
+| `fps-ab/core-c1-installed-raw.txt` | C1 装机版场 core 日志原件 |
+| `fps-ab/core-c2-static.txt` | C2（硬件解码、静态桌面）复跑场 core 日志 |
+| `fps-ab/core-c3-swdecode.txt` | C3（`--decoder-force software`）场 core 日志 |
+| `fps-ab/core-d1-dynamic.txt` | D1（主机桌面持续重绘）场 core 日志 |

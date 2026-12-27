@@ -1,0 +1,95 @@
+# 0.5-B7-3b 主机侧原样日志行（A 机 PC-20260803HECV）
+
+来源：A 机 `C:\Program Files\SunMoonLink\config\sunshine.log`（只读读取，未加日志、未改配置）。
+过滤方式：排除 `SMLTick`，按会话时间窗取 `Client framerate|Desktop resolution|Creating encoder|Minimum frame time|First video packet|service mode|CLIENT CONNECTED|DISCONNECTED`。
+用途：证明四场会话的主机侧配置逐字相同，变量只有「被控端画面是否在变化」。
+
+## C1：装机版 0.4.1 客户端（session 110，21:28:25 → 21:29:31）
+
+```
+[2026-12-27 21:28:25.854]: Info: RTSP SETUP streamid=video/0/0: handled in 0 ms, 11 ms after the previous step, 222 ms after the launch request
+[2026-12-27 21:28:25.868]: Info: Client requested stream resolution (clientViewport): 1920x1080
+[2026-12-27 21:28:25.868]: Info: Client framerate: 60 fps (60/1)
+[2026-12-27 21:28:25.868]: Info: New streaming session started [active sessions: 1]
+[2026-12-27 21:28:25.907]: Info: CLIENT CONNECTED
+[2026-12-27 21:28:25.971]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-27 21:28:26.025]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-27 21:28:26.029]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-27 21:28:26.056]: Info: AMF: standalone HEVC encoder created (1920x1080 @ 60fps, LTR=0, slices=1)
+[2026-12-27 21:28:26.057]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+[2026-12-27 21:28:26.071]: Info: First video packet sent: frame 1 (key frame), 203 ms after the session was created
+[2026-12-27 21:29:31.783]: Info: Stopping streaming session 110 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+```
+
+## C2：HEAD d4882b2 客户端（session 111，21:30:15 → 21:31:21）
+
+```
+[2026-12-27 21:30:15.151]: Info: Client requested stream resolution (clientViewport): 1920x1080
+[2026-12-27 21:30:15.151]: Info: Client framerate: 60 fps (60/1)
+[2026-12-27 21:30:15.151]: Info: New streaming session started [active sessions: 1]
+[2026-12-27 21:30:15.177]: Info: CLIENT CONNECTED
+[2026-12-27 21:30:15.267]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-27 21:30:15.323]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-27 21:30:15.339]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-27 21:30:15.362]: Info: AMF: standalone HEVC encoder created (1920x1080 @ 60fps, LTR=0, slices=1)
+[2026-12-27 21:30:15.363]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+[2026-12-27 21:30:15.376]: Info: First video packet sent: frame 1 (key frame), 225 ms after the session was created
+[2026-12-27 21:31:21.072]: Info: Stopping streaming session 111 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+```
+
+## D1：HEAD d4882b2，主机桌面持续重绘（session 112，21:35:42 → 21:36:48）
+
+```
+[2026-12-27 21:35:42.813]: Info: Client framerate: 60 fps (60/1)
+[2026-12-27 21:35:42.813]: Info: New streaming session started [active sessions: 1]
+[2026-12-27 21:35:42.850]: Info: CLIENT CONNECTED
+[2026-12-27 21:35:42.890]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-27 21:35:42.962]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-27 21:35:42.973]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-27 21:35:42.998]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+[2026-12-27 21:35:43.012]: Info: First video packet sent: frame 1 (key frame), 199 ms after the session was created
+[2026-12-27 21:36:48.717]: Info: Stopping streaming session 112 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+```
+
+## C2 复跑：HEAD d4882b2（session 113，21:37:32 → 21:38:38）
+
+```
+[2026-12-27 21:37:32.121]: Info: Client framerate: 60 fps (60/1)
+[2026-12-27 21:37:32.121]: Info: New streaming session started [active sessions: 1]
+[2026-12-27 21:37:32.144]: Info: CLIENT CONNECTED
+[2026-12-27 21:37:32.196]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-27 21:37:32.257]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-27 21:37:32.267]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-27 21:37:32.293]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+[2026-12-27 21:37:32.306]: Info: First video packet sent: frame 1 (key frame), 184 ms after the session was created
+[2026-12-27 21:38:38.037]: Info: Stopping streaming session 113 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+```
+
+## C3：HEAD d4882b2 + `--decoder-force software`（session 114，21:40:22 → 21:41:28）
+
+```
+[2026-12-27 21:40:22.784]: Info: Client framerate: 60 fps (60/1)
+[2026-12-27 21:40:22.824]: Info: CLIENT CONNECTED
+[2026-12-27 21:40:22.898]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-27 21:40:22.958]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-27 21:40:22.967]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-27 21:40:22.994]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+[2026-12-27 21:40:23.008]: Info: First video packet sent: frame 1 (key frame), 224 ms after the session was created
+[2026-12-27 21:41:28.606]: Info: CLIENT DISCONNECTED
+```
+
+## 逐字段对照（五场并列）
+
+| 场 | Client framerate | Desktop resolution / Requested | Capture 后端 | Encoder | Minimum frame time |
+|---|---|---|---|---|---|
+| C1 | 60 fps (60/1) | 1920x1080 / 60Hz / 60fps | service mode + DDX | hevc_amf | 33.3333ms (= 2 x 16.6667ms) |
+| C2 | 60 fps (60/1) | 1920x1080 / 60Hz / 60fps | service mode + DDX | hevc_amf | 33.3333ms (= 2 x 16.6667ms) |
+| D1 | 60 fps (60/1) | 1920x1080 / 60Hz / 60fps | service mode + DDX | hevc_amf | 33.3333ms (= 2 x 16.6667ms) |
+| C2 复跑 | 60 fps (60/1) | 1920x1080 / 60Hz / 60fps | service mode + DDX | hevc_amf | 33.3333ms (= 2 x 16.6667ms) |
+| C3 | 60 fps (60/1) | 1920x1080 / 60Hz / 60fps | service mode + DDX | hevc_amf | 33.3333ms (= 2 x 16.6667ms) |
+
+五场五行逐字相同。C1/C2/C3 帧率 24.0，D1 帧率 60.0——差异不在这些行里。
+
+## 附：本场没有 `Adjusted capture rate to …` 行
+
+B7-3 记录里出现过的 `Adjusted capture rate to 59.951fps` 在本轮五场中**均未出现**；五场都是 `Desktop refresh rate [60Hz], Requested frame rate [60fps]` 直接成型。这条记录只作对照留档，不作为本轮判据（卡面第六节已明确「Minimum frame time」不得再当线索）。
