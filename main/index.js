@@ -2882,6 +2882,17 @@ function registerIpc() {
     // 用来在 app 层复现「lost>0」的受损率。默认不设，正常启动一个参数都不加。
     const replayDrop = Number(process.env.SML_STREAM_REPLAY_DROP || 0);
     if (replayPath && replayDrop > 1) args.push('--replay-drop', String(Math.round(replayDrop)));
+    /* 0.5-B7 取证口（默认关闭）：SML_DUMP_BACK=<dir> 且该目录存在时，让 core 每 60 帧把
+       「呈现到屏幕的帧」回读成 BMP（core 的 --dump-back，参数口在 core/src/smcore_main.cpp）。
+       用来分辨黑屏是在解码/格式协商侧（回读帧本身全黑）还是呈现/交换链侧（回读帧有内容而屏幕黑）。
+       不设这个变量、或目录不存在 → 一个参数都不加，默认零变化。
+       SML_HASH_FRAMES / SML_DUMP_CONV 由 core 自己 getenv 读，子进程继承父进程环境，
+       这里不替它转参数（也不需要改代码）。 */
+    const dumpBackDir = process.env.SML_DUMP_BACK;
+    if (dumpBackDir && fs.existsSync(dumpBackDir)) {
+      args.push('--dump-back', dumpBackDir);
+      writeRenderLog(`DUMPBACK armed dir=${dumpBackDir}`);
+    }
 
     /* T06 任务 6：界面上的「分辨率 / 帧率 / 码率 / 色彩采样 / 解码器 / HDR」原样交给 smcore。
      * 0 或空 = 不传，用 smcore 自己的默认值（1920x1080 / 60fps / 20000 kbps / 4:2:0 / auto / SDR）。
