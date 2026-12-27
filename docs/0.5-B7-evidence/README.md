@@ -211,3 +211,5 @@ A 机（RX 5700，物理 2560×1440@180）被控、FROSTIX 控制，HEVC，画�
 `主机日志四行.md`（A 机 sunshine.log 原样四行；`Adjusted capture rate` 全文 0 条，记「未出现」），
 `gpu-amf.csv`（七段编码引擎聚合，原始 1 s 采样 593 行归档 `https://aka.doubaocdn.com/s/EynzsZhVhs`），
 `run-h1.ps1` + `core-*.txt` + `*.vstat.txt`（脚本与七场原件）。
+
+测试经验：H1 七场主机日志里 Adjusted capture rate 一行 0 条，按卡面记『未出现』，不填推测值——没读到就不写数，避免把推测当读数。
