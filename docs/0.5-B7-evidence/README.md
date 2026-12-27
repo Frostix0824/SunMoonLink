@@ -68,7 +68,7 @@ $env:SML_HASH_FRAMES = '1'
 | `step1/step1-cmd-before.txt` | 改动前（`git stash` 回 HEAD）同条件一场的 core 命令行 |
 | `step1/step1-cmd-after.txt` | 改动后同条件一场的 core 命令行（默认不设任何变量） |
 | `step1/step1-cmd-armed.txt` | 设了 `SML_DUMP_BACK` 后的 core 命令行 |
-| `b7-core-keylines.log` | 本场 core 关键行（FOLLOW / 协商 / VSTAT / dump / rectcheck） |
+| `b7-core-keylines.txt` | 本场 core 关键行（FOLLOW / 协商 / VSTAT / dump / rectcheck） |
 | `dumpback/` | 回读帧：`back_001.bmp+png`（首帧全黑）、`back_359.bmp+png`（有内容） |
 | `conv/` | 视频处理器转换帧 `conv_0/1/2.png`（2560×1440） |
 | `round1..round5/` | 5 轮复现的截图 + `r*_zorder.txt`（窗口 z 序快照） |
