@@ -97,3 +97,16 @@ $env:SML_HASH_FRAMES = '1'
 | `ball/dump/` | `--dump-back` 落盘目录（BMP 已清，图已拷成 PNG） |
 | `scripts/ballinput.ps1` | SendInput 真实点球（`SetCursorPos` 对浮层窗无效，见判词「怎么点的」） |
 | `scripts/do-session.ps1` / `run-rounds.ps1` / `gen-timeline.ps1` / `weval.js` | 一场四路取证 / 5 轮循环 / 时间线生成 / 按 URL 选页做 CDP eval |
+
+## 七、0.5-B7-3 帧率定责（`fps/`）
+
+主测场 FROSTIX → A 机（198.51.100.x 直连）三场、对照台两场（TC572 → FROSTIX 经 EasyTier、A 机 → FROSTIX 局域网），每场 1920×1080@60 HEVC、三个取证口全关。判词 K1/K2/K3 三支判据逐条不成立，记未验证交回。
+
+| 路径 | 内容 |
+| --- | --- |
+| `fps/结论.md` | 三路读数并列、K1/K2/K3 逐条核对、B1/B2 差异表、验收三态、限制与未验证 |
+| `fps/对照台.md` | 两场对照台明细、被控端 NVENC 采样、FROSTIX 主机日志原样行、两场并列表 |
+| `fps/core-main.txt` / `core-main-raw.txt` / `core-codec.txt` | 主测场三场的客户端 core 日志（VSTAT 全字段） |
+| `fps/gpu-codec.csv` | A 机 AMF `engtype_video codec 0`（sunshine.exe pid 5240）46 样本，会话期 19.18–20.01% |
+| `fps/gpu-nvenc.csv` | FROSTIX NVENC `engtype_videoencode`（sunshine.exe pid 11212）39 样本，会话期 8.38–9.59% |
+| `fps/ping.txt` | FROSTIX → A 机 40 包 ping 原文（0 丢包、0ms） |
