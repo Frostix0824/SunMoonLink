@@ -3498,26 +3498,52 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                                               VIDEO_FORMAT_AV1_HIGH8_444 |
                                               VIDEO_FORMAT_AV1_HIGH10_444)) != 0;
         const bool wantHdr = (videoFormats & VIDEO_FORMAT_MASK_10BIT) != 0;
-        /* 0.3-06y strict：用户显式指定了单一编码（--codec av1|hevc|h264）时，
-           主机 /serverinfo 的 codecModes 里没有这个家族就**报错终止**（退出码 24），
-           绝不静默降到下一个——「客户端请求的编码」必须等于「主机实际跑的编码」。
-           这条分支只负责这一件事：不降级、不重试、不换码率。auto / --codec-order 不走这里。 */
+        /* 0.3-06y strict / 0.5-B4 修订：用户显式指定了单一编码（--codec av1|hevc|h264）时，
+           主机 /serverinfo 的 codecModes 里没有这个家族，就按固定链 av1 → hevc → h264 往下退一档，
+           退到第一个主机报了位的家族，并打一行供 main 解析的 fallback 日志；
+           退到底（连 h264 位都没有）才报错终止（退出码 24）。
+           0.5-B4 口径变更：不再保证「客户端请求的编码 = 主机实际跑的编码」，显式档允许降一档并提示一次；
+           0.3-06y 那条「必须相等」的红线在本条被推翻（拍板见 docs/0.5-B4-evidence/结论.md）。
+           降档只对本次会话生效，不改用户设置、不写盘。auto / --codec-order 不走这里。 */
         if (g_codecExplicit) {
             const bool wantAv1 = (videoFormats & FAM_AV1) != 0;
             const bool wantHevc = (videoFormats & FAM_HEVC) != 0;
+            const std::string reqFam = wantAv1 ? "av1" : (wantHevc ? "hevc" : "h264");
             const bool hostOk = wantAv1 ? ((si.codecModes & HOST_AV1) != 0)
                                         : (wantHevc ? ((si.codecModes & HOST_HEVC) != 0)
                                                     : ((si.codecModes & HOST_H264) != 0));
-            if (!hostOk) {
-                std::printf("CODEC strict fail=%s host_support=no (codecModes=0x%x)\n",
-                            g_codecName.c_str(), si.codecModes);
-                std::printf("  终止会话：--codec %s 是显式指定的编码，主机没报这个家族，"
-                            "不许换成别的编码（退出码 24）\n", g_codecName.c_str());
+            if (hostOk) {
+                std::printf("CODEC strict ok=%s (codecModes=0x%x)\n", g_codecName.c_str(), si.codecModes);
                 std::fflush(stdout);
-                return 24;
+            } else {
+                std::printf("CODEC strict fail=%s host_support=no (codecModes=0x%x)\n",
+                            reqFam.c_str(), si.codecModes);
+                // 固定链里排在请求家族后面的那些；h264 是地板，没有更低的档
+                const char* kChain[3] = { "av1", "hevc", "h264" };
+                const int startIdx = (reqFam == "av1") ? 1 : (reqFam == "hevc" ? 2 : 3);
+                std::string chosen;
+                for (int i = startIdx; i < 3; ++i) {
+                    const std::string fam = kChain[i];
+                    const bool ok = (fam == "av1")   ? ((si.codecModes & HOST_AV1) != 0)
+                                  : (fam == "hevc")  ? ((si.codecModes & HOST_HEVC) != 0)
+                                                     : ((si.codecModes & HOST_H264) != 0);
+                    if (ok) { chosen = fam; break; }
+                    std::printf("CODEC strict fallback skip=%s host_support=no (codecModes=0x%x)\n",
+                                fam.c_str(), si.codecModes);
+                }
+                if (chosen.empty()) {
+                    std::printf("  终止会话：--codec %s 是显式指定的编码，主机连能退档的家族都没报，"
+                                "没有任何可用编码（退出码 24）\n", g_codecName.c_str());
+                    std::fflush(stdout);
+                    return 24;
+                }
+                videoFormats = BuildVideoFormatMask(chosen, want444 ? 444 : 420, wantHdr);
+                std::printf("CODEC strict fallback from=%s to=%s (codecModes=0x%x)\n",
+                            reqFam.c_str(), chosen.c_str(), si.codecModes);
+                std::printf("  显式编码降档：主机没报 %s，本次会话改用 %s（只本次生效，下次仍按你的设置请求）\n",
+                            reqFam.c_str(), chosen.c_str());
+                std::fflush(stdout);
             }
-            std::printf("CODEC strict ok=%s (codecModes=0x%x)\n", g_codecName.c_str(), si.codecModes);
-            std::fflush(stdout);
         } else if (!g_codecOrder.empty()) {
             /* 0.3-40：按用户给的顺序挨个看主机报的能力。只请求一个家族，主机再按 SDP 协商；
                主机没报的家族直接跳过并写日志——顺序是「先试谁」，不是「一定能给」。

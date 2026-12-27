@@ -725,7 +725,8 @@ const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statu
 const sessionProcs = new Set();
 
 // 串流子进程退出码 → 界面 reason（0.1.3-07）。21=初始化超时/未出帧，主进程据此给界面发 init_timeout。
-// 0.3-06y：24=用户指定了单一编码但主机不支持（core 的 strict 分支），会话按错误终止、不降级也不重连。
+// 0.3-06y / 0.5-B4：24=用户指定了单一编码、主机连能退档的家族都没报（core 的 strict 分支退到底）。
+// 0.5-B4 起显式编码允许按 av1→hevc→h264 退一档并提示一次，24 只在这条链全空时出现。
 const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout', 23: 'session_lost', 24: 'codec_unsupported' };
 
 /* 0.3-24：初始化超时的原因（core 的 detail= 字段）。退出码 21 只说"超时"，
@@ -745,9 +746,10 @@ function readCoreInitDetail(logPath) {
   return { detail, text: STREAM_INIT_DETAIL_TEXT[detail] || '' };
 }
 
-/* 0.3-06y：core 的 strict 分支（--codec 指定了单一编码、主机 codecModes 里没有）会打一行
-   「CODEC strict fail=<fam> …」并以退出码 24 结束。这里把那个编码名读出来给界面/日志，
-   别让用户看到一个「exit code 24」还得自己去翻 core 日志。 */
+/* 0.3-06y / 0.5-B4：core 的 strict 分支（--codec 指定了单一编码、主机 codecModes 里没有）
+   已经改成「按 av1 → hevc → h264 固定链退一档并打 fallback 行」；退出码 24 现在只在
+   「连能退档的家族都没有」时出现。这里把那个编码名读出来给界面/日志，别让用户看到
+   「exit code 24」还得自己去翻 core 日志。 */
 const CODEC_FAMILY_TEXT = { av1: 'AV1', hevc: 'HEVC（H.265）', h264: 'H.264' };
 function readCodecStrictFail(logPath) {
   const tail = readCoreLogTail(logPath, 40);
@@ -755,7 +757,8 @@ function readCodecStrictFail(logPath) {
   return m ? m[1] : '';
 }
 function codecFailText(fam) {
-  return `主机不支持所选编码 ${CODEC_FAMILY_TEXT[fam] || fam || '（未知）'}，会话已终止（不会自动换成别的编码）`;
+  const req = fam ? `所选编码 ${CODEC_FAMILY_TEXT[fam] || fam}` : '所选编码';
+  return `主机不支持任何可用编码（${req} 也不在主机能力里），会话已终止`;
 }
 
 /* 0.3-24：core 的就绪口径改成「解码出第 1 帧」（不再要求已经显示）。
@@ -1395,6 +1398,28 @@ function startStatusWatch(key) {
           cur.readySeen = true;
           clearRevokedByHost(sessHost, 'stream_ok');
           if (cur.av1Timer) { clearTimeout(cur.av1Timer); cur.av1Timer = null; }
+          /* 0.5-B4：显式编码被主机拒、core 按固定链退了一档时，就绪后读一次 core 日志尾，
+             命中 fallback 行就推一条一次性提示（同一会话只推一次，不刷屏）。
+             提示只描述「本次会话用了哪个」，不回写用户设置、不影响下一场请求。 */
+          if (!cur.codecFallbackNoticed) {
+            cur.codecFallbackNoticed = true;
+            // 先用这一拍已经读到的日志尾（64KB，覆盖整场），再退回按行读——fallback 行是连接前打的，
+            // 只读 40 行会被后面的音频/适配器行挤出去。
+            const pat = /CODEC strict fallback from=(av1|hevc|h264) to=(av1|hevc|h264)/;
+            const fb = text.match(pat) || (readCoreLogTail(cur.logPath, 200) || '').match(pat);
+            if (fb) {
+              const fromTxt = CODEC_FAMILY_TEXT[fb[1]] || fb[1];
+              const toTxt = CODEC_FAMILY_TEXT[fb[2]] || fb[2];
+              appLog('INFO', `显式编码降档 key=${key} from=${fb[1]} to=${fb[2]}（主机 codecModes 没报 ${fb[1]}）`);
+              if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.send('render:notice', {
+                  key,
+                  message: `主机不支持 ${fromTxt}，本次已自动改用 ${toTxt}；下次仍按你的设置请求 ${fromTxt}`,
+                  level: 'warn'
+                });
+              }
+            }
+          }
           /* 0.3-42 T04.1：首帧真到了才发 confirm —— 这是看门狗唯一的 disarm 依据，
              绝不在「连接建立/协商完成」就提前发（那样黑屏也 disarm 了，兜底等于没有）。 */
           if (!cur.vddConfirmSent && vddArmed && vddArmed.host) {

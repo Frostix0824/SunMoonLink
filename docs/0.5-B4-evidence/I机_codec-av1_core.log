@@ -1,0 +1,30 @@
+AUDIO panel: muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo audioConfiguration=0x302ca
+smcore T05-B  host=192.0.2.21 pin=****  1920x1080@60 10000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=10000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 6988 kbps
+  ipc watch -> 恢复输入
+  ipc rect -> 0,134 1200x672
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-0a46d4c6b5425f1d）
+  uniqueid     : 0a46d4c6b5425f1d
+  设备名       : SunMoonLink-FROSTIX
+  证书 CN      : SunMoonLink-0a46d4c6b5425f1d
+  证书指纹     : 53:3C:D2:23:BF:C1:BD:AB:15:79:29:56:33:F2:1C:68:34:1F:A4:67:03:5F:5A:92:30:3B:D1:16:5D:4F:38:96（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+[SMLServerInfo] attempt=1/5 elapsed_ms=62 ok=1 err=-
+  主机         : TC572 (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x180301)
+  已配对       : 是
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554
+  MTU 探测     : 接口 MTU=65535，实测路径 MTU=1350（ICMP+DF）-> packetSize=1310（总包 1350 字节）
+CODEC strict fail=av1 host_support=no (codecModes=0x180301)
+CODEC strict fallback from=av1 to=hevc (codecModes=0x180301)
+  显式编码降档：主机没报 av1，本次会话改用 hevc（只本次生效，下次仍按你的设置请求）
+  /launch OK
+  /launch 没有给出 RTSP 会话
+
+失败。非交互模式（stdin 不是控制台）：不等待重试，直接退出，由主进程按退出码分类
+

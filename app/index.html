@@ -1795,7 +1795,8 @@ const S = {
   codec:['H.264'],
   /* 0.3-06y：编码格式的唯一权威字段（落盘 config.codecMode）。
      'auto' = 按下面的 codecOrder 顺序挨个试；'av1'/'hevc'/'h264' = 只请求这一种。
-     单选模式下发 --codec（不带 --codec-order），主机不支持就报错终止，不静默换编码。
+     单选模式下发 --codec（不带 --codec-order），主机没报这个家族就按 av1→hevc→h264 固定链退一档并提示一次
+    （0.5-B4 口径变更，见 docs/0.5-B4-evidence/结论.md）。
      codec:['H.264'] 那一行是 0.2 时代的老数组，0.3-40 起没有读者，只为兼容旧配置留着。 */
   codecMode:'auto',
   /* 0.3-04：解码器优先级列表的唯一数据源。硬解在前、软件在后是默认；
@@ -2611,7 +2612,7 @@ const SET_DEFS = {
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
     ${row('编码加速（本机被控端）','自动会按 NVENC → AMF → QSV → 软件 依次尝试，失败自动退下一个；不能指定同族里的具体哪块显卡。', `<select class="sel" data-encfamily>${encOptions().map(o=>`<option value="${o.v}"${encCur()===o.v?' selected':''}>${esc(encOptText(o))}</option>`).join('')}</select>`)}
     ${row('解码方式','自动：先硬解，失败回退软解；仅硬解：只用硬解，失败直接报错，不退回软解；仅软解：强制 CPU 软解', seg('decMode',['自动','仅硬解','仅软解'], decModeText()))}
-    ${row('编码格式','自动＝按下面的顺序挨个试；选定某一项＝只请求这一种，主机不支持就报错停止，不会偷偷换成别的', seg('codecMode',['自动','AV1','HEVC','H.264'], codecModeText()))}
+    ${row('编码格式','自动＝按下面的顺序挨个试；选定某一项＝只请求这一种，主机没报这一家就自动退到下一档（AV1→HEVC→H.264）并提示一次', seg('codecMode',['自动','AV1','HEVC','H.264'], codecModeText()))}
     ${row('优先请求的编码格式','只在「自动」下生效：按顺序先试谁，主机不支持就退到下一个', `<button class="btn-mini" data-act="resetAv1">重新检测解码能力</button>`)}
     ${codecOrderRows()}
   `},
@@ -3837,7 +3838,7 @@ function decModeOf(){
 }
 function decModeText(){ return DEC_MODE_TEXT[decModeOf()]; }
 /* 0.3-06y：编码格式（格式轴的唯一权威）。四档：自动 = 按顺序试；其余 = 只要这一种。
-   「自动」走 --codec-order；单选走 --codec，主机不支持就报错，不静默换。 */
+   「自动」走 --codec-order；单选走 --codec，主机没报这一家就按固定链退一档（0.5-B4）。 */
 const CODEC_MODE_KEYS = ['auto','av1','hevc','h264'];
 const CODEC_MODE_LABEL = { auto:'自动', av1:'AV1', hevc:'HEVC', h264:'H.264' };
 const CODEC_MODE_MAP = { '自动':'auto', 'AV1':'av1', 'HEVC':'hevc', 'H.264':'h264' };
@@ -3865,7 +3866,7 @@ function codecOrderRows(){
   const fixed = codecModeOf() !== 'auto';
   const head = fixed
     ? `<p class="panel-note">当前「编码格式」是固定的 <b>${codecModeText()}</b>：启动只带这一个编码，
-       下面这个顺序<b>不参与决策</b>（主机不支持就报错停止，不会退到下一个）。改回「自动」它才生效。</p>`
+       下面这个顺序<b>不参与决策</b>（主机没报所选的这一家时，按 AV1→HEVC→H.264 固定链退一档）。改回「自动」它才按这个顺序试。</p>`
     : '';
   return head + list.map((c,i)=>{
     const last = i === list.length - 1;
@@ -3916,7 +3917,7 @@ function videoRequestOptions(dev){
   // 0.3-14：自定义档直接取用户填的 Mbps ×1000，原值透传，不套 min(...) 也不取整
   else if(bps === BPS_CUSTOM && bpsCustomMbps()) o.bitrate = bpsCustomKbps();
   /* 0.3-06y：格式轴只有一条规则——固定编码就只报这一个（--codec），自动才报顺序（--codec-order）。
-     两者互斥，绝不同时下发；core 侧 --codec 是 strict，主机不支持就报错，不静默换。 */
+     两者互斥，绝不同时下发；core 侧 --codec 是 strict，主机没报这一家就按固定链退一档并提示一次（0.5-B4）。 */
   const cmode = codecModeOf();
   if(cmode === 'auto') o.codecOrder = codecOrderCur();
   else o.codec = cmode;
