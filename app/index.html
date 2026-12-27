@@ -2254,20 +2254,18 @@ function viewHost(){
       </div>
       <div class="fold-b"><div class="fb-in">
         <div class="panel" style="margin-top:8px">
-          ${row('分辨率', '沿用设置 = 跟着设置页那个值变；要单独给这台设备定就选具体档位',
+          ${row('分辨率', '沿用设置 = 跟着设置页那个值变；要单独给这台设备定就选具体档位；跟随被控端 = 固定按 1920×1080 请求',
             `<select class="sel" data-pref="res" data-dev="${d.id}">
               <option value="inherit"${pref.res.mode===PREF_INHERIT?' selected':''}>沿用设置（${esc(setResLabel())}）</option>
-              <option value="follow"${pref.res.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
-              ${Object.keys(RES_MAP).map(v=>`<option value="${v}"${pref.res.mode===PREF_OWN&&pref.res.val===v?' selected':''}${disOpt(resDis(v))}>本设备 ${v}</option>`).join('')}
+              <option value="${PREF_FOLLOW}"${pref.res.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
+              ${Object.keys(RES_MAP).map(v=>`<option value="${v}"${pref.res.mode===PREF_OWN&&pref.res.val===v?' selected':''}${disOpt(resDis(v))}>${resLabel(v)}</option>`).join('')}
             </select>`)}
-          ${row('帧率', '同样三选：沿用设置 / 本设备单独设 / 跟随被控端，两维互不影响',
+          ${row('帧率', '同样三选：沿用设置 / 单独设 / 跟随被控端，两维互不影响',
             `<select class="sel" data-pref="fps" data-dev="${d.id}">
               <option value="inherit"${pref.fps.mode===PREF_INHERIT?' selected':''}>沿用设置（${esc(setFpsLabel())}）</option>
-              <option value="follow"${pref.fps.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
-              ${Object.keys(FPS_MAP).map(v=>`<option value="${v}"${pref.fps.mode===PREF_OWN&&pref.fps.val===v?' selected':''}${disOpt(fpsDis(v))}>本设备 ${v}</option>`).join('')}
+              <option value="${PREF_FOLLOW}"${pref.fps.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
+              ${Object.keys(FPS_MAP).map(v=>`<option value="${v}"${pref.fps.mode===PREF_OWN&&pref.fps.val===v?' selected':''}${disOpt(fpsDis(v))}>${fpsLabel(v)}</option>`).join('')}
             </select>`)}
-          ${row('分辨率实际', '', `<span class="ival">${esc(prefResText(pref))}</span>`)}
-          ${row('帧率实际', '', `<span class="ival">${esc(prefFpsText(pref))}</span>`)}
           ${row('记录位置', '只记在本机，不推对端、不进 core', `<span class="ival">本机</span>`)}
         </div>
       </div></div>
@@ -2606,8 +2604,8 @@ function refreshAudioCaps(force){
 
 const SET_DEFS = {
   video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', t:'（部分功能）', body:()=>`
-    ${row('分辨率','跟随被控端时以对方桌面为准', `<select class="sel" data-opt="res">${RES_LIST.map(o=>`<option${opt('res','跟随被控端')===o?' selected':''}${disOpt(resDis(o))}>${o}</option>`).join('')}</select>`)}
-    ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${FPS_LIST.map(o=>`<option${opt('fpsSel','跟随被控端')===o?' selected':''}${disOpt(fpsDis(o))}>${o}</option>`).join('')}</select>`)}
+    ${row('分辨率','跟随被控端时固定按 1920×1080 请求', `<select class="sel" data-opt="res">${RES_LIST.map(o=>`<option value="${o}"${opt('res','跟随被控端')===o?' selected':''}${disOpt(resDis(o))}>${resLabel(o)}</option>`).join('')}</select>`)}
+    ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${FPS_LIST.map(o=>`<option value="${o}"${opt('fpsSel','跟随被控端')===o?' selected':''}${disOpt(fpsDis(o))}>${fpsLabel(o)}</option>`).join('')}</select>`)}
     ${row('码率',`<span id="bpsReq">${bpsReqText()}</span>`, `<select class="sel" data-opt="bps">${BPS_LIST.map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
@@ -2871,10 +2869,9 @@ function renderFloatMenus(){
 /* 0.3-13：原来这里那张帧率档位表（跟随被控端 / 60 / 120 / 144 / 165）已删除。
    它是帧率的第二份档位表，且正好写进了 FPS_MAP 里没有的 144/165 —— 这就是「选了不传参」的根源。
    现在帧率档位只认 FPS_LIST 一份，删掉这里也就没有第二处可漂移了。 */
-const fpsLabel = () => {
-  const v = opt('fpsSel','跟随被控端');
-  return /帧/.test(v) ? v.replace(/\s*帧/,' fps') : '144 fps';
-};
+/* 0.5-B3：原来的 fpsLabel() 是 0.3-13 之前那张帧率表留下的旧显示函数（把 '60 帧' 写成 '60 fps'），
+   全仓已经没有调用方；0.5-B3 要新增同名翻译函数 fpsLabel(v)，同名 const 会直接语法错误，
+   所以这里把死函数删掉，翻译函数统一放到 RES_MAP / FPS_MAP 旁边（见 3666 附近）。 */
 
 function rSw(label,key,on,hint){
   return `<div class="rr"><span class="rl">${label}</span><div class="rc">`
@@ -2893,12 +2890,12 @@ function rChips(label,list,cur,key,unsup){
 }
 /* 0.3-13：dis 是可选的第 5 个参数——一个 o => 不可选原因 的函数，
    返回非空字符串就把该项置灰并写 title。分辨率/帧率用它做「本机跑不动」的置灰。 */
-function rSel(label,key,list,def,dis){
+function rSel(label,key,list,def,dis,labelFn){
   // 0.3-21：dec 这一档要过一遍旧文案翻译，否则老配置读回来时下拉会落到「自动」而不是真实那一档
   const cur = key === 'dec' ? decOpt() : opt(key,def);
   return `<div class="rr"><span class="rl">${label}</span><div class="rc">`
     + `<select class="rsel" data-opt="${key}">`
-    + list.map(o=>`<option${cur===o?' selected':''}${disOpt(dis?dis(o):'')}>${o}</option>`).join('')
+    + list.map(o=>`<option value="${o}"${cur===o?' selected':''}${disOpt(dis?dis(o):'')}>${labelFn?labelFn(o):o}</option>`).join('')
     + `</select></div></div>`;
 }
 /* 0.3-04 第二刀：串流画质菜单里删掉「编码显卡」这一行。
@@ -2988,8 +2985,8 @@ const SUB_MAP = {
 /* 音质档位：高 24 位 / 48000 Hz；中 16 位 / 48000 Hz；低 16 位 / 44100 Hz */
 const RMENUS = {
   quality: () => `<div class="mt">画质</div>
-    ${rSel('分辨率','res',RES_LIST,'跟随被控端',resDis)}
-    ${rSel('帧率','fpsSel',FPS_LIST,'跟随被控端',fpsDis)}
+    ${rSel('分辨率','res',RES_LIST,'跟随被控端',resDis,resLabel)}
+    ${rSel('帧率','fpsSel',FPS_LIST,'跟随被控端',fpsDis,fpsLabel)}
     ${rSel('码率','bps',BPS_LIST,'自动')}
     ${opt('bps','自动') === BPS_CUSTOM && bpsCustomMbps() ? `<div class="rhint">自定义 ${bpsCustomMbps()} Mbps = ${bpsCustomKbps()} kbps（原值透传，不封顶）</div>` : ''}
     ${rSw('HDR','hdr',S.tg.hdr)}
@@ -3665,6 +3662,11 @@ const RES_MAP = { '720P':[1280,720], '1080P':[1920,1080], '2K':[2560,1440], '4K'
 const FPS_MAP = { '30 帧':30, '60 帧':60, '90 帧':90, '120 帧':120, '144 帧':144, '165 帧':165, '180 帧':180, '240 帧':240 };
 const BPS_MAP = { '2 Mbps':2000, '5 Mbps':5000, '10 Mbps':10000, '20 Mbps':20000, '40 Mbps':40000, '80 Mbps':80000 };
 
+/* 0.5-B3：显示名的唯一翻译出口（只换字，键与字符串一个字都不动）。
+   '720P' → 1280×720，'60 帧' → 60；表里没有的值（跟随被控端 / 跟随控制端）原样返回。 */
+const resLabel = (v) => RES_MAP[v] ? `${RES_MAP[v][0]}×${RES_MAP[v][1]}` : v;
+const fpsLabel = (v) => FPS_MAP[v] ? String(FPS_MAP[v]) : v;
+
 /* ===== 0.3-13：画质档位的唯一数据源 =====
    设置页「视频」、会话功能菜单「画质」、设备详情页三处下拉全部从这里取，
    增删档位只改这三行，不许再写 inline 数组（2394 行那张会话菜单专用表已删）。
@@ -3682,7 +3684,8 @@ const BPS_LIST = ['自动','2 Mbps','5 Mbps','10 Mbps','20 Mbps','40 Mbps','80 M
 /* ===== 0.3-13：置灰（分辨率 + 帧率）=====
    分辨率按「本机物理像素」判断，不能拿 CSS 像素：150% 缩放下 screen.width 是 2560，
    乘上 devicePixelRatio 才是真正的 3840。恰好等于屏宽高不算超（用 >，不用 >=）。
-   「跟随被控端 / 跟随控制端」没有固定像素，永不置灰。 */
+   「跟随被控端 / 跟随控制端」不按本机屏判断，永不置灰（跟随被控端实际固定请求 1920×1080，
+   由客户端 core 缺省值决定，不随对方当前屏变化）。 */
 const capsW = () => Math.round(screen.width * (window.devicePixelRatio || 1));
 const capsH = () => Math.round(screen.height * (window.devicePixelRatio || 1));
 const resOver = (v) => { const px = RES_MAP[v]; return !!px && px[0] * px[1] > capsW() * capsH(); };
@@ -3724,16 +3727,20 @@ function normTierOpts(){
 }
 
 /* ---- 0.2-15：按设备记住的串流画面（分辨率 / 帧率两维独立，各三态） ---- */
-const PREF_FOLLOW = '跟随被控端';     // 「跟随被控端」= 不传参，交给被控端按它当前那块屏走
+const PREF_FOLLOW = '跟随被控端';     // 「跟随被控端」= 不传 --width/--height，由 core 取缺省 1920×1080（不是读对方当前屏）
 const PREF_INHERIT = 'inherit';       // 沿用设置页当前值（跟着设置变）
-const PREF_OWN = 'own';               // 本设备单独设
+const PREF_OWN = 'own';               // 单独设（只对这台设备生效）
 /** 把配置里那两维读成 {mode,val}；从没设过 / 脏数据一律按「沿用设置」（默认沿用设置） */
+/* 0.5-B3：跟随态在盘上是 'follow'（main\config.js 的 STREAM_MODES 只认 inherit/own/follow，
+   渲染层传过去的 '跟随被控端' 会被它归一成 'follow'），所以读回时两种写法都要认——
+   只认中文的话，重启后「跟随被控端」永远读成「沿用设置」。 */
+const PREF_FOLLOW_DISK = 'follow';
 function prefOf(id){
   const p = (S.streamPrefs && S.streamPrefs[id]) || {};
   const pick = (mode, val, presets) => {
     if(mode === PREF_OWN && typeof val === 'string' && presets[val]) return { mode:PREF_OWN, val };
     if(mode === PREF_INHERIT) return { mode:PREF_INHERIT, val:null };
-    if(mode === PREF_FOLLOW) return { mode:PREF_FOLLOW, val:null };
+    if(mode === PREF_FOLLOW || mode === PREF_FOLLOW_DISK) return { mode:PREF_FOLLOW, val:null };
     if(p.followHost !== undefined) return p.followHost === false ? { mode:PREF_OWN, val } : { mode:PREF_FOLLOW, val:null };
     return { mode:PREF_INHERIT, val:null };
   };
@@ -3745,19 +3752,47 @@ function persistStreamPrefs(){
     if(api && api.config) api.config.set({ streamPrefs: S.streamPrefs }).catch(()=>{});
   }catch(_){ /* 写盘失败不影响本次会话 */ }
 }
-/* 设置页当前值：沿用设置时要把它原样写出来，用户才知道「沿用」到底是多少 */
-const setResLabel = () => opt('res', PREF_FOLLOW);
-const setFpsLabel = () => opt('fpsSel', PREF_FOLLOW);
+/* 0.5-B3：旧脏值的一次性纠正。
+   设备详情页那个 <option value="follow"> 缺陷（A4/A7）会把「跟随被控端」存成
+   {resMode:'own', res:'follow'}（fps 是 {fpsMode:'own', fps:'follow'}），
+   prefOf() 读回时因为 'follow' 不在 RES_MAP/FPS_MAP 里，会被收敛成「沿用设置」——
+   用户点了跟随、界面却显示沿用，这就是本次要修的真缺陷。
+   这里只在内存里归一成 {mode:PREF_FOLLOW, val:null}，并且写回配置一次；
+   只认这一个脏值，正常档位（'720P'/'1080P'/'2K'/'4K'、'30 帧'…'240 帧'）一律不动。 */
+function migrateStreamPrefsDirty(){
+  const prefs = S.streamPrefs;
+  if(!prefs || typeof prefs !== 'object') return false;
+  let changed = false;
+  const fix = (p, mk, mv) => {
+    if(p && p[mk] === PREF_OWN && p[mv] === 'follow'){
+      p[mk] = PREF_FOLLOW;
+      p[mv] = null;
+      changed = true;
+    }
+  };
+  for(const id of Object.keys(prefs)){
+    const p = prefs[id];
+    if(!p || typeof p !== 'object') continue;
+    fix(p, 'resMode', 'res');
+    fix(p, 'fpsMode', 'fps');
+  }
+  if(changed) persistStreamPrefs();
+  return changed;
+}
+/* 设置页当前值：沿用设置时要把它原样写出来，用户才知道「沿用」到底是多少。
+   0.5-B3：这里返回的是显示名（纯数值），持久化值仍然是 '1080P' / '60 帧'。 */
+const setResLabel = () => resLabel(opt('res', PREF_FOLLOW));
+const setFpsLabel = () => fpsLabel(opt('fpsSel', PREF_FOLLOW));
 
 /* 策略文案：每维一行，必须带具体数值，不用「记住 / 跟随」这种没出处的写法 */
-const prefResText = (p) => p.res.mode === PREF_OWN ? `本设备单独设为 ${p.res.val}`
+const prefResText = (p) => p.res.mode === PREF_OWN ? `单独设为 ${resLabel(p.res.val)}`
   : p.res.mode === PREF_FOLLOW ? '跟随被控端' : `沿用设置 ${setResLabel()}`;
-const prefFpsText = (p) => p.fps.mode === PREF_OWN ? `本设备单独设为 ${p.fps.val}`
+const prefFpsText = (p) => p.fps.mode === PREF_OWN ? `单独设为 ${fpsLabel(p.fps.val)}`
   : p.fps.mode === PREF_FOLLOW ? '跟随被控端' : `沿用设置 ${setFpsLabel()}`;
 /* 折叠标题右边的摘要：一眼看出两维现在各是什么 */
 const prefSummary = (p) => {
-  const one = (d) => d.mode === PREF_OWN ? d.val : d.mode === PREF_FOLLOW ? '跟随' : '沿用';
-  return `${one(p.res)} · ${one(p.fps)}`;
+  const one = (d,fn) => d.mode === PREF_OWN ? fn(d.val) : d.mode === PREF_FOLLOW ? '跟随' : '沿用';
+  return `${one(p.res,resLabel)} · ${one(p.fps,fpsLabel)}`;
 };
 /* 改某一维：'inherit' / 'follow' / 具体预设名 */
 function setStreamPref(id, key, val){
@@ -3772,9 +3807,9 @@ function setStreamPref(id, key, val){
   S.streamPrefs[id] = next;
   persistStreamPrefs(); render();
   const name = key === 'res' ? '分辨率' : '帧率';
-  if(val === PREF_FOLLOW) toast(`${name}改为跟随被控端 · 每次按对方当前屏走`);
+  if(val === PREF_FOLLOW) toast(`${name}改为跟随被控端 · 固定按 1920×1080 请求`);
   else if(val === PREF_INHERIT) toast(`${name}回到沿用设置（${key === 'res' ? setResLabel() : setFpsLabel()}）`);
-  else toast(`${name}已改为本设备单独设：${val}`);
+  else toast(`${name}已改为单独设：${key === 'res' ? resLabel(val) : fpsLabel(val)}`);
 }
 /* 0.3-13：BPS_MAP 已上移到 RES_MAP / FPS_MAP 旁边（档位三张映射表放一处），这里不再重复定义 */
 /* 0.3-21 S1.3：这个下拉里前三项真正控制的是「跟被控端协商哪种编码格式」（→ --codec），
@@ -3856,7 +3891,7 @@ function decOpt(){
 }
 
 function videoRequestOptions(dev){
-  /* 0.2-15：分辨率与帧率两维独立，各自三态（沿用设置 / 本设备单独设 / 跟随被控端）。
+  /* 0.2-15：分辨率与帧率两维独立，各自三态（沿用设置 / 单独设 / 跟随被控端）。
      要求钉死：分辨率是 width + height 一对，跟随就两个都不传；帧率跟随就不传 --fps。
      绝不因为「其中一维跟随」就把另一维也一起丢掉。 */
   const pref = prefOf(dev && dev.id);
@@ -3875,7 +3910,7 @@ function videoRequestOptions(dev){
     o.width = Math.round(screen.width * dpr);
     o.height = Math.round(screen.height * dpr);
     o.label = '跟随控制端';
-  } else { o.label = '跟随被控端'; }   // 跟随：width/height 一个都不传，落哪块屏由被控端决定
+  } else { o.label = '跟随被控端'; }   // 跟随：width/height 一个都不传 → core 缺省 1920×1080（不读对方当前屏）
   if(FPS_MAP[fpsSel]) o.fps = FPS_MAP[fpsSel];   // 否则（跟随 / 跟随控制端）不传 --fps
   if(BPS_MAP[bps]) o.bitrate = BPS_MAP[bps];
   // 0.3-14：自定义档直接取用户填的 Mbps ×1000，原值透传，不套 min(...) 也不取整
@@ -6731,6 +6766,8 @@ try{
   }
 }catch(_){}
 if (typeof normScale === 'function') normScale();   // 0.2-13：老配置 scale=200 先钳到 175，滑块才不会停在档位外
+/* 0.5-B3：先纠正旧脏值（{resMode:'own',res:'follow'} → 跟随被控端），再让任何渲染读到它 */
+if (typeof migrateStreamPrefsDirty === 'function') migrateStreamPrefsDirty();
 /* 0.2-15：开屏先问一次本屏哪几档装得下（首屏那时窗口尺寸已由主进程定好） */
 if (typeof refreshScaleAvail === 'function') refreshScaleAvail();
 /* 0.3-13：① 老配置里本轮已删掉的档位先收敛（否则下拉显示第一项、实际按旧值走）；
