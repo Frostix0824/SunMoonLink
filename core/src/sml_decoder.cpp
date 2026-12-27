@@ -116,31 +116,18 @@ bool Decoder::CreateHwDevice(std::string* err) {
 }
 
 bool Decoder::CreateFramesContext(int w, int h, bool tenBit, std::string* err) {
-    framesRef_ = av_hwframe_ctx_alloc(devRef_);
-    if (!framesRef_) {
-        *err = "av_hwframe_ctx_alloc failed";
-        return false;
-    }
-    AVHWFramesContext* fc = (AVHWFramesContext*)framesRef_->data;
-    fc->format = AV_PIX_FMT_D3D11;
-    fc->sw_format = tenBit ? AV_PIX_FMT_P010 : AV_PIX_FMT_NV12;   // Main10 -> P010 (10-bit 4:2:0)
-    fc->width = w;
-    fc->height = h;
-    // Must be > 0: FFmpeg's d3d11va decoder needs one array texture to decode into.
-    poolSize_ = (w * h > 3000 * 2000) ? 20 : 24;
-    fc->initial_pool_size = poolSize_;
-    AVD3D11VAFramesContext* fh = (AVD3D11VAFramesContext*)fc->hwctx;
-    fh->BindFlags = D3D11_BIND_DECODER | D3D11_BIND_SHADER_RESOURCE;
-    fh->MiscFlags = 0;
-    int ret = av_hwframe_ctx_init(framesRef_);
-    if (ret < 0) {
-        *err = "av_hwframe_ctx_init: " + AvErr(ret);
-        LOGE("%s", err->c_str());
-        av_buffer_unref(&framesRef_);
-        return false;
-    }
-    LOGI("hw frame pool: %dx%d %s, %d slices, decoder|shader-resource", w, h,
-         tenBit ? "P010(10bit)" : "NV12", poolSize_);
+    (void)w; (void)h; (void)tenBit;
+    // 0.5-B2 乙案：不再自己造解码池。
+    // FFmpeg 的 d3d11va 解码器按编码器要求自建池（1080p HEVC -> 1920x1152、28 片），
+    // 手搓的池（24 片 / 1088 行）永远被绕过，这也是每场 "is NOT our pool" 的来源；
+    // 而按我们自己的片数算出来的 plane SRV 索引（slice*2+plane）必然越界。
+    // 只把 device context 交给它（BindFlags=DECODER|SHADER_RESOURCE 在 CreateHwDevice 里设），
+    // 让它自己分配、并且是可采样的数组纹理；真实片数从首帧的描述里读回来。
+    av_buffer_unref(&framesRef_);
+    poolSize_ = 0;
+    LOGI("hw frame pool: allocated by d3d11va from coded %dx%d (not hand-built by us); "
+         "sampleable through device BindFlags=decoder|shader-resource", codedW_, codedH_);
+    (void)err;
     return true;
 }
 
@@ -171,7 +158,7 @@ bool Decoder::OpenCodec(Gpu* gpu, int codecId, std::string* err) {
     if (!CreateHwDevice(err)) return false;
     if (!CreateFramesContext(codedW_, codedH_, tenBit_, err)) return false;
     codec_->hw_device_ctx = av_buffer_ref(devRef_);
-    codec_->hw_frames_ctx = av_buffer_ref(framesRef_);
+    codec_->hw_frames_ctx = framesRef_ ? av_buffer_ref(framesRef_) : nullptr;
     codec_->get_format = &Decoder::GetFormat;
     // Low delay + keep going on corrupt input (same as moonlight-qt). These must be set
     // before avcodec_open2, otherwise the decoder never sees them.
@@ -497,12 +484,17 @@ bool Decoder::CheckFirstFrame(std::string* err) {
     }
     LOGI("hardware decode ENGAGED: pix_fmt=%s, frame %dx%d",
          av_get_pix_fmt_name((AVPixelFormat)frame_->format), frame_->width, frame_->height);
-    if (frame_->hw_frames_ctx) {
-        AVHWFramesContext* fc = (AVHWFramesContext*)frame_->hw_frames_ctx->data;
-        const char* sw = av_get_pix_fmt_name(fc->sw_format);
-        LOGI("hw frames context: %dx%d, sw_format=%s, %s our pool", fc->width, fc->height,
-             sw ? sw : "?",
-             (framesRef_ && fc == (AVHWFramesContext*)framesRef_->data) ? "IS" : "is NOT");
+    if (frame_->format == AV_PIX_FMT_D3D11 && frame_->data[0]) {
+        AVHWFramesContext* fc =
+            frame_->hw_frames_ctx ? (AVHWFramesContext*)frame_->hw_frames_ctx->data : nullptr;
+        const char* sw = fc ? av_get_pix_fmt_name(fc->sw_format) : "?";
+        D3D11_TEXTURE2D_DESC td{};
+        ((ID3D11Texture2D*)frame_->data[0])->GetDesc(&td);
+        poolSize_ = (int)td.ArraySize;
+        LOGI("hw frames context: %dx%d, sw_format=%s, pool allocated by d3d11va, "
+             "array=%u, bind=0x%X",
+             fc ? fc->width : td.Width, fc ? fc->height : td.Height, sw ? sw : "?", td.ArraySize,
+             td.BindFlags);
     }
     return true;
 }
@@ -569,7 +561,7 @@ bool Decoder::Open(const std::string& path, Gpu* gpu, int fpsOverride, std::stri
     if (!CreateHwDevice(err)) return false;
     if (!CreateFramesContext(codedW_, codedH_, tenBit_, err)) return false;
     codec_->hw_device_ctx = av_buffer_ref(devRef_);
-    codec_->hw_frames_ctx = av_buffer_ref(framesRef_);
+    codec_->hw_frames_ctx = framesRef_ ? av_buffer_ref(framesRef_) : nullptr;
     codec_->get_format = &Decoder::GetFormat;
 
     ret = avcodec_open2(codec_, dec, nullptr);
@@ -658,7 +650,7 @@ bool Decoder::Reconfigure(int w, int h, std::string* err) {
     av_buffer_unref(&framesRef_);
     if (!CreateFramesContext(codedW_, codedH_, tenBit_, err)) return false;
     av_buffer_unref(&codec_->hw_frames_ctx);
-    codec_->hw_frames_ctx = av_buffer_ref(framesRef_);
+    codec_->hw_frames_ctx = framesRef_ ? av_buffer_ref(framesRef_) : nullptr;
     avcodec_flush_buffers(codec_);
     w_ = w;
     h_ = h;
@@ -697,14 +689,18 @@ AVFrame* Decoder::Next(std::string* err, double* decodeMs) {
                 LOGI("hardware decode ENGAGED: pix_fmt=%s, frame %dx%d",
                      av_get_pix_fmt_name((AVPixelFormat)frame_->format), frame_->width,
                      frame_->height);
-                if (frame_->hw_frames_ctx) {
-                    AVHWFramesContext* fc = (AVHWFramesContext*)frame_->hw_frames_ctx->data;
-                    const char* sw = av_get_pix_fmt_name(fc->sw_format);
-                    LOGI("hw frames context: %dx%d, sw_format=%s, %s our pool",
-                         fc->width, fc->height, sw ? sw : "?",
-                         (framesRef_ && fc == (AVHWFramesContext*)framesRef_->data)
-                             ? "IS"
-                             : "is NOT");
+                if (frame_->format == AV_PIX_FMT_D3D11 && frame_->data[0]) {
+                    AVHWFramesContext* fc = frame_->hw_frames_ctx
+                                                ? (AVHWFramesContext*)frame_->hw_frames_ctx->data
+                                                : nullptr;
+                    const char* sw = fc ? av_get_pix_fmt_name(fc->sw_format) : "?";
+                    D3D11_TEXTURE2D_DESC td{};
+                    ((ID3D11Texture2D*)frame_->data[0])->GetDesc(&td);
+                    poolSize_ = (int)td.ArraySize;
+                    LOGI("hw frames context: %dx%d, sw_format=%s, pool allocated by d3d11va, "
+                         "array=%u, bind=0x%X",
+                         fc ? fc->width : td.Width, fc ? fc->height : td.Height, sw ? sw : "?",
+                         td.ArraySize, td.BindFlags);
                 }
                 if (codec_->framerate.num > 0 && codec_->framerate.den > 0) {
                     const double f = av_q2d(codec_->framerate);

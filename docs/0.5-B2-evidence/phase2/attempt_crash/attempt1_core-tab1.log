@@ -1,0 +1,120 @@
+AUDIO panel: muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo audioConfiguration=0x302ca
+  格式顺序     : av1,hevc,h264（先试谁；主机不支持就退下一个并写 CODEC 行）
+smcore T05-B  host=198.51.100.178 pin=****  1920x1080@60 10000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=10000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 6988 kbps
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-0a46d4c6b5425f1d）
+  uniqueid     : 0a46d4c6b5425f1d
+  设备名       : SunMoonLink-FROSTIX
+  证书 CN      : SunMoonLink-0a46d4c6b5425f1d
+  证书指纹     : 53:3C:D2:23:BF:C1:BD:AB:15:79:29:56:33:F2:1C:68:34:1F:A4:67:03:5F:5A:92:30:3B:D1:16:5D:4F:38:96（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+[SMLServerInfo] attempt=1/5 elapsed_ms=4 ok=1 err=-
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  已配对       : 是
+  ipc rect -> 0,0 2560x1375
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554
+  MTU 探测     : 接口 MTU=1500，实测路径 MTU=1499（ICMP+DF）-> packetSize=1392（总包 1432 字节）
+CODEC order try=av1 host_support=no (codecModes=0x301) -> next=hevc
+CODEC order try=hevc host_support=yes -> selected=hevc (codecModes=0x301)
+CODEC request=hevc order=av1,hevc,h264（主机最终用哪种看 SDP 协商）
+  /launch OK，sessionUrl0=rtspenc://198.51.100.178:48010
+  音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION）
+  发起 LiStartConnection ...
+[init] 会话状态: connecting（开始尝试连接 RTSP，进程内 0.101s）
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 1920x1080 60fps HEVC 请求 10000 kbps（主机侧视频上限 6988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+AUDIO lossinject mode=off params=off build=release private=off（off=不注入；注入仅在私有诊断构建可用）
+AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）
+AUDIO official config: audioConfiguration=0x302ca channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000
+SDL[INFO] Desired audio buffer: 720 samples (5760 bytes)
+SDL[INFO] Obtained audio buffer: 720 samples (5760 bytes)
+SDL[INFO] SDL audio driver: wasapi
+SDL[INFO] Audio stream has 2 channels
+AUDIO session volume: pid=2932 sessions=3 matched=1 SetMasterVolume=1.00 (--volume 100%)
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文）
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] 会话状态: established（RTSP 会话已建立，进程内 0.242s，尝试耗时 141 ms）
+[init] T1 会话已建立（进程内 0.242s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.001s 开始 overlay 创建
+[init] +  0.007s 完成 overlay 创建，耗时 6 ms
+[init] +  0.007s 开始 D3D11 设备创建
+[   0.253] I ---- DXGI adapters ----
+[   0.253] I adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00018BEE flags=0x0
+[   0.253] I     output[0] "\\.\DISPLAY1" monitor=0x0000000000010001 rect=(0,0)-(2560,1440) attached=1
+[   0.253] I     output[1] "\\.\DISPLAY2" monitor=0x0000000000010003 rect=(-2560,0)-(0,1600) attached=1
+[   0.253] I adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:0002831E flags=0x0
+[   0.253] I     (no outputs: not driving a display)
+[   0.253] I adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:000278EC flags=0x0
+[   0.253] I     (no outputs: not driving a display)
+[   0.253] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0001AC63 flags=0x2
+[   0.253] I     (no outputs: not driving a display)
+[   0.253] I ---- end adapters ----
+[   0.253] I monitor 0x0000000000010001 is driven by the selected adapter
+    ml: Received first video packet after 100 ms
+    ml: Leaving speculative RFI mode after OOS video data at frame 1
+[   0.417] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.417] I selected adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE vram=7956MB luid=00000000:00018BEE
+[init] +  0.175s 完成 D3D11 设备创建，耗时 168 ms
+[init] +  0.175s 开始 adapter 选择
+[init]   选中的 adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" LUID=00000000:00018BEE VRAM=7956 MB vendor=0x10DE 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:00018BEE）
+[init] +  0.175s 完成 adapter 选择，耗时 0 ms
+[init] +  0.175s 开始 渲染器初始化
+[   0.424] I video processor available on this device
+[   0.426] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.184s 完成 渲染器初始化，耗时 9 ms
+[init] +  0.184s 开始 解码器初始化
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent

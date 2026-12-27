@@ -382,6 +382,20 @@ bool Renderer::MakeSRV(ID3D11Texture2D* tex, int plane, int slice, int mode,
                        ID3D11ShaderResourceView** out) {
     D3D11_TEXTURE2D_DESC td{};
     tex->GetDesc(&td);
+    // D3D11 only allows per-plane views (NV12 -> Y/UV) on single-slice textures. The decoder
+    // hands us a multi-slice NV12 array texture, so any plane view on it is invalid by spec.
+    // Skip the attempt entirely instead of failing twice per session; the caller falls back to
+    // the video processor, which is the supported path for array textures.
+    if (td.ArraySize > 1) {
+        static bool logged = false;
+        if (!logged) {
+            logged = true;
+            LOGI("array texture %ux%u array=%u: per-plane SRV is not allowed by D3D11 on multi-slice "
+                 "textures, staying on the video processor (this notice prints once)",
+                 td.Width, td.Height, td.ArraySize);
+        }
+        return false;
+    }
     D3D11_SHADER_RESOURCE_VIEW_DESC sd{};
     sd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
     sd.Texture2DArray.MostDetailedMip = 0;
@@ -389,9 +403,8 @@ bool Renderer::MakeSRV(ID3D11Texture2D* tex, int plane, int slice, int mode,
     sd.Texture2DArray.ArraySize = 1;
     sd.Format = (mode == 0) ? DXGI_FORMAT_NV12
                             : ((plane == 0) ? DXGI_FORMAT_R8_UNORM : DXGI_FORMAT_R8G8_UNORM);
-    // Planes are addressable only on single-slice textures; see the file header comment.
-    sd.Texture2DArray.FirstArraySlice =
-        (td.ArraySize > 1) ? (UINT)(slice * 2 + plane) : (UINT)plane;
+    // Single-slice texture: plane 0 is the Y plane view, plane 1 the chroma view.
+    sd.Texture2DArray.FirstArraySlice = (UINT)plane;
     HRESULT hr = gpu_->dev()->CreateShaderResourceView(tex, &sd, out);
     if (FAILED(hr)) {
         LOGW("CreateShaderResourceView(mode=%d plane=%d slice=%d first=%u fmt=%d) failed: %s "
@@ -867,7 +880,7 @@ bool Renderer::Render(ID3D11Texture2D* tex, int arraySlice, int videoW, int vide
                 srvModeName_ = "video processor (NV12 -> BGRA)";
             }
         }
-        if (!useVideoProcessor_) LOGI("frame path: %s", srvModeName_.c_str());
+        LOGI("frame path: %s", srvModeName_.c_str());
     } else if (srvMode_ == 0 || srvMode_ == 1) {
         const int mode = srvMode_;
         if (!MakeSRV(tex, 0, arraySlice, mode, &srvY) ||
