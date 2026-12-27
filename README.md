@@ -58,6 +58,21 @@ npm run dist     # 打包出 NSIS 安装包，产物在 dist/
 
 `npm run pack` 只生成免安装目录（`dist/win-unpacked/`），调试打包问题更快。
 
+### 子模块与 vendor 补丁（编译前必读）
+
+`core/third_party/moonlight-common-c` 的指针固定在上游提交 `f007641`，我们对它的改动全部由补丁承载（`tools/vendor-patches/moonlight-common-c-audio.patch`：音频握手、`--no-audio` 放行、丢包注入钩子、SDP 原文抓取钩子）。
+
+**任何新 clone、任何换机编译，都必须先应用补丁再编译：**
+
+```bash
+npm run vendor:patch    # 等价 node tools/apply-vendor-patches.js
+npm run vendor:check    # 确认补丁已应用
+```
+
+没打补丁就编出来的 smcore 缺 `--no-audio` 放行与音频握手改动，症状是「能连上但没声音」，而且不报错。
+
+打完补丁后子模块工作区显示为脏（`git status` 里有 5 个 `M`）是「基准 + 补丁」这套模式的正常形态，不要 clean、reset 或提交它。`npm run dist` 与 `npm run host:verify` 都会先做 vendor 校验，校验不过会直接中止出包。
+
 ## 目录结构
 
 ```
