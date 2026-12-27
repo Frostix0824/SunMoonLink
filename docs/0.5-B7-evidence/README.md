@@ -132,3 +132,32 @@ C3 = HEAD + `--decoder-force software`（卡面条件触发），另补 D1 = HEA
 | `fps-ab/core-c2-static.txt` | C2（硬件解码、静态桌面）复跑场 core 日志 |
 | `fps-ab/core-c3-swdecode.txt` | C3（`--decoder-force software`）场 core 日志 |
 | `fps-ab/core-d1-dynamic.txt` | D1（主机桌面持续重绘）场 core 日志 |
+
+## 九、0.5-B7-3c 只动鼠标一场（`fps-motion/`）
+
+同 B7-3b 的 C2 组（A 机被控、1920×1080@60、HEVC、三个取证口全关、HEAD 客户端），
+把「被控端画面有没有变化」拆成四档各 30 秒：
+
+| 场 | 受控变量 | 稳态帧率 | au/10s |
+| --- | --- | --- | --- |
+| M2 完全静止（不碰鼠标键盘） | 无任何变化 | 24.0 / 24.0 / 24.0 | 240–241 |
+| M1 只动鼠标（光标匀速划圈，不点不滚） | 只有光标在动 | 59.4 / 59.6 / 59.6 | 595–596 |
+| M1b（补场）光标在 240×240 小方块里跳 | 只有光标在小范围动 | 58.9 / 58.8 / 59.0 | 589–590 |
+| M3 参照：Edge kiosk 全屏 rAF 换色 | 持续重绘 | 60.0 / 60.0 / 60.0 | 600 |
+
+一句话结论：**判词第一支成立**——M1 落在 60±2，静止画面 24 是用户无感的既有节奏，
+帧率条可记「通过（活动画面 60）」；纯静止画面主机按 ~24fps 补重复帧属主机侧既有行为，不是本版引入。
+M1b 用来排掉「画圈划过窗口触发重绘」这一替代解释：光标只在 240×240 小方块里跳、桌面其余完全静止，仍是 58.8–59.0，
+说明光标本身移动就够主机出帧。
+
+`capture_cursor`：A 机 `sunshine.conf` 无此键（未显式设置），源码默认为 true；
+主机未暴露 Sunshine Web API（47989 的 `/api/config` 等均 404、47984/47990 不通），运行期生效值未取到 API 侧确认，记未验证。
+
+| 路径 | 内容 |
+| --- | --- |
+| `fps-motion/结论.md` | 四场读数、判词、机制、capture_cursor 记录、验收三态 |
+| `fps-motion/主机日志行.txt` | A 机 sunshine.log 四场关键行原样 + 逐字段对照 |
+| `fps-motion/core-m2-static.txt` | M2 完全静止场 core 日志 |
+| `fps-motion/core-m1-mouse.txt` | M1 只动鼠标（画圈）场 core 日志 |
+| `fps-motion/core-m3-anim.txt` | M3 持续动画参照场 core 日志 |
+| `fps-motion/core-m1b-jitter.txt` | M1b 光标小方块跳动补场 core 日志 |
