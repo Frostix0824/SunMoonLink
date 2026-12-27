@@ -1,0 +1,154 @@
+[2026-12-27 12:43:30.892]: Warning: Unable to find MAC address for 192.0.2.2
+[2026-12-27 12:43:31.249]: Info: Launch request from IP: 192.0.2.21, Port: 14675
+[2026-12-27 12:43:31.251]: Info: Session lock check - Locked: false
+[2026-12-27 12:43:31.255]: Info: Applying configuration to the display device.
+[2026-12-27 12:43:31.255]: Info: Display device preparation mode is set to no_operation, topology will not be changed
+[2026-12-27 12:43:31.259]: Info: Available display devices: 
+DEVICE ID: {01b1941b-215c-5aee-9e2f-195a315c6fa6}
+DISPLAY NAME: \\.\DISPLAY2
+FRIENDLY NAME: \\.\DISPLAY2
+DEVICE STATE: ACTIVE
+HDR STATE: DISABLED
+-----------------------
+DEVICE ID: {3081e562-6e76-5a81-8922-a8eb5dc90f50}
+DISPLAY NAME: \\.\DISPLAY1
+FRIENDLY NAME: H27T22S
+DEVICE STATE: PRIMARY
+HDR STATE: DISABLED
+[2026-12-27 12:43:31.261]: Info: Changing display modes to: 
+{01b1941b-215c-5aee-9e2f-195a315c6fa6} -> 2560x1600x180
+{3081e562-6e76-5a81-8922-a8eb5dc90f50} -> 1920x1080x60
+[2026-12-27 12:43:31.351]: Info: state: post-write check ok
+[2026-12-27 12:43:31.535]: Info: 检测到HDR切换操作，等待其他显示器操作稳定...
+[2026-12-27 12:43:31.540]: Info: Changing hdr states to: 
+{01b1941b-215c-5aee-9e2f-195a315c6fa6} -> DISABLED
+{3081e562-6e76-5a81-8922-a8eb5dc90f50} -> DISABLED
+[2026-12-27 12:43:31.546]: Info: Display device configuration applied.
+[2026-12-27 12:43:31.567]: Info: NvEnc: driver supports API 13.1, selecting SDK 13.1
+[2026-12-27 12:43:31.583]: Info: Probing encoders: the display, GPU or options changed
+[2026-12-27 12:43:31.584]: Info: Testing for available encoders - Errors during this phase can be ignored (测试可用编码器 - 此阶段的错误可以忽略)
+[2026-12-27 12:43:31.584]: Info: Trying encoder [nvenc]
+[2026-12-27 12:43:31.584]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-27 12:43:32.237]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 1920x1080, Offset: 2560x0
+[2026-12-27 12:43:32.237]: Info: HAGS: enabled, GPU priority: realtime
+[2026-12-27 12:43:32.237]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 8, Luminance: 0.0005/374.864/243.056 nits
+[2026-12-27 12:43:32.237]: Info: Capture gamma: sRGB (G22)
+[2026-12-27 12:43:32.239]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [59.951Hz], Requested frame rate [60fps]
+[2026-12-27 12:43:32.239]: Info: Windows SDR reference white: 80 nits
+[2026-12-27 12:43:32.239]: Info: Creating encoder [h264_nvenc], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: JPEG
+[2026-12-27 12:43:32.255]: Info: NvEnc: driver supports API 13.1, selecting SDK 13.1
+[2026-12-27 12:43:32.294]: Info: NvEnc: created encoder v1301 H.264 P4 async cbr two-pass rfi spatial-aq
+[2026-12-27 12:43:32.335]: Info: Creating encoder [hevc_nvenc], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: JPEG
+[2026-12-27 12:43:32.351]: Info: NvEnc: driver supports API 13.1, selecting SDK 13.1
+[2026-12-27 12:43:32.381]: Info: NvEnc: created encoder v1301 HEVC P4 async cbr two-pass rfi spatial-aq
+[2026-12-27 12:43:32.410]: Info: Creating encoder [av1_nvenc], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: JPEG
+[2026-12-27 12:43:32.432]: Info: NvEnc: driver supports API 13.1, selecting SDK 13.1
+[2026-12-27 12:43:32.461]: Info: NvEnc: created encoder v1301 AV1 P4 async cbr two-pass rfi spatial-aq
+[2026-12-27 12:43:32.481]: Info: Creating encoder [h264_nvenc], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-27 12:43:32.497]: Info: NvEnc: driver supports API 13.1, selecting SDK 13.1
+[2026-12-27 12:43:32.523]: Info: NvEnc: created encoder v1301 H.264 P4 async yuv444 cbr two-pass rfi spatial-aq
+[2026-12-27 12:43:32.555]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-27 12:43:32.810]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 1920x1080, Offset: 2560x0
+[2026-12-27 12:43:32.811]: Info: HAGS: enabled, GPU priority: realtime
+[2026-12-27 12:43:32.811]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 8, Luminance: 0.0005/374.864/243.056 nits
+[2026-12-27 12:43:32.811]: Info: Capture gamma: sRGB (G22)
+[2026-12-27 12:43:32.811]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [59.951Hz], Requested frame rate [60fps]
+[2026-12-27 12:43:32.811]: Info: Windows SDR reference white: 80 nits
+[2026-12-27 12:43:32.811]: Info: Creating encoder [hevc_nvenc], Color coding: SDR (Rec. 601), Color depth: 10-bit, Color range: MPEG
+[2026-12-27 12:43:32.831]: Info: HDR luminance analyzer initialized (two-pass): 1920x1080, analysis 1920x1080, 8160 groups (120x68), interval 1/4, staging: 1044 bytes
+[2026-12-27 12:43:32.831]: Info: NvEnc: driver supports API 13.1, selecting SDK 13.1
+[2026-12-27 12:43:32.927]: Info: NvEnc: created encoder v1301 HEVC P4 async yuv444 10-bit cbr two-pass rfi spatial-aq
+[2026-12-27 12:43:32.951]: Info: Creating encoder [av1_nvenc], Color coding: SDR (Rec. 601), Color depth: 10-bit, Color range: MPEG
+[2026-12-27 12:43:32.970]: Info: HDR luminance analyzer initialized (two-pass): 1920x1080, analysis 1920x1080, 8160 groups (120x68), interval 1/4, staging: 1044 bytes
+[2026-12-27 12:43:32.970]: Info: NvEnc: driver supports API 13.1, selecting SDK 13.1
+[2026-12-27 12:43:32.978]: Warning: NvEnc: gpu doesn't support YUV444 encode, format: 1048576, encode_guid_support: AV1, NVENCAPI_VERSION: 16777229
+[2026-12-27 12:43:32.985]: Info: Creating encoder [av1_nvenc], Color coding: SDR (Rec. 601), Color depth: 10-bit, Color range: MPEG
+[2026-12-27 12:43:33.009]: Info: HDR luminance analyzer initialized (two-pass): 1920x1080, analysis 1920x1080, 8160 groups (120x68), interval 1/4, staging: 1044 bytes
+[2026-12-27 12:43:33.009]: Info: NvEnc: driver supports API 13.1, selecting SDK 13.1
+[2026-12-27 12:43:33.040]: Info: NvEnc: created encoder v1301 AV1 P4 async 10-bit cbr two-pass rfi spatial-aq
+[2026-12-27 12:43:33.068]: Info: Ignore any errors, Encoder testing completed (忽略任何错误，编码器测试完成)
+[2026-12-27 12:43:33.068]: Info: Found H.264 encoder: h264_nvenc [nvenc]
+[2026-12-27 12:43:33.068]: Info: Found HEVC encoder: hevc_nvenc [nvenc]
+[2026-12-27 12:43:33.068]: Info: Found AV1 encoder: av1_nvenc [nvenc]
+[2026-12-27 12:43:33.083]: Info: Mouse mode set to: auto
+[2026-12-27 12:43:33.083]: Info: Gamepad mode set to: global
+[2026-12-27 12:43:33.084]: Info: Mouse mode set to: auto
+[2026-12-27 12:43:33.084]: Info: Gamepad mode set to: global
+[2026-12-27 12:43:33.084]: Info: Executing [Desktop]
+[2026-12-27 12:43:33.084]: Info: Launch timing: display and encoder setup 1833 ms, application start 1 ms, total before the answer 1834 ms
+[2026-12-27 12:43:33.148]: Info: RTSP OPTIONS rtspenc://192.0.2.2:48010: handled in 0 ms, 1898 ms after the previous step, 1898 ms after the launch request
+[2026-12-27 12:43:33.210]: Warning: Touchpad input requires Windows 11 CreateSyntheticPointerDevice2 support
+[2026-12-27 12:43:33.210]: Info: Clipboard sync is not offered to this client: no_agent, the Panel agent has not checked in since the service started
+[2026-12-27 12:43:33.211]: Info: RTSP DESCRIBE encryption flags: supported=0xd, requested=0x1 (CONTROL_V2=1, VIDEO=0, AUDIO=0, MIC=0)
+[2026-12-27 12:43:33.211]: Info: RTSP DESCRIBE rtspenc://192.0.2.2:48010: handled in 0 ms, 61 ms after the previous step, 1960 ms after the launch request
+[2026-12-27 12:43:33.271]: Info: RTSP SETUP streamid=audio/0/0: handled in 0 ms, 60 ms after the previous step, 2021 ms after the launch request
+[2026-12-27 12:43:33.330]: Info: RTSP SETUP streamid=video/0/0: handled in 0 ms, 58 ms after the previous step, 2080 ms after the launch request
+[2026-12-27 12:43:33.390]: Info: RTSP SETUP streamid=control/13/0: handled in 0 ms, 59 ms after the previous step, 2140 ms after the launch request
+[2026-12-27 12:43:33.449]: Info: Client requested stream resolution (clientViewport): 1920x1080
+[2026-12-27 12:43:33.449]: Info: Client framerate: 60 fps (60/1)
+[2026-12-27 12:43:33.449]: Info: New streaming session started [active sessions: 1]
+[2026-12-27 12:43:33.585]: Info: nvprefs: No need to modify application profile settings
+[2026-12-27 12:43:33.585]: Info: nvprefs: No need to modify global profile settings
+[2026-12-27 12:43:33.597]: Info: WLAN interface 0 is now in low latency mode
+[2026-12-27 12:43:33.597]: Info: RTSP ANNOUNCE streamid=control/13/0: handled in 148 ms, 59 ms after the previous step, 2199 ms after the launch request
+[2026-12-27 12:43:33.659]: Info: RTSP PLAY /: handled in 0 ms, 61 ms after the previous step, 2409 ms after the launch request
+[2026-12-27 12:43:33.665]: Info: state: post-write check ok
+[2026-12-27 12:43:33.719]: Info: CLIENT CONNECTED
+[2026-12-27 12:43:33.823]: Info: The captured audio device is a virtual device, the stream runs on it
+[2026-12-27 12:43:33.833]: Info: Virtual audio device will use 32-bit to match default device
+[2026-12-27 12:43:33.881]: Info: Changed virtual audio sink format to [S32 48000 2.0]
+[2026-12-27 12:43:33.983]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-27 12:43:34.060]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-27 12:43:34.068]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-27 12:43:34.069]: Info: Audio capture: mmcss ok task=0x0000015E tid=16784
+[2026-12-27 12:43:34.069]: Info: Audio capture initialized successfully, entering sampling loop
+[2026-12-27 12:43:34.070]: Info: Opus DRED enabled: 100ms redundancy
+[2026-12-27 12:43:34.070]: Info: Opus initialized: 48 kHz, 2 channels, 512 kbps (total), LOWDELAY
+[2026-12-27 12:43:34.071]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-27 12:43:34.079]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-27 12:43:34.080]: Info: Audio capture: mmcss ok task=0x00000160 tid=16784
+[2026-12-27 12:43:34.237]: Info: Device Description : NVIDIA GeForce RTX 4060 Laptop GPU, Vendor ID: 0x000010DE, Device ID: 0x000028E0, Video Mem: 7956 MiB, Feature Level: 0x0000B100, Capture: 1920x1080, Offset: 2560x0
+[2026-12-27 12:43:34.238]: Info: HAGS: enabled, GPU priority: realtime
+[2026-12-27 12:43:34.238]: Info: Fractional framerate: 60/1 (60 fps)
+[2026-12-27 12:43:34.238]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 8, Luminance: 0.0005/374.864/243.056 nits
+[2026-12-27 12:43:34.238]: Info: Capture gamma: sRGB (G22)
+[2026-12-27 12:43:34.239]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [59.951Hz], Requested frame rate [60fps]
+[2026-12-27 12:43:34.239]: Info: Windows SDR reference white: 80 nits
+[2026-12-27 12:43:34.239]: Info: Adjusted capture rate to 59.951fps to better match display
+[2026-12-27 12:43:34.249]: Info: Initial display: 1920x1080, encoding: 1920x1080, scale: 1x1
+[2026-12-27 12:43:34.249]: Info: Creating encoder [av1_nvenc], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-27 12:43:34.256]: Info: Capture format [DXGI_FORMAT_B8G8R8A8_UNORM]
+[2026-12-27 12:43:34.266]: Info: NvEnc: driver supports API 13.1, selecting SDK 13.1
+[2026-12-27 12:43:34.293]: Info: NvEnc: created encoder v1301 AV1 P4 async cbr two-pass rfi spatial-aq
+[2026-12-27 12:43:34.294]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+[2026-12-27 12:43:34.299]: Info: First video packet sent: frame 1 (key frame), 850 ms after the session was created
+[2026-12-27 12:43:34.382]: Info: Audio capture: reinit opened, endpoint idle (no foreign render session), padding silence
+[2026-12-27 12:43:34.382]: Info: Audio capture: reinit #1 ok after 0s
+[2026-12-27 12:43:35.010]: Info: Audio encryption status: encryptionFlagsEnabled=0x5, SS_ENC_AUDIO (0x04) check: enabled, will ENCRYPT audio data
+[2026-12-27 12:43:35.010]: Info: Audio cipher status: initialized=yes, key_size=16
+[2026-12-27 12:43:35.010]: Info: Audio packet encryption: plaintext_size=320, encrypted_size=336, encryption SUCCESS (data is encrypted)
+[2026-12-27 12:43:35.010]: Info: AENC log: C:\ProgramData\SunMoonLink\aenc.log
+[2026-12-27 12:43:45.009]: Info: ACAP win=0 cb=1003 maxgap=22 sumframes=481056
+[2026-12-27 12:43:55.018]: Info: ACAP win=1 cb=1002 maxgap=20 sumframes=480960
+[2026-12-27 12:44:03.935]: Info: CLIENT DISCONNECTED
+[2026-12-27 12:44:03.935]: Info: Stopping streaming session 1 [client_uuid=C8E97AAA-E442-434D-BE72-62DB066919CC, reason=control_disconnect]
+[2026-12-27 12:44:03.939]: Info: Audio capture sampling loop ended (shutdown requested)
+[2026-12-27 12:44:03.947]: Info: Starting async encoder teardown
+[2026-12-27 12:44:03.963]: Info: Async encoder teardown complete
+[2026-12-27 12:44:04.041]: Info: Audio sink restore: sink=[Sunshine音响 (Steam Streaming Speakers)] original=[扬声器 (6- CX31993 384Khz HIFI AUDIO)] result=ok elapsed_ms=99 parked_retry=no reason=-
+[2026-12-27 12:44:04.067]: Info: Cancel request from IP: 192.0.2.21, Port: 14701
+[2026-12-27 12:44:04.068]: Info: Global app cancel accepted; stopping all streaming sessions asynchronously
+[2026-12-27 12:44:04.068]: Info: ABR disabled for client "TC572"
+[2026-12-27 12:44:04.087]: Info: Mouse mode set to: auto
+[2026-12-27 12:44:04.087]: Info: Gamepad mode set to: global
+[2026-12-27 12:44:04.091]: Info: Session lock check - Locked: false
+[2026-12-27 12:44:04.095]: Info: 正在恢复显示设备设置 (原因: 串流结束)
+[2026-12-27 12:44:04.108]: Info: Changing back the HDR states to: 
+{01b1941b-215c-5aee-9e2f-195a315c6fa6} -> DISABLED
+{3081e562-6e76-5a81-8922-a8eb5dc90f50} -> DISABLED
+[2026-12-27 12:44:04.111]: Info: Changing back the display modes to: 
+{01b1941b-215c-5aee-9e2f-195a315c6fa6} -> 2560x1600x180
+{3081e562-6e76-5a81-8922-a8eb5dc90f50} -> 2560x1440x180
+[2026-12-27 12:44:04.163]: Info: state: post-write check ok
+[2026-12-27 12:44:04.377]: Info: 显示设备配置已恢复
+[2026-12-27 12:44:04.377]: Info: Global app cancel cleanup finished

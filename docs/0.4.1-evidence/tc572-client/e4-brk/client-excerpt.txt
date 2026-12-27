@@ -1,0 +1,25 @@
+轮次: e4-brk  e4 回归
+--- 启动命令 ---
+C:\Program Files\SunMoonLink\resources\core\smcore.exe --host 192.0.2.2 --child-of 0xEA082C --slot-rect 0,0,640,360 --seconds 100 --mute-host on --volume 100
+--- 时间 ---
+2026-12-27 12:44:22.139
+pid=20996 | exit=0 | start=2026-12-27 12:44:22.139 | end=2026-12-27 12:46:04.255 | elapsed_ms=102115 | 
+--- 客户端音频日志行 ---
+AUDIO panel: muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo audioConfiguration=0x302ca
+  音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION）
+AUDIO lossinject mode=off params=off build=release private=off（off=不注入；注入仅在私有诊断构建可用）
+AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）
+AUDIO official config: audioConfiguration=0x302ca channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000
+SDL[INFO] Desired audio buffer: 720 samples (5760 bytes)
+SDL[INFO] Obtained audio buffer: 720 samples (5760 bytes)
+SDL[INFO] SDL audio driver: wasapi
+SDL[INFO] Audio stream has 2 channels
+AUDIO session volume: pid=20996 sessions=3 matched=1 SetMasterVolume=1.00 (--volume 100%)
+AUDIO official dump: C:\Users\L\Desktop\0.4.1-C\ev\e4-brk\pcm.dump（送进 SDL 队列的 float32 交织 PCM 原样落盘）
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文）
+    ml: Received first audio packet after 300 ms
+[audio] where=ready audio=active first_packet_ms=-1 first_play_ms=-1 last_packet_ms=0
+[audio] where=exit audio=active first_packet_ms=902 first_play_ms=902 last_packet_ms=100117
+AUDIO official summary: total_win=100146 recv=13521 plc=0 dec=13521 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=25 dump_bytes=25960320
+--- 客户端 PCM 回录（SML_AUDIO_DUMP float32 交织立体声 48k）---
+pcm.dump 25960320 B, 3245040 帧 = 67.6 s, rms=0.211237 (-13.5 dBFS), peak=0.3093, nonzero_ratio=0.9996, 主频=440 Hz

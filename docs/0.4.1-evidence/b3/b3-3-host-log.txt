@@ -1,0 +1,42 @@
+[2026-12-27 12:32:51.465]: Warning: Audio capture: endpoint idle (no foreign render session) for 12031ms, padding silence, no rebuild (poll=0x00000000 next=0 sessions=0)
+[2026-12-27 12:32:53.355]: Warning: Audio capture: the endpoint is gone at no-default-device [0x8889000F], opening the chain again
+[2026-12-27 12:32:53.356]: Warning: The default playback device is gone; the stream goes on without sound until one is available again
+[2026-12-27 12:32:53.356]: Warning: Audio capture: reinit #1 failed (no default playback device), retry in 1s
+[2026-12-27 12:32:54.480]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-27 12:32:54.501]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-27 12:32:54.502]: Info: Audio capture: mmcss ok task=0x000000EC tid=3036
+[2026-12-27 12:32:54.502]: Info: Audio capture: reinit #1 ok after 1s
+[2026-12-27 12:32:56.508]: Warning: Audio capture: endpoint idle (no foreign render session) for 2005ms, padding silence, no rebuild (poll=0x00000000 next=0 sessions=0)
+[2026-12-27 12:33:06.542]: Error: host audio unavailable: no packet for 12039ms while 1 render session(s) play (poll=0x00000000 next=0 sessions=1), padding silence, not rebuilding (rebuild is proven ineffective) [src/platform/windows/audio.cpp:686:sample]
+[2026-12-27 12:33:16.575]: Error: host audio unavailable: no packet for 22071ms while 1 render session(s) play (poll=0x00000000 next=0 sessions=1), padding silence, not rebuilding (rebuild is proven ineffective) [src/platform/windows/audio.cpp:686:sample]
+[2026-12-27 12:33:26.604]: Error: host audio unavailable: no packet for 32100ms while 1 render session(s) play (poll=0x00000000 next=0 sessions=1), padding silence, not rebuilding (rebuild is proven ineffective) [src/platform/windows/audio.cpp:686:sample]
+[2026-12-27 12:33:36.635]: Error: host audio unavailable: no packet for 42132ms while 1 render session(s) play (poll=0x00000000 next=0 sessions=1), padding silence, not rebuilding (rebuild is proven ineffective) [src/platform/windows/audio.cpp:686:sample]
+[2026-12-27 12:33:39.463]: Info: CLIENT DISCONNECTED
+[2026-12-27 12:33:39.463]: Info: Stopping streaming session 3 [client_uuid=C8E97AAA-E442-434D-BE72-62DB066919CC, reason=control_disconnect]
+[2026-12-27 12:33:39.466]: Info: Starting async encoder teardown
+[2026-12-27 12:33:39.483]: Info: Async encoder teardown complete
+[2026-12-27 12:33:39.542]: Info: Audio capture sampling loop ended (shutdown requested)
+[2026-12-27 12:33:39.547]: Info: The original audio sink is not usable yet [扬声器 (6- CX31993 384Khz HIFI AUDIO)] state=0x00000002; waiting for it to return
+[2026-12-27 12:33:39.551]: Info: The original audio sink is not usable yet [扬声器 (6- CX31993 384Khz HIFI AUDIO)] state=0x00000002; waiting for it to return
+[2026-12-27 12:33:39.555]: Info: The original audio sink is not usable yet [扬声器 (6- CX31993 384Khz HIFI AUDIO)] state=0x00000002; waiting for it to return
+[2026-12-27 12:33:39.556]: Info: Audio sink restore: sink=[Sunshine音响 (Steam Streaming Speakers)] original=[扬声器 (6- CX31993 384Khz HIFI AUDIO)] result=pending elapsed_ms=12 parked_retry=no reason=role=0 original_device_unavailable state=0x00000002
+[2026-12-27 12:33:39.556]: Info: The original audio sink is unavailable after streaming; it will be made the default again when its device returns
+[2026-12-27 12:33:39.569]: Info: Audio sink restore: sink=[Sunshine音响 (Steam Streaming Speakers)] original=[扬声器 (6- CX31993 384Khz HIFI AUDIO)] result=pending elapsed_ms=12 parked_retry=yes reason=role=0 original_device_unavailable state=0x00000002
+[2026-12-27 12:33:39.591]: Info: Cancel request from IP: 192.0.2.21, Port: 14114
+[2026-12-27 12:33:39.591]: Info: Global app cancel accepted; stopping all streaming sessions asynchronously
+[2026-12-27 12:33:39.592]: Info: ABR disabled for client "TC572"
+[2026-12-27 12:33:39.625]: Info: Mouse mode set to: auto
+[2026-12-27 12:33:39.625]: Info: Gamepad mode set to: global
+[2026-12-27 12:33:39.629]: Info: Session lock check - Locked: false
+[2026-12-27 12:33:39.632]: Info: 正在恢复显示设备设置 (原因: 串流结束)
+[2026-12-27 12:33:39.645]: Info: Changing back the HDR states to: 
+{01b1941b-215c-5aee-9e2f-195a315c6fa6} -> DISABLED
+{3081e562-6e76-5a81-8922-a8eb5dc90f50} -> DISABLED
+[2026-12-27 12:33:39.647]: Info: Changing back the display modes to: 
+{01b1941b-215c-5aee-9e2f-195a315c6fa6} -> 2560x1600x180
+{3081e562-6e76-5a81-8922-a8eb5dc90f50} -> 2560x1440x180
+[2026-12-27 12:33:39.676]: Info: state: post-write check ok
+[2026-12-27 12:33:39.906]: Info: 显示设备配置已恢复
+[2026-12-27 12:33:39.906]: Info: Global app cancel cleanup finished
+[2026-12-27 12:33:43.297]: Info: Audio sink restore: sink=[Sunshine音响 (Steam Streaming Speakers)] original=[扬声器 (6- CX31993 384Khz HIFI AUDIO)] result=ok elapsed_ms=1015 parked_retry=yes reason=-
+[2026-12-27 12:33:43.297]: Info: The original audio sink returned: its default roles are restored
