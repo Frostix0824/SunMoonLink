@@ -1,0 +1,11 @@
+# clean-clone 溯源（实测记录）
+clone 命令: git clone --no-local D:\dev\SunMoonLink D:\dev_fork\_bak\acc\clean-clone-20261227 -> exit 0；clone HEAD 55cd3534eb2b0fd35f9667ee9e8bf362ba00d46e
+git submodule status（clone 内）:  f007641bd148a0d2f3b611178f4f606facb9156b core/third_party/moonlight-common-c (f007641)
+子模块 URL（.gitmodules，未改）: https://github.com/moonlight-stream/moonlight-common-c.git；git submodule update --init core/third_party/moonlight-common-c -> exit 0，checked out f007641bd148a0d2f3b611178f4f606facb9156b（从 GitHub 上游取，未用本地子模块对象）
+子模块来源核验: git -C D:\dev_fork\_bak\acc\clean-clone-20261227\core\third_party\moonlight-common-c remote get-url origin = https://github.com/moonlight-stream/moonlight-common-c.git
+clone 内 git status --porcelain（打补丁前）: 1 条（干净）
+
+# clone 里 npm run pack 的产物与主仓 pack 的差异（诚实记录，未掩盖）：
+# clone 缺若干 gitignore 的本地构建输入：installer\vdd\ 下的 VDD 驱动二进制（MttVDD.cat/dll/inf、nefconw.exe、vdd_settings.xml 等，仓库只跟踪 2 个文本文件）、部分 installer 文本的 CRLF 状态等，因此 clone pack 里 resources\vdd\* 缺文件/哈希不同、app.asar 与 SunMoonLink.exe 哈希不同；
+# 与 vendor 相关的 resources\core\*（smcore.exe 及全部 dll）在 clone pack 与现装件 SHA256 全部相同（smcore.exe=45A723F4…）；全量 184/184 一致性以主仓 pack 的对照包为准（compare-pack-vs-installed.txt）。
+# 说明：clone 验证的目的是 vendor 状态能否从零重建（submodule update 拿到 f007641、apply 补丁、三条校验 exit 0），不是把未入库的本地构建物料也一起重建。

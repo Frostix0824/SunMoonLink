@@ -1,6 +1,6 @@
 # 适用仓库: core/third_party/moonlight-common-c
-# 基准 commit: a46fd49851ea37954feaf96d970fe5ff200606ca
-# 用途: 0.4.1 vendor 收口登记：a46fd49 = 上游 f007641 + 本补丁全部改动（0.3-06 音频握手/--no-audio 关闭、0.3-06s 丢包注入钩子、0.4-B SDP 原文抓取钩子），实际出包 smcore.exe 即由此源码编出；基准登记为 a46fd49（已包含本补丁），apply-vendor-patches 判定 already applied 跳过，vendor:check 在干净指针上直接通过
+# 基准 commit: f007641bd148a0d2f3b611178f4f606facb9156b
+# 用途: 音频握手（audio streamid=audio 照常 SETUP）+ --no-audio 关闭支持（0.3-06）；丢包注入钩子 LiAudioLossInjectHook（0.3-06s 诊断）；SDP 原文抓取钩子 SML_RTSP_SDP_DUMP（0.4-B 取证，纯观测）。内容 = 上游 f007641 → 0.4-B 子模块源码状态（原本地提交 a46fd49，5 文件 +79 −9）的全量 diff，出包 smcore.exe 即由「f007641 + 本补丁」编出
 diff --git a/src/AudioStream.c b/src/AudioStream.c
 index 4310716..fb6c952 100644
 --- a/src/AudioStream.c

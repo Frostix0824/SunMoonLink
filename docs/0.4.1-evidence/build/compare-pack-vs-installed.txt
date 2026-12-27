@@ -1,21 +1,21 @@
 # 对照包比对 2026-12-27 (FROSTIX)
-# 对照包 = npm run pack 生成的 dist\win-unpacked（干净状态，vendor 收口后；未替换 dist\SunMoonLink-Setup-0.4.1.exe）
+# 对照包 = 主仓 D:\dev\SunMoonLink（HEAD 55cd353，gitlink f007641 + vendor 补丁已应用）里 npm run pack 生成的 dist\win-unpacked
 # 基准 = 现存安装 C:\Program Files\SunMoonLink（0.4.1 首版安装，2026-12-26 23:24）
 # 范围：全目录逐文件 SHA256；仅排除安装器运行态文件 config\、backup\、debug.log、Uninstall SunMoonLink.exe、version
+
 identical=184  different_or_one_side_only=4
 resources\app-update.yml | installed=9C978DE570A20F6D8839807546D2996DC6C74D81B93EEA25575235B93C975B38 | pack=
 resources\elevate.exe | installed=9B1FBF0C11C520AE714AF8AA9AF12CFD48503EEDECD7398D8992EE94D1B4DC37 | pack=
 tools\vdd-assistant\VddAssistant.exe | installed=3FA1B2DFD124566CE0A4D8BA00041BC856126A6019D8D77CD3EBDAE5462B59A3 | pack=
 tools\vdd-assistant\vddc.ps1 | installed=0570A742C5453FD91FCC58D671C487B363848FAFAAD31F46900B4798141584B2 | pack=
-# 4 个差异项定性（均为「现装目录有、--dir 对照包没有」，不是内容差异）：
-# 1) resources\app-update.yml：NSIS 安装器安装时写入（win-unpacked --dir 产物里没有），非 vendor / 非客户端代码文件
-# 2) resources\elevate.exe：electron-builder NSIS 安装器生成，--dir 产物里没有
-# 3) tools\vdd-assistant\VddAssistant.exe、tools\vdd-assistant\vddc.ps1：安装脚本 installer\host-setup.ps1:790 Copy-Item 从 resources\vdd-assistant\ 复制到 tools\vdd-assistant\（--dir 产物只在 resources\vdd-assistant\ 下有）；对照包 resources\vdd-assistant\ 下两文件与现装 tools\vdd-assistant\ 下两文件 SHA256 相同
-   resources\\vdd-assistant\\VddAssistant.exe pack=3FA1B2DFD124566CE0A4D8BA00041BC856126A6019D8D77CD3EBDAE5462B59A3
-   installed tools\\vdd-assistant\\VddAssistant.exe=3FA1B2DFD124566CE0A4D8BA00041BC856126A6019D8D77CD3EBDAE5462B59A3
-   resources\\vdd-assistant\\vddc.ps1 pack=0570A742C5453FD91FCC58D671C487B363848FAFAAD31F46900B4798141584B2
-   installed tools\\vdd-assistant\\vddc.ps1=0570A742C5453FD91FCC58D671C487B363848FAFAAD31F46900B4798141584B2
-# 关键客户端侧 / vendor 相关文件（全同）：
+
+# 差异项定性：
+#  resources\app-update.yml、resources\elevate.exe：NSIS 安装器安装时生成，--dir 产物里没有；非 vendor / 非客户端代码文件
+#  tools\vdd-assistant\{VddAssistant.exe,vddc.ps1}：安装脚本 installer\host-setup.ps1:790 从 resources\vdd-assistant\ 复制到 tools\vdd-assistant\；对照包 resources\vdd-assistant\ 下两文件与现装 tools\vdd-assistant\ 下两文件 SHA256 相同
+   pack resources\vdd-assistant\VddAssistant.exe=3FA1B2DFD124566CE0A4D8BA00041BC856126A6019D8D77CD3EBDAE5462B59A3  installed tools\vdd-assistant\VddAssistant.exe=3FA1B2DFD124566CE0A4D8BA00041BC856126A6019D8D77CD3EBDAE5462B59A3
+   pack resources\vdd-assistant\vddc.ps1=0570A742C5453FD91FCC58D671C487B363848FAFAAD31F46900B4798141584B2  installed tools\vdd-assistant\vddc.ps1=0570A742C5453FD91FCC58D671C487B363848FAFAAD31F46900B4798141584B2
+
+# 关键客户端侧 / vendor 相关文件：
 sunshine.exe  installed=2C7ECD0873196092F69E168A49CF56B6D3642D67469A6F3BF05C9E2FEB3D8A67  pack=2C7ECD0873196092F69E168A49CF56B6D3642D67469A6F3BF05C9E2FEB3D8A67
 resources\core\smcore.exe  installed=45A723F48AC513C6DEA162674F0651AA2240B9C414048E14BEDF8F9B9F25C119  pack=45A723F48AC513C6DEA162674F0651AA2240B9C414048E14BEDF8F9B9F25C119
 resources\core\opus.dll  installed=0A546959403C1FE93D8A7C277649BF8B01634E3013CEEEAF48F5C977B81374AD  pack=0A546959403C1FE93D8A7C277649BF8B01634E3013CEEEAF48F5C977B81374AD

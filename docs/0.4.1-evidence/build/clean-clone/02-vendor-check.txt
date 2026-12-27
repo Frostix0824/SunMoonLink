@@ -1,0 +1,12 @@
+# clean-clone verify 2026-12-27 (FROSTIX)
+# clone source: git clone --no-local D:\dev\SunMoonLink -> D:\dev_fork\_bak\acc\clean-clone-20261227
+# clone HEAD 55cd3534eb2b0fd35f9667ee9e8bf362ba00d46e ; gitlink f007641bd148a0d2f3b611178f4f606facb9156b
+# submodule HEAD f007641bd148a0d2f3b611178f4f606facb9156b (fetched from https://github.com/moonlight-stream/moonlight-common-c.git) ; submodule dirties=0 before apply
+# cmd: npm run vendor:check ; exit 0
+
+
+> sunmoonlink@0.4.1 vendor:check
+> node tools/apply-vendor-patches.js --check
+
+[vendor-patch] OK 全部补丁已应用（moonlight-common-c-audio.patch）
+

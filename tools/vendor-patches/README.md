@@ -24,7 +24,7 @@
    ```
 
    然后手工补上那三行文件头。
-4. **不许把改过的 vendor 源码目录直接提交进主仓**，只许 patch。（0.4.1 收口特例见文末「0.4.1 收口说明」：子模块指针 `a46fd49` 是含已登记补丁的本地提交，主仓不入库任何 vendor 源码，改动仍以本目录 patch 文件留档。）
+4. **不许把改过的 vendor 源码目录直接提交进主仓**，只许 patch。
 
 ## 怎么用
 
@@ -50,11 +50,11 @@ node tools/apply-vendor-patches.js
 
 | 文件 | 模块 | 基准 | 用途 |
 | --- | --- | --- | --- |
-| `moonlight-common-c-audio.patch` | moonlight-common-c | `a46fd49851ea37954feaf96d970fe5ff200606ca` | 0.4.1 vendor 收口：内容 = 上游 `f007641` 到 `a46fd49` 的全部改动（0.3-06 音频握手 + `--no-audio`；0.3-06s 丢包注入钩子 `LiAudioLossInjectHook`；0.4-B SDP 原文抓取钩子 `SML_RTSP_SDP_DUMP`）。基准登记为 `a46fd49` 本身（该提交已包含本补丁），子模块指针 = `a46fd49`，脚本按 already applied 跳过，干净状态 `vendor:check` 直接通过 |
+| `moonlight-common-c-audio.patch` | moonlight-common-c | `f007641bd148a0d2f3b611178f4f606facb9156b` | 全部本地 vendor 改动（5 文件 +79 −9）：0.3-06 音频握手（audio streamid=audio 照常 SETUP）+ `--no-audio` 关闭支持；0.3-06s 丢包注入钩子 `LiAudioLossInjectHook`；0.4-B SDP 原文抓取钩子 `SML_RTSP_SDP_DUMP`（纯观测，2026-12-27 补登记） |
 
-### 0.4.1 收口说明（为什么基准不是上游 f007641）
+### 0.4.1 收口记录：基准 f007641 + 补丁承载（子模块指针回退）
 
-- 0.3-06 立的规矩是「子模块停上游基准 + 改动走 patch」；0.4-B（主仓 0508058）把 0.3-06 补丁与新增的 15 行 SDP 抓取钩子一起提交成了子模块本地提交 `a46fd49`（在 `f007641` 之上），主仓指针随之指向 `a46fd49`，但本目录的基准登记与 patch 文件没有同步改，仍写 `f007641`，于是 `vendor:check` / `host:verify` 在干净仓库上失败（当前 a46fd49，基准 f007641）。
-- 实际出包（0.4.0-beta.1 起的 smcore.exe，0.4.1 沿用）就是由 `a46fd49` 源码编出的（二进制内含 0.4-B 专属字符串 `SML_RTSP_SDP_DUMP`），因此收口方向是把登记统一到实际出包状态：指针保持 `a46fd49`，patch 文件改为 `f007641 → a46fd49` 的完整 diff 并把基准登记为 `a46fd49`。补丁内容完整留档在 patch 文件里，`f007641 + 本补丁 == a46fd49` 已逐字节核对（差 0 行）。
-- 影响：`apply-vendor-patches.js` 在 `a46fd49` 上走「反向检查通过 = already applied」跳过分支，不会再往子模块工作区打改动；`npm run dist` / `npm run pack` 的 vendor 闸门在干净状态下直接放行，不再需要临时 checkout `f007641` 或套临时补丁。
-- 遗留：`a46fd49` 是子模块本地提交（`origin` 指上游 moonlight-stream/moonlight-common-c，无推送权限），别人 clone 时需先把子模块 URL 指到含该提交的仓（本地仓或自建 fork），这是 0.4-B 起就存在的既有状况，本次未改变。
+- 0.4-B（主仓 0508058）曾把 0.3-06 补丁与新增的 15 行 SDP 抓取钩子一起提交成子模块**本地提交** `a46fd49`（在 `f007641` 之上），主仓指针也指向了它，但本目录的基准登记与 patch 没跟着改，于是 `vendor:check` / `host:verify` 在干净仓库上失败（当前 a46fd49，基准 f007641）；出包时只能临时 checkout `f007641` 再套补丁过闸门。
+- `a46fd49` 是本地提交，上游 `origin` 拿不到，标准 clone 无法从零重建。2026-12-27 收口：**子模块指针回退上游基准 `f007641bd148a0d2f3b611178f4f606facb9156b`（远端可取）**；`moonlight-common-c-audio.patch` 内容改为 `f007641 → a46fd49` 的全量 diff（5 文件 +79 −9，把 0.4-B 的 SDP 钩子补登记进来），文件头基准写回 `f007641`。这样 `f007641 + 本补丁` 的源码树与出包 `smcore.exe` 的源码状态逐字节一致（git tree `30c0017b08036972f16c232689ef168742154e7c` == 原 `a46fd49` 的 tree）。
+- 标准流程：`git clone` + `git submodule update --init` 拿到上游 `f007641` → `node tools/apply-vendor-patches.js` 打补丁（或直接 `npm run dist` / `npm run pack`，开头已串这一步）→ 校验通过。**补丁应用后子模块工作区是脏的（` M src/...`，主仓 ` M core/third_party/moonlight-common-c`），这是本设计的预期状态，不是问题，不要提交子模块指针**；出包校验要求的正是「HEAD == f007641 且补丁已应用」。
+- 依据与日志：`docs\0.4.1-evidence\build\`（`clean-clone\` 为本地 clone 从零重建日志，`compare-pack-vs-installed.txt` 为对照包比对）。

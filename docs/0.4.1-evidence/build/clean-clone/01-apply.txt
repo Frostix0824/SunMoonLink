@@ -1,0 +1,9 @@
+# clean-clone verify 2026-12-27 (FROSTIX)
+# clone source: git clone --no-local D:\dev\SunMoonLink -> D:\dev_fork\_bak\acc\clean-clone-20261227
+# clone HEAD 55cd3534eb2b0fd35f9667ee9e8bf362ba00d46e ; gitlink f007641bd148a0d2f3b611178f4f606facb9156b
+# submodule HEAD f007641bd148a0d2f3b611178f4f606facb9156b (fetched from https://github.com/moonlight-stream/moonlight-common-c.git) ; submodule dirties=0 before apply
+# cmd: node tools/apply-vendor-patches.js ; exit 0
+
+[vendor-patch] APPLY moonlight-common-c-audio.patch -> core/third_party/moonlight-common-c（音频握手（audio streamid=audio 照常 SETUP）+ --no-audio 关闭支持（0.3-06）；丢包注入钩子 LiAudioLossInjectHook（0.3-06s 诊断）；SDP 原文抓取钩子 SML_RTSP_SDP_DUMP（0.4-B 取证，纯观测）。内容 = 上游 f007641 → 0.4-B 子模块源码状态（原本地提交 a46fd49，5 文件 +79 −9）的全量 diff，出包 smcore.exe 即由「f007641 + 本补丁」编出）
+[vendor-patch] OK 1 张补丁就绪（本次新打 1，已应用 0）
+

@@ -1,0 +1,15 @@
+# clean-clone verify 2026-12-27 (FROSTIX)
+# clone: --no-local D:\dev\SunMoonLink -> D:\dev_fork\_bak\acc\clean-clone-20261227 ; HEAD 55cd3534eb2b0fd35f9667ee9e8bf362ba00d46e ; gitlink f007641bd148a0d2f3b611178f4f606facb9156b
+# submodule HEAD f007641bd148a0d2f3b611178f4f606facb9156b (fetched from GitHub upstream) ; worktree: vendor patch applied (5 files modified, expected)
+# untracked build inputs provisioned from local machine (gitignored): host\sunshine.exe, host\tools, host\assets, core\build\Release, node_modules (junction)
+# cmd: npm run host:verify:packaged ; exit 0
+
+
+> sunmoonlink@0.4.1 host:verify:packaged
+> node tools/verify-host.js --check-packaged
+
+[template-check] OK config-template 已纳入版本库且无未提交改动（跟踪 2 个文件：apps.json、sunshine.conf）
+[vendor-check] OK 1 张 vendor 补丁已应用，子模块在上游基准上
+[web-check] OK 0.3-11 C1: no web UI directory in the package payload
+[template-check] OK 包里模板与仓库逐字节一致 apps.json=25DDCD448BDE66669145BD77B3D40B91D6C9A8839D377132DE56FBEF272A2627 sunshine.conf=20977804CDD479062FE393AC35D114EEC6F1FA1E12372737871D286A32652362
+
