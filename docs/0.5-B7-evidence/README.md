@@ -76,3 +76,24 @@ $env:SML_HASH_FRAMES = '1'
 | `scripts/` | 三个抓证脚本 |
 
 `round*/` 里的 png 是系统级抓屏原图，2560×1440，每张 0.5–1.6 MB。
+
+## 六、0.5-B7-2 点球定向复现（`ball/`）
+
+上一轮把场景写成「全屏 → 开/关浮层」，漏了用户真实动作「全屏下点悬浮球」。`ball/` 是按原话重做的
+5 轮 × 4 组（每轮两场会话，每场两次点球）取证，只取证、没改一行产品代码。
+
+一句话结论：点球链路 20/20 次闭合，J1–J4 四支都不成立，「恢复后黑屏」没复现；点球后整屏变黑是
+`rectOfEl` 主动报 `0×0` 让 core `SW_HIDE` 收起画面的**设计行为**。帧率对照场（1080P/60、取证口全关）
+只有 24.7 fps，记未通过并交回。
+
+| 路径 | 内容 |
+| --- | --- |
+| `ball/判词.md` | 一句话判词、J1–J4 逐条检视、20 组读数、验收三态、不宣称 |
+| `ball/点球时间线.md` / `timeline.tsv` / `timeline.jsonl` | 每组的四个时刻（点球 / rect 0×0 下发 / overlay hidden / overlay shown）与毫秒 Δ |
+| `ball/r1A..r5D_*` | 每组四路：系统抓屏 `_screen.png`、回读帧 `_back.png`、`_app.log`、`_zorder.txt`；每场 core 日志 `_core.txt` |
+| `ball/lum.tsv` | 全部证据图的 meanL / sdL（同一算法重算） |
+| `ball/帧率对照.md` | 1080P/60 关取证口的读数、判据、已被排除的两个假设、三台并列（历史值另注来源） |
+| `ball/fps_core.txt` / `ball/fps-host-log.txt` | 该场 core 日志原件；A 机 `sunshine.log` 原文与 fps 句式统计 |
+| `ball/dump/` | `--dump-back` 落盘目录（BMP 已清，图已拷成 PNG） |
+| `scripts/ballinput.ps1` | SendInput 真实点球（`SetCursorPos` 对浮层窗无效，见判词「怎么点的」） |
+| `scripts/do-session.ps1` / `run-rounds.ps1` / `gen-timeline.ps1` / `weval.js` | 一场四路取证 / 5 轮循环 / 时间线生成 / 按 URL 选页做 CDP eval |

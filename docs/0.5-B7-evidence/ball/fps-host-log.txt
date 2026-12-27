@@ -1,0 +1,66 @@
+# A 机（PC-20260803HECV）sunshine.log 本场原文与 fps 相关统计
+
+来源：`C:\Program Files\SunMoonLink\config\sunshine.log`，3,697,243 B，末次修改 2026-12-27 20:33:48。
+本卡只读，未改主机仓、未改主机配置。
+
+## 本场（帧率对照场）建立段原文
+
+```
+[2026-12-27 20:27:33.180]: Info: Client requested stream resolution (clientViewport): 1920x1080
+[2026-12-27 20:27:33.180]: Info: Client framerate: 60 fps (60/1)
+[2026-12-27 20:27:33.180]: Info: New streaming session started [active sessions: 1]
+[2026-12-27 20:27:33.185]: Info: CLIENT CONNECTED
+[2026-12-27 20:27:33.257]: Info: Fractional framerate: 60/1 (60 fps)
+[2026-12-27 20:27:33.257]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 10, Luminance: 0.0005/374/243 nits
+[2026-12-27 20:27:33.257]: Info: Capture gamma: sRGB (G22)
+[2026-12-27 20:27:33.257]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-27 20:27:33.267]: Info: Initial display: 1920x1080, encoding: 1920x1080, scale: 1x1
+[2026-12-27 20:27:33.267]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: MPEG
+[2026-12-27 20:27:33.275]: Info: Capture format [DXGI_FORMAT_B8G8R8A8_UNORM]
+[2026-12-27 20:27:33.290]: Info: AMF: HEVC GOP 240 frames (requested -1; -1=driver default, 0=on-demand refresh)
+[2026-12-27 20:27:33.290]: Info: AMF: QUERY_TIMEOUT supported (value=1)
+[2026-12-27 20:27:33.291]: Info: AMF: standalone HEVC encoder created (1920x1080 @ 60fps, LTR=0, slices=1)
+[2026-12-27 20:27:33.291]: Info: Minimum frame time set to 33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.
+[2026-12-27 20:27:33.315]: Info: First video packet sent: frame 1 (key frame), 134 ms after the session was created
+```
+
+（编码器探测阶段还建过 `h264_amf` 与 10-bit `hevc_amf`，那是探测，正式会话用的是上面这条 **8-bit MPEG** 的 `hevc_amf`。）
+
+## 宿主日志里到底有没有「编码 fps / 每帧耗时」
+
+**没有。** 全日志 652 条含 `fps` / `FPS` 的行，按句式只有 6 类，全部是建立/配置行：
+
+| 条数 | 句式 |
+| --- | --- |
+| 168 | `Requested frame rate [Nfps]` |
+| 154 | `standalone encoder created (WxH @ Nfps)` |
+| 112 | `Fractional framerate: 60/1 (60 fps)` |
+| 112 | `Minimum frame time set to ...` |
+| 106 | `Client framerate: N fps` |
+| 0 | 任何「每秒实际编码帧数」「每帧编码耗时」类统计 |
+
+补充：20:27:33.185（CLIENT CONNECTED）至日志尾 20:33:48 之间的 520 行，去掉 `SMLTick` / `AOUT` / `Audio capture` 心跳后只剩约 50 行，全是会话建立、编码器参数、音频初始化与断开事件——**没有任何周期性的视频发送/编码统计**。
+
+所以卡面第 2 步 b 项要求的「主机 sunshine.log 的编码 fps / 耗时行」在这台主机上不存在这种输出，编码侧真实出帧率**无法用主机日志取证**，记未验证。
+
+## Minimum frame time 取值分布（反驳「30fps 上限」）
+
+- 全日志 `Minimum frame time set to` 共 **112 条，112 条全部** 是 `33.3333ms (= 2 x 16.6667ms frame period), based on client-requested target framerate 60 fps.`
+- 首条 11:02:55.460，末条 20:27:33.291，跨整个当天，没有一条变粗到 66ms。
+- 该行是按「客户端目标帧率的 2 个帧周期」算出的**重复帧抑制阈值**，不是把出帧压到 30 的开关。
+
+## 与 60fps 场次并存的旁证
+
+1. 同一台 A 机 11:13 场：`docs/0.4.1-evidence/d/d-1b-host-log-rotated-full.txt` 里
+   `11:13:09.960 Adjusted capture rate to 59.951fps to better match display` 与
+   `11:13:10.023 Minimum frame time set to 33.3333ms (= 2 x 16.6667ms) ...` **并存**（11:15 / 11:17 / 11:19 / 11:22 等多场同样并存），该段另有 `Display refresh rate [59.951Hz]`。
+2. `docs/0.3-17-evidence/V1-V2-静止60s.md:41`：**静止桌面** 60 秒、1920×1080@60、本机回环，VSTAT `帧率=59.9 分辨率=1920x1080`、`au=600 fr=600 mg=0 lost=0`——静止画面并不掉帧，`mg=0` 说明那场也没有帧合并。
+3. 同文件第 9 行给出该场编码器为 `AMF: standalone H.264 encoder created (1920x1080 @ 60fps)`，8-bit。
+
+结论：`33.3333ms` 与 60fps 捕获可以并存；「静态桌面必然帧合并到 25」也不成立（跨机器，但同为静止 60 秒场次）。
+
+## 本场其它客观读数（供下轮定责）
+
+- 客户端 core：`画面输出就绪: 1920x1080 | 解码 hevc`；`[重建] 第 1 次：流内 SPS/PPS 变化，按当前 1920x1080 重开解码器（SPS 56 B / PPS 11 B）`——会话中发生过一次参数集刷新。
+- 客户端 VSTAT 稳态：`recv: bytes=6805 q=0 fps=25.0`，间或 `bytes=5444 fps=20.0`，`lastPktAgo` 1–40ms。
+- 主机侧收尾：本场未出现编码报错或丢帧告警行（AMF 仅 `CreateComponent failed for codec 2` 一条，发生在 av1_amf 探测阶段，属「该卡不支持 AV1」的正常探测结果）。
