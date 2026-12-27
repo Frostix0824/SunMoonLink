@@ -1,0 +1,13 @@
+# npm run host:verify
+# repo D:\dev\SunMoonLink HEAD b44aeacccd4840a43886e4b2a6a11ae4b2ebc215 ; submodule core/third_party/moonlight-common-c a46fd49851ea37954feaf96d970fe5ff200606ca ; submodule status-short=[] (clean, no temp patch)
+# run at 2026-12-27 11:36:26 FROSTIX ; exit code = 1
+
+> sunmoonlink@0.4.1 host:verify
+> node tools/verify-host.js
+
+[template-check] OK config-template 已纳入版本库且无未提交改动（跟踪 2 个文件：apps.json、sunshine.conf）
+[vendor-check] FAIL moonlight-common-c-audio.patch：子模块不在基准 commit 上（当前 a46fd49，基准 f007641）
+[vendor-check]      submodule = core/third_party/moonlight-common-c
+[vendor-check]      回到基准：git -C core/third_party/moonlight-common-c checkout f007641bd148a0d2f3b611178f4f606facb9156b
+[vendor-check]      再跑：node tools/apply-vendor-patches.js
+[vendor-check] 已中止出包：vendor 未在基准状态，先跑 node tools/apply-vendor-patches.js

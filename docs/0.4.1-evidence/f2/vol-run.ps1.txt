@@ -1,0 +1,8 @@
+param([Parameter(Mandatory=$true)][string]$Name, [int]$Seconds = 45, [Parameter(Mandatory=$true)][ValidateSet('v100','v50')][string]$Mode)
+# 前台执行一轮带 PCM 回录的串流（由 Start-Process 隐藏后台调起，参数都不含空格）：v100 = --mute-host on --volume 100；v50 = --mute-host on --volume 50
+$root = 'C:\Users\L\Desktop\0.4.1-C'
+$dir = Join-Path "$root\ev" $Name
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$env:SML_AUDIO_DUMP = Join-Path $dir 'pcm.dump'
+if ($Mode -eq 'v100') { & pwsh -NoProfile -ExecutionPolicy Bypass -File "$root\run-round.ps1" -Name $Name -Seconds $Seconds -Extra '--mute-host on --volume 100' }
+else { & pwsh -NoProfile -ExecutionPolicy Bypass -File "$root\run-round.ps1" -Name $Name -Seconds $Seconds -Extra '--mute-host on --volume 50' }

@@ -1,0 +1,10 @@
+# npm run vendor:check
+# repo D:\dev\SunMoonLink HEAD b44aeacccd4840a43886e4b2a6a11ae4b2ebc215 ; submodule core/third_party/moonlight-common-c a46fd49851ea37954feaf96d970fe5ff200606ca ; submodule status-short=[] (clean, no temp patch)
+# run at 2026-12-27 11:36:25 FROSTIX ; exit code = 1
+
+> sunmoonlink@0.4.1 vendor:check
+> node tools/apply-vendor-patches.js --check
+
+[vendor-patch] FAIL moonlight-common-c-audio.patch：子模块不在基准 commit 上（当前 a46fd49，基准 f007641）
+[vendor-patch]      先 git -C core/third_party/moonlight-common-c checkout f007641bd148a0d2f3b611178f4f606facb9156b
+[vendor-patch]      不要在别的提交上硬打补丁 —— 结果和基准状态不一致，问题会藏起来。

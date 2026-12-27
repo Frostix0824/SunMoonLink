@@ -1,0 +1,21 @@
+d-1b 重造（补第 7 节原第 4 条证据欠账：d-1 旧日志被轮转覆盖只剩抄录件）
+场景同主卡 d：串流进行中在 FROSTIX 重启 SunshineService -Force。
+时间一律 FROSTIX 主机时钟（2026-12-27）。
+控制端：TC572 smcore 0.4.0-beta.1（--seconds 90，11:36:35 TC 钟启动）；被控端：FROSTIX 安装版 0.4.1。
+
+串流前默认（本轮之前一直）: 扬声器 (6- CX31993 384Khz HIFI AUDIO) {b879d966-...}
+主机日志: 11:36:52.296 Launch/客户端参数; 11:36:52.650 CLIENT CONNECTED
+串流中默认（devwatch 11:37:09.605；重启前读数 11:37:16.493）: Sunshine音响 (Steam Streaming Speakers) 三角色
+重启命令: 11:37:16.593 Restart-Service SunshineService -Force → 11:37:18.113 返回 status=Running
+旧进程收尾（完整原始日志见 d-1b-host-log-rotated-full.txt，即当时 sunshine.log.1，283,053 字节 / 3,457 行）:
+  11:37:16.609 Stopping streaming session 9 [client_uuid=C8E97AAA-E442-434D-BE72-62DB066919CC, reason=host_terminate]
+  11:37:16.610 Shutdown requested; allowing up to 10 seconds for cleanup
+  11:37:16.667 Audio capture sampling loop ended (shutdown requested)
+  11:37:16.944 Audio sink restore: sink=[Sunshine音响 (Steam Streaming Speakers)] original=[扬声器 (6- CX31993 384Khz HIFI AUDIO)] result=ok elapsed_ms=47 parked_retry=no reason=-
+  （日志文字写 11:37:16.944，restore 动作耗时 47 ms）
+默认回原设备（devwatch）: 11:37:16.966 三角色回到 扬声器 (6- CX31993 384Khz HIFI AUDIO)（重启命令→回原设备 373 ms）
+新进程: 11:37:18.157 新 sunshine.log 首行 Sunshine version: 2026.1215.000215.4d5d24a6.杂鱼（即日志轮转后的新文件，切片见 d-1b-host-log.txt，19,102 字节）
+重启后: 11:37:18.215 默认=扬声器；11:37:20.430 默认=扬声器、SunshineService=Running、sunshine 进程数=1
+结论：重启完成后默认设备与串流前一致（扬声器 6- CX31993）；旧进程收尾 restore 为 ok / parked_retry=no。
+备注：run.txt 第一行 default_before 是脚本在会话已连接后启动时读到的串流中状态（Sunshine音响），串流前默认以本文件为准（扬声器）。
+证据：d-1b-host-log-rotated-full.txt（旧进程完整原始日志，未删行）、d-1b-host-log.txt（新进程日志切片，去掉 SMLTick/AOUT/ACAP 心跳）、d-1b-host-devwatch.tsv、d-1b-host-screen.png（重启前会话中截图）、d-1b-run.txt。
