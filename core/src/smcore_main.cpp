@@ -249,6 +249,10 @@ static std::string g_codecName;   // g_codecExplicit 时用户指定的那个家
 static int g_codecCapsCache = 0;
 static std::string g_codecCapsFp;
 static long long g_codecCapsAge = 0;
+/* 0.5-B6：--follow-display 1 = 跟随被控端。这时主进程一个 --width/--height 都不传，
+   宽高由这里按主机 /serverinfo 的 FsDisplayModes（当前屏幕模式）决定；拿不到就退回 1920×1080。
+   fps 不跟随：这一档仍然不传 --fps。 */
+static int g_followDisplay = 0;
 /* BuildVideoFormatMask 定义在 StartStream 之后（注释在 T06 那一段），这里先声明，
    让 StartStream 里的顺序选档能复用同一张掩码表，别复制一份。 */
 static int BuildVideoFormatMask(const std::string& codec, int colorBits, bool wantHdr);
@@ -2565,12 +2569,20 @@ static void ArSample(char* data, int len) { sml::AudioPush(data, len); }
 
 struct ServerInfo {
     std::string xml;
+    /* 0.5-B6：TLS 那份 /serverinfo 原文（空 = 没取到 / 没证书）。FsDisplayModes 只在这一份里。 */
+    std::string xmlPaired;
     std::string appVersion;
     std::string gfeVersion;
     std::string hostName;
     int codecModes = 0;
     bool paired = false;
     int httpsPort = 47984;
+    /* 0.5-B6：主机当前屏幕模式（root.FsDisplayModes，"WxH@R[,WxH@R...]"，只在已配对时下发）。
+       只给 --follow-display 用：取第一条并且宽高各 <= 4096 才算合法。 */
+    std::string displayModes;
+    int displayModeCount = 0;
+    bool displayModeOk = false;
+    int displayModeW = 0, displayModeH = 0, displayModeR = 0;
 };
 
 // 0.3-06l V6b-3 A1b：明文首请求的单次预算（connect + send + recv 合计）。
@@ -2686,6 +2698,8 @@ static ServerInfo FetchServerInfo(const std::string& host, const std::string& ui
             auto t = HttpGetTls(host, si.httpsPort, query, certPem, keyPem, 8000);
             if (t.Ok()) {
                 si.paired = XmlTag(t.body, "PairStatus") == "1";
+                /* 0.5-B6：TLS 那份才有 FsDisplayModes（主机只在已配对时下发），留一份给下面的解析用。 */
+                si.xmlPaired = t.body;
                 break;
             }
             std::printf("  serverinfo(https) 第 %d 次失败: %s%s\n", attempt, ErrText(t).c_str(),
@@ -2711,6 +2725,36 @@ static ServerInfo FetchServerInfo(const std::string& host, const std::string& ui
         si.codecModes = SCM_H264;
         std::printf("CODEC caps missing -> assume H264\n");
         std::fflush(stdout);
+    }
+    /* 0.5-B6：主机当前屏幕模式。主机侧在已配对时把 display_device 枚举出来的 "WxH@R" 列表写进
+       root.FsDisplayModes（主机仓 src/client_interface.cpp:129-141 生成、183 行下发，profile 30 秒缓存），
+       未配对时不下发。这里只解析，不新增任何网络请求；取第一条的宽高，宽高各 <= 4096 才算合法，
+       非法（空串 / 解析不出 / 宽高越界）一律按「拿不到」处理。
+       注意来源：明文 HTTP 那份不带 FsDisplayModes，只有 TLS 那份（已配对后复核）带，
+       所以有 TLS 那份就用它，没有才回落明文。 */
+    si.displayModes = XmlTag(si.xmlPaired.empty() ? si.xml : si.xmlPaired, "FsDisplayModes");
+    {
+        int n = 0;
+        size_t pos = 0;
+        while (pos <= si.displayModes.size()) {
+            const size_t comma = si.displayModes.find(',', pos);
+            const std::string item = si.displayModes.substr(
+                pos, comma == std::string::npos ? std::string::npos : comma - pos);
+            if (!item.empty()) ++n;
+            if (comma == std::string::npos) break;
+            pos = comma + 1;
+        }
+        si.displayModeCount = n;
+        if (n > 0) {
+            int w = 0, h = 0, r = 0;
+            if (sscanf_s(si.displayModes.c_str(), "%dx%d@%d", &w, &h, &r) >= 2 &&
+                w > 0 && h > 0 && w <= 4096 && h <= 4096) {
+                si.displayModeOk = true;
+                si.displayModeW = w;
+                si.displayModeH = h;
+                si.displayModeR = r;
+            }
+        }
     }
     return si;
 }
@@ -4017,6 +4061,8 @@ int main(int argc, char** argv) {
         }
         else if (!std::strcmp(a, "--codec-caps-fp")) g_codecCapsFp = next();
         else if (!std::strcmp(a, "--codec-caps-age")) g_codecCapsAge = std::atoll(next().c_str());
+        /* 0.5-B6：跟随被控端。只认 1/0，不传 = 不跟随（沿用 --width/--height 或 core 缺省）。 */
+        else if (!std::strcmp(a, "--follow-display")) g_followDisplay = std::atoi(next().c_str()) ? 1 : 0;
         else if (!std::strcmp(a, "--color")) colorBits = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
         else if (!std::strcmp(a, "--no-audio")) noAudio = true;
@@ -4083,6 +4129,8 @@ int main(int argc, char** argv) {
                         "                 [--audio-probe]       探测本机默认播放设备 2/6/8 声道打开能力后退出（打印 AUDIOCAP）\n"
                         "                 [--codec auto|av1|hevc|h264] [--codec-order av1,hevc,h264] [--color 420|444]\n"
                         "                 [--codec-caps-cache 0xNNNN]  主机不报 codecModes 时的兜底值（主进程按指纹存的）\n"
+                        "                 [--follow-display 1]  跟随被控端：按主机当前屏幕模式（/serverinfo 的\n"
+                        "                            FsDisplayModes）请求宽高；拿不到就退回 1920×1080。此档不传 --fps\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
                         "          目标就是本机时，本程序还会用它旁边的 local-auth.token 自动批准 PIN\n"
                         "  --packet-size 手动指定视频包大小（默认按路径 MTU 自动算，隧道上不能回退到 1392）\n"
@@ -4601,6 +4649,22 @@ int main(int argc, char** argv) {
                     LiStopConnection();
                     return 2;
                 }
+            }
+
+            /* 0.5-B6：跟随被控端 = 真跟随。这里已经是配对复核之后的那份 si，FsDisplayModes 在场即用。
+               单屏主机拿到的就是主屏；多屏主机取第一条（按主机 display_device 的枚举顺序，不保证是主屏），
+               这是本卡的已知局限，不在这里猜。宽高只影响本次 /launch 请求，不改 fps。 */
+            if (g_followDisplay) {
+                if (si.displayModeOk) {
+                    width = si.displayModeW;
+                    height = si.displayModeH;
+                    std::printf("FOLLOW display mode=%dx%d@%d (from host FsDisplayModes, n=%d)\n",
+                                width, height, si.displayModeR, si.displayModeCount);
+                } else {
+                    std::printf("FOLLOW no host mode -> default 1920x1080 (paired=%d n=%d)\n",
+                                si.paired ? 1 : 0, si.displayModeCount);
+                }
+                std::fflush(stdout);
             }
 
             if (!si.appVersion.empty()) {

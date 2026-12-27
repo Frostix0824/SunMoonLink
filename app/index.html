@@ -2255,7 +2255,7 @@ function viewHost(){
       </div>
       <div class="fold-b"><div class="fb-in">
         <div class="panel" style="margin-top:8px">
-          ${row('分辨率', '沿用设置 = 跟着设置页那个值变；要单独给这台设备定就选具体档位；跟随被控端 = 固定按 1920×1080 请求',
+          ${row('分辨率', '沿用设置 = 跟着设置页那个值变；要单独给这台设备定就选具体档位；跟随被控端 = 按被控端当前分辨率请求（拿不到时 1920×1080）',
             `<select class="sel" data-pref="res" data-dev="${d.id}">
               <option value="inherit"${pref.res.mode===PREF_INHERIT?' selected':''}>沿用设置（${esc(setResLabel())}）</option>
               <option value="${PREF_FOLLOW}"${pref.res.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
@@ -2605,7 +2605,7 @@ function refreshAudioCaps(force){
 
 const SET_DEFS = {
   video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', t:'（部分功能）', body:()=>`
-    ${row('分辨率','跟随被控端时固定按 1920×1080 请求', `<select class="sel" data-opt="res">${RES_LIST.map(o=>`<option value="${o}"${opt('res','跟随被控端')===o?' selected':''}${disOpt(resDis(o))}>${resLabel(o)}</option>`).join('')}</select>`)}
+    ${row('分辨率','跟随被控端时按被控端当前分辨率请求（拿不到时 1920×1080）', `<select class="sel" data-opt="res">${RES_LIST.map(o=>`<option value="${o}"${opt('res','跟随被控端')===o?' selected':''}${disOpt(resDis(o))}>${resLabel(o)}</option>`).join('')}</select>`)}
     ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${FPS_LIST.map(o=>`<option value="${o}"${opt('fpsSel','跟随被控端')===o?' selected':''}${disOpt(fpsDis(o))}>${fpsLabel(o)}</option>`).join('')}</select>`)}
     ${row('码率',`<span id="bpsReq">${bpsReqText()}</span>`, `<select class="sel" data-opt="bps">${BPS_LIST.map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
@@ -3685,8 +3685,8 @@ const BPS_LIST = ['自动','2 Mbps','5 Mbps','10 Mbps','20 Mbps','40 Mbps','80 M
 /* ===== 0.3-13：置灰（分辨率 + 帧率）=====
    分辨率按「本机物理像素」判断，不能拿 CSS 像素：150% 缩放下 screen.width 是 2560，
    乘上 devicePixelRatio 才是真正的 3840。恰好等于屏宽高不算超（用 >，不用 >=）。
-   「跟随被控端 / 跟随控制端」不按本机屏判断，永不置灰（跟随被控端实际固定请求 1920×1080，
-   由客户端 core 缺省值决定，不随对方当前屏变化）。 */
+   「跟随被控端 / 跟随控制端」不按本机屏判断，永不置灰（跟随被控端按被控端当前分辨率请求，
+   拿不到时退回 1920×1080，与本机屏大小无关）。 */
 const capsW = () => Math.round(screen.width * (window.devicePixelRatio || 1));
 const capsH = () => Math.round(screen.height * (window.devicePixelRatio || 1));
 const resOver = (v) => { const px = RES_MAP[v]; return !!px && px[0] * px[1] > capsW() * capsH(); };
@@ -3728,7 +3728,7 @@ function normTierOpts(){
 }
 
 /* ---- 0.2-15：按设备记住的串流画面（分辨率 / 帧率两维独立，各三态） ---- */
-const PREF_FOLLOW = '跟随被控端';     // 「跟随被控端」= 不传 --width/--height，由 core 取缺省 1920×1080（不是读对方当前屏）
+const PREF_FOLLOW = '跟随被控端';     // 「跟随被控端」= 不传 --width/--height，只传 --follow-display 1，由 core 按被控端当前分辨率请求（拿不到时 1920×1080）
 const PREF_INHERIT = 'inherit';       // 沿用设置页当前值（跟着设置变）
 const PREF_OWN = 'own';               // 单独设（只对这台设备生效）
 /** 把配置里那两维读成 {mode,val}；从没设过 / 脏数据一律按「沿用设置」（默认沿用设置） */
@@ -3808,7 +3808,7 @@ function setStreamPref(id, key, val){
   S.streamPrefs[id] = next;
   persistStreamPrefs(); render();
   const name = key === 'res' ? '分辨率' : '帧率';
-  if(val === PREF_FOLLOW) toast(`${name}改为跟随被控端 · 固定按 1920×1080 请求`);
+  if(val === PREF_FOLLOW) toast(`${name}改为跟随被控端 · 按被控端当前分辨率请求（拿不到时 1920×1080）`);
   else if(val === PREF_INHERIT) toast(`${name}回到沿用设置（${key === 'res' ? setResLabel() : setFpsLabel()}）`);
   else toast(`${name}已改为单独设：${key === 'res' ? resLabel(val) : fpsLabel(val)}`);
 }
@@ -3911,7 +3911,7 @@ function videoRequestOptions(dev){
     o.width = Math.round(screen.width * dpr);
     o.height = Math.round(screen.height * dpr);
     o.label = '跟随控制端';
-  } else { o.label = '跟随被控端'; }   // 跟随：width/height 一个都不传 → core 缺省 1920×1080（不读对方当前屏）
+  } else { o.label = '跟随被控端'; o.followHost = true; }   // 跟随被控端：width/height 一个都不传，只置 followHost=1，由 core 按被控端当前分辨率（主机 /serverinfo 的 FsDisplayModes）请求；拿不到时 core 退回 1920×1080
   if(FPS_MAP[fpsSel]) o.fps = FPS_MAP[fpsSel];   // 否则（跟随 / 跟随控制端）不传 --fps
   if(BPS_MAP[bps]) o.bitrate = BPS_MAP[bps];
   // 0.3-14：自定义档直接取用户填的 Mbps ×1000，原值透传，不套 min(...) 也不取整

@@ -2883,11 +2883,17 @@ function registerIpc() {
     const replayDrop = Number(process.env.SML_STREAM_REPLAY_DROP || 0);
     if (replayPath && replayDrop > 1) args.push('--replay-drop', String(Math.round(replayDrop)));
 
-    // T06 任务 6：界面上的「分辨率 / 帧率 / 码率 / 色彩采样 / 解码器 / HDR」原样交给 smcore。
-    // 0 或空 = 不传，用 smcore 自己的默认值（1920x1080 / 60fps / 20000 kbps / 4:2:0 / auto / SDR）。
+    /* T06 任务 6：界面上的「分辨率 / 帧率 / 码率 / 色彩采样 / 解码器 / HDR」原样交给 smcore。
+     * 0 或空 = 不传，用 smcore 自己的默认值（1920x1080 / 60fps / 20000 kbps / 4:2:0 / auto / SDR）。
+     * 0.5-B6：跟随被控端 = 真跟随 —— 选这一档时宽高依旧一个都不传，只传 --follow-display 1，
+     * 由 core 按主机 /serverinfo 的 FsDisplayModes（被控端当前屏幕模式）决定本次请求的分辨率，
+     * 拿不到时 core 退回 1920×1080。其余两档（沿用设置 / 单独设）一律不传这个参数，行为不变。 */
+    const followHost = opts.followHost === true || opts.followHost === 1 ||
+      opts.followHost === '1' || opts.followHost === 'true';
+    if (followHost) args.push('--follow-display', '1');
     const vw = Number(opts.width || 0);
     const vh = Number(opts.height || 0);
-    if (vw > 0 && vh > 0) args.push('--width', String(Math.round(vw)), '--height', String(Math.round(vh)));
+    if (!followHost && vw > 0 && vh > 0) args.push('--width', String(Math.round(vw)), '--height', String(Math.round(vh)));
     const fps = Number(opts.fps || 0);
     if (fps > 0) args.push('--fps', String(Math.round(fps)));
 
