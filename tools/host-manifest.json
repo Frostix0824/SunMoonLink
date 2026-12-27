@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "release-0.4-48",
-  "activeWhy": "0.4.1 只做一件事：把 H6 那条被删掉的主机默认设备还原机制按上游 #1530（49a18e19）原语义补回 —— 原默认设备不在先挂起（parked）、设备回来/切显示器事件驱动补做还原、切屏前抓 roles 快照、失败把上一份指派还回去并留 expected 原因；06f/06h/06i 采集自愈原样保留，另加一行还原步骤观测日志。客户端行为未变，上一份 active（release-0.3-48）原样保留只作历史。",
-  "updatedAt": "2026-12-26",
+  "active": "release-0.4-49",
+  "activeWhy": "0.4.1 第二段：修 b 项主机还原判据 —— 原设备只有 state==DEVICE_STATE_ACTIVE 才算可用，禁用的原设备不再调 SetDefaultEndpoint 后把 S_OK 当成功；默认不在我方 sink 上时只有我方 sink 与原设备都可用且默认落在可用非我方设备才算用户主动改走，其余（我方 sink 消失、原设备禁用/消失）进等待保留状态；SetDefaultEndpoint 后逐角色回读并用 all_default_roles_match 复核，不匹配记 readback_mismatch、不清状态、不打 ok。上一份 release-0.4-48、release-0.3-48 原样保留。",
+  "updatedAt": "2026-12-27",
   "entries": [
+    {
+      "id": "release-0.4-49",
+      "applicableVersion": "0.4-49 还原判据区分设备消失与用户改走，设后回读确认",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 313322537,
+      "sha256": "549B886E6883DCB446053F0255D04D7FFDDAFFCF8CB1B9035B9A5E60211DEB3C",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.4-49",
+        "versionStamp": "",
+        "commit": "ea6c47c55499db0ce46ad9ba36976353a7252e52",
+        "commitRepo": "Sunshine-Foundation（sml-base：136beb6a + 0.4-49 audio.cpp 还原判据修复，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-27 12:19:58",
+        "copiedIntoRepo": "2026-12-27 12:21"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；相对 release-0.4-48 仅改 src/platform/windows/audio.cpp 的 restore_locked 及新增 endpoint_state/endpoint_active/endpoint_state_text：原设备/我方 sink 可用性按 state==0x1 判；禁用或消失/默认被系统迁走→waiting（parked/restore_pending，事件驱动补做）；只有默认在可用非我方设备且我方 sink 与原设备都可用才判用户改走；SetDefaultEndpoint 后逐角色回读 + all_default_roles_match 复核，不匹配不成功不清状态不打 ok，留 expected 原因。06f/06h/06i 与采集/编码/FEC/码率/VDD/配对/退出链未动。"
+      },
+      "evidence": "与 D:\\dev_fork\\Sunshine-Foundation 在 HEAD ea6c47c55499db0ce46ad9ba36976353a7252e52 的 build/sunshine.exe 同 size 同 SHA256；FROSTIX 实装同哈希；构建日志 D:\\dev_fork\\_bak\\acc\\host-049-build.log（0 告警）；详见 docs/0.4.1 - 主机音频还原.md 与 docs/0.4.1-evidence/"
+    },
     {
       "id": "release-0.4-48",
       "applicableVersion": "0.4-48 默认设备还原机制恢复（上游 #1530）",
