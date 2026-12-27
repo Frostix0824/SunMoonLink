@@ -1,0 +1,26 @@
+diff --git a/src/RtspConnection.c b/src/RtspConnection.c
+index ca47185..a7695cd 100644
+--- a/src/RtspConnection.c
++++ b/src/RtspConnection.c
+@@ -662,6 +662,21 @@ static bool sendVideoAnnounce(PRTSP_MESSAGE response, int* error) {
+         request.flags |= FLAG_ALLOCATED_PAYLOAD;
+         request.payloadLength = payloadLength;
+ 
++        // SunMoonLink (0.4-B): optional raw SDP capture for evidence. When SML_RTSP_SDP_DUMP
++        // names a file, the exact ANNOUNCE SDP payload built for this session is written
++        // there verbatim. Purely observational: payload bytes are not modified, and normal
++        // runs never set this environment variable.
++        {
++            const char* sdpDumpPath = getenv("SML_RTSP_SDP_DUMP");
++            if (sdpDumpPath != NULL && sdpDumpPath[0] != '\0') {
++                FILE* sdpDumpFile = fopen(sdpDumpPath, "wb");
++                if (sdpDumpFile != NULL) {
++                    fwrite(request.payload, 1, (size_t)payloadLength, sdpDumpFile);
++                    fclose(sdpDumpFile);
++                }
++            }
++        }
++
+         snprintf(payloadLengthStr, sizeof(payloadLengthStr), "%d", payloadLength);
+         if (!addOption(&request, "Content-length", payloadLengthStr)) {
+             goto FreeMessage;

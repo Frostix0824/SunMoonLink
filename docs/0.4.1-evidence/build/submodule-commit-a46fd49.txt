@@ -1,0 +1,10 @@
+commit a46fd49851ea37954feaf96d970fe5ff200606ca
+author Frostix Sat Dec 26 11:19:07 2026 +0800
+subject 0.4-B: 本地补丁（0.3-06 --no-audio 与丢包注入钩子 + SDP 原文抓取钩子）
+
+ src/AudioStream.c    | 15 +++++++++++++++
+ src/Connection.c     | 31 ++++++++++++++++++++++---------
+ src/RtpAudioQueue.c  | 11 +++++++++++
+ src/RtpAudioQueue.h  |  4 ++++
+ src/RtspConnection.c | 27 +++++++++++++++++++++++++++
+ 5 files changed, 79 insertions(+), 9 deletions(-)

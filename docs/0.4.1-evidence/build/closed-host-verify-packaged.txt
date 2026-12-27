@@ -1,0 +1,14 @@
+# closed-state check 2026-12-27 (FROSTIX)
+# repo HEAD 173df3a3b6c7d9de746ab5021ca5a61bf553db57 ; gitlink 160000 commit a46fd49851ea37954feaf96d970fe5ff200606ca	core/third_party/moonlight-common-c ; submodule HEAD a46fd49851ea37954feaf96d970fe5ff200606ca ; submodule dirty-count=0
+# patch sha256 43B4DD60F45198957863662D16C85BAAC24070FE60B9BC13748E1D7B61143E35 bytes 9167
+# command: npm run host:verify:packaged ; exit code 0
+
+
+> sunmoonlink@0.4.1 host:verify:packaged
+> node tools/verify-host.js --check-packaged
+
+[template-check] OK config-template 已纳入版本库且无未提交改动（跟踪 2 个文件：apps.json、sunshine.conf）
+[vendor-check] OK 1 张 vendor 补丁已应用，子模块在上游基准上
+[web-check] OK 0.3-11 C1: no web UI directory in the package payload
+[template-check] OK 包里模板与仓库逐字节一致 apps.json=25DDCD448BDE66669145BD77B3D40B91D6C9A8839D377132DE56FBEF272A2627 sunshine.conf=20977804CDD479062FE393AC35D114EEC6F1FA1E12372737871D286A32652362
+
