@@ -239,10 +239,16 @@ static std::string g_decoderForce;
    退档一律打 CODEC order 行，不许静默换格式。 */
 static std::string g_codecOrder;
 /* 0.3-06y：--codec 显式指定了单一家族（不是 auto / 没给）时为 true。
-   这种模式下「主机没报这个家族」只能按错误终止，不许像 old auto 路径那样静默降级——
-   客户端请求的编码必须等于主机实际跑的编码，用户选的不能被悄悄换掉。 */
+   0.5-B4 口径变更：这种模式下主机没报这个家族时，不再当错误终止，而是按 av1 → hevc → h264
+   固定链退一档并提示一次（「请求编码 = 实际编码」那条红线已在 0.5-B4 推翻，见 docs/0.5-B4-evidence/结论.md）。 */
 static bool g_codecExplicit = false;
 static std::string g_codecName;   // g_codecExplicit 时用户指定的那个家族名（只用于日志/报错）
+/* 0.5-B5：主机编码能力缓存。主进程按「主机证书指纹」存一份上次真实读到的 codecModes，
+   只有 /serverinfo 里读不到 ServerCodecModeSupport 时才用它兜底（见 FetchServerInfo）。
+   0 = 没有缓存。fp / age 只用于日志，不参与任何判断。 */
+static int g_codecCapsCache = 0;
+static std::string g_codecCapsFp;
+static long long g_codecCapsAge = 0;
 /* BuildVideoFormatMask 定义在 StartStream 之后（注释在 T06 那一段），这里先声明，
    让 StartStream 里的顺序选档能复用同一张掩码表，别复制一份。 */
 static int BuildVideoFormatMask(const std::string& codec, int colorBits, bool wantHdr);
@@ -2689,8 +2695,23 @@ static ServerInfo FetchServerInfo(const std::string& host, const std::string& ui
     si.appVersion = XmlTag(si.xml, "appversion");
     si.gfeVersion = XmlTag(si.xml, "GfeVersion");
     si.hostName = XmlTag(si.xml, "hostname");
+    /* 0.5-B5：主机不报 ServerCodecModeSupport（老版本 / 编码全关）时，先用 --codec-caps-cache 带来的
+       上次真实读数兜底（键=主机证书指纹，只在本机、只在读不到时用），再没有才按 SCM_H264 假设。
+       缓存不是判决：真实读数每次都覆盖它，这里只填这一次的 si.codecModes。 */
     const std::string codec = XmlTag(si.xml, "ServerCodecModeSupport");
-    si.codecModes = codec.empty() ? SCM_H264 : std::atoi(codec.c_str());
+    if (!codec.empty()) {
+        si.codecModes = std::atoi(codec.c_str());
+    } else if (g_codecCapsCache > 0) {
+        si.codecModes = g_codecCapsCache;
+        std::printf("CODEC caps from cache fp=%s age=%lld (codecModes=0x%x)\n",
+                    g_codecCapsFp.empty() ? "none" : g_codecCapsFp.c_str(), g_codecCapsAge,
+                    si.codecModes);
+        std::fflush(stdout);
+    } else {
+        si.codecModes = SCM_H264;
+        std::printf("CODEC caps missing -> assume H264\n");
+        std::fflush(stdout);
+    }
     return si;
 }
 
@@ -3483,11 +3504,16 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
     // RTSP 阶段才丢一句 "No mutually supported video codec found"，整个连接直接失败（实测 C 机
     // 是 AMD 的 h264_amf/hevc_amf，没有 AV1，请求 --codec av1 就是这么挂的）。
     // 只检查"家族"是否存在；4:4:4 不看这几个 bit，因为主机即使能编 444 也未必在 codecModes 里报。
+    /* 0.5-B5：主机编码能力的位定义只认主机那一套，出处固定：
+       主机仓 third-party/moonlight-common-c/src/Limelight.h:806-822（SCM_* 常量），
+       主机填这个值的代码在主机仓 src/nvhttp.cpp:562-590（codec_mode_flags，起手固定 SCM_H264）。
+       以前这里多认了 0x1000 / 0x2000 两个位，那两个在 Limelight.h 里不是 AV1（脏位，假阳性来源），已删；
+       AV1 的 4:4:4 两档（0x200000 / 0x400000）单列成 HOST_AV1_444，只给 444 判断用，家族判定不加它。 */
     {
-        const int HOST_H264 = 0x1, HOST_HEVC = 0x100 | 0x200;
-        // Sunshine 的 SCM_AV1 位不在 moonlight 那套 0x1000 上：实测 A 机（能出 AV1）是 0x1f0301，
-        // C 机（只有 AMF h264/hevc）是 0x301，差别就在 0x10000/0x20000 这两档。两套都认。
-        const int HOST_AV1 = 0x1000 | 0x2000 | 0x10000 | 0x20000;
+        const int HOST_H264 = 0x1;                        // SCM_H264
+        const int HOST_HEVC = 0x100 | 0x200;              // SCM_HEVC / SCM_HEVC_MAIN10
+        const int HOST_AV1 = 0x10000 | 0x20000;           // SCM_AV1_MAIN8 / SCM_AV1_MAIN10
+        const int HOST_AV1_444 = 0x200000 | 0x400000;     // SCM_AV1_HIGH8_444 / SCM_AV1_HIGH10_444
         const int FAM_AV1 = VIDEO_FORMAT_AV1_MAIN8 | VIDEO_FORMAT_AV1_MAIN10 |
                             VIDEO_FORMAT_AV1_HIGH8_444 | VIDEO_FORMAT_AV1_HIGH10_444;
         const int FAM_HEVC = VIDEO_FORMAT_H265 | VIDEO_FORMAT_H265_MAIN10 |
@@ -3498,11 +3524,18 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                                               VIDEO_FORMAT_AV1_HIGH8_444 |
                                               VIDEO_FORMAT_AV1_HIGH10_444)) != 0;
         const bool wantHdr = (videoFormats & VIDEO_FORMAT_MASK_10BIT) != 0;
-        /* 0.3-06y strict / 0.5-B4 修订：用户显式指定了单一编码（--codec av1|hevc|h264）时，
-           主机 /serverinfo 的 codecModes 里没有这个家族，就按固定链 av1 → hevc → h264 往下退一档，
-           退到第一个主机报了位的家族，并打一行供 main 解析的 fallback 日志；
-           退到底（连 h264 位都没有）才报错终止（退出码 24）。
-           0.5-B4 口径变更：不再保证「客户端请求的编码 = 主机实际跑的编码」，显式档允许降一档并提示一次；
+        /* 0.5-B5：AV1 的 4:4:4 两档只在这里按主机报的位写一行观察日志，不参与选档
+           （主机即使能编 444 也未必在 codecModes 里报；444/HDR 档位本卡不宣称已验证）。 */
+        if (want444) {
+            std::printf("CODEC precheck av1_444 host_support=%s (codecModes=0x%x)\n",
+                        ((si.codecModes & HOST_AV1_444) != 0) ? "yes" : "no", si.codecModes);
+            std::fflush(stdout);
+        }
+        /* 0.3-06y / 0.5-B4 / 0.5-B5：这是「预检」不是「撞墙后重试」。--codec 指定的单一编码在
+           主机 /serverinfo 的 codecModes 里没报时，这里在填 config 阶段（会话还没起）就按固定链
+           av1 → hevc → h264 定下本次要用的家族，并打 precheck 行；退到底（连 h264 位都没有）才报错
+           终止（退出码 24，保留但实际不可达——主机侧 nvhttp.cpp:562 起手固定 SCM_H264）。
+           0.5-B4 口径变更：不再保证「客户端请求的编码 = 主机实际跑的编码」，显式档允许降一档并提示一次，
            0.3-06y 那条「必须相等」的红线在本条被推翻（拍板见 docs/0.5-B4-evidence/结论.md）。
            降档只对本次会话生效，不改用户设置、不写盘。auto / --codec-order 不走这里。 */
         if (g_codecExplicit) {
@@ -3513,10 +3546,11 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                                         : (wantHevc ? ((si.codecModes & HOST_HEVC) != 0)
                                                     : ((si.codecModes & HOST_H264) != 0));
             if (hostOk) {
-                std::printf("CODEC strict ok=%s (codecModes=0x%x)\n", g_codecName.c_str(), si.codecModes);
+                std::printf("CODEC precheck requested=%s host_support=yes -> using=%s (codecModes=0x%x)\n",
+                            g_codecName.c_str(), reqFam.c_str(), si.codecModes);
                 std::fflush(stdout);
             } else {
-                std::printf("CODEC strict fail=%s host_support=no (codecModes=0x%x)\n",
+                std::printf("CODEC precheck requested=%s host_support=no (codecModes=0x%x)\n",
                             reqFam.c_str(), si.codecModes);
                 // 固定链里排在请求家族后面的那些；h264 是地板，没有更低的档
                 const char* kChain[3] = { "av1", "hevc", "h264" };
@@ -3528,7 +3562,7 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                                   : (fam == "hevc")  ? ((si.codecModes & HOST_HEVC) != 0)
                                                      : ((si.codecModes & HOST_H264) != 0);
                     if (ok) { chosen = fam; break; }
-                    std::printf("CODEC strict fallback skip=%s host_support=no (codecModes=0x%x)\n",
+                    std::printf("CODEC precheck skip=%s host_support=no (codecModes=0x%x)\n",
                                 fam.c_str(), si.codecModes);
                 }
                 if (chosen.empty()) {
@@ -3538,9 +3572,9 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                     return 24;
                 }
                 videoFormats = BuildVideoFormatMask(chosen, want444 ? 444 : 420, wantHdr);
-                std::printf("CODEC strict fallback from=%s to=%s (codecModes=0x%x)\n",
+                std::printf("CODEC precheck requested=%s -> using=%s (codecModes=0x%x)\n",
                             reqFam.c_str(), chosen.c_str(), si.codecModes);
-                std::printf("  显式编码降档：主机没报 %s，本次会话改用 %s（只本次生效，下次仍按你的设置请求）\n",
+                std::printf("  显式编码预检：主机没报 %s，本次会话按 %s 请求（只本次生效，下次仍按你的设置请求）\n",
                             reqFam.c_str(), chosen.c_str());
                 std::fflush(stdout);
             }
@@ -3974,6 +4008,15 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--decoder-priority")) g_decoderPriority = next();
         else if (!std::strcmp(a, "--decoder-force")) g_decoderForce = next();
         else if (!std::strcmp(a, "--codec-order")) g_codecOrder = next();
+        /* 0.5-B5：主机编码能力缓存兜底。--codec-caps-cache 是上次真实读到的 codecModes（16 进制，
+           0/不传 = 没有缓存）；fp / age 只进日志，不参与判断。 */
+        else if (!std::strcmp(a, "--codec-caps-cache")) {
+            const std::string v = next();
+            g_codecCapsCache = static_cast<int>(std::strtol(v.c_str(), nullptr, 16));
+            if (g_codecCapsCache < 0) g_codecCapsCache = 0;
+        }
+        else if (!std::strcmp(a, "--codec-caps-fp")) g_codecCapsFp = next();
+        else if (!std::strcmp(a, "--codec-caps-age")) g_codecCapsAge = std::atoll(next().c_str());
         else if (!std::strcmp(a, "--color")) colorBits = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
         else if (!std::strcmp(a, "--no-audio")) noAudio = true;
@@ -4039,6 +4082,7 @@ int main(int argc, char** argv) {
                         "                 [--audio-channels stereo|5.1|7.1]  声道（默认 stereo）\n"
                         "                 [--audio-probe]       探测本机默认播放设备 2/6/8 声道打开能力后退出（打印 AUDIOCAP）\n"
                         "                 [--codec auto|av1|hevc|h264] [--codec-order av1,hevc,h264] [--color 420|444]\n"
+                        "                 [--codec-caps-cache 0xNNNN]  主机不报 codecModes 时的兜底值（主进程按指纹存的）\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"
                         "          目标就是本机时，本程序还会用它旁边的 local-auth.token 自动批准 PIN\n"
                         "  --packet-size 手动指定视频包大小（默认按路径 MTU 自动算，隧道上不能回退到 1392）\n"
@@ -4325,13 +4369,14 @@ int main(int argc, char** argv) {
         std::printf("  --codec 只认 auto|av1|hevc|h264，收到 \"%s\"\n", codec.c_str());
         return 1;
     }
-    /* 0.3-06y：--codec 显式给了单一家族 → strict。StartStream 里「主机 codecModes 没报这个家族」
-       一律报错终止（退出码 24），不再像 auto 那样静默降到下一个。
+    /* 0.3-06y：--codec 显式给了单一家族 → 单一档。StartStream 里「主机 codecModes 没报这个家族」
+       0.5-B4 起不再一律报错终止，而是按 av1 → hevc → h264 固定链预检退一档并提示一次；
+       只有整条链都没有可用家族时才退出码 24（主机起手固定报 SCM_H264，实际不可达）。
        auto / --codec-order 保持原行为：顺序轴自己决定先试谁、退到谁。 */
     g_codecExplicit = (codec == "av1" || codec == "hevc" || codec == "h264");
     if (g_codecExplicit) g_codecName = codec;
     if (g_codecExplicit && !g_codecOrder.empty()) {
-        std::printf("  --codec %s 与 --codec-order 同时给了：按 strict 单编码处理，忽略顺序轴\n"
+        std::printf("  --codec %s 与 --codec-order 同时给了：按单一编码（预检后落一档）处理，忽略顺序轴\n"
                     "  （客户端应当二选一：单一格式带 --codec，自动才带 --codec-order）\n",
                     codec.c_str());
         g_codecOrder.clear();
@@ -4565,7 +4610,7 @@ int main(int argc, char** argv) {
                 if (streamRc == 0) return 0;
                 if (streamRc == 21) return 21;  // 初始化超时：别落进下面的交互式重试提示
                 if (streamRc == 23) return 23;  // 0.3-06l：会话已判断开，交给主进程自动重连，别走"失败"分支
-                if (streamRc == 24) return 24;  // 0.3-06y：--codec 指定的编码主机不支持，按错误终止（不重连、不降级）
+                if (streamRc == 24) return 24;  // 0.5-B4：显式编码整条退档链都没有可用家族（保留但实际不可达）
             } else {
                 std::printf("  serverinfo 里没有 appversion，无法协商协议版本\n");
             }

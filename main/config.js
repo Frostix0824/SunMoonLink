@@ -117,6 +117,12 @@ const DEFAULT_CONFIG = {
      inherit = 沿用设置页当前值（跟着设置变）；own = 本设备单独设；follow = 跟随被控端（不传参）。
      只在本机生效，不推对端、不进 core。 */
   streamPrefs: {},
+  /* 0.5-B5：主机编码能力缓存（"记忆"），键 = 主机证书指纹（sha256 去冒号小写），不是 IP（IP 会变）。
+     { "<fp>": { codecModes: 数字, appVersion: '...', at: 毫秒时间戳 } }
+     用途只有一个：core 从 /serverinfo 读不到 ServerCodecModeSupport 时兜底。
+     红线（别越界）：只在读不到时用；不许拿它永久置灰设置页任何编码档位；
+     不许把它当「这台主机不支持 X」的判决——每次连上都用真实读数覆盖它。 */
+  hostCaps: {},
   /* 0.2-23：本机 AV1 解码能力记忆（不是 per-device）。
      true = 上一次 AV1 会话 5 秒内没出首帧，之后发起会话不再 offer AV1；
      只在设置页手动「重新检测解码能力」时清除，绝不自动重试。 */
@@ -177,6 +183,11 @@ function normalizeDevice(raw, index) {
        只做标记，不阻断：卡片仍可起流，也仍能走正常配对流程。 */
     needsRepair: !!raw.needsRepair,
     lastConnectedAt: Number.isFinite(Number(raw.lastConnectedAt)) ? Number(raw.lastConnectedAt) : 0,
+    /* 0.5-B5：对端证书指纹（sha256 去冒号小写），只当 hostCaps 缓存的键用。
+       配对成功时由 main 用 certFingerprint(peerCert) 写入；拿不到就留空（用空值时只走实时值、不传缓存）。 */
+    certFp: typeof raw.certFp === 'string' && /^[0-9a-f]{64}$/.test(raw.certFp.trim().toLowerCase())
+      ? raw.certFp.trim().toLowerCase()
+      : '',
     screensList: screens
   };
 }
@@ -220,6 +231,28 @@ function normalizeHostDisplay(raw) {
     updatedAt: num(raw.updatedAt),
     lastStatus: typeof raw.lastStatus === 'string' ? raw.lastStatus.slice(0, 40) : ''
   };
+}
+
+/** 0.5-B5：主机能力缓存只认三个键——codecModes / appVersion / at。
+    键必须是指纹形态（sha256 去冒号小写 64 位十六进制），其它键、其它形状的脏值一律丢，不报错。 */
+const FP_RE = /^[0-9a-f]{64}$/;
+function normalizeHostCaps(raw) {
+  const out = {};
+  if (!isPlainObject(raw)) return out;
+  for (const [fp, val] of Object.entries(raw)) {
+    const k = String(fp || '').trim().toLowerCase();
+    if (!FP_RE.test(k)) continue;
+    if (!isPlainObject(val)) continue;
+    const modes = Number(val.codecModes);
+    if (!Number.isFinite(modes) || modes <= 0 || modes > 0x7fffffff) continue;
+    const at = Number(val.at);
+    out[k] = {
+      codecModes: Math.round(modes),
+      appVersion: typeof val.appVersion === 'string' ? val.appVersion.slice(0, 64) : '',
+      at: Number.isFinite(at) && at > 0 ? at : 0
+    };
+  }
+  return out;
 }
 
 /** 第一次迁移：只认「文件里根本没有 devices 这个字段」，空数组不算 */
@@ -365,6 +398,8 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (typeof patch.devicesSeeded === 'boolean') base.devicesSeeded = patch.devicesSeeded;
   if (patch.hostDisplay !== undefined) base.hostDisplay = normalizeHostDisplay(patch.hostDisplay);
   base.streamPrefs = normalizeStreamPrefs(patch.streamPrefs);
+  /* 0.5-B5：主机能力缓存（只读不判档，见 DEFAULT_CONFIG 里的红线说明） */
+  base.hostCaps = normalizeHostCaps(patch.hostCaps);
   /* 0.2-23：AV1 解码记忆。只有明确的 true 才算「不可用」，缺字段一律回落 false。 */
   if (patch.av1_decode_unsupported !== undefined) {
     base.av1_decode_unsupported = patch.av1_decode_unsupported === true;
@@ -669,6 +704,24 @@ function createConfigStore(userDataDir) {
       data = normalize({ ...load(), devices: [], devicesSeeded: true });
       schedule();
       return clone(data.devices);
+    },
+
+    /* ---------- 0.5-B5：主机编码能力缓存 ----------
+       只给 core 的「读不到 codecModes 时兜底」用；不参与设置页置灰，也不当「不支持 X」的判决。 */
+    hostCaps() {
+      return clone(load().hostCaps || {});
+    },
+
+    /** 写一条（键=对端证书指纹）。fp 不合法直接忽略，不写盘。 */
+    setHostCap(fp, cap) {
+      const key = String(fp || '').trim().toLowerCase();
+      if (!FP_RE.test(key)) return this.hostCaps();
+      const cur = clone(load().hostCaps || {});
+      cur[key] = { ...(cur[key] || {}), ...(isPlainObject(cap) ? cap : {}) };
+      data = normalize({ ...load(), hostCaps: cur });
+      // 缓存要立刻落盘：它唯一的用处就是「下次读不到时兜底」，拖到防抖窗口掉电就白记了
+      writeNow(true);
+      return clone(data.hostCaps);
     },
 
     /** 退出前把还没落盘的写操作刷下去 */

@@ -725,7 +725,7 @@ const sessions = new Map(); // key -> { key, proc, logPath, logFd, hudBuf, statu
 const sessionProcs = new Set();
 
 // 串流子进程退出码 → 界面 reason（0.1.3-07）。21=初始化超时/未出帧，主进程据此给界面发 init_timeout。
-// 0.3-06y / 0.5-B4：24=用户指定了单一编码、主机连能退档的家族都没报（core 的 strict 分支退到底）。
+// 0.3-06y / 0.5-B4：24=用户指定了单一编码、主机连能退档的家族都没报（core 的编码预检退到底）。
 // 0.5-B4 起显式编码允许按 av1→hevc→h264 退一档并提示一次，24 只在这条链全空时出现。
 const STREAM_EXIT_REASON_BY_CODE = { 21: 'init_timeout', 23: 'session_lost', 24: 'codec_unsupported' };
 
@@ -746,19 +746,102 @@ function readCoreInitDetail(logPath) {
   return { detail, text: STREAM_INIT_DETAIL_TEXT[detail] || '' };
 }
 
-/* 0.3-06y / 0.5-B4：core 的 strict 分支（--codec 指定了单一编码、主机 codecModes 里没有）
-   已经改成「按 av1 → hevc → h264 固定链退一档并打 fallback 行」；退出码 24 现在只在
-   「连能退档的家族都没有」时出现。这里把那个编码名读出来给界面/日志，别让用户看到
-   「exit code 24」还得自己去翻 core 日志。 */
+/* 0.3-06y / 0.5-B4 / 0.5-B5：core 的单一编码分支（--codec 指定了单一编码、主机 codecModes 里没有）
+   已经改成「预检」：按 av1 → hevc → h264 固定链退一档并打 precheck 行，不是撞墙后重试。
+   退出码 24 现在只在「整条链都没有可用家族」时出现（主机起手固定报 SCM_H264，实际不可达）。
+   这里把那个编码名读出来给界面/日志，别让用户看到「exit code 24」还得自己去翻 core 日志。 */
 const CODEC_FAMILY_TEXT = { av1: 'AV1', hevc: 'HEVC（H.265）', h264: 'H.264' };
-function readCodecStrictFail(logPath) {
+function readCodecPrecheckRequested(logPath) {
   const tail = readCoreLogTail(logPath, 40);
-  const m = tail.match(/CODEC strict fail=(av1|hevc|h264)/);
+  const m = tail.match(/CODEC precheck requested=(av1|hevc|h264) host_support=no/);
   return m ? m[1] : '';
 }
 function codecFailText(fam) {
   const req = fam ? `所选编码 ${CODEC_FAMILY_TEXT[fam] || fam}` : '所选编码';
   return `主机不支持任何可用编码（${req} 也不在主机能力里），会话已终止`;
+}
+
+/* ---------- 0.5-B5：主机编码能力缓存（"记忆"，键=主机证书指纹） ----------
+   三条红线（跟 core/界面同一口径，别越界）：
+     1) 只在 core 实时读不到 codecModes 时兜底 —— 传 --codec-caps-cache 就这一条用途；
+     2) 不许用它永久置灰设置页任何编码档位（设置页三档永远可选）；
+     3) 不许把它当「这台主机不支持 X」的判决：每次连上都用真实读数覆盖它（refreshHostCapsFromLog）。
+   键必须是证书指纹（sha256 去冒号小写），绝不用 IP —— IP 会变（同一台机换网段仍要命中同一条）。 */
+function deviceCertFp(host) {
+  if (!configStore || !host) return '';
+  try {
+    const hit = configStore.listDevices().find((d) => d && d.host === host && d.certFp);
+    return hit ? hit.certFp : '';
+  } catch {
+    return '';
+  }
+}
+
+/** 起会话前按设备指纹取缓存；拿不到指纹 / 没有缓存就不传，只走实时值。 */
+function codecCapsArgs(host, fpOverride) {
+  const fp = fpOverride || deviceCertFp(host);
+  if (!fp || !configStore) return [];
+  let caps = {};
+  try { caps = configStore.hostCaps() || {}; } catch { caps = {}; }
+  const hit = fp ? caps[fp] : null;
+  if (!hit || !hit.codecModes) return [];
+  const age = hit.at ? Math.max(0, Math.round((Date.now() - hit.at) / 1000)) : 0;
+  return ['--codec-caps-cache', `0x${hit.codecModes.toString(16)}`,
+          '--codec-caps-fp', fp, '--codec-caps-age', String(age)];
+}
+
+/* 0.5-B5：老设备（配对时这一版还没有 certFp）补写指纹。
+   来源是主机自己的 client.crt —— GET /sml/client-cert，已配对客户端可读；
+   这跟配对响应里的 client_cert 是同一个文件，所以两条路径算出来的 fp 一定一致。
+   拿不到（主机不给 / 网络不通 / 还没配对）就返回空：这次不写缓存、不传 --codec-caps-cache。 */
+function fetchPeerCertPem(host, timeout = 6000) {
+  return new Promise((resolve) => {
+    const id = localIdentity();
+    if (!id) return resolve('');
+    let req;
+    try {
+      req = https.request({
+        host, port: PAIR_PORT, path: '/sml/client-cert', method: 'GET',
+        rejectUnauthorized: false, cert: id.cert, key: id.key, timeout, agent: false
+      }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          if (res.statusCode !== 200) return resolve('');
+          const text = Buffer.concat(chunks).toString('utf8');
+          resolve(text.includes('BEGIN CERTIFICATE') ? text : '');
+        });
+      });
+    } catch {
+      return resolve('');
+    }
+    req.on('timeout', () => req.destroy(new Error('peer timeout')));
+    req.on('error', () => resolve(''));
+    req.end();
+  });
+}
+
+/** 会话起来了：用真实读数覆盖一次缓存。
+    真实读数 = core 从 /serverinfo 读到的 codecModes（「主机 : … appversion=…, … codecModes=0x…」那一行）。
+    从缓存兜底取值的场次 core 会打 `CODEC caps from cache`——那种场次没有真实值，跳过，别拿旧值覆盖旧值。 */
+function refreshHostCapsFromLog(sess, text) {
+  if (!configStore || !sess) return;
+  const fp = sess.certFp || '';
+  if (!fp) return;
+  const blob = String(text || '');
+  if (/CODEC caps from cache/.test(blob)) return;
+  const m = /appversion=([^,)]*),.*?codecModes=0x([0-9a-fA-F]+)/.exec(blob);
+  if (!m) return;
+  const modes = parseInt(m[2], 16);
+  if (!Number.isFinite(modes) || modes <= 0) return;
+  let oldVal = 0;
+  try {
+    const hit = (configStore.hostCaps() || {})[fp];
+    oldVal = hit && hit.codecModes ? hit.codecModes : 0;
+  } catch { oldVal = 0; }
+  const oldTxt = oldVal ? `0x${oldVal.toString(16)}` : 'none';
+  configStore.setHostCap(fp, { codecModes: modes, appVersion: String(m[1] || '').trim(), at: Date.now() });
+  appLog('INFO', `CAPS refresh fp=${fp} codecModes=${oldTxt} -> 0x${modes.toString(16)} key=${sess.key}`);
 }
 
 /* 0.3-24：core 的就绪口径改成「解码出第 1 帧」（不再要求已经显示）。
@@ -1398,19 +1481,20 @@ function startStatusWatch(key) {
           cur.readySeen = true;
           clearRevokedByHost(sessHost, 'stream_ok');
           if (cur.av1Timer) { clearTimeout(cur.av1Timer); cur.av1Timer = null; }
-          /* 0.5-B4：显式编码被主机拒、core 按固定链退了一档时，就绪后读一次 core 日志尾，
-             命中 fallback 行就推一条一次性提示（同一会话只推一次，不刷屏）。
+          /* 0.5-B4 / 0.5-B5：显式编码预检发现主机没报这个家族、core 按固定链退了一档时，
+             就绪后读一次 core 日志尾，命中 precheck 行就推一条一次性提示（同一会话只推一次，不刷屏）。
              提示只描述「本次会话用了哪个」，不回写用户设置、不影响下一场请求。 */
           if (!cur.codecFallbackNoticed) {
             cur.codecFallbackNoticed = true;
-            // 先用这一拍已经读到的日志尾（64KB，覆盖整场），再退回按行读——fallback 行是连接前打的，
+            // 先用这一拍已经读到的日志尾（64KB，覆盖整场），再退回按行读——precheck 行是连接前打的，
             // 只读 40 行会被后面的音频/适配器行挤出去。
-            const pat = /CODEC strict fallback from=(av1|hevc|h264) to=(av1|hevc|h264)/;
+            const pat = /CODEC precheck requested=(av1|hevc|h264)(?: host_support=\w+)? -> using=(av1|hevc|h264)/;
             const fb = text.match(pat) || (readCoreLogTail(cur.logPath, 200) || '').match(pat);
-            if (fb) {
+            // 主机支持时 core 也打 precheck（requested 与 using 同一个），那种不算降档、不提示
+            if (fb && fb[1] !== fb[2]) {
               const fromTxt = CODEC_FAMILY_TEXT[fb[1]] || fb[1];
               const toTxt = CODEC_FAMILY_TEXT[fb[2]] || fb[2];
-              appLog('INFO', `显式编码降档 key=${key} from=${fb[1]} to=${fb[2]}（主机 codecModes 没报 ${fb[1]}）`);
+              appLog('INFO', `显式编码预检 key=${key} requested=${fb[1]} using=${fb[2]}（主机 codecModes 没报 ${fb[1]}）`);
               if (mainWindow && !mainWindow.isDestroyed()) {
                 mainWindow.webContents.send('render:notice', {
                   key,
@@ -1419,6 +1503,13 @@ function startStatusWatch(key) {
                 });
               }
             }
+          }
+          /* 0.5-B5：会话真起来了，用真实读数覆盖一次主机能力缓存（键=这台设备的证书指纹）。
+             缓存只在 core 读不到 codecModes 时兜底，所以这里只做「刷新」，不参与任何档位判定。
+             caps 已经从缓存兜底取值的场次没有真实读数，跳过，别拿旧值覆盖旧值。 */
+          if (!cur.capsRefreshed) {
+            cur.capsRefreshed = true;
+            refreshHostCapsFromLog(cur, text);
           }
           /* 0.3-42 T04.1：首帧真到了才发 confirm —— 这是看门狗唯一的 disarm 依据，
              绝不在「连接建立/协商完成」就提前发（那样黑屏也 disarm 了，兜底等于没有）。 */
@@ -1782,10 +1873,10 @@ function handleUnexpectedExit(key, sess, code, logTail) {
     return true;
   }
   if (sess.stopReason) return false; // 主动停的（兜底，正常 exit 处理器已提前 return）
-  // 0.3-06y：显式单一编码但主机不支持（core strict 分支，退出码 24）。
+  // 0.3-06y：显式单一编码但主机不支持（core 编码预检退到底，退出码 24）。
   // 这是终态：不许自动重连（重连只会用同一个编码再失败一次），也不许在这里换编码。
   if (code === 24) {
-    const fam = readCodecStrictFail(sess.logPath);
+    const fam = readCodecPrecheckRequested(sess.logPath);
     appLog('WARN', `编码不被主机支持 key=${key} codec=${fam || '(未标)'} code=24`);
     terminalReconnectFailure(key, 'codec_unsupported', codecFailText(fam));
     return true;
@@ -2871,11 +2962,38 @@ function registerIpc() {
     }
     if (codec) {
       args.push('--codec', codec);
-      // 0.3-06y：单一编码模式只下发 --codec，绝不同时下发 --codec-order（core 侧同样按 strict 处理）
+      // 0.3-06y：单一编码模式只下发 --codec，绝不同时下发 --codec-order（core 侧同样按单一编码处理）
       writeRenderLog(`CODEC mode=single codec=${codec} src=${Array.isArray(opts.codec) ? 'session' : 'config.codecMode'}`);
     } else if (codecOrder.length) {
       args.push('--codec-order', codecOrder.join(','));
       writeRenderLog(`CODEC mode=auto order=${codecOrder.join(',')} src=${Array.isArray(opts.codecOrder) ? 'ui' : 'config'}`);
+    }
+    /* 0.5-B5：主机能力缓存（键=设备证书指纹）。有就带上，只在 core 读不到 codecModes 时才用；
+       拿不到指纹（老设备还没补写）就不传，本场只走实时值。 */
+    /* 0.5-B5：这台设备的证书指纹。设备记录里没有（老设备）时就地补写一次：
+       从主机 /sml/client-cert 读它自己的 client.crt 算指纹，写进设备记录，之后每次都命中。
+       拿不到就不传缓存、只走实时值——绝不用 IP 当键。 */
+    let certFp = deviceCertFp(host);
+    if (!certFp) {
+      const pem = await fetchPeerCertPem(host);
+      const fpNow = pem ? certFingerprint(pem) : '';
+      if (fpNow) {
+        certFp = fpNow;
+        try {
+          const dev = configStore && configStore.listDevices().find((d) => d && d.host === host);
+          if (dev) configStore.updateDevice(dev.id, { certFp: fpNow });
+        } catch { /* 补写失败不影响本次会话 */ }
+        appLog('INFO', `CAPS certFp backfill host=${host} fp=${fpNow}（老设备补写，只写本机）`);
+      } else {
+        appLog('WARN', `CAPS certFp missing host=${host}（读不到主机 client.crt，本次不传缓存）`);
+      }
+    }
+    const capsArgs = codecCapsArgs(host, certFp);
+    if (capsArgs.length) {
+      args.push(...capsArgs);
+      writeRenderLog(`CAPS cache pass fp=${certFp} codecModes=${capsArgs[1]} age=${capsArgs[5]}s`);
+    } else {
+      writeRenderLog(`CAPS cache pass skipped reason=${certFp ? 'no_entry' : 'no_cert_fp'} host=${host}`);
     }
     // 0.3-04 解码器优先级：列表是全局设置，落盘在 config.decPriority；opts 里带了就用 opts
     // （会话级临时覆盖），否则按配置（数组顺序原样下发，不在这里排/删）。
@@ -2980,6 +3098,7 @@ function registerIpc() {
       av1Armed: false,    // 0.2-23：日志里出现过「协商结果 … AV1」
       av1Timer: null,     // 0.2-23：5 秒内没出首帧 → 判解码不可用
       codecNote,          // 0.2-23：参数被替换时给界面的一句说明
+      certFp,             // 0.5-B5：这台设备的证书指纹（hostCaps 的键；空=没指纹）
       bwKey,              // 0.3-02b T02：本路历史分 key（被控IP+分辨率+帧率）
       vstats: [],         // 0.3-02b T01：本路 VSTAT 行，退出时聚合落历史
       vstatStartAt: Date.now(), // 0.3-04 第三刀：第一窗的起点（量首窗时长用，判半窗）
@@ -3124,7 +3243,7 @@ function registerIpc() {
       sess.initDetail = initFail.detail;
       if (sess.readyReject) {
         const msg = code === 24
-          ? `codec_unsupported:${readCodecStrictFail(sess.logPath) || 'unknown'}`
+          ? `codec_unsupported:${readCodecPrecheckRequested(sess.logPath) || 'unknown'}`
           : initFail.detail
           ? `init_timeout:${initFail.detail}`
           : (code === 21 ? 'init_timeout:timeout_15s' : `exit code ${code}`);
@@ -3504,6 +3623,11 @@ function registerIpc() {
     /* 0.2-28：渲染层是 peerUuid 的另一个写入口（配对成功后带着 res.peerUuid 落盘）。
        这里统一消毒：本机自己的 uuid、空串都不许覆盖已有的正确值。 */
     const raw = dev && typeof dev === 'object' ? dev : {};
+    /* 0.5-B5：新卡的 certFp 由主进程补（配对时记下的），渲染层不用知道指纹这件事。 */
+    if (!raw.certFp) {
+      const fp = pendingCertFp.get(String(raw.host || '').trim());
+      if (fp) raw.certFp = fp;
+    }
     const selfSet = localSelfUuidSet(null);
     const { patch, dropped } = peerState.sanitizePeerUuidPatch(raw, null, selfSet);
     if (dropped.length) {
@@ -3516,6 +3640,12 @@ function registerIpc() {
     const existing = configStore.listDevices().find((d) => d.id === p.id) || null;
     const selfSet = localSelfUuidSet(null);
     const { patch, dropped } = peerState.sanitizePeerUuidPatch(p.patch, existing, selfSet);
+    /* 0.5-B5：同 devices:add，指纹由主进程补，不让渲染层的整份覆盖把 certFp 抹掉 */
+    if (!patch.certFp) {
+      const h = String(patch.host || (existing && existing.host) || '').trim();
+      const fp = pendingCertFp.get(h) || (existing && existing.certFp) || '';
+      if (fp) patch.certFp = fp;
+    }
     if (dropped.length) {
       appLog('WARN', `devices:update 丢弃 peerUuid（${dropped.join(',')}）id=${p.id} incoming=${(p.patch && p.patch.peerUuid) || '-'}`);
     }
@@ -4319,6 +4449,27 @@ function requestProbeAll(why = 'event') {
 /* 取消：界面已经不再提供「停止等待」，这里只做兜底，让还在飞的那一次立刻作废 */
 let pairBusy = false;
 
+/* 0.5-B5：配对成功后记住「这台主机的证书指纹」，给 hostCaps 缓存当键。
+   落点有两个：
+     1) 设备列表里同 host 的老记录（上次配对时还没有 certFp 的）就地补写；
+     2) 本次新卡的 devices:add / devices:update 在写盘时补进 certFp（渲染层不用知道这件事）。
+   指纹只从对端证书算，跟 IP 无关；拿不到就对端证书没带 → 不写、当次只走实时值。 */
+const pendingCertFp = new Map(); // host -> fp
+function rememberPeerCertFp(host, fp) {
+  const h = String(host || '').trim();
+  const f = String(fp || '').trim().toLowerCase();
+  if (!h || !/^[0-9a-f]{64}$/.test(f)) return;
+  pendingCertFp.set(h, f);
+  if (!configStore) return;
+  try {
+    for (const d of configStore.listDevices()) {
+      if (d && d.host === h && !d.certFp) configStore.updateDevice(d.id, { certFp: f });
+    }
+  } catch (e) {
+    appLog('WARN', `配对：certFp 补写老设备失败 host=${h} ${e && e.message}`);
+  }
+}
+
 function cancelPair() {
   return { ok: true, code: pairBusy ? 'cancelled' : 'idle' };
 }
@@ -4402,6 +4553,8 @@ async function pairDevice(payload) {
 
   const peerCert = hasClientCert ? r.json.client_cert : r.json.cert;
   const peerCertKind = hasClientCert ? 'client' : 'legacy_server';
+  /* 0.5-B5：这台主机的证书指纹（hostCaps 的键）。配对这一刻是唯一稳拿对端证书的地方。 */
+  rememberPeerCertFp(host, certFingerprint(peerCert));
   const peerName = String(r.json.name || '').trim();
   /* 对端给本机证书登记的那条记录的 uuid（在对方那台机器上）。仅用于日志/排查：
      本机删证书要用的是「对端证书在本机名单里的 uuid」，即下面 importClient 的返回值。 */

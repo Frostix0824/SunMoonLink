@@ -1,0 +1,27 @@
+AUDIO panel: muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo audioConfiguration=0x302ca
+smcore T05-B  host=192.0.2.2 pin=****  1920x1080@60 10000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=10000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 6988 kbps
+  ipc watch -> 恢复输入
+  ipc rect -> 0,134 1200x643
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-0a46d4c6b5425f1d）
+  uniqueid     : 0a46d4c6b5425f1d
+  设备名       : SunMoonLink-FROSTIX
+  证书 CN      : SunMoonLink-0a46d4c6b5425f1d
+  证书指纹     : 53:3C:D2:23:BF:C1:BD:AB:15:79:29:56:33:F2:1C:68:34:1F:A4:67:03:5F:5A:92:30:3B:D1:16:5D:4F:38:96（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+[SMLServerInfo] attempt=1/5 elapsed_ms=3 ok=1 err=-
+  主机         : Frostix (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x1f0301)
+  已配对       : 否
+需要配对。请在主机上批准（程序最多等 120 秒，不会静默卡住）：
+  1) 在主机 App 的面板里点 PIN（或用主机管理 API POST /api/pin）
+  2) 选中设备名 SunMoonLink-FROSTIX，输入 PIN ****，设备名一栏也填 SunMoonLink-FROSTIX，点发送
+（不填设备名的话主机会记成随手写的名字，比如 "1"）
+
+  · 还在等主机响应（已等 20 秒，最多 120 秒）
+  · 还在等主机响应（已等 30 秒，最多 120 秒）
+  · 还在等主机响应（已等 45 秒，最多 120 秒）
+  · 还在等主机响应（已等 60 秒，最多 120 秒）
