@@ -1,0 +1,504 @@
+izing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 2560x1440 180fps HEVC 请求 120000 kbps（主机侧视频上限 94988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+AUDIO lossinject mode=off params=off build=release private=off（off=不注入；注入仅在私有诊断构建可用）
+AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）
+AUDIO official config: audioConfiguration=0x302ca channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000
+SDL[INFO] Desired audio buffer: 720 samples (5760 bytes)
+SDL[INFO] Obtained audio buffer: 720 samples (5760 bytes)
+SDL[INFO] SDL audio driver: wasapi
+SDL[INFO] Audio stream has 2 channels
+AUDIO session volume: pid=24980 sessions=5 matched=1 SetMasterVolume=1.00 (--volume 100%)
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文）
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] 会话状态: established（RTSP 会话已建立，进程内 0.228s，尝试耗时 156 ms）
+[init] T1 会话已建立（进程内 0.228s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+[init] +  0.005s 完成 overlay 创建，耗时 5 ms
+[init] +  0.005s 开始 D3D11 设备创建
+[   0.237] I ---- DXGI adapters ----
+[   0.237] I adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00018BEE flags=0x0
+[   0.237] I     output[0] "\\.\DISPLAY1" monitor=0x0000000000010001 rect=(0,0)-(2560,1440) attached=1
+[   0.237] I     output[1] "\\.\DISPLAY2" monitor=0x0000000000010003 rect=(-2560,0)-(0,1600) attached=1
+[   0.237] I adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:0002831E flags=0x0
+[   0.237] I     (no outputs: not driving a display)
+[   0.237] I adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:000278EC flags=0x0
+[   0.237] I     (no outputs: not driving a display)
+[   0.237] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0001AC63 flags=0x2
+[   0.237] I     (no outputs: not driving a display)
+[   0.237] I ---- end adapters ----
+[   0.237] I monitor 0x0000000000010001 is driven by the selected adapter
+    ml: Received first video packet after 100 ms
+    ml: Leaving speculative RFI mode after OOS video data at frame 1
+[   0.402] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.402] I selected adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE vram=7956MB luid=00000000:00018BEE
+[init] +  0.174s 完成 D3D11 设备创建，耗时 169 ms
+[init] +  0.174s 开始 adapter 选择
+[init]   选中的 adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" LUID=00000000:00018BEE VRAM=7956 MB vendor=0x10DE 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:00018BEE）
+[init] +  0.174s 完成 adapter 选择，耗时 0 ms
+[init] +  0.174s 开始 渲染器初始化
+[   0.410] I video processor available on this device
+[   0.412] I swapchain created: 2560x1440 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.184s 完成 渲染器初始化，耗时 10 ms
+[init] +  0.184s 开始 解码器初始化
+[   0.412] I hw frame pool: allocated by d3d11va from coded 2560x1440 (not hand-built by us); sampleable through device BindFlags=decoder|shader-resource
+[   0.412] I stream mode: hevc 2560x1440 (pool 2560x1440), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[init] +  0.184s 完成 解码器初始化，耗时 0 ms
+[init] +  0.184s 初始化设备完成，等首帧（到这里为止 184 ms）
+  画面输出就绪: 2560x1440 | 解码 hevc (HEVC (High Efficiency Video Coding)) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.415] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000008240DB4
+[   0.415] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x0000000008240DB4
+  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）
+  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定
+  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁
+  overlay HITTEST: exstyle=0x080000A0 -> HTTRANSPARENT
+[   0.415] I host dpi=96 (scale 100%)
+[   0.415] I overlay placed: 0,0 2560x1440 (host client 2560x1440 at screen 0,0, dpi 96)
+[   0.415] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.415] I ffmpeg[16] VPS 0 does not exist
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.415] I ffmpeg[16] SPS 0 does not exist.
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.415] I ffmpeg[16] PPS id out of range: 0
+[   0.415] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+[   0.416] I ffmpeg[16] VPS 0 does not exist
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.416] I ffmpeg[16] SPS 0 does not exist.
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.416] I ffmpeg[16] PPS id out of range: 0
+[   0.416] I ffmpeg[24] Skipping invalid undecodable NALU: 1
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+hud mouse=0 keyboard=1
+    ml: Waiting for IDR frame
+[   0.433] I ffmpeg[16] VPS 0 does not exist
+[   0.433] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.433] I ffmpeg[16] SPS 0 does not exist.
+[   0.433] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.434] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+[   0.463] I hardware decode ENGAGED: pix_fmt=d3d11, frame 2560x1440
+[   0.463] I hw frames context: 2560x1536, sw_format=nv12, pool allocated by d3d11va, array=28, bind=0x208
+[init] 就绪：第 1 帧已解码，T2 起 235 ms（收到 42 / 解码 1 / 显示 0 / visible=1）
+[audio] where=ready audio=active first_packet_ms=-1 first_play_ms=-1 last_packet_ms=0
+[   0.530] I array texture 2560x1536 array=28: per-plane SRV is not allowed by D3D11 on multi-slice textures, staying on the video processor (this notice prints once)
+[   0.530] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   0.530] I frame path: video processor (NV12 -> BGRA)
+[   0.531] I video processor conversion ready: NV12 2560x1440 -> BGRA (video engine, no CPU copy)
+[   0.531] I 画幅映射: 缓冲 2560x1440 视频 2560x1440 -> 矩形 0,0 2560x1440（等比系数 1.0000）
+recv: lastPktAgo=3ms bytes=2619259 q=16 fps=215.0
+hud mouse=1 keyboard=1
+recv: lastPktAgo=1ms bytes=2268529 q=1 fps=165.0
+recv: lastPktAgo=1ms bytes=2337329 q=1 fps=165.0
+recv: lastPktAgo=4ms bytes=2154336 q=0 fps=160.0
+recv: lastPktAgo=1ms bytes=2218993 q=1 fps=165.0
+recv: lastPktAgo=0ms bytes=2341457 q=1 fps=165.0
+recv: lastPktAgo=3ms bytes=2220384 q=0 fps=160.0
+recv: lastPktAgo=3ms bytes=2276785 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2286417 q=1 fps=165.0
+recv: lastPktAgo=0ms bytes=2367601 q=1 fps=165.0
+[   2.417] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=4ms bytes=2190112 q=0 fps=160.0
+recv: lastPktAgo=1ms bytes=2185969 q=0 fps=165.0
+recv: lastPktAgo=3ms bytes=2253408 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2300177 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2174961 q=1 fps=165.0
+recv: lastPktAgo=4ms bytes=2280928 q=0 fps=160.0
+recv: lastPktAgo=3ms bytes=2330449 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2289169 q=1 fps=165.0
+recv: lastPktAgo=4ms bytes=2168096 q=0 fps=160.0
+recv: lastPktAgo=1ms bytes=2261649 q=1 fps=165.0
+[   4.418] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=1ms bytes=2338705 q=1 fps=165.0
+recv: lastPktAgo=3ms bytes=2179104 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2441905 q=1 fps=165.0
+recv: lastPktAgo=2ms bytes=2304305 q=1 fps=165.0
+recv: lastPktAgo=0ms bytes=2282289 q=1 fps=165.0
+       重复帧: 同字节数 156/836 = 18.7% ，完全同内容 0.0%
+[   5.415] I [输入] 绝对模式 | 采样 117/s | 位置 1/s | 最大间隔 采样 16.5ms / 发送 1007.3ms | 落点 2070,1063 -> 归一化 53011,48411 (帧 2560x1440 矩形 0,0 2560x1440, x25.6096) | 黑边/界外丢弃 1 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 1 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=2070,1063
+[   5.415] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=3ms bytes=2124064 q=0 fps=160.0
+recv: lastPktAgo=0ms bytes=2254769 q=1 fps=165.0
+recv: lastPktAgo=3ms bytes=2272672 q=0 fps=160.0
+recv: lastPktAgo=3ms bytes=2238257 q=0 fps=165.0
+recv: lastPktAgo=1ms bytes=2235505 q=0 fps=165.0
+[   6.418] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=3ms bytes=2243776 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2243761 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2403392 q=0 fps=160.0
+recv: lastPktAgo=5ms bytes=2569888 q=0 fps=160.0
+recv: lastPktAgo=6ms bytes=2501073 q=0 fps=165.0
+recv: lastPktAgo=23ms bytes=2011262 q=0 fps=150.0
+recv: lastPktAgo=1ms bytes=2378564 q=1 fps=180.0
+recv: lastPktAgo=5ms bytes=2246528 q=0 fps=160.0
+recv: lastPktAgo=5ms bytes=2274033 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2194225 q=1 fps=165.0
+[   8.419] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=6ms bytes=2034639 q=0 fps=155.0
+recv: lastPktAgo=4ms bytes=2392354 q=0 fps=170.0
+recv: lastPktAgo=2ms bytes=2249265 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2027774 q=2 fps=150.0
+recv: lastPktAgo=3ms bytes=2708834 q=0 fps=170.0
+recv: lastPktAgo=5ms bytes=2341457 q=0 fps=165.0
+recv: lastPktAgo=5ms bytes=2257521 q=0 fps=165.0
+recv: lastPktAgo=3ms bytes=2194225 q=0 fps=165.0
+recv: lastPktAgo=1ms bytes=2357969 q=1 fps=165.0
+VSTAT recv=90395 req=94988 err=0 gap=36 ses=1 host=8.8/11.4/12.0 dec=0.2/0.2/30.0 q=2.7/4.1/142.1 au=1628 fr=1601 mg=0 lost=1 mx=0 收到=1628 解码=1601 显示=1601 队列峰值=5 帧率=162.8 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=3ms bytes=2213504 q=0 fps=160.0
+       重复帧: 同字节数 299/1650 = 18.1% ，完全同内容 0.0%
+[  10.416] I [输入] 绝对模式 | 采样 117/s | 位置 1/s | 最大间隔 采样 16.5ms / 发送 1008.5ms | 落点 2070,1063 -> 归一化 53011,48411 (帧 2560x1440 矩形 0,0 2560x1440, x25.6096) | 黑边/界外丢弃 1 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 1 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=2070,1063
+[  10.416] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  10.420] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=3ms bytes=2181841 q=0 fps=165.0
+recv: lastPktAgo=3ms bytes=2368977 q=0 fps=165.0
+recv: lastPktAgo=6ms bytes=2252032 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2276785 q=0 fps=165.0
+recv: lastPktAgo=6ms bytes=2157088 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2290545 q=0 fps=165.0
+recv: lastPktAgo=1ms bytes=2305681 q=1 fps=165.0
+recv: lastPktAgo=6ms bytes=2161216 q=0 fps=160.0
+recv: lastPktAgo=3ms bytes=2202481 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2375857 q=1 fps=165.0
+[  12.421] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=35ms bytes=1877835 q=0 fps=135.0
+recv: lastPktAgo=2ms bytes=2550534 q=1 fps=190.0
+recv: lastPktAgo=18ms bytes=2058046 q=0 fps=150.0
+recv: lastPktAgo=4ms bytes=2502419 q=0 fps=175.0
+recv: lastPktAgo=4ms bytes=2252017 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2177713 q=1 fps=165.0
+recv: lastPktAgo=0ms bytes=2410257 q=1 fps=165.0
+recv: lastPktAgo=6ms bytes=2198368 q=0 fps=160.0
+recv: lastPktAgo=4ms bytes=2135057 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2245137 q=1 fps=165.0
+[  14.421] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=3ms bytes=2304320 q=0 fps=160.0
+recv: lastPktAgo=6ms bytes=2181856 q=0 fps=160.0
+recv: lastPktAgo=15ms bytes=2073167 q=0 fps=155.0
+recv: lastPktAgo=3ms bytes=2535443 q=0 fps=175.0
+recv: lastPktAgo=2ms bytes=2265777 q=2 fps=165.0
+       重复帧: 同字节数 451/2463 = 18.3% ，完全同内容 0.0%
+[  15.416] I [输入] 绝对模式 | 采样 117/s | 位置 1/s | 最大间隔 采样 16.8ms / 发送 1008.5ms | 落点 2070,1063 -> 归一化 53011,48411 (帧 2560x1440 矩形 0,0 2560x1440, x25.6096) | 黑边/界外丢弃 1 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 1 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=2070,1063
+[  15.416] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=0ms bytes=2157073 q=1 fps=165.0
+recv: lastPktAgo=4ms bytes=2124064 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2275409 q=0 fps=165.0
+recv: lastPktAgo=6ms bytes=2159840 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2341457 q=1 fps=165.0
+[  16.421] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=4ms bytes=2609792 q=0 fps=160.0
+recv: lastPktAgo=5ms bytes=2414385 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2212113 q=0 fps=165.0
+recv: lastPktAgo=3ms bytes=2129568 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2318065 q=1 fps=165.0
+recv: lastPktAgo=2ms bytes=2236881 q=1 fps=165.0
+recv: lastPktAgo=4ms bytes=2085536 q=0 fps=160.0
+recv: lastPktAgo=5ms bytes=2183232 q=0 fps=160.0
+recv: lastPktAgo=4ms bytes=2450161 q=0 fps=165.0
+recv: lastPktAgo=5ms bytes=2250641 q=0 fps=165.0
+[  18.422] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=1ms bytes=2202481 q=0 fps=165.0
+recv: lastPktAgo=4ms bytes=2289184 q=0 fps=160.0
+recv: lastPktAgo=1ms bytes=2293297 q=1 fps=165.0
+recv: lastPktAgo=5ms bytes=2468064 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2693713 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2473553 q=1 fps=165.0
+recv: lastPktAgo=5ms bytes=2041504 q=0 fps=160.0
+recv: lastPktAgo=3ms bytes=2231377 q=0 fps=165.0
+recv: lastPktAgo=6ms bytes=2243776 q=0 fps=160.0
+VSTAT recv=90504 req=94988 err=0 gap=44 ses=1 host=8.9/11.4/12.1 dec=0.2/0.2/0.6 q=1.1/2.1/9.0 au=1626 fr=1626 mg=0 lost=0 mx=0 收到=3254 解码=3227 显示=3227 队列峰值=5 帧率=162.6 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=4ms bytes=2342833 q=3 fps=165.0
+       重复帧: 同字节数 582/3275 = 17.8% ，完全同内容 0.0%
+[  20.416] I [输入] 绝对模式 | 采样 117/s | 位置 1/s | 最大间隔 采样 17.5ms / 发送 1008.5ms | 落点 2070,1063 -> 归一化 53011,48411 (帧 2560x1440 矩形 0,0 2560x1440, x25.6096) | 黑边/界外丢弃 1 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 1 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=2070,1063
+[  20.416] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  20.422] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=5ms bytes=2217617 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2169472 q=1 fps=160.0
+recv: lastPktAgo=0ms bytes=2396482 q=1 fps=170.0
+recv: lastPktAgo=4ms bytes=2243776 q=0 fps=160.0
+recv: lastPktAgo=6ms bytes=2146080 q=0 fps=160.0
+recv: lastPktAgo=5ms bytes=2274033 q=0 fps=165.0
+recv: lastPktAgo=4ms bytes=2351089 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2261649 q=0 fps=165.0
+recv: lastPktAgo=3ms bytes=2198353 q=0 fps=165.0
+recv: lastPktAgo=5ms bytes=2279552 q=0 fps=160.0
+[  22.423] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=7ms bytes=2342833 q=0 fps=165.0
+recv: lastPktAgo=4ms bytes=2179089 q=0 fps=165.0
+recv: lastPktAgo=1ms bytes=2220369 q=1 fps=165.0
+recv: lastPktAgo=1ms bytes=2373105 q=1 fps=165.0
+recv: lastPktAgo=0ms bytes=2250641 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2410272 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2659313 q=0 fps=165.0
+recv: lastPktAgo=6ms bytes=2034624 q=0 fps=160.0
+recv: lastPktAgo=3ms bytes=2177713 q=0 fps=165.0
+[  24.423] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=3ms bytes=2183217 q=0 fps=165.0
+recv: lastPktAgo=6ms bytes=2238272 q=0 fps=160.0
+recv: lastPktAgo=5ms bytes=2191473 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2408881 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2695089 q=1 fps=165.0
+       重复帧: 同字节数 722/4090 = 17.7% ，完全同内容 0.0%
+[  25.417] I [输入] 绝对模式 | 采样 117/s | 位置 1/s | 最大间隔 采样 17.5ms / 发送 1008.5ms | 落点 2070,1063 -> 归一化 53011,48411 (帧 2560x1440 矩形 0,0 2560x1440, x25.6096) | 黑边/界外丢弃 1 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 1 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=2070,1063
+[  25.417] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=1ms bytes=2052497 q=1 fps=165.0
+recv: lastPktAgo=6ms bytes=2203872 q=0 fps=160.0
+recv: lastPktAgo=15ms bytes=2047023 q=0 fps=155.0
+recv: lastPktAgo=1ms bytes=2426739 q=1 fps=175.0
+recv: lastPktAgo=4ms bytes=2144704 q=0 fps=160.0
+[  26.424] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=3ms bytes=2174961 q=0 fps=165.0
+recv: lastPktAgo=30ms bytes=1894332 q=0 fps=140.0
+recv: lastPktAgo=3ms bytes=2600085 q=0 fps=185.0
+recv: lastPktAgo=6ms bytes=2313937 q=2 fps=165.0
+recv: lastPktAgo=1ms bytes=2203857 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2363473 q=1 fps=165.0
+recv: lastPktAgo=3ms bytes=2254784 q=0 fps=160.0
+recv: lastPktAgo=3ms bytes=2210737 q=0 fps=165.0
+recv: lastPktAgo=7ms bytes=2180480 q=0 fps=160.0
+recv: lastPktAgo=7ms bytes=2352465 q=0 fps=165.0
+[  28.424] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=4ms bytes=2243761 q=0 fps=165.0
+recv: lastPktAgo=3ms bytes=2305681 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2326321 q=0 fps=165.0
+recv: lastPktAgo=4ms bytes=2282304 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2239633 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2228625 q=1 fps=165.0
+recv: lastPktAgo=2ms bytes=2319441 q=1 fps=165.0
+recv: lastPktAgo=0ms bytes=2230001 q=0 fps=165.0
+recv: lastPktAgo=1ms bytes=2444672 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2155712 q=0 fps=160.0
+VSTAT recv=90296 req=94988 err=0 gap=48 ses=1 host=8.8/11.4/12.1 dec=0.2/0.2/0.5 q=1.1/2.3/10.9 au=1629 fr=1629 mg=0 lost=0 mx=0 收到=4883 解码=4856 显示=4856 队列峰值=7 帧率=162.8 分辨率=2560x1440
+consistency: ok
+       重复帧: 同字节数 872/4904 = 17.8% ，完全同内容 0.0%
+[  30.416] I [输入] 绝对模式 | 采样 117/s | 位置 1/s | 最大间隔 采样 17.5ms / 发送 1008.5ms | 落点 2070,1063 -> 归一化 53011,48411 (帧 2560x1440 矩形 0,0 2560x1440, x25.6096) | 黑边/界外丢弃 1 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 1 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=2070,1063
+[  30.416] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  30.425] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=4ms bytes=2337329 q=0 fps=165.0
+recv: lastPktAgo=4ms bytes=2260273 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2513457 q=0 fps=165.0
+recv: lastPktAgo=4ms bytes=2583648 q=0 fps=160.0
+recv: lastPktAgo=4ms bytes=2289169 q=0 fps=165.0
+recv: lastPktAgo=3ms bytes=2198353 q=0 fps=165.0
+recv: lastPktAgo=1ms bytes=2209361 q=1 fps=165.0
+recv: lastPktAgo=3ms bytes=2287808 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2209361 q=0 fps=165.0
+recv: lastPktAgo=5ms bytes=2121312 q=0 fps=160.0
+[  32.425] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=1ms bytes=2329073 q=0 fps=165.0
+recv: lastPktAgo=5ms bytes=2241024 q=0 fps=160.0
+recv: lastPktAgo=4ms bytes=2220369 q=0 fps=165.0
+recv: lastPktAgo=5ms bytes=2286417 q=0 fps=165.0
+recv: lastPktAgo=4ms bytes=2301553 q=0 fps=165.0
+recv: lastPktAgo=7ms bytes=2132320 q=0 fps=160.0
+recv: lastPktAgo=2ms bytes=2177713 q=1 fps=165.0
+recv: lastPktAgo=7ms bytes=2130944 q=0 fps=160.0
+recv: lastPktAgo=1ms bytes=2349698 q=1 fps=170.0
+recv: lastPktAgo=5ms bytes=2143328 q=0 fps=160.0
+[  34.426] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=1ms bytes=2579505 q=0 fps=165.0
+recv: lastPktAgo=0ms bytes=2609777 q=1 fps=165.0
+recv: lastPktAgo=5ms bytes=2180480 q=0 fps=160.0
+recv: lastPktAgo=5ms bytes=2144689 q=0 fps=165.0
+recv: lastPktAgo=6ms bytes=2152960 q=0 fps=160.0
+       重复帧: 同字节数 1015/5718 = 17.8% ，完全同内容 0.0%
+[  35.417] I [输入] 绝对模式 | 采样 117/s | 位置 1/s | 最大间隔 采样 17.5ms / 发送 1008.5ms | 落点 2070,1063 -> 归一化 53011,48411 (帧 2560x1440 矩形 0,0 2560x1440, x25.6096) | 黑边/界外丢弃 1 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 1 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=2070,1063
+[  35.417] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=7ms bytes=2239648 q=0 fps=160.0
+recv: lastPktAgo=8ms bytes=2370353 q=0 fps=165.0
+recv: lastPktAgo=3ms bytes=2644162 q=0 fps=170.0
+recv: lastPktAgo=1ms bytes=2256145 q=1 fps=165.0
+recv: lastPktAgo=5ms bytes=2232768 q=0 fps=160.0
+[  36.426] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=5ms bytes=2190097 q=0 fps=165.0
+recv: lastPktAgo=2ms bytes=2231377 q=0 fps=165.0
+recv: lastPktAgo=5ms bytes=2276800 q=0 fps=160.0
+recv: lastPktAgo=5ms bytes=2207985 q=0 fps=165.0
+recv: lastPktAgo=14ms bytes=2074543 q=0 fps=155.0
+recv: lastPktAgo=1ms bytes=2498291 q=0 fps=175.0
+recv: lastPktAgo=5ms bytes=2245152 q=0 fps=160.0
+recv: lastPktAgo=4ms bytes=2231377 q=0 fps=165.0
+recv: lastPktAgo=1ms bytes=2245137 q=0 fps=165.0
+recv: lastPktAgo=1ms bytes=2359345 q=1 fps=165.0
+[  38.427] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+recv: lastPktAgo=7ms bytes=2212128 q=0 fps=160.0
+recv: lastPktAgo=5ms bytes=2207985 q=0 fps=165.0
+recv: lastPktAgo=1ms bytes=2298801 q=1 fps=165.0
+recv: lastPktAgo=3ms bytes=2256160 q=0 fps=160.0
+recv: lastPktAgo=1ms bytes=2242385 q=1 fps=165.0
+recv: lastPktAgo=0ms bytes=2203857 q=1 fps=165.0
+
