@@ -73,6 +73,16 @@ struct PadState {
     unsigned char accelReportPeriodMs = 0;
     float lastAccelEventData[3] = {0, 0, 0};
     unsigned int lastAccelEventTime = 0;
+
+    // 0.6-B2 第3步：每槽位设备元信息（多手柄/热插拔后列表仍准确）
+    char name[256] = {0};
+    char guid[64] = {0};
+    unsigned short vid = 0;
+    unsigned short pid = 0;
+    unsigned char type = 0;
+    unsigned short caps = 0;
+    unsigned int supportedButtons = 0;
+    int powerLevel = -1;
 };
 
 std::atomic<bool> g_wantMulti{true};
@@ -272,6 +282,7 @@ private:
     void OnDeviceRemoved(SDL_JoystickID instanceId);
     void AddVirtualFromTest(int id, int variant);
     void DetachVirtualFromTest(int id);
+    void RefreshDevicesLocked();
 
     const std::atomic<bool>* paused_ = nullptr;
     const std::atomic<bool>* watchOnly_ = nullptr;
@@ -431,6 +442,26 @@ int GamepadPump::CountAttached() const {
     int n = 0;
     for (int i = 0; i < kMaxGamepads; ++i) if (slots_[i].controller) ++n;
     return n;
+}
+
+void GamepadPump::RefreshDevicesLocked() {
+    g_devices.clear();
+    for (int i = 0; i < kMaxGamepads; ++i) {
+        if (!slots_[i].controller) continue;
+        GamepadInfo d;
+        d.slot = i;
+        d.yp = slots_[i].index;
+        d.name = slots_[i].name;
+        d.guid = slots_[i].guid;
+        d.vid = slots_[i].vid;
+        d.pid = slots_[i].pid;
+        d.type = slots_[i].type;
+        d.capabilities = slots_[i].caps;
+        d.supportedButtons = slots_[i].supportedButtons;
+        d.powerLevel = slots_[i].powerLevel;
+        g_devices.push_back(d);
+    }
+    PrintPadsLocked();
 }
 
 uint16_t GamepadPump::CurrentMask() {
@@ -663,6 +694,11 @@ void GamepadPump::OnDeviceAdded(int deviceIndex) {
     LogLine("add slot=%d idx=%d name=\"%s\" vid=0x%04x pid=0x%04x type=%u buttons=0x%x caps=0x%x power=%d guid=%s mapping=\"%s\"",
             slot, (int)st.index, name.c_str(), vid, pid, (unsigned)type,
             (unsigned)supportedButtonFlags, (unsigned)caps, (int)powerLevel, guidStr, mapping.c_str());
+    // 记录设备元信息，供多手柄/热插拔后的已识别列表使用
+    std::strncpy(st.name, name.c_str(), sizeof(st.name) - 1);
+    std::strncpy(st.guid, guidStr, sizeof(st.guid) - 1);
+    st.vid = vid; st.pid = pid; st.type = type; st.caps = caps;
+    st.supportedButtons = supportedButtonFlags; st.powerLevel = (int)powerLevel;
     if (CanSend()) {
         LiSendControllerArrivalEvent((uint8_t)st.index, gamepadMask_, type, supportedButtonFlags, caps);
     }
@@ -670,25 +706,7 @@ void GamepadPump::OnDeviceAdded(int deviceIndex) {
 
     {
         std::lock_guard<std::mutex> l(g_devMu);
-        g_devices.clear();
-        for (int i = 0; i < kMaxGamepads; ++i) {
-            if (!slots_[i].controller) continue;
-            GamepadInfo d;
-            d.slot = (int)i;
-            d.yp = slots_[i].index;
-            const char* nm = SDL_GameControllerName(slots_[i].controller);
-            d.name = nm ? nm : "<null>";
-            SDL_Joystick* j = SDL_GameControllerGetJoystick(slots_[i].controller);
-            char gs[64] = {0};
-            SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(j), gs, sizeof(gs));
-            d.guid = gs;
-            d.vid = SDL_GameControllerGetVendor(slots_[i].controller);
-            d.pid = SDL_GameControllerGetProduct(slots_[i].controller);
-            d.type = type;
-            d.capabilities = caps;
-            g_devices.push_back(d);
-        }
-        PrintPadsLocked();
+        RefreshDevicesLocked();
     }
 }
 
@@ -710,19 +728,10 @@ void GamepadPump::OnDeviceRemoved(SDL_JoystickID instanceId) {
             LiSendMultiControllerEvent((uint8_t)idx, gamepadMask_, 0, 0, 0, 0, 0, 0, 0);
         }
         std::memset(&st, 0, sizeof(st));
+        st.powerLevel = -1;
         {
             std::lock_guard<std::mutex> l(g_devMu);
-            g_devices.clear();
-            for (int k = 0; k < kMaxGamepads; ++k) {
-                if (!slots_[k].controller) continue;
-                GamepadInfo d;
-                d.slot = k;
-                d.yp = slots_[k].index;
-                const char* nm = SDL_GameControllerName(slots_[k].controller);
-                d.name = nm ? nm : "<null>";
-                g_devices.push_back(d);
-            }
-            PrintPadsLocked();
+            RefreshDevicesLocked();
         }
         return;
     }
