@@ -180,10 +180,10 @@ M1b 用来排掉「画圈划过窗口触发重绘」这一替代解释：光标�
 | --- | --- |
 | `ball-fix/结论.md` | 改动清单、20 次闭环表、5 项面板、三态、文件传输回归、回读帧、验收三态 |
 | `ball-fix/loop20.tsv` | 20 次闭环逐轮读数（开/关 meanL、sdL、`S.ballMenu`、`rect0x0` 累计） |
-| `ball-fix/loop/loop01open.jpg` … `loop20close.jpg` | 20 次闭环 40 张系统抓屏（原 PNG 转 JPEG q85，尺寸不变） |
+| `ball-fix/loop/loop01open.jpg（该截图含敏感信息，已移除）` … `loop20close.jpg（该截图含敏感信息，已移除）` | 20 次闭环 40 张系统抓屏（原 PNG 转 JPEG q85，尺寸不变） |
 | `ball-fix/menu-items.tsv` + `item_*_screen.png` | 5 项逐项点到、面板打开 |
 | `ball-fix/three-modes.tsv` + `mode_*_screen.png` | 三态读数（含窗口态缩到 1184×792 的补场 `mode_window2_screen.png`） |
-| `ball-fix/ft_dialog_open.png` / `ft_dialog_closed.png` | 文件传输弹窗 0×0 回归 |
+| `ball-fix/ft_dialog_open.png` / `ft_dialog_closed.png（该截图含敏感信息，已移除）` | 文件传输弹窗 0×0 回归 |
 | `ball-fix/dumpback-e.tsv` + `dumpback-e/*.png` | 回读帧 back_118（菜单开着）/238/359 三张，无断档 |
 | `ball-fix/run-*.ps1`、`shot2.ps1`、`cdp2.js` | 本卡取证脚本（`cdp2.js` 可按 url 挑浮层窗 target，`shot2.ps1` 抓屏前只把主窗置到前台） |
 

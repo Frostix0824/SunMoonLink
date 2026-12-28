@@ -10,10 +10,10 @@
 
 | 条目 | 结论 | 原始记录 | 截图 |
 |---|---|---|---|
-| ① C 删离线 B → B 恢复后灰点「对方已删除」、`revoked=true`、重启仍灰 | 通过 | `01-被删方revoked闭环.md`、`b-app-latest.log`、`c-core-sunshine.log.1` | `b-01-after-startup.png`、`b-02-after-restart.png` |
-| ② 反向：C 仅断网/停服务、未删除 → B 仍「已配对」无灰点 | 通过 | `02-反向断网不误伤.md`、`b-app-latest.log` | `b-07-c-offline-no-gray.png`、`b-06-pair-done.png` |
-| ③ 真实 revoked 后 C 只丢包不通 → 探活失败不得清回 false | 通过 | `03-revoked后丢包不清回.md`、`b-app-latest.log` | `b-03-revoked-then-packetdrop.png` |
-| ④ 在线路径不回归：B 删 C 两边消失；正常连接能串流 | 通过 | `04-在线删除与串流回归.md`、`b-app-latest.log`、`c-core-sunshine.log`、`b-config-final.json`、`c-config-final.json` | `b-10-after-delete.png`、`c-01-after-b-delete.png`、`b-13-stream-connected.png`、`b-08-online-ok.png` |
+| ① C 删离线 B → B 恢复后灰点「对方已删除」、`revoked=true`、重启仍灰 | 通过 | `01-被删方revoked闭环.md`、`b-app-latest.log`、`c-core-sunshine.log.1` | `b-01-after-startup.png（该截图含敏感信息，已移除）`、`b-02-after-restart.png（该截图含敏感信息，已移除）` |
+| ② 反向：C 仅断网/停服务、未删除 → B 仍「已配对」无灰点 | 通过 | `02-反向断网不误伤.md`、`b-app-latest.log` | `b-07-c-offline-no-gray.png（该截图含敏感信息，已移除）`、`b-06-pair-done.png（该截图含敏感信息，已移除）` |
+| ③ 真实 revoked 后 C 只丢包不通 → 探活失败不得清回 false | 通过 | `03-revoked后丢包不清回.md`、`b-app-latest.log` | `b-03-revoked-then-packetdrop.png（该截图含敏感信息，已移除）` |
+| ④ 在线路径不回归：B 删 C 两边消失；正常连接能串流 | 通过 | `04-在线删除与串流回归.md`、`b-app-latest.log`、`c-core-sunshine.log`、`b-config-final.json`、`c-config-final.json` | `b-10-after-delete.png`、`c-01-after-b-delete.png`、`b-13-stream-connected.png`、`b-08-online-ok.png（该截图含敏感信息，已移除）` |
 
 ## 接口层原始报文（根因与新判据）
 

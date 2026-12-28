@@ -26,7 +26,7 @@ host=192.0.2.22 revoked=True
 
 ## UI 证据
 
-- `b-03-revoked-then-packetdrop.png`：丢包不通期间 B 左栏仍为灰点「对方已删除」，没有因探活失败而恢复成绿点/已配对。
+- `b-03-revoked-then-packetdrop.png（该截图含敏感信息，已移除）`：丢包不通期间 B 左栏仍为灰点「对方已删除」，没有因探活失败而恢复成绿点/已配对。
 
 ## 收尾
 

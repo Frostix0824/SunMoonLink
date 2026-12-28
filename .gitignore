@@ -102,3 +102,7 @@ init-slow-*.txt
 
 # docs 下取证用的 8MB 级裸 BMP 帧只留本机（文档里已写明路径，不入库）
 /docs/**/*.bmp
+
+# 0.6-F 脱敏：可由源码重建的取证/辅助 exe 不再入库（devwatch.cs、tools/vdd-assistant/build.ps1 现场编译）
+docs/0.4.1-evidence/scripts/devwatch.exe
+tools/vdd-assistant/VddAssistant.exe

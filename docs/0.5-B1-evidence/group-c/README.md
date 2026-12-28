@@ -29,7 +29,7 @@
 ```
 c1_窗口_20261227.png / c1_全屏_20261227.png / c1_退全屏_20261227.png
 c1_app.log / c1_core-tab1.log
-conv_0.png / conv_1.png / conv_2.png（conv_0/1/2.bmp 的无损转换）
+conv_0.png（该截图含敏感信息，已移除） / conv_1.png（该截图含敏感信息，已移除） / conv_2.png（该截图含敏感信息，已移除）（conv_0/1/2.bmp 的无损转换）
 dumpback\back_001..002 / 118..128 / 238..248 / 359 的 .png 共 25 张
 dumpback\core_stdout.log（含 core 自己的 luma 回读行）/ core_stderr.log（0 B）
 ```
