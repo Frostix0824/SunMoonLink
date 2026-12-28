@@ -67,6 +67,17 @@
     if (!c || typeof c !== 'object') return;
 
     if (c.opts && typeof c.opts === 'object') dropKeys(Object.assign(S.opts, c.opts), UNAVAIL_OPTS);
+    // 0.6-B1：鼠标三档 / 系统键捕获三态（旧占位值按语义迁移，脏值回落默认）
+    if (S.opts.mouseMode !== undefined) {
+      const m = String(S.opts.mouseMode);
+      S.opts.mouseMode = (m === '使用被控端鼠标' || m === '绝对') ? '使用被控端鼠标'
+        : (m === '使用主控端鼠标' || m === '相对') ? '使用主控端鼠标' : '智能';
+    }
+    if (S.opts.captureSysKeysMode !== undefined) {
+      const k = String(S.opts.captureSysKeysMode);
+      S.opts.captureSysKeysMode = (k === 'CSK_ALWAYS' || k === 'always') ? 'CSK_ALWAYS'
+        : (k === 'CSK_FULLSCREEN' || k === 'fullscreen') ? 'CSK_FULLSCREEN' : 'CSK_OFF';
+    }
     if (c.tg && typeof c.tg === 'object') dropKeys(Object.assign(S.tg, c.tg), UNAVAIL_TG);
     // 开机自启以主进程 canonical 字段 autoStart 为准，同步到界面开关 tg.boot
     if (typeof c.autoStart === 'boolean') S.tg.boot = c.autoStart;

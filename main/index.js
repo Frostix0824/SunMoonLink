@@ -3192,6 +3192,7 @@ function registerIpc() {
     });
     sess.readyPromise.catch(() => { /* 手动重连/未竞速时避免 unhandledRejection */ });
     sessions.set(key, sess);
+    writeInputPrefs(sess);
     sessionProcs.add(proc); // 0.3-48：退出收尾的杀进程名单（见 forceQuit）
     proc.once('exit', () => sessionProcs.delete(proc));
 
@@ -3490,6 +3491,13 @@ function registerIpc() {
   ipcMain.handle('config:set', (_event, patch) => {
     const before = configStore.get();
     const next = configStore.set(patch);
+    // 0.6-B1：鼠标三档 / 系统键捕获三态改了立刻推给运行中的 core，串流中切换即生效。
+    const bOpts = (before && before.opts) || {};
+    const nOpts = (next && next.opts) || {};
+    if (normalizeMouseModeLabel(bOpts.mouseMode) !== normalizeMouseModeLabel(nOpts.mouseMode) ||
+        normalizeSysKeysMode(bOpts.captureSysKeysMode) !== normalizeSysKeysMode(nOpts.captureSysKeysMode)) {
+      pushInputPrefsAll();
+    }
     // 0.2-09b：密码或设备名变了就立刻把验证材料推给 core，不用重启服务。
     // 0.3-45 B2：改密码时 core 已存旧 verifier，必须用旧密码做 current_password 校验。
     if (next.pairingPassword !== before.pairingPassword || next.hostDeviceName !== before.hostDeviceName) {

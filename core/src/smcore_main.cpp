@@ -892,6 +892,12 @@ static bool UnpairByName(const LocalAuth& auth, const std::string& deviceName, b
 // ------------------------------------------------------------------ callbacks
 
 // 输入泵指针：断流回调要把"按下的键"补松，必须在回调之前就可见。
+// 0.6-B1：配置意图（主进程 stdin 可能早于 InputPump 创建就到达，先存这里，构造后灌进去）
+static std::atomic<int> g_mouseModeWant{0};   // 0=smart 1=host(被控端/绝对) 2=client(主控端/相对)
+static std::atomic<int> g_sysKeysWant{0};     // 0=CSK_OFF 1=CSK_FULLSCREEN 2=CSK_ALWAYS
+static std::atomic<bool> g_chromeOverWant{false};
+static std::atomic<int> g_appKindWant{(int)sml::InputPump::AppKind::Unknown};
+
 static std::atomic<sml::InputPump*> g_inputPump{nullptr};
 
 static void OnStageStarting(int stage) {
@@ -1617,7 +1623,7 @@ static void IpcReader(sml::EmbedHost* embed) {
         } else if (line.rfind("lock", 0) == 0) {
             if (sml::InputPump* p = g_inputPump.load()) {
                 p->SetLocked(true);
-                std::printf("  ipc lock -> 进入相对模式（裁剪光标 + 隐藏本地光标）\n");
+                std::printf("  ipc lock -> 进入相对模式（裁剪光标 + 画面窗隐藏本地光标）\n");
                 std::fflush(stdout);
             }
         } else if (line.rfind("unlock", 0) == 0) {
@@ -1674,6 +1680,7 @@ static void IpcReader(sml::EmbedHost* embed) {
             if (v.find("actual") != std::string::npos) { m = 2; name = "actual"; }
             else if (v.find("borderless") != std::string::npos) { m = 1; name = "borderless"; }
             g_dispWant.store(m);
+            if (sml::InputPump* p = g_inputPump.load()) p->SetDispMode(m);
             std::printf("  ipc disp -> %s（只换呈现形态，会话不变）\n", name);
             std::fflush(stdout);
         } else if (line.rfind("quit", 0) == 0) {
@@ -2012,6 +2019,12 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     // T07 任务 1：绝对模式输入。位置走 GetCursorPos（物理像素），按键/滚轮走 Raw Input，
     // 全部在独立线程里，绝不和这里的解码/呈现共用循环。
     InputPump input;
+    // 0.6-B1：主进程可能在输入线程创建前就把配置发到了 stdin，这里一并灌进去。
+    input.SetMouseMode((sml::InputPump::MouseMode)g_mouseModeWant.load());
+    input.SetSysKeysMode((sml::InputPump::SysKeysMode)g_sysKeysWant.load());
+    input.SetDispMode(g_dispWant.load());
+    input.SetChromeOver(g_chromeOverWant.load());
+    input.SetAppKind((sml::InputPump::AppKind)g_appKindWant.load());
     {
         // 对照实验开关：SML_NO_INPUT=1 时完全不启动输入线程，用来判断故障是否由输入线程引入。
         char noin[8] = {0};

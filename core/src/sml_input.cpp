@@ -45,32 +45,21 @@ const ButtonMap kButtons[5] = {
     {RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_BUTTON_5_UP, 4, BUTTON_X2},
 };
 
-// 隐藏本地光标：ShowCursor(FALSE) 在这里不管用 —— 实测计数器压到 -2，CURSOR_SHOWING 照样是 true，
-// 因为指针压在一个不属于我们的窗口上（overlay 是 NOACTIVATE|TRANSPARENT，永远不是指针下的窗口）。
-// 所以锁定期间把这些系统光标全换成 1x1 全透明的，解锁再用 SPI_SETCURSORS 从注册表还原。
-void BlankSystemCursors() {
-    const int W = 32, H = 32;
-    BYTE andMask[W * H / 8];
-    BYTE xorMask[W * H / 8];
-    std::memset(andMask, 0xFF, sizeof(andMask));  // AND=1 / XOR=0 -> 完全透明
-    std::memset(xorMask, 0x00, sizeof(xorMask));
-    HCURSOR blank = CreateCursor(GetModuleHandleW(nullptr), 0, 0, W, H, andMask, xorMask);
-    if (!blank) {
-        LOGE("input: CreateCursor failed: %lu", GetLastError());
-        return;
-    }
-    // OCR_* 常量要 _WIN32_WINNT >= 0x0500 才有声明，这里用它们的固定值（user32 里从 1995 年就没变过）
-    const DWORD ids[] = {32512 /*NORMAL*/, 32513 /*IBEAM*/, 32514 /*WAIT*/, 32515 /*CROSS*/,
-                         32516 /*UP*/,     32642 /*SIZENWSE*/, 32643 /*SIZENESW*/,
-                         32644 /*SIZEWE*/, 32645 /*SIZENS*/, 32646 /*SIZEALL*/,
-                         32648 /*NO*/,     32649 /*HAND*/, 32650 /*APPSTARTING*/};
-    int n = 0;
-    for (DWORD id : ids) {
-        HCURSOR copy = (HCURSOR)CopyImage(blank, IMAGE_CURSOR, 0, 0, 0);
-        if (copy && SetSystemCursor(copy, id)) n++;  // SetSystemCursor 会销毁传入的 handle
-    }
-    DestroyCursor(blank);
-    LOGI("input: 本地光标已隐藏（替换 %d 个系统光标为透明）", n);
+const wchar_t* kSinkClass = L"SunMoonLinkInputSink";
+std::atomic<InputPump*> g_hookPump{nullptr};
+
+// 0.6-B1：判断这个键是否属于会被本地系统截走的系统快捷键。
+// 只在 CAPTURE_SYSKEYS 生效时由低级键盘钩子吞掉本地消息并转给主机；不生效时不转发给主机
+// （本地系统自己处理，主机不该同时反应——验收 c1）。
+bool IsWinKeyVk(int rawVk) { return rawVk == VK_LWIN || rawVk == VK_RWIN; }
+bool IsSystemShortcutVk(int rawVk) {
+    if (rawVk == 0 || rawVk == 0xFF) return false;
+    if (IsWinKeyVk(rawVk) || rawVk == VK_APPS) return true;
+    const bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+    const bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    if (alt && (rawVk == VK_TAB || rawVk == VK_ESCAPE || rawVk == VK_F4 || rawVk == VK_SPACE)) return true;
+    if (ctrl && rawVk == VK_ESCAPE) return true;
+    return false;
 }
 
 void RestoreSystemCursors() {
@@ -1013,14 +1002,81 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     }
 }
 
+void InputPump::HandleHookedKey(WPARAM wparam, bool up, bool ext) {
+    const int rawVk = (int)wparam;
+    const int vk = NormalizeVk(rawVk);
+    if (!sysKeysCaptureActive_.load()) return;
+    if (paused_ && paused_->load()) return;
+    if (watchOnly_.load() || !Active()) return;
+    if (up) {
+        hookKeyDown_[vk] = false;
+        if (IsWinKeyVk(rawVk)) winHeld_ = false;
+        if (keyDown_[vk]) {
+            keyDown_[vk] = false;
+            SendKey(vk, /*down=*/false, ext);
+            std::lock_guard<std::mutex> g(stMu_);
+            if (st_.keysHeld > 0) st_.keysHeld--;
+        }
+        hookHandled_[vk] = false;
+        return;
+    }
+    hookKeyDown_[vk] = true;
+    hookHandled_[vk] = true;
+    if (IsWinKeyVk(rawVk)) winHeld_ = true;
+    if (keyDown_[vk]) {
+        std::lock_guard<std::mutex> g(stMu_);
+        st_.keyRepeats++;
+        return;
+    }
+    keyDown_[vk] = true;
+    SendKey(vk, /*down=*/true, ext);
+    std::lock_guard<std::mutex> g(stMu_);
+    st_.keysHeld++;
+}
+
+LRESULT CALLBACK InputPump::LowLevelKeyboardProc(int nCode, WPARAM wp, LPARAM lp) {
+    if (nCode != HC_ACTION) return CallNextHookEx(nullptr, nCode, wp, lp);
+    InputPump* self = g_hookPump.load();
+    if (!self || !self->sysKeysCaptureActive_.load()) return CallNextHookEx(nullptr, nCode, wp, lp);
+    const KBDLLHOOKSTRUCT* ks = (const KBDLLHOOKSTRUCT*)lp;
+    const int rawVk = (int)ks->vkCode;
+    const bool up = (wp == WM_KEYUP || wp == WM_SYSKEYUP);
+    const int vk = NormalizeVk(rawVk);
+    const bool ext = ((ks->flags & LLKHF_EXTENDED) != 0) || IsExtendedVk(vk);
+    // 0.6-B1：只有系统快捷键本身（Win/Alt+Tab/Alt+Esc/Alt+F4/Ctrl+Esc/菜单键）以及
+    // 已被 Win/系统键按住后的连带按键才在本地吞掉并转发主机；普通键继续走 raw input。
+    const bool intercept = IsSystemShortcutVk(rawVk) || self->winHeld_ || self->hookKeyDown_[vk] ||
+                           self->hookHandled_[vk];
+    if (!intercept) return CallNextHookEx(nullptr, nCode, wp, lp);
+    LOGI("input: 系统键捕获转发 vk=0x%02X（%s）", rawVk, up ? "UP" : "DOWN");
+    self->HandleHookedKey((WPARAM)rawVk, up, ext);
+    // 吞掉本地消息（Alt+Tab / Win 等不再触发本机），键已经由 HandleHookedKey 转给被控端。
+    return 1;
+}
+
 void InputPump::OnKey(const RAWKEYBOARD& kb) {
-    // 任务 A：一个键都不拦截，全部转发（Win / Alt+Tab / Alt+F4 / Esc 都照发）。
-    // 只有一条闸门：窗口有焦点才发（键盘输入永远只给焦点窗口，这是 Windows 的规则）。
+    // 0.6-B1：系统键按官方 CSK_OFF/FULLSCREEN/ALWAYS 三态处理：
+    // - 捕获生效：低级键盘钩子吞本地消息并由钩子转发主机，raw 事件这里忽略（避免重复包）。
+    // - 未捕获：Alt+Tab / Win 等系统快捷键归本地系统，不转发主机（否则 OFF 档主机也反应）。
+    // - 其余普通键继续走 raw input 原路径转发。
     const int rawVk = kb.VKey;
     if (rawVk == 0 || rawVk == 0xFF) return;  // 0xFF 是驱动用来报"缓冲区溢出"的假键
     const bool up = (kb.Flags & RI_KEY_BREAK) != 0;
     const bool ext = ((kb.Flags & RI_KEY_E0) != 0) || IsExtendedVk(NormalizeVk(rawVk));
     const int vk = NormalizeVk(rawVk);
+    const bool sysActive = sysKeysCaptureActive_.load();
+    const bool isWin = IsWinKeyVk(rawVk);
+    const bool winPhysDown = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+
+    if (hookHandled_[vk]) {
+        if (up) hookHandled_[vk] = false;
+        return;
+    }
+    if (sysActive) {
+        if (IsSystemShortcutVk(rawVk) || isWin || winHeld_ || winPhysDown) return;  // 钩子负责
+    } else {
+        if (IsSystemShortcutVk(rawVk) || isWin || winPhysDown) return;  // 系统只给本地，不转发
+    }
 
     // 画面暂停：不收也不发，也不记账。暂停期间按下的键不记账，恢复后才不会补一个"没按过"的 DOWN。
     if (paused_ && paused_->load()) return;
@@ -1154,6 +1210,18 @@ void InputPump::Run() {
              (rid[i].dwFlags & RIDEV_INPUTSINK) ? " (RIDEV_INPUTSINK)" : "", (void*)rid[i].hwndTarget);
     }
 
+    // 0.6-B1：低级键盘钩子（WH_KEYBOARD_LL）。raw input 只能旁听不能拦截；要让 Alt+Tab / Win
+    // 只去被控端不触发本机，必须在系统处理前吞掉。钩子装在 input 线程（本线程有消息循环），
+    // 只在 sysKeysCaptureActive_ 为真时拦截，其余时间原样放行。
+    g_hookPump.store(this);
+    kbHook_ = SetWindowsHookExW(WH_KEYBOARD_LL, &InputPump::LowLevelKeyboardProc,
+                                GetModuleHandleW(nullptr), 0);
+    if (kbHook_) {
+        LOGI("input: 低级键盘钩子已安装（系统键捕获：捕获生效时吞本地消息并转发主机）");
+    } else {
+        LOGE("input: 低级键盘钩子安装失败 %lu（系统键捕获三态将只能本地处理）", GetLastError());
+    }
+
     lastTickMs_ = NowMs();
     startOk_ = true;
     if (ready_) SetEvent(ready_);
@@ -1175,6 +1243,12 @@ void InputPump::Run() {
         const double now = NowMs();
         if (now - lastTickMs_ >= (double)kSampleMs) Tick();
     }
+
+    if (kbHook_) {
+        UnhookWindowsHookEx(kbHook_);
+        kbHook_ = nullptr;
+    }
+    g_hookPump.store(nullptr);
 
     // Undo the registration and destroy the window on the thread that created it.
     if (lockApplied_.load() || locked_.load()) {

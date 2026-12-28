@@ -316,6 +316,20 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (!isPlainObject(patch)) return base;
 
   if (isPlainObject(patch.opts)) base.opts = { ...patch.opts };
+  /* 0.6-B1：鼠标三档（默认智能）与系统键捕获三态（CSK_OFF/CSK_FULLSCREEN/CSK_ALWAYS）。
+     旧占位值按语义迁移：自动→智能、绝对→使用被控端鼠标、相对→使用主控端鼠标；脏值回落默认。 */
+  if (base.opts && base.opts.mouseMode !== undefined) {
+    const m = String(base.opts.mouseMode);
+    base.opts.mouseMode = (m === '使用被控端鼠标' || m === '绝对')
+      ? '使用被控端鼠标'
+      : (m === '使用主控端鼠标' || m === '相对') ? '使用主控端鼠标' : '智能';
+  }
+  if (base.opts && base.opts.captureSysKeysMode !== undefined) {
+    const k = String(base.opts.captureSysKeysMode);
+    base.opts.captureSysKeysMode = (k === 'CSK_ALWAYS' || k === 'always')
+      ? 'CSK_ALWAYS'
+      : (k === 'CSK_FULLSCREEN' || k === 'fullscreen') ? 'CSK_FULLSCREEN' : 'CSK_OFF';
+  }
   if (base.opts && DEC_LABEL_ALIAS[String(base.opts.dec || '')]) {
     base.opts.dec = DEC_LABEL_ALIAS[String(base.opts.dec)];
   }
