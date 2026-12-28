@@ -3888,6 +3888,8 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
     cl.setMotionEventState = OnSetMotionEventState;
     cl.setControllerLED = OnSetControllerLED;
     cl.setAdaptiveTriggers = OnSetAdaptiveTriggers;
+    std::printf("  手柄回传回调已注册: rumble/rumbleTriggers/setMotionEventState/setControllerLED/setAdaptiveTriggers\n");
+    std::fflush(stdout);
 
     DECODER_RENDERER_CALLBACKS dr;
     LiInitializeVideoCallbacks(&dr);
