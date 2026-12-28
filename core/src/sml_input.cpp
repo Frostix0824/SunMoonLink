@@ -181,6 +181,8 @@ bool InputPump::Start(HWND overlay, HWND hostRoot, Renderer* renderer,
     host_ = hostRoot;
     renderer_ = renderer;
     connected_ = connected;
+    // 0.6-B1：先把上一次硬杀可能留下的裁剪/光标状态恢复，再启动输入线程。
+    RestoreDesktopInputState("输入线程启动");
 
     wake_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     ready_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -228,6 +230,7 @@ void InputPump::Stop() {
         accX_ = 0;
         accY_ = 0;
         lockApplied_.store(false);
+        g_hidePictureCursor.store(false);
         LOGI("input: Stop() 兜底解锁，裁剪已放开");
     }
     if (wake_) SetEvent(wake_);
@@ -299,6 +302,12 @@ int RunClipGuard(unsigned parentPid, const RECT& card) {
                 cur.right == card.right && cur.bottom == card.bottom) {
                 ClipCursor(nullptr);   // 父进程没来得及放开就走了：替它放
             }
+            // 0.6-B1：旧版用 SetSystemCursor 改过全局光标表；这里顺手从注册表还原一次，
+            // 保证哪怕旧版本残留也一并清掉（新版本身只按窗口隐藏，不改系统光标表）。
+            // 另外按窗口隐藏时，父进程被硬杀后当前光标可能还缓存着透明句柄，这里主动
+            // 把当前光标切回标准箭头（不依赖用户先动一下鼠标）。
+            SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+            SetCursor(LoadCursorW(nullptr, IDC_ARROW));
             CloseHandle(parent);
             return 0;
         }
@@ -316,8 +325,22 @@ int RunClipGuard(unsigned parentPid, const RECT& card) {
     }
 }
 
-// 进入相对模式：把本地光标夹在卡片矩形里、藏起来、送回中心。增量跟裁剪无关（raw input
+// 0.6-B1：新会话/自动重连启动前先把桌面级输入状态兜底还原。
+// 上一次进程被硬杀可能留下 ClipCursor 裁剪，或旧版透明系统光标；这里无条件清掉，
+// 再继续串流（失败只记日志，不阻断会话）。
+void RestoreDesktopInputState(const char* why) {
+    RECT cur{};
+    const bool clipped = GetClipCursor(&cur) != 0;
+    ClipCursor(nullptr);
+    const BOOL ok = SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+    LOGI("input: 启动兜底恢复桌面输入状态（%s）裁剪=%s SPI_SETCURSORS=%s", why ? why : "",
+         clipped ? "已放开" : "无", ok ? "ok" : "fail");
+}
+
+// 进入相对模式：把本地光标夹在卡片矩形里、送回中心。增量跟裁剪无关（raw input
 // 给的是设备位移），所以光标顶到边上继续推，delta 照样往外发。
+// 0.6-B1：本地光标的隐藏由画面窗 WM_SETCURSOR 按窗口处理（光标被裁剪在卡片内 = 永远在
+// overlay 上），不再调用 SetSystemCursor 改全局系统光标表。
 void InputPump::EnterLock() {
     GetCursorPos(&savedPos_);
     accX_ = 0;
@@ -339,11 +362,14 @@ void InputPump::EnterLock() {
     ClipCursor(&card);
     SpawnClipGuard(card);
     SetCursorPos((card.left + card.right) / 2, (card.top + card.bottom) / 2);
-    BlankSystemCursors();
+    // 本地光标由 overlay 的 WM_SETCURSOR 按窗口隐藏（裁剪后光标恒在 overlay 内）；
+    // 这里把状态位置真，下一次 WM_SETCURSOR/强制刷新立刻生效。
+    g_hidePictureCursor.store(true);
+    if (overlay_) PostMessageW(overlay_, WM_SETCURSOR, (WPARAM)overlay_, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
 
-    LOGI("input: 进入锁定 裁剪=%ld,%ld %ldx%ld 光标回中=%ld,%ld", card.left, card.top,
-         card.right - card.left, card.bottom - card.top, (card.left + card.right) / 2,
-         (card.top + card.bottom) / 2);
+    LOGI("input: 进入锁定 裁剪=%ld,%ld %ldx%ld 光标回中=%ld,%ld（按窗口隐藏光标）", card.left,
+         card.top, card.right - card.left, card.bottom - card.top,
+         (card.left + card.right) / 2, (card.top + card.bottom) / 2);
 }
 
 // 退出相对模式：放裁剪、恢复光标、还回原位置、丢掉没发出去的余量（否则光标会突然跳一下）。
@@ -631,26 +657,130 @@ void InputPump::Tick() {
         }
     }
 
-    // 绝对/相对互斥：只有这一个开关。锁定一进来，下面的绝对位置路径立刻不再执行，
-    // 否则每 tick 都会把主机光标拉回卡片中心，表现为原地抖。
+    // 0.6-B1：应用来自主进程的配置（切换即生效，不重连）。
     {
-        const bool want = locked_.load() && !watchOnly_.load();
-        if (want != lockApplied_.load()) {
+        const int req = mouseModeReq_.load();
+        if (req != mouseMode_.load()) {
+            mouseMode_.store(req);
+            if (req == (int)MouseMode::Host) {
+                // 绝对档不需要捕获：从相对档切过来时立刻退出捕获（放开裁剪/还原光标位置）。
+                locked_.store(false);
+                pendingCapture_ = false;
+                pendingCaptureSmart_ = false;
+                flushWhy_.store(3);
+                flushReq_ = true;
+            }
+            LOGI("[输入][模式] mouseMode=%s（切换即生效，不重连）",
+                 req == (int)MouseMode::Smart ? "smart" : (req == (int)MouseMode::Host ? "host" : "client"));
+        }
+        const int sreq = sysKeysModeReq_.load();
+        if (sreq != sysKeysMode_.load()) {
+            sysKeysMode_.store(sreq);
+            LOGI("[输入][系统键] syskeysMode=%s",
+                 sreq == (int)SysKeysMode::Off ? "CSK_OFF"
+                 : (sreq == (int)SysKeysMode::Fullscreen ? "CSK_FULLSCREEN" : "CSK_ALWAYS"));
+        }
+    }
+
+    // 0.6-B1：快捷键 Ctrl+Alt+Shift+Z = 捕获/释放鼠标（官方 Z）。只在本应用有焦点时生效。
+    {
+        const bool combo = (GetAsyncKeyState(VK_CONTROL) & 0x8000) &&
+                           (GetAsyncKeyState(VK_MENU) & 0x8000) &&
+                           (GetAsyncKeyState(VK_SHIFT) & 0x8000) &&
+                           (GetAsyncKeyState('Z') & 0x8000);
+        if (combo && !zComboPrev_ && Active() && !(paused_ && paused_->load()) && !watchOnly_.load()) {
+            OnShortcutToggleCapture();
+        }
+        zComboPrev_ = combo;
+    }
+
+    // 0.6-B1：智能档求值（A 卡 04 的 8 个信号 + 固定顺序）。只在智能档生效。
+    {
+        const int mm = mouseMode_.load();
+        if (mm == (int)MouseMode::Smart) {
+            bool full = false, cursorIn = false, focused = false, locked = false, clicked = false;
+            int app = (int)AppKind::Unknown;
+            const SmartDecision d = EvalSmart(&full, &cursorIn, &focused, &locked, &app, &clicked);
+            smartRelative_.store(d.relative);
+            const bool changed = !smartLogged_ || d.relative != lastSmartRelative_ ||
+                                 std::strcmp(d.reason, lastSmartReason_) != 0;
+            if (changed) {
+                LogSmart(d, full, cursorIn, focused, locked, app, clicked);
+                smartLogged_ = true;
+                lastSmartRelative_ = d.relative;
+                lastSmartReason_ = d.reason;
+            }
+        } else {
+            smartRelative_.store(false);
+            smartLogged_ = false;
+            lastSmartRelative_ = false;
+            lastSmartReason_ = "";
+        }
+    }
+
+    // 绝对/相对互斥：锁一进来，下面的绝对位置路径立刻不再执行。
+    // 0.6-B1 三档：Host=绝对；Client=捕获后相对；Smart=按求值结果（含显式锁定）相对/绝对。
+    {
+        const int mm = mouseMode_.load();
+        bool want = false;
+        if (mm == (int)MouseMode::Client) want = locked_.load();
+        else if (mm == (int)MouseMode::Smart) want = smartRelative_.load();
+        else want = false;
+        if (watchOnly_.load()) want = false;
+        const bool applied = lockApplied_.load();
+        if (want != applied) {
             if (want) {
                 EnterLock();
             } else {
-                ExitLock("解锁");
+                const char* why = (mm == (int)MouseMode::Smart) ? "智能回落绝对/解锁" : "解锁/切换档位";
+                ReleaseAllButtons();
+                ExitLock(why);
             }
             lockApplied_.store(want);
         }
         // 失焦（Alt+Tab）也算退出锁定：走同一条释放路径，裁剪必须放开。
         if (lockApplied_.load() && !Active()) {
+            ReleaseAllButtons();
             ExitLock("前台切换");
             lockApplied_.store(false);
             locked_.store(false);
         }
-        std::lock_guard<std::mutex> g(stMu_);
-        st_.locked = lockApplied_.load();
+        {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.locked = lockApplied_.load();
+        }
+    }
+
+    // 0.6-B1：系统键捕获是否生效（官方口径：捕获中且非 OFF，总是 / 全屏且全屏）。
+    {
+        const int sk = sysKeysMode_.load();
+        const bool cap = Active() && lockApplied_.load() && sk != (int)SysKeysMode::Off &&
+                         (sk == (int)SysKeysMode::Always || dispMode_.load() == 1) &&
+                         !(paused_ && paused_->load()) && !watchOnly_.load();
+        static bool lastCapLogged = false;
+        if (cap != lastCapLogged) {
+            lastCapLogged = cap;
+            LOGI("input: 系统键捕获 %s（mode=%d disp=%d active=%d lock=%d pause=%d watch=%d）",
+                 cap ? "生效" : "放行本地", sk, dispMode_.load(), Active() ? 1 : 0,
+                 lockApplied_.load() ? 1 : 0, (paused_ && paused_->load()) ? 1 : 0,
+                 watchOnly_.load() ? 1 : 0);
+        }
+        sysKeysCaptureActive_.store(cap);
+    }
+
+    // 0.6-B1：画面内隐藏本机光标（所有档位统一）。由画面窗 WM_SETCURSOR 按窗口执行；
+    // 状态变化时给画面窗补一条 WM_SETCURSOR，让光标立刻隐藏/恢复（不用等鼠标移动）。
+    {
+        const bool inPic = lockApplied_.load() || MouseCanAct();
+        const bool allowed = Active() && !(paused_ && paused_->load()) && !chromeOver_.load() &&
+                             overlay_ && IsWindowVisible(overlay_) && inPic;
+        if (allowed != g_hidePictureCursor.load()) {
+            g_hidePictureCursor.store(allowed);
+            LOGI("input: 画面内本机光标 %s（激活=%d 暂停=%d 浮层=%d 画面内=%d 锁定=%d）",
+                 allowed ? "隐藏" : "恢复", Active() ? 1 : 0, (paused_ && paused_->load()) ? 1 : 0,
+                 chromeOver_.load() ? 1 : 0, inPic ? 1 : 0, lockApplied_.load() ? 1 : 0);
+            if (overlay_) PostMessageW(overlay_, WM_SETCURSOR, (WPARAM)overlay_, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+        }
     }
 
     // Esc 退出锁定：把"我说按下了"的东西全部松开，免得主机那边一直按着。

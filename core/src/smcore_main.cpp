@@ -1626,6 +1626,33 @@ static void IpcReader(sml::EmbedHost* embed) {
                 std::printf("  ipc unlock -> 退出相对模式\n");
                 std::fflush(stdout);
             }
+        } else if (line.rfind("mouse ", 0) == 0) {
+            // 0.6-B1：鼠标三档切换即生效（0=smart 1=host 使用被控端鼠标/绝对 2=client 使用主控端鼠标/相对）
+            int v = 0;
+            const char* name = "smart";
+            if (line.find("host") != std::string::npos) { v = 1; name = "host(使用被控端鼠标/绝对)"; }
+            else if (line.find("client") != std::string::npos) { v = 2; name = "client(使用主控端鼠标/相对)"; }
+            g_mouseModeWant.store(v);
+            if (sml::InputPump* p = g_inputPump.load()) p->SetMouseMode((sml::InputPump::MouseMode)v);
+            std::printf("  ipc mouse -> %s\n", name);
+            std::fflush(stdout);
+        } else if (line.rfind("syskeys ", 0) == 0) {
+            // 0.6-B1：系统键捕获三态 CSK_OFF / CSK_FULLSCREEN / CSK_ALWAYS
+            int v = 0;
+            const char* name = "CSK_OFF";
+            if (line.find("ALWAYS") != std::string::npos || line.find("always") != std::string::npos) {
+                v = 2; name = "CSK_ALWAYS";
+            } else if (line.find("FULLSCREEN") != std::string::npos || line.find("fullscreen") != std::string::npos) {
+                v = 1; name = "CSK_FULLSCREEN";
+            }
+            g_sysKeysWant.store(v);
+            if (sml::InputPump* p = g_inputPump.load()) p->SetSysKeysMode((sml::InputPump::SysKeysMode)v);
+            std::printf("  ipc syskeys -> %s\n", name);
+            std::fflush(stdout);
+        } else if (line.rfind("chromeover ", 0) == 0) {
+            const bool on = line.find('1') != std::string::npos;
+            g_chromeOverWant.store(on);
+            if (sml::InputPump* p = g_inputPump.load()) p->SetChromeOver(on);
         } else if (line.rfind("watch", 0) == 0) {
             // 0.2-11 仅观看：被控端同时只认一个控制者，没令牌的一方在这一侧自律
             const bool on = line.find('1') != std::string::npos;
