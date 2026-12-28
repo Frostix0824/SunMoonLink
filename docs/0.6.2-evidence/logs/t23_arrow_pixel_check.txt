@@ -1,0 +1,13 @@
+screens dir: D:\dev\SunMoonLink\docs\0.6.2-evidence\screens
+== t2_client_video_only.png / t2_client_with_mouse.png  size=(1200, 672)  (client档：预期 video_only 无箭头/with_mouse 有本机箭头)
+  t2_client_video_only.png  region(750, 270, 810, 330)  n=0
+  t2_client_with_mouse.png  region(750, 270, 810, 330)  n=115 bbox=(770,294)-(781,309) centroid=(773.9,301.8)
+  diff bbox (video_only vs with_mouse 整帧): (767, 291, 1190, 661)
+== t3_video_only.png / t3_with_mouse.png  size=(1200, 672)  (host档：预期 video_only 已有主机箭头/with_mouse 不画本机箭头)
+  t3_video_only.png  region(750, 270, 810, 330)  n=11 bbox=(768,290)-(772,294) centroid=(770.0,292.3)
+  t3_with_mouse.png  region(750, 270, 810, 330)  n=11 bbox=(768,290)-(772,294) centroid=(770.0,292.3)
+  diff bbox (video_only vs with_mouse 整帧): (1181, 641, 1197, 657)
+== t3_video_only_after_wiggle.png / t3_with_mouse_after_wiggle.png  size=(1200, 672)  (host档 wiggle后（阳性对照：A机光标移动）)
+  t3_video_only_after_wiggle.png  region(750, 270, 810, 330)  n=11 bbox=(768,290)-(772,294) centroid=(770.0,292.3)
+  t3_with_mouse_after_wiggle.png  region(750, 270, 810, 330)  n=11 bbox=(768,290)-(772,294) centroid=(770.0,292.3)
+  diff bbox (video_only vs with_mouse 整帧): (1182, 648, 1191, 658)

@@ -2085,12 +2085,12 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             input.SetPaused(&g_paused);  // 画面暂停期间停发但不补松
             input.SetHover(&g_hover);    // 悬停接管：没有焦点也能动光标
             std::printf("  输入线程已启动: 鼠标三档 + 键盘 + 悬停接管（独立线程）\n"
-                        "  热键: Esc 退出捕获 | Ctrl+Alt+Shift+Z 捕获/释放鼠标 | Ctrl+Alt+Shift+Q 停流\n");
+                        "  热键: Esc 退出捕获 | Ctrl+Alt+Enter 释放鼠标 | Ctrl+Alt+Shift+Z 捕获/释放 | Ctrl+Alt+Shift+Q 停流\n");
         } else {
             std::printf("  输入线程启动失败: %s（画面照常，暂时不能操作主机）\n", ierr.c_str());
         }
     }
-    std::printf("  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁\n");
+    std::printf("  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Enter = 释放鼠标 | Ctrl+Alt+Shift+Q = 停流 + 解锁\n");
     std::fflush(stdout);
     // 0.6-B2：手柄采集线程。音频已在前面 LiStartConnection 阶段初始化好（先把音频跑通再接管手柄）。
     ApplyGamepadWants();

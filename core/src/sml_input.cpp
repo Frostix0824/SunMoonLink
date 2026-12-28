@@ -332,11 +332,15 @@ void RestoreDesktopInputState(const char* why) {
          clipped ? "已放开" : "无", ok ? "ok" : "fail");
 }
 
-// 进入相对模式：把本地光标夹在卡片矩形里、送回中心。增量跟裁剪无关（raw input
-// 给的是设备位移），所以光标顶到边上继续推，delta 照样往外发。
+// 进入捕获：把本地光标夹在卡片矩形里。
+// 0.6.2-D1：中心落点由档位决定——
+//   centerCursor=true （智能档相对态）：照旧 SetCursorPos 到卡片中心（相对增量不关心初始位置）；
+//   centerCursor=false（使用被控端鼠标档，绝对加锁）：只做 ClipCursor + ClipGuard，不挪光标，
+//                     该档「点哪控制哪」，靠捕获完成后立刻发一次绝对位置对齐主机光标。
+// 增量跟裁剪无关（raw input 给的是设备位移），所以光标顶到边上继续推，delta 照样往外发。
 // 0.6-B1：本地光标的隐藏由画面窗 WM_SETCURSOR 按窗口处理（光标被裁剪在卡片内 = 永远在
 // overlay 上），不再调用 SetSystemCursor 改全局系统光标表。
-void InputPump::EnterLock() {
+void InputPump::EnterLock(bool centerCursor) {
     GetCursorPos(&savedPos_);
     accX_ = 0;
     accY_ = 0;
@@ -356,13 +360,14 @@ void InputPump::EnterLock() {
     }
     ClipCursor(&card);
     SpawnClipGuard(card);
-    SetCursorPos((card.left + card.right) / 2, (card.top + card.bottom) / 2);
+    const int cx = (card.left + card.right) / 2, cy = (card.top + card.bottom) / 2;
+    if (centerCursor) SetCursorPos(cx, cy);
     // 0.6.1 口径 A：捕获期间本机箭头保持可见（只显示主控端/本机那个箭头），这里不再把
     // g_hidePictureCursor 置真；本机光标隐不隐藏由 Tick 按档位统一决定。
 
-    LOGI("input: 进入锁定 裁剪=%ld,%ld %ldx%ld 光标回中=%ld,%ld（按档位决定本机光标可见性）", card.left,
-         card.top, card.right - card.left, card.bottom - card.top,
-         (card.left + card.right) / 2, (card.top + card.bottom) / 2);
+    LOGI("input: 进入锁定 裁剪=%ld,%ld %ldx%ld 光标回中=%s %d,%d（按档位决定本机光标可见性）",
+         card.left, card.top, card.right - card.left, card.bottom - card.top,
+         centerCursor ? "是" : "否（被控端档只加裁剪）", cx, cy);
 }
 
 // 退出相对模式：放裁剪、恢复光标、还回原位置、丢掉没发出去的余量（否则光标会突然跳一下）。
@@ -504,14 +509,22 @@ void InputPump::SendPosition(const FrameMap& m, int fx, int fy, bool force) {
     }
 }
 
-// 0.6.1 口径 A：当前是否「主控端鼠标」语义（只显示本机箭头）。
-// 使用主控端鼠标档：恒为主控端语义（捕获前后都算）；智能档只沿用它的求值结果（相对态=主控端
-// 语义），判定逻辑本身一个字没改（口径 G）；使用被控端鼠标档：否（被控端语义）。
+// 0.6.1 口径 A：当前是否「主控端箭头」语义（只显示本机箭头）。只用于画面内本机光标隐藏判定；
+// 0.6.2-D1 起它不再代表「是否走相对发送」——使用主控端鼠标档现在是绝对不锁档，照样发绝对位置。
+// 使用主控端鼠标档：恒为主控端语义（只显示本机箭头）；智能档只沿用它的求值结果（相对态=只显示
+// 本机箭头），判定逻辑本身一个字没改（口径 G）；使用被控端鼠标档：否（被控端语义，只显示主机箭头）。
 bool InputPump::ClientMouseSemantics() const {
     const int mm = mouseMode_.load();
     if (mm == (int)MouseMode::Client) return true;
     if (mm == (int)MouseMode::Smart) return smartRelative_.load();
     return false;
+}
+
+// 0.6.2-D1：当前是否「相对语义」——只有智能档求值为相对态时为真。
+// 锁定不再等于相对：使用被控端鼠标档是「绝对加锁」（捕获后仍发绝对位置），
+// 使用主控端鼠标档是「绝对不锁」；只有智能档相对态走相对增量。
+bool InputPump::RelativeSemanticsNow() const {
+    return mouseMode_.load() == (int)MouseMode::Smart && smartRelative_.load();
 }
 
 // 0.6.1-C2：只认用户「显式选了 使用主控端鼠标 这一档」——动主机光标的唯一判据。
@@ -607,10 +620,28 @@ void InputPump::EmitPageClick(bool down) {
 
 void InputPump::OnShortcutToggleCapture() {
     const int mm = mouseMode_.load();
-    if (mm == (int)MouseMode::Host) {
-        LOGI("input: 快捷键 Ctrl+Alt+Shift+Z 忽略（使用被控端鼠标=绝对档，不需要捕获）");
+    if (mm == (int)MouseMode::Client) {
+        // 0.6.2-D1：使用主控端鼠标档＝绝对不锁档，永不捕获，Z 键忽略。
+        LOGI("input: 快捷键 Ctrl+Alt+Shift+Z 忽略（使用主控端鼠标=绝对不锁档，不需要捕获）");
         return;
     }
+    if (mm == (int)MouseMode::Host) {
+        // 0.6.2-D1：使用被控端鼠标档＝绝对加锁；Z 在「释放 / 重新捕获」之间切换。
+        if (locked_.load() || lockApplied_.load()) {
+            locked_.store(false);
+            userReleasedInMode_ = true;
+            needLockNow_.store(false);
+            flushWhy_.store(3);
+            flushReq_ = true;
+            LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 释放捕获（mouseMode=host，本档内不再自动捕获，直到再按一次或点击画面）");
+        } else {
+            userReleasedInMode_ = false;
+            needLockNow_.store(true);
+            LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 重新捕获（mouseMode=host）");
+        }
+        return;
+    }
+    // 智能档：保持现状手动切换。
     if (locked_.load() || lockApplied_.load()) {
         locked_.store(false);
         flushWhy_.store(3);
@@ -618,8 +649,9 @@ void InputPump::OnShortcutToggleCapture() {
         LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 退出捕获");
     } else {
         locked_.store(true);
-        LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 进入捕获（mouseMode=%s）",
-             mm == (int)MouseMode::Smart ? "smart" : "client");
+        userReleasedInMode_ = false;
+        needLockNow_.store(true);
+        LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 进入捕获（mouseMode=smart）");
     }
 }
 
@@ -705,10 +737,11 @@ void InputPump::LogSmart(const SmartDecision& d, bool full, bool cursorIn, bool 
     } else {
         std::snprintf(rect, sizeof(rect), "invalid");
     }
-    std::printf("[输入][智能] decision=%s reason=%s fallback=%d full=%d rect=%s cursorIn=%s "
+    std::printf("[输入][智能] decision=%s mapping=%s reason=%s fallback=%d full=%d rect=%s cursorIn=%s "
                 "locked=%d focused=%d app=%s clicked=%d\n",
-                d.relative ? "relative" : "absolute", d.reason, d.fallback, full ? 1 : 0, rect,
-                d.valid ? (cursorIn ? "1" : "0") : "?", locked ? 1 : 0, focused ? 1 : 0, appS,
+                d.relative ? "relative" : "absolute",
+                d.relative ? "relative-locked" : "absolute-unlocked", d.reason, d.fallback, full ? 1 : 0,
+                rect, d.valid ? (cursorIn ? "1" : "0") : "?", locked ? 1 : 0, focused ? 1 : 0, appS,
                 clicked ? 1 : 0);
     std::fflush(stdout);
 }
@@ -751,20 +784,44 @@ void InputPump::Tick() {
     }
 
     // 0.6-B1：应用来自主进程的配置（切换即生效，不重连）。
+    // 0.6.2-D1 档位→行为映射：
+    //   使用主控端鼠标(client) = absolute-unlocked（绝对定位、不捕获、不裁剪）
+    //   使用被控端鼠标(host)   = absolute-locked  （绝对定位加捕获）
+    //   智能(smart)            = 默认 absolute-unlocked，求值为相对态时 relative-locked
     {
         const int req = mouseModeReq_.load();
         if (req != mouseMode_.load()) {
             mouseMode_.store(req);
-            if (req == (int)MouseMode::Host) {
-                // 绝对档不需要捕获：从相对档切过来时立刻退出捕获（放开裁剪/还原光标位置）。
+            const char* name = req == (int)MouseMode::Smart ? "smart"
+                               : (req == (int)MouseMode::Host ? "host" : "client");
+            const char* behavior = req == (int)MouseMode::Client ? "absolute-unlocked"
+                                   : req == (int)MouseMode::Host ? "absolute-locked"
+                                   : (smartRelative_.load() ? "relative-locked" : "absolute-unlocked");
+            userReleasedInMode_ = false;   // 换档即清「本档强制释放」标志
+            pendingCapture_ = false;
+            pendingCaptureSmart_ = false;
+            if (req == (int)MouseMode::Client) {
+                // 0.6.2-D1：主控端档＝绝对定位、不捕获、不裁剪。从锁定档切过来时立刻退出捕获
+                // （放开裁剪/还原光标位置），并置 needPosSync_：下一拍立刻发一次绝对位置对齐主机光标。
                 locked_.store(false);
-                pendingCapture_ = false;
-                pendingCaptureSmart_ = false;
+                needLockNow_.store(false);
+                if (lockApplied_.load()) {
+                    ReleaseAllButtons();
+                    ExitLock("切到使用主控端鼠标档（绝对不锁）");
+                    lockApplied_.store(false);
+                }
+                needPosSync_.store(true);
+                flushWhy_.store(3);
+                flushReq_ = true;
+            } else if (req == (int)MouseMode::Host) {
+                // 0.6.2-D1：被控端档＝绝对定位加捕获。下一拍 want=true 走 EnterLock(false)：
+                // 只加裁剪，不把光标挪到画面中心。
+                locked_.store(false);
+                needLockNow_.store(true);
                 flushWhy_.store(3);
                 flushReq_ = true;
             }
-            LOGI("[输入][模式] mouseMode=%s（切换即生效，不重连）",
-                 req == (int)MouseMode::Smart ? "smart" : (req == (int)MouseMode::Host ? "host" : "client"));
+            LOGI("[输入][模式] mouseMode=%s 行为=%s（切换即生效，不重连）", name, behavior);
         }
         const int sreq = sysKeysModeReq_.load();
         if (sreq != sysKeysMode_.load()) {
@@ -785,6 +842,38 @@ void InputPump::Tick() {
             OnShortcutToggleCapture();
         }
         zComboPrev_ = combo;
+    }
+
+    // 0.6.2-D1：快捷键 Ctrl+Alt+Enter = 强制释放鼠标。任何档位任何时刻都生效（含锁定中）。
+    //   第一次按：补松按键/按钮 + 若在捕获中立刻 ExitLock（原因 Ctrl+Alt+Enter）+ locked_=false +
+    //             userReleasedInMode_=true（本档内不再自动重新捕获）；
+    //   再按一次：清除释放标志（恢复捕获/绝对发送），等效于「画面内左键点击」。
+    {
+        const bool combo = (GetAsyncKeyState(VK_CONTROL) & 0x8000) &&
+                           (GetAsyncKeyState(VK_MENU) & 0x8000) &&
+                           (GetAsyncKeyState(VK_RETURN) & 0x8000);
+        if (combo && !caeComboPrev_) {
+            if (userReleasedInMode_) {
+                userReleasedInMode_ = false;
+                needLockNow_.store(true);
+                needPosSync_.store(true);
+                LOGI("input: 快捷键 Ctrl+Alt+Enter（再次按下） -> 清除本档释放标志，恢复自动捕获/绝对发送");
+            } else {
+                const int mmNow = mouseMode_.load();
+                userReleasedInMode_ = true;
+                needLockNow_.store(false);
+                locked_.store(false);
+                ReleaseAllButtons();
+                if (lockApplied_.load()) {
+                    ExitLock("Ctrl+Alt+Enter");
+                    lockApplied_.store(false);
+                }
+                LOGI("input: 快捷键 Ctrl+Alt+Enter -> 强制释放鼠标（mouseMode=%s，本档内不再自动捕获，"
+                     "直到再按一次 Ctrl+Alt+Enter 或点击画面）",
+                     mmNow == (int)MouseMode::Smart ? "smart" : (mmNow == (int)MouseMode::Host ? "host" : "client"));
+            }
+        }
+        caeComboPrev_ = combo;
     }
 
     // 0.6-B1：智能档求值（A 卡 04 的 8 个信号 + 固定顺序）。只在智能档生效。
@@ -811,27 +900,47 @@ void InputPump::Tick() {
         }
     }
 
-    // 绝对/相对互斥：锁一进来，下面的绝对位置路径立刻不再执行。
-    // 0.6-B1 三档：Host=绝对；Client=捕获后相对；Smart=按求值结果（含显式锁定）相对/绝对。
+    // 绝对/相对互斥 + 各档捕获（0.6.2-D1 档位→行为映射，与旧语义相反）：
+    //   Client（使用主控端鼠标）= absolute-unlocked：want 恒 false，永不捕获、不裁剪；
+    //   Host（使用被控端鼠标）  = absolute-locked ：want=true，进入即捕获且档内保持（失焦/断流除外）；
+    //   Smart（智能）           = 按 EvalSmart 求值：相对态 relative-locked（want=true），绝对态 absolute-unlocked。
+    // 用户显式强制释放（Ctrl+Alt+Enter / Esc / Z）后 userReleasedInMode_=true：本档内 want 强制 false，
+    // 直到再按一次 Ctrl+Alt+Enter 或画面内左键点击清除标志。
     {
         const int mm = mouseMode_.load();
         bool want = false;
-        if (mm == (int)MouseMode::Client) want = locked_.load();
-        else if (mm == (int)MouseMode::Smart) want = smartRelative_.load();
-        else want = false;
+        if (mm == (int)MouseMode::Host) {
+            // 0.6.2-D1：切入/重新捕获时置 needLockNow_，由本拍 want=true 走 EnterLock(false)。
+            needLockNow_.exchange(false);
+            want = !userReleasedInMode_ && Active();
+        } else if (mm == (int)MouseMode::Smart) {
+            want = smartRelative_.load() && !userReleasedInMode_;
+        } else {
+            want = false;
+        }
         if (watchOnly_.load()) want = false;
         const bool applied = lockApplied_.load();
         if (want != applied) {
             if (want) {
-                EnterLock();
+                // 0.6.2-D1：被控端档只加裁剪、不挪光标（绝对加锁）；智能档相对态照旧落中心（相对增量）。
+                const bool centerCursor = (mm != (int)MouseMode::Host);
+                LOGI("input: 进入捕获 原因=%s 行为=%s 光标回中=%s",
+                     centerCursor ? "智能档相对态" : "被控端档进入即捕获",
+                     centerCursor ? "relative-locked" : "absolute-locked",
+                     centerCursor ? "是" : "否（只加裁剪）");
+                EnterLock(centerCursor);
+                if (mm == (int)MouseMode::Host) needPosSync_.store(true);  // Host 档捕获完成 → 立即发一次绝对位置对齐
             } else {
-                const char* why = (mm == (int)MouseMode::Smart) ? "智能回落绝对/解锁" : "解锁/切换档位";
+                const char* why =
+                    (mm == (int)MouseMode::Smart)
+                        ? (userReleasedInMode_ ? "用户强制释放（智能档本档内不再自动捕获）" : "智能回落绝对/解锁")
+                        : (mm == (int)MouseMode::Host ? "用户强制释放（被控端档本档内不再自动捕获）" : "解锁/切换档位");
                 ReleaseAllButtons();
                 ExitLock(why);
             }
             lockApplied_.store(want);
         }
-        // 失焦（Alt+Tab）也算退出锁定：走同一条释放路径，裁剪必须放开。
+        // 失焦（Alt+Tab）/断流（Active=false）也算退出锁定：走同一条释放路径，裁剪必须放开。
         if (lockApplied_.load() && !Active()) {
             ReleaseAllButtons();
             ExitLock("前台切换");
@@ -863,6 +972,11 @@ void InputPump::Tick() {
 
     // 0.6.1-D：主控端鼠标档进出（含断流/仅观看）时切换主机光标通道（IDX_CURSOR 0x5509）。
     // 放在智能档求值 / 锁定判定之后，用的是本拍最新的档位与锁定状态。
+    // 0.6.2-D1：首帧到达也是「立即对齐」的时机（置 needPosSync_，下一拍绝对路径立刻发一次）。
+    if (!firstFrameSeen_ && FirstFrameReady()) {
+        firstFrameSeen_ = true;
+        needPosSync_.store(true);
+    }
     UpdateHostCursorState();
 
     // 0.6.1：画面内本机光标的隐藏改为按档位区分（口径 A/B）：
@@ -912,8 +1026,11 @@ void InputPump::Tick() {
     // 0.2-11 仅观看：绝对位置和相对位移都不发。上面的 flush 已经把按下的键补松了。
     if (watchOnly_.load()) return;
 
-    // 相对模式：只发累积的 raw delta，绝不发绝对位置。
-    if (lockApplied_.load()) {
+    // 0.6.2-D1：锁定后的发送路径分流——只有相对语义（智能档相对态）才走相对增量；
+    // 被控端档（使用被控端鼠标＝绝对加锁）捕获后仍走下面的绝对发送。
+    const int mmPath = mouseMode_.load();
+    const bool relativeSem = (mmPath == (int)MouseMode::Smart) && smartRelative_.load();
+    if (lockApplied_.load() && relativeSem) {
         if (accX_ != 0 || accY_ != 0) {
             const int dx = accX_, dy = accY_;
             accX_ = 0;
@@ -934,12 +1051,37 @@ void InputPump::Tick() {
         return;
     }
 
-    // 0.6.1 口径 C：主控端停手满 500ms → 停止发送绝对位置，把被控端的光标让给它自己用；
-    // 一有鼠标移动/按键/滚轮（lastInputMs_ 刷新）立刻恢复。500ms 写死，不做开关。
-    if (NowMs() - lastInputMs_ >= kIdleReleaseMs) return;
+    // 0.6.2-D1：取消 0.6.1 的 `if (ClientMouseSemantics()) return;` 错误门槛（主控端档现在是绝对不锁档）；
+    // 只在相对语义时提前 return（相对增量上面已发完；未锁定时也不发绝对）。
+    if (relativeSem) return;
 
-    // 0.6.1 口径 A：主控端语义下位置只走相对路径（捕获中）；未捕获时也不发绝对位置。
-    if (ClientMouseSemantics()) return;
+    // 0.6.2-D1：停手释放后恢复——停手满 kIdleReleaseMs 停发后，一有新输入（lastInputMs_ 被刷新）
+    // 立刻补置 needPosSync_，恢复瞬间强制发一次绝对位置对齐。
+    if (idleReleased_ && NowMs() - lastInputMs_ < kIdleReleaseMs) {
+        idleReleased_ = false;
+        needPosSync_.store(true);
+    }
+
+    // 0.6.2-D1：needPosSync_ 为真时跳过 kIdleReleaseMs 与 wasOutside 短路，直接发一次绝对位置对齐；
+    // 帧几何还拿不到（首帧前）时保留标志，等下一拍。
+    if (needPosSync_.load()) {
+        FrameMap sm;
+        int sfx = 0, sfy = 0;
+        if (Target(&sm, &sfx, &sfy, /*allowOutside=*/true)) {
+            needPosSync_.store(false);
+            wasOutside_ = false;
+            SendPosition(sm, sfx, sfy, /*force=*/true);
+            LOGI("input: 已发一次绝对位置对齐 %d,%d", sfx, sfy);
+            return;
+        }
+    }
+
+    // 0.6.1 口径 C：停手满 500ms → 停止发送绝对位置，把被控端的光标让给它自己用；
+    // 一有鼠标移动/按键/滚轮（lastInputMs_ 刷新）立刻恢复。500ms 写死，不做开关。
+    if (NowMs() - lastInputMs_ >= kIdleReleaseMs) {
+        idleReleased_ = true;
+        return;
+    }
 
     bool dragging = false;
     for (bool d : down_) dragging = dragging || d;
@@ -962,8 +1104,8 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     if (paused_ && paused_->load()) return;  // 画面暂停：不收也不发，按住的状态原样保留
     if (watchOnly_.load()) return;           // 0.2-11 仅观看：鼠标键/滚轮全部不发
     const bool active = Active();
-    // 锁定期间不判位置：光标本来就被夹在卡片里，而且这一刻绝对坐标路径是关掉的，
-    // 还去拿 GetCursorPos 判"在不在画面内"只会把按键莫名其妙地丢掉。
+    // 0.6.2-D1：锁定期间位置判定仍保留（被控端档＝绝对加锁，捕获后还要按光标位置发绝对坐标）；
+    // 只有相对语义（智能档相对态）锁定后才不需要判位置（光标夹在卡片里、绝对路径已关）。
     const bool locked = lockApplied_.load();
     const int mm = mouseMode_.load();
     FrameMap m;
@@ -975,6 +1117,15 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     const bool leftUpFlag = (flags & RI_MOUSE_LEFT_BUTTON_UP) != 0;
     // 0.6.1：按键 / 滚轮都算本机鼠标输入活动，刷新空闲释放的时间戳（停手释放后一按键立刻恢复）。
     NoteInput();
+
+    // 0.6.2-D1：画面内左键点击清除「本档强制释放」标志（Ctrl+Alt+Enter / Esc / Z 释放后，
+    // 点击画面是恢复捕获/自动发送的第二个入口；下一拍 want=true 走 EnterLock）。
+    if (userReleasedInMode_ && leftDownFlag && inPicture) {
+        userReleasedInMode_ = false;
+        needLockNow_.store(true);
+        LOGI("input: 画面内左键点击 -> 清除本档释放标志（mouseMode=%s）",
+             mm == (int)MouseMode::Smart ? "smart" : (mm == (int)MouseMode::Host ? "host" : "client"));
+    }
 
     // 0.6-B1：捕获入口的首击还在等松开（或页面 IPC 已经把锁定打开了）。
     // 这一击绝不发给被控端：按下已被吃掉，抬起也只收尾。
@@ -999,13 +1150,13 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
         return;
     }
 
-    // 0.6-B1：相对档（使用主控端鼠标）以及智能档「未知应用全屏首次点击」的捕获入口。
+    // 0.6-B1：智能档「未知应用全屏首次点击」的捕获入口。
     // 官方 mouse.cpp:37-49：未捕获时首次左键按下不发给被控端，松开时才进入捕获。
+    // 0.6.2-D1：使用主控端鼠标档改为绝对不锁档（永不捕获），不再走这个捕获入口。
     const bool smartWillCaptureOnClick =
         (mm == (int)MouseMode::Smart) && !smartRelative_.load() && dispMode_.load() == 1 &&
         appKind_.load() == (int)AppKind::Unknown && !clickedInPicture_;
-    const bool captureEntryMode =
-        !locked && ((mm == (int)MouseMode::Client) || smartWillCaptureOnClick);
+    const bool captureEntryMode = !locked && smartWillCaptureOnClick;
     if (captureEntryMode) {
         if (leftDownFlag) {
             {
@@ -1032,9 +1183,11 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
         return;
     }
 
-    // 0.6-B1：未捕获的绝对档点击也把左键转给 Electron 页面（页面按鼠标模式决定是否走
-    // renderer.lock；使用被控端鼠标档不经过页面捕获）。Host 档保持老行为，不额外注入页面事件。
-    if (!locked && mm != (int)MouseMode::Host) {
+    // 0.6-B1：未捕获的智能档点击把左键转给 Electron 页面（页面按鼠标模式决定是否走 renderer.lock）。
+    // 0.6.2-D1：使用主控端鼠标档＝绝对不锁档，不再向页面注入点击——页面 pointerdown 只对
+    // 「使用主控端鼠标」调 renderer.lock，那是旧语义的捕获入口；新语义下该档永不捕获，
+    // 点击直接按绝对位置发给主机。使用被控端鼠标档保持老行为，不额外注入页面事件。
+    if (!locked && mm == (int)MouseMode::Smart) {
         if (leftDownFlag && inPicture) {
             clickedInPicture_ = true;
             EmitPageClick(true);
@@ -1075,7 +1228,8 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
         }
         // 0.6.1 口径 D：按键按下前无条件强制补发一次当前位置再发按键——静止释放后被控端光标
         // 可能停在别处（或被被控端本机挪过），不再只在「坐标变了」时才补发。
-        if (!locked) SendPosition(m, fx, fy, /*force=*/true);
+        // 0.6.2-D1：只有相对语义不发绝对位置；被控端档＝绝对加锁，捕获后按下前同样要先对齐位置。
+        if (!RelativeSemanticsNow() && posOk) SendPosition(m, fx, fy, /*force=*/true);
         if (LiSendMouseButtonEvent(BUTTON_ACTION_PRESS, b.button) < 0) {
             std::lock_guard<std::mutex> g(stMu_);
             st_.errors++;
@@ -1098,7 +1252,10 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
         if (!down_[b.slot]) continue;
         FrameMap m2;
         int rx = 0, ry = 0;
-        if (!locked && Target(&m2, &rx, &ry, /*allowOutside=*/true)) SendPosition(m2, rx, ry, /*force=*/true);
+        // 0.6.2-D1：相对语义才跳过绝对补发；被控端档（绝对加锁）抬起前同样对齐位置。
+        if (!RelativeSemanticsNow() && Target(&m2, &rx, &ry, /*allowOutside=*/true)) {
+            SendPosition(m2, rx, ry, /*force=*/true);
+        }
         if (LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button) < 0) {
             std::lock_guard<std::mutex> g(stMu_);
             st_.errors++;
@@ -1158,6 +1315,12 @@ LRESULT CALLBACK InputPump::LowLevelKeyboardProc(int nCode, WPARAM wp, LPARAM lp
     const bool up = (wp == WM_KEYUP || wp == WM_SYSKEYUP);
     const int vk = NormalizeVk(rawVk);
     const bool ext = ((ks->flags & LLKHF_EXTENDED) != 0) || IsExtendedVk(vk);
+    // 0.6.2-D1：Ctrl+Alt+Enter（本机「强制释放鼠标」热键）在低级钩子路径同样剔除：
+    // 不转发主机（避免主机收到回车误触发），也不留给本机（吞掉）。
+    if (vk == VK_RETURN && (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0 &&
+        (GetAsyncKeyState(VK_MENU) & 0x8000) != 0) {
+        return 1;
+    }
     // 0.6-B1：只有系统快捷键本身（Win/Alt+Tab/Alt+Esc/Alt+F4/Ctrl+Esc/菜单键）以及
     // 已被 Win/系统键按住后的连带按键才在本地吞掉并转发主机；普通键继续走 raw input。
     const bool intercept = IsSystemShortcutVk(rawVk) || self->winHeld_ || self->hookKeyDown_[vk] ||
@@ -1182,6 +1345,14 @@ void InputPump::OnKey(const RAWKEYBOARD& kb) {
     const bool sysActive = sysKeysCaptureActive_.load();
     const bool isWin = IsWinKeyVk(rawVk);
     const bool winPhysDown = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+
+    // 0.6.2-D1：带 Ctrl+Alt 修饰的 Enter 是本机「强制释放鼠标」热键（Tick 里轮询），
+    // 必须从键盘转发链里剔除，不能发给主机（否则主机收到回车误触发）。
+    // 不记账：按下被丢，抬起时 keyDown_[vk] 为假自然也不会发。
+    if (vk == VK_RETURN && (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0 &&
+        (GetAsyncKeyState(VK_MENU) & 0x8000) != 0) {
+        return;
+    }
 
     if (hookHandled_[vk]) {
         if (up) hookHandled_[vk] = false;
@@ -1254,7 +1425,8 @@ void InputPump::OnRawInput(LPARAM lp) {
     // 相对模式：增量只认 raw input 的 lLastX/lLastY。绝不拿 GetCursorPos 前后相减 ——
     // 光标被裁剪到卡片边上以后差值归零，边缘继续推就成了"推不动"。
     // 这里只累加，发送在 Tick 里一帧一次，避免高回报率鼠标把发送队列塞满。
-    if (lockApplied_.load() && !(m.usFlags & MOUSE_MOVE_ABSOLUTE)) {
+    // 0.6.2-D1：只有相对语义（智能档相对态）才累计 raw delta；被控端档＝绝对加锁，捕获后仍发绝对位置。
+    if (lockApplied_.load() && RelativeSemanticsNow() && !(m.usFlags & MOUSE_MOVE_ABSOLUTE)) {
         accX_ += m.lLastX;
         accY_ += m.lLastY;
     }

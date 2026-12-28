@@ -142,7 +142,7 @@ private:
     void HandleHookedKey(WPARAM wparam, bool up, bool ext);
     void EmitPageClick(bool down);
     void OnShortcutToggleCapture();
-    void EnterLock();
+    void EnterLock(bool centerCursor);
     void ExitLock(const char* why);
     // 任务 A：键盘状态（全部只在 input 线程读写）
     unsigned char ModifierMask() const;
@@ -161,8 +161,11 @@ private:
     bool MouseCanAct() const;
     bool Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const;
     void SendPosition(const FrameMap& map, int fx, int fy, bool force);
-    // 0.6.1 口径 A：当前是否「主控端鼠标」语义（只显示本机箭头）。
+    // 0.6.1 口径 A：当前是否「主控端箭头」语义（只显示本机箭头）。
     bool ClientMouseSemantics() const;
+    // 0.6.2-D1：当前是否「相对语义」——只有智能档求值为相对态时为真。
+    // 锁定不再等于相对：使用被控端鼠标档是「绝对加锁」，捕获后仍走绝对位置发送。
+    bool RelativeSemanticsNow() const;
     // 0.6.1-C2：是否「显式选了 使用主控端鼠标 这一档」——只有这一档才允许动主机光标；
     // 智能档自动走相对态不算（它只保证本机箭头可见，绝不切换主机光标）。
     bool ExplicitClientMouseMode() const;
@@ -215,6 +218,14 @@ private:
     bool hookHandled_[256] = {false};
     bool winHeld_ = false;
     bool zComboPrev_ = false;
+    // 0.6.2-D1 鼠标档位语义返工状态（全部只在 input 线程读写）
+    bool userReleasedInMode_ = false;       // 本档内被用户显式强制释放（Ctrl+Alt+Enter / Esc / Z）：
+                                            // 不再自动重新捕获，直到再按一次 Ctrl+Alt+Enter 或画面内左键点击
+    std::atomic<bool> needPosSync_{false};  // 下一次绝对发送强制对齐一次（跳过 kIdleReleaseMs 与 wasOutside 短路）
+    std::atomic<bool> needLockNow_{false};  // 请求下一拍立即进入捕获（切到被控端档 / Z 重新捕获 / 点击恢复）
+    bool caeComboPrev_ = false;             // Ctrl+Alt+Enter 边沿轮询
+    bool idleReleased_ = false;             // 停手释放（kIdleReleaseMs）已生效
+    bool firstFrameSeen_ = false;           // 首帧已到达（needPosSync_ 置位时机）
     HHOOK kbHook_ = nullptr;
     bool hideCursorPosted_ = false;
     double lastModeLogMs_ = 0.0;
