@@ -51,6 +51,7 @@ node tools/apply-vendor-patches.js
 | 文件 | 模块 | 基准 | 用途 |
 | --- | --- | --- | --- |
 | `moonlight-common-c-audio.patch` | moonlight-common-c | `f007641bd148a0d2f3b611178f4f606facb9156b` | 全部本地 vendor 改动（5 文件 +79 −9）：0.3-06 音频握手（audio streamid=audio 照常 SETUP）+ `--no-audio` 关闭支持；0.3-06s 丢包注入钩子 `LiAudioLossInjectHook`；0.4-B SDP 原文抓取钩子 `SML_RTSP_SDP_DUMP`（纯观测，2026-12-27 补登记） |
+| `moonlight-common-c-cursor.patch` | moonlight-common-c | `f007641bd148a0d2f3b611178f4f606facb9156b` | 0.6.1 主控端鼠标档走 Sunshine 正规光标通道：新增导出函数 `LiSendCursorModePacket(uint8_t mode)`（`src/ControlStream.c` 实现、`src/Limelight.h` 声明，2 文件 +46 行），向加密控制流发类型 0x5509、载荷 `{1, mode, 0, 0}` 的 `IDX_CURSOR` 请求；只做发送，不改收包循环、不加回调 |
 
 ### 0.4.1 收口记录：基准 f007641 + 补丁承载（子模块指针回退）
 

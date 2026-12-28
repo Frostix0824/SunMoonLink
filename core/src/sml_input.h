@@ -164,14 +164,13 @@ private:
     // 0.6.1 口径 A：当前是否「主控端鼠标」语义（只显示本机箭头）。
     bool ClientMouseSemantics() const;
     // 0.6.1-C2：是否「显式选了 使用主控端鼠标 这一档」——只有这一档才允许动主机光标；
-    // 智能档自动走相对态不算（它只保证本机箭头可见，绝不 toggle 主机光标）。
+    // 智能档自动走相对态不算（它只保证本机箭头可见，绝不切换主机光标）。
     bool ExplicitClientMouseMode() const;
     // 0.6.1：刷新本机鼠标输入活动时间戳（移动 / 按键 / 滚轮）。
     void NoteInput();
-    // 0.6.1 口径 A：主机光标可见性盲切——用 LiSendKeyboardEvent 成对逐键发 Ctrl+Alt+Shift+N，
-    // 之后再追加一次「全部修饰键抬起」兜底（0.6.1-C2）。assumeHide = 本次方向假设（发完应该藏光标）。
-    bool SendHostCursorToggle(const char* why, bool assumeHide);
-    // 0.6.1 口径 A：按「档位 + 连接状态」成对切换主机光标（进入隐藏 / 离开恢复）。
+    // 0.6.1-D：是否已拿到首帧（渲染器画幅几何已发布）——主机光标通道要等首帧后再开。
+    bool FirstFrameReady() const;
+    // 0.6.1-D：按「档位 + 连接状态 + 首帧」维护主机光标通道（LiSendCursorModePacket，0x5509）。
     void UpdateHostCursorState();
 
     HWND overlay_ = nullptr;
@@ -237,12 +236,12 @@ private:
     double lastInputMs_ = 0.0;
     bool hasCursorSeen_ = false;
     int lastCursorX_ = 0, lastCursorY_ = 0;
-    // 0.6.1 口径 A：主机光标盲切记账（input 线程）。hostCursorHideWanted_ = 当前期望主机藏光标；
-    // hostCursorHidden_ = 我们发过隐藏且还没恢复（离开/断流/退出时据此成对发回恢复）。
-    bool hostCursorHideWanted_ = false;
-    bool hostCursorHidden_ = false;
+    // 0.6.1-D：主机光标通道记账（input 线程）。hostCursorChannelOn_ = 已发 mode=1（或认为主机
+    // 处于本机光标通道开启态），离开 / 断流 / 退出时据此发一次 mode=0；hostCursorLastTryMs_ =
+    // 上次尝试发请求的时刻（失败按 kHostCursorRetryMs 重试）；hostCursorFailLogged_ = 失败日志限流。
+    bool hostCursorChannelOn_ = false;
     bool hostCursorFailLogged_ = false;
-    long long hostCursorToggleCount_ = 0;   // 0.6.1-C2：累计 toggle 次数（含失败尝试），日志核对状态漂移用
+    double hostCursorLastTryMs_ = 0.0;
     // 任务 2：相对模式（锁定期间）状态，全部由 input 线程读写
     std::atomic<bool> lockApplied_{false};   // 线程侧认定的锁定状态（和 locked_ 比对出迁移）
     int accX_ = 0, accY_ = 0;                // 累积的 raw delta，等下一次 Tick 发走

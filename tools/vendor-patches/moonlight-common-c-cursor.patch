@@ -1,0 +1,71 @@
+# 适用仓库: core/third_party/moonlight-common-c
+# 基准 commit: f007641bd148a0d2f3b611178f4f606facb9156b
+# 用途: 0.6.1 主控端鼠标档改走正规光标通道（Sunshine IDX_CURSOR 0x5509）：新增导出函数 LiSendCursorModePacket(mode) 向控制流发 4 字节载荷 {1, mode, 0, 0}，只做发送，不改收包循环、不加回调（2 文件 +46 行）
+diff --git a/src/ControlStream.c b/src/ControlStream.c
+index 3babb7f..cc329fc 100644
+--- a/src/ControlStream.c
++++ b/src/ControlStream.c
+@@ -1907,6 +1907,44 @@ int stopControlStream(void) {
+     return 0;
+ }
+ 
++// SunMoonLink 0.6.1: send a local cursor mode request to the host (Sunshine protocol
++// extension, control-stream packet type 0x5509, payload {1, mode, 0, 0}). Send-only:
++// nothing is read back here. The host only accepts it on an encrypted control stream (v2)
++// and when its capture backend provides a cursor producer (ddx/vdd); otherwise it either
++// ignores the unencrypted request or drops it silently, which is fine for the caller.
++int LiSendCursorModePacket(uint8_t mode) {
++    unsigned char payload[4];
++    bool connected;
++
++    if (mode > 1) {
++        return -1;
++    }
++
++    // The host rejects this request unless control stream encryption v2 was negotiated
++    if (!(EncryptionFeaturesEnabled & SS_ENC_CONTROL_V2)) {
++        return -1;
++    }
++
++    PltLockMutex(&enetMutex);
++    connected = peer != NULL && peer->state == ENET_PEER_STATE_CONNECTED;
++    PltUnlockMutex(&enetMutex);
++    if (!connected) {
++        return -1;
++    }
++
++    // cursor_protocol_version = 1, requested mode (0/1), two reserved zero bytes
++    payload[0] = 1;
++    payload[1] = mode;
++    payload[2] = 0;
++    payload[3] = 0;
++
++    if (!sendMessageAndForget(0x5509, sizeof(payload), payload, CTRL_CHANNEL_GENERIC, ENET_PACKET_FLAG_RELIABLE, false)) {
++        return -1;
++    }
++
++    return 0;
++}
++
+ // Called by the input stream to send a packet for Gen 5+ servers
+ int sendInputPacketOnControlStream(unsigned char* data, unsigned int length, uint8_t channelId, uint32_t flags, bool moreData) {
+     LC_ASSERT(AppVersionQuad[0] >= 5);
+diff --git a/src/Limelight.h b/src/Limelight.h
+index e471390..534be0d 100644
+--- a/src/Limelight.h
++++ b/src/Limelight.h
+@@ -728,6 +728,14 @@ int LiSendKeyboardEvent2(short keyCode, char keyAction, char modifiers, char fla
+ // This function queues an UTF-8 encoded text to be sent to the remote server.
+ int LiSendUtf8TextEvent(const char *text, unsigned int length);
+ 
++// SunMoonLink 0.6.1: ask the host to turn its "client-rendered cursor" local cursor
++// channel on or off (Sunshine protocol extension: control-stream packet type 0x5509,
++// 4-byte payload {1, mode, 0, 0}). mode: 1 = host stops drawing the cursor into the
++// video and publishes cursor shape/visibility updates; 0 = host resumes drawing the
++// cursor and stops the updates. Only works on an encrypted control stream (v2).
++// Returns 0 when the request was queued, -1 when the control stream is not ready.
++int LiSendCursorModePacket(uint8_t mode);
++
+ // Button flags
+ #define A_FLAG     0x1000
+ #define B_FLAG     0x2000

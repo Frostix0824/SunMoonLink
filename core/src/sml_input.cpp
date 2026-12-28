@@ -32,6 +32,10 @@ const double kMinSendIntervalMs = 3.0;
 // （0.6.0 及以前的 1 秒保活补发已删：静止时每秒那一包会把被控端光标拉回原位。）
 const double kIdleReleaseMs = 500.0;
 
+// 0.6.1-D：主控端鼠标档走 Sunshine 正规光标通道（IDX_CURSOR 0x5509）。请求发送失败时按这个间隔重试，
+// 失败日志只打一条（限流），绝不回退到快捷键路径。
+const double kHostCursorRetryMs = 500.0;
+
 struct ButtonMap {
     unsigned short down;
     unsigned short up;
@@ -525,100 +529,61 @@ void InputPump::NoteInput() {
     st_.lastInputMs = now;
 }
 
-// 0.6.1 口径 A：主机侧光标可见性的盲切（主机没有回执，见 02-改造记录 H1）。
-// Sunshine 没有「设置主机光标可见性」的控制包（IDX_CURSOR 的 cursor_visible 只是本地光标模式
-// 的快照，不反映 display_cursor）；运行时唯一开关是主机快捷键 Ctrl+Alt+Shift+N
-// （Sunshine input.cpp:1162 → apply_shortcut 429-432 → display_cursor = !display_cursor）。
-// 用 LiSendKeyboardEvent 逐键发 按下/抬起（不发成组合形式）：
-//   Ctrl↓ Shift↓ Alt↓ N↓ N↑ Alt↑ Shift↑ Ctrl↑
-// Alt 与 Shift 同时在下的全程 Ctrl 也按着，主机系统看不到「只有 Alt+Shift」的那一段，不会误判成
-// 输入法切换；N 的按下会被主机快捷键处理吞掉，不会打进被控端的前台程序。
-// 0.6.1-C2：8 个事件之后追加一次「全部修饰键抬起」兜底（Ctrl↑ Shift↑ Alt↑，掩码清零）——
-// 即使中途有事件入队失败/丢包，也不在被控端留下按着的 Ctrl/Shift/Alt（上一段修的敲键/输入法误触发）。
-// 日志带方向假设（发完应该藏还是恢复）与累计次数，供核对主机状态是否漂移。
-// 返回 true = 11 个事件全部进了发送队列。
-bool InputPump::SendHostCursorToggle(const char* why, bool assumeHide) {
-    struct Step { unsigned char vk; unsigned char action; unsigned char mods; };
-    const unsigned char C = MODIFIER_CTRL, S = MODIFIER_SHIFT, A = MODIFIER_ALT;
-    const Step seq[8] = {
-        {VK_CONTROL, KEY_ACTION_DOWN, (unsigned char)C},
-        {VK_SHIFT,   KEY_ACTION_DOWN, (unsigned char)(C | S)},
-        {VK_MENU,    KEY_ACTION_DOWN, (unsigned char)(C | S | A)},
-        {'N',        KEY_ACTION_DOWN, (unsigned char)(C | S | A)},
-        {'N',        KEY_ACTION_UP,   (unsigned char)(C | S | A)},
-        {VK_MENU,    KEY_ACTION_UP,   (unsigned char)(C | S)},
-        {VK_SHIFT,   KEY_ACTION_UP,   (unsigned char)C},
-        {VK_CONTROL, KEY_ACTION_UP,   0},
-    };
-    // 0.6.1-C2：兜底——把三个修饰键全部再抬一次（掩码 0），顺序 Ctrl、Shift、Alt。
-    const Step releaseAll[3] = {
-        {VK_CONTROL, KEY_ACTION_UP, 0},
-        {VK_SHIFT,   KEY_ACTION_UP, 0},
-        {VK_MENU,    KEY_ACTION_UP, 0},
-    };
-    const int kTotal = 8 + 3;
-    int ok = 0;
-    for (const Step& s : seq) {
-        const int rc = LiSendKeyboardEvent((short)s.vk, (char)s.action, (char)s.mods);
-        if (rc >= 0) {
-            ok++;
-        } else {
-            std::lock_guard<std::mutex> g(stMu_);
-            st_.errors++;
-        }
-    }
-    for (const Step& s : releaseAll) {
-        const int rc = LiSendKeyboardEvent((short)s.vk, (char)s.action, (char)s.mods);
-        if (rc >= 0) {
-            ok++;
-        } else {
-            std::lock_guard<std::mutex> g(stMu_);
-            st_.errors++;
-        }
-    }
-    const long long n = ++hostCursorToggleCount_;
-    const char* dirHint = assumeHide ? "切到隐藏（按主机光标当前可见算）"
-                                     : "切到恢复（按主机光标当前已隐藏算）";
-    if (ok == kTotal) {
-        hostCursorFailLogged_ = false;
-        LOGI("[输入][主机光标] %s —— 成对发 Ctrl+Alt+Shift+N + 兜底抬修饰键（入队 %d/%d，方向假设=%s，累计第 %lld 次）",
-             why, ok, kTotal, dirHint, n);
-        return true;
-    }
-    if (!hostCursorFailLogged_) {
-        hostCursorFailLogged_ = true;
-        LOGW("[输入][主机光标] %s —— Ctrl+Alt+Shift+N 入队失败（仅 %d/%d，控制通道未就绪？），下一拍重试（方向假设=%s，累计第 %lld 次）",
-             why, ok, kTotal, dirHint, n);
-    }
-    return false;
+// 0.6.1-D：是否已经拿到首帧（渲染器已经把画幅几何发布出来）。
+// 主机的光标通道开启请求要等采集后端初始化完成才受理（producer_available，ddx/vdd 才为真），
+// 刚连上还没出首帧就发会被主机忽略；所以主控端档的 mode=1 等首帧后再发。
+bool InputPump::FirstFrameReady() const {
+    if (!renderer_) return false;
+    FrameMap m{};
+    return renderer_->GetFrameMap(&m) && m.valid();
 }
 
-// 0.6.1 口径 A：按「档位 + 连接状态」维护主机光标可见性。
-// 主机不会在会话结束时自动恢复（H2 结论：display_cursor 只在主机启动加载配置时同步，会话销毁
-// 不重置），所以必须成对：进入主控端语义切一次（让主机藏光标），离开 / 断流 / 退出再切一次恢复。
-// 没有回执：若上一次会话异常中断没来得及切回，被控端屏幕会看不到鼠标光标，要在其本机按
-// Ctrl+Alt+Shift+N 手动恢复（已知限制）。每个会话是一个新的 core 进程，新会话开始时按
-// 「主机光标可见」重新切一次，这就是重连后的重新对齐。
-// 0.6.1-C2：want 只看显式「使用主控端鼠标」档（ExplicitClientMouseMode）；智能档自动走相对态
-// 时只保证本机箭头可见（Tick 里仍按 ClientMouseSemantics 算），这里不 toggle 主机光标。
+// 0.6.1-D：按「档位 + 连接状态 + 首帧」维护主机光标通道（Sunshine IDX_CURSOR 0x5509）。
+// 主控端鼠标档（只认显式「使用主控端鼠标」，见 ExplicitClientMouseMode）：
+//   connected && !watchOnly && 拿到首帧 → 发一次 mode=1（载荷 {1,1,0,0}）：主机按会话停画光标（不改
+//   display_cursor），不再把光标叠进视频。发送失败（控制流未就绪/未加密）按 kHostCursorRetryMs 重试，
+//   失败日志限流一条；绝不回退到键盘快捷键路径。
+// 离开该档 / 断流 / 输入线程退出 → 发一次 mode=0（会话结束时主机也会自动 remove_session 关闭，
+//   显式关是双保险）。断流时通道已不在，发不出去也直接清账，等新会话按新状态重来。
 void InputPump::UpdateHostCursorState() {
     const bool connected = !connected_ || connected_->load();
-    const bool want = connected && !watchOnly_.load() && ExplicitClientMouseMode();
-    if (want == hostCursorHideWanted_) return;
-    if (want) {
-        if (SendHostCursorToggle("进入主控端鼠标档：隐藏被控端光标", /*assumeHide=*/true)) {
-            hostCursorHidden_ = true;
-            hostCursorHideWanted_ = true;
+    const bool wantOn = connected && !watchOnly_.load() && ExplicitClientMouseMode() && FirstFrameReady();
+    const double now = NowMs();
+    if (wantOn) {
+        if (hostCursorChannelOn_) return;
+        if (hostCursorLastTryMs_ > 0.0 && now - hostCursorLastTryMs_ < kHostCursorRetryMs) return;
+        hostCursorLastTryMs_ = now;
+        if (LiSendCursorModePacket(1) == 0) {
+            hostCursorChannelOn_ = true;
+            hostCursorFailLogged_ = false;
+            LOGI("[输入][主机光标] 主控端鼠标档：已发本地光标通道开启请求（IDX_CURSOR 0x5509 mode=1，载荷 {1,1,0,0}；首帧已到，主机将停画光标）");
+        } else if (!hostCursorFailLogged_) {
+            hostCursorFailLogged_ = true;
+            LOGW("[输入][主机光标] 本地光标通道开启请求发送失败（控制流未就绪或未加密？），每 %.0fms 重试，不回退快捷键路径",
+                 kHostCursorRetryMs);
         }
-        // 发送失败（控制通道还没就绪）：保持未隐藏状态，下一拍再试
-    } else {
-        if (hostCursorHidden_) {
-            SendHostCursorToggle(connected ? "离开主控端鼠标档：恢复被控端光标"
-                                           : "断流/失联：尽力恢复被控端光标（通道可能已断）",
-                                 /*assumeHide=*/false);
-            hostCursorHidden_ = false;
-        }
-        hostCursorHideWanted_ = false;
+        return;
+    }
+    if (!hostCursorChannelOn_) return;
+    if (!connected) {
+        // 断流：主机随会话结束自动关通道，这里尽力发一次 mode=0 后直接清账
+        const int rc = LiSendCursorModePacket(0);
+        hostCursorChannelOn_ = false;
+        hostCursorLastTryMs_ = 0.0;
+        hostCursorFailLogged_ = false;
+        LOGI("[输入][主机光标] 断流/失联：已尽力发本地光标通道关闭请求（IDX_CURSOR 0x5509 mode=0，返回 %d；主机随会话结束自动关闭）", rc);
+        return;
+    }
+    if (hostCursorLastTryMs_ > 0.0 && now - hostCursorLastTryMs_ < kHostCursorRetryMs) return;
+    hostCursorLastTryMs_ = now;
+    if (LiSendCursorModePacket(0) == 0) {
+        hostCursorChannelOn_ = false;
+        hostCursorLastTryMs_ = 0.0;
+        hostCursorFailLogged_ = false;
+        LOGI("[输入][主机光标] 离开主控端鼠标档：已发本地光标通道关闭请求（IDX_CURSOR 0x5509 mode=0，载荷 {1,0,0,0}；主机恢复画光标）");
+    } else if (!hostCursorFailLogged_) {
+        hostCursorFailLogged_ = true;
+        LOGW("[输入][主机光标] 本地光标通道关闭请求发送失败（控制流未就绪？），每 %.0fms 重试，不回退快捷键路径", kHostCursorRetryMs);
     }
 }
 
@@ -896,8 +861,8 @@ void InputPump::Tick() {
         sysKeysCaptureActive_.store(cap);
     }
 
-    // 0.6.1 口径 A：主控端语义进入 / 离开时成对切换主机光标可见性。
-    // 放在智能档求值 / 锁定判定之后，用的是本拍最新的 smartRelative_ 与 lockApplied_。
+    // 0.6.1-D：主控端鼠标档进出（含断流/仅观看）时切换主机光标通道（IDX_CURSOR 0x5509）。
+    // 放在智能档求值 / 锁定判定之后，用的是本拍最新的档位与锁定状态。
     UpdateHostCursorState();
 
     // 0.6.1：画面内本机光标的隐藏改为按档位区分（口径 A/B）：
@@ -1428,10 +1393,12 @@ void InputPump::Run() {
     // 同一个理由，键盘也要松开：断流/退出时远端不能留着一个按下的键。
     ReleaseAllKeys("线程退出");
 
-    // 0.6.1 口径 A：退出（关标签 / 停流收尾）时若主机光标还被我们藏着，成对再发一次恢复。
-    if (hostCursorHidden_) {
-        SendHostCursorToggle("输入线程退出：恢复被控端光标", /*assumeHide=*/false);
-        hostCursorHidden_ = false;
+    // 0.6.1-D：退出（关标签 / 停流收尾）时若本地光标通道还开着，显式发一次 mode=0 关闭
+    // （会话结束主机也会自动 remove_session 关，这里是双保险）。
+    if (hostCursorChannelOn_) {
+        const int rc = LiSendCursorModePacket(0);
+        hostCursorChannelOn_ = false;
+        LOGI("[输入][主机光标] 输入线程退出：已发本地光标通道关闭请求（IDX_CURSOR 0x5509 mode=0，返回 %d）", rc);
     }
 }
 
