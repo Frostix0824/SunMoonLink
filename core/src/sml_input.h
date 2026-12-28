@@ -54,6 +54,9 @@ public:
     struct Stats {
         long long ticks = 0;
         long long movesSent = 0;
+        long long absSentTotal = 0;  // 0.6.1：累计成功发出的绝对位置包（含按键/抬起前强制补发）
+        double lastAbsSendMs = 0.0;  // 0.6.1：最后一次成功发出绝对位置的时刻（NowMs 基准，0=从未）
+        double lastInputMs = 0.0;    // 0.6.1：最后一次本机鼠标输入（移动/按键/滚轮）的时刻（0=从未）
         long long clicks = 0;
         long long wheel = 0;
         long long outside = 0;   // cursor entered a black bar / left the picture (rejected, not clamped)
@@ -152,12 +155,14 @@ private:
     void LogSmart(const SmartDecision& d, bool full, bool cursorIn, bool focused, bool locked, int app, bool clicked);
 
     bool Active() const;
-    // 悬停接管：光标在画面里、overlay 可见、没暂停、没锁定 —— 这时即使宿主没有焦点也发位置。
+    // 0.6.1：日志回显用——光标在不在画面里（悬停接管已删，它不再触发任何发送）。
     bool HoverOnly() const;
     // 界面状态提示用：光标在画面矩形里、没暂停（不看焦点）。描边亮 = 鼠标能操作，就靠它。
     bool MouseCanAct() const;
     bool Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const;
     void SendPosition(const FrameMap& map, int fx, int fy, bool force);
+    // 0.6.1：刷新本机鼠标输入活动时间戳（移动 / 按键 / 滚轮）。
+    void NoteInput();
 
     HWND overlay_ = nullptr;
     HWND host_ = nullptr;
@@ -218,6 +223,10 @@ private:
     // 任务 A：键盘。按归一化后的 VK 索引（L/R 修饰键合一），只由 input 线程读写。
     bool keyDown_[256] = {false};
     double lastKeyMs_ = 0.0;
+    // 0.6.1：本机鼠标输入活动时间戳（空闲释放 500ms 的门槛）与光标变化检测，input 线程读写
+    double lastInputMs_ = 0.0;
+    bool hasCursorSeen_ = false;
+    int lastCursorX_ = 0, lastCursorY_ = 0;
     // 任务 2：相对模式（锁定期间）状态，全部由 input 线程读写
     std::atomic<bool> lockApplied_{false};   // 线程侧认定的锁定状态（和 locked_ 比对出迁移）
     int accX_ = 0, accY_ = 0;                // 累积的 raw delta，等下一次 Tick 发走

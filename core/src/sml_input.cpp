@@ -27,8 +27,10 @@ const DWORD kSampleMs = 8;
 // anything faster just adds ordered-reliable traffic on the control channel; buttons bypass this.
 const double kMinSendIntervalMs = 3.0;
 
-// 光标静止时每秒补一包位置，防止主机侧光标跟踪被判定为"不动"（跟手会变钝，某些游戏还会掉输入）。
-const double kKeepAliveMs = 1000.0;
+// 0.6.1 口径 C/F：主控端连续 500ms 没有任何鼠标移动/按键/滚轮输入，就停止发送绝对位置，
+// 让被控端能自己操作；一有输入立刻恢复。写死 500ms，不加用户开关。
+// （0.6.0 及以前的 1 秒保活补发已删：静止时每秒那一包会把被控端光标拉回原位。）
+const double kIdleReleaseMs = 500.0;
 
 struct ButtonMap {
     unsigned short down;
@@ -413,6 +415,8 @@ bool InputPump::MouseCanAct() const {
     return p.x >= m.rx && p.x < m.rx + m.rw && p.y >= m.ry && p.y < m.ry + m.rh;
 }
 
+// 0.6.1：现在只用于日志回显「光标在不在画面里」（门 接管=）。悬停接管已经删掉：
+// 窗口没有焦点时一个位置包都不发（口径 B），点击画面由画面窗自己取回焦点。
 bool InputPump::HoverOnly() const {
     if (lockApplied_.load()) return false;             // 锁定期间走相对模式，绝对位置一律不发
     return MouseCanAct();
@@ -460,10 +464,11 @@ bool InputPump::Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const
 void InputPump::SendPosition(const FrameMap& m, int fx, int fy, bool force) {
     const double now = NowMs();
     if (!force) {
-        // 位置一变就发；静止时每秒补一包保活，免得主机的光标跟踪进省电态、一动就掉帧。
+        // 0.6.1：取消 1 秒保活补发——静止时每秒那一包会把被控端的光标拉回原位（第一段取证实测
+        // 12 秒被拉回 12 次、间隔≈1.0s）。现在只有映射后的坐标变了才发；「停手 500ms 就不发」
+        // 由 Tick 里的发送门槛负责。
         const bool same = (fx == lastFx_ && fy == lastFy_);
-        const bool keepAlive = (lastSendMs_ > 0.0 && now - lastSendMs_ >= kKeepAliveMs);
-        if (same && !keepAlive) return;
+        if (same) return;
         if (lastSendMs_ > 0.0 && now - lastSendMs_ < kMinSendIntervalMs) return;
     }
     // x/y are in the frame's own pixel grid and frameW/frameH are the reference plane, so the
@@ -479,6 +484,8 @@ void InputPump::SendPosition(const FrameMap& m, int fx, int fy, bool force) {
         st_.rh = m.rh;
         if (rc == 0) {
             st_.movesSent++;
+            st_.absSentTotal++;
+            st_.lastAbsSendMs = now;
             st_.lastFx = fx;
             st_.lastFy = fy;
             // what physically goes on the wire, for the report
@@ -493,6 +500,14 @@ void InputPump::SendPosition(const FrameMap& m, int fx, int fy, bool force) {
             st_.errors++;
         }
     }
+}
+
+// 0.6.1：刷新本机鼠标输入活动时间戳。鼠标移动（raw input 或光标位置变化）、按键、滚轮都走这里。
+void InputPump::NoteInput() {
+    const double now = NowMs();
+    lastInputMs_ = now;
+    std::lock_guard<std::mutex> g(stMu_);
+    st_.lastInputMs = now;
 }
 
 void InputPump::ReleaseAllButtons() {
@@ -632,6 +647,18 @@ void InputPump::Tick() {
         }
     }
     lastTickMs_ = now;
+
+    // 0.6.1：光标位置变化也算本机鼠标输入活动（raw input 之外，触控板/脚本挪光标也能刷新
+    // 空闲释放的 500ms 门槛）。光标没动就什么都不做，静止释放后这里不会把时间戳顶起来。
+    {
+        POINT cp{};
+        if (GetCursorPos(&cp)) {
+            if (hasCursorSeen_ && (cp.x != lastCursorX_ || cp.y != lastCursorY_)) NoteInput();
+            lastCursorX_ = cp.x;
+            lastCursorY_ = cp.y;
+            hasCursorSeen_ = true;
+        }
+    }
 
     // 界面状态提示：网页层在窗口失焦时收不到鼠标事件（rAF 被节流），所以"鼠标能不能操作"
     // 只能在这里算好推上去。两态分开：mouse = 光标在画面里（能操作）；keyboard = 键盘在转发（有焦点）。
@@ -786,16 +813,11 @@ void InputPump::Tick() {
         st_.stuckFixes++;
     }
 
-    if (!Active() && !HoverOnly()) {
-        // 失焦必须补松键盘：远端不能留着"某个键按着"的状态（人物会朝一个方向跑不停）。
-        // 松开后的 UP 不等 Active()，这条路径先走。
+    if (!Active()) {
+        // 0.6.1 口径 B：删掉悬停接管的「只发位置」。窗口没有焦点时一个位置/按键都不发（点击画面
+        // 由画面窗自己取回焦点）；同时补松键盘：远端不能留着"某个键按着"的状态。
         ReleaseAllKeys("失焦");
         return;
-    }
-    if (!Active()) {
-        // 悬停接管（任务 B）：窗口没有焦点，但网页层说光标还在画面里 —— 只发位置，不发按键。
-        // 键盘永远只跟焦点走，这是 Windows 的规则；鼠标位置在卡片上"移进去就能动"。
-        ReleaseAllKeys("失焦");
     }
 
     // 画面暂停：停发，但一个键都不补松。链路抖几秒就把用户按着的 W 松掉，人物停下比画面
@@ -826,6 +848,10 @@ void InputPump::Tick() {
         }
         return;
     }
+
+    // 0.6.1 口径 C：主控端停手满 500ms → 停止发送绝对位置，把被控端的光标让给它自己用；
+    // 一有鼠标移动/按键/滚轮（lastInputMs_ 刷新）立刻恢复。500ms 写死，不做开关。
+    if (NowMs() - lastInputMs_ >= kIdleReleaseMs) return;
 
     bool dragging = false;
     for (bool d : down_) dragging = dragging || d;
@@ -859,6 +885,8 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     const double nowMs = NowMs();
     const bool leftDownFlag = (flags & RI_MOUSE_LEFT_BUTTON_DOWN) != 0;
     const bool leftUpFlag = (flags & RI_MOUSE_LEFT_BUTTON_UP) != 0;
+    // 0.6.1：按键 / 滚轮都算本机鼠标输入活动，刷新空闲释放的时间戳（停手释放后一按键立刻恢复）。
+    NoteInput();
 
     // 0.6-B1：捕获入口的首击还在等松开（或页面 IPC 已经把锁定打开了）。
     // 这一击绝不发给被控端：按下已被吃掉，抬起也只收尾。
@@ -957,7 +985,9 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
                 st_.stuckFixes++;
             }
         }
-        if (!locked && (fx != lastFx_ || fy != lastFy_)) SendPosition(m, fx, fy, /*force=*/true);
+        // 0.6.1 口径 D：按键按下前无条件强制补发一次当前位置再发按键——静止释放后被控端光标
+        // 可能停在别处（或被被控端本机挪过），不再只在「坐标变了」时才补发。
+        if (!locked) SendPosition(m, fx, fy, /*force=*/true);
         if (LiSendMouseButtonEvent(BUTTON_ACTION_PRESS, b.button) < 0) {
             std::lock_guard<std::mutex> g(stMu_);
             st_.errors++;
@@ -1130,6 +1160,9 @@ void InputPump::OnRawInput(LPARAM lp) {
     if (ri.header.dwType != RIM_TYPEMOUSE) return;
     const RAWMOUSE& m = ri.data.mouse;
 
+    // 0.6.1：鼠标移动刷新本机鼠标输入活动时间戳（空闲释放 500ms 的门槛靠它）。
+    if (m.lLastX != 0 || m.lLastY != 0) NoteInput();
+
     // 相对模式：增量只认 raw input 的 lLastX/lLastY。绝不拿 GetCursorPos 前后相减 ——
     // 光标被裁剪到卡片边上以后差值归零，边缘继续推就成了"推不动"。
     // 这里只累加，发送在 Tick 里一帧一次，避免高回报率鼠标把发送队列塞满。
@@ -1286,16 +1319,20 @@ void InputPump::LogStats() {
     const double scale = (s.frameW > 1) ? 65535.0 / (double)(s.frameW - 1) : 0.0;
     POINT hp{};
     GetCursorPos(&hp);
+    // 0.6.1：末次绝对位置发送 / 末次本机输入距现在多久（ms，-1 = 本次会话从未发生）。
+    const long long absAgo = s.lastAbsSendMs > 0.0 ? (long long)(now - s.lastAbsSendMs) : -1;
+    const long long inAgo = s.lastInputMs > 0.0 ? (long long)(now - s.lastInputMs) : -1;
     LOGI("[输入] 绝对模式 | 采样 %.0f/s | 位置 %.0f/s | 最大间隔 采样 %.1fms / 发送 %.1fms | "
          "落点 %d,%d -> 归一化 %d,%d (帧 %dx%d 矩形 %d,%d %dx%d, x%.4f) | 黑边/界外丢弃 %lld | "
          "按键 %lld / 滚轮 %lld | 错误 %lld | 原始 down %lld / up %lld / 补释放 %lld | "
-         "拒:前台 %lld / 界外 %lld | 键盘 %lld | 门 激活=%d 接管=%d 可见=%d 暂停=%d 光标=%d,%d",
+         "拒:前台 %lld / 界外 %lld | 键盘 %lld | 门 激活=%d 接管=%d 可见=%d 暂停=%d 光标=%d,%d | "
+         "累计绝对发送 %lld / 末次发送距今 %lldms | 末次本机输入距今 %lldms",
          s.tickHz, s.moveHz, s.maxTickGapMs, s.maxSendGapMs, s.lastFx, s.lastFy, s.lastNormX,
          s.lastNormY, s.frameW, s.frameH, s.rx, s.ry, s.rw, s.rh, scale, s.outside, s.clicks,
          s.wheel, s.errors, s.rawDowns, s.rawUps, s.stuckFixes, s.inactive, s.outside, s.keys,
          Active() ? 1 : 0, HoverOnly() ? 1 : 0,
          (overlay_ && IsWindowVisible(overlay_)) ? 1 : 0,
-         (paused_ ? (paused_->load() ? 1 : 0) : -1), hp.x, hp.y);
+         (paused_ ? (paused_->load() ? 1 : 0) : -1), hp.x, hp.y, s.absSentTotal, absAgo, inAgo);
 
     // 任务 A：键盘。转发次数是按下+抬起合计；"重复丢弃"证明自动重复是主机在产生，不是我们造的。
     LOGI("[输入] 键盘 | 转发 %lld 次 | 按住 %d | 重复丢弃 %lld | 补松 %lld | "
