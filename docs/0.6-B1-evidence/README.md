@@ -1,0 +1,43 @@
+# SunMoonLink 0.6-B1 输入与捕获收口 · 证据目录与三态总账
+
+- 基线：`D:\dev\SunMoonLink`，分支 `main`，基线提交 `7588fffa9037301ae13169cefedd8493d287125e`（0.6-A 单提交）。
+- 官方口径：全部输入项判据以 `docs/0.6-A-evidence/` 的官方清单与结论为准；Windows raw input 只能旁听不能拦截见 `docs/T07-输入线完成清单.md` 第 32-38 行。
+- 结论口径：只使用 **通过 / 未通过 / 未验证** 三态，不使用“部分通过”。
+- 环境：控制端 FROSTIX（RTX4060，1920x1080 级桌面窗口），被控端 A 机（`PC-20260803HECV` / `198.51.100.178`，主屏 2560x1440，启动目标 `Desktop` → `appKind=desktop`）；测试结束后已把 `%APPDATA%\SunMoonLink\config.json` 从干净备份还原。
+
+## 三态总账（验收 a ~ h）
+
+| 项 | 状态 | 结论与证据 |
+|---|---|---|
+| a1 窗口模式真实点击画面 → 页面计数 +1 并进入捕获 | 通过 | 窗口模式真实鼠标点击画面区，页面捕获阶段计数器 `window.__clk2 = {down:1, up:1, click:1}`；核心日志 `uipage down` → `捕获入口：画面内首次左键按下（不发给被控端，等松开进入捕获；mouseMode=client）` → `进入锁定 裁剪=680,427 1200x672 光标回中=1280,763（按窗口隐藏光标）` → `uipage up`；主进程日志 `PAGE input mouseDown x=320 y=407 (screen 1000,700)`、`mouseUp x=600 y=470 (screen 1280,763)`。证据：`screens/a1_click_capture_client.png`、`logs/session2_core_full.log`、`logs/session2_app_render.log`、`logs/session_core_snapshot1.log`。 |
+| a2 首次点击不向被控端多送一次点击 | 未验证 | 实现与核心记账证明首击被吞：`捕获入口：画面内首次左键按下（不发给被控端，等松开进入捕获）`、`松开首击 -> 进入捕获`、`首击不发给被控端`，且该次捕获前后核心 `按键` 计数未增加（`原始 down 1 / up 1` 只记 raw，不发按键）。但被控端 A 机没有可读的独立点击计数接口，且任务禁止改主机，无法给出“被控端点击计数前后对比”这一判据；`screens/a2_first_click_swallowed.png`、`screens/a2_second_click_forwarded.png` 只能作辅助截图。故如实记未验证。 |
+| a3 快捷键捕获可用 | 通过 | `Ctrl+Alt+Shift+Z` 进入/退出捕获日志：`快捷键 Ctrl+Alt+Shift+Z -> 进入捕获（mouseMode=client）` → `进入锁定 ...`、`快捷键 Ctrl+Alt+Shift+Z -> 退出捕获` → `退出锁定（解锁/切换档位）`。证据：`logs/session_core_snapshot1.log`、`logs/run1_capture_syskeys.log`。 |
+| b1 硬杀后光标可见 | 通过 | 任务管理器/强杀 smcore 与强杀主进程后系统光标恢复标准箭头可见，不要求重启电脑。证据：`screens/b1_hardkill_smcore_cursor_visible.png`、`screens/b1_hardkill_main_cursor_visible.png`；实现上删除了 `SetSystemCursor` 全局替换，改为画面窗 `WM_SETCURSOR` 按窗口隐藏，并让 ClipGuard 在父进程死亡时 `SPI_SETCURSORS + SetCursor(IDC_ARROW)`。 |
+| b2 硬杀后重启/自动重连光标正常并继续串流 | 通过 | 自动重连 / 重新串流前执行 `RestoreDesktopInputState`：`启动兜底恢复桌面输入状态（开始串流）裁剪=已放开 SPI_SETCURSORS=ok`、`启动兜底恢复桌面输入状态（输入线程启动）裁剪=已放开 SPI_SETCURSORS=ok`，随后正常出画并再次隐藏光标。证据：`logs/b2_autoreconnect_core.log`、`screens/b2_autoreconnect_cursor_outside.png`、`screens/b2_restart_stream_cursor_visible.png`。 |
+| b3 正常退出 / Esc / 断流三种路径光标正常 | 通过 | 正常关闭主窗口：`render:stop ... code=0`、`应用退出 before-quit reason=window closed`，退出后系统光标标准箭头可见（`screens/b3_normal_exit_cursor_visible.png`、`logs/b3_normal_exit_app.log`）；Esc：`收到 Esc -> 退出锁定（原本锁定），串流继续` + `画面内本机光标 恢复（... 画面内=0 锁定=0）`（`screens/b3_esc_exit_cursor_normal.png`）；断流/关标签：`screens/e3_stream_drop_cursor_visible.png`、`screens/e3_closetab_cursor_visible.png`。 |
+| c1 系统键捕获=关（Alt+Tab 回本地、被控端无反应） | 通过 | `ipc syskeys -> CSK_OFF` 状态下 Alt+Tab 本机前台切换，核心无任何 `系统键捕获转发` 日志（未向被控端转发系统键）。证据：`screens/c1_off_alt_tab_local.png`、`logs/run1_capture_syskeys.log`、`logs/session_core_snapshot1.log`。 |
+| c2 仅全屏（窗口化回本地、全屏进被控端） | 通过 | 窗口化 CSK_FULLSCREEN 下 Alt+Tab 本机切走，核心 `退出锁定（前台切换）`、未转发；全屏 CSK_FULLSCREEN 下按 Win 键钩子转发 `系统键捕获转发 vk=0x5B（DOWN/UP）`，被控端 A 机弹出开始菜单。证据：`logs/session_core_snapshot1.log`（`mode=1 disp=1`、`vk=0x5B`）、`screens/c2_fullscreen_win_forwarded.png`。 |
+| c3 总是（Alt+Tab、Win 键到被控端） | 通过 | CSK_ALWAYS 全屏：Win 键转发 `vk=0x5B`（被控端开始菜单，`screens/c3_always_win_forwarded.png`）；Win+R 转发 `vk=0x5B` + `0x52`，被控端打开“运行”对话框（`screens/c3_always_winr_host_run_dialog.png`）；Alt+Tab 按住 2.5s 转发 `vk=0x09`，被控端任务切换器出现（`screens/c3_always_alt_tab_forwarded.png`）；Alt+F4 转发 `vk=0x73` 关闭被控端运行框。证据：`logs/session_core_snapshot1.log`。 |
+| d1 被控端鼠标档（绝对） | 通过 | 鼠标移到 1200,800 后核心绝对模式日志 `落点 1110,800 ... 光标=1200,800`，远端箭头跟手；画面内本机光标隐藏，只剩被控端箭头。延迟读数：直连 ping 被控端 4 发 4 收 0% 丢包 RTT <1ms（`logs/d1_ping_host.txt`）；窗口化状态栏实时 `22.2 fps / 8 ms`（`screens/d1_host_statusbar_fps_latency.png`）。绝对档跟手性受网络往返影响，属网络固有代价（`logs/d1_latency_note.txt`）。证据另见 `screens/e1_host_absolute_single_arrow.png`、`screens/e2_absolute_nonlocked_single_arrow.png`。 |
+| d2 主控端鼠标档（相对） | 通过 | 窗口化锁定后 `GetClipCursor` 前后均为 `680,427,1880,1099 (1200x672)`，光标被裁剪在画面内不跑出；四向相对移动日志 `相对模式 锁定=是 | 包 26 | 累计 0,-200 px | 单包最大 300 px`，多张循环位移截图证明连续相对位移与 360° 转身机制成立。证据：`screens/d2_relative_window_locked.png`、`screens/d2_relative_turn_1_remote_moved.png`、`screens/d2_relative_turn_2_remote_moved.png`、`screens/d2_relative_turn_right.png`、`screens/d2_relative_after_loop_clip_held.png`、`logs/d2_relative_clip_readings.txt`、`logs/session2_core_full.log`。未做 FPS 游戏镜头实测。 |
+| d3 智能档真回落（不同场景不同档日志） | 通过 | 两场景判定不同档：窗口化 `[输入][智能] decision=absolute reason=desktop_default_absolute fallback=0 full=0 ... locked=0 focused=1 app=desktop`；全屏按 Ctrl+Alt+Shift+Z 锁定后 `[输入][智能] decision=relative reason=locked_keep_relative fallback=0 full=1 ... locked=1 focused=1 app=desktop`，Esc 后回落 `decision=absolute reason=desktop_default_absolute full=1 locked=0`；另有读取失败回落 `state_unreadable_fallback_absolute fallback=1`。A 机启动目标为 desktop 应用，`non_desktop_*` 分支在 A 机上不可达，但按 A 卡第 4 项 8 信号顺序实现（`desktop` 优先绝对；非桌面全屏条件不足回落绝对；未知全屏首击相对；判不出回落绝对）。证据：`logs/session2_core_full.log`、`screens/d3_smart_fullscreen_locked_relative.png`。 |
+| e1 三档各一张画面内截图只有被控端一个箭头 | 通过 | 三档画面内本机光标均隐藏：`screens/e1_client_relative_single_arrow.png`（全屏锁定相对）、`screens/e1_host_absolute_single_arrow.png`（全屏绝对）、`screens/e1_smart_window_single_arrow.png`（窗口化智能绝对）；核心日志 `画面内本机光标 隐藏（... 画面内=1 ...）`，`GetCursorInfo` 返回空白光标。 |
+| e2 非锁定绝对态也只留一个箭头 | 通过 | `screens/e2_absolute_nonlocked_single_arrow.png` 窗口化非锁定绝对态：画面内只看到被控端箭头，本机箭头被隐藏在画面外（光标 1200,800 时本机箭头不可见，核心日志显示隐藏状态）。 |
+| e3 移出画面 / 断流 / 关标签后本机箭头恢复 | 通过 | 移出画面到 600,700：`画面内本机光标 恢复（激活=1 暂停=0 浮层=0 画面内=0 锁定=0）`（`screens/e3_move_out_cursor_visible.png`）；断流：`screens/e3_stream_drop_cursor_visible.png`；关标签：`screens/e3_closetab_cursor_visible.png`（页面 `tabs=[]`、标准箭头可见）。 |
+| f 串流中三档切换立即生效 | 通过 | 串流中通过外设菜单真实切换 chip：client→host 日志 `ipc mouse -> host(使用被控端鼠标/绝对)` + `[输入][模式] mouseMode=host（切换即生效，不重连）` + `退出锁定（解锁/切换档位）`；host→smart `[输入][模式] mouseMode=smart（切换即生效，不重连）`；smart→client `mouseMode=client（切换即生效，不重连）`。三档均未重连/未重挂。证据：`logs/session2_core_full.log`、`logs/session2_app_render.log`（`INPUT prefs key=tab2 ...`）、`screens/f_switch_client_to_host_menu.png`、`screens/f_switch_host_to_smart_menu.png`、`screens/f_switch_smart_to_client_menu.png`。 |
+| g 不退化（浮层穿透/悬停接管/仅观看/暂停恢复） | 通过（与 0.5 一致） | ① 浮层工具条：光标移到悬浮球 2511,49 日志 `画面内本机光标 恢复（... 浮层=1 画面内=1 ...）`，点击悬浮球页面 `ballMenu=true` 而核心 `按键 0 / 原始 down 2`（点击被浮层吃掉不发给主机）；移回 1280,600 后 `画面内本机光标 隐藏（... 浮层=0 ...）`，点击后 `落点 1280,600 ... 按键 1 / 原始 down 3`（透明区点击穿透到画面），与 0.5 一致（绝对位置移动本身在 0.5 也不受 chromeOver 拦截，点击隔离保持不变）。`screens/g_chrome_hover_ball.png`。② 悬停接管：失焦后光标在画面内日志 `门 激活=0 接管=1 可见=1 暂停=0 光标=1200,800`，与 0.5 一致。③ 仅观看：`ipc watch -> 仅观看（一个输入包都不发）` 期间移到 1500,900 点击后 `按键 1` 不变、`原始 down 3` 不变；`ipc watch -> 恢复输入` 后移到 1100,750 点击 `按键 2 / 原始 down 4`，一致。④ 暂停恢复：`画面暂停：连续 2.4 秒没有收到画面（输入已暂停，按住的键不动）` → `画面恢复：停顿 2.9 秒后重新收到画面，继续发送`，恢复后 `门 激活=1 接管=1 可见=1 暂停=0` 输入正常，一致。日志：`logs/session2_core_full.log`。 |
+| h 无假开关（输入相关） | 通过 | 设置页 DOM 实测：鼠标页仅 `mouseMode` 三档 `智能/使用被控端鼠标/使用主控端鼠标`；键盘页仅 `captureSysKeysMode` 三档 `关/全屏/总是`，且界面写明“Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截（官方同样做不到）”。设置页真实点击保存后配置写入 `opts.mouseMode=智能 captureSysKeysMode=CSK_FULLSCREEN`。旧假键 `mouseSpeed/kb/winKey/sticky/lockPointer` 不再有控件；隔离测试证明界面不携带这些键保存时旧值仍留在盘上，新键正常写入。**输入相关假开关剩余 0 个**；全清单仍剩手柄 3 项静态占位（手柄类型/震动反馈/摇杆死区，标“未接入”，无 data-act，属 0.6-B2）及通用/隐私屏/麦克风/设备转发/文件传输/音频/快捷键等非输入占位（沿用 UNAVAIL 清单未动）。证据：`logs/h_settings_mouse_dom.txt`、`logs/h_settings_keyboard_dom.txt`、`logs/h_settings_click_writes_config.txt`、`logs/h_legacy_keys_keep_on_disk.txt`、`screens/h_settings_mouse.png`、`screens/h_settings_keyboard.png`、`screens/h_settings_gamepad_remaining.png`、`scripts/test_legacy_config.js`。 |
+
+## 证据目录清单
+
+- `scripts/`：`cdp.js`（页面检测与读取）、`input.ps1`（真实鼠标/键盘注入）、`keys.ps1`（Alt+Tab/Win/Win+R/Ctrl+Alt+Shift+Z/Alt+F4）、`shot.ps1`、`shot_cursor.ps1`（系统级抓屏并绘制 GetCursorInfo 真实光标）、`test_legacy_config.js`（旧配置键留盘隔离测试）。
+- `logs/`：`session_core_snapshot1.log`（首次会话核心日志快照：a/b/c 与早期 e1）、`session2_core_full.log`（重跑完整核心日志：a1 页面计数捕获入口、d2 相对、d3 智能相对/绝对、f 三档切换、g 浮层/仅观看/暂停/悬停接管）、`session2_app_render.log`（主进程渲染日志：PAGE input / INPUT prefs / DISP）、`run1_capture_syskeys.log`、`b2_autoreconnect_core.log`、`b3_normal_exit_app.log`、`d1_latency_note.txt`、`d1_ping_host.txt`、`d2_relative_clip_readings.txt`、`h_settings_mouse_dom.txt`、`h_settings_keyboard_dom.txt`、`h_settings_click_writes_config.txt`、`h_legacy_keys_keep_on_disk.txt`。
+- `screens/`：a1/a2、b1/b2/b3、c1/c2/c3、d1/d2/d3、e1/e2/e3、f、g、h 各组截图（见上表引用）。
+
+## 说明与遗留
+
+1. 本轮测试中 `core/build/stream-ui.tab1.log` 在重挂时被覆盖，f/d2/d3/g 等核心日志已通过一次完整重跑重新取证并保存为 `logs/session2_core_full.log`；早期 a/b/c 日志保存在 `logs/session_core_snapshot1.log`。
+2. a2 因主机侧无独立点击计数观测接口且禁止改主机，按三态规则记“未验证”，不把核心记账替代为主机计数。
+3. d2 未做 FPS 游戏镜头实测；只验证了相对模式连续位移与裁剪不跑出。d1 绝对档延迟为网络固有代价，未做降频优化。
+4. 智能档在 A 机 `appKind=desktop` 下按官方/A 卡口径默认绝对；非桌面应用相关分支已实现但 A 机无法触发，需在非桌面启动目标环境复验。
+5. B2 手柄改动未包含在本卡内；手柄三项仍为静态占位、界面不读不写。

@@ -430,13 +430,14 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
    不删、不改、也不让任何一次界面保存把它抹掉。等以后真接了功能，界面重新接管即可。 */
 const LEGACY_UNAVAIL_OPTS = [
   'pad', 'deadzone',                                     // 手柄（0.3-37）
-  'lang', 'privMask', 'mouseMode', 'mouseSpeed', 'kb',   // 通用·语言 / 隐私屏·遮罩 / 鼠标 / 键盘（0.3-38）
+  'lang', 'privMask', 'mouseSpeed', 'kb',                // 通用·语言 / 隐私屏·遮罩 / 鼠标速度 / 键盘布局（0.3-38；0.6-B1 删界面）
   'micMode', 'micKey', 'micDev', 'micGain',              // 麦克风
   'fwdBps', 'tlimit', 'aQuality', 'kBall', 'kMini'
 ];
 const LEGACY_UNAVAIL_TG = [
   'rumble',                                              // 手柄（0.3-37）
   'nosleep', 'privScreen', 'privAuto', 'winKey', 'sticky',
+  'lockPointer',                                         // 0.6-B1：点击画面捕获入口改为按鼠标三档语义，旧锁开关不再写
   'fwdOn', 'resume', 'clip', 'audioOn', 'muteRemote', 'micNs',
   'gFull', 'gBall', 'gWatch', 'gMini'
 ];

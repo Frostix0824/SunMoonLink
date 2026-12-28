@@ -1764,7 +1764,7 @@ const DEF_TG = {
   autoBitrate:true, dynamicRes:true, hdr:false, c444:false,
   confirm:true, privacy:false, lan:true,
   boot:true, tray:true, nosleep:true, mic:false, volSync:true, udp:true, reconnect:true,
-  winKey:true, sticky:false, wheelAccel:true, lockPointer:false, rumble:true, sbtnShow:true, sbtnAuto:true,
+  wheelAccel:true, rumble:true, sbtnShow:true, sbtnAuto:true,
   resume:true, clip:true, anim:true, telemetry:false, crashLog:true, vlock:false, micNs:true, autoBackup:true,
   allowSelf:true, pwdLock:false, muteHost:true, fwdOn:false, privScreen:false, privAuto:true, micOn:false
 };
@@ -2342,8 +2342,8 @@ const uaRow = (t,d)=>`<div class="row row-unavail"><div class="rt"><span class="
 const UNAVAIL_OPTS = new Set([
   'lang',                                                  // 通用·语言（不切语言，也不回显历史值）
   'privMask',                                              // 隐私屏·遮罩类型
-  'mouseMode', 'mouseSpeed',                               // 鼠标·模式/指针速度（lockPointer 是真的，不在名单里）
-  'kb',                                                    // 键盘·布局
+  'mouseSpeed',                                            // 鼠标·指针速度（官方没有鼠标灵敏度，0.6-B1 删界面；旧值留盘）
+  'kb',                                                    // 键盘·布局（官方没有布局选择，0.6-B1 删界面；旧值留盘）
   'micMode', 'micKey', 'micDev', 'micGain',                // 麦克风·启用方式/说话快捷键/输入设备/增益
   'fwdBps',                                                // 设备转发·带宽上限
   'tlimit', 'aQuality',                                    // 文件传输·限速、音频·音质
@@ -2352,7 +2352,8 @@ const UNAVAIL_OPTS = new Set([
 const UNAVAIL_TG = new Set([
   'nosleep',                                               // 通用·防止电脑休眠
   'privScreen', 'privAuto',                                // 隐私屏·开关/断开后恢复
-  'winKey', 'sticky',                                      // 键盘·透传/粘滞修饰键
+  'winKey', 'sticky',                                      // 键盘·透传/粘滞修饰键（0.6-B1 被系统键捕获三态替换，旧值留盘）
+  'lockPointer',                                           // 0.6-B1：点击画面捕获入口改按鼠标三档语义，旧开关留盘
   'fwdOn',                                                 // 设备转发·总开关
   'resume', 'clip',                                        // 文件传输·断点续传/剪贴板同步
   'audioOn', 'muteRemote',                                 // 音频·两个声音开关
@@ -2438,8 +2439,6 @@ function markUnavail(root){
 const UNAVAIL_NOTE = {
   general:'本版不会切换界面语言，也不会阻止电脑休眠——电脑休眠会直接中断串流。「语言/Language」「防止电脑休眠」当前无效。',
   priv:'本版不会让被控端屏幕变黑或遮挡，该设置当前无效。',
-  mouse:'「鼠标模式」「指针速度」本版无效；同一节的「点击画面锁定鼠标」照常生效。',
-  keyboard:'本版不会拦截 Win 键或做按键映射，键盘布局 / 键盘透传 / 粘滞修饰键三项当前无效。',
   mic:'本版不采集麦克风、也不上传麦克风声音（主机声音现在能听，见「音频」），这一节五项当前无效。',
   forward:'本版不提供设备转发，这一节当前无效。',
   transfer:'本版不提供文件传输，断点续传 / 传输限速 / 剪贴板同步当前无效。',
@@ -2448,16 +2447,14 @@ const UNAVAIL_NOTE = {
 };
 /* 串流里三级菜单的同一句话（只覆盖菜单里存在的节） */
 const UNAVAIL_NOTE_MENU = {
-  mouse:'「鼠标模式」「指针速度」本版无效。',
-  keyboard:'本版不会拦截 Win 键或做按键映射。',
   mic:'本版不采集麦克风、也不传音频。',
   forward:'本版不提供设备转发。',
   priv:'本版不会让被控端屏幕变黑或遮挡。'
 };
 
 /* 0.3-38：整节都未接入的节——副标题不能再写「修改即时保存在本机」，那是假话。
-   混真项的节（通用 / 鼠标 / 快捷键）不在此列，它们的副标题仍然成立。 */
-const UNAVAIL_SEC = ['priv','keyboard','mic','forward','transfer','gamepad'];
+   混真项的节（通用 / 鼠标 / 键盘 / 快捷键）不在此列，它们的副标题仍然成立。 */
+const UNAVAIL_SEC = ['priv','mic','forward','transfer','gamepad'];
 
 /* 本机每块屏的真实模式（来源：主进程 EnumDisplaySettings），不做四舍五入也不补默认值 */
 const selfScreensDesc = (d) => (d.screensList || [])
@@ -2659,16 +2656,12 @@ const SET_DEFS = {
     ${row('噪声抑制','过滤键盘声与环境底噪', sw('micNs',S.tg.micNs))}
   `},
 
-  mouse:{ n:'鼠标', ic:'i-mouse', d:'指针模式与手感', t:'（部分功能）', body:()=>`
-    ${row('鼠标模式','自动会按场景在绝对与相对之间切换', seg('mouseMode',['自动','绝对','相对'], opt('mouseMode','自动')))}
-    ${row('指针速度','相对模式下的移动倍率，10 ~ 200%', slider('mouseSpeed',10,200,5,Number(opt('mouseSpeed',100)),'%'))}
-    ${row('点击画面锁定鼠标','点进串流画面即进入相对模式：鼠标被限制在画面内、可 360° 转身，按 Esc 退出；关闭后点击画面不再锁定', sw('lockPointer',S.tg.lockPointer))}
+  mouse:{ n:'鼠标', ic:'i-mouse', d:'指针模式', t:'', body:()=>`
+    ${row('鼠标模式','智能：默认使用被控端鼠标（绝对），满足条件才切到主控端鼠标（相对），判不出也回落绝对；使用被控端鼠标：绝对定位，画面里跟手的是被控端箭头；使用主控端鼠标：相对移动，可 360° 转身，点画面或按 Ctrl+Alt+Shift+Z 进入捕获，Esc 退出（跟手性受网络延迟影响，是相对模式的固有代价）', segKV('mouseMode', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur()))}
   `},
 
-  keyboard:{ n:'键盘', ic:'i-keyboard', d:'按键布局与组合键', t:'（部分功能）', body:()=>`
-    ${row('键盘布局','按被控端布局还是本机布局发送', seg('kb',['跟随被控端','跟随本机'], opt('kb','跟随被控端')))}
-    ${row('键盘透传','本机按键全部发到被控端，不被本地快捷键拦截', sw('winKey',S.tg.winKey))}
-    ${row('粘滞修饰键','Ctrl / Alt 按下后保持，便于组合操作', sw('sticky',S.tg.sticky))}
+  keyboard:{ n:'键盘', ic:'i-keyboard', d:'系统快捷键捕获', t:'', body:()=>`
+    ${row('捕获系统快捷键','关：系统快捷键只归本地；全屏：只在全屏串流时捕获；总是：捕获生效时 Alt+Tab、Win 键等只发给被控端，本机不响应。注意：Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截（官方同样做不到）。', segKV('captureSysKeysMode', SYSKEYS_PAIRS, sysKeysCur()))}
   `},
 
   /* 0.3-37：手柄三项一律如实标「未接入」。v0.3 不做手柄实现（已拍板）：
@@ -2906,6 +2899,12 @@ function rChips(label,list,cur,key,unsup){
       }).join('')
     + `</div></div>`;
 }
+/* 0.6-B1：键值分离的菜单 chip（显示中文文案，落盘存枚举值）。 */
+function rChipsKV(label,pairs,cur,key){
+  return `<div class="rr"><span class="rl">${label}</span><div class="rc">`
+    + pairs.map(([v,t])=>`<button class="chip2 ${cur===v?'on':''}" data-act="ropt" data-k="${key}" data-v="${v}">${t}</button>`).join('')
+    + `</div></div>`;
+}
 /* 0.3-13：dis 是可选的第 5 个参数——一个 o => 不可选原因 的函数，
    返回非空字符串就把该项置灰并写 title。分辨率/帧率用它做「本机跑不动」的置灰。 */
 function rSel(label,key,list,def,dis,labelFn){
@@ -2948,14 +2947,12 @@ const subItems = list => list.map(g=>`<div class="ritem ${S.menu2===g.k?'on':''}
 const RSUB = {
   /* ---- 外设 ---- */
   mouse: () => `<div class="mt">鼠标</div>
-    ${rChips('鼠标模式',['自动','绝对','相对'],opt('mouseMode','自动'),'mouseMode')}
-    ${rSld('指针速度','mouseSpeed',10,200,Number(opt('mouseSpeed',100)),'%')}
-    ${rSw('点击锁定鼠标','lockPointer',S.tg.lockPointer)}`,
+    ${rChipsKV('鼠标模式', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur(), 'mouseMode')}
+    ${rHint('智能默认使用被控端鼠标；使用主控端鼠标时跟手性受网络延迟影响，是相对模式的固有代价。')}`,
 
   keyboard: () => `<div class="mt">键盘</div>
-    ${rChips('键盘布局',['跟随被控端','跟随本机'],opt('kb','跟随被控端'),'kb')}
-    ${rSw('键盘透传','winKey',S.tg.winKey)}
-    ${rSw('粘滞修饰键','sticky',S.tg.sticky)}`,
+    ${rChipsKV('捕获系统快捷键', SYSKEYS_PAIRS, sysKeysCur(), 'captureSysKeysMode')}
+    ${rHint('Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截。')}`,
 
   /* 0.3-37：与设置页同一口径——本版没接手柄，这里也不给可操作控件，不读不写这三个键。 */
   gamepad: () => `<div class="mt">手柄</div>
@@ -5937,7 +5934,6 @@ document.addEventListener('click', async e=>{
     rem2.classList.toggle('nostat', !S.rd.statWin);
     rem2.classList.toggle('noball', !S.tg.sbtnShow);
     if(k === '@statWin' || k === '@statFull') applyStat();
-    if(k === 'lockPointer' && !S.tg.lockPointer) unlockActiveSession();
     if(k === 'privScreen'){ applyPriv(); toast(S.tg.privScreen ? '隐私屏已开启 · 被控端显示纯黑' : '隐私屏已关闭'); }
     if(k === 'micOn'){ applyMic(); toast(S.tg.micOn ? '麦克风已开启 · 声音发送到被控端' : '麦克风已关闭'); }
     renderMenu();
@@ -6331,7 +6327,6 @@ document.addEventListener('click', async e=>{
     S.tg[k] = !S.tg[k];
     el.classList.toggle('on', S.tg[k]);
     if(k === 'anim') applyAnim();
-    if(k === 'lockPointer' && !S.tg.lockPointer) unlockActiveSession();
     if(k === 'sbtnAuto'){ if(S.tg.sbtnAuto) schedulePeek(); else unpeek(); }
     if(k === 'sbtnShow') applyBall();
     if(k === 'privScreen'){ applyPriv(); toast(S.tg.privScreen ? '隐私屏已开启 · 被控端显示纯黑' : '隐私屏已关闭'); }

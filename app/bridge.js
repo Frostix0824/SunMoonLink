@@ -34,13 +34,14 @@
      清单要和 index.html 保持一致；新增/恢复一项时两边一起改。 */
   const UNAVAIL_OPTS = [
     'pad', 'deadzone',                                                   // 手柄（0.3-37）
-    'lang', 'privMask', 'mouseMode', 'mouseSpeed', 'kb',
+    'lang', 'privMask', 'mouseSpeed', 'kb',                              // mouseSpeed/kb 0.6-B1 删界面，旧值留盘
     'micMode', 'micKey', 'micDev', 'micGain', 'fwdBps',
     'tlimit', 'aQuality', 'kBall', 'kMini'                              // 0.3-38
   ];
   const UNAVAIL_TG = [
     'rumble',                                                            // 手柄（0.3-37）
-    'nosleep', 'privScreen', 'privAuto', 'winKey', 'sticky',
+    'nosleep', 'privScreen', 'privAuto', 'winKey', 'sticky',             // winKey/sticky 0.6-B1 被系统键三态替换
+    'lockPointer',                                                       // 0.6-B1：点击捕获入口按 mouseMode 语义
     'fwdOn', 'resume', 'clip', 'audioOn', 'muteRemote', 'micNs',
     'gFull', 'gBall', 'gWatch', 'gMini'                                  // 0.3-38
   ];
