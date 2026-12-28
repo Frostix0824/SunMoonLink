@@ -1,0 +1,22 @@
+0.6-C 界面复跑（B2 j 手柄节 / B1 h 键盘节 / 鼠标节）· 2026-12-28
+
+方法：dev 模式 Electron（--remote-debugging-port=9333）加载 app/index.html，经 CDP（docs/0.6-B1-evidence/scripts/cdp.js）
+用页面自带 viewSettings() 渲染 mouse / keyboard / gamepad 三节 HTML，离线读取其控件清单；未点击、未改配置。
+原始输出：docs/0.6-C-evidence/ui_switch_recheck.json
+
+[1] 鼠标节（B1 h 复核）
+- 控件仅 3 个：mouseMode = 智能 / 使用被控端鼠标 / 使用主控端鼠标（默认「智能」选中）。
+- 无 mouseSpeed / kb / winKey / sticky / lockPointer 等旧控件；未接入占位 0。
+
+[2] 键盘节（B1 h 复跑）
+- 控件仅 3 个：captureSysKeysMode = 关(CSK_OFF) / 全屏(CSK_FULLSCREEN) / 总是(CSK_ALWAYS)（默认 CSK_OFF 选中）。
+- 无 winKey / sticky 等旧控件；未接入占位 0。
+
+[3] 手柄节（B2 j 复跑）
+- 控件仅 4 个官方开关：multiController（强制手柄 #1 始终连接，反显，默认未勾）、swapFaceButtons、backgroundGamepad、gamepadMouse（默认开）。
+- 「已识别手柄」显示实时列表空态（未检测到手柄）；无「手柄类型」「震动反馈」「摇杆死区」假控件；文本中「未接入 / 本版本未实现」出现 0 次。
+- 保留说明：震动等能力由手柄硬件自动启用；摇杆死区为官方内置常量，无用户可调项。
+
+结论：
+- B1 h：通过，输入相关假开关 0 个。
+- B2 j：通过，手柄节假控件剩 0 个（旧三个假控件与「未接入」占位均不在）。

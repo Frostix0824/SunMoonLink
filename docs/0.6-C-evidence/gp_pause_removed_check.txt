@@ -1,0 +1,10 @@
+gp_pause 钩子拆除核对（2026-12-28，0.6-C）
+
+1. 源码：core/src/smcore_main.cpp 已删除 gp_pause 分支；main/index.js render:gptest 仅接受 gpvirt 命令，且仍要求 SML_GP_TEST=1。
+2. 二进制：重编 core/build/Release/smcore.exe（1,344,000 B，SHA256 C936360454B2173E0255D42A13C598A7737D7DFA88C730C97614F8972870D001），
+   字节串检索 gp_pause = False、ipc TEST gp_pause = False、gpvirt = True。
+3. 运行核对（SML_GP_TEST=1 启动 dev Electron 后经 CDP 调 window.sunmoon.renderer.gpTest）：
+   - gp_pause 1 -> {"ok":false,"error":"bad command"}
+   - gpvirt list -> {"ok":false,"error":"no session"}（通过主进程命令闸门；当前无会话，属预期）
+4. 打包核对：dist/win-unpacked/resources/core/smcore.exe 与重编产物 SHA256 一致，字节串 gp_pause = False。
+结论：gp_pause 已拆除，生产路径不启用；虚拟手柄取证通道 gpvirt 仅 SML_GP_TEST=1 时有效。

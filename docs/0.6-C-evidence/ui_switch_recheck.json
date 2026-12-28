@@ -1,0 +1,90 @@
+{
+  "mouse": {
+    "controls": [
+      {
+        "a": "seg",
+        "k": "mouseMode",
+        "v": "智能",
+        "t": "智能",
+        "on": true
+      },
+      {
+        "a": "seg",
+        "k": "mouseMode",
+        "v": "使用被控端鼠标",
+        "t": "使用被控端鼠标",
+        "on": false
+      },
+      {
+        "a": "seg",
+        "k": "mouseMode",
+        "v": "使用主控端鼠标",
+        "t": "使用主控端鼠标",
+        "on": false
+      }
+    ],
+    "text": "鼠标 指针模式 · 修改即时保存在本机 鼠标模式智能：默认使用被控端鼠标（绝对），满足条件才切到主控端鼠标（相对），判不出也回落绝对；使用被控端鼠标：绝对定位，画面里跟手的是被控端箭头；使用主控端鼠标：相对移动，可 360° 转身，点画面或按 Ctrl+Alt+Shift+Z 进入捕获，Esc 退出（跟手性受网络延迟影响，是相对模式的固有代价）智能使用被控端鼠标使用主控端鼠标",
+    "fakeUnavail": 0
+  },
+  "keyboard": {
+    "controls": [
+      {
+        "a": "seg",
+        "k": "captureSysKeysMode",
+        "v": "CSK_OFF",
+        "t": "关",
+        "on": true
+      },
+      {
+        "a": "seg",
+        "k": "captureSysKeysMode",
+        "v": "CSK_FULLSCREEN",
+        "t": "全屏",
+        "on": false
+      },
+      {
+        "a": "seg",
+        "k": "captureSysKeysMode",
+        "v": "CSK_ALWAYS",
+        "t": "总是",
+        "on": false
+      }
+    ],
+    "text": "键盘 系统快捷键捕获 · 修改即时保存在本机 捕获系统快捷键关：系统快捷键只归本地；全屏：只在全屏串流时捕获；总是：捕获生效时 Alt+Tab、Win 键等只发给被控端，本机不响应。注意：Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截（官方同样做不到）。关全屏总是",
+    "fakeUnavail": 0
+  },
+  "gamepad": {
+    "controls": [
+      {
+        "a": "toggleInv",
+        "k": "multiController",
+        "v": "",
+        "t": "",
+        "on": false
+      },
+      {
+        "a": "toggle",
+        "k": "swapFaceButtons",
+        "v": "",
+        "t": "",
+        "on": false
+      },
+      {
+        "a": "toggle",
+        "k": "backgroundGamepad",
+        "v": "",
+        "t": "",
+        "on": false
+      },
+      {
+        "a": "toggle",
+        "k": "gamepadMouse",
+        "v": "",
+        "t": "",
+        "on": true
+      }
+    ],
+    "text": "手柄 手柄设置 · 修改即时保存在本机 已识别手柄未检测到手柄；接入 USB 或蓝牙手柄后会自动出现在这里无 强制手柄 #1 始终连接开启后所有手柄的输入都合并到 1 号手柄（单手柄模式）；关闭时多手柄各自编号，最多 16 个 交换手柄的 A/B 和 X/Y 按钮交换面板上的 A↔B、X↔Y 按键 当 Moonlight 在后台时处理手柄输入客户端窗口在后台时仍把手柄输入发给被控端 按住手柄的“Start”按钮启用鼠标控制长按 Start 超过 0.75 秒切换鼠标模拟；摇杆移动鼠标，A/B/X/LB/RB 映射鼠标键 震动、扳机震动、陀螺仪/加速度、触摸板、电池由手柄硬件能力自动启用（官方无额外开关）；摇杆死区使用官方内置常量，没有用户可调项。",
+    "fakeUnavail": 0
+  }
+}
