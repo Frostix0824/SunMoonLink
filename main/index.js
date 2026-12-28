@@ -3481,12 +3481,13 @@ function registerIpc() {
   });
 
   /* 0.6-B2：仅测试环境（SML_GP_TEST=1）使用的虚拟手柄取证通道。
-     把 gpvirt 命令原样写入当前会话的 core stdin；正常启动/安装版不会注册可用通道。 */
+     把 gpvirt 命令原样写入当前会话的 core stdin；正常启动/安装版不会注册可用通道。
+     0.6-C：测试专用 gp_pause 钩子已拆除，本通道只接受 gpvirt 命令。 */
   ipcMain.handle('render:pads-get', () => lastPads);
   ipcMain.handle('render:gptest', (_event, payload) => {
     if (process.env.SML_GP_TEST !== '1') return { ok: false, error: 'disabled' };
     const line = String((payload && payload.line) || '').trim();
-    if (!/^(gp(virt)?|gp_pause) /.test(line)) return { ok: false, error: 'bad command' };
+    if (!/^gpvirt /.test(line)) return { ok: false, error: 'bad command' };
     const key = (payload && payload.key) || '';
     let sess = key ? sessions.get(key) : null;
     if (!sess) sess = sessions.values().next().value;
