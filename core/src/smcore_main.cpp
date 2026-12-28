@@ -1648,6 +1648,7 @@ static void IpcReader(sml::EmbedHost* embed) {
                 }
             }
         } else if (line.rfind("lock", 0) == 0) {
+            // 0.6.2-D3：保留兼容：页面已不再调用，捕获入口由 core 按档位与 raw 点击决定。
             if (sml::InputPump* p = g_inputPump.load()) {
                 p->SetLocked(true);
                 std::printf("  ipc lock -> 请求进入捕获锁定（旧相对档兼容位；被控端档绝对加锁只裁剪，主控端档绝对不锁）\n");

@@ -2666,7 +2666,7 @@ const SET_DEFS = {
   `},
 
   mouse:{ n:'鼠标', ic:'i-mouse', d:'指针模式', t:'', body:()=>`
-    ${row('鼠标模式','智能：默认只显示被控端箭头，满足条件时自动切到只显示本机箭头，判不出也回落被控端箭头；使用被控端鼠标：只显示被控端箭头，鼠标停手约半秒后放开被控端，窗口没在前台时移过去不会带动被控端；使用主控端鼠标：只显示本机箭头，可 360° 转身，点画面或按 Ctrl+Alt+Shift+Z 进入捕获，Esc 退出（本机箭头跟手，不受网络延迟影响）', segKV('mouseMode', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur()))}
+    ${row('鼠标模式','智能：默认只显示被控端箭头、点哪控制哪；判定为游戏场景时自动切成相对移动、只显示本机箭头并锁定鼠标；判不出时回落只显示被控端箭头。<br>使用被控端鼠标：只显示被控端箭头，鼠标锁定在画面内，点哪控制哪。<br>使用主控端鼠标：只显示本机箭头，不锁定，鼠标可自由移出画面，点哪控制哪。<br>释放鼠标统一用 Ctrl+Alt+Enter。', segKV('mouseMode', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur()))}
   `},
 
   keyboard:{ n:'键盘', ic:'i-keyboard', d:'系统快捷键捕获', t:'', body:()=>`
@@ -4446,7 +4446,7 @@ function lockHintPaint(){
   const locked = !!(s && s.hud && s.hud.locked);
   clearTimeout(lockHintTimer);
   if(locked){
-    el.textContent = '鼠标已锁定 · 按 Esc 退出';
+    el.textContent = '鼠标已锁定 · 按 Ctrl+Alt+Enter 释放';
     el.classList.remove('fade');
     el.classList.add('show');
   } else if(el.classList.contains('show')){
@@ -4533,24 +4533,6 @@ function bwHintGotoBps(){
   S.menu2 = null;
   renderMenu();
 }
-
-/* 0.6-B1：点进画面 → 捕获入口。核心画面窗自己收点击（uipage 行 → 主进程 sendInputEvent
-   到页面），页面走既有 renderer.lock IPC 进入捕获。只有「使用主控端鼠标」（相对档）点画面
-   进入捕获；使用被控端鼠标（绝对）与智能档的点击由 core 按三档语义处理（智能档
-   未知应用全屏首击由 core 判相对并吞掉首击，不向主机多送一次点击）。 */
-document.addEventListener('pointerdown', e=>{
-  const slot = e.target && e.target.closest && e.target.closest('#videoSlots .vslot');
-  if(!slot) return;
-  if(!S.remote) return;
-  if(mouseModeCur() !== '使用主控端鼠标') return;
-  const t = curTab();
-  if(!t) return;
-  const s = sessOf(t.id);
-  if(!s || !s.mounted || (s.hud && s.hud.locked)) return;
-  if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.lock){
-    window.sunmoon.renderer.lock({ key: s.key, on: true }).catch(()=>{});
-  }
-});
 
 async function videoToggle(){
   const t = curTab();
