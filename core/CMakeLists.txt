@@ -89,6 +89,8 @@ add_executable(smcore
     src/smcore_crypto.cpp
     src/smcore_http.cpp
     src/sml_input.cpp
+    # 0.6-B2：SDL_GameController 手柄采集段（独立线程；先初始化音频再接管手柄）
+    src/sml_gamepad.cpp
     # 0.3-06 音频通路：WASAPI 共享模式 + FFmpeg Opus 解码，只挂在 smcore 上，不进 sml_core。
     src/sml_audio.cpp
     # 0.4-B：官方音频实现（moonlight-qt SdlAudioRenderer 原样搬入 + libopus 原生 multistream）+ 实现分发。
@@ -178,7 +180,11 @@ set(SDL2_OPUS_RUNTIME_DLLS
     "${SDL2_OPUS_DEPS_ROOT}/lib/x64/opus.dll")
 add_custom_command(TARGET smcore POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL2_OPUS_RUNTIME_DLLS} $<TARGET_FILE_DIR:smcore>
-    COMMENT "Copying SDL2.dll and opus.dll next to smcore.exe")
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:smcore>/SDL_GameControllerDB
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_CURRENT_SOURCE_DIR}/resources/SDL_GameControllerDB/gamecontrollerdb.txt
+            $<TARGET_FILE_DIR:smcore>/SDL_GameControllerDB/gamecontrollerdb.txt
+    COMMENT "Copying SDL2.dll, opus.dll and SDL_GameControllerDB next to smcore.exe")
 
 
 # 0.3-06m：修剪/插段决策离线单测（纯函数 + 接缝连续性）。

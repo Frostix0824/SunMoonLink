@@ -21,6 +21,7 @@
 #include "sml_embed.h"
 #include "sml_gpu.h"
 #include "sml_input.h"
+#include "sml_gamepad.h"
 #include "sml_renderer.h"
 
 // Declared by hand instead of including sml_log.h: that header brings sml::NowMs(), which is
@@ -899,6 +900,16 @@ static std::atomic<bool> g_chromeOverWant{false};
 static std::atomic<int> g_appKindWant{(int)sml::InputPump::AppKind::Unknown};
 
 static std::atomic<sml::InputPump*> g_inputPump{nullptr};
+// 0.6-B2：仅观看标志（供手柄线程与键鼠同口径零注入）与手柄四开关意图（主进程 stdin 早到先存这里）
+static std::atomic<bool> g_watchOnly{false};
+static std::atomic<bool> g_padMultiWant{true};
+static std::atomic<bool> g_padSwapWant{false};
+static std::atomic<bool> g_padBgWant{false};
+static std::atomic<bool> g_padMouseWant{true};
+static void ApplyGamepadWants() {
+    sml::GamepadSetConfig(g_padMultiWant.load(), g_padSwapWant.load(),
+                          g_padBgWant.load(), g_padMouseWant.load());
+}
 
 static void OnStageStarting(int stage) {
     std::printf("  [stage] %-20s ...\n", LiGetStageName(stage));
@@ -938,6 +949,22 @@ static void OnLogMessage(const char* format, ...) {
     std::vprintf(format, args);
     std::fflush(stdout);
     va_end(args);
+}
+// 0.6-B2：主机 → 手柄回传回调（震动 / 扳机震动 / 传感器开关 / LED / 自适应扳机）
+static void OnRumble(unsigned short controllerNumber, unsigned short lowFreqMotor, unsigned short highFreqMotor) {
+    sml::GamepadOnRumble(controllerNumber, lowFreqMotor, highFreqMotor);
+}
+static void OnRumbleTriggers(unsigned short controllerNumber, unsigned short leftTriggerMotor, unsigned short rightTriggerMotor) {
+    sml::GamepadOnRumbleTriggers(controllerNumber, leftTriggerMotor, rightTriggerMotor);
+}
+static void OnSetMotionEventState(unsigned short controllerNumber, unsigned char motionType, unsigned short reportRateHz) {
+    sml::GamepadOnSetMotionEventState(controllerNumber, motionType, reportRateHz);
+}
+static void OnSetControllerLED(unsigned short controllerNumber, unsigned char r, unsigned char g, unsigned char b) {
+    sml::GamepadOnSetControllerLED(controllerNumber, r, g, b);
+}
+static void OnSetAdaptiveTriggers(unsigned short controllerNumber, unsigned char eventFlags, unsigned char typeLeft, unsigned char typeRight, unsigned char* left, unsigned char* right) {
+    sml::GamepadOnSetAdaptiveTriggers(controllerNumber, eventFlags, typeLeft, typeRight, left, right);
 }
 
 // 协商出来的视频格式（DrSetup 里记下），解码器的 AVCodecID 由它决定：H.264/HEVC/AV1 三选一。
@@ -1662,11 +1689,32 @@ static void IpcReader(sml::EmbedHost* embed) {
         } else if (line.rfind("watch", 0) == 0) {
             // 0.2-11 仅观看：被控端同时只认一个控制者，没令牌的一方在这一侧自律
             const bool on = line.find('1') != std::string::npos;
+            g_watchOnly.store(on);
             if (sml::InputPump* p = g_inputPump.load()) {
                 p->SetWatchOnly(on);
             }
             std::printf("  ipc watch -> %s\n", on ? "仅观看（一个输入包都不发）" : "恢复输入");
             std::fflush(stdout);
+        } else if (line.rfind("gp ", 0) == 0) {
+            // 0.6-B2：四个官方手柄开关 → 手柄线程（串流中改了立即生效）
+            int mc = 1, sw = 0, bg = 0, gm = 1;
+            if (std::sscanf(line.c_str(), "gp %d %d %d %d", &mc, &sw, &bg, &gm) == 4) {
+                g_padMultiWant.store(mc != 0);
+                g_padSwapWant.store(sw != 0);
+                g_padBgWant.store(bg != 0);
+                g_padMouseWant.store(gm != 0);
+                ApplyGamepadWants();
+                std::printf("  ipc gp -> multiController=%d swapFaceButtons=%d backgroundGamepad=%d gamepadMouse=%d\n",
+                            mc ? 1 : 0, sw ? 1 : 0, bg ? 1 : 0, gm ? 1 : 0);
+                std::fflush(stdout);
+            }
+        } else if (line.rfind("gpvirt ", 0) == 0) {
+            // 0.6-B2：仅 SML_GP_TEST=1 的虚拟手柄取证通道（不是产品功能）；未开启时由模块拒绝并打印
+            if (!sml::GamepadTestCommand(line) && line.rfind("gpvirt list", 0) == 0) {
+                auto devs = sml::GamepadGetDevices();
+                std::printf("GP list count=%zu\n", devs.size());
+                std::fflush(stdout);
+            }
         } else if (line.rfind("hover", 0) == 0) {
             const bool on = line.find('1') != std::string::npos;
             g_hover = on;
@@ -2043,6 +2091,14 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         }
     }
     std::printf("  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Shift+Q = 停流 + 解锁\n");
+    std::fflush(stdout);
+    // 0.6-B2：手柄采集线程。音频已在前面 LiStartConnection 阶段初始化好（先把音频跑通再接管手柄）。
+    ApplyGamepadWants();
+    if (sml::GamepadStart(&g_paused, &g_watchOnly, &g_connected, &g_quit)) {
+        std::printf("  手柄线程已启动: SDL_GameController 采集（独立线程，事件泵单线程独占）\n");
+    } else {
+        std::printf("  手柄线程启动失败（键鼠与画面不受影响）\n");
+    }
     std::fflush(stdout);
 
     const auto t0 = std::chrono::steady_clock::now();
@@ -2601,7 +2657,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     }
     (void)lastPres;
 
-    // 先停输入，再拆渲染：输入线程每 tick 都会读渲染器发布的画幅映射。
+    // 先停输入与手柄，再拆渲染：输入线程每 tick 都会读渲染器发布的画幅映射。
+    sml::GamepadStop();
     input.Stop();
     g_inputPump.store(nullptr);
     InitWatchStop();
@@ -3826,6 +3883,11 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
     cl.connectionStarted = OnConnectionStarted;
     cl.connectionTerminated = OnConnectionTerminated;
     cl.logMessage = OnLogMessage;
+    cl.rumble = OnRumble;
+    cl.rumbleTriggers = OnRumbleTriggers;
+    cl.setMotionEventState = OnSetMotionEventState;
+    cl.setControllerLED = OnSetControllerLED;
+    cl.setAdaptiveTriggers = OnSetAdaptiveTriggers;
 
     DECODER_RENDERER_CALLBACKS dr;
     LiInitializeVideoCallbacks(&dr);
