@@ -1565,6 +1565,64 @@ function setLock(key, on) {
   return true;
 }
 
+/* ---------- 0.6-B1：输入配置（鼠标三档 / 系统键捕获三态）→ core stdin ---------- */
+function normalizeMouseModeLabel(v) {
+  const s = String(v == null ? '' : v);
+  if (s === '使用被控端鼠标' || s === '绝对' || s === 'host') return '使用被控端鼠标';
+  if (s === '使用主控端鼠标' || s === '相对' || s === 'client') return '使用主控端鼠标';
+  return '智能';
+}
+function mouseModeCore(label) {
+  const s = normalizeMouseModeLabel(label);
+  return s === '使用被控端鼠标' ? 'host' : (s === '使用主控端鼠标' ? 'client' : 'smart');
+}
+function normalizeSysKeysMode(v) {
+  const s = String(v == null ? '' : v);
+  if (s === 'CSK_ALWAYS' || s === 'always') return 'CSK_ALWAYS';
+  if (s === 'CSK_FULLSCREEN' || s === 'fullscreen') return 'CSK_FULLSCREEN';
+  return 'CSK_OFF';
+}
+function inputPrefsFromConfig() {
+  const c = configStore ? configStore.get() : null;
+  const opts = (c && c.opts) || {};
+  const mouseLabel = normalizeMouseModeLabel(opts.mouseMode);
+  const sysKeys = normalizeSysKeysMode(opts.captureSysKeysMode);
+  return { mouseLabel, mouseCore: mouseModeCore(mouseLabel), sysKeys };
+}
+function writeInputPrefs(sess) {
+  if (!sess || !sess.proc || !sess.proc.stdin || !sess.proc.stdin.writable) return;
+  const p = inputPrefsFromConfig();
+  sess.proc.stdin.write(`mouse ${p.mouseCore}\nsyskeys ${p.sysKeys}\n`);
+  writeRenderLog(`INPUT prefs key=${sess.key} mouseMode=${p.mouseLabel}(${p.mouseCore}) syskeys=${p.sysKeys}`);
+}
+function pushInputPrefsAll() {
+  for (const s of sessions.values()) writeInputPrefs(s);
+}
+function writeChromeOver(on) {
+  for (const s of sessions.values()) {
+    if (s.proc && s.proc.stdin && s.proc.stdin.writable) {
+      s.proc.stdin.write(on ? 'chromeover 1\n' : 'chromeover 0\n');
+    }
+  }
+}
+/* 0.6-B1：core 画面窗把画面内左键转成 uipage 行；这里把它作为真实的页面输入事件
+   交给渲染进程（sendInputEvent），走页面既有 pointerdown → renderer.lock IPC。 */
+function pageClickAtCursor(down) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    const wc = mainWindow.webContents;
+    const b = mainWindow.getContentBounds();
+    const pt = screen.getCursorScreenPoint();
+    const zf = wc.getZoomFactor() || 1;
+    const x = Math.round((pt.x - b.x) / zf);
+    const y = Math.round((pt.y - b.y) / zf);
+    wc.sendInputEvent({ type: down ? 'mouseDown' : 'mouseUp', x, y, button: 'left', clickCount: 1 });
+    writeRenderLog(`PAGE input ${down ? 'mouseDown' : 'mouseUp'} x=${x} y=${y} (screen ${pt.x},${pt.y})`);
+  } catch (e) {
+    writeRenderLog(`PAGE input error: ${e && e.message}`);
+  }
+}
+
 /** 把一路会话的 hud（含 core 确认的 locked）推给渲染层；锁定提示条只认这个状态。 */
 function pushRenderHud(sess) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -3153,6 +3211,9 @@ function registerIpc() {
           sess.hud = { mouse: m[1] === '1', keyboard: m[2] === '1' };
           pushRenderHud(sess);
         }
+        // 0.6-B1：画面窗把真实点击递过来 → 页面收到等价鼠标事件（页面点击计数 +1）。
+        const pm = /^uipage (down|up)$/.exec(line);
+        if (pm) pageClickAtCursor(pm[1] === 'down');
         // 0.3-02b T01：捕获 smcore 的 VSTAT 统计行（只收集，不触发任何码率变化）。
         // 0.3-16：尾部追加了 host/dec/q 三段耗时，这里不再锚整行，只取前五个字段；
         // 否则锚定一收紧，自动档历史采集就会悄悄停摆。

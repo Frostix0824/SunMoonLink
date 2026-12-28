@@ -2,15 +2,20 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "Limelight.h"
 #include "sml_log.h"
 
 namespace sml {
 
-namespace {
+// 0.6-B1：本地光标不再改系统光标表（旧版 SetSystemCursor 换成 1x1 透明光标，进程被硬杀后
+// 光标永远透明，ClipGuard 也只放裁剪不会恢复）。现在光标由画面窗按窗口隐藏：
+// PictureWndProc 收到 WM_SETCURSOR 时，若 g_hidePictureCursor 为真就 SetCursor(blank)；
+// 窗口销毁/进程被杀，光标自动回到正常箭头，不要求用户重启电脑。
+std::atomic<bool> g_hidePictureCursor{false};
 
-const wchar_t* kSinkClass = L"SunMoonLinkInputSink";
+namespace {
 
 // Raw input is event driven: WM_INPUT wakes the loop the moment a button moves, so the only reason
 // to wake up on a timer is to sample the cursor position. 8 ms is 125 Hz -- far below one video
@@ -376,6 +381,9 @@ bool InputPump::Active() const {
     DWORD hostPid = 0, fgPid = 0;
     GetWindowThreadProcessId(host_, &hostPid);
     GetWindowThreadProcessId(fg, &fgPid);
+    // 0.6-B1：overlay 改成可点击（HTCLIENT→中转页面）后，点画面会让 overlay 自己成为前景窗口，
+    // 它属于本进程而非 Electron 主进程；仍是本应用在前台，不能当成失焦踢出锁定。
+    if (fg == overlay_) return true;
     return hostPid != 0 && hostPid == fgPid;
 }
 
@@ -470,6 +478,132 @@ void InputPump::SendPosition(const FrameMap& m, int fx, int fy, bool force) {
             st_.errors++;
         }
     }
+}
+
+void InputPump::ReleaseAllButtons() {
+    for (const ButtonMap& b : kButtons) {
+        if (!down_[b.slot]) continue;
+        down_[b.slot] = false;
+        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button);
+    }
+}
+
+// 0.6-B1：把画面区内收到的左键按下/抬起转给 Electron 页面（main 收到后 sendInputEvent），
+// 页面用既有的 pointerdown → renderer.lock IPC 进入捕获。页面是独立进程，os 级点击穿不过去。
+void InputPump::EmitPageClick(bool down) {
+    if (!down && !pageClickDown_) return;
+    if (down && pageClickDown_) return;
+    pageClickDown_ = down;
+    std::printf("uipage %s\n", down ? "down" : "up");
+    std::fflush(stdout);
+}
+
+void InputPump::OnShortcutToggleCapture() {
+    const int mm = mouseMode_.load();
+    if (mm == (int)MouseMode::Host) {
+        LOGI("input: 快捷键 Ctrl+Alt+Shift+Z 忽略（使用被控端鼠标=绝对档，不需要捕获）");
+        return;
+    }
+    if (locked_.load() || lockApplied_.load()) {
+        locked_.store(false);
+        flushWhy_.store(3);
+        flushReq_ = true;
+        LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 退出捕获");
+    } else {
+        locked_.store(true);
+        LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 进入捕获（mouseMode=%s）",
+             mm == (int)MouseMode::Smart ? "smart" : "client");
+    }
+}
+
+InputPump::SmartDecision InputPump::EvalSmart(bool* fullOut, bool* cursorInOut, bool* focusedOut,
+                                               bool* lockedOut, int* appOut, bool* clickedOut) const {
+    SmartDecision d;
+    const bool full = dispMode_.load() == 1;
+    bool valid = false;
+    FrameMap m{};
+    if (renderer_ && renderer_->GetFrameMap(&m) && m.valid()) valid = true;
+    bool cursorIn = false;
+    if (valid) {
+        POINT p{};
+        if (GetCursorPos(&p) && ScreenToClient(overlay_, &p)) {
+            cursorIn = p.x >= m.rx && p.x < m.rx + m.rw && p.y >= m.ry && p.y < m.ry + m.rh;
+        }
+    }
+    const bool focused = Active();
+    const bool locked = locked_.load();
+    const int app = appKind_.load();
+    const bool clicked = clickedInPicture_;
+    if (fullOut) *fullOut = full;
+    if (cursorInOut) *cursorInOut = cursorIn;
+    if (focusedOut) *focusedOut = focused;
+    if (lockedOut) *lockedOut = locked;
+    if (appOut) *appOut = app;
+    if (clickedOut) *clickedOut = clicked;
+    d.valid = valid;
+
+    const bool connected = !connected_ || connected_->load();
+    if (!connected || !valid) {
+        d.relative = false;
+        d.reason = "state_unreadable_fallback_absolute";
+        d.fallback = 1;
+        return d;
+    }
+    if (locked) {
+        d.relative = true;
+        d.reason = "locked_keep_relative";
+        return d;
+    }
+    if (app == (int)AppKind::Desktop) {
+        d.relative = false;
+        d.reason = "desktop_default_absolute";
+        return d;
+    }
+    if (app == (int)AppKind::NonDesktop) {
+        if (full && focused && cursorIn) {
+            d.relative = true;
+            d.reason = "non_desktop_fullscreen_relative";
+        } else if (full) {
+            d.relative = false;
+            d.reason = "non_desktop_fullscreen_not_ready_absolute";
+        } else {
+            d.relative = false;
+            d.reason = "non_desktop_windowed_absolute";
+        }
+        return d;
+    }
+    if (full && clicked) {
+        d.relative = true;
+        d.reason = "unknown_fullscreen_clicked_relative";
+        return d;
+    }
+    d.relative = false;
+    d.reason = "insufficient_evidence_fallback_absolute";
+    d.fallback = 1;
+    return d;
+}
+
+void InputPump::LogSmart(const SmartDecision& d, bool full, bool cursorIn, bool focused, bool locked,
+                         int app, bool clicked) {
+    const char* appS = app == (int)AppKind::Desktop ? "desktop"
+                       : app == (int)AppKind::NonDesktop ? "non_desktop" : "unknown";
+    char rect[64];
+    if (d.valid && renderer_) {
+        FrameMap m{};
+        if (renderer_->GetFrameMap(&m) && m.valid()) {
+            std::snprintf(rect, sizeof(rect), "%d,%d,%d,%d", m.rx, m.ry, m.rw, m.rh);
+        } else {
+            std::snprintf(rect, sizeof(rect), "invalid");
+        }
+    } else {
+        std::snprintf(rect, sizeof(rect), "invalid");
+    }
+    std::printf("[输入][智能] decision=%s reason=%s fallback=%d full=%d rect=%s cursorIn=%s "
+                "locked=%d focused=%d app=%s clicked=%d\n",
+                d.relative ? "relative" : "absolute", d.reason, d.fallback, full ? 1 : 0, rect,
+                d.valid ? (cursorIn ? "1" : "0") : "?", locked ? 1 : 0, focused ? 1 : 0, appS,
+                clicked ? 1 : 0);
+    std::fflush(stdout);
 }
 
 void InputPump::Tick() {
@@ -601,10 +735,82 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     // 锁定期间不判位置：光标本来就被夹在卡片里，而且这一刻绝对坐标路径是关掉的，
     // 还去拿 GetCursorPos 判"在不在画面内"只会把按键莫名其妙地丢掉。
     const bool locked = lockApplied_.load();
+    const int mm = mouseMode_.load();
     FrameMap m;
     int fx = 0, fy = 0;
-    const bool inPicture = locked ? active : (active && Target(&m, &fx, &fy, /*allowOutside=*/false));
+    const bool posOk = active && !chromeOver_.load() && Target(&m, &fx, &fy, /*allowOutside=*/false);
+    const bool inPicture = locked ? active : posOk;
     const double nowMs = NowMs();
+    const bool leftDownFlag = (flags & RI_MOUSE_LEFT_BUTTON_DOWN) != 0;
+    const bool leftUpFlag = (flags & RI_MOUSE_LEFT_BUTTON_UP) != 0;
+
+    // 0.6-B1：捕获入口的首击还在等松开（或页面 IPC 已经把锁定打开了）。
+    // 这一击绝不发给被控端：按下已被吃掉，抬起也只收尾。
+    if (pendingCapture_ && (leftDownFlag || leftUpFlag)) {
+        if (leftDownFlag) {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.rawDowns++;
+        }
+        if (leftUpFlag) {
+            {
+                std::lock_guard<std::mutex> g(stMu_);
+                st_.rawUps++;
+            }
+            pendingCapture_ = false;
+            EmitPageClick(false);
+            if (!locked_.load()) {
+                locked_.store(true);
+                LOGI("input: 捕获入口：松开首击 -> 进入捕获（mouseMode=%s，首击不发给被控端）",
+                     mm == (int)MouseMode::Smart ? "smart" : "client");
+            }
+        }
+        return;
+    }
+
+    // 0.6-B1：相对档（使用主控端鼠标）以及智能档「未知应用全屏首次点击」的捕获入口。
+    // 官方 mouse.cpp:37-49：未捕获时首次左键按下不发给被控端，松开时才进入捕获。
+    const bool smartWillCaptureOnClick =
+        (mm == (int)MouseMode::Smart) && !smartRelative_.load() && dispMode_.load() == 1 &&
+        appKind_.load() == (int)AppKind::Unknown && !clickedInPicture_;
+    const bool captureEntryMode =
+        !locked && ((mm == (int)MouseMode::Client) || smartWillCaptureOnClick);
+    if (captureEntryMode) {
+        if (leftDownFlag) {
+            {
+                std::lock_guard<std::mutex> g(stMu_);
+                st_.rawDowns++;
+            }
+            if (inPicture) {
+                pendingCapture_ = true;
+                clickedInPicture_ = true;
+                EmitPageClick(true);
+                LOGI("input: 捕获入口：画面内首次左键按下（不发给被控端，等松开进入捕获；mouseMode=%s）",
+                     mm == (int)MouseMode::Smart ? "smart" : "client");
+            } else {
+                std::lock_guard<std::mutex> g(stMu_);
+                if (active) st_.outside++;
+                else st_.inactive++;
+            }
+        }
+        if (leftUpFlag) {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.rawUps++;
+            if (!pendingCapture_) st_.outside++;  // 没有对应按下的抬起（比如在画面外松的）
+        }
+        return;
+    }
+
+    // 0.6-B1：未捕获的绝对档点击也把左键转给 Electron 页面（页面按鼠标模式决定是否走
+    // renderer.lock；使用被控端鼠标档不经过页面捕获）。Host 档保持老行为，不额外注入页面事件。
+    if (!locked && mm != (int)MouseMode::Host) {
+        if (leftDownFlag && inPicture) {
+            clickedInPicture_ = true;
+            EmitPageClick(true);
+        }
+        if (leftUpFlag && pageClickDown_) EmitPageClick(false);
+    } else if (!locked && leftDownFlag && inPicture) {
+        clickedInPicture_ = true;
+    }
 
     // Presses: picture area only. A press in a black bar is dropped and never clamped.
     //

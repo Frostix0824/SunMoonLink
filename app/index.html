@@ -2311,6 +2311,23 @@ function viewNoTab(){
 const sw = (k,on)=>`<button class="switch ${on?'on':''}" data-act="toggle" data-key="${k}"><i></i></button>`;
 const swR = (k,on)=>`<button class="switch ${on?'on':''}" data-act="rtog" data-k="${k}"><i></i></button>`;
 const seg = (k,opts,val,unsup)=>{ unsup = unsup || {}; return `<div class="seg">${opts.map(o=>{ const why = unsup[o]; return `<button class="${o===val?'on':''}" data-act="seg" data-key="${k}" data-val="${o}"${why ? ` disabled title="${why}"` : ''}><span>${o}</span></button>`; }).join('')}</div>`; };
+/* 0.6-B1：键值分离的分段按钮（显示中文文案，落盘存枚举值，如 CSK_OFF/CSK_FULLSCREEN/CSK_ALWAYS）。 */
+const segKV = (k,pairs,val)=>{ return `<div class="seg">${pairs.map(([v,t])=>`<button class="${v===val?'on':''}" data-act="seg" data-key="${k}" data-val="${v}"><span>${t}</span></button>`).join('')}</div>`; };
+/* 0.6-B1 鼠标三档：设置页与串流菜单共用同一个配置键 opts.mouseMode；默认「智能」。 */
+const MOUSE_MODE_LIST = ['智能','使用被控端鼠标','使用主控端鼠标'];
+const SYSKEYS_PAIRS = [['CSK_OFF','关'],['CSK_FULLSCREEN','全屏'],['CSK_ALWAYS','总是']];
+function mouseModeCur(){
+  const m = String(opt('mouseMode','智能'));
+  if(m==='使用被控端鼠标'||m==='绝对') return '使用被控端鼠标';
+  if(m==='使用主控端鼠标'||m==='相对') return '使用主控端鼠标';
+  return '智能';
+}
+function sysKeysCur(){
+  const k = String(opt('captureSysKeysMode','CSK_OFF'));
+  if(k==='CSK_ALWAYS'||k==='always') return 'CSK_ALWAYS';
+  if(k==='CSK_FULLSCREEN'||k==='fullscreen') return 'CSK_FULLSCREEN';
+  return 'CSK_OFF';
+}
 const row = (t,d,c)=>`<div class="row"><div class="rt"><span class="t">${t}</span>${d?`<span class="d">${d}</span>`:''}</div>${c}</div>`;
 /* 0.3-37：「未接入」行。控件位留一个静态标签，不给 data-act / data-opt / data-rk，
    所以它既不读配置也不写配置——不是禁用了一个开关，而是这一行根本没有开关。 */
@@ -4501,21 +4518,15 @@ function bwHintGotoBps(){
   renderMenu();
 }
 
-/* 设置里关掉「点击画面锁定鼠标」时，若当前路正锁着，立刻补一次 unlock。 */
-function unlockActiveSession(){
-  const t = curTab();
-  const s = t ? sessOf(t.id) : null;
-  if(s && window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.lock){
-    window.sunmoon.renderer.lock({ key: s.key, on: false }).catch(()=>{});
-  }
-}
-
-/* 0.2-03：点进画面 → 锁定相对鼠标。原生画面窗是 WS_EX_TRANSPARENT，点击穿透到页面；
-   只发 lock，位移由 core raw delta 计算，页面绝不自己算坐标。设置关了就不锁。 */
+/* 0.6-B1：点进画面 → 捕获入口。核心画面窗自己收点击（uipage 行 → 主进程 sendInputEvent
+   到页面），页面走既有 renderer.lock IPC 进入捕获。只有「使用主控端鼠标」（相对档）点画面
+   进入捕获；使用被控端鼠标（绝对）与智能档的点击由 core 按三档语义处理（智能档
+   未知应用全屏首击由 core 判相对并吞掉首击，不向主机多送一次点击）。 */
 document.addEventListener('pointerdown', e=>{
   const slot = e.target && e.target.closest && e.target.closest('#videoSlots .vslot');
   if(!slot) return;
-  if(!S.remote || !S.tg.lockPointer) return;
+  if(!S.remote) return;
+  if(mouseModeCur() !== '使用主控端鼠标') return;
   const t = curTab();
   if(!t) return;
   const s = sessOf(t.id);

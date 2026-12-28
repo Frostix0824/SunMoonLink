@@ -26,13 +26,31 @@
 namespace sml {
 
 // ClipCursor 是桌面级设置，实测被强杀的进程不会把它放开（光标会永久夹在卡片里）。
-// 所以进锁时顺带起一个独立的小守护进程：父进程一消失就 ClipCursor(NULL)。
+// 所以进锁时顺带起一个独立的小守护进程：父进程一消失就放开裁剪、并把系统光标方案还原
+// （0.6-B1：旧版用 SetSystemCursor 全局替换过系统光标，硬杀会留下透明光标；守护这里
+// SPI_SETCURSORS 一并恢复；新版本身不再改系统光标表，见 sml_input.cpp）。
 // RunClipGuard 是守护进程那一侧（smcore.exe --clip-guard <pid> <l> <t> <r> <b>）。
 void SpawnClipGuard(const RECT& card);
 int RunClipGuard(unsigned parentPid, const RECT& card);
 
+// 0.6-B1：新会话/自动重连开始时先把桌面级输入状态兜底还原（放开裁剪 + SPI_SETCURSORS），
+// 再继续串流；避免上一次进程被硬杀留下的裁剪/旧透明光标继续影响用户。
+void RestoreDesktopInputState(const char* why);
+
+// 0.6-B1：画面窗（overlay）是否隐藏光标（只在画面里、正在串流、有焦点、未暂停时）。
+// 由 InputPump::Tick 每 8ms 更新，PictureWndProc 的 WM_SETCURSOR 只读它。
+// 光标是「按窗口」隐藏（SetCursor(blank)），不是改系统光标表：窗口一销毁/进程一被杀，
+// 光标立即恢复正常，不需要用户重启电脑。
+extern std::atomic<bool> g_hidePictureCursor;
+
 class InputPump {
 public:
+    // 0.6-B1 鼠标三档。枚举与界面文案的映射在 main 侧统一做。
+    enum class MouseMode { Smart = 0, Host = 1, Client = 2 };
+    // 0.6-B1 系统键捕获三态（与官方同名同序）：CSK_OFF / CSK_FULLSCREEN / CSK_ALWAYS。
+    enum class SysKeysMode { Off = 0, Fullscreen = 1, Always = 2 };
+    // 0.6-B1 智能档 S6：本次会话启动目标类型（只看启动目标，不猜实时前台应用）。
+    enum class AppKind { Unknown = 1, Desktop = 2, NonDesktop = 3 };
     struct Stats {
         long long ticks = 0;
         long long movesSent = 0;
@@ -103,19 +121,35 @@ public:
     // 任务 B 悬停接管：网页层用 CSS 矩形判断光标在不在画面里，把布尔值经 IPC 递进来。
     void SetHover(const std::atomic<bool>* h) { hover_ = h; }
 
+    // 0.6-B1：配置/状态从 stdin 线程递进来，全部由 input 线程在 Tick 里落地。
+    void SetMouseMode(MouseMode m) { mouseModeReq_.store((int)m); }
+    void SetSysKeysMode(SysKeysMode m) { sysKeysModeReq_.store((int)m); }
+    void SetDispMode(int m) { dispMode_.store(m); }
+    void SetChromeOver(bool on) { chromeOver_.store(on); }
+    void SetAppKind(AppKind k) { appKind_.store((int)k); }
+
 private:
     static LRESULT CALLBACK SinkProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+    static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wp, LPARAM lp);
     void Run();
     void Tick();
     void OnRawInput(LPARAM lp);
     void OnButtons(unsigned short flags, short wheelDelta);
     void OnKey(const RAWKEYBOARD& kb);
+    void HandleHookedKey(WPARAM wparam, bool up, bool ext);
+    void EmitPageClick(bool down);
+    void OnShortcutToggleCapture();
     void EnterLock();
     void ExitLock(const char* why);
     // 任务 A：键盘状态（全部只在 input 线程读写）
     unsigned char ModifierMask() const;
     void SendKey(int vk, bool down, bool ext);
     void ReleaseAllKeys(const char* why);
+    void ReleaseAllButtons();
+    // 0.6-B1 智能档：按 A 卡 04 的 8 个信号与固定顺序求值并写一行日志。
+    struct SmartDecision { bool relative = false; const char* reason = ""; int fallback = 0; bool valid = false; };
+    SmartDecision EvalSmart(bool* full, bool* cursorIn, bool* focused, bool* locked, int* appOut, bool* clicked) const;
+    void LogSmart(const SmartDecision& d, bool full, bool cursorIn, bool focused, bool locked, int app, bool clicked);
 
     bool Active() const;
     // 悬停接管：光标在画面里、overlay 可见、没暂停、没锁定 —— 这时即使宿主没有焦点也发位置。
@@ -143,7 +177,33 @@ private:
     std::atomic<bool> locked_{false};  // 任务 4 的"点击画面进入锁定"；Esc 清它，但不碰串流
     std::atomic<bool> watchOnly_{false};  // 0.2-11 仅观看：true 时任何输入都不发包
     std::atomic<bool> flushReq_{false};  // render 线程要我们松开全部按键（Esc 退出锁定）
-    std::atomic<int> flushWhy_{0};       // 0=Esc 退出锁定，1=断流：只影响补松时打的日志原因
+    std::atomic<int> flushWhy_{0};       // 0=Esc 退出锁定，1=断流，2=进入仅观看，3=快捷键/模式切换
+
+    // 0.6-B1：请求态（stdin/主线程写）与 input 线程落地态
+    std::atomic<int> mouseModeReq_{(int)MouseMode::Smart};
+    std::atomic<int> mouseMode_{(int)MouseMode::Smart};
+    std::atomic<int> sysKeysModeReq_{(int)SysKeysMode::Off};
+    std::atomic<int> sysKeysMode_{(int)SysKeysMode::Off};
+    std::atomic<int> dispMode_{0};
+    std::atomic<bool> chromeOver_{false};
+    std::atomic<int> appKind_{(int)AppKind::Unknown};
+    std::atomic<bool> sysKeysCaptureActive_{false};
+    std::atomic<bool> smartRelative_{false};      // 智能档本次求值落在相对档（input 线程）
+    const char* lastSmartReason_ = "";
+    bool lastSmartRelative_ = false;
+    bool lastSmartFallback_ = false;
+    bool smartLogged_ = false;
+    bool clickedInPicture_ = false;   // S7：本轮会话在画面内按过左键（排除 chrome 浮层）
+    bool pendingCapture_ = false;     // 未捕获状态下的第一次左键按下被吃掉，等松开进入捕获
+    bool pendingCaptureSmart_ = false;
+    bool pageClickDown_ = false;
+    bool hookKeyDown_[256] = {false};
+    bool hookHandled_[256] = {false};
+    bool winHeld_ = false;
+    bool zComboPrev_ = false;
+    HHOOK kbHook_ = nullptr;
+    bool hideCursorPosted_ = false;
+    double lastModeLogMs_ = 0.0;
 
     mutable std::mutex stMu_;
     Stats st_;

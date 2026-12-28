@@ -1519,24 +1519,58 @@ static int DrSubmit(PDECODE_UNIT du) {
 // There is deliberately no second path: no top-level preview window, no own swapchain host.
 static std::atomic<bool> g_ipcQuit{false};
 
+static HCURSOR BlankPictureCursor() {
+    static HCURSOR h = nullptr;
+    if (!h) {
+        BYTE andMask[32 * 32 / 8];
+        BYTE xorMask[32 * 32 / 8];
+        std::memset(andMask, 0xFF, sizeof(andMask));  // AND=1 / XOR=0 -> 完全透明
+        std::memset(xorMask, 0x00, sizeof(xorMask));
+        h = CreateCursor(GetModuleHandleW(nullptr), 0, 0, 32, 32, andMask, xorMask);
+    }
+    return h;
+}
+
 static LRESULT CALLBACK PictureWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    (void)lp;
     switch (msg) {
         case WM_CLOSE:  // host window closed / process shutting down
             g_quit = true;
             return 0;
+        case WM_MOUSEACTIVATE: {
+            // 0.6-B1：改动前 overlay 是 HTTRANSPARENT，点击落在 Electron 主窗；
+            // 改成 HTCLIENT 后若让 overlay 自己激活，前景会落到本进程窗口，低级键盘钩子在
+            // 同进程目标上收不到输入（实测），系统键捕获会失效。这里把前台还给宿主窗口并
+            // 禁止 overlay 激活，既保持 Electron 的输入焦点，也让钩子能正常拦截。
+            HWND host = GetWindow(hwnd, GW_OWNER);
+            if (host && GetForegroundWindow() != host) SetForegroundWindow(host);
+            return MA_NOACTIVATE;
+        }
         case WM_NCHITTEST: {
-            // 诊断 + 兜底：这个 popup 只负责显示，任何位置都不许截走鼠标。
-            // WS_EX_TRANSPARENT 已经让它穿透，这里再显式返回 HTTRANSPARENT，并把这个窗口的真实
-            // 扩展样式打出来（T07 排查"点击穿透给了网页下面的元素"时要用）。
+            // 0.6-B1：HTTRANSPARENT 的穿透只对同线程窗口有效，跨进程不会把点击交给 Electron 页面
+            // （0.6-A 已证）。改成 HTCLIENT 让画面窗自己收点击，再由 InputPump 把画面内左键
+            // 通过 uipage 行递给主进程 → sendInputEvent 到页面（既有 pointerdown→renderer.lock IPC）。
             static int hits = 0;
-            if (hits < 5) {
+            if (hits < 3) {
                 hits++;
-                std::printf("  overlay HITTEST: exstyle=0x%08lX -> HTTRANSPARENT\n",
+                std::printf("  overlay HITTEST: exstyle=0x%08lX -> HTCLIENT（点击转交页面）\n",
                             (unsigned long)GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
                 std::fflush(stdout);
             }
-            return HTTRANSPARENT;
+            return HTCLIENT;
+        }
+        case WM_SETCURSOR: {
+            if (LOWORD(lp) == HTCLIENT) {
+                // 0.6-B1：画面内按窗口隐藏本机光标（三档统一，只留被控端箭头）。
+                // 不改系统光标表：窗口销毁/进程被硬杀，光标自动恢复可见。
+                if (sml::g_hidePictureCursor.load()) {
+                    HCURSOR blank = BlankPictureCursor();
+                    SetCursor(blank ? blank : nullptr);
+                } else {
+                    SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+                }
+                return TRUE;
+            }
+            break;
         }
         case WM_ERASEBKGND:
             return 1;  // we own every pixel
