@@ -1,5 +1,6 @@
 #include "sml_input.h"
 
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -124,6 +125,183 @@ bool IsExtendedVk(int vk) {
 }
 
 }  // namespace
+
+// 0.6.3-A3：可配置热键（释放鼠标 / 停流）。
+// 全局键位：g_hotkeyRelease / g_hotkeyStop 各一份完整快照（HotkeySpec + 显示文本），
+// 读写都用这把锁；读侧一次拷一整份，不做局部字段拼装。
+namespace {
+std::mutex g_hotkeyMu;
+HotkeySlot g_hotkeyRelease;  // 默认未绑定；smcore_main 启动时按 --key-release / 默认值初始化
+HotkeySlot g_hotkeyStop;
+
+std::string TrimCopy(const std::string& s) {
+    size_t b = 0, e = s.size();
+    while (b < e && std::isspace((unsigned char)s[b])) ++b;
+    while (e > b && std::isspace((unsigned char)s[e - 1])) --e;
+    return s.substr(b, e - b);
+}
+std::string LowerCopy(const std::string& s) {
+    std::string out = s;
+    for (char& c : out) c = (char)std::tolower((unsigned char)c);
+    return out;
+}
+bool IsValidUtf8(const std::string& s) {
+    size_t i = 0;
+    while (i < s.size()) {
+        const unsigned char c = (unsigned char)s[i];
+        int n = 0;
+        if (c < 0x80) n = 1;
+        else if ((c & 0xE0) == 0xC0) n = 2;
+        else if ((c & 0xF0) == 0xE0) n = 3;
+        else if ((c & 0xF8) == 0xF0) n = 4;
+        else return false;
+        if (i + (size_t)n > s.size()) return false;
+        for (int k = 1; k < n; ++k) {
+            if (((unsigned char)s[i + k] & 0xC0) != 0x80) return false;
+        }
+        i += (size_t)n;
+    }
+    return true;
+}
+// Windows 窄 argv 来自 ACP（中文系统是 GBK），stdin 管道来自 Node 是 UTF-8；
+// 统一成 UTF-8 再解析，两种入口都能认「空格 / 小键盘 N」。
+std::string ToUtf8IfNeeded(const std::string& s) {
+    if (IsValidUtf8(s)) return s;
+    const int wn = MultiByteToWideChar(CP_ACP, 0, s.c_str(), (int)s.size(), nullptr, 0);
+    if (wn <= 0) return s;
+    std::wstring w((size_t)wn, L'\0');
+    MultiByteToWideChar(CP_ACP, 0, s.c_str(), (int)s.size(), &w[0], wn);
+    const int un = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), wn, nullptr, 0, nullptr, nullptr);
+    if (un <= 0) return s;
+    std::string out((size_t)un, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), wn, &out[0], un, nullptr, nullptr);
+    return out;
+}
+bool AsyncKeyDown(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+bool ModsMatch(const HotkeySpec& s) {
+    const bool ctrl = AsyncKeyDown(VK_CONTROL);
+    const bool alt = AsyncKeyDown(VK_MENU);
+    const bool shift = AsyncKeyDown(VK_SHIFT);
+    const bool win = AsyncKeyDown(VK_LWIN) || AsyncKeyDown(VK_RWIN);
+    return ctrl == s.ctrl && alt == s.alt && shift == s.shift && win == s.win;
+}
+bool HotkeyMatchesVk(const HotkeySlot& slot, int vk) {
+    return slot.enabled && slot.spec.vk != 0 && slot.spec.vk == vk && ModsMatch(slot.spec);
+}
+}  // namespace
+
+bool ParseHotkey(const std::string& expr, HotkeySpec* out, std::string* err, std::string* canon) {
+    auto fail = [&](const char* why) {
+        if (err) *err = why;
+        return false;
+    };
+    if (TrimCopy(expr).empty()) return fail("空表达式");
+    const std::string u8 = ToUtf8IfNeeded(expr);
+    HotkeySpec spec;
+    bool ctrl = false, alt = false, shift = false, win = false;
+    int mainVk = 0;
+    std::string mainName;
+    size_t pos = 0;
+    while (true) {
+        const size_t plus = u8.find('+', pos);
+        const std::string rawTok = (plus == std::string::npos) ? u8.substr(pos) : u8.substr(pos, plus - pos);
+        const std::string tok = TrimCopy(rawTok);
+        // "+" 两侧不能是空项（ABC++ / 开头或结尾的 + 都不接受）；前后多余空格已由 TrimCopy 容错。
+        if (tok.empty()) return fail("键位格式错误（空项）");
+        const std::string low = LowerCopy(tok);
+        if (low == "ctrl" || low == "control") ctrl = true;
+        else if (low == "alt") alt = true;
+        else if (low == "shift") shift = true;
+        else if (low == "win" || low == "meta" || low == "super") win = true;
+        else {
+            if (mainVk != 0) return fail("只能有一个主键");
+            int vk = 0;
+            std::string name;
+            if (low == "enter" || low == "return") { vk = VK_RETURN; name = "Enter"; }
+            else if (low == "esc" || low == "escape") { vk = VK_ESCAPE; name = "Esc"; }
+            else if (low == "delete" || low == "del") { vk = VK_DELETE; name = "Delete"; }
+            else if (low == "tab") { vk = VK_TAB; name = "Tab"; }
+            else if (low == "backspace") { vk = VK_BACK; name = "Backspace"; }
+            else if (low == "空格" || low == "space") { vk = VK_SPACE; name = "空格"; }
+            else if (low == "caps lock" || low == "capslock" || low == "caps_lock") { vk = VK_CAPITAL; name = "Caps Lock"; }
+            else if (low == "`" || low == "backquote" || low == "grave") { vk = VK_OEM_3; name = "`"; }
+            else if (low == "小键盘 enter" || low == "小键盘enter" || low == "numpad enter" || low == "numpadenter") {
+                vk = VK_RETURN; name = "Enter";
+            } else if (low.size() >= 2 && low[0] == 'f') {
+                // F1..F24
+                char* endp = nullptr;
+                const long n = std::strtol(low.c_str() + 1, &endp, 10);
+                if (endp && *endp == '\0' && n >= 1 && n <= 24) {
+                    vk = VK_F1 + (int)n - 1;
+                    name = "F" + std::to_string((int)n);
+                }
+            } else if (low.size() == 1 && low[0] >= 'a' && low[0] <= 'z') {
+                vk = std::toupper((unsigned char)low[0]);
+                name = std::string(1, (char)vk);
+            } else if (low.size() == 1 && low[0] >= '0' && low[0] <= '9') {
+                vk = (int)low[0];
+                name = low;
+            } else if (low.rfind("小键盘", 0) == 0) {
+                std::string rest = TrimCopy(tok.substr(9));  // "小键盘" UTF-8 占 9 字节
+                if (rest.size() == 1 && rest[0] >= '0' && rest[0] <= '9') {
+                    vk = VK_NUMPAD0 + (rest[0] - '0');
+                    name = "小键盘 " + rest;
+                }
+            }
+            if (vk == 0) return fail("无法识别的主键");
+            mainVk = vk;
+            mainName = name;
+        }
+        if (plus == std::string::npos) break;
+        pos = plus + 1;
+        // 末尾的 "+" 会再切出一个空项，由上面的 tok.empty() 统一拒绝。
+    }
+    if (mainVk == 0) return fail("不能只用修饰键");
+    spec.ctrl = ctrl; spec.alt = alt; spec.shift = shift; spec.win = win; spec.vk = mainVk;
+    if (out) *out = spec;
+    if (canon) {
+        std::string t;
+        if (ctrl) t += "Ctrl + ";
+        if (alt) t += "Alt + ";
+        if (shift) t += "Shift + ";
+        if (win) t += "Win + ";
+        t += mainName;
+        *canon = t;
+    }
+    return true;
+}
+
+bool SetHotkeyRelease(const std::string& expr, std::string* err) {
+    HotkeySpec spec; std::string canon;
+    if (!ParseHotkey(expr, &spec, err, &canon)) return false;
+    std::lock_guard<std::mutex> g(g_hotkeyMu);
+    g_hotkeyRelease.enabled = true;
+    g_hotkeyRelease.spec = spec;
+    g_hotkeyRelease.text = canon;
+    return true;
+}
+bool SetHotkeyStop(const std::string& expr, std::string* err) {
+    HotkeySpec spec; std::string canon;
+    if (!ParseHotkey(expr, &spec, err, &canon)) return false;
+    std::lock_guard<std::mutex> g(g_hotkeyMu);
+    g_hotkeyStop.enabled = true;
+    g_hotkeyStop.spec = spec;
+    g_hotkeyStop.text = canon;
+    return true;
+}
+HotkeySlot GetHotkeyRelease() {
+    std::lock_guard<std::mutex> g(g_hotkeyMu);
+    return g_hotkeyRelease;
+}
+HotkeySlot GetHotkeyStop() {
+    std::lock_guard<std::mutex> g(g_hotkeyMu);
+    return g_hotkeyStop;
+}
+bool MatchHotkey(const HotkeySpec& spec) {
+    if (spec.vk == 0) return false;
+    if (!AsyncKeyDown(spec.vk)) return false;
+    return ModsMatch(spec);
+}
 
 unsigned char InputPump::ModifierMask() const {
     unsigned char m = 0;
@@ -880,20 +1058,20 @@ void InputPump::Tick() {
 
     // 0.6.2-D2：已撤掉 Ctrl+Alt+Shift+Z 捕获/释放快捷键（与 Ctrl+Alt+Enter 重叠），Z 组合恢复为普通按键转发。
 
-    // 0.6.2-D1：快捷键 Ctrl+Alt+Enter = 强制释放鼠标。任何档位任何时刻都生效（含锁定中）。
-    //   第一次按：补松按键/按钮 + 若在捕获中立刻 ExitLock（原因 Ctrl+Alt+Enter）+ locked_=false +
+    // 0.6.3-A3：释放鼠标键位改为从配置读（默认 Ctrl+Alt+Enter，与旧行为一致）。
+    // 任何档位任何时刻都生效（含锁定中）；修饰键必须完全一致，取上升沿（caeComboPrev_）。
+    //   第一次按：补松按键/按钮 + 若在捕获中立刻 ExitLock + locked_=false +
     //             userReleasedInMode_=true（本档内不再自动重新捕获）；
     //   再按一次：清除释放标志（恢复捕获/绝对发送），等效于「画面内左键点击」。
     {
-        const bool combo = (GetAsyncKeyState(VK_CONTROL) & 0x8000) &&
-                           (GetAsyncKeyState(VK_MENU) & 0x8000) &&
-                           (GetAsyncKeyState(VK_RETURN) & 0x8000);
+        const sml::HotkeySlot relHk = GetHotkeyRelease();
+        const bool combo = relHk.enabled && MatchHotkey(relHk.spec);
         if (combo && !caeComboPrev_) {
             if (userReleasedInMode_) {
                 userReleasedInMode_ = false;
                 needLockNow_.store(true);
                 needPosSync_.store(true);
-                LOGI("input: 快捷键 Ctrl+Alt+Enter（再次按下） -> 清除本档释放标志，恢复自动捕获/绝对发送");
+                LOGI("input: 快捷键 %s（再次按下） -> 清除本档释放标志，恢复自动捕获/绝对发送", relHk.text.c_str());
             } else {
                 const int mmNow = mouseMode_.load();
                 userReleasedInMode_ = true;
@@ -901,12 +1079,14 @@ void InputPump::Tick() {
                 locked_.store(false);
                 ReleaseAllButtons();
                 if (lockApplied_.load()) {
-                    ExitLock("Ctrl+Alt+Enter");
+                    ExitLock(relHk.text.c_str());
                     lockApplied_.store(false);
                 }
-                LOGI("input: 快捷键 Ctrl+Alt+Enter -> 强制释放鼠标（mouseMode=%s，本档内不再自动捕获，"
-                     "直到再按一次 Ctrl+Alt+Enter 或点击画面）",
-                     mmNow == (int)MouseMode::Smart ? "smart" : (mmNow == (int)MouseMode::Host ? "host" : "client"));
+                LOGI("input: 快捷键 %s -> 强制释放鼠标（mouseMode=%s，本档内不再自动捕获，"
+                     "直到再按一次 %s 或点击画面）",
+                     relHk.text.c_str(),
+                     mmNow == (int)MouseMode::Smart ? "smart" : (mmNow == (int)MouseMode::Host ? "host" : "client"),
+                     relHk.text.c_str());
             }
         }
         caeComboPrev_ = combo;
@@ -1392,11 +1572,12 @@ LRESULT CALLBACK InputPump::LowLevelKeyboardProc(int nCode, WPARAM wp, LPARAM lp
     const bool up = (wp == WM_KEYUP || wp == WM_SYSKEYUP);
     const int vk = NormalizeVk(rawVk);
     const bool ext = ((ks->flags & LLKHF_EXTENDED) != 0) || IsExtendedVk(vk);
-    // 0.6.2-D1：Ctrl+Alt+Enter（本机「强制释放鼠标」热键）在低级钩子路径同样剔除：
-    // 不转发主机（避免主机收到回车误触发），也不留给本机（吞掉）。
-    if (vk == VK_RETURN && (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0 &&
-        (GetAsyncKeyState(VK_MENU) & 0x8000) != 0) {
-        return 1;
+    // 0.6.3-A3：释放鼠标 / 停流键位从配置读；仅当按键组合与当前两个热键之一完全匹配时才剔除
+    // （修饰键多按少按都不算），其余一律正常转发。
+    {
+        const HotkeySlot rel = GetHotkeyRelease();
+        const HotkeySlot stop = GetHotkeyStop();
+        if (HotkeyMatchesVk(rel, vk) || HotkeyMatchesVk(stop, vk)) return 1;
     }
     // 0.6-B1：只有系统快捷键本身（Win/Alt+Tab/Alt+Esc/Alt+F4/Ctrl+Esc/菜单键）以及
     // 已被 Win/系统键按住后的连带按键才在本地吞掉并转发主机；普通键继续走 raw input。
@@ -1423,12 +1604,13 @@ void InputPump::OnKey(const RAWKEYBOARD& kb) {
     const bool isWin = IsWinKeyVk(rawVk);
     const bool winPhysDown = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
 
-    // 0.6.2-D1：带 Ctrl+Alt 修饰的 Enter 是本机「强制释放鼠标」热键（Tick 里轮询），
-    // 必须从键盘转发链里剔除，不能发给主机（否则主机收到回车误触发）。
+    // 0.6.3-A3：与当前释放 / 停流热键完全匹配的按键从转发链剔除（修饰键完全一致才算）；
+    // Ctrl+Alt+Shift+Enter、Ctrl+Enter 等不再被当释放键吞掉，照常转发。
     // 不记账：按下被丢，抬起时 keyDown_[vk] 为假自然也不会发。
-    if (vk == VK_RETURN && (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0 &&
-        (GetAsyncKeyState(VK_MENU) & 0x8000) != 0) {
-        return;
+    {
+        const HotkeySlot rel = GetHotkeyRelease();
+        const HotkeySlot stop = GetHotkeyStop();
+        if (HotkeyMatchesVk(rel, vk) || HotkeyMatchesVk(stop, vk)) return;
     }
 
     if (hookHandled_[vk]) {

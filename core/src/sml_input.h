@@ -25,6 +25,30 @@
 
 namespace sml {
 
+// 0.6.3-A3：可配置热键（释放鼠标 / 停流）。表达式与页面 normHotkey 同一份用户数据：
+// " + " 连接，修饰键 Ctrl/Alt/Shift/Win 顺序与大小写无关；主键见 ParseHotkey。
+struct HotkeySpec {
+    bool ctrl = false;
+    bool alt = false;
+    bool shift = false;
+    bool win = false;
+    int vk = 0;
+};
+struct HotkeySlot {
+    bool enabled = false;  // false = 未绑定（永远不命中）；默认键位由 smcore_main 启动时设好
+    HotkeySpec spec;
+    std::string text;      // 规范化后的显示文本（日志/提示直接用这一份）
+};
+// 解析失败（空串/纯修饰键/无法识别的主键/多个主键）返回 false 并写 err；成功时写规范化文本。
+bool ParseHotkey(const std::string& expr, HotkeySpec* out, std::string* err, std::string* canon);
+// 全局键位读写：写侧整体替换一份（IpcReader/启动参数），读侧每次取一份完整快照，不做局部字段拼装。
+bool SetHotkeyRelease(const std::string& expr, std::string* err);
+bool SetHotkeyStop(const std::string& expr, std::string* err);
+HotkeySlot GetHotkeyRelease();
+HotkeySlot GetHotkeyStop();
+// 轮询用：修饰键状态与配置完全一致（多按少按都不算）且主键按着才命中。
+bool MatchHotkey(const HotkeySpec& spec);
+
 // ClipCursor 是桌面级设置，实测被强杀的进程不会把它放开（光标会永久夹在卡片里）。
 // 所以进锁时顺带起一个独立的小守护进程：父进程一消失就放开裁剪、并把系统光标方案还原
 // （0.6-B1：旧版用 SetSystemCursor 全局替换过系统光标，硬杀会留下透明光标；守护这里

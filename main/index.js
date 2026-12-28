@@ -1613,6 +1613,19 @@ function writeInputPrefs(sess) {
 function pushInputPrefsAll() {
   for (const s of sessions.values()) writeInputPrefs(s);
 }
+// 0.6.3-A3：改键不重连即时生效——向所有活跃会话的 core stdin 写一行热键更新（管道断忽略）。
+const HOTKEY_RELEASE_DEFAULT = 'Ctrl + Alt + Enter';
+const HOTKEY_STOP_DEFAULT = 'Ctrl + Alt + Shift + Q';
+function hotkeyValOf(opts, key) {
+  return String((opts && opts[key]) || (key === 'keyRelease' ? HOTKEY_RELEASE_DEFAULT : HOTKEY_STOP_DEFAULT));
+}
+function pushHotkeyPrefsAll(which, value) {
+  for (const s of sessions.values()) {
+    if (!s || !s.proc || !s.proc.stdin || !s.proc.stdin.writable) continue;
+    try { s.proc.stdin.write(`hotkey ${which} ${value}\n`); } catch { /* 管道已断，忽略 */ }
+  }
+  writeRenderLog(`HOTKEY push ${which}="${value}" sessions=${sessions.size}`);
+}
 function writeChromeOver(on) {
   for (const s of sessions.values()) {
     if (s.proc && s.proc.stdin && s.proc.stdin.writable) {
@@ -1952,6 +1965,7 @@ function handleSessionSignals(key, sess, status) {
 /** proc 意外退出（exit 处理器里 sessions 仍持有该 sess）。
  *  返回 true = 已被重连流程接管，调用方不要再推通用 exited 状态。 */
 function handleUnexpectedExit(key, sess, code, logTail) {
+  if (sess.userStopEvt) return false; // 0.6.3-A3：用户按停流键，绝不自动重连
   if (reconnectJobs.has(key)) {
     // 自动尝试中的进程退出：交给 job 的 readiness 竞速判失败，不另起 job。
     if (sess.readyReject) { try { sess.readyReject(new Error(`exit code ${code}`)); } catch { /* ignore */ } }
@@ -3178,6 +3192,17 @@ function registerIpc() {
     const noAudio = [...sessions.keys()].some((k) => k !== key);
     if (noAudio) args.push('--no-audio');
 
+    // 0.6.3-A3：释放鼠标 / 停流键位（设置页同一份字符串，改键不重连由 render 侧 stdin 热更新）。
+    // 清空/缺省时回落出厂默认，和界面 normHotkey 的默认值保持一致。
+    {
+      const cAllHk = configStore ? configStore.get() : null;
+      const cOptsHk = (cAllHk && cAllHk.opts) || {};
+      const keyReleaseVal = String((opts && opts.keyRelease) || cOptsHk.keyRelease || 'Ctrl + Alt + Enter');
+      const keyStopVal = String((opts && opts.keyStop) || cOptsHk.keyStop || 'Ctrl + Alt + Shift + Q');
+      args.push('--key-release', keyReleaseVal, '--key-stop', keyStopVal);
+      writeRenderLog(`HOTKEY key-release="${keyReleaseVal}" key-stop="${keyStopVal}"`);
+    }
+
     const logPath = sessionLogPath(key);
     // 安装版的日志目录在 userData 下，第一次跑还不存在
     try {
@@ -3203,6 +3228,7 @@ function registerIpc() {
       statusTimer: null,
       lastStatusJSON: '',
       stopReason: null, // 0.2-04：主动停会话时由 stopSession 打 user/reconnect
+      userStopEvt: false, // 0.6.3-A3：收到 core 的 EVT user-stop（用户按停流键），绝不允许自动重连
       readyPromise: null, // 自动重连单次尝试等首帧；手动重连不竞速
       readyResolve: null,
       readyReject: null,
@@ -3245,6 +3271,19 @@ function registerIpc() {
         // 0.6-B1：画面窗把真实点击递过来 → 页面收到等价鼠标事件（页面点击计数 +1）。
         const pm = /^uipage (down|up)$/.exec(line);
         if (pm) pageClickAtCursor(pm[1] === 'down');
+        // 0.6.3-A3：用户按停流键。core 先打独立结构化事件 EVT user-stop，再走退出流程；
+        // 禁止用匹配日志字符串识别用户停流（日志里的键位是动态文本）。
+        // 命中立即：标记用户主动停 → 取消自动重连 → stopSession（stopReasonFor 归 user）→ 留日志 → 通知页面关标签。
+        if (/^EVT user-stop$/.test(line)) {
+          sess.userStopEvt = true;
+          cancelAutoReconnect(key);
+          const stopP = stopSession(key, 'user-stopfkey');
+          writeRenderLog(`user-stop(${key}) EVT user-stop 收到：按用户主动停流处理（stopReason=user，不自动重连）`);
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('render:user-stop', { key });
+          }
+          Promise.resolve(stopP).catch(() => { /* 收尾失败不影响用户主动停流语义 */ });
+        }
         // 0.6-B2：核心手柄列表变化（插入/拔出/多手柄切换）实时推给界面
         if (line.startsWith('PADS ')) {
           try {
@@ -3356,6 +3395,20 @@ function registerIpc() {
       appLog('INFO', `render:mount 退出 key=${key} code=${code} signal=${signal}`);
       try { fs.closeSync(sess.logFd); } catch { /* already closed */ }
       const cur = sessions.get(key);
+      if (sess.userStopEvt) {
+        // 0.6.3-A3：用户主动按停流键。即使 stopSession 因会话已摘表而提前返回（或还没来得及摘表），
+        // 这里也按「用户主动停」收口，绝不进 handleUnexpectedExit / 自动重连。
+        cancelAutoReconnect(key);
+        if (cur === sess) {
+          sess.stopReason = sess.stopReason || stopReasonFor('user-stopfkey');
+          sessions.delete(key);
+          if (sess.statusTimer) clearInterval(sess.statusTimer);
+          if (sess.av1Timer) { clearTimeout(sess.av1Timer); sess.av1Timer = null; }
+          if (sess.readyReject) { try { sess.readyReject(new Error('user-stop')); } catch { /* ignore */ } }
+          writeRenderLog(`user-stop(${key}) exit 兜底：按用户主动停流收尾（stopReason=${sess.stopReason}，不自动重连）`);
+        }
+        return;
+      }
       if (cur !== sess) return;   // 已被 stopSession 摘掉，别二次清理
       // 0.3-06l-BUSY：core 被外部弄掉（信号 / 非 0 退出）也记一次「自己刚弄掉 core」，
       // 让紧接着的自动重连在 mount 前先等主机回落；主动停的（stopReason 有值）不算。
@@ -3559,6 +3612,13 @@ function registerIpc() {
         normalizeSysKeysMode(bOpts.captureSysKeysMode) !== normalizeSysKeysMode(nOpts.captureSysKeysMode) ||
         JSON.stringify(gamepadPrefsFromConfig(before)) !== JSON.stringify(gamepadPrefsFromConfig(next))) {
       pushInputPrefsAll();
+    }
+    // 0.6.3-A3：释放鼠标 / 停流键位变更立刻写给运行中的 core，串流中改键即时生效、不重连。
+    if (hotkeyValOf(bOpts, 'keyRelease') !== hotkeyValOf(nOpts, 'keyRelease')) {
+      pushHotkeyPrefsAll('release', hotkeyValOf(nOpts, 'keyRelease'));
+    }
+    if (hotkeyValOf(bOpts, 'keyStop') !== hotkeyValOf(nOpts, 'keyStop')) {
+      pushHotkeyPrefsAll('stop', hotkeyValOf(nOpts, 'keyStop'));
     }
     // 0.2-09b：密码或设备名变了就立刻把验证材料推给 core，不用重启服务。
     // 0.3-45 B2：改密码时 core 已存旧 verifier，必须用旧密码做 current_password 校验。

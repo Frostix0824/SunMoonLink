@@ -33,6 +33,7 @@ bool LogOpenConsole();
 #include <tlhelp32.h>
 
 #include <algorithm>
+#include <cctype>
 #include <atomic>
 #include <chrono>
 #include <cmath>   // 0.3-16：p95 取整用 ceil
@@ -1732,6 +1733,44 @@ static void IpcReader(sml::EmbedHost* embed) {
             if (sml::InputPump* p = g_inputPump.load()) p->SetDispMode(m);
             std::printf("  ipc disp -> %s（只换呈现形态，会话不变）\n", name);
             std::fflush(stdout);
+        } else if (line.rfind("hotkey ", 0) == 0) {
+            // 0.6.3-A3：串流中改键即时生效（主进程 config:set 写一行）。
+            //   格式：hotkey release <expr> / hotkey stop <expr>
+            // 解析失败打 error、保持原键位、不影响串流；不许静默退回某个默认值。
+            auto trim = [](const std::string& s) {
+                size_t b = 0, e = s.size();
+                while (b < e && std::isspace((unsigned char)s[b])) ++b;
+                while (e > b && std::isspace((unsigned char)s[e - 1])) --e;
+                return s.substr(b, e - b);
+            };
+            const bool isRel = (line == "hotkey release") || (line.rfind("hotkey release ", 0) == 0);
+            const bool isStop = (line == "hotkey stop") || (line.rfind("hotkey stop ", 0) == 0);
+            if (isRel) {
+                const std::string expr = (line.size() >= 15) ? trim(line.substr(15)) : std::string();
+                std::string err;
+                if (sml::SetHotkeyRelease(expr, &err)) {
+                    const sml::HotkeySlot s = sml::GetHotkeyRelease();
+                    std::printf("  ipc hotkey release -> %s\n", s.text.c_str());
+                } else {
+                    const sml::HotkeySlot cur = sml::GetHotkeyRelease();
+                    std::printf("  ipc hotkey release error: %s（保持原键位 %s）\n", err.c_str(), cur.text.c_str());
+                }
+                std::fflush(stdout);
+            } else if (isStop) {
+                const std::string expr = (line.size() >= 12) ? trim(line.substr(12)) : std::string();
+                std::string err;
+                if (sml::SetHotkeyStop(expr, &err)) {
+                    const sml::HotkeySlot s = sml::GetHotkeyStop();
+                    std::printf("  ipc hotkey stop -> %s\n", s.text.c_str());
+                } else {
+                    const sml::HotkeySlot cur = sml::GetHotkeyStop();
+                    std::printf("  ipc hotkey stop error: %s（保持原键位 %s）\n", err.c_str(), cur.text.c_str());
+                }
+                std::fflush(stdout);
+            } else {
+                std::printf("  ipc hotkey error: 未知目标（只接受 release / stop）\n");
+                std::fflush(stdout);
+            }
         } else if (line.rfind("quit", 0) == 0) {
             std::printf("  ipc quit -> 收尾\n");
             std::fflush(stdout);
@@ -2085,13 +2124,21 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             g_inputPump.store(&input);   // 供 stdin 的 lock / unlock 使用（任务 5 接线也走这里）
             input.SetPaused(&g_paused);  // 画面暂停期间停发但不补松
             input.SetHover(&g_hover);    // 悬停接管：没有焦点也能动光标
+            const sml::HotkeySlot relHkPrint = sml::GetHotkeyRelease();
+            const sml::HotkeySlot stopHkPrint = sml::GetHotkeyStop();
             std::printf("  输入线程已启动: 鼠标三档 + 键盘 + 悬停接管（独立线程）\n"
-                        "  热键: Ctrl+Alt+Enter 释放鼠标 | Ctrl+Alt+Shift+Q 停流\n");
+                        "  热键: %s 释放鼠标 | %s 停流\n",
+                        relHkPrint.text.c_str(), stopHkPrint.text.c_str());
         } else {
             std::printf("  输入线程启动失败: %s（画面照常，暂时不能操作主机）\n", ierr.c_str());
         }
     }
-    std::printf("  热键: Ctrl+Alt+Enter = 释放鼠标 | Ctrl+Alt+Shift+Q = 停流 + 解锁\n");
+    {
+        const sml::HotkeySlot relHkPrint = sml::GetHotkeyRelease();
+        const sml::HotkeySlot stopHkPrint = sml::GetHotkeyStop();
+        std::printf("  热键: %s = 释放鼠标 | %s = 停流 + 解锁\n",
+                    relHkPrint.text.c_str(), stopHkPrint.text.c_str());
+    }
     std::fflush(stdout);
     // 0.6-B2：手柄采集线程。音频已在前面 LiStartConnection 阶段初始化好（先把音频跑通再接管手柄）。
     ApplyGamepadWants();
@@ -2121,23 +2168,24 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         }
         if (g_quit) break;
 
-        // 热键：Ctrl+Alt+Shift+Q = 停流 + 解锁；Ctrl+Alt+Enter = 强制释放鼠标（在输入线程轮询，见 sml_input.cpp）。
+        // 0.6.3-A3：热键从配置读：停流 = g_hotkeyStop（等价于原 Ctrl+Alt+Shift+Q），释放鼠标在输入线程轮询。
         // 0.6.2-D2：已撤掉 Esc 解锁——Esc 纯转发给被控端，本机不再因 Esc 解锁。
         // 画面窗口是穿透的、永远拿不到焦点，所以只能轮询键盘状态，这样不管谁在前台都有效。
-    {
-        static bool comboPrev = false;
-        const bool combo = (GetAsyncKeyState(VK_CONTROL) & 0x8000) &&
-                           (GetAsyncKeyState(VK_MENU) & 0x8000) &&
-                           (GetAsyncKeyState(VK_SHIFT) & 0x8000) &&
-                           (GetAsyncKeyState('Q') & 0x8000);
-        if (combo && !comboPrev) {
-            std::printf("  收到 Ctrl+Alt+Shift+Q -> 停流并解锁\n");
-            std::fflush(stdout);
-            g_quit = true;
-            break;
+        {
+            static bool comboPrev = false;
+            const sml::HotkeySlot stopHk = sml::GetHotkeyStop();
+            const bool combo = stopHk.enabled && sml::MatchHotkey(stopHk.spec);
+            if (combo && !comboPrev) {
+                // 先发结构化事件（独立前缀，主进程按整行匹配识别用户停流），再走原有退出流程。
+                std::printf("EVT user-stop\n");
+                std::fflush(stdout);
+                std::printf("  收到 %s -> 停流并解锁\n", stopHk.text.c_str());
+                std::fflush(stdout);
+                g_quit = true;
+                break;
+            }
+            comboPrev = combo;
         }
-        comboPrev = combo;
-    }
 
         // 收帧超时心跳：每 500ms 看一眼。
         //   2 秒没帧 -> 暂停（停发输入，绝不补松：抖几秒就松掉用户按着的 W，人物停下比卡一下更糟）
@@ -4189,6 +4237,9 @@ int main(int argc, char** argv) {
     std::string audioChannels = "stereo";  // --audio-channels stereo|5.1|7.1
     bool audioProbe = false;      // --audio-probe：探测本机默认播放设备 2/6/8 声道打开能力后退出
     int initStress = 0;           // --init-stress N：循环建立/销毁会话，统计初始化耗时
+    // 0.6.3-A3：释放鼠标 / 停流键位（设置页同一份字符串；不传时按旧写死值，老调用方行为不变）
+    std::string keyReleaseExpr = "Ctrl + Alt + Enter";
+    std::string keyStopExpr = "Ctrl + Alt + Shift + Q";
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -4235,6 +4286,8 @@ int main(int argc, char** argv) {
         }
         else if (!std::strcmp(a, "--audio-channels")) audioChannels = next();
         else if (!std::strcmp(a, "--audio-probe")) audioProbe = true;
+        else if (!std::strcmp(a, "--key-release")) keyReleaseExpr = next();
+        else if (!std::strcmp(a, "--key-stop")) keyStopExpr = next();
         else if (!std::strcmp(a, "--init-stress")) initStress = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--init-stall")) g_initStallMs.store(std::atoll(next().c_str()));
         else if (!std::strcmp(a, "--appid")) appId = std::atoi(next().c_str());
@@ -4280,6 +4333,7 @@ int main(int argc, char** argv) {
                         "                 [--audio-channels stereo|5.1|7.1]  声道（默认 stereo）\n"
                         "                 [--audio-probe]       探测本机默认播放设备 2/6/8 声道打开能力后退出（打印 AUDIOCAP）\n"
                         "                 [--codec auto|av1|hevc|h264] [--codec-order av1,hevc,h264] [--color 420|444]\n"
+                        "                 [--key-release <expr>] [--key-stop <expr>]  热键键位（默认 Ctrl + Alt + Enter / Ctrl + Alt + Shift + Q）\n"
                         "                 [--codec-caps-cache 0xNNNN]  主机不报 codecModes 时的兜底值（主进程按指纹存的）\n"
                         "                 [--follow-display 1]  跟随被控端：按主机当前屏幕模式（/serverinfo 的\n"
                         "                            FsDisplayModes）请求宽高；拿不到就退回 1920×1080。此档不传 --fps\n"
@@ -4291,7 +4345,7 @@ int main(int argc, char** argv) {
                         "  --bitrate-video 把 --bitrate 当「视频码率」，客户端按 Sunshine 的扣减规则\n"
                         "            反算控制值（--bitrate 20000 → 发 26265 → 主机 Streaming bitrate 20000000）\n"
                         "  --child-of 画面挂进宿主窗口，这是唯一的呈现路径；槽位初值用 --slot-rect，\n"
-                        "            之后由 stdin 的 rect x y w h 跟随。停流用 Ctrl+Alt+Shift+Q\n"
+                        "            之后由 stdin 的 rect x y w h 跟随。停流用 <当前键位>（默认 Ctrl+Alt+Shift+Q）\n"
                         "  --seconds 串流最长秒数，默认 0 = 不限时；基准/测试想限时才显式传\n"
                         "            之后由 stdin 的 rect x y w h 跟随。Q/Esc 直接退出并走 /cancel\n");
             if (helpAll) {
@@ -4306,6 +4360,26 @@ int main(int argc, char** argv) {
             }
             return 0;
         }
+    }
+
+    // 0.6.3-A3：释放鼠标 / 停流键位。启动参数传了非法表达式时不静默接受：打 error 并保持默认键位
+    // （stdin 热更新遇到非法表达式则保持原键位，见 IpcReader 的 hotkey 分支）。
+    {
+        std::string hkErr;
+        if (!sml::SetHotkeyRelease(keyReleaseExpr, &hkErr)) {
+            std::printf("  --key-release 解析失败（%s），保持默认 Ctrl + Alt + Enter\n", hkErr.c_str());
+            std::fflush(stdout);
+            sml::SetHotkeyRelease("Ctrl + Alt + Enter", nullptr);
+        }
+        if (!sml::SetHotkeyStop(keyStopExpr, &hkErr)) {
+            std::printf("  --key-stop 解析失败（%s），保持默认 Ctrl + Alt + Shift + Q\n", hkErr.c_str());
+            std::fflush(stdout);
+            sml::SetHotkeyStop("Ctrl + Alt + Shift + Q", nullptr);
+        }
+        const sml::HotkeySlot relHk = sml::GetHotkeyRelease();
+        const sml::HotkeySlot stopHk = sml::GetHotkeyStop();
+        std::printf("  热键键位: 释放鼠标=%s | 停流=%s\n", relHk.text.c_str(), stopHk.text.c_str());
+        std::fflush(stdout);
     }
 
     // 0.4-B：音频实现在进任何串流/重试循环之前定死（默认 official；legacy 本版保留可回退，

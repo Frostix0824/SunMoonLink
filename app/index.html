@@ -3498,6 +3498,27 @@ const tabIdByKey = (key) => {
   const t = curTab();
   return (t && sessKeyOf(t.id) === key) ? t.id : null;
 };
+/* 0.6.3-A3：关闭标签的唯一处理函数。标签关闭按钮（closetab）与 render:user-stop（快捷键停流）都走这里，
+   不新写第二套卸载逻辑。返回 true 表示确实关掉了一个标签。 */
+async function closeTabById(id){
+  const idx = S.tabs.findIndex(t=>t.id===id);
+  if(idx < 0) return false;
+  // 关的是当前正在看的标签：先把这一路串流停掉（smcore 退出、主机回 FREE），再关标签。
+  // 顺序不能反——标签没了 slot 就没了，再卸就找不到挂载点。
+  const tb2 = S.tabs[idx];
+  await releaseControl(tb2);              // 断开串流：控制权先还回去（release 三个时机之一）
+  VIDEO.dead.delete(id);
+  if(VIDEO.noticeTabId === id) setLinkNotice('', 0);   // V6b V2：关掉贴着自己状态的标签，提示一起走
+  if(VIDEO.sessions.has(id)) await videoUnmount(id);
+  S.tabs.splice(idx,1);
+  if(S.active === id){
+    S.remote = false; clearInterval(S.timerId);
+    S.active = S.tabs.length ? S.tabs[Math.max(0, idx-1)].id : null;
+    const nt = curTab(); if(nt) S.cur = nt.dev;
+  }
+  render();
+  return true;
+}
 function reconnectBtn(show, text){
   const btn = document.getElementById('videoReconnect');
   if(btn){ btn.style.display = show ? '' : 'none'; if(text) btn.textContent = text; }
@@ -5313,6 +5334,13 @@ function saveKey(){
   const cand = normHotkey(raw);
   if(!cand){ toast('先按一个键'); return; }
   if(cand === 'Ctrl + Alt + Delete'){ toast('Ctrl+Alt+Del 是系统保留键，不能绑定'); return; }
+  // 0.6.3-A3：释放鼠标 / 停流会被 core 常态轮询，纯修饰键（左/右 Ctrl、Alt、Shift、Win 或其组合）
+  // 会被常态按下触发，直接拒绝保存。
+  if(key === 'keyRelease' || key === 'keyStop'){
+    const toks = cand.split('+').map(s=>s.trim()).filter(Boolean);
+    const pureMod = toks.length > 0 && toks.every(t=>/^(?:(?:左|右)\s*)?(?:Ctrl|Alt|Shift|Win)$/i.test(t));
+    if(pureMod){ toast('释放鼠标/停流不能只用修饰键，会被常态按下触发'); return; }
+  }
   for(const ok of Object.keys(HOTKEYS)){
     if(ok === key) continue;
     const ov = normHotkey(opt(ok, HOTKEYS[ok][1]));
@@ -6103,23 +6131,7 @@ document.addEventListener('click', async e=>{
   }
 
   if(act==='closetab'){
-    const id = Number(el.dataset.id);
-    const idx = S.tabs.findIndex(t=>t.id===id);
-    if(idx < 0) return;
-    // 关的是当前正在看的标签：先把这一路串流停掉（smcore 退出、主机回 FREE），再关标签。
-    // 顺序不能反——标签没了 slot 就没了，再卸就找不到挂载点。
-    const tb2 = S.tabs[idx];
-    await releaseControl(tb2);              // 断开串流：控制权先还回去（release 三个时机之一）
-    VIDEO.dead.delete(id);
-    if(VIDEO.noticeTabId === id) setLinkNotice('', 0);   // V6b V2：关掉贴着自己状态的标签，提示一起走
-    if(VIDEO.sessions.has(id)) await videoUnmount(id);
-    S.tabs.splice(idx,1);
-    if(S.active === id){
-      S.remote = false; clearInterval(S.timerId);
-      S.active = S.tabs.length ? S.tabs[Math.max(0, idx-1)].id : null;
-      const nt = curTab(); if(nt) S.cur = nt.dev;
-    }
-    render();
+    await closeTabById(Number(el.dataset.id));
     return;
   }
 
@@ -7011,6 +7023,18 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onPads){
 /* 0.2-04：自动重连状态事件（重连中 1/3 + 取消、成功、失败、取消）。 */
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onReconnect){
   window.sunmoon.renderer.onReconnect(onReconnectEvent);
+}
+/* 0.6.3-A3：用户按停流快捷键（core EVT user-stop → 主进程 render:user-stop）。关闭对应标签，
+   复用标签关闭按钮同一份处理函数 closeTabById，不另写卸载逻辑；toast 提示已按快捷键停流。 */
+if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onUserStop){
+  window.sunmoon.renderer.onUserStop((p)=>{
+    const key = p && p.key;
+    if(!key) return;
+    let tid = tabIdByKey(key);
+    if(tid == null){ const t = S.tabs.find(x=>sessKeyOf(x.id) === key); if(t) tid = t.id; }
+    if(tid != null) closeTabById(tid).catch(()=>{});
+    toast('已按快捷键停止串流');
+  });
 }
 
 /* 0.2-23：非致命提示（AV1 首帧超时但判定是链路抖动）。只提示，不停会话、不改记忆，

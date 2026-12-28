@@ -184,6 +184,12 @@ contextBridge.exposeInMainWorld('sunmoon', {
       ipcRenderer.on('render:reconnect', handler);
       return () => ipcRenderer.removeListener('render:reconnect', handler);
     },
+    // 0.6.3-A3：用户按停流快捷键（core 的 EVT user-stop）→ 页面关闭对应标签
+    onUserStop: (cb) => {
+      const handler = (_e, payload) => cb(payload || {});
+      ipcRenderer.on('render:user-stop', handler);
+      return () => ipcRenderer.removeListener('render:user-stop', handler);
+    },
     // 自动化测试用：主进程带 SML_RENDER_AUTOMOUNT=1 启动时会发这个（平时不发）
     onAutomount: (cb) => {
       const handler = () => cb();
