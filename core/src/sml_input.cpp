@@ -781,7 +781,7 @@ void InputPump::Tick() {
             LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button);
         }
         const int why = flushWhy_.exchange(0);
-        ReleaseAllKeys(why == 1 ? "断流" : why == 2 ? "进入仅观看" : "Esc 解锁");
+        ReleaseAllKeys(why == 1 ? "断流" : why == 2 ? "进入仅观看" : why == 3 ? "快捷键/切换档位" : "Esc 解锁");
         std::lock_guard<std::mutex> g(stMu_);
         st_.stuckFixes++;
     }
@@ -790,9 +790,6 @@ void InputPump::Tick() {
         // 失焦必须补松键盘：远端不能留着"某个键按着"的状态（人物会朝一个方向跑不停）。
         // 松开后的 UP 不等 Active()，这条路径先走。
         ReleaseAllKeys("失焦");
-        // Losing focus must also drop the "I sent a press" state only after its release went out,
-        // otherwise the host keeps a button down. Releases are handled before this point (they do
-        // not need Active()), so just forget the drag edge here.
         return;
     }
     if (!Active()) {

@@ -1,0 +1,4 @@
+d1 被控端档（绝对定位）延迟读数记录
+1) 本机 ping 被控端主机 198.51.100.178（直连局域网，非隧道）：4 发 4 收，0% 丢包，RTT <1ms（Minimum/Maximum/Average 均显示 0ms，见 d1_ping_host.txt）。
+2) SunMoonLink 窗口化串流状态栏实时显示：22.2 fps / 8 ms（见 screens/d1_host_statusbar_fps_latency.png，抓取时间 2026-12-28 10:30 左右）。
+3) 说明：被控端档走绝对定位（SendPosition -> LiSendMousePositionEvent），光标位置依赖网络往返；该延迟是网络链路固有代价，按任务卡 4.5 不当作缺陷修复。

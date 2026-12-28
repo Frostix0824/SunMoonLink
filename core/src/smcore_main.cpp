@@ -2036,8 +2036,8 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             g_inputPump.store(&input);   // 供 stdin 的 lock / unlock 使用（任务 5 接线也走这里）
             input.SetPaused(&g_paused);  // 画面暂停期间停发但不补松
             input.SetHover(&g_hover);    // 悬停接管：没有焦点也能动光标
-            std::printf("  输入线程已启动: 绝对模式（overlay 上抓位置 + 按键 + 滚轮，独立线程）\n"
-                        "  相对模式: stdin 发 lock / unlock，或按 Esc 退出锁定\n");
+            std::printf("  输入线程已启动: 鼠标三档 + 键盘 + 悬停接管（独立线程）\n"
+                        "  热键: Esc 退出捕获 | Ctrl+Alt+Shift+Z 捕获/释放鼠标 | Ctrl+Alt+Shift+Q 停流\n");
         } else {
             std::printf("  输入线程启动失败: %s（画面照常，暂时不能操作主机）\n", ierr.c_str());
         }
@@ -3584,25 +3584,44 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                         bool muteHost = true, int panelAudioCfg = AUDIO_CONFIGURATION_STEREO) {
     g_sessionSeq.fetch_add(1);
     ResetVstatWindow();
+    // 0.6-B1：自动重连/重启开始串流前，先把桌面级输入状态兜底还原（裁剪/旧透明光标）。
+    sml::RestoreDesktopInputState("开始串流");
+    g_chromeOverWant.store(false);
     int appId = requestedAppId;
+    int appKind = (int)sml::InputPump::AppKind::Unknown;
+    g_appKindWant.store(appKind);
     if (appId < 0) {
         auto apps = FetchAppList(host, si.httpsPort, uid, id);
         if (apps.empty()) {
-            std::printf("  拿不到应用列表，退回 appid=0\n");
+            std::printf("  拿不到应用列表，退回 appid=0（智能档按 app=unknown 处理）\n");
             appId = 0;
+            appKind = (int)sml::InputPump::AppKind::Unknown;
         } else {
             appId = -1;
             std::printf("  可用应用:\n");
+            auto isDesktopName = [](const std::string& n) {
+                std::string lower = n;
+                for (auto& c : lower) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
+                return lower == "desktop" || n.find("桌面") != std::string::npos;
+            };
             for (const auto& a : apps) {
                 std::printf("    id=%-4d %s\n", a.id, a.name.c_str());
-                std::string lower = a.name;
-                for (auto& c : lower) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
-                if (appId < 0 && lower == "desktop") appId = a.id;
+                if (appId < 0 && isDesktopName(a.name)) appId = a.id;
             }
             if (appId < 0) appId = apps.front().id;
+            for (const auto& a : apps) {
+                if (a.id == appId) {
+                    appKind = isDesktopName(a.name) ? (int)sml::InputPump::AppKind::Desktop
+                                                    : (int)sml::InputPump::AppKind::NonDesktop;
+                    break;
+                }
+            }
         }
     }
-    std::printf("  使用 appid=%d\n", appId);
+    g_appKindWant.store(appKind);
+    std::printf("  使用 appid=%d appKind=%s（智能档 S6）\n", appId,
+                appKind == (int)sml::InputPump::AppKind::Desktop ? "desktop"
+                : appKind == (int)sml::InputPump::AppKind::NonDesktop ? "non_desktop" : "unknown");
 
     STREAM_CONFIGURATION cfg;
     LiInitializeStreamConfiguration(&cfg);
