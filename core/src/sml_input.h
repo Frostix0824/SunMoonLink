@@ -161,8 +161,14 @@ private:
     bool MouseCanAct() const;
     bool Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const;
     void SendPosition(const FrameMap& map, int fx, int fy, bool force);
+    // 0.6.1 口径 A：当前是否「主控端鼠标」语义（只显示本机箭头）。
+    bool ClientMouseSemantics() const;
     // 0.6.1：刷新本机鼠标输入活动时间戳（移动 / 按键 / 滚轮）。
     void NoteInput();
+    // 0.6.1 口径 A：主机光标可见性盲切——用 LiSendKeyboardEvent 成对逐键发 Ctrl+Alt+Shift+N。
+    bool SendHostCursorToggle(const char* why);
+    // 0.6.1 口径 A：按「档位 + 连接状态」成对切换主机光标（进入隐藏 / 离开恢复）。
+    void UpdateHostCursorState();
 
     HWND overlay_ = nullptr;
     HWND host_ = nullptr;
@@ -227,6 +233,11 @@ private:
     double lastInputMs_ = 0.0;
     bool hasCursorSeen_ = false;
     int lastCursorX_ = 0, lastCursorY_ = 0;
+    // 0.6.1 口径 A：主机光标盲切记账（input 线程）。hostCursorHideWanted_ = 当前期望主机藏光标；
+    // hostCursorHidden_ = 我们发过隐藏且还没恢复（离开/断流/退出时据此成对发回恢复）。
+    bool hostCursorHideWanted_ = false;
+    bool hostCursorHidden_ = false;
+    bool hostCursorFailLogged_ = false;
     // 任务 2：相对模式（锁定期间）状态，全部由 input 线程读写
     std::atomic<bool> lockApplied_{false};   // 线程侧认定的锁定状态（和 locked_ 比对出迁移）
     int accX_ = 0, accY_ = 0;                // 累积的 raw delta，等下一次 Tick 发走

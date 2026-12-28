@@ -2666,7 +2666,7 @@ const SET_DEFS = {
   `},
 
   mouse:{ n:'鼠标', ic:'i-mouse', d:'指针模式', t:'', body:()=>`
-    ${row('鼠标模式','智能：默认使用被控端鼠标（绝对），满足条件才切到主控端鼠标（相对），判不出也回落绝对；使用被控端鼠标：绝对定位，画面里跟手的是被控端箭头；使用主控端鼠标：相对移动，可 360° 转身，点画面或按 Ctrl+Alt+Shift+Z 进入捕获，Esc 退出（跟手性受网络延迟影响，是相对模式的固有代价）', segKV('mouseMode', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur()))}
+    ${row('鼠标模式','智能：默认只显示被控端箭头，满足条件时自动切到只显示本机箭头，判不出也回落被控端箭头；使用被控端鼠标：只显示被控端箭头，鼠标停手约半秒后放开被控端，窗口没在前台时移过去不会带动被控端；使用主控端鼠标：只显示本机箭头，可 360° 转身，点画面或按 Ctrl+Alt+Shift+Z 进入捕获，Esc 退出（本机箭头跟手，不受网络延迟影响）', segKV('mouseMode', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur()))}
   `},
 
   keyboard:{ n:'键盘', ic:'i-keyboard', d:'系统快捷键捕获', t:'', body:()=>`
@@ -2965,7 +2965,7 @@ const RSUB = {
   /* ---- 外设 ---- */
   mouse: () => `<div class="mt">鼠标</div>
     ${rChipsKV('鼠标模式', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur(), 'mouseMode')}
-    ${rHint('智能默认使用被控端鼠标；使用主控端鼠标时跟手性受网络延迟影响，是相对模式的固有代价。')}`,
+    ${rHint('智能：默认只显示被控端箭头；使用被控端鼠标：只显示被控端箭头，停手约半秒后放开被控端；使用主控端鼠标：只显示本机箭头，跟手不受网络延迟影响。')}`,
 
   keyboard: () => `<div class="mt">键盘</div>
     ${rChipsKV('捕获系统快捷键', SYSKEYS_PAIRS, sysKeysCur(), 'captureSysKeysMode')}

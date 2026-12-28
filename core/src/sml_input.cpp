@@ -353,12 +353,10 @@ void InputPump::EnterLock() {
     ClipCursor(&card);
     SpawnClipGuard(card);
     SetCursorPos((card.left + card.right) / 2, (card.top + card.bottom) / 2);
-    // 本地光标由 overlay 的 WM_SETCURSOR 按窗口隐藏（裁剪后光标恒在 overlay 内）；
-    // 这里把状态位置真，下一次 WM_SETCURSOR/强制刷新立刻生效。
-    g_hidePictureCursor.store(true);
-    if (overlay_) PostMessageW(overlay_, WM_SETCURSOR, (WPARAM)overlay_, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+    // 0.6.1 口径 A：捕获期间本机箭头保持可见（只显示主控端/本机那个箭头），这里不再把
+    // g_hidePictureCursor 置真；本机光标隐不隐藏由 Tick 按档位统一决定。
 
-    LOGI("input: 进入锁定 裁剪=%ld,%ld %ldx%ld 光标回中=%ld,%ld（按窗口隐藏光标）", card.left,
+    LOGI("input: 进入锁定 裁剪=%ld,%ld %ldx%ld 光标回中=%ld,%ld（按档位决定本机光标可见性）", card.left,
          card.top, card.right - card.left, card.bottom - card.top,
          (card.left + card.right) / 2, (card.top + card.bottom) / 2);
 }
@@ -502,12 +500,93 @@ void InputPump::SendPosition(const FrameMap& m, int fx, int fy, bool force) {
     }
 }
 
+// 0.6.1 口径 A：当前是否「主控端鼠标」语义（只显示本机箭头）。
+// 使用主控端鼠标档：恒为主控端语义（捕获前后都算）；智能档只沿用它的求值结果（相对态=主控端
+// 语义），判定逻辑本身一个字没改（口径 G）；使用被控端鼠标档：否（被控端语义）。
+bool InputPump::ClientMouseSemantics() const {
+    const int mm = mouseMode_.load();
+    if (mm == (int)MouseMode::Client) return true;
+    if (mm == (int)MouseMode::Smart) return smartRelative_.load();
+    return false;
+}
+
 // 0.6.1：刷新本机鼠标输入活动时间戳。鼠标移动（raw input 或光标位置变化）、按键、滚轮都走这里。
 void InputPump::NoteInput() {
     const double now = NowMs();
     lastInputMs_ = now;
     std::lock_guard<std::mutex> g(stMu_);
     st_.lastInputMs = now;
+}
+
+// 0.6.1 口径 A：主机侧光标可见性的盲切（主机没有回执，见 02-改造记录 H1）。
+// Sunshine 没有「设置主机光标可见性」的控制包（IDX_CURSOR 的 cursor_visible 只是本地光标模式
+// 的快照，不反映 display_cursor）；运行时唯一开关是主机快捷键 Ctrl+Alt+Shift+N
+// （Sunshine input.cpp:1162 → apply_shortcut 429-432 → display_cursor = !display_cursor）。
+// 用 LiSendKeyboardEvent 逐键发 按下/抬起（不发成组合形式）：
+//   Ctrl↓ Shift↓ Alt↓ N↓ N↑ Alt↑ Shift↑ Ctrl↑
+// Alt 与 Shift 同时在下的全程 Ctrl 也按着，主机系统看不到「只有 Alt+Shift」的那一段，不会误判成
+// 输入法切换；N 的按下会被主机快捷键处理吞掉，不会打进被控端的前台程序。
+// 返回 true = 8 个事件全部进了发送队列。
+bool InputPump::SendHostCursorToggle(const char* why) {
+    struct Step { unsigned char vk; unsigned char action; unsigned char mods; };
+    const unsigned char C = MODIFIER_CTRL, S = MODIFIER_SHIFT, A = MODIFIER_ALT;
+    const Step seq[8] = {
+        {VK_CONTROL, KEY_ACTION_DOWN, (unsigned char)C},
+        {VK_SHIFT,   KEY_ACTION_DOWN, (unsigned char)(C | S)},
+        {VK_MENU,    KEY_ACTION_DOWN, (unsigned char)(C | S | A)},
+        {'N',        KEY_ACTION_DOWN, (unsigned char)(C | S | A)},
+        {'N',        KEY_ACTION_UP,   (unsigned char)(C | S | A)},
+        {VK_MENU,    KEY_ACTION_UP,   (unsigned char)(C | S)},
+        {VK_SHIFT,   KEY_ACTION_UP,   (unsigned char)C},
+        {VK_CONTROL, KEY_ACTION_UP,   0},
+    };
+    int ok = 0;
+    for (const Step& s : seq) {
+        const int rc = LiSendKeyboardEvent((short)s.vk, (char)s.action, (char)s.mods);
+        if (rc >= 0) {
+            ok++;
+        } else {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.errors++;
+        }
+    }
+    if (ok == 8) {
+        hostCursorFailLogged_ = false;
+        LOGI("[输入][主机光标] %s —— 成对发 Ctrl+Alt+Shift+N（入队 %d/8）", why, ok);
+        return true;
+    }
+    if (!hostCursorFailLogged_) {
+        hostCursorFailLogged_ = true;
+        LOGW("[输入][主机光标] %s —— Ctrl+Alt+Shift+N 入队失败（仅 %d/8，控制通道未就绪？），下一拍重试",
+             why, ok);
+    }
+    return false;
+}
+
+// 0.6.1 口径 A：按「档位 + 连接状态」维护主机光标可见性。
+// 主机不会在会话结束时自动恢复（H2 结论：display_cursor 只在主机启动加载配置时同步，会话销毁
+// 不重置），所以必须成对：进入主控端语义切一次（让主机藏光标），离开 / 断流 / 退出再切一次恢复。
+// 没有回执：若上一次会话异常中断没来得及切回，被控端屏幕会看不到鼠标光标，要在其本机按
+// Ctrl+Alt+Shift+N 手动恢复（已知限制）。每个会话是一个新的 core 进程，新会话开始时按
+// 「主机光标可见」重新切一次，这就是重连后的重新对齐。
+void InputPump::UpdateHostCursorState() {
+    const bool connected = !connected_ || connected_->load();
+    const bool want = connected && !watchOnly_.load() && ClientMouseSemantics();
+    if (want == hostCursorHideWanted_) return;
+    if (want) {
+        if (SendHostCursorToggle("进入主控端鼠标档：隐藏被控端光标")) {
+            hostCursorHidden_ = true;
+            hostCursorHideWanted_ = true;
+        }
+        // 发送失败（控制通道还没就绪）：保持未隐藏状态，下一拍再试
+    } else {
+        if (hostCursorHidden_) {
+            SendHostCursorToggle(connected ? "离开主控端鼠标档：恢复被控端光标"
+                                           : "断流/失联：尽力恢复被控端光标（通道可能已断）");
+            hostCursorHidden_ = false;
+        }
+        hostCursorHideWanted_ = false;
+    }
 }
 
 void InputPump::ReleaseAllButtons() {
@@ -784,17 +863,25 @@ void InputPump::Tick() {
         sysKeysCaptureActive_.store(cap);
     }
 
-    // 0.6-B1：画面内隐藏本机光标（所有档位统一）。由画面窗 WM_SETCURSOR 按窗口执行；
-    // 状态变化时给画面窗补一条 WM_SETCURSOR，让光标立刻隐藏/恢复（不用等鼠标移动）。
+    // 0.6.1 口径 A：主控端语义进入 / 离开时成对切换主机光标可见性。
+    // 放在智能档求值 / 锁定判定之后，用的是本拍最新的 smartRelative_ 与 lockApplied_。
+    UpdateHostCursorState();
+
+    // 0.6.1：画面内本机光标的隐藏改为按档位区分（口径 A/B）：
+    //   主控端语义（使用主控端鼠标 / 智能档相对态）＝只显示本机箭头 → 本机箭头保持可见，不隐藏；
+    //   被控端语义（使用被控端鼠标 / 智能档绝对态）＝只显示被控端箭头 → 画面内隐藏本机箭头。
+    // 仍由画面窗 WM_SETCURSOR 按窗口执行；状态变化时补一条 WM_SETCURSOR 让光标立刻隐藏/恢复。
     {
+        const bool clientSem = ClientMouseSemantics();
         const bool inPic = lockApplied_.load() || MouseCanAct();
-        const bool allowed = Active() && !(paused_ && paused_->load()) && !chromeOver_.load() &&
+        const bool allowed = !clientSem && Active() && !(paused_ && paused_->load()) && !chromeOver_.load() &&
                              overlay_ && IsWindowVisible(overlay_) && inPic;
         if (allowed != g_hidePictureCursor.load()) {
             g_hidePictureCursor.store(allowed);
-            LOGI("input: 画面内本机光标 %s（激活=%d 暂停=%d 浮层=%d 画面内=%d 锁定=%d）",
-                 allowed ? "隐藏" : "恢复", Active() ? 1 : 0, (paused_ && paused_->load()) ? 1 : 0,
-                 chromeOver_.load() ? 1 : 0, inPic ? 1 : 0, lockApplied_.load() ? 1 : 0);
+            LOGI("input: 画面内本机光标 %s（主控端语义=%d 激活=%d 暂停=%d 浮层=%d 画面内=%d 锁定=%d）",
+                 allowed ? "隐藏" : "恢复", clientSem ? 1 : 0, Active() ? 1 : 0,
+                 (paused_ && paused_->load()) ? 1 : 0, chromeOver_.load() ? 1 : 0, inPic ? 1 : 0,
+                 lockApplied_.load() ? 1 : 0);
             if (overlay_) PostMessageW(overlay_, WM_SETCURSOR, (WPARAM)overlay_, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
         }
     }
@@ -852,6 +939,9 @@ void InputPump::Tick() {
     // 0.6.1 口径 C：主控端停手满 500ms → 停止发送绝对位置，把被控端的光标让给它自己用；
     // 一有鼠标移动/按键/滚轮（lastInputMs_ 刷新）立刻恢复。500ms 写死，不做开关。
     if (NowMs() - lastInputMs_ >= kIdleReleaseMs) return;
+
+    // 0.6.1 口径 A：主控端语义下位置只走相对路径（捕获中）；未捕获时也不发绝对位置。
+    if (ClientMouseSemantics()) return;
 
     bool dragging = false;
     for (bool d : down_) dragging = dragging || d;
@@ -1304,6 +1394,12 @@ void InputPump::Run() {
     }
     // 同一个理由，键盘也要松开：断流/退出时远端不能留着一个按下的键。
     ReleaseAllKeys("线程退出");
+
+    // 0.6.1 口径 A：退出（关标签 / 停流收尾）时若主机光标还被我们藏着，成对再发一次恢复。
+    if (hostCursorHidden_) {
+        SendHostCursorToggle("输入线程退出：恢复被控端光标");
+        hostCursorHidden_ = false;
+    }
 }
 
 void InputPump::LogStats() {
