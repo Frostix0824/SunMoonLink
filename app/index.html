@@ -2666,7 +2666,7 @@ const SET_DEFS = {
   `},
 
   mouse:{ n:'鼠标', ic:'i-mouse', d:'指针模式', t:'', body:()=>`
-    ${row('鼠标模式','智能：默认只显示被控端箭头、点哪控制哪；判定为游戏场景时自动切成相对移动、只显示本机箭头并锁定鼠标；判不出时回落只显示被控端箭头。<br>使用被控端鼠标：只显示被控端箭头，鼠标锁定在画面内，点哪控制哪。<br>使用主控端鼠标：只显示本机箭头，不锁定，鼠标可自由移出画面，点哪控制哪。<br>释放鼠标统一用 Ctrl+Alt+Enter。', segKV('mouseMode', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur()))}
+    ${row('鼠标模式','智能：默认只显示本机箭头、点哪控制哪；判定为游戏场景时切成相对移动并隐藏所有箭头；判不出回落只显示本机箭头。<br>使用被控端鼠标：只显示被控端箭头，鼠标锁定在画面内，点哪控制哪。<br>使用主控端鼠标：只显示本机箭头，不锁定，可移出画面，跟手不受网络延迟影响。', segKV('mouseMode', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur()))}
   `},
 
   keyboard:{ n:'键盘', ic:'i-keyboard', d:'系统快捷键捕获', t:'', body:()=>`
@@ -2965,7 +2965,7 @@ const RSUB = {
   /* ---- 外设 ---- */
   mouse: () => `<div class="mt">鼠标</div>
     ${rChipsKV('鼠标模式', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur(), 'mouseMode')}
-    ${rHint('智能：默认只显示被控端箭头；使用被控端鼠标：只显示被控端箭头，停手约半秒后放开被控端；使用主控端鼠标：只显示本机箭头，跟手不受网络延迟影响。')}`,
+    ${rHint('智能：默认只显示本机箭头、点哪控制哪；判定为游戏场景时切成相对移动并隐藏所有箭头；判不出回落只显示本机箭头。<br>使用被控端鼠标：只显示被控端箭头，鼠标锁定在画面内，点哪控制哪。<br>使用主控端鼠标：只显示本机箭头，不锁定，可移出画面，跟手不受网络延迟影响。')}`,
 
   keyboard: () => `<div class="mt">键盘</div>
     ${rChipsKV('捕获系统快捷键', SYSKEYS_PAIRS, sysKeysCur(), 'captureSysKeysMode')}

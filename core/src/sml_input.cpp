@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "Limelight.h"
@@ -34,7 +35,18 @@ const double kIdleReleaseMs = 500.0;
 
 // 0.6.1-D：主控端鼠标档走 Sunshine 正规光标通道（IDX_CURSOR 0x5509）。请求发送失败时按这个间隔重试，
 // 失败日志只打一条（限流），绝不回退到快捷键路径。
+// 0.6.3-B 起智能档整档也走这条通道（见 ExplicitClientMouseMode）。
 const double kHostCursorRetryMs = 500.0;
+
+// 0.6.3-B：第一判据＝握手能力位。LiGetHostFeatureFlags() 的 bit 0x40 是主机平台能力
+// platform_caps::cursor_shape（Sunshine src/platform/common.h），主机仅在
+// cursor_channel::producer_available() 为真（采集后端 type=="ddx"||"vdd"）时置位。
+// 缺这位（老版本主机、ram 回退后端）→ 智能档整档不发 0x5509，直接按旧行为处理。
+const uint32_t kHostCursorFeatureCursorShape = 0x40u;
+// 0.6.3-B：第二判据＝发包返回值。mode=1 发送失败按 kHostCursorRetryMs 重试；连续失败达 3 次，
+// 或自首次失败累计 1500ms 仍未成功 → 本次会话置 degraded（停发、隐藏本机箭头回到旧行为、不再重试）。
+const int kHostCursorFailMax = 3;
+const double kHostCursorFailWindowMs = 1500.0;
 
 struct ButtonMap {
     unsigned short down;
@@ -524,14 +536,17 @@ void InputPump::SendPosition(const FrameMap& m, int fx, int fy, bool force) {
     }
 }
 
-// 0.6.1 口径 A：当前是否「主控端箭头」语义（只显示本机箭头）。只用于画面内本机光标隐藏判定；
-// 0.6.2-D1 起它不再代表「是否走相对发送」——使用主控端鼠标档现在是绝对不锁档，照样发绝对位置。
-// 使用主控端鼠标档：恒为主控端语义（只显示本机箭头）；智能档只沿用它的求值结果（相对态=只显示
-// 本机箭头），判定逻辑本身一个字没改（口径 G）；使用被控端鼠标档：否（被控端语义，只显示主机箭头）。
+// 0.6.3-B：本函数语义＝「本机箭头是否应显示」（只用于画面内本机光标隐藏判定）；
+// 不再代表「是否走相对发送」（相对发送只看 RelativeSemanticsNow()，0.6.2-D1 起主控端档是绝对不锁档）。
+//   Client（使用主控端鼠标）→ true（恒显示本机箭头）；
+//   Host（使用被控端鼠标）  → false（只显示被控端箭头）；
+//   Smart（智能）           → (!smartRelative_) || userReleasedInMode_：
+//       桌面/判不出（非相对态）显示本机箭头；游戏（相对态）隐藏；Ctrl+Alt+Enter 释放态强制显示。
+// 智能档降级（主机不报能力位或本会话发包失败置 degraded）时由隐藏判定那边另行置为隐藏，不靠本函数。
 bool InputPump::ClientMouseSemantics() const {
     const int mm = mouseMode_.load();
     if (mm == (int)MouseMode::Client) return true;
-    if (mm == (int)MouseMode::Smart) return smartRelative_.load();
+    if (mm == (int)MouseMode::Smart) return !smartRelative_.load() || userReleasedInMode_;
     return false;
 }
 
@@ -542,11 +557,14 @@ bool InputPump::RelativeSemanticsNow() const {
     return mouseMode_.load() == (int)MouseMode::Smart && smartRelative_.load();
 }
 
-// 0.6.1-C2：只认用户「显式选了 使用主控端鼠标 这一档」——动主机光标的唯一判据。
-// 智能档自动走相对态虽然也是主控端语义（本机箭头要可见），但不许碰主机光标：
-// 那只是智能档的一次自动求值结果，不是用户选了主控端档，不能让它把被控端的真实光标藏掉。
+// 0.6.3-B：主机光标通道的档位参与条件改为「使用主控端鼠标」或「智能」两档。
+// 口径变更：推翻 0.6.1-C2「智能档自动相对态不碰主机光标」——0.6.3 起智能档整档也走主机光标通道
+// （桌面/判不出＝只显示本机箭头，主机不画光标；游戏＝相对移动+锁定+隐藏所有箭头，主机也不画光标）。
+// 「使用被控端鼠标」档不碰主机光标通道：主机自己画光标，本机箭头隐藏。
+// 函数名沿用历史名称（ExplicitClientMouseMode），不要按名字再改回「只认 Client 档」。
 bool InputPump::ExplicitClientMouseMode() const {
-    return mouseMode_.load() == (int)MouseMode::Client;
+    const int mm = mouseMode_.load();
+    return mm == (int)MouseMode::Client || mm == (int)MouseMode::Smart;
 }
 
 // 0.6.1：刷新本机鼠标输入活动时间戳。鼠标移动（raw input 或光标位置变化）、按键、滚轮都走这里。
@@ -566,29 +584,79 @@ bool InputPump::FirstFrameReady() const {
     return renderer_->GetFrameMap(&m) && m.valid();
 }
 
-// 0.6.1-D：按「档位 + 连接状态 + 首帧」维护主机光标通道（Sunshine IDX_CURSOR 0x5509）。
-// 主控端鼠标档（只认显式「使用主控端鼠标」，见 ExplicitClientMouseMode）：
-//   connected && !watchOnly && 拿到首帧 → 发一次 mode=1（载荷 {1,1,0,0}）：主机按会话停画光标（不改
-//   display_cursor），不再把光标叠进视频。发送失败（控制流未就绪/未加密）按 kHostCursorRetryMs 重试，
-//   失败日志限流一条；绝不回退到键盘快捷键路径。
-// 离开该档 / 断流 / 输入线程退出 → 发一次 mode=0（会话结束时主机也会自动 remove_session 关闭，
-//   显式关是双保险）。断流时通道已不在，发不出去也直接清账，等新会话按新状态重来。
+// 0.6.3-B：按「档位 + 能力位 + 连接状态 + 首帧」维护主机光标通道（Sunshine IDX_CURSOR 0x5509）。
+// 参与档位＝使用主控端鼠标(client) 或 智能(smart)（见 ExplicitClientMouseMode；0.6.3-B 推翻 0.6.1-C2
+// 「智能档不碰主机光标」）：
+//   connected && !watchOnly && 档位参与 && 有能力位 && 未降级 && 拿到首帧
+//     → 发一次 mode=1（载荷 {1,1,0,0}）：主机按会话停画光标（不改 display_cursor），不再把光标叠进视频。
+//   「使用被控端鼠标」档 / 离开参与档 / 断流 / 输入线程退出 → 发一次 mode=0（会话结束主机也会自动
+//   remove_session 关闭，显式关是双保险）。断流时通道已不在，发不出去也直接清账，等新会话按新状态重来。
+//
+// 降级判据（0.6.3-B 硬要求，别改回去）：
+//   第一判据＝握手能力位（不是发包返回值）：会话建立后读 LiGetHostFeatureFlags() 判 bit 0x40
+//   （cursor_shape，主机仅在 cursor_channel::producer_available() 为真即 ddx/vdd 后端时置位）。
+//   缺失（老版本主机、ram 回退后端）→ 本次会话不置 hostCursorCapable_，wantOn 恒假，不发 0x5509，
+//   由本机箭头隐藏判定走「降级旧行为」：隐藏本机箭头、只显示被控端箭头。
+//   为什么必须加这一条：LiSendCursorModePacket 返回 0 只代表包已进 enet 队列，不代表主机受理；
+//   主机在 producer 缺失时走 stream.cpp 的静默忽略分支、不回错误。只看返回值，会在 ram 回退后端的
+//   主机上出现「客户端显示本机箭头 + 主机仍在画光标」＝双箭头，违反本卡硬约束。
+//   能力位每会话重读一次，禁止跨会话缓存（InputPump 随会话进程新建，成员变量天然不跨会话）。
+//   第二判据＝发包返回值：有能力位时才发 mode=1。返回 -1（控制流未加密 v2 / 未连接 / send 失败）
+//   按 kHostCursorRetryMs 重试；连续失败达 3 次或自首次失败累计 1500ms 仍未成功 → 本次会话置
+//   hostCursorDegraded_：停发、本机箭头隐藏回到旧行为、记一条日志，不再反复重试。
 void InputPump::UpdateHostCursorState() {
+    // 第一判据：握手能力位，只读一次（首次进入本函数时；此时会话已建立、RTSP 握手已完成）。
+    if (!hostCursorCapableRead_) {
+        hostCursorCapableRead_ = true;
+        const uint32_t ff = LiGetHostFeatureFlags();
+        hostCursorCapable_ = (ff & kHostCursorFeatureCursorShape) != 0;
+        // 0.6.3-B 验收注入开关（仅测试用，默认关闭，将在 0.6.3 收口卡删除）：
+        // SML_TEST_NO_CURSOR_CAP=1 时把 capable 强制置 false，用于在没有真实「无能力位主机」时复跑 f1。
+        const char* noCursorCap = std::getenv("SML_TEST_NO_CURSOR_CAP");
+        if (noCursorCap && std::strcmp(noCursorCap, "1") == 0) hostCursorCapable_ = false;
+        LOGI("[输入][主机光标] 会话能力位 LiGetHostFeatureFlags=0x%x cursor_shape(0x40)=%d → %s",
+             ff, hostCursorCapable_ ? 1 : 0,
+             hostCursorCapable_
+                 ? "智能档/主控端档走主机光标通道（0x5509 mode=1）"
+                 : "主机不报 cursor_shape：本次会话智能档不发 0x5509，降级旧行为（隐藏本机箭头，只显示被控端箭头）");
+    }
     const bool connected = !connected_ || connected_->load();
-    const bool wantOn = connected && !watchOnly_.load() && ExplicitClientMouseMode() && FirstFrameReady();
+    const bool wantOn = connected && !watchOnly_.load() && ExplicitClientMouseMode() && hostCursorCapable_ &&
+                        !hostCursorDegraded_ && FirstFrameReady();
     const double now = NowMs();
     if (wantOn) {
         if (hostCursorChannelOn_) return;
         if (hostCursorLastTryMs_ > 0.0 && now - hostCursorLastTryMs_ < kHostCursorRetryMs) return;
         hostCursorLastTryMs_ = now;
-        if (LiSendCursorModePacket(1) == 0) {
+        // 0.6.3-B 测试钩子（仅取证用，不设置时零影响）：SML_CURSOR_MODE_FAIL=1 时把 mode=1 发送人为判失败，
+        // 用来在有能力位主机上复跑 f3「发包失败降级」三段（连续 3 次 / 1500ms → degraded）。
+        const char* cursorFailHook = std::getenv("SML_CURSOR_MODE_FAIL");
+        const bool forceCursorModeFail = cursorFailHook && cursorFailHook[0] == '1';
+        const int cursorSendRc = forceCursorModeFail ? -1 : LiSendCursorModePacket(1);
+        if (cursorSendRc == 0) {
             hostCursorChannelOn_ = true;
             hostCursorFailLogged_ = false;
-            LOGI("[输入][主机光标] 主控端鼠标档：已发本地光标通道开启请求（IDX_CURSOR 0x5509 mode=1，载荷 {1,1,0,0}；首帧已到，主机将停画光标）");
-        } else if (!hostCursorFailLogged_) {
-            hostCursorFailLogged_ = true;
-            LOGW("[输入][主机光标] 本地光标通道开启请求发送失败（控制流未就绪或未加密？），每 %.0fms 重试，不回退快捷键路径",
-                 kHostCursorRetryMs);
+            hostCursorFailCount_ = 0;
+            hostCursorFirstFailMs_ = 0.0;
+            const int mm = mouseMode_.load();
+            LOGI("[输入][主机光标] %s档：已发本地光标通道开启请求（IDX_CURSOR 0x5509 mode=1，载荷 {1,1,0,0}；首帧已到，主机将停画光标）",
+                 mm == (int)MouseMode::Smart ? "智能" : "主控端鼠标");
+        } else {
+            // 第二判据：发包返回值。失败累计到门槛就置 degraded，本次会话不再重试。
+            hostCursorFailCount_++;
+            if (hostCursorFirstFailMs_ <= 0.0) hostCursorFirstFailMs_ = now;
+            const double elapsed = now - hostCursorFirstFailMs_;
+            if (hostCursorFailCount_ >= kHostCursorFailMax || elapsed >= kHostCursorFailWindowMs) {
+                hostCursorDegraded_ = true;
+                hostCursorChannelOn_ = false;
+                hostCursorLastTryMs_ = 0.0;
+                LOGW("[输入][主机光标] 本地光标通道开启请求发送失败（连续 %d 次，自首次失败 %.0fms）：本次会话降级，停发 0x5509，隐藏本机箭头回到旧行为（只显示被控端箭头），不再重试",
+                     hostCursorFailCount_, elapsed);
+            } else if (!hostCursorFailLogged_) {
+                hostCursorFailLogged_ = true;
+                LOGW("[输入][主机光标] 本地光标通道开启请求发送失败（控制流未就绪或未加密？），每 %.0fms 重试，不回退快捷键路径；连续 %d 次或累计 %.0fms 未成功即本次会话降级",
+                     kHostCursorRetryMs, kHostCursorFailMax, kHostCursorFailWindowMs);
+            }
         }
         return;
     }
@@ -608,7 +676,7 @@ void InputPump::UpdateHostCursorState() {
         hostCursorChannelOn_ = false;
         hostCursorLastTryMs_ = 0.0;
         hostCursorFailLogged_ = false;
-        LOGI("[输入][主机光标] 离开主控端鼠标档：已发本地光标通道关闭请求（IDX_CURSOR 0x5509 mode=0，载荷 {1,0,0,0}；主机恢复画光标）");
+        LOGI("[输入][主机光标] 离开主控端/智能档：已发本地光标通道关闭请求（IDX_CURSOR 0x5509 mode=0，载荷 {1,0,0,0}；主机恢复画光标）");
     } else if (!hostCursorFailLogged_) {
         hostCursorFailLogged_ = true;
         LOGW("[输入][主机光标] 本地光标通道关闭请求发送失败（控制流未就绪？），每 %.0fms 重试，不回退快捷键路径", kHostCursorRetryMs);
@@ -948,8 +1016,8 @@ void InputPump::Tick() {
         sysKeysCaptureActive_.store(cap);
     }
 
-    // 0.6.1-D：主控端鼠标档进出（含断流/仅观看）时切换主机光标通道（IDX_CURSOR 0x5509）。
-    // 放在智能档求值 / 锁定判定之后，用的是本拍最新的档位与锁定状态。
+    // 0.6.3-B：智能档整档也参与主机光标通道（见 ExplicitClientMouseMode），进出参与档（含断流/仅观看）
+    // 时切换主机光标通道（IDX_CURSOR 0x5509）。放在智能档求值 / 锁定判定之后，用的是本拍最新的档位与锁定状态。
     // 0.6.2-D1：首帧到达也是「立即对齐」的时机（置 needPosSync_，下一拍绝对路径立刻发一次）。
     if (!firstFrameSeen_ && FirstFrameReady()) {
         firstFrameSeen_ = true;
@@ -957,19 +1025,29 @@ void InputPump::Tick() {
     }
     UpdateHostCursorState();
 
-    // 0.6.1：画面内本机光标的隐藏改为按档位区分（口径 A/B）：
-    //   主控端语义（使用主控端鼠标 / 智能档相对态）＝只显示本机箭头 → 本机箭头保持可见，不隐藏；
-    //   被控端语义（使用被控端鼠标 / 智能档绝对态）＝只显示被控端箭头 → 画面内隐藏本机箭头。
+    // 0.6.3-B：画面内本机光标的隐藏判定（按档位 + 智能档三态 + 降级）：
+    //   使用主控端鼠标：恒不隐藏（显示本机箭头，主机已被 0x5509 停画光标）。
+    //   使用被控端鼠标：恒隐藏（只显示被控端箭头，主机自己画光标）。
+    //   智能档（d 卡片口径）：桌面/判不出（非相对态）显示本机箭头；游戏（相对态）隐藏本机箭头
+    //     ——主机在智能档整档已被 0x5509 停画光标，所以游戏态一个箭头都没有；Ctrl+Alt+Enter 释放态显示本机箭头。
+    //   智能档降级（主机不报 cursor_shape 能力位，或本会话 mode=1 发包失败置 degraded）＝旧行为：
+    //     恒隐藏本机箭头，只显示被控端箭头（不双箭头）。
     // 仍由画面窗 WM_SETCURSOR 按窗口执行；状态变化时补一条 WM_SETCURSOR 让光标立刻隐藏/恢复。
     {
+        const int mmNow = mouseMode_.load();
         const bool clientSem = ClientMouseSemantics();
+        const bool smartDegraded = !hostCursorCapable_ || hostCursorDegraded_;
+        const bool hideLocal = !clientSem || (mmNow == (int)MouseMode::Smart && smartDegraded);
         const bool inPic = lockApplied_.load() || MouseCanAct();
-        const bool allowed = !clientSem && Active() && !(paused_ && paused_->load()) && !chromeOver_.load() &&
+        const bool allowed = hideLocal && Active() && !(paused_ && paused_->load()) && !chromeOver_.load() &&
                              overlay_ && IsWindowVisible(overlay_) && inPic;
         if (allowed != g_hidePictureCursor.load()) {
             g_hidePictureCursor.store(allowed);
-            LOGI("input: 画面内本机光标 %s（主控端语义=%d 激活=%d 暂停=%d 浮层=%d 画面内=%d 锁定=%d）",
-                 allowed ? "隐藏" : "恢复", clientSem ? 1 : 0, Active() ? 1 : 0,
+            LOGI("input: 画面内本机光标 %s（档位=%s 显示本机箭头=%d 智能相对=%d 已释放=%d 降级=%d 能力位=%d 激活=%d 暂停=%d 浮层=%d 画面内=%d 锁定=%d）",
+                 allowed ? "隐藏" : "恢复",
+                 mmNow == (int)MouseMode::Smart ? "smart" : (mmNow == (int)MouseMode::Host ? "host" : "client"),
+                 clientSem ? 1 : 0, smartRelative_.load() ? 1 : 0, userReleasedInMode_ ? 1 : 0,
+                 smartDegraded ? 1 : 0, hostCursorCapable_ ? 1 : 0, Active() ? 1 : 0,
                  (paused_ && paused_->load()) ? 1 : 0, chromeOver_.load() ? 1 : 0, inPic ? 1 : 0,
                  lockApplied_.load() ? 1 : 0);
             if (overlay_) PostMessageW(overlay_, WM_SETCURSOR, (WPARAM)overlay_, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));

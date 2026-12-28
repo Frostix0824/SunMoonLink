@@ -164,13 +164,17 @@ private:
     bool MouseCanAct() const;
     bool Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const;
     void SendPosition(const FrameMap& map, int fx, int fy, bool force);
-    // 0.6.1 口径 A：当前是否「主控端箭头」语义（只显示本机箭头）。
+    // 0.6.3-B：本机箭头是否应显示（只用于画面内本机光标隐藏判定；不再代表「是否走相对发送」）。
+    //   Client（使用主控端鼠标）→ 显示本机箭头；Host（使用被控端鼠标）→ 不显示（只显示被控端箭头）；
+    //   Smart（智能）→ 桌面/判不出（非相对态）显示；游戏（相对态）隐藏；Ctrl+Alt+Enter 释放态显示。
     bool ClientMouseSemantics() const;
     // 0.6.2-D1：当前是否「相对语义」——只有智能档求值为相对态时为真。
     // 锁定不再等于相对：使用被控端鼠标档是「绝对加锁」，捕获后仍走绝对位置发送。
     bool RelativeSemanticsNow() const;
-    // 0.6.1-C2：是否「显式选了 使用主控端鼠标 这一档」——只有这一档才允许动主机光标；
-    // 智能档自动走相对态不算（它只保证本机箭头可见，绝不切换主机光标）。
+    // 0.6.3-B：主机光标通道（IDX_CURSOR 0x5509）的档位参与判定——「使用主控端鼠标」与「智能」两档。
+    // 口径变更：推翻 0.6.1-C2「智能档自动相对态不碰主机光标」——0.6.3 起智能档整档也走主机光标通道
+    // （主机在智能档整档不画光标，箭头由本机按桌面/游戏/释放三态决定显示或隐藏）。
+    // 函数名沿用历史名称，不再只代表「显式选了使用主控端鼠标这一档」。使用被控端鼠标档不参与。
     bool ExplicitClientMouseMode() const;
     // 0.6.1：刷新本机鼠标输入活动时间戳（移动 / 按键 / 滚轮）。
     void NoteInput();
@@ -257,6 +261,17 @@ private:
     bool hostCursorChannelOn_ = false;
     bool hostCursorFailLogged_ = false;
     double hostCursorLastTryMs_ = 0.0;
+    // 0.6.3-B：主机光标通道降级判据（input 线程读写；InputPump 每个会话进程新建一份，不做跨会话缓存）。
+    //   hostCursorCapable_：握手能力位 LiGetHostFeatureFlags() bit 0x40（cursor_shape），每会话只读一次。
+    //     主机仅在采集后端 type=="ddx"||"vdd"（cursor_channel::producer_available()）时置位；
+    //     为假（老版本主机、ram 回退后端）→ 智能档整档不发 0x5509，直接降级旧行为。
+    //   hostCursorDegraded_：本次会话已判定主机光标通道不可用（mode=1 发包连续失败 3 次或自首次失败
+    //     累计 1500ms 仍未成功）→ 停发、隐藏本机箭头回到旧行为，不再重试。
+    bool hostCursorCapable_ = false;
+    bool hostCursorCapableRead_ = false;
+    bool hostCursorDegraded_ = false;
+    int hostCursorFailCount_ = 0;
+    double hostCursorFirstFailMs_ = 0.0;
     // 任务 2：相对模式（锁定期间）状态，全部由 input 线程读写
     std::atomic<bool> lockApplied_{false};   // 线程侧认定的锁定状态（和 locked_ 比对出迁移）
     int accX_ = 0, accY_ = 0;                // 累积的 raw delta，等下一次 Tick 发走
