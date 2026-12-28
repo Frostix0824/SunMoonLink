@@ -1,0 +1,43 @@
+0.6-D 虚拟手柄隔离操作记录（FROSTIX，2026-12-28 13:46-13:47 +08:00）
+============================================================
+
+目标设备（隔离前，见 device_list_before_isolation.txt）：
+- 实体手柄：支持 Windows 的 XBOX 360 手柄 / USB\VID_413D&PID_2104&MI_00\... / XnaComposite / OK；XInput 槽位 0
+- 虚拟相关：GeniTech Virtual Gamepad Device（ROOT\GENITECH_VIRTUAL_GAMEPAD_DEVICE\0000，OK）
+            Nefarius Virtual Gamepad Emulation Bus（ROOT\SYSTEM\0001，OK）
+
+1) 停用 GeniTech Virtual Gamepad Device（成功）
+命令：Disable-PnpDevice -InstanceId 'ROOT\GENITECH_VIRTUAL_GAMEPAD_DEVICE\0000' -Confirm:$false
+结果：设备状态变为 Status=Error / Problem=CM_PROB_DISABLED（错误码 22），Children=0。
+复核：pnputil /disable-device "ROOT\GENITECH_VIRTUAL_GAMEPAD_DEVICE\0000" -> "Device disabled successfully."（幂等确认）
+
+2) 停用 Nefarius Virtual Gamepad Emulation Bus（系统拒绝，未改动）
+命令：Disable-PnpDevice -InstanceId 'ROOT\SYSTEM\0001' -Confirm:$false
+结果：Disable-PnpDevice: 常规故障
+复核：pnputil /disable-device "ROOT\SYSTEM\0001"
+结果：
+  Microsoft PnP Utility
+  Failed to disable device:  ROOT\SYSTEM\0001
+  Device is pending system reboot to complete a previous operation.
+  This command is not supported on this OS product.
+复核：sc.exe stop ViGEmBus
+结果：ControlService FAILED 1052: The requested control is not valid for this service.（PnP 总线驱动由 PnP 管理器管理，不可单独 stop）
+结论：ViGEmBus 是虚拟手柄总线驱动本体（不是手柄），当前无任何子设备（Children=0），单独存在不会向 SDL/系统暴露任何手柄；
+      真正会枚举成虚拟手柄的是 GeniTech Virtual Gamepad Device，已停用。隔离后 SDL 枚举结果见 step0_sdl_devices_list.txt：
+      NumJoysticks=3，但 3 条全部是同一支实体手柄的不同接口（VID 0x413d / PID 0x2104：1 个 XInput GameController + 2 个非 GC 的 HID 接口），
+      列表里没有任何虚拟手柄（无 0x045e / 0x028e 设备）。
+
+3) 隔离后复核（见 device_list_after_isolation.txt）：
+- XnaComposite / HID game controller：仅实体手柄（VID_413D&PID_2104）Status=OK
+- GeniTech Virtual Gamepad Device：Status=Error / CM_PROB_DISABLED
+- Nefarius Virtual Gamepad Emulation Bus：Status=OK，Children=0
+- XInput：仅 idx=0 rc=0（实体手柄），idx=1..3 rc=1167
+
+还原方法（测试完成后执行）：
+Enable-PnpDevice -InstanceId 'ROOT\GENITECH_VIRTUAL_GAMEPAD_DEVICE\0000' -Confirm:$false
+（ViGEmBus 未被改动，无需还原）
+
+4) 测试完成后还原（2026-12-28 14:41:37 +08:00，见 device_list_after_restore.txt）：
+- 已执行上述 Enable-PnpDevice 命令；GeniTech Virtual Gamepad Device 回到 Status=OK / Problem=CM_PROB_NONE / Children=0
+- 还原后快照：虚拟手柄仍无子设备（没造出虚拟手柄），XInput 仅 idx=0 rc=0 是实体手柄，idx=1..3 rc=1167
+- 全流程只做了「停用 → 还原」，没有安装、卸载或更换 ViGEm / GeniTech 驱动

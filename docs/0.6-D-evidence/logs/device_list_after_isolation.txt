@@ -1,0 +1,17 @@
+== FROSTIX gamepad-related PnP devices / XInput  (2026-12-28T13:47:25.631+08:00, tag=after) ==
+host=FROSTIX user=FROSTIX\Frostix
+== PnP (Win32_PnPEntity, class in XnaComposite/HIDClass/System/USB/Keyboard, name match 手柄|Xbox|XBOX|game controller|Gamepad|GeniTech|ViGEm|Nefarius) ==
+Status=OK ErrCode=0 Class=HIDClass Name=HID-compliant game controller Instance=HID\VID_413D&PID_2104&IG_00\9&1C41BB3A&0&0000
+Status=Error ErrCode=22 Class=System Name=GeniTech Virtual Gamepad Device Instance=ROOT\GENITECH_VIRTUAL_GAMEPAD_DEVICE\0000
+Status=OK ErrCode=0 Class=System Name=Nefarius Virtual Gamepad Emulation Bus Instance=ROOT\SYSTEM\0001
+Status=OK ErrCode=0 Class=XnaComposite Name=支持 Windows 的 XBOX 360 手柄 Instance=USB\VID_413D&PID_2104&MI_00\7&511762&0&0000
+== Root devices (status/present) ==
+Instance=ROOT\GENITECH_VIRTUAL_GAMEPAD_DEVICE\0000 Friendly=GeniTech Virtual Gamepad Device Status=Error Class=System Problem=CM_PROB_DISABLED Present=True Children=0
+Instance=ROOT\SYSTEM\0001 Friendly=Nefarius Virtual Gamepad Emulation Bus Status=OK Class=System Problem=CM_PROB_NONE Present=True Children=0
+Instance=USB\VID_413D&PID_2104\6&2F625D12&0&1 Friendly=USB Composite Device Status=OK Class=USB Problem=CM_PROB_NONE Present=True Children=3
+Driver=ViGEmBus State=Running StartMode=System DisplayName=Nefarius Virtual Gamepad Emulation Service
+== XInputGetState slots 0-3 (xinput1_4.dll) ==
+idx=0 rc=0 pkt=571224 buttons=0x0000 lt=0 rt=0 lx=0 ly=0 rx=0 ry=0
+idx=1 rc=1167
+idx=2 rc=1167
+idx=3 rc=1167

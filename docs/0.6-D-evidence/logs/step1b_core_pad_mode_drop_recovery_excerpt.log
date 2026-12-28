@@ -1,0 +1,17 @@
+== 0.6-D 补充记录：FROSTIX 实体手柄中途掉出 XInput 模式并恢复（core/build/stream-ui.tab1.log 原文摘录，行号=当日 dev 运行日志行号） ==
+# 14:09:15 左右，FROSTIX 上实体手柄从 USB\VID_413D&PID_2104（XnaComposite / XInput）重新枚举为 USB\VID_413D&PID_2106（HIDClass，仅厂商自定义 HID，无 XInput / SDL 不识别）；
+# 对应客户端日志：L6693 GP remove slot=0 -> PADS count=0；随后用户重新插拔/切回 XInput，出现多次 add/remove 循环，最终稳定在 L14667 GP add slot=0 -> L14668 PADS count=1。
+
+L6692: GP tx slot=0 idx=0 mask=0x1 buttons=0x0 lt=0 rt=0 ls=(0,0) rs=(0,0)
+L6693: GP remove slot=0 idx=0 mask=0x0
+L6694: PADS {"count":0,"items":[]}
+L13979: GP add slot=0 idx=0 name="XInput Controller" vid=0x413d pid=0x2104 type=1 buttons=0xf7ff caps=0x43 power=-1 guid=0300fa673d4100000421000000017801 mapping="0300fa673d4100000421000000017801,XInput Controller,a:b0,b:b1,back:b6,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b10,leftshoulder:b4,leftstick:b8,lefttrigger:a2,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b9,righttrigger:a5,rightx:a3,righty:a4,start:b7,x:b2,y:b3,platform:Windows,"
+L13980: PADS {"count":1,"items":[{"slot":0,"name":"XInput Controller","type":1,"caps":67,"vid":16701,"pid":8452}]}
+L14433: GP remove slot=0 idx=0 mask=0x0
+L14434: PADS {"count":0,"items":[]}
+L14577: GP add slot=0 idx=0 name="XInput Controller" vid=0x413d pid=0x2104 type=1 buttons=0xf7ff caps=0x43 power=-1 guid=0300fa673d4100000421000000017801 mapping="0300fa673d4100000421000000017801,XInput Controller,a:b0,b:b1,back:b6,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b10,leftshoulder:b4,leftstick:b8,lefttrigger:a2,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b9,righttrigger:a5,rightx:a3,righty:a4,start:b7,x:b2,y:b3,platform:Windows,"
+L14578: PADS {"count":1,"items":[{"slot":0,"name":"XInput Controller","type":1,"caps":67,"vid":16701,"pid":8452}]}
+L14634: GP remove slot=0 idx=0 mask=0x0
+L14635: PADS {"count":0,"items":[]}
+L14667: GP add slot=0 idx=0 name="XInput Controller" vid=0x413d pid=0x2104 type=1 buttons=0xf7ff caps=0x43 power=-1 guid=0300fa673d4100000421000000017801 mapping="0300fa673d4100000421000000017801,XInput Controller,a:b0,b:b1,back:b6,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b10,leftshoulder:b4,leftstick:b8,lefttrigger:a2,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b9,righttrigger:a5,rightx:a3,righty:a4,start:b7,x:b2,y:b3,platform:Windows,"
+L14668: PADS {"count":1,"items":[{"slot":0,"name":"XInput Controller","type":1,"caps":67,"vid":16701,"pid":8452}]}

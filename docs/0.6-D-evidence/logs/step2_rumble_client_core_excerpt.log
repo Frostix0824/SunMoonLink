@@ -1,0 +1,16 @@
+== 0.6-D 第3步：双马达震动回传链路客户端 core 日志摘录（core/build/stream-ui.tab1.log） ==
+# 主机侧对 Sunshine ViGEm 虚拟 Xbox 360 控制器（XInput 槽 0）调用 XInputSetState 后，经 Sunshine 回传给客户端，客户端 GamepadPump::Rumble 记录：GP rumble controller=0 low=.. high=..
+# low=低频/大马达（左握把/左重），high=高频/小马达（右握把/右强）；主机值 65535 经协议 16 位量化后为 65280（0xFF00），0 仍为 0。
+
+L18141: GP rumble controller=0 low=65280 high=0
+L18158: GP rumble controller=0 low=0 high=0
+L18167: GP rumble controller=0 low=0 high=65280
+L18187: GP rumble controller=0 low=0 high=0
+L18194: GP rumble controller=0 low=65280 high=65280
+L18211: GP rumble controller=0 low=0 high=0
+L18888: GP rumble controller=0 low=65280 high=0
+L18908: GP rumble controller=0 low=0 high=0
+L18915: GP rumble controller=0 low=0 high=65280
+L18938: GP rumble controller=0 low=0 high=0
+L18945: GP rumble controller=0 low=65280 high=65280
+L18958: GP rumble controller=0 low=0 high=0

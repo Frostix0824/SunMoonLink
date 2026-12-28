@@ -1,0 +1,10 @@
+== 0.6-D 第1步：FROSTIX 实体手柄识别（dev Electron SML_RENDER_AUTOMOUNT=1 SML_STREAM_HOST=198.51.100.178 SML_DEV=1，未设 SML_GP_TEST；core/build/stream-ui.tab1.log 摘录） 采集时间 2026-12-28T13:52:18.832+08:00 ==
+  音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION）
+AUDIO official config: audioConfiguration=0x302ca channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文）
+连接已建立，等待视频流 ...
+  手柄线程已启动: SDL_GameController 采集（独立线程，事件泵单线程独占）
+GP init sdl=2.32.75 mappings=566 joysticks=3 test=0 db="D:\dev\SunMoonLink\core\build\Release\SDL_GameControllerDB\gamecontrollerdb.txt" virtualModel="" config(multi=1 swap=0 bg=0 mouse=1) hint_bg=0
+PADS {"count":0,"items":[]}
+GP add slot=0 idx=0 name="XInput Controller" vid=0x413d pid=0x2104 type=1 buttons=0xf7ff caps=0x43 power=-1 guid=0300fa673d4100000421000000017801 mapping="0300fa673d4100000421000000017801,XInput Controller,a:b0,b:b1,back:b6,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b10,leftshoulder:b4,leftstick:b8,lefttrigger:a2,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b9,righttrigger:a5,rightx:a3,righty:a4,start:b7,x:b2,y:b3,platform:Windows,"
+PADS {"count":1,"items":[{"slot":0,"name":"XInput Controller","type":1,"caps":67,"vid":16701,"pid":8452}]}

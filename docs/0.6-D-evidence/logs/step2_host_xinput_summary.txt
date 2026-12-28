@@ -1,0 +1,121 @@
+== 0.6-D 第2步：A 机主机侧 XInput 槽位 0 实测响应汇总（由 logs/step2_host_xinput_input_run.log 统计生成） ==
+抓取窗口: == A host XInput viewer start 2026-12-28T14:30:15.422+08:00 host=PC-20260803HECV ==  (a_host_xinput_viewer.ps1 轮询 XInputGetState(slot 0)，状态变化才记一行并抓一张窗口截图)
+状态变化行数: 1578；XInput 槽位: 仅 XINPUT0 (Sunshine 落地的 ViGEm 虚拟 Xbox 360 控制器，槽 0)；pkt 范围: 1879 -> 9401
+
+按键位（XINPUT_GAMEPAD 位）首次出现时间：
+  0x0001 D-UP             first=2026-12-28T14:32:11.855+08:00
+  0x0002 D-DOWN           first=2026-12-28T14:32:12.509+08:00
+  0x0004 D-LEFT           first=2026-12-28T14:32:13.477+08:00
+  0x0008 D-RIGHT          first=2026-12-28T14:32:14.291+08:00
+  0x0010 START            first=2026-12-28T14:31:45.533+08:00
+  0x0020 BACK             first=2026-12-28T14:31:46.293+08:00
+  0x0040 LS               first=2026-12-28T14:31:58.782+08:00
+  0x0080 RS               first=2026-12-28T14:30:24.124+08:00
+  0x0100 LB               first=2026-12-28T14:30:20.221+08:00
+  0x0200 RB               first=2026-12-28T14:30:20.096+08:00
+  0x0300 LB+RB            first=2026-12-28T14:30:19.763+08:00
+  0x1000 A                first=2026-12-28T14:30:21.316+08:00
+  0x2000 B                first=2026-12-28T14:30:20.863+08:00
+  0x3000 A+B              first=2026-12-28T14:30:21.282+08:00
+  0x4000 X                first=2026-12-28T14:30:20.656+08:00
+  0x4080 RS+X             first=2026-12-28T14:30:23.657+08:00
+  0x40C0 LS+RS+X          first=2026-12-28T14:30:23.733+08:00
+  0x4200 RB+X             first=2026-12-28T14:30:23.125+08:00
+  0x4300 LB+RB+X          first=2026-12-28T14:30:23.187+08:00
+  0x5000 A+X              first=2026-12-28T14:30:20.468+08:00
+  0x8000 Y                first=2026-12-28T14:30:20.689+08:00
+  0x9000 A+Y              first=2026-12-28T14:30:22.312+08:00
+  0xA000 B+Y              first=2026-12-28T14:30:20.780+08:00
+  0xB000 A+B+Y            first=2026-12-28T14:30:21.220+08:00
+
+按名字（names=[...]，同刻多键同显）出现次数 / 首次时间：
+  A          count=50   first=2026-12-28T14:30:21.316+08:00
+  A+B        count=2    first=2026-12-28T14:30:21.282+08:00
+  A+B+Y      count=5    first=2026-12-28T14:30:21.220+08:00
+  A+X        count=6    first=2026-12-28T14:30:20.468+08:00
+  A+Y        count=2    first=2026-12-28T14:30:22.312+08:00
+  B          count=42   first=2026-12-28T14:30:20.863+08:00
+  B+Y        count=6    first=2026-12-28T14:30:20.780+08:00
+  BACK       count=3    first=2026-12-28T14:31:46.293+08:00
+  D-DOWN     count=1    first=2026-12-28T14:32:12.509+08:00
+  D-LEFT     count=1    first=2026-12-28T14:32:13.477+08:00
+  D-RIGHT    count=1    first=2026-12-28T14:32:14.291+08:00
+  D-UP       count=1    first=2026-12-28T14:32:11.855+08:00
+  LB         count=3    first=2026-12-28T14:30:20.221+08:00
+  LB+RB      count=9    first=2026-12-28T14:30:19.763+08:00
+  LB+RB+X    count=4    first=2026-12-28T14:30:23.187+08:00
+  LS         count=9    first=2026-12-28T14:31:58.782+08:00
+  LS+RS+X    count=1    first=2026-12-28T14:30:23.733+08:00
+  RB         count=4    first=2026-12-28T14:30:20.096+08:00
+  RB+X       count=2    first=2026-12-28T14:30:23.125+08:00
+  RS         count=20   first=2026-12-28T14:30:24.124+08:00
+  RS+X       count=1    first=2026-12-28T14:30:23.657+08:00
+  START      count=3    first=2026-12-28T14:31:45.533+08:00
+  X          count=17   first=2026-12-28T14:30:20.656+08:00
+  Y          count=10   first=2026-12-28T14:30:20.689+08:00
+
+轴与扳机极值（主机 XInput 读数）：
+  lt: 0..255   rt: 0..255
+  lx: -32768..32767  ly: -32767..32767
+  rx: -32768..32767  ry: -32767..32767
+
+分段截图（screens/ 下，由监视窗在对应特征变化时抓取）：
+  2026-12-28T14:30:15.639+08:00  host_input_lstick_LEFT.png
+  2026-12-28T14:30:18.511+08:00  host_input_lstick_RIGHT.png
+  2026-12-28T14:30:18.594+08:00  host_input_rstick_LEFT.png
+  2026-12-28T14:30:18.961+08:00  host_input_rstick_RIGHT.png
+  2026-12-28T14:30:19.395+08:00  host_input_rstick_UP.png
+  2026-12-28T14:30:19.679+08:00  host_input_trigger_LT.png
+  2026-12-28T14:30:19.762+08:00  host_input_lstick_UP.png
+  2026-12-28T14:30:19.845+08:00  host_input_btn_LB.png
+  2026-12-28T14:30:19.928+08:00  host_input_btn_RB.png
+  2026-12-28T14:30:20.012+08:00  host_input_trigger_RT.png
+  2026-12-28T14:30:20.095+08:00  host_input_lstick_DOWN.png
+  2026-12-28T14:30:20.546+08:00  host_input_btn_A.png
+  2026-12-28T14:30:20.629+08:00  host_input_btn_X.png
+  2026-12-28T14:30:20.763+08:00  host_input_btn_Y.png
+  2026-12-28T14:30:20.863+08:00  host_input_btn_B.png
+  2026-12-28T14:30:23.732+08:00  host_input_btn_RS.png
+  2026-12-28T14:30:23.832+08:00  host_input_btn_LS.png
+  2026-12-28T14:30:24.399+08:00  host_input_rstick_DOWN.png
+  2026-12-28T14:31:45.617+08:00  host_input_btn_START.png
+  2026-12-28T14:31:46.384+08:00  host_input_btn_BACK.png
+  2026-12-28T14:32:11.956+08:00  host_input_dpad_UP.png
+  2026-12-28T14:32:12.589+08:00  host_input_dpad_DOWN.png
+  2026-12-28T14:32:13.556+08:00  host_input_dpad_LEFT.png
+  2026-12-28T14:32:14.391+08:00  host_input_dpad_RIGHT.png
+
+== 同期客户端 core 日志（logs/step2_client_gp_tx_excerpt.log，同一抓取窗口，736 条 GP tx） ==
+  slot=0 idx=0 mask=0x1: 736 条
+  buttons 位命中次数：
+    0x0001 D-UP             2 次
+    0x0002 D-DOWN           1 次
+    0x0004 D-LEFT           1 次
+    0x0005 D-UP+D-LEFT      2 次
+    0x0008 D-RIGHT          2 次
+    0x000A D-DOWN+D-RIGHT   1 次
+    0x0010 START            3 次
+    0x0020 BACK             3 次
+    0x0040 LS               9 次
+    0x0080 RS               22 次
+    0x00C0 LS+RS            1 次
+    0x0100 LB               4 次
+    0x0200 RB               4 次
+    0x0300 LB+RB            10 次
+    0x0301 D-UP+LB+RB       1 次
+    0x1000 A                16 次
+    0x1005 D-UP+D-LEFT+A    2 次
+    0x100A D-DOWN+D-RIGHT+A 1 次
+    0x2000 B                14 次
+    0x3000 A+B              1 次
+    0x4000 X                7 次
+    0x40C0 LS+RS+X          1 次
+    0x420A D-DOWN+D-RIGHT+RB+X 1 次
+    0x4300 LB+RB+X          2 次
+    0x4308 D-RIGHT+LB+RB+X  1 次
+    0x5000 A+X              5 次
+    0x8000 Y                3 次
+    0x9000 A+Y              1 次
+    0xA000 B+Y              4 次
+    0xB000 A+B+Y            1 次
+  轴/扳机极值: lt 0..255 | rt 0..255 | lsX -32768..32767 | lsY -32767..32767 | rsX -32768..32767 | rsY -32767..32767

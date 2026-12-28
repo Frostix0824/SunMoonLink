@@ -1,0 +1,16 @@
+== 0.6-D 第1步：串流视图 → 外设 → 手柄（standalone 菜单窗 ?menu=1）innerText ==
+外设 / 鼠标 / 键盘 / 手柄 / 麦克风 / 设备转发
+手柄
+#1 XInput Controller (VID 0x413d / PID 0x2104)
+强制手柄 #1 始终连接
+交换手柄的 A/B 和 X/Y 按钮
+当 Moonlight 在后台时处理手柄输入
+按住手柄的“Start”按钮启用鼠标控制
+震动、扳机震动、陀螺仪/加速度、触摸板、电池按手柄硬件能力自动启用；摇杆死区为官方内置常量。
+== 对应截图 ==
+screens/d_ui_gamepad_stream_menu.jpg（2560x1440 系统级抓屏，JPEG 质量 86 压缩存档，原 PNG 4.37 MB 未入库）
+screens/d_ui_gamepad_stream_menu_crop.png（同一张裁剪，PNG 原样）
+== 说明 ==
+- dev Electron 启动参数：SML_RENDER_AUTOMOUNT=1 SML_STREAM_HOST=198.51.100.178 SML_DEV=1；未设 SML_GP_TEST（不启用 gpvirt 虚拟手柄通道）。
+- 隔离后 SDL 只有实体手柄：core 日志 GP add slot=0 idx=0 name="XInput Controller" vid=0x413d pid=0x2104 type=1 buttons=0xf7ff caps=0x43 power=-1。
+- 界面「已识别手柄」列表 count=1，仅此一支；无虚拟手柄（0x045e/0x028e）条目。
