@@ -430,6 +430,7 @@ html[data-theme=dark] .rua{background:#171c25}
 .panel-note b{color:var(--ink)}
 html[data-theme=dark] .panel-note{background:#221f16;color:#cfd6e2}
 .kwrap{display:flex;align-items:center;gap:6px}
+.kx{width:26px;padding:0;justify-content:center;font-size:13px;line-height:1}
 .gk{
   height:26px;padding:0 8px;border-radius:7px;border:1px solid var(--line);background:#fff;
   font-size:11px;color:#98a2b3;flex:none;transition:background .14s,color .14s,border-color .14s;
@@ -2450,7 +2451,7 @@ const UNAVAIL_NOTE = {
   forward:'本版不提供设备转发，这一节当前无效。',
   transfer:'本版不提供文件传输，断点续传 / 传输限速 / 剪贴板同步当前无效。',
   /* 0.4-C：音频节三项已全部接真后端，不再挂本节说明。 */
-  hotkey:'切换全屏为全局注册，其余快捷键仅在应用内生效。'
+  hotkey:'切换全屏、停流为全局注册，其余仅在应用内生效。'
 };
 /* 串流里三级菜单的同一句话（只覆盖菜单里存在的节） */
 const UNAVAIL_NOTE_MENU = {
@@ -2708,12 +2709,19 @@ const SET_DEFS = {
 
   hotkey:{ n:'快捷键', ic:'i-hotkey', d:'串流中可用的快捷键', t:'（仅UI）', body:()=>{
     /* 0.6.3-A：删掉只变外观的「全局」按钮，以及没有任何消费方的悬浮球/小窗两行。
-       现在每行只有一个换键按钮（keyEdit）；切换全屏是全局注册，观看模式只在应用内生效。 */
-    const krow = (label, desc, key, defKey) =>
-      row(label, desc, `<button class="btn-mini" data-act="keyEdit" data-k="${key}">${opt(key,defKey)}</button>`);
+       0.6.3-A2：四行都可在设置页录制改键；每行键位按钮右侧一个「×」，canClear=true 才可点，
+       其余行置灰并带悬停说明。清空存空串（显示「未绑定」）。停流 / 释放鼠标的 core 读取在第三段接入。 */
+    const krow = (label, desc, key, defKey, canClear) => {
+      const xtitle = canClear ? '清空快捷键'
+        : (key === 'kFull' ? '退出全屏只此一个入口，不可删除' : '用于退出串流，不可删除');
+      return row(label, desc, `<div class="kwrap"><button class="btn-mini" data-act="keyEdit" data-k="${key}">${opt(key,defKey) || '未绑定'}</button><button class="btn-mini kx" data-act="keyClear" data-k="${key}" title="${xtitle}"${canClear ? '' : ' disabled'}>×</button></div>`);
+    };
     return `
-    ${krow('切换全屏','在窗口和全屏之间切换','kFull','Ctrl + Alt + F')}
-    ${krow('观看模式','只看不控，画面照常显示','kWatch','Ctrl + Alt + V')}
+    ${krow('切换全屏','在窗口和全屏之间切换','kFull','Ctrl + Alt + F', false)}
+    ${krow('观看模式','只看不控，画面照常显示','kWatch','Ctrl + Alt + V', true)}
+    ${krow('释放鼠标','把鼠标从画面里放出来，串流继续','keyRelease','Ctrl + Alt + Enter', false)}
+    ${krow('停流','结束当前串流','keyStop','Ctrl + Alt + Shift + Q', false)}
+    ${row('恢复默认','四项回到出厂键位，不影响其它设置', `<button class="btn-mini" data-act="keyDefaults">恢复默认快捷键</button>`)}
   `;
   }},
 
@@ -5197,6 +5205,38 @@ function saveBpsCustom(){
 
 /* 说话快捷键设置 */
 let keyCb = null;
+/* 0.6.3-A2：快捷键表（唯一一份）。五项的显示名 / 默认键位都读这里：
+   keyEdit 的录制映射与冲突检测的「对方名称」共用同一份。配置键名是 core 段三的契约，不得改。 */
+const HOTKEYS = {
+  micKey:['说话','右 Ctrl'],
+  kFull:['切换全屏','Ctrl + Alt + F'],
+  kWatch:['观看模式','Ctrl + Alt + V'],
+  keyRelease:['释放鼠标','Ctrl + Alt + Enter'],
+  keyStop:['停流','Ctrl + Alt + Shift + Q']
+};
+/* 0.6.3-A2：键位规范化（录制结果与老配置都可能空格不齐 / 大小写不一，比较前统一成「Ctrl + Alt + Shift + Win + 键」） */
+const HK_MOD_ORDER = ['Ctrl','Alt','Shift','Win'];
+const HK_MOD_ALIAS = { ctrl:'Ctrl', control:'Ctrl', alt:'Alt', shift:'Shift', win:'Win', meta:'Win', super:'Win' };
+const HK_KEY_ALIAS = {
+  enter:'Enter', return:'Enter', numpadenter:'Enter', delete:'Delete', del:'Delete', esc:'Esc', escape:'Esc',
+  tab:'Tab', backspace:'Backspace', space:'空格', '空格':'空格', capslock:'Caps Lock', 'caps lock':'Caps Lock',
+  '右 ctrl':'右 Ctrl', '左 ctrl':'左 Ctrl', '右 control':'右 Ctrl', '左 control':'左 Ctrl',
+  '右 alt':'右 Alt', '左 alt':'左 Alt', '右 shift':'右 Shift', '左 shift':'左 Shift',
+  '右 win':'右 Win', '左 win':'左 Win', '小键盘 enter':'Enter'
+};
+function normHotkey(expr){
+  const toks = String(expr || '').split('+').map(s => s.trim()).filter(Boolean);
+  const mods = []; let key = '';
+  for(const t of toks){
+    const mm = HK_MOD_ALIAS[t.toLowerCase()];
+    if(mm){ if(!mods.includes(mm)) mods.push(mm); continue; }
+    if(/^f([1-9]|1[0-9]|2[0-4])$/i.test(t)) key = t.toUpperCase();
+    else if(/^[a-z]$/i.test(t)) key = t.toUpperCase();
+    else if(/^\d$/.test(t)) key = t;
+    else key = HK_KEY_ALIAS[t.toLowerCase()] || t;
+  }
+  return [...HK_MOD_ORDER.filter(m => mods.includes(m)), key].filter(Boolean).join(' + ');
+}
 function closeKey(){
   if(keyCb) document.removeEventListener('keydown', keyCb, true);
   keyCb = null;
@@ -5210,7 +5250,8 @@ function keyName(e){
     RightControl:'右 Ctrl', ControlRight:'右 Ctrl', LeftControl:'左 Ctrl', ControlLeft:'左 Ctrl',
     RightAlt:'右 Alt', AltRight:'右 Alt', LeftAlt:'左 Alt', AltLeft:'左 Alt',
     RightShift:'右 Shift', ShiftRight:'右 Shift', LeftShift:'左 Shift', ShiftLeft:'左 Shift',
-    MetaRight:'右 Win', MetaLeft:'左 Win', CapsLock:'Caps Lock', Space:'空格', Backquote:'`'
+    MetaRight:'右 Win', MetaLeft:'左 Win', CapsLock:'Caps Lock', Space:'空格', Backquote:'`',
+    Enter:'Enter', NumpadEnter:'Enter', Delete:'Delete'
   };
   if(map[c]) return map[c];
   if(/^Key[A-Z]$/.test(c)) return c.slice(3);
@@ -5225,7 +5266,7 @@ function askKey(key, title, def){
   m.innerHTML = `<div class="cdlg">
     <div class="ct">设置${title}快捷键</div>
     <div class="cd">现在按下想用的那个键，Esc 取消。</div>
-    <div class="keybig" id="keyShown">${opt(key,dflt)}</div>
+    <div class="keybig" id="keyShown">${opt(key,dflt) || '未绑定'}</div>
     <div class="cbtns">
       <button class="cbtn" data-act="keyClose">取消</button>
     </div>
@@ -5247,9 +5288,19 @@ function askKey(key, title, def){
       if(e.metaKey) mods.push('Win');
       if(mods.length) full = mods.join(' + ') + ' + ' + nm;
     }
-    S.opts[key] = full;
+    /* 0.6.3-A2：保存前先规范化，再拦系统保留键与五项互斥的重复键位（拒绝时保持弹窗开着、不写配置） */
+    const cand = normHotkey(full);
+    if(!cand) return;
+    if(cand === 'Ctrl + Alt + Delete'){ toast('Ctrl+Alt+Del 是系统保留键，不能绑定'); return; }
+    for(const ok of Object.keys(HOTKEYS)){
+      if(ok === key) continue;
+      const ov = normHotkey(opt(ok, HOTKEYS[ok][1]));
+      if(!ov) continue;                        // 对方清空成空串：不参与比较
+      if(ov === cand){ toast('这个键已经用于「' + HOTKEYS[ok][0] + '」'); return; }
+    }
+    S.opts[key] = cand;
     closeKey(); render();
-    toast(title + '快捷键已设为 ' + full);
+    toast(title + '快捷键已设为 ' + cand);
     // 0.3-07 修订：「切换全屏」改键后立刻按新键位重注册，不用重启；提示文案也随之变
     if(key === 'kFull') pushFullHotkey();
   };
@@ -6530,12 +6581,33 @@ document.addEventListener('click', async e=>{
   }
   if(act==='keyEdit'){
     const kk = el.dataset.k || 'micKey';
-    const map = {
-      micKey:['说话','右 Ctrl'], kFull:['切换全屏','Ctrl + Alt + F'],
-      kWatch:['观看模式','Ctrl + Alt + V']
-    };
-    const mm = map[kk] || ['会话','Ctrl + Alt + F'];
+    /* 0.6.3-A2：映射表统一读 HOTKEYS（micKey / kFull / kWatch / keyRelease / keyStop 五项） */
+    const mm = HOTKEYS[kk] || ['会话','Ctrl + Alt + F'];
     askKey(kk, mm[0], mm[1]);
+    return;
+  }
+  if(act==='keyClear'){
+    /* 0.6.3-A2：清空存空串（不是 delete）；opt() 用 !== undefined 判断，空串让 hotkeyHit 永不命中，界面显示「未绑定」 */
+    if(el.disabled) return;
+    const kk = el.dataset.k;
+    if(!kk) return;
+    S.opts[kk] = '';
+    render();
+    return;
+  }
+  if(act==='keyDefaults'){
+    /* 0.6.3-A2：只恢复快捷键节这四项，不复用「恢复默认设置」 */
+    askConfirm({
+      title:'恢复默认快捷键？',
+      desc:'四项会回到出厂键位，不影响其它设置',
+      ok:'恢复默认',
+      onOk:()=>{
+        delete S.opts.kFull; delete S.opts.kWatch; delete S.opts.keyRelease; delete S.opts.keyStop;
+        render();
+        toast('快捷键已恢复默认');
+        pushFullHotkey();
+      }
+    });
     return;
   }
 
@@ -6625,8 +6697,10 @@ document.addEventListener('keydown', e=>{
 /* 0.2-13：串流快捷键与菜单里的开关走同一条路径（默认 Ctrl+Alt+V，可在设置里改） */
 function hotkeyHit(e, expr){
   const toks = String(expr || '').split('+').map(s=>s.trim()).filter(Boolean);
-  if(toks.length < 2) return false;
+  if(!toks.length) return false;
   const name = toks.pop().toLowerCase();
+  /* 0.6.3-A2：允许单键，但只认 F1~F24（验收单键项为 F9）；单字母/数字仍不触发，避免串流时误触 */
+  if(!toks.length && !/^f([1-9]|1[0-9]|2[0-4])$/i.test(name)) return false;
   const need = { ctrl:false, alt:false, shift:false, win:false };
   for(const tk of toks){
     const s = tk.toLowerCase();
@@ -6741,6 +6815,11 @@ async function loadSelfHardware(refresh){
 
 /* T03：合并 userData/config.json 中已保存的设置后再首次渲染 */
 if (typeof smlApplyConfig === 'function') smlApplyConfig();
+/* 0.6.3-A2：老配置里没有 keyRelease / keyStop 这两个新键时，把出厂键位补进 S.opts：
+   界面显示本来就走 opt(key, 默认值)，补进来后任意一次界面保存就会把它们写进 config.json。
+   只补 undefined，不覆盖已有值和用户清空后的空串。 */
+if(S.opts.keyRelease === undefined) S.opts.keyRelease = 'Ctrl + Alt + Enter';
+if(S.opts.keyStop === undefined) S.opts.keyStop = 'Ctrl + Alt + Shift + Q';
 /* 0.2-15：按设备记住的画面偏好从配置里读回来（主屏当前值不再预取：
    分辨率跟随 = 一个参数都不传，落哪块屏交给被控端，客户端只跟随、不纠正） */
 try{

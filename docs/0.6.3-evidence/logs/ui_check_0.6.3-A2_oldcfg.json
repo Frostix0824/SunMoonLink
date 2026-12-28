@@ -1,0 +1,448 @@
+{
+  "at": "2026-12-28T16:38:26.009Z",
+  "tag": "oldcfg",
+  "page": "file:///D:/dev/SunMoonLink/app/index.html",
+  "errorsAtLoad": [],
+  "errorsAfterDialogs": [],
+  "errorsEnd": [],
+  "consoleWarnings": [],
+  "structure": {
+    "found": true,
+    "set": "hotkey",
+    "opts": {
+      "scale": 100,
+      "aChannels": "立体声",
+      "fpsSel": "跟随被控端",
+      "bps": "自动",
+      "mouseMode": "使用被控端鼠标",
+      "res": "跟随被控端",
+      "keyRelease": "Ctrl + Alt + Enter",
+      "keyStop": "Ctrl + Alt + Shift + Q"
+    },
+    "panelRect": {
+      "x": 322,
+      "y": 166.3,
+      "w": 780,
+      "h": 321.3,
+      "b": 487.5
+    },
+    "note": "切换全屏、停流为全局注册，其余仅在应用内生效。",
+    "counts": {
+      "gk": 0,
+      "keyEdit": 4,
+      "keyClear": 4,
+      "keyDefaults": 1,
+      "rua": 0,
+      "rowUnavail": 0
+    },
+    "rows": [
+      {
+        "cls": "row",
+        "title": "切换全屏",
+        "desc": "在窗口和全屏之间切换",
+        "rect": {
+          "x": 323,
+          "y": 207.8,
+          "w": 778,
+          "h": 55.9,
+          "b": 263.8
+        },
+        "gk": false,
+        "rua": false,
+        "unavail": false,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini",
+            "act": "keyEdit",
+            "k": "kFull",
+            "text": "Ctrl + Alt + F",
+            "disabled": false,
+            "title": "",
+            "rect": {
+              "x": 966.1,
+              "y": 222.3,
+              "w": 87.9,
+              "h": 26,
+              "b": 248.3
+            }
+          },
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini kx",
+            "act": "keyClear",
+            "k": "kFull",
+            "text": "×",
+            "disabled": true,
+            "title": "退出全屏只此一个入口，不可删除",
+            "rect": {
+              "x": 1060,
+              "y": 222.3,
+              "w": 26,
+              "h": 26,
+              "b": 248.3
+            }
+          }
+        ]
+      },
+      {
+        "cls": "row",
+        "title": "观看模式",
+        "desc": "只看不控，画面照常显示",
+        "rect": {
+          "x": 323,
+          "y": 263.8,
+          "w": 778,
+          "h": 55.9,
+          "b": 319.7
+        },
+        "gk": false,
+        "rua": false,
+        "unavail": false,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini",
+            "act": "keyEdit",
+            "k": "kWatch",
+            "text": "Ctrl + Alt + V",
+            "disabled": false,
+            "title": "",
+            "rect": {
+              "x": 964.6,
+              "y": 278.3,
+              "w": 89.4,
+              "h": 26,
+              "b": 304.3
+            }
+          },
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini kx",
+            "act": "keyClear",
+            "k": "kWatch",
+            "text": "×",
+            "disabled": false,
+            "title": "清空快捷键",
+            "rect": {
+              "x": 1060,
+              "y": 278.3,
+              "w": 26,
+              "h": 26,
+              "b": 304.3
+            }
+          }
+        ]
+      },
+      {
+        "cls": "row",
+        "title": "释放鼠标",
+        "desc": "把鼠标从画面里放出来，串流继续",
+        "rect": {
+          "x": 323,
+          "y": 319.7,
+          "w": 778,
+          "h": 55.9,
+          "b": 375.7
+        },
+        "gk": false,
+        "rua": false,
+        "unavail": false,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini",
+            "act": "keyEdit",
+            "k": "keyRelease",
+            "text": "Ctrl + Alt + Enter",
+            "disabled": false,
+            "title": "",
+            "rect": {
+              "x": 945.5,
+              "y": 334.2,
+              "w": 108.5,
+              "h": 26,
+              "b": 360.2
+            }
+          },
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini kx",
+            "act": "keyClear",
+            "k": "keyRelease",
+            "text": "×",
+            "disabled": true,
+            "title": "用于退出串流，不可删除",
+            "rect": {
+              "x": 1060,
+              "y": 334.2,
+              "w": 26,
+              "h": 26,
+              "b": 360.2
+            }
+          }
+        ]
+      },
+      {
+        "cls": "row",
+        "title": "停流",
+        "desc": "结束当前串流",
+        "rect": {
+          "x": 323,
+          "y": 375.7,
+          "w": 778,
+          "h": 55.9,
+          "b": 431.6
+        },
+        "gk": false,
+        "rua": false,
+        "unavail": false,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini",
+            "act": "keyEdit",
+            "k": "keyStop",
+            "text": "Ctrl + Alt + Shift + Q",
+            "disabled": false,
+            "title": "",
+            "rect": {
+              "x": 926,
+              "y": 390.1,
+              "w": 128,
+              "h": 26,
+              "b": 416.1
+            }
+          },
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini kx",
+            "act": "keyClear",
+            "k": "keyStop",
+            "text": "×",
+            "disabled": true,
+            "title": "用于退出串流，不可删除",
+            "rect": {
+              "x": 1060,
+              "y": 390.1,
+              "w": 26,
+              "h": 26,
+              "b": 416.1
+            }
+          }
+        ]
+      },
+      {
+        "cls": "row",
+        "title": "恢复默认",
+        "desc": "四项回到出厂键位，不影响其它设置",
+        "rect": {
+          "x": 323,
+          "y": 431.6,
+          "w": 778,
+          "h": 54.9,
+          "b": 486.5
+        },
+        "gk": false,
+        "rua": false,
+        "unavail": false,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini",
+            "act": "keyDefaults",
+            "k": "",
+            "text": "恢复默认快捷键",
+            "disabled": false,
+            "title": "",
+            "rect": {
+              "x": 983.5,
+              "y": 446.1,
+              "w": 102.5,
+              "h": 26,
+              "b": 472.1
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "shotRows": "0.6.3-A2_hotkey_four_rows_oldcfg.png",
+  "dialogs": [
+    {
+      "key": "kFull",
+      "dialog": {
+        "exists": true,
+        "show": true,
+        "title": "设置切换全屏快捷键",
+        "shown": "Ctrl + Alt + F"
+      },
+      "closedByEsc": true,
+      "shot": "0.6.3-A2_keydlg_kFull_oldcfg.png"
+    },
+    {
+      "key": "kWatch",
+      "dialog": {
+        "exists": true,
+        "show": true,
+        "title": "设置观看模式快捷键",
+        "shown": "Ctrl + Alt + V"
+      },
+      "closedByEsc": true,
+      "shot": "0.6.3-A2_keydlg_kWatch_oldcfg.png"
+    },
+    {
+      "key": "keyRelease",
+      "dialog": {
+        "exists": true,
+        "show": true,
+        "title": "设置释放鼠标快捷键",
+        "shown": "Ctrl + Alt + Enter"
+      },
+      "closedByEsc": true,
+      "shot": "0.6.3-A2_keydlg_keyRelease_oldcfg.png"
+    },
+    {
+      "key": "keyStop",
+      "dialog": {
+        "exists": true,
+        "show": true,
+        "title": "设置停流快捷键",
+        "shown": "Ctrl + Alt + Shift + Q"
+      },
+      "closedByEsc": true,
+      "shot": "0.6.3-A2_keydlg_keyStop_oldcfg.png"
+    }
+  ],
+  "sections": {
+    "sections": [
+      {
+        "k": "general",
+        "set": "general",
+        "rows": 5,
+        "switches": 3,
+        "selects": 1
+      },
+      {
+        "k": "appearance",
+        "set": "appearance",
+        "rows": 4,
+        "switches": 1,
+        "selects": 0
+      },
+      {
+        "k": "video",
+        "set": "video",
+        "rows": 9,
+        "switches": 1,
+        "selects": 5
+      },
+      {
+        "k": "audio",
+        "set": "audio",
+        "rows": 3,
+        "switches": 1,
+        "selects": 0
+      },
+      {
+        "k": "priv",
+        "set": "priv",
+        "rows": 3,
+        "switches": 2,
+        "selects": 1
+      },
+      {
+        "k": "stat",
+        "set": "stat",
+        "rows": 4,
+        "switches": 2,
+        "selects": 0
+      },
+      {
+        "k": "ball",
+        "set": "ball",
+        "rows": 5,
+        "switches": 2,
+        "selects": 0
+      },
+      {
+        "k": "hotkey",
+        "set": "hotkey",
+        "rows": 5,
+        "switches": 0,
+        "selects": 0
+      },
+      {
+        "k": "mouse",
+        "set": "mouse",
+        "rows": 1,
+        "switches": 0,
+        "selects": 0
+      },
+      {
+        "k": "keyboard",
+        "set": "keyboard",
+        "rows": 1,
+        "switches": 0,
+        "selects": 0
+      },
+      {
+        "k": "gamepad",
+        "set": "gamepad",
+        "rows": 5,
+        "switches": 4,
+        "selects": 0
+      },
+      {
+        "k": "mic",
+        "set": "mic",
+        "rows": 5,
+        "switches": 1,
+        "selects": 1
+      },
+      {
+        "k": "forward",
+        "set": "forward",
+        "rows": 3,
+        "switches": 1,
+        "selects": 0
+      },
+      {
+        "k": "transfer",
+        "set": "transfer",
+        "rows": 4,
+        "switches": 2,
+        "selects": 0
+      },
+      {
+        "k": "backup",
+        "set": "backup",
+        "rows": 4,
+        "switches": 0,
+        "selects": 0
+      },
+      {
+        "k": "about",
+        "set": "about",
+        "rows": 3,
+        "switches": 0,
+        "selects": 0
+      }
+    ],
+    "scroll": {
+      "cls": "DIV.set-page",
+      "scrollHeight": 767,
+      "clientHeight": 724,
+      "at0": 0,
+      "after200": 43
+    },
+    "back": "hotkey",
+    "backRows": [
+      "切换全屏",
+      "观看模式",
+      "释放鼠标",
+      "停流",
+      "恢复默认"
+    ]
+  }
+}

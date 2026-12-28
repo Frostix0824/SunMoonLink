@@ -1,0 +1,326 @@
+AUDIO panel: muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo audioConfiguration=0x302ca
+  格式顺序     : av1,hevc,h264（先试谁；主机不支持就退下一个并写 CODEC 行）
+smcore T05-B  host=192.168.31.178 pin=****  1920x1080@60 10000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=10000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 6988 kbps
+  ipc mouse -> host(使用被控端鼠标/绝对加锁)
+  ipc syskeys -> CSK_OFF
+  ipc gp -> multiController=1 swapFaceButtons=0 backgroundGamepad=0 gamepadMouse=1
+  ipc watch -> 恢复输入
+  ipc rect -> 0,134 1200x643
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-0a46d4c6b5425f1d）
+  uniqueid     : 0a46d4c6b5425f1d
+  设备名       : SunMoonLink-FROSTIX
+  证书 CN      : SunMoonLink-0a46d4c6b5425f1d
+  证书指纹     : 53:3C:D2:23:BF:C1:BD:AB:15:79:29:56:33:F2:1C:68:34:1F:A4:67:03:5F:5A:92:30:3B:D1:16:5D:4F:38:96（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+[SMLServerInfo] attempt=1/5 elapsed_ms=4 ok=1 err=-
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  已配对       : 是
+FOLLOW display mode=2560x1440@180 (from host FsDisplayModes, n=1)
+[   0.062] I input: 启动兜底恢复桌面输入状态（开始串流）裁剪=已放开 SPI_SETCURSORS=ok
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554 appKind=desktop（智能档 S6）
+  MTU 探测     : 接口 MTU=1500，实测路径 MTU=1499（ICMP+DF）-> packetSize=1392（总包 1432 字节）
+CODEC order try=av1 host_support=no (codecModes=0x301) -> next=hevc
+CODEC order try=hevc host_support=yes -> selected=hevc (codecModes=0x301)
+CODEC request=hevc order=av1,hevc,h264（主机最终用哪种看 SDP 协商）
+  /launch OK，sessionUrl0=rtspenc://192.168.31.178:48010
+  手柄回传回调已注册: rumble/rumbleTriggers/setMotionEventState/setControllerLED/setAdaptiveTriggers
+  音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION）
+  发起 LiStartConnection ...
+[init] 会话状态: connecting（开始尝试连接 RTSP，进程内 0.283s）
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 2560x1440 60fps HEVC 请求 10000 kbps（主机侧视频上限 6988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+AUDIO lossinject mode=off params=off build=release private=off（off=不注入；注入仅在私有诊断构建可用）
+AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）
+AUDIO official config: audioConfiguration=0x302ca channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000
+SDL[INFO] Desired audio buffer: 720 samples (5760 bytes)
+SDL[INFO] Obtained audio buffer: 720 samples (5760 bytes)
+SDL[INFO] SDL audio driver: wasapi
+SDL[INFO] Audio stream has 2 channels
+AUDIO session volume: pid=30080 sessions=6 matched=1 SetMasterVolume=1.00 (--volume 100%)
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文）
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] 会话状态: established（RTSP 会话已建立，进程内 0.429s，尝试耗时 146 ms）
+[init] T1 会话已建立（进程内 0.429s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+[init] +  0.004s 完成 overlay 创建，耗时 4 ms
+[init] +  0.004s 开始 D3D11 设备创建
+[   0.440] I ---- DXGI adapters ----
+[   0.440] I adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00017D3B flags=0x0
+[   0.440] I     output[0] "\\.\DISPLAY1" monitor=0x0000000000010001 rect=(0,0)-(2560,1440) attached=1
+[   0.440] I     output[1] "\\.\DISPLAY2" monitor=0x0000000000010003 rect=(-2560,0)-(0,1600) attached=1
+[   0.440] I adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00027116 flags=0x0
+[   0.440] I     (no outputs: not driving a display)
+[   0.440] I adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00026C0A flags=0x0
+[   0.440] I     (no outputs: not driving a display)
+[   0.441] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:00019A1F flags=0x2
+[   0.441] I     (no outputs: not driving a display)
+[   0.441] I ---- end adapters ----
+[   0.441] I monitor 0x0000000000010001 is driven by the selected adapter
+    ml: Received first video packet after 100 ms
+    ml: Leaving speculative RFI mode after OOS video data at frame 1
+[   0.600] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.600] I selected adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE vram=7956MB luid=00000000:00017D3B
+[init] +  0.170s 完成 D3D11 设备创建，耗时 166 ms
+[init] +  0.170s 开始 adapter 选择
+[init]   选中的 adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" LUID=00000000:00017D3B VRAM=7956 MB vendor=0x10DE 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:00017D3B）
+[init] +  0.170s 完成 adapter 选择，耗时 0 ms
+[init] +  0.170s 开始 渲染器初始化
+[   0.607] I video processor available on this device
+[   0.609] I swapchain created: 2560x1440 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.178s 完成 渲染器初始化，耗时 8 ms
+[init] +  0.178s 开始 解码器初始化
+[   0.609] I hw frame pool: allocated by d3d11va from coded 2560x1440 (not hand-built by us); sampleable through device BindFlags=decoder|shader-resource
+[   0.609] I stream mode: hevc 2560x1440 (pool 2560x1440), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[init] +  0.179s 完成 解码器初始化，耗时 1 ms
+[init] +  0.179s 初始化设备完成，等首帧（到这里为止 179 ms）
+  画面输出就绪: 2560x1440 | 解码 hevc (HEVC (High Efficiency Video Coding)) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.650] I input: 启动兜底恢复桌面输入状态（输入线程启动）裁剪=已放开 SPI_SETCURSORS=ok
+[   0.652] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000000D0C20
+[   0.652] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000000D0C20
+[   0.652] I input: 低级键盘钩子已安装（系统键捕获：捕获生效时吞本地消息并转发主机）
+  输入线程已启动: 鼠标三档 + 键盘 + 悬停接管（独立线程）
+  热键: Ctrl+Alt+Enter 释放鼠标 | Ctrl+Alt+Shift+Q 停流
+  热键: Ctrl+Alt+Enter = 释放鼠标 | Ctrl+Alt+Shift+Q = 停流 + 解锁
+  手柄线程已启动: SDL_GameController 采集（独立线程，事件泵单线程独占）
+  overlay HITTEST: exstyle=0x080000A0 -> HTCLIENT（点击转交页面）
+[   0.657] I host dpi=96 (scale 100%)
+[   0.659] I overlay placed: 680,427 1200x643 (host client 1200x806 at screen 680,293, dpi 96)
+[   0.659] I rectcheck page=(0,134 1200x643) client=(680,293 1200x806) ours=(680,427 1200x643) expect=(680,427) ok
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+[   0.660] I ResizeBuffers ok: 1200x643
+[   0.660] I ffmpeg[16] non-existing PPS 175 referenced
+[   0.660] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   0.660] I ffmpeg[16] non-existing PPS 175 referenced
+[   0.660] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   0.660] I ffmpeg[16] sps_id 0 out of range
+[   0.660] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 78483 字节 -> 0x0，耗时 0.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 2560x1440 重开解码器（SPS 55 B / PPS 11 B）
+[   0.661] I hw frame pool: allocated by d3d11va from coded 2560x1440 (not hand-built by us); sampleable through device BindFlags=decoder|shader-resource
+[   0.661] I stream mode: hevc 2560x1440 (pool 2560x1440), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[   0.661] I ffmpeg[16] VPS 0 does not exist
+[   0.661] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.661] I ffmpeg[16] SPS 0 does not exist.
+[   0.661] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.661] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+hud mouse=0 keyboard=1
+[   0.662] I [输入][模式] mouseMode=host 行为=absolute-locked（切换即生效，不重连）
+[   0.662] I input: 进入捕获 原因=被控端档进入即捕获 行为=absolute-locked 光标回中=否（只加裁剪）
+[   0.680] I input: 裁剪守护已启动 pid=6812
+[   0.680] I input: 进入锁定 裁剪=680,427 1200x643 光标回中=否（被控端档只加裁剪） 1280,748（按档位决定本机光标可见性）
+[   0.680] I [输入][主机光标] 会话能力位 LiGetHostFeatureFlags=0xc8c3 cursor_shape(0x40)=1 → 智能档/主控端档走主机光标通道（0x5509 mode=1）
+[   0.680] I input: 画面内本机光标 隐藏（档位=host 显示本机箭头=0 智能相对=0 已释放=0 降级=0 能力位=1 激活=1 暂停=0 浮层=0 画面内=1 锁定=1）
+[   0.690] I hardware decode ENGAGED: pix_fmt=d3d11, frame 2560x1440
+[   0.690] I hw frames context: 2560x1536, sw_format=nv12, pool allocated by d3d11va, array=28, bind=0x208
+[init] 就绪：第 1 帧已解码，T2 起 260 ms（收到 6 / 解码 1 / 显示 0 / visible=1）
+[audio] where=ready audio=active first_packet_ms=-1 first_play_ms=-1 last_packet_ms=0
+[   0.732] I array texture 2560x1536 array=28: per-plane SRV is not allowed by D3D11 on multi-slice textures, staying on the video processor (this notice prints once)
+[   0.732] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   0.732] I frame path: video processor (NV12 -> BGRA)
+[   0.732] I video processor conversion ready: NV12 2560x1440 -> BGRA (video engine, no CPU copy)
+[   0.732] I 画幅映射: 缓冲 1200x643 视频 2560x1440 -> 矩形 28,0 1143x643（等比系数 0.4465）
+  overlay HITTEST: exstyle=0x080000A0 -> HTCLIENT（点击转交页面）
+[   0.739] I input: 已发一次绝对位置对齐 2558,1438
+GP init sdl=2.32.75 mappings=566 joysticks=0 test=0 db="D:\dev\SunMoonLink\core\build\Release\SDL_GameControllerDB\gamecontrollerdb.txt" virtualModel="" config(multi=1 swap=0 bg=0 mouse=1) hint_bg=0
+PADS {"count":0,"items":[]}
+  ipc rect -> 0,134 1200x672
+[   1.006] I overlay placed: 680,427 1200x672 (host client 1200x806 at screen 680,293, dpi 96)
+[   1.006] I ResizeBuffers ok: 1200x672
+  overlay HITTEST: exstyle=0x080000A0 -> HTCLIENT（点击转交页面）
+[   1.019] I 画幅映射: 缓冲 1200x672 视频 2560x1440 -> 矩形 2,0 1195x672（等比系数 0.4667）
+recv: lastPktAgo=0ms bytes=292638 q=1 fps=150.0
+recv: lastPktAgo=4ms bytes=43927 q=0 fps=35.0
+recv: lastPktAgo=39ms bytes=119577 q=0 fps=45.0
+recv: lastPktAgo=28ms bytes=43957 q=0 fps=25.0
+recv: lastPktAgo=2ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=19ms bytes=32964 q=0 fps=20.0
+[   2.659] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=37ms bytes=49476 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=60469 q=0 fps=25.0
+recv: lastPktAgo=36ms bytes=43972 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=54965 q=0 fps=25.0
+recv: lastPktAgo=27ms bytes=61860 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=56356 q=0 fps=20.0
+recv: lastPktAgo=17ms bytes=61845 q=0 fps=25.0
+recv: lastPktAgo=40ms bytes=50852 q=0 fps=20.0
+recv: lastPktAgo=10ms bytes=61845 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=49476 q=0 fps=20.0
+[   4.660] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=44ms bytes=86628 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=76981 q=0 fps=25.0
+recv: lastPktAgo=42ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=37ms bytes=60484 q=0 fps=20.0
+       重复帧: 同字节数 75/129 = 58.1% ，完全同内容 0.0%
+[   5.655] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 26.0ms / 发送 0.0ms | 落点 2558,1438 -> 归一化 65509,65489 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 2 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 2 | 键盘 0 | 门 激活=1 接管=0 可见=1 暂停=0 光标=1879,1069 | 累计绝对发送 1 / 末次发送距今 4915ms | 末次本机输入距今 4967ms
+[   5.655] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[   5.655] I [输入] 相对模式 锁定=是 | 包 0 | 累计 0,0 px | 单包最大 0 px | 丢弃余量 0 px
+recv: lastPktAgo=8ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=75605 q=1 fps=25.0
+recv: lastPktAgo=22ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=37ms bytes=60484 q=0 fps=20.0
+[   6.661] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=10ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=76981 q=0 fps=25.0
+recv: lastPktAgo=25ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=75605 q=1 fps=25.0
+recv: lastPktAgo=31ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=6ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=76981 q=0 fps=25.0
+recv: lastPktAgo=40ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=75605 q=0 fps=25.0
+[   8.661] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=32ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=21ms bytes=76981 q=0 fps=25.0
+recv: lastPktAgo=36ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=31ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=18ms bytes=76981 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=60484 q=0 fps=20.0
+VSTAT recv=2836 req=6988 err=0 gap=54 ses=1 host=18.4/29.1/48.4 dec=0.3/0.3/29.9 q=3.9/2.0/202.5 au=241 fr=240 mg=0 lost=0 mx=0 收到=241 解码=240 显示=240 队列峰值=1 帧率=24.0 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=0ms bytes=398965 q=1 fps=25.0
+       重复帧: 同字节数 177/243 = 72.8% ，完全同内容 0.0%
+[  10.655] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 26.0ms / 发送 0.0ms | 落点 2558,1438 -> 归一化 65509,65489 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 2 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 2 | 键盘 8 | 门 激活=1 接管=0 可见=1 暂停=0 光标=1879,1069 | 累计绝对发送 1 / 末次发送距今 9915ms | 末次本机输入距今 9967ms
+[  10.655] I [输入] 键盘 | 转发 8 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x11 mods=0x00 | 最大间隔 2047.8ms
+[  10.655] I [输入] 相对模式 锁定=是 | 包 0 | 累计 0,0 px | 单包最大 0 px | 丢弃余量 0 px
+[  10.662] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=25ms bytes=42596 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=38468 q=0 fps=20.0
+recv: lastPktAgo=20ms bytes=48085 q=0 fps=25.0
+recv: lastPktAgo=37ms bytes=38468 q=0 fps=20.0
+recv: lastPktAgo=9ms bytes=48085 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=38468 q=0 fps=20.0
+recv: lastPktAgo=45ms bytes=38468 q=0 fps=20.0
+recv: lastPktAgo=23ms bytes=48085 q=0 fps=25.0
+recv: lastPktAgo=41ms bytes=68740 q=0 fps=20.0
+recv: lastPktAgo=14ms bytes=75605 q=0 fps=25.0
+[  12.663] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=32ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=75605 q=1 fps=25.0
+recv: lastPktAgo=24ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=7ms bytes=76981 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=60484 q=0 fps=20.0
+[  14.664] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=17ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=7ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=0ms bytes=75605 q=1 fps=25.0
+       重复帧: 同字节数 282/353 = 79.9% ，完全同内容 0.0%
+[  15.655] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 26.0ms / 发送 0.0ms | 落点 2558,1438 -> 归一化 65509,65489 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 2 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 2 | 键盘 14 | 门 激活=1 接管=0 可见=1 暂停=0 光标=1879,1069 | 累计绝对发送 1 / 末次发送距今 14915ms | 末次本机输入距今 14967ms
+[  15.655] I [输入] 键盘 | 转发 14 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x11 mods=0x00 | 最大间隔 2593.2ms
+[  15.655] I [输入] 相对模式 锁定=是 | 包 0 | 累计 0,0 px | 单包最大 0 px | 丢弃余量 0 px
+recv: lastPktAgo=16ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=35ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=75605 q=1 fps=25.0
+[  16.664] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=20ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=39ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=76981 q=0 fps=25.0
+recv: lastPktAgo=31ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=14ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=37ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=75605 q=0 fps=25.0
+[  18.665] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=27ms bytes=99012 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=96245 q=1 fps=25.0
+  ipc unlock -> 解除捕获锁定并补松按键（由输入线程放开裁剪、还原本机光标；不置本档释放标志）
+  ipc quit -> 收尾
+PADS {"count":0,"items":[]}
+GP thread stop
+[  19.192] I input: 本地光标已恢复
+[  19.192] I input: 退出锁定（解锁请求）丢弃余量 0 px
+[  19.192] I input: 解锁请求（mouseMode=host 原本锁定=是 已放开裁剪=是）
+[audio] where=exit audio=active first_packet_ms=-1 first_play_ms=-1 last_packet_ms=0
+SMLINIT result=ok init_ms=260
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...    ml: No audio traffic was ever received from the host!
+AUDIO official stop
+    ml: ENet wait interrupted
+    ml: Control stream connection failed: 10004
+ASTAT-O FINAL win=18964 recv=0 pkt=0 lost=0 lostblk=0 inj=0 plc=0 dec=0 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=-1 pend=0 build=release private=off impl=official
+AUDIO official summary: total_win=18964 recv=0 plc=0 dec=0 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=-1 dump_bytes=0
+    ml: done
+    ml: Stopping video stream...    ml: done
+    ml: Stopping control stream...    ml: ENet peer acknowledged disconnection
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+通知主机结束应用 (/cancel) ...
+  /cancel 第 1 次 -> status=200 cancel=1
+已停止，共收到 435 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮
+主机状态: SUNSHINE_SERVER_BUSY
