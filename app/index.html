@@ -2355,8 +2355,7 @@ const UNAVAIL_OPTS = new Set([
   'kb',                                                    // 键盘·布局（官方没有布局选择，0.6-B1 删界面；旧值留盘）
   'micMode', 'micKey', 'micDev', 'micGain',                // 麦克风·启用方式/说话快捷键/输入设备/增益
   'fwdBps',                                                // 设备转发·带宽上限
-  'tlimit', 'aQuality',                                    // 文件传输·限速、音频·音质
-  'kBall', 'kMini'                                         // 快捷键·悬浮球/小窗（kFull、kWatch 是真的）
+  'tlimit', 'aQuality'                                     // 文件传输·限速、音频·音质
 ]);
 const UNAVAIL_TG = new Set([
   'nosleep',                                               // 通用·防止电脑休眠
@@ -2366,8 +2365,7 @@ const UNAVAIL_TG = new Set([
   'fwdOn',                                                 // 设备转发·总开关
   'resume', 'clip',                                        // 文件传输·断点续传/剪贴板同步
   'audioOn', 'muteRemote',                                 // 音频·两个声音开关
-  'micNs',                                                 // 麦克风·噪声抑制
-  'gFull', 'gBall', 'gWatch', 'gMini'                      // 快捷键·四行「全局」按钮（只变外观）
+  'micNs'                                                  // 麦克风·噪声抑制
 ]);
 /* 没有配置键、只有一个动作的按钮：设备转发的选设备与勾选 */
 const UNAVAIL_ACTS = new Set(['fwdPick', 'fwdtog']);
@@ -2452,7 +2450,7 @@ const UNAVAIL_NOTE = {
   forward:'本版不提供设备转发，这一节当前无效。',
   transfer:'本版不提供文件传输，断点续传 / 传输限速 / 剪贴板同步当前无效。',
   /* 0.4-C：音频节三项已全部接真后端，不再挂本节说明。 */
-  hotkey:'「显示/隐藏悬浮球」「小窗模式」两个快捷键不会触发；每行的「全局」按钮只变外观、不注册全局快捷键（切换全屏那一项始终是全局注册）。'
+  hotkey:'切换全屏为全局注册，其余快捷键仅在应用内生效。'
 };
 /* 串流里三级菜单的同一句话（只覆盖菜单里存在的节） */
 const UNAVAIL_NOTE_MENU = {
@@ -2709,13 +2707,13 @@ const SET_DEFS = {
   `},
 
   hotkey:{ n:'快捷键', ic:'i-hotkey', d:'串流中可用的快捷键', t:'（仅UI）', body:()=>{
-    const krow = (label, desc, key, defKey, gkey) =>
-      row(label, desc, `<div class="kwrap"><button class="gk ${S.tg[gkey]?'on':''}" data-act="gktog" data-k="${gkey}">全局</button><button class="btn-mini" data-act="keyEdit" data-k="${key}">${opt(key,defKey)}</button></div>`);
+    /* 0.6.3-A：删掉只变外观的「全局」按钮，以及没有任何消费方的悬浮球/小窗两行。
+       现在每行只有一个换键按钮（keyEdit）；切换全屏是全局注册，观看模式只在应用内生效。 */
+    const krow = (label, desc, key, defKey) =>
+      row(label, desc, `<button class="btn-mini" data-act="keyEdit" data-k="${key}">${opt(key,defKey)}</button>`);
     return `
-    ${krow('切换全屏','在窗口和全屏之间切换','kFull','Ctrl + Alt + F','gFull')}
-    ${krow('显示 / 隐藏悬浮球','临时收起悬浮球','kBall','Ctrl + Alt + G','gBall')}
-    ${krow('观看模式','只看不控，画面照常显示','kWatch','Ctrl + Alt + V','gWatch')}
-    ${krow('小窗模式','把当前会话收成小窗','kMini','Ctrl + Alt + U','gMini')}
+    ${krow('切换全屏','在窗口和全屏之间切换','kFull','Ctrl + Alt + F')}
+    ${krow('观看模式','只看不控，画面照常显示','kWatch','Ctrl + Alt + V')}
   `;
   }},
 
@@ -6533,20 +6531,14 @@ document.addEventListener('click', async e=>{
   if(act==='keyEdit'){
     const kk = el.dataset.k || 'micKey';
     const map = {
-      micKey:['说话','右 Ctrl'], kFull:['切换全屏','Ctrl + Alt + F'], kBall:['悬浮球','Ctrl + Alt + G'],
-      kWatch:['观看模式','Ctrl + Alt + V'], kMini:['小窗模式','Ctrl + Alt + U']
+      micKey:['说话','右 Ctrl'], kFull:['切换全屏','Ctrl + Alt + F'],
+      kWatch:['观看模式','Ctrl + Alt + V']
     };
     const mm = map[kk] || ['会话','Ctrl + Alt + F'];
     askKey(kk, mm[0], mm[1]);
     return;
   }
 
-  if(act==='gktog'){
-    const kk = el.dataset.k;
-    S.tg[kk] = !S.tg[kk];
-    el.classList.toggle('on', !!S.tg[kk]);
-    return;
-  }
   if(act==='keyClose'){ closeKey(); return; }
   if(act==='fwdPick'){ askFwd(); return; }
   if(act==='fwdDone'){ const m = document.getElementById('fwdbox'); if(m) m.classList.remove('show'); return; }

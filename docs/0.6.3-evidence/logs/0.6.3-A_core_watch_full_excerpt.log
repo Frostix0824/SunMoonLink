@@ -1,0 +1,32 @@
+----- 第 344 行附近 -----
+[  25.652] I [输入] 相对模式 锁定=是 | 包 0 | 累计 0,0 px | 单包最大 0 px | 丢弃余量 0 px
+recv: lastPktAgo=41ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=6805 q=0 fps=25.0
+  ipc watch -> 仅观看（一个输入包都不发）
+[  26.103] I input: 本地光标已恢复
+[  26.103] I input: 退出锁定（解锁/切换档位）丢弃余量 0 px
+[  26.103] I input: 画面内本机光标 恢复（档位=host 显示本机箭头=0 智能相对=0 已释放=0 降级=0 能力位=1 激活=1 暂停=0 浮层=0 画面内=0 锁定=0）
+----- 第 426 行附近 -----
+recv: lastPktAgo=17ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=38ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=6805 q=0 fps=25.0
+  ipc watch -> 恢复输入
+[  38.461] I input: 进入捕获 原因=被控端档进入即捕获 行为=absolute-locked 光标回中=否（只加裁剪）
+[  38.481] I input: 裁剪守护已启动 pid=10896
+[  38.481] I input: 进入锁定 裁剪=680,427 1200x672 光标回中=否（被控端档只加裁剪） 1280,763（按档位决定本机光标可见性）
+----- 第 585 行附近 -----
+consistency: ok
+[  60.686] I overlay placed: 0,134 1200x672 (host client 2560x1440 at screen 0,0, dpi 96)
+[  60.686] I rectcheck page=(0,134 1200x672) client=(0,0 2560x1440) ours=(0,134 1200x672) expect=(0,134) ok
+  ipc disp -> borderless（只换呈现形态，会话不变）
+  disp applied=无边框全屏（会话不变：ses 不重建、参数不动）
+  ipc rect -> 0,0 1200x806
+[  60.695] I overlay placed: 0,0 1200x806 (host client 2560x1440 at screen 0,0, dpi 96)
+----- 第 644 行附近 -----
+[  68.689] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[  68.728] I overlay placed: 680,293 1200x806 (host client 1200x806 at screen 680,293, dpi 96)
+[  68.729] I ResizeBuffers ok: 1200x806
+  ipc disp -> window（只换呈现形态，会话不变）
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+  ipc rect -> 0,134 2560x1306
+  ipc rect -> 0,134 1200x672

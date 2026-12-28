@@ -1,0 +1,293 @@
+{
+  "at": "2026-12-28T16:25:40.602Z",
+  "page": "file:///D:/dev/SunMoonLink/app/index.html",
+  "errorsAtLoad": [],
+  "errorsAfterClicks": [],
+  "errorsEnd": [],
+  "consoleWarnings": [],
+  "consoleAll": [],
+  "structure": {
+    "found": true,
+    "set": "hotkey",
+    "panelClass": "panel",
+    "panelRect": {
+      "x": 322,
+      "y": 166.3,
+      "w": 780,
+      "h": 153.5,
+      "b": 319.7
+    },
+    "panelChildren": [
+      {
+        "tag": "P",
+        "cls": "panel-note",
+        "text": "切换全屏为全局注册，其余快捷键仅在应用内生效。"
+      },
+      {
+        "tag": "DIV",
+        "cls": "row",
+        "text": "切换全屏在窗口和全屏之间切换Ctrl + Alt + F"
+      },
+      {
+        "tag": "DIV",
+        "cls": "row",
+        "text": "观看模式只看不控，画面照常显示Ctrl + Alt + V"
+      }
+    ],
+    "panelHtml": "<div class=\"panel\"><p class=\"panel-note\">切换全屏为全局注册，其余快捷键仅在应用内生效。</p>\n    <div class=\"row\"><div class=\"rt\"><span class=\"t\">切换全屏</span><span class=\"d\">在窗口和全屏之间切换</span></div><button class=\"btn-mini\" data-act=\"keyEdit\" data-k=\"kFull\">Ctrl + Alt + F</button></div>\n    <div class=\"row\"><div class=\"rt\"><span class=\"t\">观看模式</span><span class=\"d\">只看不控，画面照常显示</span></div><button class=\"btn-mini\" data-act=\"keyEdit\" data-k=\"kWatch\">Ctrl + Alt + V</button></div>\n  </div>",
+    "heading": "",
+    "rows": [
+      {
+        "cls": "row",
+        "title": "切换全屏",
+        "desc": "在窗口和全屏之间切换",
+        "rect": {
+          "x": 323,
+          "y": 207.8,
+          "w": 778,
+          "h": 55.9,
+          "b": 263.8
+        },
+        "childCount": 2,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini",
+            "act": "keyEdit",
+            "k": "kFull",
+            "text": "Ctrl + Alt + F",
+            "disabled": false,
+            "title": "",
+            "rect": {
+              "x": 998.1,
+              "y": 222.3,
+              "w": 87.9,
+              "h": 26,
+              "b": 248.3
+            }
+          }
+        ],
+        "hasGk": false,
+        "hasKwrap": false,
+        "hasRua": false,
+        "unavail": false
+      },
+      {
+        "cls": "row",
+        "title": "观看模式",
+        "desc": "只看不控，画面照常显示",
+        "rect": {
+          "x": 323,
+          "y": 263.8,
+          "w": 778,
+          "h": 54.9,
+          "b": 318.7
+        },
+        "childCount": 2,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "cls": "btn-mini",
+            "act": "keyEdit",
+            "k": "kWatch",
+            "text": "Ctrl + Alt + V",
+            "disabled": false,
+            "title": "",
+            "rect": {
+              "x": 996.6,
+              "y": 278.3,
+              "w": 89.4,
+              "h": 26,
+              "b": 304.3
+            }
+          }
+        ],
+        "hasGk": false,
+        "hasKwrap": false,
+        "hasRua": false,
+        "unavail": false
+      }
+    ],
+    "counts": {
+      "gk": 0,
+      "gktog": 0,
+      "kwrap": 0,
+      "keyEdit": 2,
+      "rua": 0,
+      "rowUnavail": 0
+    },
+    "note": "切换全屏为全局注册，其余快捷键仅在应用内生效。",
+    "noteRect": {
+      "x": 323,
+      "y": 167.3,
+      "w": 778,
+      "h": 40.6,
+      "b": 207.8
+    }
+  },
+  "shotPanel": "0.6.3-A_hotkey_panel.png",
+  "clickTests": [
+    {
+      "key": "kFull",
+      "buttonClick": {
+        "x": 1042.0703125,
+        "y": 235.3125
+      },
+      "dialog": {
+        "exists": true,
+        "show": true,
+        "title": "设置切换全屏快捷键",
+        "desc": "现在按下想用的那个键，Esc 取消。",
+        "shown": "Ctrl + Alt + F",
+        "buttons": [
+          {
+            "act": "keyClose",
+            "text": "取消"
+          }
+        ]
+      },
+      "shot": "0.6.3-A_keydlg_kFull.png",
+      "afterEscape": {
+        "show": false
+      }
+    },
+    {
+      "key": "kWatch",
+      "buttonClick": {
+        "x": 1041.3046875,
+        "y": 291.25
+      },
+      "dialog": {
+        "exists": true,
+        "show": true,
+        "title": "设置观看模式快捷键",
+        "desc": "现在按下想用的那个键，Esc 取消。",
+        "shown": "Ctrl + Alt + V",
+        "buttons": [
+          {
+            "act": "keyClose",
+            "text": "取消"
+          }
+        ]
+      },
+      "shot": "0.6.3-A_keydlg_kWatch.png",
+      "afterEscape": {
+        "show": false
+      }
+    }
+  ],
+  "sections": [
+    {
+      "k": "general",
+      "set": "general",
+      "rows": 5,
+      "gk": 0,
+      "textLen": 248
+    },
+    {
+      "k": "appearance",
+      "set": "appearance",
+      "rows": 4,
+      "gk": 0,
+      "textLen": 193
+    },
+    {
+      "k": "video",
+      "set": "video",
+      "rows": 9,
+      "gk": 0,
+      "textLen": 806
+    },
+    {
+      "k": "audio",
+      "set": "audio",
+      "rows": 3,
+      "gk": 0,
+      "textLen": 162
+    },
+    {
+      "k": "priv",
+      "set": "priv",
+      "rows": 3,
+      "gk": 0,
+      "textLen": 125
+    },
+    {
+      "k": "stat",
+      "set": "stat",
+      "rows": 4,
+      "gk": 0,
+      "textLen": 172
+    },
+    {
+      "k": "ball",
+      "set": "ball",
+      "rows": 5,
+      "gk": 0,
+      "textLen": 177
+    },
+    {
+      "k": "hotkey",
+      "set": "hotkey",
+      "rows": 2,
+      "gk": 0,
+      "textLen": 93
+    },
+    {
+      "k": "mouse",
+      "set": "mouse",
+      "rows": 1,
+      "gk": 0,
+      "textLen": 151
+    },
+    {
+      "k": "keyboard",
+      "set": "keyboard",
+      "rows": 1,
+      "gk": 0,
+      "textLen": 174
+    },
+    {
+      "k": "gamepad",
+      "set": "gamepad",
+      "rows": 5,
+      "gk": 0,
+      "textLen": 332
+    },
+    {
+      "k": "mic",
+      "set": "mic",
+      "rows": 5,
+      "gk": 0,
+      "textLen": 273
+    },
+    {
+      "k": "forward",
+      "set": "forward",
+      "rows": 3,
+      "gk": 0,
+      "textLen": 155
+    },
+    {
+      "k": "transfer",
+      "set": "transfer",
+      "rows": 4,
+      "gk": 0,
+      "textLen": 212
+    },
+    {
+      "k": "backup",
+      "set": "backup",
+      "rows": 4,
+      "gk": 0,
+      "textLen": 216
+    },
+    {
+      "k": "about",
+      "set": "about",
+      "rows": 3,
+      "gk": 0,
+      "textLen": 104
+    }
+  ]
+}
