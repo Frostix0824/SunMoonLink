@@ -510,6 +510,13 @@ bool InputPump::ClientMouseSemantics() const {
     return false;
 }
 
+// 0.6.1-C2：只认用户「显式选了 使用主控端鼠标 这一档」——动主机光标的唯一判据。
+// 智能档自动走相对态虽然也是主控端语义（本机箭头要可见），但不许碰主机光标：
+// 那只是智能档的一次自动求值结果，不是用户选了主控端档，不能让它把被控端的真实光标藏掉。
+bool InputPump::ExplicitClientMouseMode() const {
+    return mouseMode_.load() == (int)MouseMode::Client;
+}
+
 // 0.6.1：刷新本机鼠标输入活动时间戳。鼠标移动（raw input 或光标位置变化）、按键、滚轮都走这里。
 void InputPump::NoteInput() {
     const double now = NowMs();
@@ -526,8 +533,11 @@ void InputPump::NoteInput() {
 //   Ctrl↓ Shift↓ Alt↓ N↓ N↑ Alt↑ Shift↑ Ctrl↑
 // Alt 与 Shift 同时在下的全程 Ctrl 也按着，主机系统看不到「只有 Alt+Shift」的那一段，不会误判成
 // 输入法切换；N 的按下会被主机快捷键处理吞掉，不会打进被控端的前台程序。
-// 返回 true = 8 个事件全部进了发送队列。
-bool InputPump::SendHostCursorToggle(const char* why) {
+// 0.6.1-C2：8 个事件之后追加一次「全部修饰键抬起」兜底（Ctrl↑ Shift↑ Alt↑，掩码清零）——
+// 即使中途有事件入队失败/丢包，也不在被控端留下按着的 Ctrl/Shift/Alt（上一段修的敲键/输入法误触发）。
+// 日志带方向假设（发完应该藏还是恢复）与累计次数，供核对主机状态是否漂移。
+// 返回 true = 11 个事件全部进了发送队列。
+bool InputPump::SendHostCursorToggle(const char* why, bool assumeHide) {
     struct Step { unsigned char vk; unsigned char action; unsigned char mods; };
     const unsigned char C = MODIFIER_CTRL, S = MODIFIER_SHIFT, A = MODIFIER_ALT;
     const Step seq[8] = {
@@ -540,6 +550,13 @@ bool InputPump::SendHostCursorToggle(const char* why) {
         {VK_SHIFT,   KEY_ACTION_UP,   (unsigned char)C},
         {VK_CONTROL, KEY_ACTION_UP,   0},
     };
+    // 0.6.1-C2：兜底——把三个修饰键全部再抬一次（掩码 0），顺序 Ctrl、Shift、Alt。
+    const Step releaseAll[3] = {
+        {VK_CONTROL, KEY_ACTION_UP, 0},
+        {VK_SHIFT,   KEY_ACTION_UP, 0},
+        {VK_MENU,    KEY_ACTION_UP, 0},
+    };
+    const int kTotal = 8 + 3;
     int ok = 0;
     for (const Step& s : seq) {
         const int rc = LiSendKeyboardEvent((short)s.vk, (char)s.action, (char)s.mods);
@@ -550,15 +567,28 @@ bool InputPump::SendHostCursorToggle(const char* why) {
             st_.errors++;
         }
     }
-    if (ok == 8) {
+    for (const Step& s : releaseAll) {
+        const int rc = LiSendKeyboardEvent((short)s.vk, (char)s.action, (char)s.mods);
+        if (rc >= 0) {
+            ok++;
+        } else {
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.errors++;
+        }
+    }
+    const long long n = ++hostCursorToggleCount_;
+    const char* dirHint = assumeHide ? "切到隐藏（按主机光标当前可见算）"
+                                     : "切到恢复（按主机光标当前已隐藏算）";
+    if (ok == kTotal) {
         hostCursorFailLogged_ = false;
-        LOGI("[输入][主机光标] %s —— 成对发 Ctrl+Alt+Shift+N（入队 %d/8）", why, ok);
+        LOGI("[输入][主机光标] %s —— 成对发 Ctrl+Alt+Shift+N + 兜底抬修饰键（入队 %d/%d，方向假设=%s，累计第 %lld 次）",
+             why, ok, kTotal, dirHint, n);
         return true;
     }
     if (!hostCursorFailLogged_) {
         hostCursorFailLogged_ = true;
-        LOGW("[输入][主机光标] %s —— Ctrl+Alt+Shift+N 入队失败（仅 %d/8，控制通道未就绪？），下一拍重试",
-             why, ok);
+        LOGW("[输入][主机光标] %s —— Ctrl+Alt+Shift+N 入队失败（仅 %d/%d，控制通道未就绪？），下一拍重试（方向假设=%s，累计第 %lld 次）",
+             why, ok, kTotal, dirHint, n);
     }
     return false;
 }
@@ -569,12 +599,14 @@ bool InputPump::SendHostCursorToggle(const char* why) {
 // 没有回执：若上一次会话异常中断没来得及切回，被控端屏幕会看不到鼠标光标，要在其本机按
 // Ctrl+Alt+Shift+N 手动恢复（已知限制）。每个会话是一个新的 core 进程，新会话开始时按
 // 「主机光标可见」重新切一次，这就是重连后的重新对齐。
+// 0.6.1-C2：want 只看显式「使用主控端鼠标」档（ExplicitClientMouseMode）；智能档自动走相对态
+// 时只保证本机箭头可见（Tick 里仍按 ClientMouseSemantics 算），这里不 toggle 主机光标。
 void InputPump::UpdateHostCursorState() {
     const bool connected = !connected_ || connected_->load();
-    const bool want = connected && !watchOnly_.load() && ClientMouseSemantics();
+    const bool want = connected && !watchOnly_.load() && ExplicitClientMouseMode();
     if (want == hostCursorHideWanted_) return;
     if (want) {
-        if (SendHostCursorToggle("进入主控端鼠标档：隐藏被控端光标")) {
+        if (SendHostCursorToggle("进入主控端鼠标档：隐藏被控端光标", /*assumeHide=*/true)) {
             hostCursorHidden_ = true;
             hostCursorHideWanted_ = true;
         }
@@ -582,7 +614,8 @@ void InputPump::UpdateHostCursorState() {
     } else {
         if (hostCursorHidden_) {
             SendHostCursorToggle(connected ? "离开主控端鼠标档：恢复被控端光标"
-                                           : "断流/失联：尽力恢复被控端光标（通道可能已断）");
+                                           : "断流/失联：尽力恢复被控端光标（通道可能已断）",
+                                 /*assumeHide=*/false);
             hostCursorHidden_ = false;
         }
         hostCursorHideWanted_ = false;
@@ -1397,7 +1430,7 @@ void InputPump::Run() {
 
     // 0.6.1 口径 A：退出（关标签 / 停流收尾）时若主机光标还被我们藏着，成对再发一次恢复。
     if (hostCursorHidden_) {
-        SendHostCursorToggle("输入线程退出：恢复被控端光标");
+        SendHostCursorToggle("输入线程退出：恢复被控端光标", /*assumeHide=*/false);
         hostCursorHidden_ = false;
     }
 }
