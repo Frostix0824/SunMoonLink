@@ -2660,6 +2660,7 @@ function registerIpc() {
   }
 
   function hideChromeWindow() {
+    writeChromeOver(false);
     if (chromeWin && !chromeWin.isDestroyed()) {
       chromeWin.setIgnoreMouseEvents(true, { forward: true });
       chromeWin.hide();
@@ -2701,6 +2702,8 @@ function registerIpc() {
     if (chromeWin && !chromeWin.isDestroyed()) {
       chromeWin.setIgnoreMouseEvents(!over, { forward: true });
     }
+    // 0.6-B1：智能档 S8（指针在浮层交互区）—— 浮层上的点击不算画面点击。
+    writeChromeOver(!!over);
   });
 
   ipcMain.on('chrome:ball-click', () => {
