@@ -164,6 +164,13 @@ contextBridge.exposeInMainWorld('sunmoon', {
     watch: (payload) => ipcRenderer.invoke('render:watch', payload),
     // 0.6-B2：仅 SML_GP_TEST=1 的虚拟手柄取证通道（正常环境主进程拒绝）
     gpTest: (payload) => ipcRenderer.invoke('render:gptest', payload || {}),
+    // 0.6-B2：已识别手柄列表（core 的 PADS 行）
+    pads: () => ipcRenderer.invoke('render:pads-get'),
+    onPads: (cb) => {
+      const handler = (_e, p) => cb(p || { count: 0, items: [] });
+      ipcRenderer.on('render:pads', handler);
+      return () => ipcRenderer.removeListener('render:pads', handler);
+    },
     unmount: (info) => ipcRenderer.invoke('render:unmount', info),
     // 断线后手动重连：主进程先让主机放掉旧会话（--release），再按参数重挂。
     // 必须把 { key, slot } 透传下去：丢了 key 就重挂到默认会话，丢了 slot 就用挂载时的旧矩形

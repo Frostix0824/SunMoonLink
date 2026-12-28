@@ -1765,6 +1765,7 @@ const DEF_TG = {
   confirm:true, privacy:false, lan:true,
   boot:true, tray:true, nosleep:true, mic:false, volSync:true, udp:true, reconnect:true,
   wheelAccel:true, rumble:true, sbtnShow:true, sbtnAuto:true,
+  multiController:true, swapFaceButtons:false, backgroundGamepad:false, gamepadMouse:true,
   resume:true, clip:true, anim:true, telemetry:false, crashLog:true, vlock:false, micNs:true, autoBackup:true,
   allowSelf:true, pwdLock:false, muteHost:true, fwdOn:false, privScreen:false, privAuto:true, micOn:false
 };
@@ -1787,6 +1788,7 @@ const S = {
   floats:[],                // {id,dev,x,y}
   mode:'physical', screen:0, screens:[0,1,2],
   remote:false, timer:12, timerId:null, full:false, menu:null, menu2:null,
+  pads:{ count:0, items:[] },
   rd:{ statWin:false, statWinOp:100, statFull:false, statFullOp:50, statPos:null, watch:false, dispMode:'窗口', winAlpha:75, vol:100, ballPos:null, ballEdge:null, ballPeek:false },
   ballMenu:false,
   ft:{ open:false, selL:[], selR:[], tasks:[] },
@@ -2309,6 +2311,13 @@ function viewNoTab(){
 
 /* ===================== 设置 ===================== */
 const sw = (k,on)=>`<button class="switch ${on?'on':''}" data-act="toggle" data-key="${k}"><i></i></button>`;
+    /* 0.6-B2：反向绑定开关（官方面板「强制手柄 #1 始终连接」checked = !multiController） */
+    const swInv = (k,on)=>`<button class="switch ${on?'on':''}" data-act="toggleInv" data-key="${k}"><i></i></button>`;
+    function padListDesc(){
+      const it = (S.pads && Array.isArray(S.pads.items)) ? S.pads.items : [];
+      if(!it.length) return '未检测到手柄；接入 USB 或蓝牙手柄后会自动出现在这里';
+      return it.map(p=>`#${Number(p.slot)+1} ${esc(p.name)} (VID 0x${Number(p.vid||0).toString(16).padStart(4,'0')} / PID 0x${Number(p.pid||0).toString(16).padStart(4,'0')})`).join('；');
+    }
 const swR = (k,on)=>`<button class="switch ${on?'on':''}" data-act="rtog" data-k="${k}"><i></i></button>`;
 const seg = (k,opts,val,unsup)=>{ unsup = unsup || {}; return `<div class="seg">${opts.map(o=>{ const why = unsup[o]; return `<button class="${o===val?'on':''}" data-act="seg" data-key="${k}" data-val="${o}"${why ? ` disabled title="${why}"` : ''}><span>${o}</span></button>`; }).join('')}</div>`; };
 /* 0.6-B1：键值分离的分段按钮（显示中文文案，落盘存枚举值，如 CSK_OFF/CSK_FULLSCREEN/CSK_ALWAYS）。 */
@@ -2454,7 +2463,7 @@ const UNAVAIL_NOTE_MENU = {
 
 /* 0.3-38：整节都未接入的节——副标题不能再写「修改即时保存在本机」，那是假话。
    混真项的节（通用 / 鼠标 / 键盘 / 快捷键）不在此列，它们的副标题仍然成立。 */
-const UNAVAIL_SEC = ['priv','mic','forward','transfer','gamepad'];
+const UNAVAIL_SEC = ['priv','mic','forward','transfer'];
 
 /* 本机每块屏的真实模式（来源：主进程 EnumDisplaySettings），不做四舍五入也不补默认值 */
 const selfScreensDesc = (d) => (d.screensList || [])
@@ -2664,16 +2673,19 @@ const SET_DEFS = {
     ${row('捕获系统快捷键','关：系统快捷键只归本地；全屏：只在全屏串流时捕获；总是：捕获生效时 Alt+Tab、Win 键等只发给被控端，本机不响应。注意：Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截（官方同样做不到）。', segKV('captureSysKeysMode', SYSKEYS_PAIRS, sysKeysCur()))}
   `},
 
-  /* 0.3-37：手柄三项一律如实标「未接入」。v0.3 不做手柄实现（已拍板）：
-     客户端没有手柄采集段，core 不采集、不发包、不注册震动，主机侧的 ViGEm 注入与震动回传
-     因此拿不到输入。所以这三项写成任何值都不会有效果——界面不再给可操作控件、不再读写这三个键。
-     位置保留（以后接功能还得在这里加回来），历史配置里的值由主进程原样留着，不删。 */
-  gamepad:{ n:'手柄', ic:'i-gamepad', d:'虚拟手柄映射', t:'（未接入）', x:'手柄采集与震动回传本版未实现，这三项目前只是占位，不写配置也不生效', body:()=>`
-    <p class="panel-note"><b>本版本还没有手柄功能。</b>客户端还没做手柄采集这一段，所以「按手柄哪个键」这件事现在根本不会发生——主机那边的虚拟手柄和震动回传收不到任何输入。下面三项是给后续版本留的位置：现在改了不会保存，也不会生效。</p>
-    ${uaRow('手柄类型','要等客户端能采集手柄，才有型号可协商')}
-    ${uaRow('震动反馈','主机能把震动传回来，但客户端这边没接，传不回来')}
-    ${uaRow('摇杆死区','没有手柄输入，死区没有可作用的对象')}
-  `},
+  /* 0.6-B2：手柄设置按官方 Gamepad Settings 四项接真；型号列表来自 core 实际识别的 SDL 手柄。
+     官方没有手柄类型预选、震动反馈开关、用户可调摇杆死区，这里不再放假控件；
+     历史配置键 pad / deadzone / rumble 仍留在盘上（UNAVAIL 名单与 main/config.js keepLegacyUnavail 保住）。 */
+  gamepad:{ n:'手柄', ic:'i-gamepad', d:'手柄设置', body:()=>{
+    const it = (S.pads && Array.isArray(S.pads.items)) ? S.pads.items : [];
+    return `
+    ${row('已识别手柄', padListDesc(), `<span class="rua">${it.length ? it.length + ' 个' : '无'}</span>`)}
+    ${row('强制手柄 #1 始终连接','开启后所有手柄的输入都合并到 1 号手柄（单手柄模式）；关闭时多手柄各自编号，最多 16 个', swInv('multiController', !S.tg.multiController))}
+    ${row('交换手柄的 A/B 和 X/Y 按钮','交换面板上的 A↔B、X↔Y 按键', sw('swapFaceButtons', !!S.tg.swapFaceButtons))}
+    ${row('当 Moonlight 在后台时处理手柄输入','客户端窗口在后台时仍把手柄输入发给被控端', sw('backgroundGamepad', !!S.tg.backgroundGamepad))}
+    ${row('按住手柄的“Start”按钮启用鼠标控制','长按 Start 超过 0.75 秒切换鼠标模拟；摇杆移动鼠标，A/B/X/LB/RB 映射鼠标键', sw('gamepadMouse', S.tg.gamepadMouse !== false))}
+    <p class="panel-note">震动、扳机震动、陀螺仪/加速度、触摸板、电池由手柄硬件能力自动启用（官方无额外开关）；摇杆死区使用官方内置常量，没有用户可调项。</p>`;
+  }},
 
   priv:{ n:'隐私屏', ic:'i-eyeoff', d:'被控端屏幕保持黑屏', t:'（仅UI）', body:()=>`
     ${row('开启隐私屏','被控端屏幕置顶显示纯黑图片，旁人看不到内容', sw('privScreen',S.tg.privScreen))}
@@ -2944,6 +2956,11 @@ const subItems = list => list.map(g=>`<div class="ritem ${S.menu2===g.k?'on':''}
       <span>${g.n}</span><svg class="ic"><use href="#i-chev"/></svg>
     </div>`).join('');
 
+function rSwInv(label,key,on,hint){
+  return `<div class="rr"><span class="rl">${label}</span><div class="rc">`
+    + `<button class="rsw ${on?'on':''}" data-act="rtogInv" data-k="${key}"><i></i></button></div></div>`
+    + (hint ? `<div class="rhint">${hint}</div>` : '');
+}
 const RSUB = {
   /* ---- 外设 ---- */
   mouse: () => `<div class="mt">鼠标</div>
@@ -2954,12 +2971,14 @@ const RSUB = {
     ${rChipsKV('捕获系统快捷键', SYSKEYS_PAIRS, sysKeysCur(), 'captureSysKeysMode')}
     ${rHint('Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截。')}`,
 
-  /* 0.3-37：与设置页同一口径——本版没接手柄，这里也不给可操作控件，不读不写这三个键。 */
+  /* 0.6-B2：与设置页同一口径；官方 Gamepad Settings 四项真开关 + core 实时识别的手柄列表。 */
   gamepad: () => `<div class="mt">手柄</div>
-    ${rHint('本版本未接入手柄：客户端没有手柄采集段，下面三项只是占位，改了不保存、也不生效。')}
-    ${rUnavail('手柄类型')}
-    ${rUnavail('震动反馈')}
-    ${rUnavail('摇杆死区')}`,
+    ${rHint(padListDesc())}
+    ${rSwInv('强制手柄 #1 始终连接','multiController', !S.tg.multiController, '开启后所有手柄输入合并到 1 号手柄（单手柄模式）')}
+    ${rSw('交换手柄的 A/B 和 X/Y 按钮','swapFaceButtons', !!S.tg.swapFaceButtons)}
+    ${rSw('当 Moonlight 在后台时处理手柄输入','backgroundGamepad', !!S.tg.backgroundGamepad)}
+    ${rSw('按住手柄的“Start”按钮启用鼠标控制','gamepadMouse', S.tg.gamepadMouse !== false)}
+    ${rHint('震动、扳机震动、陀螺仪/加速度、触摸板、电池按手柄硬件能力自动启用；摇杆死区为官方内置常量。')}`,
 
   mic: () => `<div class="mt">麦克风</div>
     ${rChips('启用方式',['点击开启','按住说话'],opt('micMode','点击开启'),'micMode')}
@@ -5919,6 +5938,14 @@ document.addEventListener('click', async e=>{
     return;
   }
 
+  if(act==='rtogInv'){
+    const k = el.dataset.k;
+    S.tg[k] = !S.tg[k];
+    renderMenu();
+    renderFloatMenus();
+    return;
+  }
+
   if(act==='rtog'){
     const k = el.dataset.k;
     if(k === '@watch'){
@@ -6319,6 +6346,14 @@ document.addEventListener('click', async e=>{
     if(dispLabel()!=='窗口') await setDispMode('窗口');   // 0.3-07：断流就把窗口形态收回默认，别留着整屏
     S.remote = false; S.full = false; S.menu = null; S.ft.open = false; clearInterval(S.timerId); render();
     toast('已断开串流');
+    return;
+  }
+
+  if(act==='toggleInv'){
+    const k = el.dataset.key;
+    S.tg[k] = !S.tg[k];
+    el.classList.toggle('on', !S.tg[k]);
+    if(S.view === 'settings') renderPane();
     return;
   }
 
@@ -6881,6 +6916,23 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onAutomo
 /* 任务 B 状态提示：C++ 只在变化时推，鼠标态和键盘态分开；按 key 归到各自那一路 */
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onHud){
   window.sunmoon.renderer.onHud((st)=>hudSet(st));
+}
+
+/* 0.6-B2：已识别手柄列表（core 的 PADS 行）推给设置页与串流菜单 */
+if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onPads){
+  window.sunmoon.renderer.onPads((p)=>{
+    S.pads = (p && Array.isArray(p.items)) ? { count: Number(p.count)||p.items.length, items: p.items } : { count:0, items:[] };
+    if(S.view === 'settings' && S.set === 'gamepad') renderPane();
+    if(S.remote){ renderMenu(); renderFloatMenus(); }
+  });
+  if(window.sunmoon.renderer.pads){
+    window.sunmoon.renderer.pads().then((p)=>{
+      if(p && Array.isArray(p.items)){
+        S.pads = { count: Number(p.count)||p.items.length, items: p.items };
+        if(S.view === 'settings' && S.set === 'gamepad') renderPane();
+      }
+    }).catch(()=>{});
+  }
 }
 
 /* 0.2-04：自动重连状态事件（重连中 1/3 + 取消、成功、失败、取消）。 */

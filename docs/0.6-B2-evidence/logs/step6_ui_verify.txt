@@ -1,0 +1,25 @@
+== 0.6-B2 第6步 界面手柄项改真：现场核对 ==
+
+[1] 无手柄（默认状态）
+- 设置 → 手柄：副标题「手柄设置 · 修改即时保存在本机」，不再出现「未接入」/「本版本未实现」。
+- 已识别手柄：「未检测到手柄；接入 USB 或蓝牙手柄后会自动出现在这里」（右侧 0 个 / 无）。
+- 四个官方开关（对应官方 Gamepad Settings）：
+  - 强制手柄 #1 始终连接（tg.multiController 反显，默认 multiController=true → 未勾）
+  - 交换手柄的 A/B 和 X/Y 按钮（tg.swapFaceButtons，默认 false）
+  - 当 Moonlight 在后台时处理手柄输入（tg.backgroundGamepad，默认 false）
+  - 按住手柄的“Start”按钮启用鼠标控制（tg.gamepadMouse，默认 true）
+- 旧的假控件「手柄类型」「震动反馈」「摇杆死区」已移除；只保留说明：感知能力按硬件自动启用、摇杆死区是官方内置常量无用户可调项。
+- 截图：screens/b2_ui_gamepad_panel.png
+
+[2] 接入 SML_GP_TEST 虚拟手柄（gpvirt add 0），core 打印 PADS {"count":1,...}
+- 主进程解析 PADS 行并推 renderer（t07-render.log: PADS update count=1）。
+- 界面「已识别手柄」实时变为：「#1 Xbox 360 Controller (VID 0x045e / PID 0x028e)」；型号来自官方 SDL 映射库，不是写死字符串。
+- 截图：screens/b2_ui_gamepad_one_pad.png
+
+[3] 点击四个开关 → 落盘核对（window.sunmoon.config.get()）
+- 点击「强制手柄 #1 始终连接」：界面开关 on=true，配置 tg.multiController=false（反显正确）。
+- 点击后其余三个开关：界面状态 [swapFaceButtons=true, backgroundGamepad=true, gamepadMouse=false]；
+  配置 tg 同步写入 swapFaceButtons=true、backgroundGamepad=true、gamepadMouse=false。
+- 说明：设置页打开时主页面不在串流视图（会卸载会话），所以本次落盘核对以 config.get() 为准；
+  串流中修改由 main/config:set 比较四键变化后 pushInputPrefsAll() 下发给 core（第4步已验证 core 端 gp 行实时生效）。
+- 历史键 pad / deadzone / rumble 未出现在界面、未由界面写回；由 bridge.js 的 UNAVAIL 名单和 main/config.js keepLegacyUnavail 继续留在盘上（第7步复测）。

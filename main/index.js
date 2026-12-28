@@ -1639,6 +1639,18 @@ function pageClickAtCursor(down) {
 }
 
 /** 把一路会话的 hud（含 core 确认的 locked）推给渲染层；锁定提示条只认这个状态。 */
+/* 0.6-B2：core 打印的已识别手柄列表（PADS {...}）→ 渲染层设置页与串流菜单。 */
+let lastPads = { count: 0, items: [] };
+function pushRenderPads(p) {
+  if (p && typeof p === 'object' && Array.isArray(p.items)) {
+    lastPads = { count: Number(p.count) || p.items.length, items: p.items };
+  }
+  for (const w of [mainWindow, menuWin]) {
+    if (w && !w.isDestroyed()) {
+      try { w.webContents.send('render:pads', lastPads); } catch { /* ignore */ }
+    }
+  }
+}
 function pushRenderHud(sess) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   mainWindow.webContents.send('render:hud', {
@@ -3233,6 +3245,16 @@ function registerIpc() {
         // 0.6-B1：画面窗把真实点击递过来 → 页面收到等价鼠标事件（页面点击计数 +1）。
         const pm = /^uipage (down|up)$/.exec(line);
         if (pm) pageClickAtCursor(pm[1] === 'down');
+        // 0.6-B2：核心手柄列表变化（插入/拔出/多手柄切换）实时推给界面
+        if (line.startsWith('PADS ')) {
+          try {
+            const pads = JSON.parse(line.slice(5));
+            if (pads && Array.isArray(pads.items)) {
+              pushRenderPads(pads);
+              writeRenderLog(`PADS update count=${pads.items.length}`);
+            }
+          } catch (e) { writeRenderLog(`PADS parse error: ${e && e.message}`); }
+        }
         // 0.3-02b T01：捕获 smcore 的 VSTAT 统计行（只收集，不触发任何码率变化）。
         // 0.3-16：尾部追加了 host/dec/q 三段耗时，这里不再锚整行，只取前五个字段；
         // 否则锚定一收紧，自动档历史采集就会悄悄停摆。
@@ -3460,6 +3482,7 @@ function registerIpc() {
 
   /* 0.6-B2：仅测试环境（SML_GP_TEST=1）使用的虚拟手柄取证通道。
      把 gpvirt 命令原样写入当前会话的 core stdin；正常启动/安装版不会注册可用通道。 */
+  ipcMain.handle('render:pads-get', () => lastPads);
   ipcMain.handle('render:gptest', (_event, payload) => {
     if (process.env.SML_GP_TEST !== '1') return { ok: false, error: 'disabled' };
     const line = String((payload && payload.line) || '').trim();
