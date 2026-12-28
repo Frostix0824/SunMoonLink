@@ -162,6 +162,8 @@ contextBridge.exposeInMainWorld('sunmoon', {
     lock: (payload) => ipcRenderer.invoke('render:lock', payload),
     // 0.2-11 仅观看：watch 1 = core 一个输入包都不发（画面照收），watch 0 = 恢复
     watch: (payload) => ipcRenderer.invoke('render:watch', payload),
+    // 0.6-B2：仅 SML_GP_TEST=1 的虚拟手柄取证通道（正常环境主进程拒绝）
+    gpTest: (payload) => ipcRenderer.invoke('render:gptest', payload || {}),
     unmount: (info) => ipcRenderer.invoke('render:unmount', info),
     // 断线后手动重连：主进程先让主机放掉旧会话（--release），再按参数重挂。
     // 必须把 { key, slot } 透传下去：丢了 key 就重挂到默认会话，丢了 slot 就用挂载时的旧矩形

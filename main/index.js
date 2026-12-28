@@ -3443,6 +3443,23 @@ function registerIpc() {
     return { ok: true };
   });
 
+  /* 0.6-B2：仅测试环境（SML_GP_TEST=1）使用的虚拟手柄取证通道。
+     把 gpvirt 命令原样写入当前会话的 core stdin；正常启动/安装版不会注册可用通道。 */
+  ipcMain.handle('render:gptest', (_event, payload) => {
+    if (process.env.SML_GP_TEST !== '1') return { ok: false, error: 'disabled' };
+    const line = String((payload && payload.line) || '').trim();
+    if (!/^gpvirt /.test(line)) return { ok: false, error: 'bad command' };
+    const key = (payload && payload.key) || '';
+    let sess = key ? sessions.get(key) : null;
+    if (!sess) sess = sessions.values().next().value;
+    if (!sess || !sess.proc || !sess.proc.stdin || !sess.proc.stdin.writable) {
+      return { ok: false, error: 'no session' };
+    }
+    try { sess.proc.stdin.write(line + '\n'); } catch (e) { return { ok: false, error: String(e) }; }
+    writeRenderLog(`GP_TEST key=${sess.key} line=${line}`);
+    return { ok: true, key: sess.key };
+  });
+
   /* ---------- 0.2-11：控制权与“被删除” ----------
    * 0.2-23：claim 带 id —— 被拒(401/403) 由主进程落盘 revoked，成功(200) 落盘清除；
    * 探活改成入队（通道 B），结果走 devices:peer 推回渲染层。 */

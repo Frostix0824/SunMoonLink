@@ -1,0 +1,25 @@
+== A host PC-20260803HECV XInput / ViGEm evidence 2026-12-28T11:21:01.0351568+08:00 ==
+== ViGEm/Xbox PnP devices ==
+Status=OK Class=HIDClass Name=HID-compliant game controller Instance=HID\VID_045E&PID_028E&IG_00\3&34F4D81E&0&0000
+Status=OK Class=HIDClass Name=USB 输入设备 Instance=USB\VID_045E&PID_028E&IG_00\2&DEE0F28&1&00
+Status=OK Class=XnaComposite Name=支持 Windows 的 XBOX 360 手柄 Instance=USB\VID_045E&PID_028E\01
+Status=OK Class=System Name=Nefarius Virtual Gamepad Emulation Bus Instance=ROOT\SYSTEM\0001
+== XInputGetState (virtual gamepad button A pressed on FROSTIX) ==
+idx=0 rc=0 pkt=2 buttons=0x1000 lt=0 rt=0 lx=0 ly=0 rx=0 ry=0
+idx=1 rc=1167
+idx=2 rc=1167
+idx=3 rc=1167
+== sunshine.log gamepad lines ==
+[2026-12-28 10:29:44.358]: Info: Gamepad mode set to: global
+[2026-12-28 11:15:48.047]: Info: Gamepad mode set to: global
+[2026-12-28 11:15:48.048]: Info: Gamepad mode set to: global
+[2026-12-28 11:15:48.063]: Warning: Touchpad input requires Windows 11 CreateSyntheticPointerDevice2 support
+[2026-12-28 11:19:06.753]: Info: Gamepad mode set to: global
+[2026-12-28 11:19:20.204]: Info: Gamepad mode set to: global
+[2026-12-28 11:19:20.204]: Info: Gamepad mode set to: global
+[2026-12-28 11:19:20.210]: Warning: Touchpad input requires Windows 11 CreateSyntheticPointerDevice2 support
+[2026-12-28 11:19:30.032]: Info: Controller arrival: controllerNumber=0 type=0 capabilities=65 supportedButtons=0x3ff7ff slot=free -> allocate
+[2026-12-28 11:19:30.033]: Info: Gamepad 0 will be Xbox 360 controller (default)
+== 注 ==
+本证据由 SML_GP_TEST=1 的 SDL 虚拟手柄触发（Xbox 360 Controller 虚拟设备，型号取自官方 gamecontrollerdb.txt 同名映射行）。
+虚拟手柄只用于注入链路取证，不代表实体手柄能力验收；实体手柄相关项（震动/陀螺仪/触摸板/电池等）仍按未验证记录。
