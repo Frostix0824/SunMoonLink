@@ -3486,7 +3486,7 @@ function registerIpc() {
   ipcMain.handle('render:gptest', (_event, payload) => {
     if (process.env.SML_GP_TEST !== '1') return { ok: false, error: 'disabled' };
     const line = String((payload && payload.line) || '').trim();
-    if (!/^gp(virt)? /.test(line)) return { ok: false, error: 'bad command' };
+    if (!/^(gp(virt)?|gp_pause) /.test(line)) return { ok: false, error: 'bad command' };
     const key = (payload && payload.key) || '';
     let sess = key ? sessions.get(key) : null;
     if (!sess) sess = sessions.values().next().value;

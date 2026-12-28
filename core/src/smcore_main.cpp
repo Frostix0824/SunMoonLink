@@ -1695,6 +1695,15 @@ static void IpcReader(sml::EmbedHost* embed) {
             }
             std::printf("  ipc watch -> %s\n", on ? "仅观看（一个输入包都不发）" : "恢复输入");
             std::fflush(stdout);
+        } else if (line.rfind("gp_pause ", 0) == 0) {
+            // 0.6-B2 仅测试用：SML_GP_TEST=1 时强制 g_paused，验证暂停态手柄零注入（正常环境拒绝）
+            const char* t = std::getenv("SML_GP_TEST");
+            if (t && std::string(t) == "1") {
+                const bool on = line.find('1') != std::string::npos;
+                g_paused.store(on);
+                std::printf("  ipc TEST gp_pause -> %d\n", on ? 1 : 0);
+                std::fflush(stdout);
+            }
         } else if (line.rfind("gp ", 0) == 0) {
             // 0.6-B2：四个官方手柄开关 → 手柄线程（串流中改了立即生效）
             int mc = 1, sw = 0, bg = 0, gm = 1;

@@ -1,0 +1,63 @@
+== 0.6-B2 第7步 配置守卫 + watchOnly / 暂停 / 断流 三态零注入 ==
+
+环境：FROSTIX（客户端，dev Electron + smcore）、A 机（PC-20260803HECV，Sunshine 主机，198.51.100.178）
+虚拟手柄：gpvirt add 0（仅用于链路与守卫取证，不代表实体手柄能力）
+
+[1] 历史配置键守卫（pad / deadzone / rumble，外加 mouseSpeed）
+- 先备份原始 config.json，再向 C:\Users\26736\AppData\Roaming\SunMoonLink\config.json 注入哨兵值：
+  opts.pad="legacy-pad-sentinel", opts.deadzone=42, opts.mouseSpeed=77, tg.rumble=false
+- 重启 dev Electron 后 window.sunmoon.config.get() 读回：
+  {"pad":"legacy-pad-sentinel","deadzone":42,"mouseSpeed":77,"rumble":false}
+- 在 设置 -> 手柄 面板点击 swapFaceButtons 开关开/关各一次（触发界面保存），再次 config.get()：
+  legacy={"pad":"legacy-pad-sentinel","deadzone":42,"mouseSpeed":77,"rumble":false}
+  newKeys={"mc":true,"swap":false,"bg":false,"gm":true}
+- 磁盘 JSON（node 直接读 config.json）：
+  {"pad":"legacy-pad-sentinel","deadzone":42,"mouseSpeed":77,"rumble":false,"newKeys":{"mc":true,"swap":false,"bg":false,"gm":true}}
+- 结论：界面保存不会抹掉 pad / deadzone / rumble / mouseSpeed 历史键；新行为只写 tg.multiController / swapFaceButtons / backgroundGamepad / gamepadMouse。
+- 测试结束后已用原始备份还原 config.json。
+
+[2] 手柄节假控件清零核对（document.body.innerText）
+- 当前可见文本命中「未接入」0 次；「手柄类型」「摇杆死区开关」均不存在；仅保留说明文字「摇杆死区使用官方内置常量，没有用户可调项」。
+- 手柄节正文开头：
+  手柄设置 · 修改即时保存在本机 / 已识别手柄 / 未检测到手柄；接入 USB 或蓝牙手柄后会自动出现在这里 / 无
+  / 强制手柄 #1 始终连接 / 交换手柄的 A/B 和 X/Y 按钮 / 当 Moonlight 在后台时处理手柄输入 / 按住手柄的“Start”按钮启用鼠标控制
+
+[3] 基线注入（重启 dev Electron + automount tab1 + gpvirt add 0）
+core 日志 core/build/stream-ui.tab1.log：
+  202: GP add slot=0 idx=0 name="Xbox 360 Controller" vid=0x045e pid=0x028e ... caps=0x41
+  210: GP tx slot=0 idx=0 mask=0x1 buttons=0x1000 lt=0 rt=0 ls=(0,0) rs=(0,0)
+  216: GP tx slot=0 idx=0 mask=0x1 buttons=0x0 lt=0 rt=0 ls=(0,0) rs=(0,0)
+（按下虚拟 A 后主机产生 0x1000，松开回 0，基线正常）
+
+[4] 仅观看（watchOnly）零注入
+- 操作：window.sunmoon.renderer.watch({key:'tab1',on:true})，再按虚拟 A（gpvirt button 0 0 1）并保持
+- core 日志：
+  254: ipc watch -> 仅观看（一个输入包都不发）
+- 258~382 之间无任何 GP tx 行（按前/按后计数 before=2, after=2）
+- 主机侧 XInput（按住虚拟 A 期间，2026-12-28T11:38:22.557630）：
+  idx=0 rc=0 pkt=3 buttons=0x0000
+  idx=1 rc=1167 pkt=0 buttons=0x0000
+- 恢复：watch({on:false}) -> 383: ipc watch -> 恢复输入，随后松开/按下均恢复 GP tx。
+
+[5] 暂停态零注入
+- 说明：真实暂停与测试钩子共用 core 的 g_paused 标志（CanSend 检查 g_paused）；本步为可复跑使用 main/index.js render:gptest 的测试专用命令 gp_pause，仅在 SML_GP_TEST=1 时允许，正常环境拒绝。
+- 操作：gpTest({line:'gp_pause 1'})，按虚拟 A 并保持
+- core 日志：
+  386: ipc TEST gp_pause -> 1
+- 386~497 之间无任何 GP tx 行（按前/按后计数 before=2, after=2）
+- 主机侧 XInput（按住虚拟 A 期间，2026-12-28T11:38:41.689188）：
+  idx=0 rc=0 pkt=3 buttons=0x0000
+  idx=1 rc=1167 pkt=0 buttons=0x0000
+- 恢复：gpTest({line:'gp_pause 0'}) -> 498: ipc TEST gp_pause -> 0；按虚拟 A 后
+  509: GP tx slot=0 idx=0 mask=0x1 buttons=0x1000 ...
+  （before=2, after=3，注入恢复）
+
+[6] 断流（unmount）零注入
+- 操作：按住虚拟 A（GP tx buttons=0x1000），调用 window.sunmoon.renderer.unmount({key:'tab1'})（返回 {"ok":true,"remain":0}）
+- core 日志：
+  550: ipc quit -> 收尾
+  552: GP thread stop
+- 主机侧 XInput（断流后，2026-12-28T11:39:05.500626）：
+  idx=0 rc=1167 pkt=0 buttons=0x0000
+  idx=1 rc=1167 pkt=0 buttons=0x0000
+  （虚拟控制器随会话断开，无按键残留）
