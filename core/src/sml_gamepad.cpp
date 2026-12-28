@@ -270,6 +270,8 @@ private:
     void HandleBatteryEvent(const SDL_JoyBatteryEvent& ev);
     void PollMouseEmulation();
     void FlushTestCommands();
+    void ApplyConfigChanges();
+    void RecomputeMask();
 
     PadState* FindState(SDL_JoystickID id);
     PadState* FindSlotByIndex(int index);
@@ -333,6 +335,7 @@ void GamepadPump::Run() {
     }
     while (running_.load() && !(quit_ && quit_->load())) {
         SetConfigFromWant();
+        ApplyConfigChanges();
         PumpEvents();
         ProcessEvents();
         FlushTestCommands();
@@ -402,9 +405,11 @@ bool GamepadPump::InitSdl() {
     (void)SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
     sdlReady_ = true;
     int nj = SDL_NumJoysticks();
-    LogLine("init sdl=%d.%d.%d mappings=%d joysticks=%d test=%d db=\"%s\" virtualModel=\"%s\"",
+    LogLine("init sdl=%d.%d.%d mappings=%d joysticks=%d test=%d db=\"%s\" virtualModel=\"%s\" config(multi=%d swap=%d bg=%d mouse=%d) hint_bg=%s",
             SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL, nmap, nj,
-            testMode_ ? 1 : 0, dbPath_.c_str(), dbProductName_.c_str());
+            testMode_ ? 1 : 0, dbPath_.c_str(), dbProductName_.c_str(),
+            multi_.load() ? 1 : 0, swap_.load() ? 1 : 0, bg_.load() ? 1 : 0, gamepadMouse_.load() ? 1 : 0,
+            SDL_GetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS) ? SDL_GetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS) : "<null>");
     {
         std::lock_guard<std::mutex> l(g_devMu);
         g_devices.clear();
@@ -471,6 +476,61 @@ uint16_t GamepadPump::CurrentMask() {
         if (slots_[i].controller) m |= (uint16_t)(1u << slots_[i].index);
     }
     return m;
+}
+
+void GamepadPump::RecomputeMask() {
+    gamepadMask_ = CurrentMask();
+}
+
+void GamepadPump::ApplyConfigChanges() {
+    const bool mc = multi_.load();
+    const bool sw = swap_.load();
+    const bool bg = bg_.load();
+    const bool gm = gamepadMouse_.load();
+    const bool mcChanged = (mc != prevMulti_);
+    const bool bgChanged = (bg != prevBg_);
+    if (bgChanged) {
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, bg ? "1" : "0");
+        prevBg_ = bg;
+    }
+    if (mcChanged) {
+        ApplyMultiRemap();
+        RecomputeMask();
+        if (mc) {
+            // 从单手柄切回多手柄：给编号 > 0 的已连接手柄补发到达事件，主机才会分配对应槽位
+            for (int i = 0; i < kMaxGamepads; ++i) {
+                if (!slots_[i].controller) continue;
+                if (CanSend()) {
+                    LiSendControllerArrivalEvent((uint8_t)slots_[i].index, gamepadMask_, slots_[i].type,
+                                                 slots_[i].supportedButtons, slots_[i].caps);
+                }
+            }
+        }
+        {
+            std::lock_guard<std::mutex> l(g_devMu);
+            RefreshDevicesLocked();
+        }
+        prevMulti_ = mc;
+    }
+    if (!gm) {
+        for (int i = 0; i < kMaxGamepads; ++i) {
+            if (slots_[i].controller && slots_[i].mouseEmulationActive) {
+                slots_[i].mouseEmulationActive = false;
+                LogLine("mouse emulation inactive slot=%d (gamepadMouse off)", i);
+            }
+        }
+    }
+    // 任一开关值变化都留一条可核对的日志（含 SDL 后台事件 hint 实际值）
+    static bool lastInit = false;
+    static bool lastSw = false, lastGm = true;
+    if (!lastInit) {
+        lastInit = true; lastSw = sw; lastGm = gm;
+    } else if (mcChanged || bgChanged || sw != lastSw || gm != lastGm) {
+        lastSw = sw; lastGm = gm;
+        const char* h = SDL_GetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS);
+        LogLine("config multiController=%d swapFaceButtons=%d backgroundGamepad=%d gamepadMouse=%d hint_bg=%s mask=0x%x",
+                mc ? 1 : 0, sw ? 1 : 0, bg ? 1 : 0, gm ? 1 : 0, h ? h : "<null>", (unsigned)gamepadMask_);
+    }
 }
 
 void GamepadPump::SendState(PadState* s) {
@@ -721,7 +781,7 @@ void GamepadPump::OnDeviceRemoved(SDL_JoystickID instanceId) {
         }
         SDL_GameControllerClose(st.controller);
         st.controller = nullptr;
-        if (multi_.load()) gamepadMask_ &= (uint16_t)~(1u << i);
+        if (multi_.load()) gamepadMask_ &= (uint16_t)~(1u << idx);
         else gamepadMask_ = 0x1;
         LogLine("remove slot=%d idx=%d mask=0x%x", i, (int)idx, (unsigned)gamepadMask_);
         if (CanSend()) {

@@ -1,0 +1,24 @@
+== 0.6-B2 第4步 官方四个手柄开关：A 机侧 XInput 观测（虚拟手柄取证） ==
+
+[swapFaceButtons=true] 虚拟#0 按下 A（SDL button 0），core 发出 buttons=0x2000
+时间：2026-12-28T11:25:29.170080
+XInputGetState:
+  idx=0 rc=0 pkt=4 buttons=0x2000 lt=0 rt=0   # 主机 0 号控制器收到 B 键（交换生效）
+  idx=1 rc=0 pkt=1 buttons=0x0000
+  idx=2 rc=1167
+  idx=3 rc=1167
+
+[multiController=false] 虚拟#0 按 A + 虚拟#1 按 B，core 单手柄模式合并为 idx=0 mask=0x1 buttons=0x3000
+时间：2026-12-28T11:25:50.422304
+XInputGetState:
+  idx=0 rc=0 pkt=7 buttons=0x3000   # 两路输入合并到主机 0 号控制器
+  idx=1 rc=0 pkt=1 buttons=0x0000   # 1 号控制器无输入
+  idx=2 rc=1167
+  idx=3 rc=1167
+
+== 注 ==
+以上由 SML_GP_TEST=1 的 SDL 虚拟手柄触发，只用于开关语义取证，不能当实体手柄验收。
+backgroundGamepad 与 gamepadMouse 的行为证据见 step4_core_switches.log：
+  GP config ... backgroundGamepad=1 hint_bg=1 / backgroundGamepad=0 hint_bg=0（SDL 后台事件 hint 实时切换）
+  GP mouse emulation active slot=0 + GP mouseemu on + GP mouse move dx=62.01 dy=0.00（Start 长按 >750ms 后摇杆推动鼠标）
+  GP mouse emulation inactive slot=0；gamepadMouse=0 时再次长按 Start 不激活。

@@ -1582,18 +1582,33 @@ function normalizeSysKeysMode(v) {
   if (s === 'CSK_FULLSCREEN' || s === 'fullscreen') return 'CSK_FULLSCREEN';
   return 'CSK_OFF';
 }
-function inputPrefsFromConfig() {
-  const c = configStore ? configStore.get() : null;
+function gamepadBool(v, d) {
+  return (v === undefined || v === null) ? d : !!v;
+}
+// 0.6-B2：四个官方手柄开关（新键，不复用历史假键 pad/deadzone/rumble）
+function gamepadPrefsFromConfig(c) {
+  const tg = (c && c.tg) || {};
+  return {
+    multiController: gamepadBool(tg.multiController, true),
+    swapFaceButtons: gamepadBool(tg.swapFaceButtons, false),
+    backgroundGamepad: gamepadBool(tg.backgroundGamepad, false),
+    gamepadMouse: gamepadBool(tg.gamepadMouse, true)
+  };
+}
+function inputPrefsFromConfig(cfg) {
+  const c = cfg || (configStore ? configStore.get() : null);
   const opts = (c && c.opts) || {};
   const mouseLabel = normalizeMouseModeLabel(opts.mouseMode);
   const sysKeys = normalizeSysKeysMode(opts.captureSysKeysMode);
-  return { mouseLabel, mouseCore: mouseModeCore(mouseLabel), sysKeys };
+  const gp = gamepadPrefsFromConfig(c);
+  return { mouseLabel, mouseCore: mouseModeCore(mouseLabel), sysKeys, gp };
 }
 function writeInputPrefs(sess) {
   if (!sess || !sess.proc || !sess.proc.stdin || !sess.proc.stdin.writable) return;
   const p = inputPrefsFromConfig();
-  sess.proc.stdin.write(`mouse ${p.mouseCore}\nsyskeys ${p.sysKeys}\n`);
-  writeRenderLog(`INPUT prefs key=${sess.key} mouseMode=${p.mouseLabel}(${p.mouseCore}) syskeys=${p.sysKeys}`);
+  const g = p.gp;
+  sess.proc.stdin.write(`mouse ${p.mouseCore}\nsyskeys ${p.sysKeys}\ngp ${g.multiController ? 1 : 0} ${g.swapFaceButtons ? 1 : 0} ${g.backgroundGamepad ? 1 : 0} ${g.gamepadMouse ? 1 : 0}\n`);
+  writeRenderLog(`INPUT prefs key=${sess.key} mouseMode=${p.mouseLabel}(${p.mouseCore}) syskeys=${p.sysKeys} gp=${g.multiController ? 1 : 0},${g.swapFaceButtons ? 1 : 0},${g.backgroundGamepad ? 1 : 0},${g.gamepadMouse ? 1 : 0}`);
 }
 function pushInputPrefsAll() {
   for (const s of sessions.values()) writeInputPrefs(s);
@@ -3448,7 +3463,7 @@ function registerIpc() {
   ipcMain.handle('render:gptest', (_event, payload) => {
     if (process.env.SML_GP_TEST !== '1') return { ok: false, error: 'disabled' };
     const line = String((payload && payload.line) || '').trim();
-    if (!/^gpvirt /.test(line)) return { ok: false, error: 'bad command' };
+    if (!/^gp(virt)? /.test(line)) return { ok: false, error: 'bad command' };
     const key = (payload && payload.key) || '';
     let sess = key ? sessions.get(key) : null;
     if (!sess) sess = sessions.values().next().value;
@@ -3515,7 +3530,8 @@ function registerIpc() {
     const bOpts = (before && before.opts) || {};
     const nOpts = (next && next.opts) || {};
     if (normalizeMouseModeLabel(bOpts.mouseMode) !== normalizeMouseModeLabel(nOpts.mouseMode) ||
-        normalizeSysKeysMode(bOpts.captureSysKeysMode) !== normalizeSysKeysMode(nOpts.captureSysKeysMode)) {
+        normalizeSysKeysMode(bOpts.captureSysKeysMode) !== normalizeSysKeysMode(nOpts.captureSysKeysMode) ||
+        JSON.stringify(gamepadPrefsFromConfig(before)) !== JSON.stringify(gamepadPrefsFromConfig(next))) {
       pushInputPrefsAll();
     }
     // 0.2-09b：密码或设备名变了就立刻把验证材料推给 core，不用重启服务。
