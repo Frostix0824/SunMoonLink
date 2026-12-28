@@ -5205,6 +5205,9 @@ function saveBpsCustom(){
 
 /* 说话快捷键设置 */
 let keyCb = null;
+/* 0.6.3-A2.5：录制改为预览加保存——keydown 只更新预览，保存由「保存」按钮确认 */
+let keyPending = '';
+let keyKey = '';
 /* 0.6.3-A2：快捷键表（唯一一份）。五项的显示名 / 默认键位都读这里：
    keyEdit 的录制映射与冲突检测的「对方名称」共用同一份。配置键名是 core 段三的契约，不得改。 */
 const HOTKEYS = {
@@ -5240,6 +5243,7 @@ function normHotkey(expr){
 function closeKey(){
   if(keyCb) document.removeEventListener('keydown', keyCb, true);
   keyCb = null;
+  keyPending = ''; keyKey = '';
   const m = document.getElementById('keybox');
   if(m) m.classList.remove('show');
 }
@@ -5261,14 +5265,16 @@ function keyName(e){
 }
 function askKey(key, title, def){
   key = key || 'micKey'; title = title || '说话'; const dflt = def || '右 Ctrl';
+  keyPending = ''; keyKey = key;
   let m = document.getElementById('keybox');
   if(!m){ m = document.createElement('div'); m.id = 'keybox'; m.className = 'cmask'; document.body.appendChild(m); }
   m.innerHTML = `<div class="cdlg">
     <div class="ct">设置${title}快捷键</div>
     <div class="cd">现在按下想用的那个键，Esc 取消。</div>
-    <div class="keybig" id="keyShown">${opt(key,dflt) || '未绑定'}</div>
+    <div class="keybig" id="keyShown">按下想用的键…</div>
     <div class="cbtns">
       <button class="cbtn" data-act="keyClose">取消</button>
+      <button class="cbtn pri" data-act="keySave">保存</button>
     </div>
   </div>`;
   m.classList.add('show');
@@ -5276,35 +5282,48 @@ function askKey(key, title, def){
   keyCb = e => {
     e.preventDefault(); e.stopPropagation();
     if(e.key === 'Escape'){ closeKey(); return; }
+    const mods = [];
+    if(e.ctrlKey) mods.push('Ctrl');
+    if(e.altKey) mods.push('Alt');
+    if(e.shiftKey) mods.push('Shift');
+    if(e.metaKey) mods.push('Win');
+    const isMod = /^(Control|Alt|Shift|Meta)(Left|Right)$/.test(e.code || '');
     const nm = keyName(e);
     if(!nm) return;
-    const isMod = /Control|Alt|Shift|Meta/.test(e.code || '');
-    let full = nm;
-    if(!isMod){
-      const mods = [];
-      if(e.ctrlKey) mods.push('Ctrl');
-      if(e.altKey) mods.push('Alt');
-      if(e.shiftKey) mods.push('Shift');
-      if(e.metaKey) mods.push('Win');
-      if(mods.length) full = mods.join(' + ') + ' + ' + nm;
+    if(isMod){
+      /* 0.6.3-A2.5：只按修饰键时先显示键名（左 Ctrl / 右 Ctrl…），叠了两个以上修饰键时显示组合 */
+      keyPending = mods.length >= 2 ? mods.join(' + ') : nm;
+    } else {
+      const full = mods.length ? mods.join(' + ') + ' + ' + nm : nm;
+      const cand = normHotkey(full);
+      if(!cand) return;
+      keyPending = cand;
     }
-    /* 0.6.3-A2：保存前先规范化，再拦系统保留键与五项互斥的重复键位（拒绝时保持弹窗开着、不写配置） */
-    const cand = normHotkey(full);
-    if(!cand) return;
-    if(cand === 'Ctrl + Alt + Delete'){ toast('Ctrl+Alt+Del 是系统保留键，不能绑定'); return; }
-    for(const ok of Object.keys(HOTKEYS)){
-      if(ok === key) continue;
-      const ov = normHotkey(opt(ok, HOTKEYS[ok][1]));
-      if(!ov) continue;                        // 对方清空成空串：不参与比较
-      if(ov === cand){ toast('这个键已经用于「' + HOTKEYS[ok][0] + '」'); return; }
-    }
-    S.opts[key] = cand;
-    closeKey(); render();
-    toast(title + '快捷键已设为 ' + cand);
-    // 0.3-07 修订：「切换全屏」改键后立刻按新键位重注册，不用重启；提示文案也随之变
-    if(key === 'kFull') pushFullHotkey();
+    const sh = document.getElementById('keyShown');
+    if(sh) sh.textContent = keyPending;
   };
   document.addEventListener('keydown', keyCb, true);
+}
+/* 0.6.3-A2.5：点「保存」才写配置；校验沿用原顺序（系统保留键 → 与其它四项重复），拒绝时保持弹窗开着 */
+function saveKey(){
+  const raw = keyPending;
+  if(!raw){ toast('先按一个键'); return; }
+  const key = keyKey || 'micKey';
+  const mm = HOTKEYS[key] || ['会话','Ctrl + Alt + F'];
+  const cand = normHotkey(raw);
+  if(!cand){ toast('先按一个键'); return; }
+  if(cand === 'Ctrl + Alt + Delete'){ toast('Ctrl+Alt+Del 是系统保留键，不能绑定'); return; }
+  for(const ok of Object.keys(HOTKEYS)){
+    if(ok === key) continue;
+    const ov = normHotkey(opt(ok, HOTKEYS[ok][1]));
+    if(!ov) continue;                        // 对方清空成空串：不参与比较
+    if(ov === cand){ toast('这个键已经用于「' + HOTKEYS[ok][0] + '」'); return; }
+  }
+  S.opts[key] = cand;
+  closeKey(); render();
+  toast(mm[0] + '快捷键已设为 ' + cand);
+  // 0.3-07 修订：「切换全屏」改键后立刻按新键位重注册，不用重启；提示文案也随之变
+  if(key === 'kFull') pushFullHotkey();
 }
 
 /* 设备改名 / 改 IP */
@@ -6611,6 +6630,7 @@ document.addEventListener('click', async e=>{
     return;
   }
 
+  if(act==='keySave'){ saveKey(); return; }
   if(act==='keyClose'){ closeKey(); return; }
   if(act==='fwdPick'){ askFwd(); return; }
   if(act==='fwdDone'){ const m = document.getElementById('fwdbox'); if(m) m.classList.remove('show'); return; }
