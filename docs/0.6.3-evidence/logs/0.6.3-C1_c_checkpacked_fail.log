@@ -1,0 +1,6 @@
+=== c 打包产物校验：删掉 dist\win-unpacked\resources\vdd-assistant\VddAssistant.exe 后 ===
+命令: node tools/build-vdd-assistant.js --check-packed dist/win-unpacked
+退出码: 1
+[vdd-assistant] FAIL 打包产物不存在：D:\dev\SunMoonLink\dist\win-unpacked\resources\vdd-assistant\VddAssistant.exe
+[vdd-assistant]      缺了它打包会静默产出残包（安装器报 assistant payload missing）
+[vdd-assistant] VddAssistant.exe 未生成或体积异常，安装包会残，已中止

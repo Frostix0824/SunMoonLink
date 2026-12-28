@@ -1,0 +1,22 @@
+=== a 硬失败验证（tools/vdd-assistant/build.ps1 临时改名） ===
+命令: node tools/build-vdd-assistant.js
+退出码: 1
+[vdd-assistant] FAIL 编译脚本不存在：D:\dev\SunMoonLink\tools\vdd-assistant\build.ps1
+[vdd-assistant]      无法现场编译 VddAssistant.exe（tools/vdd-assistant/build.ps1 缺失或已被改名）
+[vdd-assistant] VddAssistant.exe 未生成或体积异常，安装包会残，已中止
+
+=== 恢复 build.ps1 后重跑 ===
+命令: node tools/build-vdd-assistant.js
+退出码: 0
+[vdd-assistant] 开始编译：D:\dev\SunMoonLink\tools\vdd-assistant\build.ps1
+tools\vdd-assistant\VddAssistant.cs(2087,29): warning CS0108: “SunMoonLink.VddAssistant.AssistantService.ServiceName”隐藏了继承的成员“System.ServiceProcess.ServiceBase.ServiceName”。如果是有意隐藏，请使用关键字 new。
+c:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.ServiceProcess.dll: (与前一个警告相关的符号位置)
+
+FullName                                                Length LastWriteTime      
+--------                                                ------ -------------      
+D:\dev\SunMoonLink\tools\vdd-assistant\VddAssistant.exe  86016 2026.12.29 01:36:15
+11A392B3DE80D8AFBED1A0F159E1F383F34521AC8AD932E074B81C35550A173F
+
+
+[vdd-assistant] OK 编译产物 存在且大小正常：86016 字节（>= 61440）D:\dev\SunMoonLink\tools\vdd-assistant\VddAssistant.exe
+[vdd-assistant] OK 编译与校验完成，VddAssistant.exe 已就绪

@@ -1,0 +1,50 @@
+
+> sunmoonlink@0.6.3-beta.1 pack
+> node tools/apply-vendor-patches.js && node tools/build-vdd-assistant.js && node tools/verify-host.js && electron-builder --dir && node tools/verify-host.js --check-packaged && node tools/build-vdd-assistant.js --check-packed dist/win-unpacked
+
+[vendor-patch] SKIP moonlight-common-c-audio.patch (already applied)
+[vendor-patch] SKIP moonlight-common-c-cursor.patch (already applied)
+[vendor-patch] OK 2 张补丁就绪（本次新打 0，已应用 2）
+[vdd-assistant] 开始编译：D:\dev\SunMoonLink\tools\vdd-assistant\build.ps1
+tools\vdd-assistant\VddAssistant.cs(2087,29): warning CS0108: “SunMoonLink.VddAssistant.AssistantService.ServiceName”隐藏了继承的成员“System.ServiceProcess.ServiceBase.ServiceName”。如果是有意隐藏，请使用关键字 new。
+c:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.ServiceProcess.dll: (与前一个警告相关的符号位置)
+
+FullName                                                Length LastWriteTime      
+--------                                                ------ -------------      
+D:\dev\SunMoonLink\tools\vdd-assistant\VddAssistant.exe  86016 2026.12.29 01:36:53
+95C865811A391FF2E6F73F06D6F407011127CD330E538B614161D76ECB904506
+
+
+[vdd-assistant] OK 编译产物存在且大小正常：86016 字节（>= 61440）D:\dev\SunMoonLink\tools\vdd-assistant\VddAssistant.exe
+[vdd-assistant] OK 编译与校验完成，VddAssistant.exe 已就绪
+[template-check] OK config-template 已纳入版本库且无未提交改动（跟踪 2 个文件：apps.json、sunshine.conf）
+[vendor-check] OK 2 张 vendor 补丁已应用，子模块在上游基准上
+[web-check] OK 0.3-11 C1: no web UI directory in the package payload
+[host-check] OK host 校验通过 size=313,322,537 bytes sha256=549B886E6883DCB446053F0255D04D7FFDDAFFCF8CB1B9035B9A5E60211DEB3C entry=release-0.4-49（0.4-49 还原判据区分设备消失与用户改走，设后回读确认，peercheck=有）
+  • electron-builder  version=26.18.0 os=10.0.22631
+  • loaded configuration  file=package.json ("build" field)
+  • executing @electron/rebuild  electronVersion=45.5.0 arch=x64 buildFromSource=false workspaceRoot=D:\dev\SunMoonLink projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=win32 arch=x64 electron=45.5.0 appOutDir=dist\win-unpacked
+  • using custom unpacked Electron distribution  electronDist=node_modules\electron\dist
+  • copying unpacked Electron  source=D:\dev\SunMoonLink\node_modules\electron\dist destination=D:\dev\SunMoonLink\dist\win-unpacked
+  • searching for node modules  pm=npm searchDir=D:\dev\SunMoonLink
+  • no node modules found in collection, trying next search directory  pm=npm searchDir=D:\dev\SunMoonLink
+  • searching for node modules  pm=traversal searchDir=D:\dev\SunMoonLink
+  • using manual traversal of node_modules to build dependency tree
+  • no node modules found in collection, trying next search directory  pm=traversal searchDir=D:\dev\SunMoonLink
+  • no node modules returned while searching directories  searchDirectories=[""]
+  • updating asar integrity executable resource  executablePath=dist\win-unpacked\SunMoonLink.exe
+  • no code signing certificate configured, signing is skipped  path=dist\win-unpacked\resources\core\smcore.exe
+  • no code signing certificate configured, signing is skipped  path=dist\win-unpacked\tools\sunshinesvc.exe
+  • no code signing certificate configured, signing is skipped  path=dist\win-unpacked\resources\vdd\tools\nefconw.exe
+[afterPack] removed stray debug.log: D:\dev\SunMoonLink\dist\win-unpacked\debug.log
+  • no code signing certificate configured, signing is skipped  path=dist\win-unpacked\SunMoonLink.exe
+  • no code signing certificate configured, signing is skipped  path=dist\win-unpacked\sunshine.exe
+[template-check] OK config-template 已纳入版本库且无未提交改动（跟踪 2 个文件：apps.json、sunshine.conf）
+[vendor-check] OK 2 张 vendor 补丁已应用，子模块在上游基准上
+[web-check] OK 0.3-11 C1: no web UI directory in the package payload
+[template-check] OK 包里模板与仓库逐字节一致 apps.json=25DDCD448BDE66669145BD77B3D40B91D6C9A8839D377132DE56FBEF272A2627 sunshine.conf=20977804CDD479062FE393AC35D114EEC6F1FA1E12372737871D286A32652362
+[vdd-assistant] OK 打包产物存在且大小正常：86016 字节（>= 61440）D:\dev\SunMoonLink\dist\win-unpacked\resources\vdd-assistant\VddAssistant.exe
+[vdd-assistant] OK 打包目录里的 VddAssistant.exe 校验通过

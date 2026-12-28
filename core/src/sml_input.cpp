@@ -788,10 +788,6 @@ void InputPump::UpdateHostCursorState() {
         hostCursorCapableRead_ = true;
         const uint32_t ff = LiGetHostFeatureFlags();
         hostCursorCapable_ = (ff & kHostCursorFeatureCursorShape) != 0;
-        // 0.6.3-B 验收注入开关（仅测试用，默认关闭，将在 0.6.3 收口卡删除）：
-        // SML_TEST_NO_CURSOR_CAP=1 时把 capable 强制置 false，用于在没有真实「无能力位主机」时复跑 f1。
-        const char* noCursorCap = std::getenv("SML_TEST_NO_CURSOR_CAP");
-        if (noCursorCap && std::strcmp(noCursorCap, "1") == 0) hostCursorCapable_ = false;
         LOGI("[输入][主机光标] 会话能力位 LiGetHostFeatureFlags=0x%x cursor_shape(0x40)=%d → %s",
              ff, hostCursorCapable_ ? 1 : 0,
              hostCursorCapable_
