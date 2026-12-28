@@ -1,0 +1,58 @@
+== 0.6-A 主机侧只读取证（被控端 A = PC-20260803HECV，2026-12-28，只读，不改主机）==
+
+--- 主机身份 ---
+host = PC-20260803HECV
+角色 = 被控端 A（RX 5700，主机帧 2560x1440；LAN 198.51.100.178，隧道 192.0.2.22）
+采集时控制端出口 IP = 198.51.100.111（见 sunshine.log 第 620 行）
+
+--- Sunshine 进程 ---
+  Id ProcessName Path
+5276 sunshine    C:\Program Files\SunMoonLink\Sunshine.exe
+4804 sunshinesvc C:\Program Files\SunMoonLink\tools\sunshinesvc.exe
+
+--- ViGEmBus 服务 ---
+Name        : ViGEmBus
+Status      : Running
+StartType   : System
+DisplayName : Nefarius Virtual Gamepad Emulation Service
+
+--- ViGEmBus 驱动文件 ---
+C:\Windows\System32\drivers\ViGEmBus.sys
+FileVersion    : 1.21.442.0
+ProductVersion : 1.21.442.0
+
+--- PnP 设备（FriendlyName 匹配 ViGEm|Virtual Gamepad） ---
+Status Class  FriendlyName                           InstanceId
+------ -----  ------------                           ----------
+OK     System Nefarius Virtual Gamepad Emulation Bus ROOT\SYSTEM\0001
+说明：只有 ViGEmBus 总线设备本身，没有已创建的 Xbox/X360 虚拟手柄实例（客户端尚未发控制器 arrival，符合预期）。
+
+--- C:\Program Files\SunMoonLink\config\sunshine.log（采集时 2305 行 / 191773 字节）关键行 ---
+84: [2026-12-28 08:23:30.964]: Warning: Gamepad switch is disabled due to gamepads.motion-server-not-available
+85: [2026-12-28 08:23:30.964]: Info: [startup] input::init 5 ms (at +498 ms)
+619: [2026-12-28 08:31:02.349]: Info: SmlControl: claim accepted [client=6EAEF115..., name="FROSTIX"]
+620: [2026-12-28 08:31:02.420]: Info: Launch request from IP: 198.51.100.111, Port: 9348
+698: [2026-12-28 08:31:03.015]: Info: Gamepad mode set to: global
+699: [2026-12-28 08:31:03.015]: Info: Mouse mode set to: auto
+700: [2026-12-28 08:31:03.015]: Info: Gamepad mode set to: global
+701: [2026-12-28 08:31:03.015]: Info: Executing [Desktop]
+704: [2026-12-28 08:31:03.024]: Warning: Touchpad input requires Windows 11 CreateSyntheticPointerDevice2 support
+2069: [2026-12-28 08:49:13.327]: Info: Gamepad mode set to: global
+2098: [2026-12-28 08:49:13.768]: Info: Gamepad mode set to: global
+2100: [2026-12-28 08:49:13.768]: Info: Gamepad mode set to: global
+
+日志中 "vigem"（不区分大小写）命中 0 行。
+日志中 "gamepad|Gamepad|input::|Controller" 只命中上述 Gamepad mode / Gamepad switch / input::init 行，未出现 "ViGEm 连接成功" 或虚拟手柄创建日志（信息级日志未打印 ViGEm 连接，不能据此编造成功日志）。
+
+--- C:\Program Files\SunMoonLink\config\sunshine.log.1 第 3008-3014 行 ---
+3008: [2026-12-28 00:46:38.592]: Error: [VDD-GUARD] 当前枚举里没有本程序的虚拟显示设备（记录硬件ID=MTT1337）；不会创建或启用任何非本程序的虚拟显示器 [src/display_device/vdd_utils.cpp:204:sml_vdd_target_is_ours]
+3009: [2026-12-28 00:46:38.592]: Info: nvprefs: NvAPI_Initialize() failed, ignore if you don't have NVIDIA video card
+3010: [2026-12-28 00:46:38.593]: Info: Unregistered Sunshine mDNS service
+3011: [2026-12-28 00:46:38.593]: Info: Mouse mode set to: auto
+3012: [2026-12-28 00:46:38.593]: Info: Gamepad mode set to: global
+3013: [2026-12-28 00:46:38.663]: Info: SMLTick: n=2829 clients=2 blocked_ms=0
+3014: [2026-12-28 00:46:39.600]: Warning: session_monitor_join_thread_future reached timeout
+
+--- C:\Program Files\SunMoonLink\config\sunshine.conf 非注释键名（不抄值） ---
+sunshine_name, min_log_level, upnp, system_tray, telemetry_consent, telemetry_errors, sml_client_cert, stop_on_last_video_session, audio_sink, virtual_sink, stream_audio, fec_percentage
+说明：无 gamepad / input / vigem / controller / motion 配置项（命中 0 条），主机走官方默认。

@@ -1,0 +1,134 @@
+== 0.6-A 基线状态留档（2026-12-28，只读采集）==
+[说明] 取证目录创建前父仓工作区干净（仅子模块 modified content，卡面已知）。以下为取证期间采集；untracked 的 docs/0.6-A-evidence/ 属本卡产物，已从清单剔除。
+--- git log -1 --format="%H %s" ---
+1e2113a17a28b5af214a809f65185f74e19ed31e 0.5-D: 对齐文档修订（3b 拆两态、0.4.1 口误更正、3a 每会话一次口径留档、卸载行为差异、AV1 无解码限制、发布信息、三态合计重算）
+--- git describe --tags ---
+v0.5.0-beta.1
+--- branch ---
+main
+--- git status --porcelain=v1 --branch -uall（剔除本卡证据目录）---
+## main...origin/main
+ M core/third_party/moonlight-common-c
+--- git status（长格式，剔除本卡证据目录）---
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+  (commit or discard the untracked or modified content in submodules)
+	modified:   core/third_party/moonlight-common-c (modified content)
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+
+no changes added to commit (use "git add" and/or "git commit -a")
+--- git submodule status ---
+ 82e69999f91126589a28b70dd75b69fbcabe2711 core/third_party/mbedtls (mbedtls-3.6.8)
+ f007641bd148a0d2f3b611178f4f606facb9156b core/third_party/moonlight-common-c (remotes/origin/HEAD)
+--- 子模块 HEAD 与 diff --numstat（只文件与增删行数）---
+f007641bd148a0d2f3b611178f4f606facb9156b
+15	0	src/AudioStream.c
+22	9	src/Connection.c
+11	0	src/RtpAudioQueue.c
+4	0	src/RtpAudioQueue.h
+27	0	src/RtspConnection.c
+--- dist/ 顶层清单 ---
+_archive  <DIR>  2026-12-27 12:21:24
+_prep031  <DIR>  2026-12-21 09:13:27
+_transfer  <DIR>  2026-12-11 23:28:13
+0.3-17-build.log  5,476 B  2026-12-16 00:24:27
+0.3-26  <DIR>  2026-12-14 03:26:10
+0.3-26-build.log  2,491 B  2026-12-14 03:00:19
+0.3-26-build2.log  2,491 B  2026-12-14 03:26:05
+0.3-27  <DIR>  2026-12-14 09:02:14
+0.3-27-build.log  2,491 B  2026-12-14 09:02:09
+0.3-29  <DIR>  2026-12-14 09:27:16
+0.3-29-build.log  2,491 B  2026-12-14 09:27:11
+0.3-30  <DIR>  2026-12-14 09:59:12
+0.3-30-build.log  2,491 B  2026-12-14 09:59:07
+0.3-31  <DIR>  2026-12-14 11:26:17
+0.3-31-build.log  2,439 B  2026-12-14 11:25:24
+0.3-31-commit-msg.txt  674 B  2026-12-14 11:24:46
+0.3-32  <DIR>  2026-12-14 13:49:25
+0.3-32-build.log  2,439 B  2026-12-14 13:47:20
+0.3-32-commit-msg.txt  1,608 B  2026-12-14 14:00:01
+0.3-33  <DIR>  2026-12-14 14:14:32
+0.3-33-build.log  2,439 B  2026-12-14 14:14:22
+0.3-33-commit-msg.txt  3,158 B  2026-12-14 14:31:12
+0.3-34  <DIR>  2026-12-14 14:35:51
+0.3-34-build.log  2,658 B  2026-12-14 14:35:37
+0.3-34-commit-msg.txt  3,769 B  2026-12-14 14:41:40
+0.3-35  <DIR>  2026-12-14 14:53:48
+0.3-35-build.log  5,009 B  2026-12-14 14:53:19
+0.3-35-c-dirty.log  528 B  2026-12-14 14:53:41
+0.3-35-commit-msg.txt  3,110 B  2026-12-14 14:52:20
+0.3-36  <DIR>  2026-12-14 15:14:08
+0.3-36-build.log  5,009 B  2026-12-14 15:31:50
+0.3-37  <DIR>  2026-12-14 16:01:57
+0.3-37-build.log  5,009 B  2026-12-14 15:59:45
+0.3-38  <DIR>  2026-12-14 16:19:40
+0.3-38-build.log  5,062 B  2026-12-14 16:19:11
+0.3-41-build.log  5,306 B  2026-12-14 18:15:37
+0.3-41-fix-build.log  5,306 B  2026-12-14 18:52:40
+0.3-41-fix-build2.log  5,306 B  2026-12-14 18:59:45
+0.3-41-fix-build3.log  5,306 B  2026-12-14 19:08:20
+0.3-41-fix-build4.log  5,306 B  2026-12-14 19:12:45
+0.3-45b-build.log  5,477 B  2026-12-16 09:18:05
+0.3-收尾-build.log  5,495 B  2026-12-16 11:28:25
+0.3-收尾-build2.log  5,495 B  2026-12-16 11:42:39
+0.3.0-release-build.log  5,860 B  2026-12-20 08:45:22
+0.4B-build-diag.log  4,093 B  2026-12-26 10:44:58
+0.4B-build-release.log  1,079 B  2026-12-26 10:44:43
+0.4B-pack.log  5,903 B  2026-12-26 10:50:20
+0.5.0-beta.1-build.log  5,871 B  2026-12-27 23:56:26
+02-27-deploy  <DIR>  2026-12-12 17:55:53
+audit-0227  <DIR>  2026-12-14 00:11:55
+audit-0227-build.log  2,443 B  2026-12-13 22:45:40
+audit-0227-fix  <DIR>  2026-12-13 23:04:52
+audit-0227-fix-build.log  2,487 B  2026-12-13 23:04:47
+build-dist-2134.log  5,346 B  2026-12-14 21:34:49
+build-dist-2134b.log  5,346 B  2026-12-14 21:35:42
+builder-debug.yml  7,606 B  2026-12-27 23:56:31
+fix-0228  <DIR>  2026-12-14 00:11:55
+fix-0228-build.log  2,515 B  2026-12-13 23:54:06
+fix-0228-build2.log  2,515 B  2026-12-14 00:04:25
+latest.yml  372 B  2026-12-27 23:56:31
+release-notes-0.2.0.md  4,783 B  2026-12-12 16:20:03
+SHA256SUMS.txt  94 B  2026-12-12 14:43:26
+SunMoonLink-Setup-0.2.0.exe  221,454,581 B  2026-12-16 09:18:05
+SunMoonLink-Setup-0.2.0.exe.blockmap  231,987 B  2026-12-16 09:18:10
+SunMoonLink-Setup-0.3.0.exe  221,480,744 B  2026-12-20 08:45:22
+SunMoonLink-Setup-0.3.0.exe.blockmap  231,619 B  2026-12-20 08:45:28
+SunMoonLink-Setup-0.3.1.exe  221,593,439 B  2026-12-21 09:11:39
+SunMoonLink-Setup-0.3.1.exe.blockmap  232,969 B  2026-12-21 09:11:44
+SunMoonLink-Setup-0.4.0-beta.1-internal.exe  222,894,940 B  2026-12-26 10:50:20
+SunMoonLink-Setup-0.4.0-beta.1-internal.exe.blockmap  234,708 B  2026-12-26 10:50:25
+SunMoonLink-Setup-0.4.0-beta.1.exe  222,898,659 B  2026-12-26 13:39:40
+SunMoonLink-Setup-0.4.0-beta.1.exe.blockmap  234,476 B  2026-12-26 13:39:45
+SunMoonLink-Setup-0.4.1.exe  222,927,282 B  2026-12-27 12:22:07
+SunMoonLink-Setup-0.4.1.exe.blockmap  233,833 B  2026-12-27 12:22:12
+SunMoonLink-Setup-0.5.0-beta.1.exe  222,933,850 B  2026-12-27 23:56:26
+SunMoonLink-Setup-0.5.0-beta.1.exe.blockmap  233,880 B  2026-12-27 23:56:31
+sunshine.exe  310,039,143 B  2026-12-11 02:02:18
+win-unpacked  <DIR>  2026-12-27 23:56:02
+--- dist/ 根目录安装包与 yml 产物 ---
+builder-debug.yml  7,606 B  2026-12-27 23:56:31
+latest.yml  372 B  2026-12-27 23:56:31
+SunMoonLink-Setup-0.2.0.exe  221,454,581 B  2026-12-16 09:18:05
+SunMoonLink-Setup-0.2.0.exe.blockmap  231,987 B  2026-12-16 09:18:10
+SunMoonLink-Setup-0.3.0.exe  221,480,744 B  2026-12-20 08:45:22
+SunMoonLink-Setup-0.3.0.exe.blockmap  231,619 B  2026-12-20 08:45:28
+SunMoonLink-Setup-0.3.1.exe  221,593,439 B  2026-12-21 09:11:39
+SunMoonLink-Setup-0.3.1.exe.blockmap  232,969 B  2026-12-21 09:11:44
+SunMoonLink-Setup-0.4.0-beta.1-internal.exe  222,894,940 B  2026-12-26 10:50:20
+SunMoonLink-Setup-0.4.0-beta.1-internal.exe.blockmap  234,708 B  2026-12-26 10:50:25
+SunMoonLink-Setup-0.4.0-beta.1.exe  222,898,659 B  2026-12-26 13:39:40
+SunMoonLink-Setup-0.4.0-beta.1.exe.blockmap  234,476 B  2026-12-26 13:39:45
+SunMoonLink-Setup-0.4.1.exe  222,927,282 B  2026-12-27 12:22:07
+SunMoonLink-Setup-0.4.1.exe.blockmap  233,833 B  2026-12-27 12:22:12
+SunMoonLink-Setup-0.5.0-beta.1.exe  222,933,850 B  2026-12-27 23:56:26
+SunMoonLink-Setup-0.5.0-beta.1.exe.blockmap  233,880 B  2026-12-27 23:56:31
+sunshine.exe  310,039,143 B  2026-12-11 02:02:18
+--- dist/ 占用汇总 ---
+files=1566 bytes=14000790708

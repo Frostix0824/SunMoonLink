@@ -1,0 +1,55 @@
+== 0.6-A 硬杀进程光标残留实验（FROSTIX，2026-12-28 08:49~08:55，会话 tab1 窗口模式，串流主机 A）==
+目的：回答卡面 3d「现有隐藏手段的生效范围与还原路径，进程被硬杀时系统光标会怎样」。
+
+【背景，源码事实】
+- 进入锁定：core/src/sml_input.cpp:316-342 EnterLock() → ClipCursor(&card)（:334）、SpawnClipGuard(card)（:335，独立子进程 smcore.exe --clip-guard <pid> <l> <t> <r> <b>）、SetCursorPos(中心)（:336）、BlankSystemCursors()（:337）。
+- 正常退出：sml_input.cpp:345-359 ExitLock() → ClipCursor(nullptr)、RestoreSystemCursors()、SetCursorPos(savedPos)。
+- 正常断流/停流：sml_input.cpp:207-234 Stop() 兜底 → ClipCursor(nullptr)、SystemParametersInfoW(SPI_SETCURSORS,…)、SetCursorPos(savedPos)。
+- 裁剪守护：sml_input.cpp:264-312 SpawnClipGuard / RunClipGuard —— 父进程消失且当前裁剪矩形仍等于卡片时，守护进程代调 ClipCursor(nullptr)。守护只处理 ClipCursor，不处理系统光标（无 SPI_SETCURSORS）。
+- 系统光标隐藏：sml_input.cpp:46-68 BlankSystemCursors() 用 SetSystemCursor 替换系统光标（13 个 id）；恢复仅由进程内的 RestoreSystemCursors()/Stop() 调 SystemParametersInfoW(SPI_SETCURSORS)（:71-78）。
+
+---------------- 实验 A：把所有 smcore.exe（主进程 + 守护）一起硬杀 ----------------
+步骤 1：页面同一 IPC 进入锁定
+  node scripts/cdp.js eval "(async()=>{ const r=await window.sunmoon.renderer.lock({key:'tab1',on:true}); return JSON.stringify(r); })()"
+  输出：{"ok":true}
+  等待 1s 后 GetCursorInfo：locked: pos=1280,763 flags=1 h=0x10005
+步骤 2：Stop-Process -Force 结束当时所有 smcore PID（10964、22524，含主进程 22524 与裁剪守护）
+  2s 后：after kill: pos=1280,763 flags=1 h=0x10005
+  app 日志（app-20261228.log）：
+    00:49:26.501Z [INFO] render:mount 退出 key=tab1 code=4294967295 signal=null
+    00:49:26.504Z [WARN] 自动重连启动 key=tab1 reason=peer-lost
+    00:49:27.917Z [INFO] render:mount 拉起 key=tab1 pid=17184 args=--host 198.51.100.178 ...
+    00:49:28.922Z [INFO] 自动重连成功 key=tab1 attempt=1
+  新 core 自动重连成功，但未还原光标与裁剪。
+  截图 70_hardkill_cursor_after_kill.png；画面内已无本机箭头。
+步骤 3：input.ps1 -MoveTo 300,600 → GetCursorInfo 停在 680,600（卡片左边界）；shot_cur.ps1 记录 cursor_before/after=[x=680 y=600]。
+  → 主进程和守护都被杀时，ClipCursor 也残留（没有别的进程替它放开）。
+步骤 4：只调 SystemParametersInfo(SPI_SETCURSORS)（未释放 ClipCursor）
+  before restore: pos=1280,763 flags=1 h=0x10005；SPI_SETCURSORS ok=True；after: 同句柄。
+步骤 5：ClipCursor(NULL) + SPI_SETCURSORS(0x0057) + SetCursorPos(600,600)
+  before: pos=680,600；ClipCursor(NULL)=True SPI_SETCURSORS=True SetCursorPos=True；after: pos=600,600
+  验证：screens/74_cursor_after_full_restore_ffmpeg.png 裁 600,600 得 crop_74_cursor_after_full_restore_ffmpeg_at.png → 可见白色标准箭头（系统光标恢复）。
+
+---------------- 实验 B：只硬杀主 smcore，保留裁剪守护（更贴近“单杀主进程/主进程崩溃”） ----------------
+前置：自动重连后主 smcore PID 17184，光标位 1100,620，clip=-2560,0,2560,1600（全虚拟桌面）。
+步骤 1：renderer.lock({key:'tab1',on:true}) → {"ok":true}；1.2s 后进程表：
+  pid=17184 guard=False（主）
+  pid=8132  guard=True  cmd="...\smcore.exe" --clip-guard 17184 680 427 1880 1099（裁剪守护）
+  locked cursor=1280,763 h=0x10005 clip=680,427,1880,1099
+  SetCursorPos(300,600) → cursor=680,600（被夹回卡片）
+步骤 2：只杀主进程 17184（Stop-Process -Id 17184 -Force），保留守护 8132；等 2s：
+  进程表：pid=18596 guard=False（主进程被自动重连重新拉起）；守护 8132 已退出。
+  post-kill cursor=680,600 h=0x10005 clip=-2560,0,2560,1600
+  SetCursorPos(300,600) → cursor=300,600 clip 仍为 -2560,0,2560,1600
+  → 裁剪守护生效：主进程被硬杀后 2s 内 ClipCursor 被放开，光标可移出卡片矩形。
+  ffmpeg 抓屏 75_after_kill_main_guard_released_clip.png，裁 300,600 得 crop_75_cursor.png：
+    光标位置处是 32×32 白色方块（ffmpeg 对透明光标的绘制伪影），没有标准箭头。
+  → 系统光标仍是透明的（BlankSystemCursors 的替换残留）；新 core（18596）没有还原它。
+步骤 3：手工 ClipCursor(NULL) + SPI_SETCURSORS 后：after cursor=300,600 h=0x10009 clip=-2560,0,2560,1600（写回标准光标表，恢复）。
+
+【结论】
+1) 正常退出/解锁/断流停流：ExitLock / Stop 能还原裁剪与系统光标（源码 :345-359、:207-234；实测 Esc 解锁见 core_log_excerpts.txt）。
+2) 主 smcore 被硬杀（守护存活）：ClipCursor 由守护进程在父进程消失后放开（实测 clip 恢复全桌面）；但系统光标没有任何守护/兜底，仍是透明，用户看到“没有鼠标箭头”，直到手工 SPI_SETCURSORS 或系统重置光标。
+3) 主 smcore 与守护一起被杀（例如按名字全杀 smcore.exe、或守护启动失败）：ClipCursor 也残留，系统光标同时透明；需 ClipCursor(NULL) + SPI_SETCURSORS 才能完全恢复。
+4) 当前 App 主进程在 core 退出后只做自动重连（app 日志 render:mount 退出→自动重连启动→拉起新 pid），不调用 RestoreSystemCursors，也不释放裁剪。
+5) 现场已由取证方手工执行 ClipCursor(NULL) + SPI_SETCURSORS 完全恢复 FROSTIX 系统光标与裁剪。

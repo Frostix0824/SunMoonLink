@@ -1,0 +1,60 @@
+== 0.6-A 取证会话关键日志摘录（FROSTIX，2026-12-28）==
+[来源说明]
+- 下列锁定/解锁/相对移动行，是取证当时从 `%APPDATA%\SunMoonLink\logs\core-tab1-20261228.log` 实时读取并在取证终端回显的原文。
+- 硬杀实验触发自动重连后，新 smcore（PID 17184）重新写入同名 core-tab1-20261228.log，旧会话内容被覆盖，原文件已无法回滚；本文件为当时终端回显的原文摘录。
+- 当前（重连后）core-tab1-20261228.log 仍可核对：第 124-125 行为输入帮助文本，第 194 行起为绝对模式统计行，末尾第 1155 行附近仍可核对“门 激活=1 接管=1/0 可见=1 暂停=0”等字段格式。
+- 页面事件探测输出另存 logs/page_event_probe.log（本轮重新实测并落盘）。
+
+--- 会话启动（core 日志开头，当前文件仍可核对同名行）---
+smcore T05-B  host=198.51.100.178 pin=****  1920x1080@60 10000 kbps H.264
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  FOLLOW display mode=2560x1440@60 (from host FsDisplayModes, n=1)
+  可用应用: id=1191261554 桌面 / 使用 appid=1191261554
+CODEC order try=av1 host_support=no (codecModes=0x301) -> next=hevc
+CODEC order try=hevc host_support=yes -> selected=hevc (codecModes=0x301)
+  /launch OK，sessionUrl0=rtspenc://198.51.100.178:48010
+  音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION）
+
+--- 首次锁定（经页面同一 IPC renderer.lock({key:'tab1',on:true})，08:34~08:36 会话）---
+ipc lock -> 进入相对模式（裁剪光标 + 隐藏本地光标）
+本地光标已隐藏（替换 13 个系统光标为透明）
+进入锁定 裁剪=680,427 1200x672 光标回中=1280,763
+（锁定中 GetCursorInfo：pos=1280,763 flags=1 h=0x10005；截图 20b_s2_locked_gdi_no_cursor.png 只剩远端小箭头；工具栏出现“鼠标已锁定 · 按 Esc 退出”）
+
+--- 锁定相对模式发送相对增量后 ---
+（input.ps1 -Dx 100 -Dy 50 -N 1）
+21_s2_locked_relative_moved.png：远端箭头从 1001..1005,560..567 移到 1047..1051,583..590（+100,+50 raw，client 上约 ×0.467）
+（随后累计发 300,250 px）
+21b_s2_locked_relative_far.png：远端箭头到 1094..1098,653..660
+相对模式日志行：
+相对模式 锁定=否|包 3|累计 300,250 px|单包最大 100 px
+
+--- Esc 解锁（core 轮询 GetAsyncKeyState(VK_ESCAPE)）---
+收到 Esc -> 退出锁定（原本锁定），串流继续
+本地光标已恢复
+退出锁定（解锁）丢弃余量 0 px
+（解锁后本机箭头恢复在 savedPos 1000,559；绝对模式 1s keepalive 把主机箭头拉回同点；录屏 rel_esc.mp4 解锁后 keepalive 前帧 31_after_esc_two_arrows_frame.png 可见两支箭）
+
+--- 绝对模式统计行（当前 core 日志仍可核对同格式）---
+[输入] 绝对模式 | 采样 117/s | 位置 1/s | 最大间隔 采样 17.0ms / 发送 1008.3ms | 落点 1282,721 -> 归一化 32831,32835 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 1 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 1 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1280,763
+
+--- 失焦（记事本在前台，fgPid=14140，光标在画面内 1100,700）---
+门 激活=0 接管=1 可见=1 暂停=0
+
+--- 光标移出画面（从 1100,700 移到工具栏 1250,380）---
+落点 1025,50（最后一次画面内位置） 光标=1250,380 激活=1 接管=0 拒:前台 2/界外 10
+（截图 60_s4_cursor_outside_picture.png：工具栏上的本机箭头 + 画面顶边内的远端小箭头同时可见）
+
+--- 全屏（chrome 浮层窗 hwnd 0x80024 topmost=1 rect=0,0,2560,1440）---
+落点 2511,49 -> 归一化 64305,2231 (帧 2560x1440 矩形 0,0 2560x1440, x25.6096)
+（即全屏时归一化矩形从窗口模式的 2,0 1195x672 变为整屏 0,0 2560x1440）
+
+--- 页面事件探测（logs/page_event_probe.log）---
+标题栏移动：other=2 otherLast=rtop，画面区 pointermove 未增长
+画面区移动+点击：(1000,560)->(1100,620)+click 后 {pic:0, down:0, click:0}
+前台上切：fgHwnd=0x40518 fgPid=8664（SunMoonLink 主窗口）
+同期 core raw input 收到按键 down/up（采样行 按键 1/滚轮 0/原始 down 1/up 1），说明鼠标事件进了 core 的 sink 窗口而不是 Electron 页面。
+
+--- 硬杀重连后（08:49:27 新 core PID 17184）---
+app 日志：render:mount 退出 key=tab1 code=4294967295 signal=null / 自动重连启动 reason=peer-lost / render:mount 拉起 key=tab1 pid=17184 / 自动重连成功 attempt=1
+截图 71_after_hardkill.png：窗口模式串流继续，主机桌面画面在画面区内。

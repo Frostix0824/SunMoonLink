@@ -1,0 +1,13 @@
+== 0.6-A 本机配置状态留档（FROSTIX，2026-12-28）==
+文件：C:\Users\26736\AppData\Roaming\SunMoonLink\config.json
+顶层键：version, opts, tg, rd, codec, codecMigrated, decPriority, codecMode, codecOrder, decFollowOrder, accent, accentCustom, selfPerm, pwd, hostDeviceName, defaultPasswordPrompted, autoStart, encFamily, fwdDev, bk, ui, devices, devicesSeeded, hostDisplay, streamPrefs, hostCaps, av1_decode_unsupported, av1_decode_checked_at, pairingPasswordEnc
+
+opts（原样）：{"scale":100,"aChannels":"立体声","fpsSel":"跟随被控端","bps":"自动"}
+tg（原样）：{"autoBitrate":true,"dynamicRes":true,"hdr":false,"c444":false,"confirm":true,"privacy":false,"lan":true,"boot":true,"tray":true,"mic":false,"volSync":true,"udp":true,"reconnect":true,"wheelAccel":true,"lockPointer":false,"sbtnShow":true,"sbtnAuto":true,"anim":true,"telemetry":false,"crashLog":true,"vlock":false,"autoBackup":true,"allowSelf":true,"pwdLock":false,"muteHost":true,"micOn":false}
+rd 关键项：dispMode="窗口"，statFull=false，winAlpha/vol/ballPos/ballEdge/ballPeek 等界面项未列
+codec = "H.264"
+
+说明：
+1) config.json 中不存在 mouseMode / mouseSpeed / kb / kbLayout / winKey / sticky / stickyKeys 等键（顶层与各节均无）；tg.lockPointer 原值为 false。
+2) 本卡取证期间为观察锁定态，仅通过 CDP 在页面内存里临时设置 S.tg.lockPointer=true，从未写回 config.json；取证后已核对 tg.lockPointer 仍为 false。
+3) 取证用 SunMoonLink.exe 启动参数带 --remote-debugging-port=9333；取证结束已关闭该实例并清理临时测试进程（详见 05-基线状态留档.md / 收尾说明）。
