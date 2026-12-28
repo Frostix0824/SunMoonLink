@@ -141,7 +141,7 @@ void InputPump::SendKey(int vk, bool down, bool ext) {
     lastKeyMs_ = now;
 }
 
-// 把"我说按下了"的键全部松开。失焦、停流、Esc 都走这里 —— 远端不能留着某个键按着，
+// 把"我说按下了"的键全部松开。失焦、停流、解锁请求都走这里 —— 远端不能留着某个键按着，
 // 那会表现为人物一直朝一个方向跑、或者整段输入变成大写。
 void InputPump::ReleaseAllKeys(const char* why) {
     int n = 0;
@@ -236,13 +236,25 @@ void InputPump::Stop() {
     }
 }
 
-// Esc：退出锁定，串流照旧。真正的"停流"只认 Ctrl+Alt+Shift+Q（见 smcore_main）。
-// 这里只负责把按键状态收干净，别让主机那边挂着一个没松开的左键。
+// 0.6.2-D2：只服务 IPC unlock（0.2-03 页面/主进程的旧 lock/unlock 通道；关标签、切标签收尾会发），
+// 不再在这里提前清 locked_——旧的清零只动 locked_ 不 ExitLock，新的捕获由 lockApplied_ 驱动，那样会漏放裁剪。
+// 真正放开裁剪 / 清 lockApplied_ / 清 locked_ 统一由 input 线程在 flush 段（why==0）执行。
+// 不置 userReleasedInMode_：IPC unlock 是环境/页面事件，不是「本档内不再自动重捕」的显式释放。
 bool InputPump::ReleaseLock() {
-    const bool was = locked_.exchange(false);
     flushWhy_.store(0);
     flushReq_ = true;   // 由 input 线程执行，跨线程只递标志
-    return was;
+    return lockApplied_.load() || locked_.load();
+}
+
+// 0.6.2-D2：quit 紧跟 unlock 时，主线程在 Stop() 之前等 input 线程把 pending 解锁请求的 flush 段跑完。
+// 只影响收到过 unlock 的退出路径；没有 pending 请求时立刻返回，不拖慢正常退出。
+void InputPump::DrainPendingUnlock(int maxMs) {
+    if (!flushReq_.load() && !flushBusy_.load()) return;
+    draining_.store(true);
+    const double t0 = NowMs();
+    while ((flushReq_.load() || flushBusy_.load()) && NowMs() - t0 < (double)maxMs) {
+        Sleep(2);
+    }
 }
 
 // 断流路径：鼠标按住 + 键盘按住都要松。断网时这些包未必到得了主机（控制通道可能已经死了），
@@ -371,7 +383,10 @@ void InputPump::EnterLock(bool centerCursor) {
 }
 
 // 退出相对模式：放裁剪、恢复光标、还回原位置、丢掉没发出去的余量（否则光标会突然跳一下）。
+// 0.6.2-D2：幂等保护——lockApplied_ 与 locked_ 都为假说明本来就没锁，直接 return，
+// 避免没锁定也会 SetCursorPos 回旧位置/重复打印退出锁定。判据与线程退出处（lockApplied_ || locked_）一致。
 void InputPump::ExitLock(const char* why) {
+    if (!lockApplied_.load() && !locked_.load()) return;
     const int dropped = (accX_ != 0 || accY_ != 0) ? (abs(accX_) + abs(accY_)) : 0;
     accX_ = 0;
     accY_ = 0;
@@ -618,43 +633,6 @@ void InputPump::EmitPageClick(bool down) {
     std::fflush(stdout);
 }
 
-void InputPump::OnShortcutToggleCapture() {
-    const int mm = mouseMode_.load();
-    if (mm == (int)MouseMode::Client) {
-        // 0.6.2-D1：使用主控端鼠标档＝绝对不锁档，永不捕获，Z 键忽略。
-        LOGI("input: 快捷键 Ctrl+Alt+Shift+Z 忽略（使用主控端鼠标=绝对不锁档，不需要捕获）");
-        return;
-    }
-    if (mm == (int)MouseMode::Host) {
-        // 0.6.2-D1：使用被控端鼠标档＝绝对加锁；Z 在「释放 / 重新捕获」之间切换。
-        if (locked_.load() || lockApplied_.load()) {
-            locked_.store(false);
-            userReleasedInMode_ = true;
-            needLockNow_.store(false);
-            flushWhy_.store(3);
-            flushReq_ = true;
-            LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 释放捕获（mouseMode=host，本档内不再自动捕获，直到再按一次或点击画面）");
-        } else {
-            userReleasedInMode_ = false;
-            needLockNow_.store(true);
-            LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 重新捕获（mouseMode=host）");
-        }
-        return;
-    }
-    // 智能档：保持现状手动切换。
-    if (locked_.load() || lockApplied_.load()) {
-        locked_.store(false);
-        flushWhy_.store(3);
-        flushReq_ = true;
-        LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 退出捕获");
-    } else {
-        locked_.store(true);
-        userReleasedInMode_ = false;
-        needLockNow_.store(true);
-        LOGI("input: 快捷键 Ctrl+Alt+Shift+Z -> 进入捕获（mouseMode=smart）");
-    }
-}
-
 InputPump::SmartDecision InputPump::EvalSmart(bool* fullOut, bool* cursorInOut, bool* focusedOut,
                                                bool* lockedOut, int* appOut, bool* clickedOut) const {
     SmartDecision d;
@@ -832,17 +810,7 @@ void InputPump::Tick() {
         }
     }
 
-    // 0.6-B1：快捷键 Ctrl+Alt+Shift+Z = 捕获/释放鼠标（官方 Z）。只在本应用有焦点时生效。
-    {
-        const bool combo = (GetAsyncKeyState(VK_CONTROL) & 0x8000) &&
-                           (GetAsyncKeyState(VK_MENU) & 0x8000) &&
-                           (GetAsyncKeyState(VK_SHIFT) & 0x8000) &&
-                           (GetAsyncKeyState('Z') & 0x8000);
-        if (combo && !zComboPrev_ && Active() && !(paused_ && paused_->load()) && !watchOnly_.load()) {
-            OnShortcutToggleCapture();
-        }
-        zComboPrev_ = combo;
-    }
+    // 0.6.2-D2：已撤掉 Ctrl+Alt+Shift+Z 捕获/释放快捷键（与 Ctrl+Alt+Enter 重叠），Z 组合恢复为普通按键转发。
 
     // 0.6.2-D1：快捷键 Ctrl+Alt+Enter = 强制释放鼠标。任何档位任何时刻都生效（含锁定中）。
     //   第一次按：补松按键/按钮 + 若在捕获中立刻 ExitLock（原因 Ctrl+Alt+Enter）+ locked_=false +
@@ -904,7 +872,7 @@ void InputPump::Tick() {
     //   Client（使用主控端鼠标）= absolute-unlocked：want 恒 false，永不捕获、不裁剪；
     //   Host（使用被控端鼠标）  = absolute-locked ：want=true，进入即捕获且档内保持（失焦/断流除外）；
     //   Smart（智能）           = 按 EvalSmart 求值：相对态 relative-locked（want=true），绝对态 absolute-unlocked。
-    // 用户显式强制释放（Ctrl+Alt+Enter / Esc / Z）后 userReleasedInMode_=true：本档内 want 强制 false，
+    // 用户显式强制释放（Ctrl+Alt+Enter）后 userReleasedInMode_=true：本档内 want 强制 false，
     // 直到再按一次 Ctrl+Alt+Enter 或画面内左键点击清除标志。
     {
         const int mm = mouseMode_.load();
@@ -918,7 +886,9 @@ void InputPump::Tick() {
         } else {
             want = false;
         }
-        if (watchOnly_.load()) want = false;
+        // 0.6.2-D2：退出收尾等解锁请求时，只禁止「解锁之后再被 want 自动重捕」；
+        // 本拍仍锁定中要让 flush 段按 why=0 走 ExitLock("解锁请求")，不能在 want 段先被当成普通退锁。
+        if (watchOnly_.load() || (draining_.load() && !lockApplied_.load())) want = false;
         const bool applied = lockApplied_.load();
         if (want != applied) {
             if (want) {
@@ -931,10 +901,18 @@ void InputPump::Tick() {
                 EnterLock(centerCursor);
                 if (mm == (int)MouseMode::Host) needPosSync_.store(true);  // Host 档捕获完成 → 立即发一次绝对位置对齐
             } else {
-                const char* why =
-                    (mm == (int)MouseMode::Smart)
-                        ? (userReleasedInMode_ ? "用户强制释放（智能档本档内不再自动捕获）" : "智能回落绝对/解锁")
-                        : (mm == (int)MouseMode::Host ? "用户强制释放（被控端档本档内不再自动捕获）" : "解锁/切换档位");
+                // 0.6.2-D2：退出原因三态——失焦（!Active()）优先于「用户强制释放」，
+                // 再其次才是回落/切档；不再按档位一律打「用户强制释放」。
+                const char* why;
+                if (!Active()) {
+                    why = "前台切换（失焦）";
+                } else if (userReleasedInMode_) {
+                    why = (mm == (int)MouseMode::Smart) ? "用户强制释放（智能档本档内不再自动捕获）"
+                          : (mm == (int)MouseMode::Host ? "用户强制释放（被控端档本档内不再自动捕获）"
+                                                        : "解锁/切换档位");
+                } else {
+                    why = "解锁/切换档位";
+                }
                 ReleaseAllButtons();
                 ExitLock(why);
             }
@@ -998,18 +976,39 @@ void InputPump::Tick() {
         }
     }
 
-    // Esc 退出锁定：把"我说按下了"的东西全部松开，免得主机那边一直按着。
+    // 0.6.2-D2：解锁请求（IPC unlock，flushWhy_==0）：把"我说按下了"的东西全部松开，免得主机那边一直按着。
     // 这是 render 线程请求、input 线程执行，所以只走一个原子标志，不跨线程动 down_。
-    if (flushReq_.exchange(false)) {
-        for (const ButtonMap& b : kButtons) {
-            if (!down_[b.slot]) continue;
-            down_[b.slot] = false;
-            LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button);
+    if (flushReq_.load()) {
+        flushBusy_.store(true);   // 先打忙标记再取走请求：DrainPendingUnlock 不会在两者之间漏看
+        if (flushReq_.exchange(false)) {
+            for (const ButtonMap& b : kButtons) {
+                if (!down_[b.slot]) continue;
+                down_[b.slot] = false;
+                LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button);
+            }
+            const int why = flushWhy_.exchange(0);   // 0=解锁请求 1=断流 2=进入仅观看 3=快捷键/切换档位
+            ReleaseAllKeys(why == 1 ? "断流" : why == 2 ? "进入仅观看" : why == 3 ? "快捷键/切换档位" : "解锁请求");
+            if (why == 0) {
+                // 0.6.2-D2：IPC unlock 接新捕获流程——锁定态为真就先 ExitLock 放裁剪再清 lockApplied_/locked_
+                // （必须先 ExitLock 后清 lockApplied_，否则 ExitLock 的幂等保护会挡掉）；不置 userReleasedInMode_。
+                const int mmNow = mouseMode_.load();
+                const char* mmName = mmNow == (int)MouseMode::Smart ? "smart"
+                                     : (mmNow == (int)MouseMode::Host ? "host" : "client");
+                const bool wasApp = lockApplied_.load();
+                const bool wasL = locked_.load();
+                const bool wasLocked = wasApp || wasL;
+                if (wasLocked) {
+                    ExitLock("解锁请求");
+                    lockApplied_.store(false);
+                    locked_.store(false);
+                }
+                LOGI("input: 解锁请求（mouseMode=%s 原本锁定=%s 已放开裁剪=%s）",
+                     mmName, wasLocked ? "是" : "否", wasLocked ? "是" : "否");
+            }
+            std::lock_guard<std::mutex> g(stMu_);
+            st_.stuckFixes++;
         }
-        const int why = flushWhy_.exchange(0);
-        ReleaseAllKeys(why == 1 ? "断流" : why == 2 ? "进入仅观看" : why == 3 ? "快捷键/切换档位" : "Esc 解锁");
-        std::lock_guard<std::mutex> g(stMu_);
-        st_.stuckFixes++;
+        flushBusy_.store(false);
     }
 
     if (!Active()) {
@@ -1118,7 +1117,7 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     // 0.6.1：按键 / 滚轮都算本机鼠标输入活动，刷新空闲释放的时间戳（停手释放后一按键立刻恢复）。
     NoteInput();
 
-    // 0.6.2-D1：画面内左键点击清除「本档强制释放」标志（Ctrl+Alt+Enter / Esc / Z 释放后，
+    // 0.6.2-D1：画面内左键点击清除「本档强制释放」标志（Ctrl+Alt+Enter 释放后，
     // 点击画面是恢复捕获/自动发送的第二个入口；下一拍 want=true 走 EnterLock）。
     if (userReleasedInMode_ && leftDownFlag && inPicture) {
         userReleasedInMode_ = false;

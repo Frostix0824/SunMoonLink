@@ -2670,7 +2670,7 @@ const SET_DEFS = {
   `},
 
   keyboard:{ n:'键盘', ic:'i-keyboard', d:'系统快捷键捕获', t:'', body:()=>`
-    ${row('捕获系统快捷键','关：系统快捷键只归本地；全屏：只在全屏串流时捕获；总是：捕获生效时 Alt+Tab、Win 键等只发给被控端，本机不响应。注意：Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截（官方同样做不到）。', segKV('captureSysKeysMode', SYSKEYS_PAIRS, sysKeysCur()))}
+    ${row('捕获系统快捷键','关：系统快捷键只归本地；全屏：只在全屏串流时捕获；总是：鼠标被锁住时（使用被控端鼠标档，或智能档进入游戏相对态），系统键按所选档位交给被控端；使用主控端鼠标档不捕获系统键，Alt+Tab 等始终留在本机。注意：Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截（官方同样做不到）。', segKV('captureSysKeysMode', SYSKEYS_PAIRS, sysKeysCur()))}
   `},
 
   /* 0.6-B2：手柄设置按官方 Gamepad Settings 四项接真；型号列表来自 core 实际识别的 SDL 手柄。

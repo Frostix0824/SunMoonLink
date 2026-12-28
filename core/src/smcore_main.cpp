@@ -1650,21 +1650,21 @@ static void IpcReader(sml::EmbedHost* embed) {
         } else if (line.rfind("lock", 0) == 0) {
             if (sml::InputPump* p = g_inputPump.load()) {
                 p->SetLocked(true);
-                std::printf("  ipc lock -> 进入相对模式（裁剪光标 + 画面窗隐藏本地光标）\n");
+                std::printf("  ipc lock -> 请求进入捕获锁定（旧相对档兼容位；被控端档绝对加锁只裁剪，主控端档绝对不锁）\n");
                 std::fflush(stdout);
             }
         } else if (line.rfind("unlock", 0) == 0) {
             if (sml::InputPump* p = g_inputPump.load()) {
                 p->ReleaseLock();
-                std::printf("  ipc unlock -> 退出相对模式\n");
+                std::printf("  ipc unlock -> 解除捕获锁定并补松按键（由输入线程放开裁剪、还原本机光标；不置本档释放标志）\n");
                 std::fflush(stdout);
             }
         } else if (line.rfind("mouse ", 0) == 0) {
-            // 0.6-B1：鼠标三档切换即生效（0=smart 1=host 使用被控端鼠标/绝对 2=client 使用主控端鼠标/相对）
+            // 0.6-B1：鼠标三档切换即生效（0=smart 1=host 使用被控端鼠标/绝对加锁 2=client 使用主控端鼠标/绝对不锁）
             int v = 0;
             const char* name = "smart";
-            if (line.find("host") != std::string::npos) { v = 1; name = "host(使用被控端鼠标/绝对)"; }
-            else if (line.find("client") != std::string::npos) { v = 2; name = "client(使用主控端鼠标/相对)"; }
+            if (line.find("host") != std::string::npos) { v = 1; name = "host(使用被控端鼠标/绝对加锁)"; }
+            else if (line.find("client") != std::string::npos) { v = 2; name = "client(使用主控端鼠标/绝对不锁)"; }
             g_mouseModeWant.store(v);
             if (sml::InputPump* p = g_inputPump.load()) p->SetMouseMode((sml::InputPump::MouseMode)v);
             std::printf("  ipc mouse -> %s\n", name);
@@ -2085,12 +2085,12 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             input.SetPaused(&g_paused);  // 画面暂停期间停发但不补松
             input.SetHover(&g_hover);    // 悬停接管：没有焦点也能动光标
             std::printf("  输入线程已启动: 鼠标三档 + 键盘 + 悬停接管（独立线程）\n"
-                        "  热键: Esc 退出捕获 | Ctrl+Alt+Enter 释放鼠标 | Ctrl+Alt+Shift+Z 捕获/释放 | Ctrl+Alt+Shift+Q 停流\n");
+                        "  热键: Ctrl+Alt+Enter 释放鼠标 | Ctrl+Alt+Shift+Q 停流\n");
         } else {
             std::printf("  输入线程启动失败: %s（画面照常，暂时不能操作主机）\n", ierr.c_str());
         }
     }
-    std::printf("  热键: Esc = 退出输入锁定（串流继续） | Ctrl+Alt+Enter = 释放鼠标 | Ctrl+Alt+Shift+Q = 停流 + 解锁\n");
+    std::printf("  热键: Ctrl+Alt+Enter = 释放鼠标 | Ctrl+Alt+Shift+Q = 停流 + 解锁\n");
     std::fflush(stdout);
     // 0.6-B2：手柄采集线程。音频已在前面 LiStartConnection 阶段初始化好（先把音频跑通再接管手柄）。
     ApplyGamepadWants();
@@ -2120,8 +2120,9 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
         }
         if (g_quit) break;
 
-        // 热键：Esc = 退出输入锁定（串流继续）；Ctrl+Alt+Shift+Q = 停流 + 解锁。
-    // 画面窗口是穿透的、永远拿不到焦点，所以只能轮询键盘状态，这样不管谁在前台都有效。
+        // 热键：Ctrl+Alt+Shift+Q = 停流 + 解锁；Ctrl+Alt+Enter = 强制释放鼠标（在输入线程轮询，见 sml_input.cpp）。
+        // 0.6.2-D2：已撤掉 Esc 解锁——Esc 纯转发给被控端，本机不再因 Esc 解锁。
+        // 画面窗口是穿透的、永远拿不到焦点，所以只能轮询键盘状态，这样不管谁在前台都有效。
     {
         static bool comboPrev = false;
         const bool combo = (GetAsyncKeyState(VK_CONTROL) & 0x8000) &&
@@ -2135,16 +2136,6 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             break;
         }
         comboPrev = combo;
-
-        static bool escPrev = false;
-        const bool esc = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
-        if (esc && !escPrev) {
-            const bool wasLocked = input.ReleaseLock();
-            std::printf("  收到 Esc -> 退出锁定（%s），串流继续\n",
-                        wasLocked ? "原本锁定" : "本来就没锁");
-            std::fflush(stdout);
-        }
-        escPrev = esc;
     }
 
         // 收帧超时心跳：每 500ms 看一眼。
@@ -2657,6 +2648,9 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     }
     (void)lastPres;
 
+    // 0.6.2-D2：stdin 上 unlock 与 quit 前后脚到达；先让 input 线程把待处理的解锁请求（flush 段 why==0）
+    // 跑完再 Stop()，否则 Stop() 兜底会抢先放掉裁剪，日志里看不到「解锁请求」，也跳过了 ExitLock 路径。
+    input.DrainPendingUnlock(200);
     // 先停输入与手柄，再拆渲染：输入线程每 tick 都会读渲染器发布的画幅映射。
     sml::GamepadStop();
     input.Stop();

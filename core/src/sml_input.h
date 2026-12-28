@@ -107,9 +107,13 @@ public:
     // One line every 5 s from the render loop (rates + worst gaps + current landing point).
     void LogStats();
 
-    // Esc: leave input lock, keep the stream. Releases everything we pressed so nothing stays
-    // stuck on the host. Returns true if we were locked (so the caller can say so in the log).
+    // 0.6.2-D2：IPC unlock：请求退出当前捕获锁定并补松按键（关标签/切标签收尾等），
+    // 由 input 线程的 flush 段执行（先 ExitLock 再清 lockApplied_/locked_）。返回调用时是否锁定。
     bool ReleaseLock();
+    // 0.6.2-D2：退出前把已经收到的解锁请求（flush 段 why==0）让 input 线程跑完再 Stop()。
+    // stdin 的 unlock 与 quit 前后脚到达；不先跑会被 Stop() 兜底抢先清掉，既看不到「解锁请求」日志，
+    // 也会跳过「先 ExitLock 再清 lockApplied_/locked_」的路径。等待期间禁止 want 自动重捕。
+    void DrainPendingUnlock(int maxMs = 200);
     // 断流/进程要退了：把"我按下过"的键和鼠标按钮全部补一个松。只递标志，由 input 线程执行，
     // 因为 keyDown_/down_ 只在那个线程里读写。streambreak 用来区分日志原因。
     void RequestReleaseAll(bool streambreak);
@@ -141,7 +145,6 @@ private:
     void OnKey(const RAWKEYBOARD& kb);
     void HandleHookedKey(WPARAM wparam, bool up, bool ext);
     void EmitPageClick(bool down);
-    void OnShortcutToggleCapture();
     void EnterLock(bool centerCursor);
     void ExitLock(const char* why);
     // 任务 A：键盘状态（全部只在 input 线程读写）
@@ -191,10 +194,12 @@ private:
     std::thread thread_;
     std::atomic<bool> stop_{false};
     std::atomic<bool> startOk_{false};
-    std::atomic<bool> locked_{false};  // 任务 4 的"点击画面进入锁定"；Esc 清它，但不碰串流
+    std::atomic<bool> locked_{false};  // 任务 4 的"点击画面进入锁定"旧标志；0.6.2 捕获主判据是 lockApplied_，解锁请求清零它
     std::atomic<bool> watchOnly_{false};  // 0.2-11 仅观看：true 时任何输入都不发包
-    std::atomic<bool> flushReq_{false};  // render 线程要我们松开全部按键（Esc 退出锁定）
-    std::atomic<int> flushWhy_{0};       // 0=Esc 退出锁定，1=断流，2=进入仅观看，3=快捷键/模式切换
+    std::atomic<bool> flushReq_{false};  // 主线程请求补松全部按键并解锁（IPC unlock / 断流 / 仅观看 / 切档）
+    std::atomic<bool> flushBusy_{false}; // 0.6.2-D2：input 线程正在执行 flush 段
+    std::atomic<bool> draining_{false};  // 0.6.2-D2：退出收尾等待解锁请求执行中，want 强制 false，避免下一拍又重捕
+    std::atomic<int> flushWhy_{0};       // 0=解锁请求(IPC unlock)，1=断流，2=进入仅观看，3=快捷键/模式切换
 
     // 0.6-B1：请求态（stdin/主线程写）与 input 线程落地态
     std::atomic<int> mouseModeReq_{(int)MouseMode::Smart};
@@ -217,12 +222,11 @@ private:
     bool hookKeyDown_[256] = {false};
     bool hookHandled_[256] = {false};
     bool winHeld_ = false;
-    bool zComboPrev_ = false;
     // 0.6.2-D1 鼠标档位语义返工状态（全部只在 input 线程读写）
-    bool userReleasedInMode_ = false;       // 本档内被用户显式强制释放（Ctrl+Alt+Enter / Esc / Z）：
+    bool userReleasedInMode_ = false;       // 本档内被用户显式强制释放（Ctrl+Alt+Enter）：
                                             // 不再自动重新捕获，直到再按一次 Ctrl+Alt+Enter 或画面内左键点击
     std::atomic<bool> needPosSync_{false};  // 下一次绝对发送强制对齐一次（跳过 kIdleReleaseMs 与 wasOutside 短路）
-    std::atomic<bool> needLockNow_{false};  // 请求下一拍立即进入捕获（切到被控端档 / Z 重新捕获 / 点击恢复）
+    std::atomic<bool> needLockNow_{false};  // 请求下一拍立即进入捕获（切到被控端档 / Ctrl+Alt+Enter 再按 / 点击恢复）
     bool caeComboPrev_ = false;             // Ctrl+Alt+Enter 边沿轮询
     bool idleReleased_ = false;             // 停手释放（kIdleReleaseMs）已生效
     bool firstFrameSeen_ = false;           // 首帧已到达（needPosSync_ 置位时机）

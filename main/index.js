@@ -3302,13 +3302,15 @@ function registerIpc() {
           // 0.3-15：超发提示只看这条窗口的受损率，只决定要不要提示，绝不改码率。
           noteVstatDamage(sess, row);
         }
-        // 0.2-03：锁定态只认 core 自己打印的行（stdin 确认 / Esc / 前台切换 / 5s 统计行），
-        // 主进程不根据"我发过 lock"自己猜——Esc、Alt+Tab 都是 core 侧先退出锁定。
+        // 0.2-03 / 0.6.2-D2：锁定态只认 core 自己打印的行（stdin 确认 / 进入·退出锁定 / 失焦 / 5s 统计行），
+        // 主进程不根据"我发过 lock"自己猜——Ctrl+Alt+Enter、切档、失焦都是 core 侧先改锁定状态。
         let locked = null;
         if (line.includes('ipc lock ->')) locked = true;
         else if (line.includes('ipc unlock ->')) locked = false;
-        else if (line.includes('收到 Esc -> 退出锁定')) locked = false;
-        else if (line.includes('退出锁定（前台切换）')) locked = false;
+        else if (line.includes('进入锁定 裁剪=')) locked = true;
+        else if (line.includes('退出锁定（前台切换')) locked = false;
+        else if (line.includes('退出锁定（')) locked = false;
+        else if (line.includes('Stop() 兜底解锁')) locked = false;
         else if (/相对模式 锁定=是/.test(line)) locked = true;
         else if (/相对模式 锁定=否/.test(line)) locked = false;
         if (locked !== null && sess.lockState !== locked) {
