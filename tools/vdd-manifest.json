@@ -1,73 +1,135 @@
 {
-  "schema": 1,
-  "what": "SunMoonLink 随包虚拟显示器驱动（VDD by MikeTheTech）文件清单 + 自签工具清单",
-  "rule": "二进制不入 Git（.gitignore 排掉 installer/vdd/ 下的 inf/cat/dll/xml/exe），只入这份清单。安装时逐个文件核对 bytes + sha256，任何一个对不上就中止整个安装并回滚，不允许装一半继续跑。",
-  "updatedAt": "2026-12-14",
-  "card": "0.3-39",
-  "driver": {
-    "id": "vdd-mtt-26.12.3",
-    "product": "Virtual Display Driver (VDD)",
-    "upstream": "https://github.com/VirtualDrivers/Virtual-Display-Driver",
-    "license": "MIT",
-    "release": "26.12.3",
-    "driverVersion": "26.12.3.103",
-    "releaseAsset": "VirtualDisplayDriver-x64.Driver.Only.zip",
-    "releaseUrl": "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip",
-    "infName": "MttVDD.inf",
-    "catalogName": "MttVDD.cat",
-    "provider": "MikeTheTech",
-    "hardwareId": "Root\\MttVDD",
-    "classGuid": "{4d36e968-e325-11ce-bfc1-08002be10318}",
-    "class": "Display",
-    "signing": {
-      "kind": "third-party-oss-codesign",
-      "signer": "SignPath Foundation",
-      "chain": "GlobalSign Code Signing Root R45 / GlobalSign GCC R45 CodeSigning CA 2020",
-      "timestamp": "RFC3161 by DigiCert, permanent",
-      "microsoftSigned": false,
-      "installImpact": "非 Microsoft WHQL/attestation 签名：装驱动包前必须把发布者证书导入本机「受信任的发布者」(LocalMachine\\TrustedPublisher)，否则会弹交互式安全确认框、静默安装会卡住；不需要关闭安全启动、不需要关闭驱动签名强制、不需要 testsigning。"
+  "schema": 2,
+  "card": "0.7-B",
+  "updatedAt": "2026-12-30",
+  "what": "随包虚拟显示器驱动 ZakoVDD（Win11 0.18.2 / Win10 0.15.10 两套载荷）+ MIT 许可 + 建节点工具 nefconw.exe 清单；客户端安装器逐文件校验 bytes+sha256",
+  "provider": "ZakoTech",
+  "driver": "ZakoVDD",
+  "hardwareId": "Root\\ZakoVDD",
+  "infName": "ZakoVDD.inf",
+  "catalogName": "ZakoVDD.cat",
+  "certName": "ZakoVDD.cer",
+  "certSha1": "0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B",
+  "certSubject": "CN=WDKTestCert mohaha,133884961232351780 (WDKTestCert self-signed; must be imported into LocalMachine\\Root)",
+  "selectionRule": "按 HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\CurrentBuildNumber 判定：>=22000 用 win11(0.18.2)；<22000(19045 及以前) 用 win10(0.15.10)。不按安装器机器猜。",
+  "license": {
+    "id": "MIT",
+    "copyright": "Copyright (c) 2024 Virtual Display",
+    "relPath": "LICENSE-ZakoVDD.txt",
+    "bytes": 1072,
+    "sha256": "C2285C867DDC9B88F43B4F8FA2C77A9EEC66207166C1217B37353A2CCD62AC03",
+    "note": "ZakoVDD 上游 zip 内没有 LICENSE 文件（0.7-A 结论），本文件固化自主机仓 third_party/licenses/zakovdd/LICENSE，随包必须附带 MIT 全文与版权行"
+  },
+  "tools": [
+    {
+      "relPath": "tools\\nefconw.exe",
+      "name": "nefconw.exe",
+      "bytes": 1013624,
+      "sha256": "3692DA23CBF36D74E42C02713D4D7D250251EAA3C4D503B613444CCEAC687223",
+      "usage": "--create-device-node / --install-driver",
+      "licenseFile": "tools\\nefcon-LICENSE.txt"
+    }
+  ],
+  "payloads": {
+    "win11": {
+      "id": "zako-vdd-0.18.2-win11",
+      "os": "Windows 11 (CurrentBuildNumber >= 22000)",
+      "driverVersion": "100.0.18.2",
+      "driverVer": "10/27/2026,100.0.18.2",
+      "provider": "ZakoTech",
+      "dir": "win11",
+      "source": "Sunshine-Foundation 主机仓 build/_driver_deps/vdd（zakovdd-v0.18.2.zip，0.7-B0 已核 DriverVer 100.0.18.2）",
+      "files": [
+        {
+          "relPath": "win11\\VkLayer_zako_virtual_hdr.json",
+          "name": "VkLayer_zako_virtual_hdr.json",
+          "bytes": 490,
+          "sha256": "20BFAFC0078ED3684BFAC7800F70557E38717AE1EDEF20CA87D592690CF7184A"
+        },
+        {
+          "relPath": "win11\\ZakoVDD.cer",
+          "name": "ZakoVDD.cer",
+          "bytes": 786,
+          "sha256": "2868B93CEF7A36889ACEE210CEEEC48FA2E874D8F209DD666B74B78208BCCE8B"
+        },
+        {
+          "relPath": "win11\\ZakoVDD.dll",
+          "name": "ZakoVDD.dll",
+          "bytes": 407104,
+          "sha256": "226B9D87C497BE60511A62C9F9EC0886E6F14F4460C36B32F2954C0324AA31ED"
+        },
+        {
+          "relPath": "win11\\ZakoVDD.inf",
+          "name": "ZakoVDD.inf",
+          "bytes": 1943,
+          "sha256": "D4C3A9A8F25B061EFF92FF84983BABFFB97314C8A4135766797BC5FB2320AC9F"
+        },
+        {
+          "relPath": "win11\\vdd_settings.xml",
+          "name": "vdd_settings.xml",
+          "bytes": 4500,
+          "sha256": "DA34DD2BCF952C203B548CADD7FBD318E100421F55BE26892B36CE9C24DFDE41"
+        },
+        {
+          "relPath": "win11\\vulkan_hdr_probe.exe",
+          "name": "vulkan_hdr_probe.exe",
+          "bytes": 334848,
+          "sha256": "D634441B918F43CD1843CA54D143BFA70813DF6A5E5CA76E2587F29D9A914251"
+        },
+        {
+          "relPath": "win11\\zako_vulkan_hdr_bridge.dll",
+          "name": "zako_vulkan_hdr_bridge.dll",
+          "bytes": 247296,
+          "sha256": "7E106ACCC79626EC14854005764555366A923DA9B9B7B88A905FA63108FABF9C"
+        },
+        {
+          "relPath": "win11\\zakovdd.cat",
+          "name": "zakovdd.cat",
+          "bytes": 2443,
+          "sha256": "3D8AD799017378D138F887B46149CA87A05123B36FCB69316AC55DCE2D5DD936"
+        }
+      ]
     },
-    "runtime": {
-      "kind": "UMDF2 + IddCx（用户态 Indirect Display Driver，无自有内核 .sys）",
-      "service": "WUDFRd（系统既有，不是本驱动新建的服务）",
-      "settingsPath": "C:\\VirtualDisplayDriver\\vdd_settings.xml",
-      "settingsNote": "上游把设置文件路径硬编码为 C:\\VirtualDisplayDriver\\vdd_settings.xml，且可由 HKLM\\SOFTWARE\\MikeTheTech\\VirtualDisplayDriver 覆盖；缺省 monitors.count=1，即设备一启用就会立刻多出一块扩展屏，所以「已安装未启用」只能靠禁用设备节点实现。"
-    },
-    "files": [
-      {
-        "relPath": "MttVDD.inf",
-        "bytes": 4132,
-        "sha256": "2CB2BBF71A3174BC37E5E12BE245EB8B767B6B3AAC0AB2B36DA55CCC61F943B9"
-      },
-      {
-        "relPath": "MttVDD.cat",
-        "bytes": 13289,
-        "sha256": "EE3501E3120210E16CF198B57CAC55B23F4AD41A58F597199D99C47D6A5F5AC8"
-      },
-      {
-        "relPath": "MttVDD.dll",
-        "bytes": 388440,
-        "sha256": "B0E39E6EA01171F1DCA7B047D09100400F40883CE6A4FE1B37EB80AC095D7828"
-      },
-      {
-        "relPath": "vdd_settings.xml",
-        "bytes": 7772,
-        "sha256": "F2D9D56CB62AB7F406B47B0C351AEBE8B22486E7567953D591F69D439E03A535"
-      }
-    ],
-    "tools": [
-      {
-        "relPath": "tools\\nefconw.exe",
-        "what": "创建 ROOT 枚举设备节点（devcon 等价能力）：pnputil 只能把驱动包装进 DriverStore，不能凭空造设备实例",
-        "product": "NefCon by Nefarius",
-        "version": "v1.21.1",
-        "license": "MIT",
-        "source": "https://github.com/nefarius/nefcon/releases/download/v1.21.1/nefcon_v1.21.1.zip",
-        "licenseFile": "tools\\nefcon-LICENSE.txt",
-        "bytes": 1013624,
-        "sha256": "3692DA23CBF36D74E42C02713D4D7D250251EAA3C4D503B613444CCEAC687223"
-      }
-    ]
+    "win10": {
+      "id": "zako-vdd-0.15.10-win10",
+      "os": "Windows 10 19045 及以前 (CurrentBuildNumber < 22000)",
+      "driverVersion": "15.0.15.10",
+      "driverVer": "09/22/2026,15.0.15.10",
+      "provider": "ZakoTech",
+      "dir": "win10",
+      "source": "Sunshine-Foundation 主机仓 build/_driver_deps/vdd-win10（zakovdd-win10-0.15.10.zip，0.7-B0 已核 DriverVer 15.0.15.10）",
+      "files": [
+        {
+          "relPath": "win10\\ZakoVDD.cer",
+          "name": "ZakoVDD.cer",
+          "bytes": 786,
+          "sha256": "2868B93CEF7A36889ACEE210CEEEC48FA2E874D8F209DD666B74B78208BCCE8B"
+        },
+        {
+          "relPath": "win10\\ZakoVDD.dll",
+          "name": "ZakoVDD.dll",
+          "bytes": 373536,
+          "sha256": "46C27BEA7DBDD981F5B50558B36170D0EECE3E803AB8174F2FAE23A8DF5AF194"
+        },
+        {
+          "relPath": "win10\\ZakoVDD.inf",
+          "name": "ZakoVDD.inf",
+          "bytes": 4146,
+          "sha256": "B8D64B27FCBC1A3C550E280CE316A693277163F1F07B07E9A811F841F0138998"
+        },
+        {
+          "relPath": "win10\\vdd_settings.xml",
+          "name": "vdd_settings.xml",
+          "bytes": 4492,
+          "sha256": "6F294F3DFAAEED30253F2410F638D3121B8445D843977E1C32CD26ED1EDFCCEE"
+        },
+        {
+          "relPath": "win10\\zakovdd.cat",
+          "name": "zakovdd.cat",
+          "bytes": 2443,
+          "sha256": "44159788E7762FE2AE48199FBF0B8FD676591D56B0353BAA3BCD9425C133FD73"
+        }
+      ]
+    }
   }
 }
-

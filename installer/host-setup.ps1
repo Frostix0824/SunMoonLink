@@ -69,29 +69,33 @@ Write-Log ("host context: 64-bit-process={0} ps-edition={1}" -f ([Environment]::
 Write-Log ("ps context: version={0} pshome={1} getfilehash={2} modules={3}" -f $PSVersionTable.PSVersion, $PSHOME,
   [bool](Get-Command Get-FileHash -ErrorAction SilentlyContinue), (@(Get-Module | Select-Object -Expand Name) -join '|'))
 
-# ======================= 0.3-39 虚拟显示器驱动（VDD）随包安装 =======================
-# 本卡只做「驱动装进来 / 卸干净」，四种屏幕模式的任何逻辑都不在这里（下一张卡）。
-# 关键事实（实机验证见 docs/0.3-39-VDD随包与安装卸载.md）：
-#   1) 驱动包 MttVDD.inf 是 UMDF2 + IddCx 用户态驱动（无自有内核 .sys），签名是 SignPath Foundation
-#      （第三方 OSS 代码签名，非微软 WHQL）。Win11 安全启动开启下也能装，不需要关安全启动、
-#      不需要 testsigning —— 但装包前必须把发布者证书导入 LocalMachine\TrustedPublisher，
-#      否则 drvinst 会弹「你想安装这个设备软件吗」的交互框，静默安装会永久卡住。
-#   2) pnputil 只能把驱动包装进 DriverStore，造不出设备实例；建 ROOT 设备节点用随包的 nefconw.exe。
-#   3) VDD 缺省 settings 是 monitors.count=1：设备一启动就会立刻多出一块扩展屏。
-#      所以「已安装、未启用」= 建设备节点后立刻禁用（禁用后监视器子节点变 phantom，桌面不多屏）。
-#   4) 只处理我们登记过的那一份：按 Provider(MikeTheTech) + 硬件 ID(Root\MttVDD) 精确匹配，
-#      机器上已有的第三方虚拟显示器（Parsec / GameViewer / Zako 等）一个字都不碰；
-#      若同款 VDD 已存在但不是本程序装的（用户自装）→ 整体跳过，不覆盖、不删除。
+# ======================= 0.7-B 虚拟显示器驱动（ZakoVDD）随包安装 =======================
+# 本卡把随包虚拟显示器从 MTT VDD 换成 ZakoVDD（0.7-A 定案）：
+#   1) 两套载荷按系统版本号选：Win11(CurrentBuildNumber >= 22000) 用 0.18.2；Win10(19045 及以前) 用 0.15.10。
+#   2) 载荷/许可/建节点工具逐文件按 tools/vdd-manifest.json 校验 bytes+sha256，任一不符 → 不改任何东西直接 exit 4。
+#   3) 证书 ZakoVDD.cer 是 WDKTestCert 自签（SHA1 0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B），
+#      必须先进 LocalMachine\Root；先快照同指纹是否原已存在，只导入缺失的，只把本程序新增的指纹记进 AddedRootCertThumbs。
+#   4) 建设备节点用随包 nefconw.exe（与主机仓官方 vdd-device-helper.ps1 同一套命令），不禁用、不预创建常驻屏。
+#   5) vdd_settings.xml（主机安装目录 config）与 HKLM\SOFTWARE\ZakoTech\ZakoDisplayAdapter\VDDPATH
+#      按快照只创建/补我们缺的并记录；卸载只回滚我们新增的，绝不整棵删 HKLM\SOFTWARE\ZakoTech。
+#   6) 升级必做：识别并只清「可证明是本程序旧装」的 MTT（旧记录无 Source、InfName=MttVDD.inf 且设备/记录匹配），
+#      先备份旧记录/配置/设置目录，再按记录删监视器子节点、设备、oemNN.inf、TrustedPublisher 证书、设置目录；
+#      外部/记录缺失/不匹配的 MTT 或同款 ZakoVDD 一律按外部保守跳过，不删不改、不写成 ours。
+#   7) 旧 sunshine.conf 的 output_name 命中旧 MTT 时先备份再清空；旧 vdd_* 键只记录（主机已有容错）。
+#   8) 成功安装后原子写入 HKLM\SOFTWARE\SunMoonLink\Vdd（64 位视图），字段满足 0.7-B0 主机守卫契约。
+#   9) VddAssistant 退场：不再安装 SMLVddAssistant，旧版本残留由本脚本顺带清理。
 $vddPayload = Join-Path $InstallDir 'resources\vdd'
 $vddManifestPath = Join-Path $vddPayload 'manifest.json'
 $vddRecordKey = 'SOFTWARE\SunMoonLink\Vdd'
-$vddSettingsDir = 'C:\VirtualDisplayDriver'
+$vddSettingsDir = 'C:\VirtualDisplayDriver'   # 仅旧 MTT 记录使用；ZakoVDD 设置目录是主机安装目录 config
 $pnputilExe = Resolve-SystemExe 'pnputil.exe'
+$certUtilExe = Join-Path $env:SystemRoot 'System32\certutil.exe'
+$VddHwid = 'Root\ZakoVDD'
+$VddInfName = 'ZakoVDD.inf'
+$VddProvider = 'ZakoTech'
+$VddServiceName = 'ZAKO_HDR_FOR_SUNSHINE'
+$VddClassGuid = '4d36e968-e325-11ce-bfc1-08002be10318'
 
-# 0.3-41：原先这里直接调 Get-FileHash。实测在安装器起的 PowerShell 上下文里这个 cmdlet 根本不存在
-# （"无法将 Get-FileHash 项识别为 cmdlet"，本机模块被遮蔽、Utility 只加载了旧版本），而 $ErrorActionPreference='Continue'
-# 把 "命令不存在" 吞掉，$h 为空、被当成「哈希不符」中止安装，日志里只剩一对空括号。
-# 改成用 .NET 直接算 —— 不依赖任何 cmdlet，也不受模块加载状况影响。
 function Get-FileSha256([string]$p) {
   for ($i = 1; $i -le 3; $i++) {
     $fs = $null; $sha = $null
@@ -126,30 +130,11 @@ function Read-VddRecord {
   return $out
 }
 
-function Set-VddRecord([hashtable]$values) {
-  # 强制 64 位视图，理由同防火墙记录：32 位（WOW64）安装器拉起来时默认视图会落到 WOW6432Node，记录等于丢了
-  try {
-    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
-    $k = $base.CreateSubKey($vddRecordKey)
-    foreach ($name in @($values.Keys)) {
-      $v = $values[$name]
-      if ($v -is [string[]]) { $k.SetValue($name, [string[]]$v, [Microsoft.Win32.RegistryValueKind]::MultiString) }
-      else { $k.SetValue($name, [string]$v, [Microsoft.Win32.RegistryValueKind]::String) }
-    }
-    $k.Close()
-    $base.Close()
-    return $true
-  } catch {
-    Write-Log "WARN: write vdd record failed: $($_.Exception.Message)"
-    return $false
-  }
-}
-
 function Remove-VddRecord {
   try {
     $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
     $k = $base.OpenSubKey($vddRecordKey, $true)
-    if ($k) { $k.Close(); $base.DeleteSubKeyTree($vddRecordKey, $false); Write-Log "vdd record removed: HKLM\$vddRecordKey" }
+    if ($k) { $k.Close(); $base.DeleteSubKeyTree($vddRecordKey, $false); Write-Log "vdd: record removed: HKLM\$vddRecordKey" }
     $parent = $base.OpenSubKey('SOFTWARE\SunMoonLink', $true)
     if ($parent) {
       $empty = ($parent.SubKeyCount -eq 0 -and $parent.ValueCount -eq 0)
@@ -160,33 +145,102 @@ function Remove-VddRecord {
   } catch { Write-Log "WARN: remove vdd record failed: $($_.Exception.Message)" }
 }
 
-# 硬件 ID 精确等值匹配（不按 friendly name / DisplayName 猜）。CIM 只列在场设备，正好用来判「是不是有人先装了」
-function Get-VddDevices([string]$hwid) {
-  $hits = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object {
-      (@($_.HardwareID) | Where-Object { $_ -ieq $hwid }).Count -gt 0
-    })
-  return @($hits | ForEach-Object {
-      [pscustomobject]@{
-        InstanceId = [string]$_.PNPDeviceID
-        Status     = [string]$_.Status
-        ProblemCode = [int]$_.ConfigManagerErrorCode
-        HardwareID = @($_.HardwareID)
-      }
-    })
+# 原子写入：先写 Vdd.pending-<pid>，再删旧 Vdd，用 RegRenameKey 改名；失败退回直接写
+if (-not ('SmlVddReg' -as [type])) {
+  try {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class SmlVddReg {
+  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  public static extern int RegRenameKey(Microsoft.Win32.SafeHandles.SafeRegistryHandle hKey, string lpSubKeyName, string lpNewKeyName);
+}
+"@ -ErrorAction Stop
+  } catch { Write-Log "WARN: compile SmlVddReg failed: $($_.Exception.Message)" }
 }
 
-function Get-VddEntityByInstance([string]$instanceId) {
+function Set-VddRecordValues([Microsoft.Win32.RegistryKey]$k, [hashtable]$values) {
+  foreach ($name in @($values.Keys)) {
+    $v = $values[$name]
+    if ($null -eq $v) { continue }
+    if ($v -is [string[]]) { $k.SetValue($name, [string[]]$v, [Microsoft.Win32.RegistryValueKind]::MultiString) }
+    else { $k.SetValue($name, [string]$v, [Microsoft.Win32.RegistryValueKind]::String) }
+  }
+}
+
+function Set-VddRecordAtomic([hashtable]$values) {
+  try {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $parent = $base.CreateSubKey('SOFTWARE\SunMoonLink')
+    $tmpName = 'Vdd.pending-' + $PID
+    try { $parent.DeleteSubKeyTree($tmpName, $false) } catch { }
+    $k = $parent.CreateSubKey($tmpName)
+    Set-VddRecordValues $k $values
+    try { $k.Flush() } catch { }
+    $k.Close()
+    $renamed = $false
+    try {
+      $old = $parent.OpenSubKey('Vdd', $false)
+      if ($old) { $old.Close(); $parent.DeleteSubKeyTree('Vdd', $false) }
+      if ('SmlVddReg' -as [type]) {
+        $rc = [SmlVddReg]::RegRenameKey($parent.Handle, $tmpName, 'Vdd')
+        if ($rc -eq 0) { $renamed = $true }
+        else { Write-Log "WARN: RegRenameKey rc=$rc, fallback to direct write" }
+      }
+    } catch { Write-Log "WARN: atomic rename stage failed: $($_.Exception.Message)" }
+    if (-not $renamed) {
+      $k2 = $parent.CreateSubKey('Vdd')
+      Set-VddRecordValues $k2 $values
+      try { $k2.Flush() } catch { }
+      $k2.Close()
+      try { $parent.DeleteSubKeyTree($tmpName, $false) } catch { }
+    }
+    $parent.Close(); $base.Close()
+    Write-Log "vdd: record written (atomic=$renamed)"
+    return $true
+  } catch {
+    Write-Log "WARN: write vdd record failed: $($_.Exception.Message)"
+    return $false
+  }
+}
+
+function Get-HwidDevices([string]$hwid) {
+  $out = @()
+  $ents = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object {
+      (@($_.HardwareID) | Where-Object { $_ -ieq $hwid }).Count -gt 0
+    })
+  foreach ($e in $ents) {
+    $inst = [string]$e.PNPDeviceID
+    $ver = ''
+    try { $ver = [string]@(Get-PnpDeviceProperty -InstanceId $inst -KeyName 'DEVPKEY_Device_DriverVersion' -ErrorAction SilentlyContinue).Data } catch { }
+    $out += [pscustomobject]@{
+      InstanceId = $inst; Status = [string]$e.Status; ProblemCode = [int]$e.ConfigManagerErrorCode
+      HardwareID = @($e.HardwareID); DriverVersion = $ver; Name = [string]$e.Name
+    }
+  }
+  return $out
+}
+
+function Get-DeviceByInstance([string]$instanceId) {
   $hit = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { [string]$_.PNPDeviceID -ieq $instanceId })
   if ($hit.Count -eq 0) { return $null }
   return [pscustomobject]@{ InstanceId = [string]$hit[0].PNPDeviceID; Status = [string]$hit[0].Status; ProblemCode = [int]$hit[0].ConfigManagerErrorCode; HardwareID = @($hit[0].HardwareID) }
 }
 
-# DriverStore 里的包：Original Name + Provider Name + Driver Version 三项精确匹配才算我们的那份
-# 0.3-41：pnputil 的字段名是**本地化**的。同一台机器上，我的普通会话输出英文段落，
-# 安装器提权上下文里输出中文（「发布名称 / 提供程序名称」），原来只认英文标签，结果
-# add-driver 明明成功（日志里有「已成功添加驱动程序程序包」「发布名称: oem7.inf」），
-# 复核时一个包都解析不到，被判成「不在存储里」并整套回滚。两种语言都认；都解析不到再退回读 INF。
-function Get-VddStorePackages([string]$infName, [string]$provider, [string]$knownVersion) {
+function Get-DeviceInfName([string]$instanceId) {
+  $raw = ''
+  try { $raw = [string]@(Get-PnpDeviceProperty -InstanceId $instanceId -KeyName 'DEVPKEY_Device_DriverInfPath' -ErrorAction SilentlyContinue).Data } catch { }
+  if (-not $raw) {
+    try { $raw = [string]@(Get-CimInstance -ClassName Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { [string]$_.DeviceID -eq $instanceId } | Select-Object -First 1).InfName } catch { }
+  }
+  if ($raw) {
+    $leaf = [System.IO.Path]::GetFileName(($raw.Trim() -replace '/', '\'))
+    if ($leaf -match '(?i)^oem\d+\.inf$') { return $leaf }
+  }
+  return ''
+}
+
+function Get-StorePackages([string]$infName, [string]$provider) {
   $raw = & $pnputilExe /enum-drivers 2>&1 | Out-String
   $blocks = $raw -split "(?:\r?\n){2,}"
   $found = @()
@@ -199,23 +253,25 @@ function Get-VddStorePackages([string]$infName, [string]$provider, [string]$know
     if ($b -match '(?m)^\s*(?:Provider Name|提供程序名称)\s*[:：]\s*(.+)$') { $prov = $Matches[1].Trim() }
     if ($b -match '(?m)^\s*(?:Driver Version|驱动程序版本)\s*[:：]\s*(.+)$') { $ver = $Matches[1].Trim() }
     if ($provider -and $prov -ine $provider) { Write-Log "vdd: skip store package $pub ($origName) provider=$prov (not ours)"; continue }
-    if ($knownVersion -and $ver -and ($ver -notlike "*$knownVersion*")) { Write-Log "vdd: store package $pub version=$ver (expected $knownVersion)" }
     $found += [pscustomobject]@{ PublishedName = $pub; OriginalName = $origName; Provider = $prov; Version = $ver }
   }
   if ($found.Count -eq 0) {
-    # 兜底：直接读 %SystemRoot%\INF\oem*.inf。文件内容格式与系统语言无关，一定能认。
-    $found = @(Get-VddStorePackagesFromInf $infName $provider)
+    $found = @(Get-StorePackagesFromInf $infName $provider)
     if ($found.Count -gt 0 -and $raw) { Write-Log "vdd: pnputil 输出无法解析（疑似本地化字段名），改用 INF 文件识别：$($found -join ', ')" }
   }
   return $found
 }
 
-function Get-VddStorePackagesFromInf([string]$infName, [string]$provider) {
+function Get-StorePackagesFromInf([string]$infName, [string]$provider) {
   $res = @()
   foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $env:SystemRoot 'INF') -Filter 'oem*.inf' -Force -ErrorAction SilentlyContinue)) {
     try { $txt = [IO.File]::ReadAllText($f.FullName) } catch { continue }
     if ($txt -notmatch '(?im)^\s*Provider\s*=\s*"?([^"\r\n]+)"?') { continue }
     $prov = $Matches[1].Trim()
+    if ($prov -match '^%(.+)%$') {
+      $tok = $Matches[1]
+      if ($txt -match ('(?im)^\s*' + [regex]::Escape($tok) + '\s*=\s*"([^"\r\n]+)"')) { $prov = $Matches[1].Trim() }
+    }
     if ($provider -and $prov -ine $provider) { continue }
     $ver = ''
     if ($txt -match '(?im)^\s*DriverVer\s*=\s*[^,\r\n]*,\s*([^\r\n]+)') { $ver = $Matches[1].Trim() }
@@ -224,307 +280,706 @@ function Get-VddStorePackagesFromInf([string]$infName, [string]$provider) {
   return $res
 }
 
-function Add-VddPublisherCerts([string]$catPath) {
-  # 从 .cat 里取出整条证书链（叶+中间+根），只补进 LocalMachine\TrustedPublisher 里缺的那几张
-  $added = @()
-  $col = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection
-  $col.Import([IO.File]::ReadAllBytes($catPath))
+function Test-InfBelongsTo([string]$publishedName, [string]$marker) {
+  if (-not $publishedName) { return $false }
+  $p = Join-Path $env:SystemRoot ("INF\$publishedName")
+  if (-not (Test-Path -LiteralPath $p)) { return $false }
+  try { $txt = [IO.File]::ReadAllText($p) } catch { return $false }
+  return ($txt -match ('(?i)' + [regex]::Escape($marker)))
+}
+
+function Get-OemNumber([string]$pub) {
+  if ($pub -match '(?i)^oem(\d+)\.inf$') { return [int]$Matches[1] }
+  return 0
+}
+
+function Test-StoreRootThumb([string]$thumb) {
+  $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')
+  $store.Open('ReadOnly')
+  $has = @($store.Certificates | Where-Object { $_.Thumbprint -ieq $thumb }).Count -gt 0
+  $store.Close()
+  return $has
+}
+
+function Test-StoreCert([string]$storeName, [string]$thumb) {
+  $store = New-Object System.Security.Cryptography.X509Certificates.X509Store($storeName, 'LocalMachine')
+  $store.Open('ReadOnly')
+  $has = @($store.Certificates | Where-Object { $_.Thumbprint -ieq $thumb }).Count -gt 0
+  $store.Close()
+  return $has
+}
+
+function Add-RootCert([string]$cerPath) {
+  $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($cerPath)
+  $thumb = $cert.Thumbprint.ToUpper()
+  $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')
+  $store.Open('ReadWrite')
+  try {
+    if (@($store.Certificates | Where-Object { $_.Thumbprint -ieq $thumb }).Count -eq 0) { $store.Add($cert) }
+  } finally { $store.Close() }
+  return $thumb
+}
+
+function Remove-RootCert([string]$thumb) {
+  $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')
+  $store.Open('ReadWrite')
+  $removed = 0
+  try {
+    $hit = @($store.Certificates | Where-Object { $_.Thumbprint -ieq $thumb })
+    foreach ($c in $hit) { $store.Remove($c); $removed++ }
+  } finally { $store.Close() }
+  return $removed
+}
+
+function Remove-PublisherCerts([string[]]$thumbs) {
+  $removed = @(); $absent = @()
+  if (-not $thumbs -or $thumbs.Count -eq 0) { return [pscustomobject]@{ Removed = $removed; Absent = $absent } }
   $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
   $store.Open('ReadWrite')
-  foreach ($c in $col) {
-    $exists = @($store.Certificates | Where-Object { $_.Thumbprint -eq $c.Thumbprint }).Count
-    if ($exists -eq 0) {
-      $store.Add($c)
-      $added += $c.Thumbprint
-      Write-Log "vdd: publisher cert added to TrustedPublisher: $($c.Subject) [$($c.Thumbprint)]"
+  try {
+    foreach ($tp in $thumbs) {
+      if (-not $tp) { continue }
+      $hit = @($store.Certificates | Where-Object { $_.Thumbprint -ieq $tp })
+      if ($hit.Count -eq 0) { $absent += $tp; continue }
+      foreach ($c in $hit) { $store.Remove($c) }
+      $removed += $tp
+    }
+  } finally { $store.Close() }
+  return [pscustomobject]@{ Removed = $removed; Absent = $absent }
+}
+
+function Get-ScreenCount {
+  try {
+    Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
+    return @([System.Windows.Forms.Screen]::AllScreens).Count
+  } catch { return -1 }
+}
+
+function Invoke-Nefcon([string]$exe, [string[]]$argList) {
+  $quoted = @()
+  foreach ($a in $argList) {
+    if ($a -match '\s') { $quoted += ('"' + $a + '"') } else { $quoted += $a }
+  }
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $exe
+  $psi.Arguments = ($quoted -join ' ')
+  $psi.UseShellExecute = $false
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $psi.CreateNoWindow = $true
+  $p = New-Object System.Diagnostics.Process
+  $p.StartInfo = $psi
+  [void]$p.Start()
+  $stdout = $p.StandardOutput.ReadToEnd()
+  $stderr = $p.StandardError.ReadToEnd()
+  $p.WaitForExit()
+  foreach ($line in (($stdout + "`n" + $stderr) -split "`r?`n")) {
+    if ($line.Trim()) { Write-Log "nefcon: $($line.Trim())" }
+  }
+  Write-Log "nefcon args=[$($psi.Arguments)] rc=$($p.ExitCode)"
+  return $p.ExitCode
+}
+
+function Test-OldMttRecordProvablyOurs([hashtable]$rec) {
+  if (-not $rec -or $rec.Count -eq 0) { return $false }
+  $src = [string]$rec['Source']
+  $stage = [string]$rec['Stage']
+  $inf = [string]$rec['InfName']
+  if ($src -and ($src -ine 'external')) { return $false }
+  if ($stage -ieq 'external') { return $false }
+  if ($inf -ine 'MttVDD.inf') { return $false }
+  $devId = [string]$rec['DeviceInstanceId']
+  if ($devId) {
+    $ent = Get-DeviceByInstance $devId
+    if ($ent -and (@($ent.HardwareID) | Where-Object { $_ -ieq 'Root\MttVDD' }).Count -gt 0) { return $true }
+  }
+  foreach ($kid in @($rec['MonitorInstanceIds'] | Where-Object { $_ })) {
+    $d = @(Get-PnpDevice -InstanceId $kid -ErrorAction SilentlyContinue)
+    if ($d.Count -gt 0) { return $true }
+  }
+  $pub = [string]$rec['PublishedName']
+  if ($pub -and (Test-InfBelongsTo $pub 'MttVDD')) { return $true }
+  return $false
+}
+
+function Invoke-LegacyConfigMigration([hashtable]$oldRec, [string]$bakDir) {
+  $conf = Join-Path $InstallDir 'config\sunshine.conf'
+  if (-not (Test-Path -LiteralPath $conf)) { Write-Log "0.7-B config migration: sunshine.conf not present, skip"; return }
+  $raw = [IO.File]::ReadAllText($conf)
+  $before = $raw
+  $legacyKeys = @()
+  foreach ($m in [regex]::Matches($raw, '(?m)^\s*(vdd_[A-Za-z0-9_]+)\s*=\s*([^\r\n]*)$')) {
+    $legacyKeys += ($m.Groups[1].Value + '=' + $m.Groups[2].Value.Trim())
+  }
+  if ($legacyKeys.Count -gt 0) {
+    foreach ($k in $legacyKeys) { Write-Log "0.7-B legacy vdd conf key kept (host tolerant): $k" }
+  } else { Write-Log "0.7-B legacy vdd conf keys: none" }
+  $om = [regex]::Match($raw, '(?m)^[ \t]*output_name[ \t]*=[ \t]*([^\r\n]*?)[ \t]*\r?$')
+  if (-not $om.Success) { Write-Log "0.7-B output_name migration: no output_name key, nothing to do"; return }
+  $val = $om.Groups[1].Value.Trim().Trim('"')
+  Write-Log "0.7-B output_name migration: before='$val'"
+  $hit = $false; $reason = ''
+  if ($val -match '(?i)mtt|virtual[ _-]*display') { $hit = $true; $reason = 'hit-mtt-name' }
+  elseif ($val -ieq [string]$oldRec['DeviceInstanceId']) { $hit = $true; $reason = 'hit-record-device-instance' }
+  else {
+    foreach ($kid in @($oldRec['MonitorInstanceIds'] | Where-Object { $_ })) { if ($val -ieq $kid) { $hit = $true; $reason = 'hit-record-monitor-instance' } }
+  }
+  if (-not $hit -and $val -match '^\{[0-9a-fA-F\-]{36}\}$') {
+    $devMatch = $false; $apiOk = $false; $matchName = ''
+    try {
+      $tokPath = Join-Path $InstallDir 'config\local-auth.token'
+      if (Test-Path -LiteralPath $tokPath) {
+        $tok = (Get-Content -LiteralPath $tokPath -Raw).Trim()
+        if ($tok) {
+          $curlExe = Join-Path $env:SystemRoot 'System32\curl.exe'
+          $resp = & $curlExe -sk -m 3 -H "X-Sunshine-Local-Token: $tok" 'https://127.0.0.1:47990/api/config' 2>$null | Out-String
+          if ($resp -and $resp.Trim().StartsWith('{')) {
+            $apiOk = $true
+            $j = $resp | ConvertFrom-Json
+            foreach ($d in @($j.display_devices)) {
+              if ([string]$d.device_id -ieq $val) { $devMatch = $true; $matchName = [string]$d.friendly_name }
+            }
+          }
+        }
+      }
+    } catch { Write-Log "0.7-B output_name: host api probe failed: $($_.Exception.Message)" }
+    if ($devMatch) {
+      if ($matchName -match '(?i)mtt|virtual[ _-]*display') { $hit = $true; $reason = "hit-enumerated-mtt-display($matchName)" }
+      else { Write-Log "0.7-B output_name='$val' matches present non-MTT display '$matchName' -> preserved" }
+    } elseif (Test-OldMttRecordProvablyOurs $oldRec) {
+      $hit = $true
+      if ($apiOk) { $reason = 'old-mtt-record-ours-and-output-not-enumerated' }
+      else { $reason = 'old-mtt-record-ours-host-api-unavailable-output-not-verified-present' }
     } else {
-      Write-Log "vdd: publisher cert already trusted, kept: [$($c.Thumbprint)]"
+      Write-Log "0.7-B output_name='$val' not matched to old MTT -> preserved"
     }
   }
-  $store.Close()
-  return $added
+  if (-not $hit) {
+    Write-Log "0.7-B output_name migration: kept (not old MTT) value='$val'"
+    return
+  }
+  # 备份（整份 sunshine.conf 已由调用方在迁移前另存；这里再存一份专门的前后文件）
+  try {
+    [IO.File]::WriteAllText((Join-Path $bakDir 'sunshine.conf.before-output-migration'), $before, (New-Object System.Text.UTF8Encoding($false)))
+  } catch { Write-Log "WARN: backup sunshine.conf before output migration failed: $($_.Exception.Message)"; return }
+  $after = [regex]::Replace($raw, '(?m)^[ \t]*output_name[ \t]*=[^\r\n]*(?:\r?\n|$)', '')
+  try {
+    [IO.File]::WriteAllText($conf, $after, (New-Object System.Text.UTF8Encoding($false)))
+  } catch {
+    Write-Log "ERROR: 0.7-B output_name migration write failed, config untouched: $($_.Exception.Message)"
+    return
+  }
+  Write-Log "0.7-B output_name migration: hit reason=$reason; before='$val' after=(removed; backup=" + (Join-Path $bakDir 'sunshine.conf.before-output-migration') + ")"
 }
 
-function Remove-VddPublisherCerts([string[]]$thumbs) {
-  # 只按记录里的指纹删（绝不按 Subject 模糊匹配），漏删/多删都记日志
-  $removed = @()
-  $left = @()
-  if (-not $thumbs -or $thumbs.Count -eq 0) { return [pscustomobject]@{ Removed = $removed; Left = $left } }
-  $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
-  $store.Open('ReadWrite')
-  foreach ($tp in $thumbs) {
-    $hit = @($store.Certificates | Where-Object { $_.Thumbprint -eq $tp })
-    if ($hit.Count -eq 0) { continue }
-    foreach ($c in $hit) { $store.Remove($c) }
-    $removed += $tp
-  }
-  $store.Close()
-  $store.Open('ReadOnly')
-  foreach ($tp in $thumbs) {
-    if (@($store.Certificates | Where-Object { $_.Thumbprint -eq $tp }).Count -gt 0) { $left += $tp }
-  }
-  $store.Close()
-  return [pscustomobject]@{ Removed = $removed; Left = $left }
-}
-
-# 回滚 / 卸载共用：按记录精确移除「本程序装的那一份」，重复跑不报错（幂等）
-function Remove-VddArtifacts([hashtable]$rec, [string]$why, [string]$hwid) {
-  Write-Log "vdd: removing installed artifacts ($why)"
+function Remove-LegacyMtt([hashtable]$rec, [string]$bakDir) {
+  $why = '0.7-B upgrade migration: remove old MTT provably installed by this program'
+  Write-Log "vdd: legacy MTT cleanup begin ($why)"
+  Write-Log ("vdd: legacy record = " + (($rec.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join '; '))
   $recDev = [string]$rec['DeviceInstanceId']
   $recPub = [string]$rec['PublishedName']
   $recCerts = @($rec['AddedCertThumbs'] | Where-Object { $_ })
-  $recSettingsCreated = [string]$rec['SettingsCreated']
-  $recChildren = @($rec['MonitorInstanceIds'] | Where-Object { $_ })
+  $recKids = @($rec['MonitorInstanceIds'] | Where-Object { $_ })
+  $settingsCreated = [string]$rec['SettingsCreated']
+  $settingsDirRec = [string]$rec['SettingsDir']
+  if (-not $settingsDirRec) { $settingsDirRec = $vddSettingsDir }
 
-  # 1) 先删记录过的监视器子节点（禁用状态下它们是 phantom，父节点删掉后不会自己消失）
-  foreach ($child in $recChildren) {
+  # 清理前读数
+  Write-Log "vdd: legacy before: devices=$( (@(Get-HwidDevices 'Root\MttVDD') | ForEach-Object { "$($_.InstanceId)[$($_.Status)]" }) -join ',' )"
+  Write-Log "vdd: legacy before: store=$( (@(Get-StorePackages 'MttVDD.inf' '') | ForEach-Object { "$($_.PublishedName)[$($_.Provider) $($_.Version)]" }) -join ',' )"
+  foreach ($tp in $recCerts) { Write-Log "vdd: legacy before: TrustedPublisher thumb $tp present=$(Test-StoreCert 'TrustedPublisher' $tp)" }
+  Write-Log "vdd: legacy before: settings dir '$settingsDirRec' exists=$(Test-Path -LiteralPath $settingsDirRec)"
+
+  # 1) 监视器子节点（只删记录里且硬件 ID 带 MTT 的）
+  foreach ($child in $recKids) {
     $d = @(Get-PnpDevice -InstanceId $child -ErrorAction SilentlyContinue)
-    if ($d.Count -eq 0) { Write-Log "vdd: recorded monitor node already gone: $child"; continue }
-    & $pnputilExe /remove-device $child 2>&1 | ForEach-Object { Write-Log "vdd: remove-device($child): $_" }
-    Write-Log "vdd: remove-device($child) rc=$LASTEXITCODE"
+    if ($d.Count -eq 0) { Write-Log "vdd: legacy monitor node already gone: $child"; continue }
+    $hw = ''
+    try { $hw = [string]@(Get-PnpDeviceProperty -InstanceId $child -KeyName 'DEVPKEY_Device_HardwareIds' -ErrorAction SilentlyContinue).Data } catch { }
+    if ($hw -and ($hw -notmatch '(?i)MTT')) { Write-Log "vdd: legacy monitor node $child hardware='$hw' not MTT, skip"; continue }
+    & $pnputilExe /remove-device $child 2>&1 | ForEach-Object { Write-Log "vdd: legacy remove-device($child): $_" }
+    Write-Log "vdd: legacy remove-device($child) rc=$LASTEXITCODE"
   }
 
-  # 2) 删记录过的设备实例（只认实例 ID，绝不按硬件 ID 批量删 —— 那会连用户自装的同款一起删掉）
+  # 2) 设备实例（只认记录实例且硬件 ID 必须是 Root\MttVDD）
   if ($recDev) {
-    $ent = Get-VddEntityByInstance $recDev
-    if (-not $ent) {
-      Write-Log "vdd: recorded device already gone: $recDev"
-    } elseif ((@($ent.HardwareID) | Where-Object { $_ -ieq $hwid }).Count -eq 0) {
-      Write-Log "vdd: recorded device $recDev no longer carries $hwid, left untouched"
-    } else {
-      & $pnputilExe /remove-device $recDev 2>&1 | ForEach-Object { Write-Log "vdd: remove-device($recDev): $_" }
-      Write-Log "vdd: remove-device($recDev) rc=$LASTEXITCODE"
+    $ent = Get-DeviceByInstance $recDev
+    if (-not $ent) { Write-Log "vdd: legacy device already gone: $recDev" }
+    elseif ((@($ent.HardwareID) | Where-Object { $_ -ieq 'Root\MttVDD' }).Count -eq 0) { Write-Log "vdd: legacy recorded device $recDev hardware mismatch, left untouched" }
+    else {
+      & $pnputilExe /remove-device $recDev 2>&1 | ForEach-Object { Write-Log "vdd: legacy remove-device($recDev): $_" }
+      Write-Log "vdd: legacy remove-device($recDev) rc=$LASTEXITCODE"
+      $sw = [Diagnostics.Stopwatch]::StartNew()
+      while ((Get-DeviceByInstance $recDev) -and $sw.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 300 }
     }
-  } else {
-    # 兜底：本次安装中途失败时可能还没来得及记录实例 ID（刚建完节点就出错）。
-    # 安装前已确认机器上没有同款在用的虚拟显示器，此刻在场的就是本次新建的，不可能是别人的 ——
-    # 按硬件 ID 找到这些「无主的自家节点」删掉，避免回滚留下一个没有驱动的空设备。
-    $orphans = @(Get-VddDevices $hwid)
-    foreach ($o in $orphans) {
-      Write-Log "vdd: rollback fallback: removing unrecorded node $($o.InstanceId)"
-      & $pnputilExe /remove-device $o.InstanceId 2>&1 | ForEach-Object { Write-Log "vdd: remove-device($($o.InstanceId)): $_" }
-      Write-Log "vdd: remove-device($($o.InstanceId)) rc=$LASTEXITCODE"
-    }
-    if ($orphans.Count -eq 0) { Write-Log "vdd: rollback fallback: no unrecorded node found" }
   }
 
-  # 3) 删记录过的驱动包（Published Name 精确等值）
+  # 3) 驱动包（只按记录 PublishedName 且 INF 内容确认 MttVDD）
   if ($recPub) {
-    if (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub")) {
-      & $pnputilExe /delete-driver $recPub /uninstall /force 2>&1 | ForEach-Object { Write-Log "vdd: delete-driver($recPub): $_" }
-      Write-Log "vdd: delete-driver($recPub) rc=$LASTEXITCODE"
-    } else {
-      Write-Log "vdd: driver package already absent from store: $recPub"
+    if (-not (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub"))) { Write-Log "vdd: legacy package already absent: $recPub" }
+    elseif (-not (Test-InfBelongsTo $recPub 'MttVDD')) { Write-Log "vdd: legacy recorded package $recPub is not MttVDD.inf content, skip" }
+    else {
+      & $pnputilExe /delete-driver $recPub /uninstall /force 2>&1 | ForEach-Object { Write-Log "vdd: legacy delete-driver($recPub): $_" }
+      Write-Log "vdd: legacy delete-driver($recPub) rc=$LASTEXITCODE"
     }
   }
 
-  # 4) 删本程序导入的发布者证书（只按指纹）
-  $certRes = Remove-VddPublisherCerts $recCerts
-  if ($certRes.Removed.Count -gt 0) { Write-Log ("vdd: publisher certs removed: " + ($certRes.Removed -join ', ')) }
-  if ($certRes.Left.Count -gt 0) { Write-Log ("WARN: vdd publisher certs still present: " + ($certRes.Left -join ', ')) }
+  # 4) 证书：只按旧记录 AddedCertThumbs 从 LocalMachine\TrustedPublisher 删
+  $certRes = Remove-PublisherCerts $recCerts
+  if ($certRes.Removed.Count -gt 0) { Write-Log ("vdd: legacy publisher certs removed: " + ($certRes.Removed -join ', ')) }
+  if ($certRes.Absent.Count -gt 0) { Write-Log ("vdd: legacy publisher certs already absent: " + ($certRes.Absent -join ', ')) }
+  if ($recCerts.Count -eq 0) { Write-Log "vdd: legacy record has no AddedCertThumbs, no cert removed" }
 
-  # 5) 设置目录：只在「本程序创建」时才删（用户自装 VDD 的同名目录不动）
-  if ($recSettingsCreated -eq '1') {
-    if (Test-Path -LiteralPath $vddSettingsDir) {
-      Remove-Item -LiteralPath $vddSettingsDir -Recurse -Force -ErrorAction SilentlyContinue
-      Write-Log "vdd: settings dir removed: $vddSettingsDir"
-    } else {
-      Write-Log "vdd: settings dir already absent: $vddSettingsDir"
-    }
+  # 5) 设置目录：SettingsCreated=1 才删（外部/缺失按保守跳过）
+  if ($settingsCreated -eq '1') {
+    if (Test-Path -LiteralPath $settingsDirRec) {
+      try { Remove-Item -LiteralPath $settingsDirRec -Recurse -Force -ErrorAction Stop; Write-Log "vdd: legacy settings dir removed: $settingsDirRec" }
+      catch { Write-Log "WARN: legacy settings dir remove failed $settingsDirRec : $($_.Exception.Message)" }
+    } else { Write-Log "vdd: legacy settings dir already absent: $settingsDirRec" }
   } else {
-    Write-Log "vdd: settings dir not created by us, left untouched: $vddSettingsDir"
+    Write-Log "vdd: legacy SettingsCreated='$settingsCreated' != 1, settings dir left untouched: $settingsDirRec"
   }
 
-  # 6) 记录本身
-  Remove-VddRecord
+  # 清理后读数
+  Write-Log "vdd: legacy after: devices=$( (@(Get-HwidDevices 'Root\MttVDD') | ForEach-Object { "$($_.InstanceId)[$($_.Status)]" }) -join ',' )"
+  Write-Log "vdd: legacy after: store=$( (@(Get-StorePackages 'MttVDD.inf' '') | ForEach-Object { "$($_.PublishedName)" }) -join ',' )"
+  foreach ($tp in $recCerts) { Write-Log "vdd: legacy after: TrustedPublisher thumb $tp present=$(Test-StoreCert 'TrustedPublisher' $tp)" }
+  Write-Log "vdd: legacy after: settings dir '$settingsDirRec' exists=$(Test-Path -LiteralPath $settingsDirRec)"
+  Write-Log "vdd: legacy MTT cleanup done"
+}
+
+function Test-VddPayloadAndLicense([string]$manifestPath, [string]$dir, [string]$payloadKey) {
+  $bad = 0
+  if (-not (Test-Path -LiteralPath $manifestPath)) { Write-Log "vdd payload verify FAIL: manifest missing: $manifestPath"; return $null }
+  try { $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { Write-Log "vdd payload verify FAIL: manifest unreadable: $($_.Exception.Message)"; return $null }
+  if ([int]$manifest.schema -ne 2) { Write-Log "vdd payload verify FAIL: manifest schema=$($manifest.schema) (expect 2)"; return $null }
+  $pl = $manifest.payloads.$payloadKey
+  if (-not $pl) { Write-Log "vdd payload verify FAIL: payload '$payloadKey' not in manifest"; return $null }
+  $plDir = Join-Path $dir ([string]$pl.dir)
+  $fileLeaves = @()
+  foreach ($f in @($pl.files)) {
+    $rel = [string]$f.relPath
+    $fileLeaves += (Split-Path -Leaf ($rel -replace '\\', '/'))
+    $p = Join-Path $dir $rel
+    if (-not (Test-Path -LiteralPath $p)) { Write-Log "vdd payload verify FAIL missing: $rel"; $bad++; continue }
+    $len = (Get-Item -LiteralPath $p).Length
+    $sha = Get-FileSha256 $p
+    if ([int64]$len -ne [int64]$f.bytes -or $sha -ine [string]$f.sha256) { Write-Log "vdd payload verify FAIL mismatch: $rel bytes=$len expect=$($f.bytes) sha256=$sha expect=$($f.sha256)"; $bad++ }
+    else { Write-Log "vdd payload verify ok: $rel bytes=$len sha256=$sha" }
+  }
+  foreach ($req in @('ZakoVDD.inf','ZakoVDD.dll','zakovdd.cat','ZakoVDD.cer')) {
+    if ($fileLeaves -notcontains $req) { Write-Log "vdd payload verify FAIL: manifest payload '$payloadKey' missing required file $req"; $bad++ }
+  }
+  $lic = $manifest.license
+  if (-not $lic) { Write-Log "vdd payload verify FAIL: manifest missing license block"; $bad++ }
+  else {
+    $lp = Join-Path $dir ([string]$lic.relPath)
+    if (-not (Test-Path -LiteralPath $lp)) { Write-Log "vdd payload verify FAIL: license missing: $($lic.relPath)"; $bad++ }
+    else {
+      $llen = (Get-Item -LiteralPath $lp).Length; $lsha = Get-FileSha256 $lp
+      $ltxt = [IO.File]::ReadAllText($lp)
+      if ([int64]$llen -ne [int64]$lic.bytes -or $lsha -ine [string]$lic.sha256) { Write-Log "vdd payload verify FAIL license: $($lic.relPath) bytes=$llen sha256=$lsha"; $bad++ }
+      elseif ($ltxt -notmatch 'MIT License' -or $ltxt -notmatch 'Copyright \(c\) 2024 Virtual Display') { Write-Log "vdd payload verify FAIL license: missing MIT License / Copyright (c) 2024 Virtual Display line"; $bad++ }
+      else { Write-Log "vdd payload verify ok license: $($lic.relPath) bytes=$llen sha256=$lsha copyright='Copyright (c) 2024 Virtual Display'" }
+    }
+  }
+  foreach ($t in @($manifest.tools)) {
+    $tp = Join-Path $dir ([string]$t.relPath)
+    if (-not (Test-Path -LiteralPath $tp)) { Write-Log "vdd payload verify FAIL tool missing: $($t.relPath)"; $bad++; continue }
+    $tlen = (Get-Item -LiteralPath $tp).Length; $tsha = Get-FileSha256 $tp
+    if ([int64]$tlen -ne [int64]$t.bytes -or $tsha -ine [string]$t.sha256) { Write-Log "vdd payload verify FAIL tool: $($t.relPath) bytes=$tlen sha256=$tsha"; $bad++ }
+    else { Write-Log "vdd payload verify ok tool: $($t.relPath) bytes=$tlen sha256=$tsha" }
+  }
+  $forbid = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '(?i)^MttVDD|VddAssistant' })
+  foreach ($ff in $forbid) { Write-Log "vdd payload verify FAIL: forbidden legacy file in resources\vdd: $($ff.FullName)"; $bad++ }
+  $infPath = Join-Path $plDir 'ZakoVDD.inf'
+  if (Test-Path -LiteralPath $infPath) {
+    $infTxt = [IO.File]::ReadAllText($infPath)
+    $m = [regex]::Match($infTxt, '(?im)^\s*DriverVer\s*=\s*[^,\r\n]*,\s*([^\r\n]+)')
+    $infVer = if ($m.Success) { $m.Groups[1].Value.Trim() } else { '' }
+    if ($infVer -ne [string]$pl.driverVersion) { Write-Log "vdd payload verify FAIL: INF DriverVer='$infVer' != manifest '$($pl.driverVersion)'"; $bad++ }
+    else { Write-Log "vdd payload verify ok: INF DriverVer=$infVer Provider=$($pl.provider) HardwareId=$($manifest.hardwareId)" }
+    if ($infTxt -notmatch '(?i)(Provider\s*=\s*"?ZakoTech|ManufacturerName\s*=\s*"?ZakoTech)') { Write-Log "vdd payload verify FAIL: INF Provider is not ZakoTech"; $bad++ }
+  } else { Write-Log "vdd payload verify FAIL: $infPath missing"; $bad++ }
+  if ($bad -gt 0) { return $null }
+  return $manifest
 }
 
 function Install-Vdd {
-  if (-not (Test-Path -LiteralPath $vddManifestPath)) {
-    Write-Log "FATAL: vdd payload manifest missing: $vddManifestPath（安装包不完整）"
-    Write-Log "install ABORTED (exit 4): nothing was installed, service/firewall untouched. log=$logFile"
+  $buildRaw = ''
+  try {
+    $cv = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
+    $buildRaw = [string]$cv.CurrentBuildNumber
+    $dispVer = [string]$cv.DisplayVersion
+    $prodName = [string]$cv.ProductName
+  } catch { $dispVer = ''; $prodName = '' }
+  $buildNum = 0
+  if (-not [int]::TryParse($buildRaw, [ref]$buildNum)) {
+    Write-Log "FATAL: cannot read Windows CurrentBuildNumber ('$buildRaw'); refusing to guess ZakoVDD payload"
+    Write-Log "install ABORTED (exit 4): windows build unknown. log=$logFile"
     exit 4
   }
-  $m = Get-Content -LiteralPath $vddManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-  $drv = $m.driver
-  $hwid = [string]$drv.hardwareId
-  $infName = [string]$drv.infName
-  $provider = [string]$drv.provider
-  $drvVersion = [string]$drv.driverVersion
+  if ($buildNum -ge 22000) { $payloadKey = 'win11'; $rule = 'CurrentBuildNumber >= 22000 -> Win11 payload ZakoVDD 0.18.2' }
+  else { $payloadKey = 'win10'; $rule = 'CurrentBuildNumber <= 19045 (< 22000) -> Win10 payload ZakoVDD 0.15.10' }
+  Write-Log "0.7-B system detect: product='$prodName' displayVersion='$dispVer' build=$buildNum rule='$rule' payload=$payloadKey"
 
-  # --- 0) 清单核对：文件名 + 字节数 + SHA256，一个不对就中止（不装一半） ---
-  foreach ($f in @($drv.files)) {
-    $p = Join-Path $vddPayload ([string]$f.relPath)
-    if (-not (Test-Path -LiteralPath $p)) { Write-Log "FATAL: vdd payload file missing: $p"; exit 4 }
-    $len = (Get-Item -LiteralPath $p).Length
-    if ($len -ne [int64]$f.bytes) { Write-Log "FATAL: vdd payload size mismatch: $p ($len != $($f.bytes))"; exit 4 }
-    $h = Get-FileSha256 $p
-    if (-not $h) { Write-Log "FATAL: vdd payload hash unreadable (5 attempts, see WARN lines): $p"; exit 4 }
-    if ($h -ne ([string]$f.sha256).ToUpperInvariant()) { Write-Log "FATAL: vdd payload sha256 mismatch: $p (actual $h)"; exit 4 }
-    Write-Log "vdd: payload verified $($f.relPath) ($len bytes, sha256 ok)"
+  # 载荷 / 许可 / 工具逐文件校验（任何不符：不改系统任何东西，exit 4）
+  $vddManifest = Test-VddPayloadAndLicense $vddManifestPath $vddPayload $payloadKey
+  if (-not $vddManifest) {
+    Write-Log "install ABORTED (exit 4): bundled VDD payload verification failed; nothing was changed. log=$logFile"
+    exit 4
   }
-  foreach ($t in @($drv.tools)) {
-    $p = Join-Path $vddPayload ([string]$t.relPath)
-    if (-not (Test-Path -LiteralPath $p)) { Write-Log "FATAL: vdd tool missing: $p"; exit 4 }
-    $h = Get-FileSha256 $p
-    if (-not $h) { Write-Log "FATAL: vdd tool hash unreadable (5 attempts, see WARN lines): $p"; exit 4 }
-    if ($h -ne ([string]$t.sha256).ToUpperInvariant()) { Write-Log "FATAL: vdd tool sha256 mismatch: $p (actual $h)"; exit 4 }
-    Write-Log "vdd: tool verified $($t.relPath) ($($t.product) $($t.version), sha256 ok)"
-  }
+  $pl = $vddManifest.payloads.$payloadKey
+  $plDir = Join-Path $vddPayload ([string]$pl.dir)
+  $infPath = Join-Path $plDir 'ZakoVDD.inf'
+  $cerPath = Join-Path $plDir 'ZakoVDD.cer'
+  $settingsSrc = Join-Path $plDir 'vdd_settings.xml'
+  $expectedVersion = [string]$pl.driverVersion
+  $expectedThumb = [string]$vddManifest.certSha1
+  $nefconExe = ''
+  foreach ($t in @($vddManifest.tools)) { if ($t.relPath -match '(?i)nefconw\.exe$') { $nefconExe = Join-Path $vddPayload ([string]$t.relPath) } }
+  if (-not $nefconExe -or -not (Test-Path -LiteralPath $nefconExe)) { Write-Log "FATAL: nefconw.exe missing in vdd payload"; Write-Log "install ABORTED (exit 4). log=$logFile"; exit 4 }
+  try { $cerThumb = (New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($cerPath)).Thumbprint.ToUpper() } catch { Write-Log "FATAL: cannot read ZakoVDD.cer: $($_.Exception.Message)"; exit 4 }
+  if ($cerThumb -ne $expectedThumb.ToUpper()) { Write-Log "FATAL: ZakoVDD.cer thumbprint=$cerThumb != manifest $expectedThumb"; Write-Log "install ABORTED (exit 4). log=$logFile"; exit 4 }
+  Write-Log "0.7-B payload selected: key=$payloadKey dir=$($pl.dir) DriverVer=$expectedVersion certThumb=$cerThumb nefcon=$nefconExe"
 
-  # --- 1) 现状判定：已装（我们装的）/ 用户自装同款 / 干净 ---
+  $cfgDir = Join-Path $InstallDir 'config'
   $rec = Read-VddRecord
-  # 0.6.3-C1.5：外部安装记录（用户自装 VDD 的最小登记，Source=external）必须在任何已装判定 / 残渣清理之前拦截。
-  # 外部安装记录没有 PublishedName / AddedCertThumbs / SettingsCreated，若放进下面「记录存在但驱动包不完整」分支，
-  # 重装时会被当成残渣清理，把用户自己的设备删掉。命中时只确认设备还在、写日志，然后原样 return，什么都不动。
-  if ($rec.Count -gt 0 -and ([string]$rec['Source']) -ieq 'external') {
-    $extDev = [string]$rec['DeviceInstanceId']
-    $extEnt = $null
-    if ($extDev) { $extEnt = Get-VddEntityByInstance $extDev }
-    if ($extEnt) {
-      Write-Log "vdd: external install record present, keep device untouched: instance=$extDev status=$($extEnt.Status) problemCode=$($extEnt.ProblemCode)"
-    } else {
-      Write-Log "vdd: external install record present, keep device untouched: instance=$extDev device-not-enumerated"
-    }
-    return
-  }
-  $recDev = [string]$rec['DeviceInstanceId']
-  $recPub = [string]$rec['PublishedName']
-  $recEntity = $null
-  if ($recDev) { $recEntity = Get-VddEntityByInstance $recDev }
-  $oursPresent = ($null -ne $recEntity)
-  $oursDisabled = $false
-  if ($oursPresent) { $oursDisabled = ($recEntity.ProblemCode -eq 22) }   # 22 = CM_PROB_DISABLED
-  $oursPackage = $false
-  if ($recPub -and (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub"))) { $oursPackage = $true }
-
-  if ($rec.Count -gt 0 -and $oursPresent -and $oursPackage) {
-    Write-Log "vdd: already installed by us (device=$recDev package=$recPub disabled=$oursDisabled), keep as-is"
-    if (-not $oursDisabled) {
-      # 覆盖安装遇到「上一版没禁用」的半状态：补成「已安装、未启用」，不留下一块多出来的屏
-      & $pnputilExe /disable-device $recDev 2>&1 | ForEach-Object { Write-Log "vdd: disable-device($recDev): $_" }
-      Write-Log "vdd: disable-device($recDev) rc=$LASTEXITCODE"
-    }
-    return
-  }
   if ($rec.Count -gt 0) {
-    Write-Log "vdd: record exists but artifacts incomplete (device=$oursPresent package=$oursPackage), cleaning leftovers first"
-    Remove-VddArtifacts $rec 'stale record cleanup' $hwid
+    $rsrc = [string]$rec['Source']; $rstage = [string]$rec['Stage']; $rdriver = [string]$rec['Driver']; $rinf = [string]$rec['InfName']
+    Write-Log "vdd: existing record: schema=$($rec['Schema']) stage=$rstage source=$rsrc driver=$rdriver infName=$rinf device=$($rec['DeviceInstanceId']) published=$($rec['PublishedName']) version=$($rec['DriverVersion'])"
+  } else { Write-Log "vdd: no existing record" }
+
+  # 旧记录分类
+  $legacyMttOurs = $false
+  $oursZako = $false
+  $externalOrUnknown = $false
+  if ($rec.Count -eq 0) { }
+  elseif (([string]$rec['Source']) -ieq 'ours' -and ([string]$rec['Driver']) -ieq 'ZakoVDD') { $oursZako = $true }
+  elseif (([string]$rec['Source']) -ieq 'external' -or ([string]$rec['Stage']) -ieq 'external') { $externalOrUnknown = $true }
+  elseif (Test-OldMttRecordProvablyOurs $rec) { $legacyMttOurs = $true }
+  else { $externalOrUnknown = $true }
+
+  $bakDir = Join-Path $InstallDir ('backup\vdd-migration-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+  New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
+  try { & $regExe export "HKLM\$vddRecordKey" (Join-Path $bakDir 'vdd-record-before.reg') /y | Out-Null; Write-Log "vdd: record backup export rc=$LASTEXITCODE -> $bakDir\vdd-record-before.reg" } catch { Write-Log "WARN: backup reg export failed: $($_.Exception.Message)" }
+  try { ($rec | ConvertTo-Json -Depth 4) | Out-File -LiteralPath (Join-Path $bakDir 'vdd-record-before.json') -Encoding UTF8 } catch { }
+  $confPath = Join-Path $cfgDir 'sunshine.conf'
+  if (Test-Path -LiteralPath $confPath) { try { Copy-Item -LiteralPath $confPath -Destination (Join-Path $bakDir 'sunshine.conf') -Force; Write-Log "0.7-B backup: sunshine.conf copied to $bakDir" } catch { Write-Log "WARN: backup sunshine.conf failed: $($_.Exception.Message)" } }
+  if (Test-Path -LiteralPath $vddSettingsDir) { try { Copy-Item -LiteralPath $vddSettingsDir -Destination (Join-Path $bakDir 'VirtualDisplayDriver') -Recurse -Force -ErrorAction Stop; Write-Log "0.7-B backup: old settings dir copied to $bakDir\VirtualDisplayDriver" } catch { Write-Log "WARN: backup old settings dir failed: $($_.Exception.Message)" } }
+
+  if ($externalOrUnknown) {
+    $src = [string]$rec['Source']
+    Write-Log "vdd: existing record is external/unknown (source='$src' stage='$($rec['Stage'])' inf='$($rec['InfName'])' driver='$($rec['Driver'])'): conservative, keep record/device/driver/certs/settings untouched, will NOT write ours"
+    return
   }
 
-  $foreign = @(Get-VddDevices $hwid)
-  if ($foreign.Count -gt 0) {
-    # 0.6.3-C1.5：硬件 ID 撞上但不是本程序装的＝用户自装同款 VDD。
-    # 不覆盖、不删除、不改启停、不加证书、不建设置目录；只写一条最小登记（定位设备所需的最小字段 + 来源标记），
-    # 让主机侧能定位并继续用这块屏；卸载只删这条登记，不删设备。
-    $extInst = [string]$foreign[0].InstanceId
-    $prov = (Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { $_.DeviceID -eq $extInst } | Select-Object -First 1).DriverProviderName
-    Write-Log "vdd: pre-existing VDD detected (user-installed), registering only: instance=$extInst provider=$prov status=$($foreign[0].Status) problemCode=$($foreign[0].ProblemCode)"
-    Write-Log "vdd: 外部安装，不归本程序管理，卸载只删登记不删设备"
-    $extOk = Set-VddRecord @{
-      Schema           = '1'
-      Stage            = 'external'
-      Source           = 'external'
-      DeviceInstanceId = $extInst
-      InstalledAt      = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+  if ($legacyMttOurs) {
+    Write-Log "vdd: existing record is provably-old-MTT installed by this program -> backup + migrate"
+    Invoke-LegacyConfigMigration $rec $bakDir
+    Remove-LegacyMtt $rec $bakDir
+    Remove-VddRecord
+    $rec = @{}
+  }
+
+  if ($oursZako) {
+    $curDev = [string]$rec['DeviceInstanceId']
+    $curVer = [string]$rec['DriverVersion']
+    Write-Log "vdd: existing record is ours ZakoVDD (device=$curDev version=$curVer chosen=$expectedVersion)"
+    if ($curVer -ne $expectedVersion) {
+      Write-Log "vdd: ours ZakoVDD version '$curVer' != chosen payload '$expectedVersion' -> remove our recorded artifacts then reinstall"
+      $recPub = [string]$rec['PublishedName']
+      if (-not $recPub -and $curDev) { $dInf = Get-DeviceInfName $curDev; if ($dInf -and (Test-InfBelongsTo $dInf 'ZakoVDD')) { $recPub = $dInf; Write-Log "vdd: ours PublishedName missing, derived from device: $recPub" } }
+      $recCertsOurs = @($rec['AddedRootCertThumbs'] | Where-Object { $_ })
+      foreach ($child in @($rec['MonitorInstanceIds'] | Where-Object { $_ })) {
+        if (@(Get-PnpDevice -InstanceId $child -ErrorAction SilentlyContinue).Count -gt 0) { & $pnputilExe /remove-device $child 2>&1 | ForEach-Object { Write-Log "vdd: ours remove-device($child): $_" } }
+      }
+      if ($curDev) {
+        $ent = Get-DeviceByInstance $curDev
+        if ($ent -and (@($ent.HardwareID) | Where-Object { $_ -ieq $VddHwid }).Count -gt 0) {
+          & $pnputilExe /remove-device $curDev 2>&1 | ForEach-Object { Write-Log "vdd: ours remove-device($curDev): $_" }
+          Write-Log "vdd: ours remove-device($curDev) rc=$LASTEXITCODE"
+          $sw = [Diagnostics.Stopwatch]::StartNew(); while ((Get-DeviceByInstance $curDev) -and $sw.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 300 }
+        } elseif ($ent) { Write-Log "vdd: ours recorded device hwid mismatch, left untouched" }
+      }
+      if ($recPub -and (Test-InfBelongsTo $recPub 'ZakoVDD')) { & $pnputilExe /delete-driver $recPub /uninstall /force 2>&1 | ForEach-Object { Write-Log "vdd: ours delete-driver($recPub): $_" }; Write-Log "vdd: ours delete-driver rc=$LASTEXITCODE" }
+      foreach ($tp in $recCertsOurs) { $r = Remove-RootCert $tp; Write-Log "vdd: ours root cert remove [$tp] removed=$r" }
+      if (([string]$rec['SettingsCreated']) -eq '1') {
+        $sd = [string]$rec['SettingsDir']; if (-not $sd) { $sd = $cfgDir }
+        $sf = Join-Path $sd 'vdd_settings.xml'
+        if (Test-Path -LiteralPath $sf) { Remove-Item -LiteralPath $sf -Force -ErrorAction SilentlyContinue; Write-Log "vdd: ours settings file removed: $sf" }
+      }
+      if (([string]$rec['VddPathAdded']) -eq '1') {
+        $zd = [string]$rec['SettingsDir']; if (-not $zd) { $zd = $cfgDir }
+        try {
+          $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+          $zk = $base.OpenSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $true)
+          if ($zk) { if ([string]$zk.GetValue('VDDPATH', '') -ieq $zd) { $zk.DeleteValue('VDDPATH', $false); Write-Log "vdd: ours VDDPATH value removed" }; $zk.Close() }
+          if (([string]$rec['ZakoTechExisted']) -eq '0') { try { $base.DeleteSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $false) } catch { }; try { $base.DeleteSubKey('SOFTWARE\ZakoTech', $false) } catch { } }
+          $base.Close()
+        } catch { Write-Log "WARN: ours VDDPATH rollback failed: $($_.Exception.Message)" }
+      }
+      Remove-VddRecord
+      $rec = @{}
+      $oursZako = $false
     }
-    if (-not $extOk) {
-      Write-Log "WARN: vdd external minimal record write failed (instance=$extInst); 安装继续，设备保持原样（主机侧自检仍会拦）"
+  }
+
+  if ($oursZako) {
+    # 同一载荷、已是 ours：幂等保留，但补齐缺失字段并核对设备健康
+    $curDev = [string]$rec['DeviceInstanceId']
+    $devs = @(Get-HwidDevices $VddHwid)
+    $healthy = $false
+    foreach ($d in $devs) { if ($d.InstanceId -ieq $curDev -and $d.Status -eq 'OK' -and $d.ProblemCode -eq 0 -and $d.DriverVersion -eq $expectedVersion) { $healthy = $true } }
+    $required = @('Schema','Stage','Source','Driver','HardwareId','InfName','DriverVersion','DeviceInstanceId','InstalledAt','InstalledBy')
+    $missing = @($required | Where-Object { -not $rec.ContainsKey($_) -or -not ([string]$rec[$_]) })
+    if ($healthy -and $missing.Count -eq 0 -and (Test-Path -LiteralPath (Join-Path $cfgDir 'vdd_settings.xml'))) {
+      Write-Log "vdd: ours ZakoVDD $expectedVersion already installed and healthy (device=$curDev); keep as-is"
       return
     }
-    Write-Log "vdd: external minimal record written: instance=$extInst source=external (fields: Schema Stage Source DeviceInstanceId InstalledAt)"
+    Write-Log "vdd: ours ZakoVDD record incomplete/not healthy (healthy=$healthy missing=$($missing -join ',')); rebuilding own installation"
+    # 清掉本程序这一份（按记录）后重新安装
+    $recPub = [string]$rec['PublishedName']
+    if (-not $recPub -and $curDev) { $dInf = Get-DeviceInfName $curDev; if ($dInf -and (Test-InfBelongsTo $dInf 'ZakoVDD')) { $recPub = $dInf; Write-Log "vdd: ours PublishedName missing, derived from device: $recPub" } }
+    $recCertsOurs = @($rec['AddedRootCertThumbs'] | Where-Object { $_ })
+    if ($curDev) {
+      $ent = Get-DeviceByInstance $curDev
+      if ($ent -and (@($ent.HardwareID) | Where-Object { $_ -ieq $VddHwid }).Count -gt 0) { & $pnputilExe /remove-device $curDev 2>&1 | Out-Null; $sw = [Diagnostics.Stopwatch]::StartNew(); while ((Get-DeviceByInstance $curDev) -and $sw.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 300 } }
+    }
+    if ($recPub -and (Test-InfBelongsTo $recPub 'ZakoVDD')) { & $pnputilExe /delete-driver $recPub /uninstall /force 2>&1 | Out-Null }
+    foreach ($tp in $recCertsOurs) { Remove-RootCert $tp | Out-Null }
+    if (([string]$rec['SettingsCreated']) -eq '1') { $sd = [string]$rec['SettingsDir']; if (-not $sd) { $sd = $cfgDir }; $sf = Join-Path $sd 'vdd_settings.xml'; if (Test-Path -LiteralPath $sf) { Remove-Item -LiteralPath $sf -Force -ErrorAction SilentlyContinue } }
+    if (([string]$rec['VddPathAdded']) -eq '1') {
+      $zd = [string]$rec['SettingsDir']; if (-not $zd) { $zd = $cfgDir }
+      try {
+        $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+        $zk = $base.OpenSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $true)
+        if ($zk) { if ([string]$zk.GetValue('VDDPATH', '') -ieq $zd) { $zk.DeleteValue('VDDPATH', $false) }; $zk.Close() }
+        if (([string]$rec['ZakoTechExisted']) -eq '0') { try { $base.DeleteSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $false) } catch { }; try { $base.DeleteSubKey('SOFTWARE\ZakoTech', $false) } catch { } }
+        $base.Close()
+      } catch { Write-Log "WARN: ours VDDPATH rollback failed: $($_.Exception.Message)" }
+    }
+    Remove-VddRecord
+    $rec = @{}
+    $oursZako = $false
+  }
+
+  # 到这里 = 无本程序记录、无旧 MTT ours；检查机器上是否已有 ZakoVDD 设备（外部同款）
+  $preZako = @(Get-HwidDevices $VddHwid)
+  if ($preZako.Count -gt 0) {
+    $first = $preZako[0]
+    Write-Log "vdd: found pre-existing $($preZako.Count) Root\ZakoVDD device(s) without our record (first=$($first.InstanceId) ver=$($first.DriverVersion) status=$($first.Status)): conservative external handling"
+    Write-Log "vdd: external pre-existing ZakoVDD is NOT modified/deleted; certificates/VDDPATH/settings untouched; writing Source=external record (never ours)"
+    $extVals = @{
+      Schema = '1'; Stage = 'external'; Source = 'external'; Driver = 'ZakoVDD'; HardwareId = $VddHwid
+      DeviceInstanceId = [string]$first.InstanceId
+      InstalledAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+      InstalledBy = 'SunMoonLink installer (0.7-B external pre-existing detection)'
+    }
+    if (([string]$rec['Source']) -ieq 'external') {
+      Write-Log "vdd: existing external record kept as-is (not rewritten)"
+    } else {
+      [void](Set-VddRecordAtomic $extVals)
+    }
     return
   }
 
-  # --- 2) 装：证书 -> 驱动包 -> 设备节点 -> 禁用。任一失败回滚到「完全没装过」 ---
-  $stage = 'cert'
+  # ---------- 全新安装 / 重装 ZakoVDD ----------
+  $settingsPath = Join-Path $cfgDir 'vdd_settings.xml'
+  $settingsExisted = Test-Path -LiteralPath $settingsPath
+  $rootHad = Test-StoreRootThumb $cerThumb
+  $tpHad = Test-StoreCert 'TrustedPublisher' $cerThumb
+  Write-Log "0.7-B pre-install snapshot: cert=$cerThumb RootHad=$rootHad TrustedPublisherHad=$tpHad settingsXmlExisted=$settingsExisted settingsDir='$cfgDir'"
+  $vddPathPrev = $null; $vddPathExisted = $false; $zakoTechExisted = $false
   try {
-    $added = Add-VddPublisherCerts (Join-Path $vddPayload ([string]$drv.catalogName))
-    Set-VddRecord @{ Schema = '1'; Stage = 'cert'; AddedCertThumbs = [string[]]$added; InfName = $infName; DriverVersion = $drvVersion } | Out-Null
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $zkRoot = $base.OpenSubKey('SOFTWARE\ZakoTech', $false)
+    if ($zkRoot) { $zakoTechExisted = $true; $zkRoot.Close() }
+    $zk = $base.OpenSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $false)
+    if ($zk) { $vddPathPrev = $zk.GetValue('VDDPATH', $null); if ($null -ne $vddPathPrev) { $vddPathExisted = $true } ; $zk.Close() }
+    $base.Close()
+  } catch { Write-Log "WARN: snapshot ZakoTech registry failed: $($_.Exception.Message)" }
+  Write-Log "0.7-B pre-install snapshot: ZakoTechExisted=$zakoTechExisted VDDPATHExisted=$vddPathExisted VDDPATHPrev='$($vddPathPrev)'"
+  $screensBefore = Get-ScreenCount
+  Write-Log "0.7-B pre-install snapshot: desktop screens=$screensBefore"
+  $prePkgs = @(Get-StorePackages $VddInfName $VddProvider)
+  Write-Log ("0.7-B pre-install snapshot: existing ZakoVDD store packages=" + (($prePkgs | ForEach-Object { "$($_.PublishedName)[$($_.Version)]" }) -join ','))
+  $preZakoInstances = @($preZako | ForEach-Object { $_.InstanceId })
 
-    $stage = 'add-driver'
-    $out = & $pnputilExe /add-driver (Join-Path $vddPayload $infName) 2>&1 | Out-String
-    $rc = $LASTEXITCODE
-    foreach ($line in ($out -split "`r?`n")) { if ($line.Trim()) { Write-Log "vdd: pnputil add-driver: $($line.Trim())" } }
-    Write-Log "vdd: pnputil /add-driver rc=$rc"
-    if ($rc -ne 0) { throw "pnputil /add-driver rc=$rc" }
-    $all = @(Get-VddStorePackages $infName $provider $drvVersion | Where-Object { $_.Provider -ieq $provider })
-    if ($all.Count -eq 0) { throw "driver package (Original=$infName Provider=$provider) not found in store after add-driver" }
-    # 同一种驱动可能留着好几份（旧版没清干净）：先挑版本号对得上的，再挑发布名序号最大的（刚加进去的那份）
-    $pkg = @($all | Where-Object { $_.Version -and $_.Version -like "*$drvVersion*" })
-    if ($pkg.Count -eq 0) { $pkg = $all }
-    $pkg = @($pkg | Sort-Object { if ($_.PublishedName -match '(?i)oem(\d+)\.inf$') { [int]$Matches[1] } else { -1 } } -Descending)
-    $published = [string]$pkg[0].PublishedName
-    if (-not $published) { throw "cannot resolve Published Name for $infName" }
-    Write-Log "vdd: package staged as published name $published (Original=$($pkg[0].OriginalName) Provider=$($pkg[0].Provider) Version=$($pkg[0].Version))"
-    Set-VddRecord @{ Schema = '1'; Stage = 'add-driver'; AddedCertThumbs = [string[]]$added; InfName = $infName; DriverVersion = $drvVersion; PublishedName = $published } | Out-Null
+  $addedCert = $false; $pkgAdded = $false; $pubName = ''; $deviceCreated = $false; $deviceInst = ''
+  $settingsCreated = '0'; $vddPathSet = $false
+  $journal = [ordered]@{
+    card = '0.7-B'; payloadKey = $payloadKey; driverVersion = $expectedVersion; certThumb = $cerThumb
+    rootHad = $rootHad; trustedPublisherHad = $tpHad; settingsExisted = $settingsExisted; vddPathPrev = [string]$vddPathPrev
+    vddPathExisted = $vddPathExisted; zakoTechExisted = $zakoTechExisted; screensBefore = $screensBefore; backupDir = $bakDir
+  }
+  try {
+    # 1) 证书（只缺才导）
+    if (-not $rootHad) {
+      $addedThumb = Add-RootCert $cerPath
+      $addedCert = $true
+      Write-Log "vdd: root cert added: [$addedThumb] ($($cerThumb))"
+    } else { Write-Log "vdd: root cert [$cerThumb] already present before install -> not added, not recorded for removal" }
+    if (-not (Test-StoreRootThumb $cerThumb)) { throw "root cert $cerThumb still missing after import" }
 
-    $stage = 'create-device'
-    $nefcon = Join-Path $vddPayload ([string]$drv.tools[0].relPath)
-    $out = & $nefcon install (Join-Path $vddPayload $infName) $hwid --no-duplicates 2>&1 | Out-String
-    $rc = $LASTEXITCODE
-    foreach ($line in ($out -split "`r?`n")) { if ($line.Trim()) { Write-Log "vdd: nefcon: $($line.Trim())" } }
-    Write-Log "vdd: nefcon install rc=$rc"
-    if ($rc -ne 0) { throw "nefcon install rc=$rc" }
-
-    $dev = @(Get-VddDevices $hwid)
-    if ($dev.Count -eq 0) { throw "device node with hardware id $hwid not found after nefcon install" }
-    $inst = [string]$dev[0].InstanceId
-    $children = @()
-    try {
-      $kids = @(Get-PnpDeviceProperty -InstanceId $inst -KeyName 'DEVPKEY_Device_Children' -ErrorAction SilentlyContinue).Data
-      if ($kids) { $children = @($kids | Where-Object { $_ }) }
-    } catch { }
-    Write-Log "vdd: device instance=$inst status=$($dev[0].Status) problemCode=$($dev[0].ProblemCode) children=$($children -join ',')"
-    Set-VddRecord @{ Schema = '1'; Stage = 'create-device'; AddedCertThumbs = [string[]]$added; InfName = $infName; DriverVersion = $drvVersion; PublishedName = $published; DeviceInstanceId = $inst; MonitorInstanceIds = [string[]]$children } | Out-Null
-
-    # 设置目录：只有本程序第一次创建时才写；已存在（用户自装 VDD 的）不覆盖
-    $settingsCreated = '0'
-    if (-not (Test-Path -LiteralPath $vddSettingsDir)) {
-      New-Item -ItemType Directory -Force -Path $vddSettingsDir | Out-Null
-      Copy-Item -LiteralPath (Join-Path $vddPayload 'vdd_settings.xml') -Destination (Join-Path $vddSettingsDir 'vdd_settings.xml') -Force
+    # 2) 配置目录 vdd_settings.xml（只在缺失时创建并记录）
+    if (-not $settingsExisted) {
+      New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
+      Copy-Item -LiteralPath $settingsSrc -Destination $settingsPath -Force
       $settingsCreated = '1'
-      Write-Log "vdd: settings seeded: $vddSettingsDir\vdd_settings.xml (created by us)"
+      Write-Log "vdd: vdd_settings.xml created from payload: $settingsPath"
+    } else { Write-Log "vdd: vdd_settings.xml already existed, kept untouched: $settingsPath" }
+
+    # 3) VDDPATH（只在缺/不是本安装目录时补，记录是否由我们写入）
+    if (-not ($vddPathExisted -and ([string]$vddPathPrev) -ieq $cfgDir)) {
+      $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+      $zk = $base.CreateSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter')
+      $zk.SetValue('VDDPATH', $cfgDir, [Microsoft.Win32.RegistryValueKind]::String)
+      $zk.Close(); $base.Close()
+      $vddPathSet = $true
+      Write-Log "vdd: VDDPATH set to '$cfgDir' (previous='$vddPathPrev')"
+    } else { Write-Log "vdd: VDDPATH already '$cfgDir', kept" }
+
+    # 4) pnputil 装驱动包
+    Write-Log "vdd: pnputil /add-driver $infPath"
+    & $pnputilExe /add-driver $infPath 2>&1 | ForEach-Object { Write-Log "vdd: pnputil add: $_" }
+    $addRc = $LASTEXITCODE
+    Write-Log "vdd: pnputil /add-driver rc=$addRc"
+    if ($addRc -notin @(0, 3010)) { throw "pnputil /add-driver failed rc=$addRc" }
+    if ($addRc -eq 3010) { Write-Log "vdd: pnputil reported 3010 (reboot required signal); continuing to verify device readiness" }
+    $allPkgs = @(Get-StorePackages $VddInfName $VddProvider)
+    $verPkgs = @($allPkgs | Where-Object { ([string]$_.Version) -like "*$expectedVersion*" })
+    foreach ($p in $allPkgs) { Write-Log "vdd: store package after add: $($p.PublishedName) orig=$($p.OriginalName) provider=$($p.Provider) version=$($p.Version)" }
+    if ($verPkgs.Count -eq 0) { throw "no ZakoVDD store package with version $expectedVersion found after add-driver" }
+    $preNames = @($prePkgs | ForEach-Object { [string]$_.PublishedName })
+    $newPkgs = @($verPkgs | Where-Object { $preNames -notcontains [string]$_.PublishedName })
+    if ($newPkgs.Count -gt 0) {
+      $chosen = $newPkgs | Sort-Object { Get-OemNumber $_.PublishedName } -Descending | Select-Object -First 1
+      $pkgAdded = $true
     } else {
-      Write-Log "vdd: settings dir already exists, left untouched: $vddSettingsDir"
+      $chosen = $verPkgs | Sort-Object { Get-OemNumber $_.PublishedName } -Descending | Select-Object -First 1
+      $pkgAdded = $false
+      Write-Log "vdd: matching package already existed in store before add-driver: $($chosen.PublishedName) (will not delete on rollback)"
     }
-    # 立刻把「设置目录是不是我们建的」落进记录：万一后面（禁用/校验）失败，
-    # 回滚才知道这个目录要不要删 —— 不落记录的话回滚会把它留下变成残留。
-    Set-VddRecord @{ Schema = '1'; Stage = 'settings'; AddedCertThumbs = [string[]]$added; InfName = $infName; DriverVersion = $drvVersion; PublishedName = $published; DeviceInstanceId = $inst; MonitorInstanceIds = [string[]]$children; SettingsDir = $vddSettingsDir; SettingsCreated = $settingsCreated } | Out-Null
+    $pubName = [string]$chosen.PublishedName
+    if (-not $pubName -or -not (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$pubName"))) { throw "published INF not found: $pubName" }
+    Write-Log "vdd: package published as $pubName version=$($chosen.Version) createdByUs=$pkgAdded"
 
-    # 默认不启用：禁用设备节点，桌面不新增任何屏（四模式下一张卡再动）
-    $stage = 'disable'
-    & $pnputilExe /disable-device $inst 2>&1 | ForEach-Object { Write-Log "vdd: disable-device($inst): $_" }
-    Write-Log "vdd: disable-device($inst) rc=$LASTEXITCODE"
-    Start-Sleep -Seconds 2
-    $ent2 = Get-VddEntityByInstance $inst
-    $problemCode = if ($ent2) { $ent2.ProblemCode } else { -1 }
-    if ($problemCode -ne 22) { throw "device not disabled after disable-device (ConfigManagerErrorCode=$problemCode)" }
-    Write-Log "vdd: device disabled (CM_PROB_DISABLED), no virtual monitor enabled"
+    # 5) 建 Root\ZakoVDD 设备节点 + 绑驱动（不禁用、不预创建常驻屏）
+    $rc = Invoke-Nefcon $nefconExe @('--create-device-node', '--hardware-id', $VddHwid, '--service-name', $VddServiceName, '--class-name', 'Display', '--class-guid', $VddClassGuid)
+    if ($rc -ne 0) { throw "nefcon --create-device-node failed rc=$rc" }
+    $afterCreate = @(Get-HwidDevices $VddHwid)
+    $newDevs = @($afterCreate | Where-Object { $preZakoInstances -notcontains $_.InstanceId })
+    if ($newDevs.Count -ne 1) { throw "expected exactly 1 new Root\ZakoVDD device node after create, got $($newDevs.Count) (total=$($afterCreate.Count))" }
+    $deviceInst = [string]$newDevs[0].InstanceId
+    $deviceCreated = $true
+    Write-Log "vdd: device node created: $deviceInst"
+    $rc = Invoke-Nefcon $nefconExe @('--install-driver', '--inf-path', $infPath)
+    if ($rc -notin @(0, 3010)) { throw "nefcon --install-driver failed rc=$rc" }
+    if ($rc -eq 3010) { Write-Log "vdd: nefcon reported 3010 (reboot signal)" }
 
-    # 禁用之后父节点的子设备列表会变空（监视器子节点转成 phantom 并从枚举里消失），
-    # 所以把「禁用之前」抓到的 children 一起并入记录 —— 卸载时这些 phantom 监视器节点必须按实例 ID 删掉，
-    # 否则每装一次就在 PnP 里留一条隐藏设备。
-    $kids2 = @()
-    try {
-      $kids2 = @(Get-PnpDeviceProperty -InstanceId $inst -KeyName 'DEVPKEY_Device_Children' -ErrorAction SilentlyContinue).Data
-    } catch { }
-    $allKids = @(@($children) + @($kids2) | Where-Object { $_ } | Sort-Object -Unique)
-    if (@($kids2 | Where-Object { $_ }).Count -eq 0 -and $children.Count -gt 0) {
-      Write-Log "vdd: children list empty after disable, using pre-disable snapshot ($($children.Count) node(s)) for record"
+    # 6) 等待设备健康且版本匹配
+    $ready = $false; $lastDev = $null
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.Elapsed.TotalSeconds -lt 90) {
+      $devs = @(Get-HwidDevices $VddHwid)
+      $me = @($devs | Where-Object { $_.InstanceId -ieq $deviceInst })
+      if ($me.Count -eq 1) {
+        $lastDev = $me[0]
+        if ($lastDev.Status -eq 'OK' -and $lastDev.ProblemCode -eq 0 -and [string]$lastDev.DriverVersion -eq $expectedVersion) { $ready = $true; break }
+      }
+      Start-Sleep -Milliseconds 500
     }
-    Set-VddRecord @{ Schema = '1'; Stage = 'installed'; AddedCertThumbs = [string[]]$added; InfName = $infName; DriverVersion = $drvVersion; PublishedName = $published; DeviceInstanceId = $inst; MonitorInstanceIds = [string[]]$allKids; SettingsDir = $vddSettingsDir; SettingsCreated = $settingsCreated; InstalledAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz') } | Out-Null
-    Write-Log "vdd: install OK (driver=$drvVersion published=$published instance=$inst disabled=yes settingsCreated=$settingsCreated monitorNodes=$($allKids.Count))"
+    $finalDevs = @(Get-HwidDevices $VddHwid)
+    if ($finalDevs.Count -ne 1) { throw "unexpected Root\ZakoVDD device count after install: $($finalDevs.Count)" }
+    if (-not $ready) { throw "device $deviceInst not ready with version $expectedVersion (status=$($lastDev.Status) problem=$($lastDev.ProblemCode) version=$($lastDev.DriverVersion))" }
+    $finalDev = $finalDevs[0]
+    $finalPub = $pubName
+    $screensAfter = Get-ScreenCount
+    Write-Log "0.7-B post-install: device=$($finalDev.InstanceId) status=$($finalDev.Status) problem=$($finalDev.ProblemCode) version=$($finalDev.DriverVersion) package=$finalPub screensBefore=$screensBefore screensAfter=$screensAfter"
+    if ($screensBefore -ge 0 -and $screensAfter -ge 0 -and $screensAfter -ne $screensBefore) {
+      Write-Log "WARN: desktop screen count changed during VDD install: $screensBefore -> $screensAfter"
+    } else { Write-Log "0.7-B post-install: desktop screen count unchanged ($screensAfter)" }
+
+    # 7) 成功安装后原子写入记录
+    $recVals = @{
+      Schema = '1'; Stage = 'installed'; Source = 'ours'; Driver = 'ZakoVDD'
+      HardwareId = $VddHwid; InfName = $VddInfName; DriverVersion = [string]$finalDev.DriverVersion
+      DeviceInstanceId = [string]$finalDev.InstanceId
+      InstalledAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+      InstalledBy = 'SunMoonLink installer 0.6.4-beta.2 (0.7-B)'
+      PublishedName = [string]$finalPub
+      SettingsDir = $cfgDir; SettingsCreated = [string]$settingsCreated
+      VddPathAdded = $(if ($vddPathSet) { '1' } else { '0' })
+      ZakoTechExisted = $(if ($zakoTechExisted) { '1' } else { '0' })
+      PayloadKey = $payloadKey; PayloadVersion = $expectedVersion
+    }
+    if ($addedCert) { $recVals['AddedRootCertThumbs'] = [string[]]@($cerThumb) }
+    $ok = Set-VddRecordAtomic $recVals
+    if (-not $ok) { throw "failed to write HKLM\$vddRecordKey" }
+    $journal['result'] = 'installed'; $journal['deviceInstanceId'] = $finalDev.InstanceId; $journal['publishedName'] = $finalPub
+    $journal['addedRootCertThumbs'] = @($(if ($addedCert) { $cerThumb })); $journal['settingsCreated'] = $settingsCreated; $journal['vddPathAdded'] = $(if ($vddPathSet) { '1' } else { '0' })
+    $journal['screensAfter'] = $screensAfter
+    try { ($journal | ConvertTo-Json -Depth 5) | Out-File -LiteralPath (Join-Path $bakDir 'vdd-install-journal.json') -Encoding UTF8 } catch { }
+    Write-Log "vdd: ZakoVDD $expectedVersion install completed (payload=$payloadKey device=$($finalDev.InstanceId) package=$finalPub addedRootCert=$addedCert settingsCreated=$settingsCreated vddPathAdded=$vddPathSet)"
+    Write-Log "0.7-B post-install record: $(($recVals.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join '; ')"
   } catch {
-    Write-Log "FATAL: vdd install failed at stage '$stage': $($_.Exception.Message)"
-    $cur = Read-VddRecord
-    if ($cur.Count -gt 0) { Remove-VddArtifacts $cur "install rollback (stage=$stage)" $hwid }
-    Write-Log "install ABORTED (exit 4): vdd rollback done, service/firewall untouched. log=$logFile"
+    $err = $_.Exception.Message
+    Write-Log "ERROR: vdd install failed: $err"
+    Write-Log "vdd: rolling back this install attempt..."
+    if ($deviceCreated -and $deviceInst) {
+      $ent = Get-DeviceByInstance $deviceInst
+      if ($ent -and (@($ent.HardwareID) | Where-Object { $_ -ieq $VddHwid }).Count -gt 0) {
+        & $pnputilExe /remove-device $deviceInst 2>&1 | ForEach-Object { Write-Log "vdd: rollback remove-device($deviceInst): $_" }
+        Write-Log "vdd: rollback remove-device($deviceInst) rc=$LASTEXITCODE"
+        $sw2 = [Diagnostics.Stopwatch]::StartNew(); while ((Get-DeviceByInstance $deviceInst) -and $sw2.Elapsed.TotalSeconds -lt 8) { Start-Sleep -Milliseconds 300 }
+      }
+    }
+    if ($pkgAdded -and $pubName) {
+      & $pnputilExe /delete-driver $pubName /uninstall /force 2>&1 | ForEach-Object { Write-Log "vdd: rollback delete-driver($pubName): $_" }
+      Write-Log "vdd: rollback delete-driver($pubName) rc=$LASTEXITCODE"
+    }
+    if ($addedCert) { $r = Remove-RootCert $cerThumb; Write-Log "vdd: rollback root cert [$cerThumb] removed=$r" }
+    if ($settingsCreated -eq '1' -and (Test-Path -LiteralPath $settingsPath)) { Remove-Item -LiteralPath $settingsPath -Force -ErrorAction SilentlyContinue; Write-Log "vdd: rollback removed created vdd_settings.xml" }
+    if ($vddPathSet) {
+      try {
+        $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+        $zk = $base.OpenSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $true)
+        if ($zk) { if ([string]$zk.GetValue('VDDPATH', '') -ieq $cfgDir) { $zk.DeleteValue('VDDPATH', $false); Write-Log "vdd: rollback VDDPATH removed" }; $zk.Close() }
+        if (-not $zakoTechExisted) { try { $base.DeleteSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $false) } catch { }; try { $base.DeleteSubKey('SOFTWARE\ZakoTech', $false) } catch { } }
+        $base.Close()
+      } catch { Write-Log "WARN: rollback VDDPATH failed: $($_.Exception.Message)" }
+    }
+    Write-Log "install ABORTED (exit 4): vdd install failed and rolled back; service/firewall untouched. log=$logFile"
     exit 4
   }
 }
 
 Install-Vdd
+
+# ---------- 0.7-B B5：VddAssistant 退场（旧版本残留清理，不再安装） ----------
+function Remove-LegacyVddAssistant {
+  Write-Log "0.7-B VddAssistant retirement: no new assistant will be installed; cleaning legacy residue"
+  $svc = Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue
+  if ($svc) {
+    Write-Log "0.7-B assistant legacy service found: status=$($svc.Status) startType=$($svc.StartType)"
+    if ($svc.Status -ne 'Stopped') { & $scExe stop SMLVddAssistant | Out-Null; Write-Log "0.7-B assistant sc stop rc=$LASTEXITCODE" }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ((Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) -and $sw.Elapsed.TotalSeconds -lt 15) { Start-Sleep -Milliseconds 300 }
+    & $scExe delete SMLVddAssistant | Out-Null
+    Write-Log "0.7-B assistant sc delete rc=$LASTEXITCODE"
+    $sw2 = [Diagnostics.Stopwatch]::StartNew()
+    while ((Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) -and $sw2.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 300 }
+    Write-Log "0.7-B assistant legacy service after cleanup: present=$([bool](Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue))"
+  } else { Write-Log "0.7-B assistant legacy service: absent" }
+  foreach ($p in @('C:\ProgramData\SunMoonLink\VddAssistant', (Join-Path $InstallDir 'tools\vdd-assistant'), (Join-Path $InstallDir 'resources\vdd-assistant'))) {
+    if (Test-Path -LiteralPath $p) {
+      try { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop; Write-Log "0.7-B assistant legacy residue removed: $p" }
+      catch { Write-Log "WARN: 0.7-B assistant legacy residue remove failed $p : $($_.Exception.Message)" }
+    } else { Write-Log "0.7-B assistant legacy residue absent: $p" }
+  }
+}
+Remove-LegacyVddAssistant
 
 # 清旧版（0.9.x 试装等）残留的僵尸开机自启项：Run 值指向的 exe 已不存在就删掉。
 # 安装器在应用首次启动前跑这里，先把死链清掉；随后应用 setLoginItemSettings 会写入有效新值。
@@ -799,50 +1254,6 @@ try {
   }
 } catch {
   Write-Log "WARN: clear config\telemetry failed: $($_.Exception.Message)"
-}
-
-# ======================= 0.3-41 T0-4：虚拟显示特权助手（随包安装） =======================
-# 安装顺序：驱动(Install-Vdd) → host 服务 → 助手服务。
-#   助手在驱动之后装：它的启动自检只读 HKLM\SOFTWARE\SunMoonLink\Vdd 记录 + 按硬件 ID 枚举设备，
-#   驱动没装时读不到记录 → 自检判"无快照/无记录"直接干净启动，不会崩。
-# 助手 exe 落在 $InstallDir\tools\vdd-assistant\，服务 ImagePath 指向它（卸载时先停服务再删文件）。
-# 助手只开本地命名管道，不监听外部端口；启用失败按 FATAL 处理，exit 3，不静默放行。
-$assistantSrc = Join-Path $InstallDir 'resources\vdd-assistant'
-$assistantDir = Join-Path $InstallDir 'tools\vdd-assistant'
-$assistantExe = Join-Path $assistantDir 'VddAssistant.exe'
-if (-not (Test-Path -LiteralPath (Join-Path $assistantSrc 'VddAssistant.exe'))) {
-  Write-Log "FATAL: assistant payload missing: $assistantSrc\VddAssistant.exe（安装包不完整）"
-  Write-Log "install ABORTED (exit 4): assistant payload missing. log=$logFile"
-  exit 4
-}
-New-Item -ItemType Directory -Force -Path $assistantDir | Out-Null
-Copy-Item -LiteralPath (Join-Path $assistantSrc 'VddAssistant.exe') -Destination $assistantExe -Force
-$assistantClient = Join-Path $assistantSrc 'vddc.ps1'
-if (Test-Path -LiteralPath $assistantClient) {
-  Copy-Item -LiteralPath $assistantClient -Destination (Join-Path $assistantDir 'vddc.ps1') -Force
-}
-$assistantMeta = Get-Item -LiteralPath $assistantExe
-Write-Log "assistant staged: $assistantExe ($($assistantMeta.Length) bytes)"
-$assistOut = & $assistantExe --install 2>&1 | Out-String
-$assistRc = $LASTEXITCODE
-foreach ($line in ($assistOut -split "`r?`n")) { if ($line.Trim()) { Write-Log "assistant: $($line.Trim())" } }
-Write-Log "assistant --install rc=$assistRc"
-if ($assistRc -ne 0) {
-  Write-Log "install ABORTED (exit 3): assistant install failed rc=$assistRc. log=$logFile"
-  exit 3
-}
-# 0.3-41 修复：sc start 是异步的，刚返回时服务是 StartPending，不能立刻断言 Running，
-# 否则正常安装也会被判成失败（实测 R1 覆盖安装 exit=3 就是这个竞态）。这里最多等 15s。
-$assistSvc = $null
-for ($i = 0; $i -lt 60; $i++) {
-  $assistSvc = Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue
-  if ($assistSvc -and $assistSvc.Status -eq 'Running') { break }
-  Start-Sleep -Milliseconds 250
-}
-Write-Log "assistant service: status=$($assistSvc.Status) startType=$($assistSvc.StartType)"
-if (-not $assistSvc -or $assistSvc.Status -ne 'Running') {
-  Write-Log "install ABORTED (exit 3): assistant service not running after 15s. log=$logFile"
-  exit 3
 }
 
 # ======================= 0.3-11：出包自检两条断言 =======================

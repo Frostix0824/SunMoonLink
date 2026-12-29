@@ -1,109 +1,72 @@
 'use strict';
 /**
- * 0.6.3-C1：出包前强制编译并校验 VDD 特权助手（VddAssistant.exe）。
+ * 0.7-B：VddAssistant 退场（不再编译、不再入包）。
  *
- * 背景：package.json 的 build.extraFiles 会把 tools/vdd-assistant/VddAssistant.exe 打进
- * resources/vdd-assistant/，但该 exe 由 .gitignore 排除、不在版本库里，scripts 里也没有任何一步
- * 先编译它。文件缺失时 electron-builder 不报错（日志只有一行 file source doesn't exist），
- * 静默产出残包；装上后安装器报「assistant payload missing（安装包不完整）」并 ABORTED
- * （0.6.1-beta.1 就是这么打出来的，三台装机 ExitCode 3）。
- *
- * 本脚本把「缺产物」变成硬失败：
- *   1. 默认模式：执行 tools/vdd-assistant/build.ps1（系统 csc 现场编译），返回码非 0 直接 exit 1；
- *      编完校验 tools/vdd-assistant/VddAssistant.exe 存在且大小 >= 60KB，不满足 exit 1。
- *   2. --check-packed <dir> 模式：校验 <dir>/resources/vdd-assistant/VddAssistant.exe 存在且
- *      大小 >= 60KB，缺了同样 exit 1。
+ * 旧版这个脚本负责出包前强制编译 tools/vdd-assistant/VddAssistant.exe 并校验它进了包。
+ * 0.7-B 起：
+ *   - 新安装不再安装 SMLVddAssistant 服务，安装包内不得出现 VddAssistant.exe / resources/vdd-assistant；
+ *   - 旧源码暂留在仓库（0.7-F 再拆），但不再参与构建；
+ *   - 本脚本保留为「负向守卫」：check 模式只做一件事——确认包里/载荷目录里没有 VddAssistant 与 MttVDD 残留。
  *
  * 用法：
- *   node tools/build-vdd-assistant.js                                  出包前编译 + 校验
- *   node tools/build-vdd-assistant.js --check-packed dist/win-unpacked 校验打包产物
- * 退出码：0 = 通过；1 = 拦截。
+ *   node tools/build-vdd-assistant.js                 源目录负向检查（无 VddAssistant.exe 要求，直接通过）
+ *   node tools/build-vdd-assistant.js --check-packed dist/win-unpacked
+ * 退出码：0 = 干净；1 = 发现禁止入包的旧组件。
  */
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
 
-const TAG = '[vdd-assistant]';
 const repoRoot = path.resolve(__dirname, '..');
-const assistantDir = path.join(__dirname, 'vdd-assistant');
-const buildScript = path.join(assistantDir, 'build.ps1');
-const builtExe = path.join(assistantDir, 'VddAssistant.exe');
-const MIN_SIZE = 60 * 1024;
-const PACKED_REL = path.join('resources', 'vdd-assistant', 'VddAssistant.exe');
+const TAG = '[vdd-assistant-retired]';
+const args = process.argv.slice(2);
+const packedIdx = args.indexOf('--check-packed');
 
-function fail(reason, detail) {
-  console.error(TAG + ' FAIL ' + reason);
-  if (detail) {
-    const lines = Array.isArray(detail) ? detail : [detail];
-    for (const l of lines) console.error(TAG + '      ' + l);
+function scanForbidden(rootDir) {
+  const hits = [];
+  const walk = (dir) => {
+    let ents = [];
+    try {
+      ents = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const ent of ents) {
+      const full = path.join(dir, ent.name);
+      const rel = path.relative(rootDir, full).replace(/\\/g, '/');
+      if (ent.isDirectory()) {
+        if (ent.name.toLowerCase() === 'vdd-assistant') hits.push(rel + '/');
+        walk(full);
+      } else if (/^VddAssistant\.exe$/i.test(ent.name) || /^MttVDD/i.test(ent.name)) {
+        hits.push(rel);
+      }
+    }
+  };
+  walk(rootDir);
+  return hits;
+}
+
+if (packedIdx >= 0) {
+  const target = args[packedIdx + 1] ? path.resolve(args[packedIdx + 1]) : path.join(repoRoot, 'dist', 'win-unpacked');
+  if (!fs.existsSync(target)) {
+    console.error(TAG + ' FAIL 打包目录不存在：' + target);
+    process.exit(1);
   }
-  console.error(TAG + ' VddAssistant.exe 未生成或体积异常，安装包会残，已中止');
+  const hits = scanForbidden(target);
+  if (hits.length) {
+    console.error(TAG + ' FAIL 包里出现已退场的旧组件（0.7-B 起只允许 ZakoVDD）：');
+    for (const h of hits) console.error('  ' + h);
+    process.exit(1);
+  }
+  console.log(TAG + ' OK 包内无 VddAssistant / MttVDD（VddAssistant 已于 0.7-B 退场）: ' + target);
+  process.exit(0);
+}
+
+// 默认模式：旧的编译校验已取消；只报告退场状态并检查 installer/vdd 里没有混入旧组件。
+const vddDir = path.join(repoRoot, 'installer', 'vdd');
+const hits = fs.existsSync(vddDir) ? scanForbidden(vddDir) : [];
+if (hits.length) {
+  console.error(TAG + ' FAIL installer/vdd 里混入旧组件：' + hits.join(', '));
   process.exit(1);
 }
-
-function checkExe(exePath, what) {
-  let st = null;
-  try {
-    st = fs.statSync(exePath);
-  } catch (_) {
-    st = null;
-  }
-  if (!st || !st.isFile()) {
-    fail(`${what}不存在：${exePath}`, `缺了它打包会静默产出残包（安装器报 assistant payload missing）`);
-  }
-  if (st.size < MIN_SIZE) {
-    fail(`${what}体积异常：${st.size} 字节 < 最低 ${MIN_SIZE} 字节（60KB）`, `文件：${exePath}`);
-  }
-  console.log(TAG + ` OK ${what}存在且大小正常：${st.size} 字节（>= ${MIN_SIZE}）${exePath}`);
-  return st.size;
-}
-
-function compile() {
-  if (!fs.existsSync(buildScript)) {
-    fail(`编译脚本不存在：${buildScript}`, '无法现场编译 VddAssistant.exe（tools/vdd-assistant/build.ps1 缺失或已被改名）');
-  }
-  console.log(TAG + ' 开始编译：' + buildScript);
-  // 用系统自带的 Windows PowerShell（5.1）调 build.ps1；清掉继承来的 PSModulePath，
-  // 否则从 pwsh 7 启动时会带上 7 的模块路径，5.1 找不到自己的 Get-FileHash 等命令而误报失败。
-  const sysRoot = process.env.SystemRoot || 'C:\\Windows';
-  const psExe = path.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const env = Object.assign({}, process.env);
-  delete env.PSModulePath;
-  const r = spawnSync(fs.existsSync(psExe) ? psExe : 'powershell.exe',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', buildScript], {
-      cwd: repoRoot,
-      env,
-      stdio: 'inherit',
-      windowsHide: true,
-    });
-  if (r.error) {
-    fail('无法调用 PowerShell 执行 build.ps1：' + r.error.message);
-  }
-  if (r.status !== 0) {
-    fail(`build.ps1 返回码非 0（exit=${r.status}${r.signal ? ' signal=' + r.signal : ''}），放弃出包`);
-  }
-  checkExe(builtExe, '编译产物');
-  console.log(TAG + ' OK 编译与校验完成，VddAssistant.exe 已就绪');
-}
-
-function checkPacked(args) {
-  const idx = args.indexOf('--check-packed');
-  const dirArg = args[idx + 1];
-  if (!dirArg || dirArg.startsWith('--')) {
-    fail('--check-packed 需要指定打包输出目录，例如：--check-packed dist/win-unpacked');
-  }
-  const outDir = path.resolve(repoRoot, dirArg);
-  if (!fs.existsSync(outDir)) {
-    fail(`打包输出目录不存在：${outDir}`);
-  }
-  const packedExe = path.join(outDir, PACKED_REL);
-  checkExe(packedExe, '打包产物');
-  console.log(TAG + ' OK 打包目录里的 VddAssistant.exe 校验通过');
-}
-
-const args = process.argv.slice(2);
-if (args.includes('--check-packed')) {
-  checkPacked(args);
-} else {
-  compile();
-}
+console.log(TAG + ' OK VddAssistant 已退场：不再编译/不再入包（旧源码留待 0.7-F 拆分）');
+process.exit(0);

@@ -1,0 +1,69 @@
+﻿[2026-12-30 03:07:00] install begin: InstallDir=C:\Program Files\SunMoonLink svcExe=C:\Program Files\SunMoonLink\tools\sunshinesvc.exe
+[2026-12-30 03:07:00] tool paths (absolute): sc=C:\Windows\System32\sc.exe netsh=C:\Windows\System32\netsh.exe reg=C:\Windows\System32\reg.exe
+[2026-12-30 03:07:00] host context: 64-bit-process=True ps-edition=Desktop
+[2026-12-30 03:07:00] ps context: version=5.1.19041.6456 pshome=C:\Windows\System32\WindowsPowerShell\v1.0 getfilehash=True modules=Microsoft.PowerShell.Management|Microsoft.PowerShell.Utility
+[2026-12-30 03:07:00] 0.7-B system detect: product='Windows 10 Pro' displayVersion='22H2' build=19045 rule='CurrentBuildNumber <= 19045 (< 22000) -> Win10 payload ZakoVDD 0.15.10' payload=win10
+[2026-12-30 03:07:00] vdd payload verify ok: win10\ZakoVDD.cer bytes=786 sha256=2868B93CEF7A36889ACEE210CEEEC48FA2E874D8F209DD666B74B78208BCCE8B
+[2026-12-30 03:07:00] vdd payload verify ok: win10\ZakoVDD.dll bytes=373536 sha256=46C27BEA7DBDD981F5B50558B36170D0EECE3E803AB8174F2FAE23A8DF5AF194
+[2026-12-30 03:07:00] vdd payload verify ok: win10\ZakoVDD.inf bytes=4146 sha256=B8D64B27FCBC1A3C550E280CE316A693277163F1F07B07E9A811F841F0138998
+[2026-12-30 03:07:00] vdd payload verify ok: win10\vdd_settings.xml bytes=4492 sha256=6F294F3DFAAEED30253F2410F638D3121B8445D843977E1C32CD26ED1EDFCCEE
+[2026-12-30 03:07:00] vdd payload verify ok: win10\zakovdd.cat bytes=2443 sha256=44159788E7762FE2AE48199FBF0B8FD676591D56B0353BAA3BCD9425C133FD73
+[2026-12-30 03:07:00] vdd payload verify ok license: LICENSE-ZakoVDD.txt bytes=1072 sha256=C2285C867DDC9B88F43B4F8FA2C77A9EEC66207166C1217B37353A2CCD62AC03 copyright='Copyright (c) 2024 Virtual Display'
+[2026-12-30 03:07:00] vdd payload verify ok tool: tools\nefconw.exe bytes=1013624 sha256=3692DA23CBF36D74E42C02713D4D7D250251EAA3C4D503B613444CCEAC687223
+[2026-12-30 03:07:00] vdd payload verify ok: INF DriverVer=15.0.15.10 Provider=ZakoTech HardwareId=Root\ZakoVDD
+[2026-12-30 03:07:00] 0.7-B payload selected: key=win10 dir=win10 DriverVer=15.0.15.10 certThumb=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B nefcon=C:\Program Files\SunMoonLink\resources\vdd\tools\nefconw.exe
+[2026-12-30 03:07:00] vdd: no existing record
+[2026-12-30 03:07:00] vdd: record backup export rc=1 -> C:\Program Files\SunMoonLink\backup\vdd-migration-20261230-030700\vdd-record-before.reg
+[2026-12-30 03:07:00] 0.7-B backup: old settings dir copied to C:\Program Files\SunMoonLink\backup\vdd-migration-20261230-030700\VirtualDisplayDriver
+[2026-12-30 03:07:01] 0.7-B pre-install snapshot: cert=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B RootHad=False TrustedPublisherHad=True settingsXmlExisted=False settingsDir='C:\Program Files\SunMoonLink\config'
+[2026-12-30 03:07:01] 0.7-B pre-install snapshot: ZakoTechExisted=False VDDPATHExisted=False VDDPATHPrev=''
+[2026-12-30 03:07:01] 0.7-B pre-install snapshot: desktop screens=1
+[2026-12-30 03:07:01] 0.7-B pre-install snapshot: existing ZakoVDD store packages=
+[2026-12-30 03:07:01] vdd: root cert added: [0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B] (0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B)
+[2026-12-30 03:07:01] vdd: vdd_settings.xml created from payload: C:\Program Files\SunMoonLink\config\vdd_settings.xml
+[2026-12-30 03:07:01] vdd: VDDPATH set to 'C:\Program Files\SunMoonLink\config' (previous='')
+[2026-12-30 03:07:01] vdd: pnputil /add-driver C:\Program Files\SunMoonLink\resources\vdd\win10\ZakoVDD.inf
+[2026-12-30 03:07:01] vdd: pnputil add: Microsoft PnP 工具
+[2026-12-30 03:07:01] vdd: pnputil add: 
+[2026-12-30 03:07:01] vdd: pnputil add: 正在添加驱动程序包:  ZakoVDD.inf
+[2026-12-30 03:07:01] vdd: pnputil add: 已成功添加驱动程序程序包。
+[2026-12-30 03:07:01] vdd: pnputil add: 发布名称:         oem65.inf
+[2026-12-30 03:07:01] vdd: pnputil add: 
+[2026-12-30 03:07:01] vdd: pnputil add: 驱动程序包总数:  1
+[2026-12-30 03:07:01] vdd: pnputil add: 已添加驱动程序包数:  1
+[2026-12-30 03:07:01] vdd: pnputil /add-driver rc=0
+[2026-12-30 03:07:01] vdd: store package after add: oem65.inf orig=zakovdd.inf provider=ZakoTech version=09/22/2026 15.0.15.10
+[2026-12-30 03:07:01] vdd: package published as oem65.inf version=09/22/2026 15.0.15.10 createdByUs=True
+[2026-12-30 03:07:01] nefcon: 2026-12-30 03:07:01,609 INFO [default] Device node created successfully
+[2026-12-30 03:07:01] nefcon args=[--create-device-node --hardware-id Root\ZakoVDD --service-name ZAKO_HDR_FOR_SUNSHINE --class-name Display --class-guid 4d36e968-e325-11ce-bfc1-08002be10318] rc=0
+[2026-12-30 03:07:02] vdd: device node created: ROOT\DISPLAY\0001
+[2026-12-30 03:07:02] nefcon: 2026-12-30 03:07:02,361 INFO [default] Driver installed successfully
+[2026-12-30 03:07:02] nefcon args=[--install-driver --inf-path "C:\Program Files\SunMoonLink\resources\vdd\win10\ZakoVDD.inf"] rc=0
+[2026-12-30 03:07:03] 0.7-B post-install: device=ROOT\DISPLAY\0001 status=OK problem=0 version=15.0.15.10 package=oem65.inf screensBefore=1 screensAfter=1
+[2026-12-30 03:07:03] 0.7-B post-install: desktop screen count unchanged (1)
+[2026-12-30 03:07:03] vdd: record written (atomic=True)
+[2026-12-30 03:07:03] vdd: ZakoVDD 15.0.15.10 install completed (payload=win10 device=ROOT\DISPLAY\0001 package=oem65.inf addedRootCert=True settingsCreated=1 vddPathAdded=True)
+[2026-12-30 03:07:03] 0.7-B post-install record: AddedRootCertThumbs=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B; DeviceInstanceId=ROOT\DISPLAY\0001; Driver=ZakoVDD; DriverVersion=15.0.15.10; HardwareId=Root\ZakoVDD; InfName=ZakoVDD.inf; InstalledAt=2026-12-30T03:07:03+08:00; InstalledBy=SunMoonLink installer 0.6.4-beta.2 (0.7-B); PayloadKey=win10; PayloadVersion=15.0.15.10; PublishedName=oem65.inf; Schema=1; SettingsCreated=1; SettingsDir=C:\Program Files\SunMoonLink\config; Source=ours; Stage=installed; VddPathAdded=1; ZakoTechExisted=0
+[2026-12-30 03:07:03] 0.7-B VddAssistant retirement: no new assistant will be installed; cleaning legacy residue
+[2026-12-30 03:07:03] 0.7-B assistant legacy service: absent
+[2026-12-30 03:07:03] 0.7-B assistant legacy residue absent: C:\ProgramData\SunMoonLink\VddAssistant
+[2026-12-30 03:07:03] 0.7-B assistant legacy residue absent: C:\Program Files\SunMoonLink\tools\vdd-assistant
+[2026-12-30 03:07:03] 0.7-B assistant legacy residue absent: C:\Program Files\SunMoonLink\resources\vdd-assistant
+[2026-12-30 03:07:03] sc create rc=0
+[2026-12-30 03:07:03] imagePath set to quoted form
+[2026-12-30 03:07:03] seed config: apps.json
+[2026-12-30 03:07:03] seed config: sunshine.conf
+[2026-12-30 03:07:03] config preserved (existing, not seeded)
+[2026-12-30 03:07:03] sml_client_cert set to C:\Users\L\AppData\Local\SunMoonLink\client.crt
+[2026-12-30 03:07:03] config: stop_on_last_video_session kept as-is (already present)
+[2026-12-30 03:07:03] uninstall InstallLocation patched on 0 key(s)
+[2026-12-30 03:07:03] sc start final rc=0
+[2026-12-30 03:07:03] fw tcp rc=0
+[2026-12-30 03:07:03] fw udp rc=0
+[2026-12-30 03:07:04] fw rule created and recorded: 'SunMoonLink Core (TCP)' (1 instance(s))
+[2026-12-30 03:07:04] fw rule created and recorded: 'SunMoonLink Core (UDP)' (1 instance(s))
+[2026-12-30 03:07:04] fw record written: HKLM\SOFTWARE\SunMoonLink\Firewall\Rules = SunMoonLink Core (TCP) | SunMoonLink Core (UDP)
+[2026-12-30 03:07:05] cleared config\telemetry: 1 child item(s) removed
+[2026-12-30 03:07:05] assert 0.3-11 C1 ok: no assets\web in the package
+[2026-12-30 03:07:05] assert 0.3-11 A3 ok: 47990 listeners = 127.0.0.1 (loopback only)
+[2026-12-30 03:07:05] final: status=Running imagePath="C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"

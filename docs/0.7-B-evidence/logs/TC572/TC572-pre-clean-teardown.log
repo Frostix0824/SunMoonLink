@@ -1,0 +1,40 @@
+﻿[2026-12-30 03:06:23] log file: C:\ProgramData\SunMoonLink\logs\uninstall-20261230-030623.log
+[2026-12-30 03:06:23] tool paths (absolute): sc=C:\Windows\System32\sc.exe takeown=C:\Windows\System32\takeown.exe icacls=C:\Windows\System32\icacls.exe
+[2026-12-30 03:06:23] host context: 64-bit-process=True ps-edition=Desktop
+[2026-12-30 03:06:23] vdd: ours ZakoVDD record loaded (schema=1 device=ROOT\DISPLAY\0001 published= certThumbs=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B settingsDir=C:\Program Files\SunMoonLink\config settingsCreated= vddPathAdded= zakoTechExisted=)
+[2026-12-30 03:06:24] vdd: PublishedName not in record, derived from device binding: oem65.inf
+[2026-12-30 03:06:24] vdd: remove-device(ROOT\DISPLAY\0001): Microsoft PnP 工具
+[2026-12-30 03:06:24] vdd: remove-device(ROOT\DISPLAY\0001): 
+[2026-12-30 03:06:24] vdd: remove-device(ROOT\DISPLAY\0001): 正在删除设备:          ROOT\DISPLAY\0001
+[2026-12-30 03:06:24] vdd: remove-device(ROOT\DISPLAY\0001): 已成功删除设备。
+[2026-12-30 03:06:24] vdd: remove-device(ROOT\DISPLAY\0001): 
+[2026-12-30 03:06:24] vdd: remove-device(ROOT\DISPLAY\0001) rc=0
+[2026-12-30 03:06:25] vdd: delete-driver(oem65.inf): Microsoft PnP 工具
+[2026-12-30 03:06:25] vdd: delete-driver(oem65.inf): 
+[2026-12-30 03:06:25] vdd: delete-driver(oem65.inf): 已卸载驱动程序包。
+[2026-12-30 03:06:25] vdd: delete-driver(oem65.inf): 已成功删除驱动程序程序包。
+[2026-12-30 03:06:25] vdd: delete-driver(oem65.inf) rc=0
+[2026-12-30 03:06:25] vdd: root certs removed: 0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+[2026-12-30 03:06:25] vdd: SettingsCreated='' != 1, vdd_settings.xml left untouched: C:\Program Files\SunMoonLink\config\vdd_settings.xml
+[2026-12-30 03:06:25] vdd: VDDPATH not added by us (VddPathAdded=''), left untouched
+[2026-12-30 03:06:25] vdd: record removed (HKLM\SOFTWARE\SunMoonLink\Vdd)
+[2026-12-30 03:06:25] ASSERT ok: vdd device absent
+[2026-12-30 03:06:25] ASSERT ok: vdd driver package absent from store
+[2026-12-30 03:06:25] ASSERT ok: vdd root certs absent
+[2026-12-30 03:06:25] ASSERT ok: vdd record absent
+[2026-12-30 03:06:25] uninstall begin RemoveConfig=True InstallDir=C:\Program Files\SunMoonLink
+[2026-12-30 03:06:25] uninstall mode: 0.7-B pre-test clean of B0-R test install
+[2026-12-30 03:06:25] assistant legacy service absent (VddAssistant retired in 0.7-B)
+[2026-12-30 03:06:25] assistant legacy residue absent: C:\ProgramData\SunMoonLink\VddAssistant
+[2026-12-30 03:06:25] assistant legacy residue absent: C:\Program Files\SunMoonLink\tools\vdd-assistant
+[2026-12-30 03:06:25] assistant legacy residue absent: C:\Program Files\SunMoonLink\resources\vdd-assistant
+[2026-12-30 03:06:27] service SunshineService stopped+deleted (waited=2s stopRc=0 deleteRc=0)
+[2026-12-30 03:06:27] 未找到本程序创建的防火墙规则，已跳过（没有安装期记录 HKLM\SOFTWARE\SunMoonLink\Firewall\Rules，不按名字模糊匹配；系统里其它同名或含 Sunshine 的规则一律保留）
+[2026-12-30 03:06:27] RemoveConfig: deleting config + backup (配对凭据一并清除，重装后需重新配对一次)
+[2026-12-30 03:06:27] removed after ACL fix: C:\Program Files\SunMoonLink\config
+[2026-12-30 03:06:27] SUMMARY deleted: config\ 整份（15 项：apps.json、sunshine.conf、apps.json.bak-*、sunshine_state.json、credentials、sunshine.log.*）
+[2026-12-30 03:06:27] SUMMARY kept: (无：彻底删除模式)
+[2026-12-30 03:06:27] SUMMARY why: 选了彻底删除（默认），白名单清空、配对凭据一并移除，重装后必须重新配对一次；白名单以外的用户文件不在本脚本删除范围内
+[2026-12-30 03:06:27] ASSERT ok: config dir absent
+[2026-12-30 03:06:27] ASSERT ok: %LOCALAPPDATA%\SunMoonLink\client.key absent
+[2026-12-30 03:06:27] uninstall done (all assertions ok) log=C:\ProgramData\SunMoonLink\logs\uninstall-20261230-030623.log

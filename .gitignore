@@ -71,6 +71,22 @@ core/out/
 /installer/vdd/vdd_settings.xml
 /installer/vdd/tools/*.exe
 
+# 0.7-B：ZakoVDD 两套载荷（win11 0.18.2 / win10 0.15.10）改放子目录；二进制/模板/上游 json 不入 Git，
+# 只入 tools/vdd-manifest.json（逐文件 bytes+sha256）。LICENSE-ZakoVDD.txt 与 nefcon-LICENSE.txt 照常提交。
+/installer/vdd/win11/*.inf
+/installer/vdd/win11/*.cat
+/installer/vdd/win11/*.dll
+/installer/vdd/win11/*.cer
+/installer/vdd/win11/*.exe
+/installer/vdd/win11/vdd_settings.xml
+/installer/vdd/win11/VkLayer_zako_virtual_hdr.json
+/installer/vdd/win10/*.inf
+/installer/vdd/win10/*.cat
+/installer/vdd/win10/*.dll
+/installer/vdd/win10/*.cer
+/installer/vdd/win10/*.exe
+/installer/vdd/win10/vdd_settings.xml
+
 # 0.3-41 收尾：8091 分发脚本是临时工具，别入库（可随时按文档重建）
 docs/0.3-41-evidence/serve-both.js
 
@@ -131,3 +147,7 @@ tools/vdd-assistant/VddAssistant.exe
 !docs/0.7-B0-evidence/build/*.log
 !docs/0.7-B0-evidence/logs/*.log
 !docs/0.7-B0-evidence/logs/**/*.log
+
+# 0.7-B 证据：证据目录日志放行（*.log 全局规则例外）
+!docs/0.7-B-evidence/logs/*.log
+!docs/0.7-B-evidence/logs/**/*.log

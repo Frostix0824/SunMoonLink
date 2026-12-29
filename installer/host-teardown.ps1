@@ -124,6 +124,8 @@ $vddRecordKey = 'SOFTWARE\SunMoonLink\Vdd'
 $vddSettingsDir = 'C:\VirtualDisplayDriver'
 $pnputilExe = Resolve-SystemExe 'pnputil.exe'
 $vddAssertFail = 0
+$VddHwid = 'Root\ZakoVDD'
+$VddInfName = 'ZakoVDD.inf'
 
 function Read-VddRecord {
   $out = @{}
@@ -140,8 +142,6 @@ function Read-VddRecord {
 }
 
 function Test-VddRecordKeyExists {
-  # 0.6.3-C1.7：记录键是否真的还在（按「键存在」判，不按「值个数 > 0」判 —— 键在但值被删空也算没删掉）。
-  # 读失败时返回 $true：确认不了就当它还在，走 ASSERT FAIL，不静默放过。
   try {
     $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
     $k = $base.OpenSubKey($vddRecordKey, $false)
@@ -155,163 +155,7 @@ function Test-VddRecordKeyExists {
   }
 }
 
-$vddRec = Read-VddRecord
-if ($vddRec.Count -eq 0) {
-  Write-TeardownLog "vdd: 没有本程序安装记录（HKLM\$vddRecordKey），跳过；机器上其它虚拟显示器一律保留"
-} elseif (([string]$vddRec['Source']) -ieq 'external') {
-  # 0.6.3-C1.5：外部安装（用户自装同款 VDD 的最小登记）——设备、驱动包、证书、设置目录一概不删。
-  # 跳过第 1~5 步全部清理，只执行第 6 步删记录键；断言反过来做：记录该没，设备 / 驱动包 / 设置目录该在。
-  # 0.6.3-C1.7：外部记录只有 5 个最小字段（Schema/Stage/Source/DeviceInstanceId/InstalledAt），
-  #   没有 PublishedName / AddedCertThumbs / SettingsCreated / SettingsDir；外部安装也从不创建
-  #   C:\VirtualDisplayDriver。原来无条件要求「C:\VirtualDisplayDriver 必须存在」在用户自装的机器上
-  #   必然失败 → teardown 非零退出 → installer.nsh 按「清理未完成」中止，程序目录留在机器上形成半卸载。
-  #   现在：删记录前先只读采样「设置目录原本在不在」「该设备实例当前绑定的 INF 叫什么」，
-  #   断言只对采样为真 / 非空的那部分做；记录键消失、记录的设备仍在仍无条件必验。
-  $recDev = [string]$vddRec['DeviceInstanceId']
-  Write-TeardownLog "vdd: external install record loaded (schema=$($vddRec['Schema']) stage=$($vddRec['Stage']) source=external device=$recDev): skip steps 1-5, keep device/driver/certs/settings untouched"
-
-  # 5.5) 删记录前只读采样两类前提（只采不改）
-  $settingsDirExistedBefore = Test-Path -LiteralPath $vddSettingsDir
-  Write-TeardownLog "vdd: pre-sample settings dir existed=$settingsDirExistedBefore ($vddSettingsDir)"
-  $deviceInfRaw = ''
-  $deviceInfBefore = ''
-  if ($recDev) {
-    try {
-      $deviceInfRaw = [string]@(Get-PnpDeviceProperty -InstanceId $recDev -KeyName 'DEVPKEY_Device_DriverInfPath' -ErrorAction SilentlyContinue).Data
-    } catch { }
-    if (-not $deviceInfRaw) {
-      # 兜底：签名驱动表按 DeviceID 精确匹配（逐个比，避免 WQL 反斜杠转义问题）
-      try {
-        $deviceInfRaw = [string]@(Get-CimInstance -ClassName Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { [string]$_.DeviceID -eq $recDev } | Select-Object -First 1).InfName
-      } catch { }
-    }
-    if ($deviceInfRaw) {
-      $infLeaf = [System.IO.Path]::GetFileName(($deviceInfRaw.Trim() -replace '/', '\'))
-      if ($infLeaf -and $infLeaf -match '(?i)\.inf$') { $deviceInfBefore = $infLeaf }
-    }
-  }
-  Write-TeardownLog "vdd: pre-sample device inf raw='$deviceInfRaw' usable='$deviceInfBefore'"
-
-  # 6) 记录（仅此一步）
-  try {
-    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
-    $k = $base.OpenSubKey($vddRecordKey, $true)
-    if ($k) { $k.Close(); $base.DeleteSubKeyTree($vddRecordKey, $false) }
-    $parent = $base.OpenSubKey('SOFTWARE\SunMoonLink', $true)
-    if ($parent) {
-      $empty = ($parent.SubKeyCount -eq 0 -and $parent.ValueCount -eq 0)
-      $parent.Close()
-      if ($empty) { $base.DeleteSubKeyTree('SOFTWARE\SunMoonLink', $false) }
-    }
-    $base.Close()
-  } catch {
-    Write-TeardownLog "WARN: remove vdd record failed: $($_.Exception.Message)"
-  }
-  Write-TeardownLog "vdd: external install record removed, device and driver left as-is"
-
-  # 7) 反向断言（0.6.3-C1.7：按删记录前的采样结果判定）
-  #   a. 记录键必须消失（无条件必验）
-  #   b. 记录的 DeviceInstanceId 设备必须仍在（无条件必验）
-  #   c. 设置目录：删前存在才要求仍在；删前不存在则跳过（日志写明）
-  #   d. 驱动包：删前采到 INF 名才要求该 INF 仍在系统里；采不到则跳过（日志写明）
-  #   任何一条该验的没通过：仍记 ASSERT FAIL 并 $vddAssertFail++（末尾非零退出）。
-  if (Test-VddRecordKeyExists) {
-    Write-TeardownLog "ASSERT FAIL: vdd external record still present"
-    $vddAssertFail++
-  } else { Write-TeardownLog "ASSERT ok: vdd external record absent" }
-  if ($recDev -and @(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -gt 0) {
-    Write-TeardownLog "ASSERT ok: vdd external device still present: $recDev"
-  } else {
-    Write-TeardownLog "ASSERT FAIL: vdd external device missing after uninstall: $recDev"
-    $vddAssertFail++
-  }
-  if ($settingsDirExistedBefore) {
-    if (Test-Path -LiteralPath $vddSettingsDir) {
-      Write-TeardownLog "ASSERT ok: vdd settings dir still present: $vddSettingsDir"
-    } else {
-      Write-TeardownLog "ASSERT FAIL: vdd settings dir missing after uninstall: $vddSettingsDir"
-      $vddAssertFail++
-    }
-  } else {
-    Write-TeardownLog "vdd: settings dir 原本不存在，跳过存在性断言"
-  }
-  if ($deviceInfBefore) {
-    if (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$deviceInfBefore")) {
-      Write-TeardownLog "ASSERT ok: vdd external driver package still present: $deviceInfBefore"
-    } else {
-      Write-TeardownLog "ASSERT FAIL: vdd external driver package missing after uninstall (inf='$deviceInfBefore')"
-      $vddAssertFail++
-    }
-  } else {
-    Write-TeardownLog "vdd: 未能确认外部驱动包名，跳过断言"
-  }
-} else {
-  $recDev = [string]$vddRec['DeviceInstanceId']
-  $recPub = [string]$vddRec['PublishedName']
-  $recCerts = @($vddRec['AddedCertThumbs'] | Where-Object { $_ })
-  $recKids = @($vddRec['MonitorInstanceIds'] | Where-Object { $_ })
-  $recSettingsCreated = [string]$vddRec['SettingsCreated']
-  Write-TeardownLog "vdd: record loaded (schema=$($vddRec['Schema']) stage=$($vddRec['Stage']) device=$recDev published=$recPub settingsCreated=$recSettingsCreated)"
-
-  # 1) 记录过的监视器子节点（禁用状态下是 phantom，父节点删掉后不会自己消失）
-  foreach ($child in $recKids) {
-    if (@(Get-PnpDevice -InstanceId $child -ErrorAction SilentlyContinue).Count -eq 0) {
-      Write-TeardownLog "vdd: recorded monitor node already gone: $child"
-      continue
-    }
-    & $pnputilExe /remove-device $child 2>&1 | ForEach-Object { Write-TeardownLog "vdd: remove-device($child): $_" }
-    Write-TeardownLog "vdd: remove-device($child) rc=$LASTEXITCODE"
-  }
-
-  # 2) 记录过的设备实例
-  if ($recDev) {
-    if (@(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -eq 0) {
-      Write-TeardownLog "vdd: recorded device already gone: $recDev"
-    } else {
-      & $pnputilExe /remove-device $recDev 2>&1 | ForEach-Object { Write-TeardownLog "vdd: remove-device($recDev): $_" }
-      Write-TeardownLog "vdd: remove-device($recDev) rc=$LASTEXITCODE"
-    }
-  }
-
-  # 3) 记录过的驱动包（Published Name 精确等值）
-  if ($recPub) {
-    if (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub")) {
-      & $pnputilExe /delete-driver $recPub /uninstall /force 2>&1 | ForEach-Object { Write-TeardownLog "vdd: delete-driver($recPub): $_" }
-      Write-TeardownLog "vdd: delete-driver($recPub) rc=$LASTEXITCODE"
-    } else {
-      Write-TeardownLog "vdd: driver package already absent from store: $recPub"
-    }
-  }
-
-  # 4) 本程序导入的发布者证书（只按指纹删）
-  if ($recCerts.Count -gt 0) {
-    $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
-    $store.Open('ReadWrite')
-    $rmCount = 0
-    foreach ($tp in $recCerts) {
-      $hit = @($store.Certificates | Where-Object { $_.Thumbprint -eq $tp })
-      if ($hit.Count -eq 0) { continue }
-      foreach ($c in $hit) { $store.Remove($c); $rmCount++ }
-    }
-    $store.Close()
-    Write-TeardownLog "vdd: publisher certs removed from TrustedPublisher: $rmCount of $($recCerts.Count) recorded"
-  } else {
-    Write-TeardownLog "vdd: no publisher cert recorded, nothing to remove"
-  }
-
-  # 5) 设置目录（只在记录说「本程序建的」时才删）
-  if ($recSettingsCreated -eq '1') {
-    if (Test-Path -LiteralPath $vddSettingsDir) {
-      Remove-Hardened $vddSettingsDir | Out-Null
-      Write-TeardownLog "vdd: settings dir removed: $vddSettingsDir"
-    } else {
-      Write-TeardownLog "vdd: settings dir already absent: $vddSettingsDir"
-    }
-  } else {
-    Write-TeardownLog "vdd: settings dir not created by us, left untouched: $vddSettingsDir"
-  }
-
-  # 6) 记录
+function Remove-VddRecordKey {
   try {
     $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
     $k = $base.OpenSubKey($vddRecordKey, $true)
@@ -323,81 +167,235 @@ if ($vddRec.Count -eq 0) {
       if ($empty) { $base.DeleteSubKeyTree('SOFTWARE\SunMoonLink', $false) }
     }
     $base.Close()
-  } catch {
-    Write-TeardownLog "WARN: remove vdd record failed: $($_.Exception.Message)"
-  }
-
-  # 7) 断言：设备 / 驱动包 / 证书 / 设置目录都必须没了（只断言记录过的那一份）
-  if ($recDev -and @(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -gt 0) {
-    Write-TeardownLog "ASSERT FAIL: vdd device still present: $recDev"
-    $vddAssertFail++
-  } else { Write-TeardownLog "ASSERT ok: vdd device absent" }
-  if ($recPub -and (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub"))) {
-    Write-TeardownLog "ASSERT FAIL: vdd driver package still in store: $recPub"
-    $vddAssertFail++
-  } else { Write-TeardownLog "ASSERT ok: vdd driver package absent from store" }
-  if ($recCerts.Count -gt 0) {
-    $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
-    $store.Open('ReadOnly')
-    $leftCerts = @($recCerts | Where-Object { $tp = $_; @($store.Certificates | Where-Object { $_.Thumbprint -eq $tp }).Count -gt 0 })
-    $store.Close()
-    if ($leftCerts.Count -gt 0) {
-      Write-TeardownLog ("ASSERT FAIL: vdd publisher cert(s) still trusted: " + ($leftCerts -join ', '))
-      $vddAssertFail++
-    } else { Write-TeardownLog "ASSERT ok: vdd publisher certs absent" }
-  }
-  if ($recSettingsCreated -eq '1') {
-    if (Test-Path -LiteralPath $vddSettingsDir) {
-      Write-TeardownLog "ASSERT FAIL: vdd settings dir still present: $vddSettingsDir"
-      $vddAssertFail++
-    } else { Write-TeardownLog "ASSERT ok: vdd settings dir absent" }
-  }
-  if ((Read-VddRecord).Count -gt 0) {
-    Write-TeardownLog "ASSERT FAIL: vdd record still present"
-    $vddAssertFail++
-  } else { Write-TeardownLog "ASSERT ok: vdd record absent" }
+  } catch { Write-TeardownLog "WARN: remove vdd record failed: $($_.Exception.Message)" }
 }
 
+function Test-CertThumb([string]$storeName, [string]$thumb) {
+  if (-not $thumb) { return $false }
+  $store = New-Object System.Security.Cryptography.X509Certificates.X509Store($storeName, 'LocalMachine')
+  $store.Open('ReadOnly')
+  $has = @($store.Certificates | Where-Object { $_.Thumbprint -ieq $thumb }).Count -gt 0
+  $store.Close()
+  return $has
+}
+
+function Remove-CertThumbs([string]$storeName, [string[]]$thumbs) {
+  $removed = @(); $absent = @()
+  if (-not $thumbs -or $thumbs.Count -eq 0) { return [pscustomobject]@{ Removed = $removed; Absent = $absent } }
+  $store = New-Object System.Security.Cryptography.X509Certificates.X509Store($storeName, 'LocalMachine')
+  $store.Open('ReadWrite')
+  try {
+    foreach ($tp in $thumbs) {
+      if (-not $tp) { continue }
+      $hit = @($store.Certificates | Where-Object { $_.Thumbprint -ieq $tp })
+      if ($hit.Count -eq 0) { $absent += $tp; continue }
+      foreach ($c in $hit) { $store.Remove($c) }
+      $removed += $tp
+    }
+  } finally { $store.Close() }
+  return [pscustomobject]@{ Removed = $removed; Absent = $absent }
+}
+
+function Test-InfBelongsTo([string]$publishedName, [string]$marker) {
+  if (-not $publishedName) { return $false }
+  $p = Join-Path $env:SystemRoot ("INF\$publishedName")
+  if (-not (Test-Path -LiteralPath $p)) { return $false }
+  try { $txt = [IO.File]::ReadAllText($p) } catch { return $false }
+  return ($txt -match ('(?i)' + [regex]::Escape($marker)))
+}
+
+function Get-DeviceInfName([string]$instanceId) {
+  $raw = ''
+  try { $raw = [string]@(Get-PnpDeviceProperty -InstanceId $instanceId -KeyName 'DEVPKEY_Device_DriverInfPath' -ErrorAction SilentlyContinue).Data } catch { }
+  if (-not $raw) {
+    try { $raw = [string]@(Get-CimInstance -ClassName Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { [string]$_.DeviceID -eq $instanceId } | Select-Object -First 1).InfName } catch { }
+  }
+  if ($raw) {
+    $leaf = [System.IO.Path]::GetFileName(($raw.Trim() -replace '/', '\'))
+    if ($leaf -match '(?i)^oem\d+\.inf$') { return $leaf }
+  }
+  return ''
+}
+
+$vddRec = Read-VddRecord
+if ($vddRec.Count -eq 0) {
+  Write-TeardownLog "vdd: 没有本程序安装记录（HKLM\$vddRecordKey），跳过；机器上其它虚拟显示器（含外部 ZakoVDD/MTT/GameViewer）一律保留"
+} elseif (([string]$vddRec['Source']) -ieq 'external' -or ([string]$vddRec['Stage']) -ieq 'external') {
+  # 外部安装（用户自装同款 ZakoVDD/外部 MTT 的最小登记）——设备、驱动包、证书、设置目录一概不删。
+  # 只删记录键；断言反过来做：记录该没，设备/原有设置目录/驱动包该在。
+  $recDev = [string]$vddRec['DeviceInstanceId']
+  Write-TeardownLog "vdd: external install record loaded (schema=$($vddRec['Schema']) stage=$($vddRec['Stage']) source=$($vddRec['Source']) device=$recDev): skip cleanup, keep device/driver/certs/settings untouched"
+  $settingsDirExistedBefore = Test-Path -LiteralPath $vddSettingsDir
+  Write-TeardownLog "vdd: pre-sample settings dir existed=$settingsDirExistedBefore ($vddSettingsDir)"
+  $deviceInfBefore = ''
+  if ($recDev) { $deviceInfBefore = Get-DeviceInfName $recDev }
+  Write-TeardownLog "vdd: pre-sample device inf usable='$deviceInfBefore'"
+  Remove-VddRecordKey
+  Write-TeardownLog "vdd: external install record removed, device and driver left as-is"
+  if (Test-VddRecordKeyExists) { Write-TeardownLog "ASSERT FAIL: vdd external record still present"; $vddAssertFail++ } else { Write-TeardownLog "ASSERT ok: vdd external record absent" }
+  if ($recDev -and @(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -gt 0) {
+    Write-TeardownLog "ASSERT ok: vdd external device still present: $recDev"
+  } else { Write-TeardownLog "ASSERT FAIL: vdd external device missing after uninstall: $recDev"; $vddAssertFail++ }
+  if ($settingsDirExistedBefore) {
+    if (Test-Path -LiteralPath $vddSettingsDir) { Write-TeardownLog "ASSERT ok: vdd settings dir still present: $vddSettingsDir" }
+    else { Write-TeardownLog "ASSERT FAIL: vdd settings dir missing after uninstall: $vddSettingsDir"; $vddAssertFail++ }
+  } else { Write-TeardownLog "vdd: settings dir 原本不存在，跳过存在性断言" }
+  if ($deviceInfBefore) {
+    if (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$deviceInfBefore")) { Write-TeardownLog "ASSERT ok: vdd external driver package still present: $deviceInfBefore" }
+    else { Write-TeardownLog "ASSERT FAIL: vdd external driver package missing after uninstall (inf='$deviceInfBefore')"; $vddAssertFail++ }
+  } else { Write-TeardownLog "vdd: 未能确认外部驱动包名，跳过断言" }
+} elseif (([string]$vddRec['Source']) -ieq 'ours' -and ([string]$vddRec['Driver']) -ieq 'ZakoVDD') {
+  # 本程序安装的 ZakoVDD：严格按记录清理，只删记录过的这一份
+  $recDev = [string]$vddRec['DeviceInstanceId']
+  $recPub = [string]$vddRec['PublishedName']
+  $recCerts = @($vddRec['AddedRootCertThumbs'] | Where-Object { $_ })
+  $recKids = @($vddRec['MonitorInstanceIds'] | Where-Object { $_ })
+  $recSettingsDir = [string]$vddRec['SettingsDir']; if (-not $recSettingsDir) { $recSettingsDir = (Join-Path $InstallDir 'config') }
+  $recSettingsFile = Join-Path $recSettingsDir 'vdd_settings.xml'
+  $recSettingsCreated = [string]$vddRec['SettingsCreated']
+  $recVddPathAdded = [string]$vddRec['VddPathAdded']
+  $recZakoTechExisted = [string]$vddRec['ZakoTechExisted']
+  Write-TeardownLog "vdd: ours ZakoVDD record loaded (schema=$($vddRec['Schema']) device=$recDev published=$recPub certThumbs=$($recCerts -join ',') settingsDir=$recSettingsDir settingsCreated=$recSettingsCreated vddPathAdded=$recVddPathAdded zakoTechExisted=$recZakoTechExisted)"
+
+  # 删设备前先取它实际绑定的 oemNN.inf（记录缺 PublishedName 时兜底：0.7-B0-R 测试记录没有此字段）
+  if (-not $recPub -and $recDev -and @(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -gt 0) {
+    $derived = Get-DeviceInfName $recDev
+    if ($derived -and (Test-InfBelongsTo $derived 'ZakoVDD')) { $recPub = $derived; Write-TeardownLog "vdd: PublishedName not in record, derived from device binding: $recPub" }
+    else { Write-TeardownLog "vdd: PublishedName not in record and could not derive a ZakoVDD package from device (derived='$derived')" }
+  }
+
+  # 1) 记录过的监视器子节点
+  foreach ($child in $recKids) {
+    if (@(Get-PnpDevice -InstanceId $child -ErrorAction SilentlyContinue).Count -eq 0) { Write-TeardownLog "vdd: recorded monitor node already gone: $child"; continue }
+    & $pnputilExe /remove-device $child 2>&1 | ForEach-Object { Write-TeardownLog "vdd: remove-device($child): $_" }
+    Write-TeardownLog "vdd: remove-device($child) rc=$LASTEXITCODE"
+  }
+
+  # 2) 记录过的设备实例（精确实例且硬件 ID 必须是 Root\ZakoVDD）
+  if ($recDev) {
+    $ent = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { [string]$_.PNPDeviceID -ieq $recDev } | Select-Object -First 1)
+    if ($ent.Count -eq 0) { Write-TeardownLog "vdd: recorded device already gone: $recDev" }
+    elseif ((@($ent[0].HardwareID) | Where-Object { $_ -ieq $VddHwid }).Count -eq 0) { Write-TeardownLog "vdd: recorded device $recDev does not carry $VddHwid, left untouched" }
+    else {
+      & $pnputilExe /remove-device $recDev 2>&1 | ForEach-Object { Write-TeardownLog "vdd: remove-device($recDev): $_" }
+      Write-TeardownLog "vdd: remove-device($recDev) rc=$LASTEXITCODE"
+      $sw = [Diagnostics.Stopwatch]::StartNew()
+      while (@(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -gt 0 -and $sw.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 300 }
+    }
+  }
+
+  # 3) 记录过的驱动包（Published Name 精确等值，且 INF 内容确认是 ZakoVDD）
+  if ($recPub) {
+    if (-not (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub"))) { Write-TeardownLog "vdd: driver package already absent from store: $recPub" }
+    elseif (-not (Test-InfBelongsTo $recPub 'ZakoVDD')) { Write-TeardownLog "vdd: recorded package $recPub content is not ZakoVDD, left untouched" }
+    else {
+      & $pnputilExe /delete-driver $recPub /uninstall /force 2>&1 | ForEach-Object { Write-TeardownLog "vdd: delete-driver($recPub): $_" }
+      Write-TeardownLog "vdd: delete-driver($recPub) rc=$LASTEXITCODE"
+    }
+  }
+
+  # 4) 本程序导入的 Root 证书（只按记录里的 AddedRootCertThumbs 精确指纹删；原来就有的不在记录里，不动）
+  if ($recCerts.Count -gt 0) {
+    $cr = Remove-CertThumbs 'Root' $recCerts
+    Write-TeardownLog ("vdd: root certs removed: " + ($cr.Removed -join ','))
+    if ($cr.Absent.Count -gt 0) { Write-TeardownLog ("vdd: root certs already absent: " + ($cr.Absent -join ',')) }
+  } else { Write-TeardownLog "vdd: no AddedRootCertThumbs recorded, no root cert removed" }
+
+  # 5) 设置文件：只在记录说 SettingsCreated=1 时删我们创建的那一个 vdd_settings.xml（不删整个 config 目录）
+  if ($recSettingsCreated -eq '1') {
+    if (Test-Path -LiteralPath $recSettingsFile) {
+      Remove-Item -LiteralPath $recSettingsFile -Force -ErrorAction SilentlyContinue
+      Write-TeardownLog "vdd: settings file removed: $recSettingsFile"
+    } else { Write-TeardownLog "vdd: settings file already absent: $recSettingsFile" }
+  } else {
+    Write-TeardownLog "vdd: SettingsCreated='$recSettingsCreated' != 1, vdd_settings.xml left untouched: $recSettingsFile"
+  }
+
+  # 6) VDDPATH：只回滚我们写入的值；ZakoTech 原来存在就不整棵删
+  if ($recVddPathAdded -eq '1') {
+    try {
+      $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+      $zk = $base.OpenSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $true)
+      if ($zk) {
+        $curPath = [string]$zk.GetValue('VDDPATH', '')
+        if ($curPath -ieq $recSettingsDir) { $zk.DeleteValue('VDDPATH', $false); Write-TeardownLog "vdd: VDDPATH value removed (was '$curPath')" }
+        else { Write-TeardownLog "vdd: VDDPATH current='$curPath' != recorded '$recSettingsDir', left untouched" }
+        $zk.Close()
+      } else { Write-TeardownLog "vdd: ZakoTech\ZakoDisplayAdapter key absent, nothing to rollback" }
+      if ($recZakoTechExisted -eq '0') {
+        try {
+          $zk2 = $base.OpenSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $false)
+          if ($zk2) { $empty2 = ($zk2.SubKeyCount -eq 0 -and $zk2.ValueCount -eq 0); $zk2.Close(); if ($empty2) { $base.DeleteSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $false); Write-TeardownLog "vdd: removed our empty ZakoDisplayAdapter key" } }
+          $zk3 = $base.OpenSubKey('SOFTWARE\ZakoTech', $false)
+          if ($zk3) { $empty3 = ($zk3.SubKeyCount -eq 0 -and $zk3.ValueCount -eq 0); $zk3.Close(); if ($empty3) { $base.DeleteSubKey('SOFTWARE\ZakoTech', $false); Write-TeardownLog "vdd: removed our empty ZakoTech key" } }
+        } catch { Write-TeardownLog "WARN: cleanup empty ZakoTech keys failed: $($_.Exception.Message)" }
+      } else { Write-TeardownLog "vdd: ZakoTech key existed before install (ZakoTechExisted=$recZakoTechExisted), kept" }
+      $base.Close()
+    } catch { Write-TeardownLog "WARN: rollback VDDPATH failed: $($_.Exception.Message)" }
+  } else { Write-TeardownLog "vdd: VDDPATH not added by us (VddPathAdded='$recVddPathAdded'), left untouched" }
+
+  # 7) 删记录
+  Remove-VddRecordKey
+
+  # 8) 断言：记录过的那一份必须没了
+  if ($recDev -and @(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -gt 0) { Write-TeardownLog "ASSERT FAIL: vdd device still present: $recDev"; $vddAssertFail++ } else { Write-TeardownLog "ASSERT ok: vdd device absent" }
+  if ($recPub -and (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub"))) { Write-TeardownLog "ASSERT FAIL: vdd driver package still in store: $recPub"; $vddAssertFail++ } else { Write-TeardownLog "ASSERT ok: vdd driver package absent from store" }
+  if ($recCerts.Count -gt 0) {
+    $leftCerts = @($recCerts | Where-Object { Test-CertThumb 'Root' $_ })
+    if ($leftCerts.Count -gt 0) { Write-TeardownLog ("ASSERT FAIL: vdd root cert(s) still present: " + ($leftCerts -join ', ')); $vddAssertFail++ } else { Write-TeardownLog "ASSERT ok: vdd root certs absent" }
+  }
+  if ($recSettingsCreated -eq '1') {
+    if (Test-Path -LiteralPath $recSettingsFile) { Write-TeardownLog "ASSERT FAIL: vdd settings file still present: $recSettingsFile"; $vddAssertFail++ } else { Write-TeardownLog "ASSERT ok: vdd settings file absent" }
+  }
+  if ($recVddPathAdded -eq '1') {
+    try {
+      $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+      $zk = $base.OpenSubKey('SOFTWARE\ZakoTech\ZakoDisplayAdapter', $false)
+      $leftPath = if ($zk) { [string]$zk.GetValue('VDDPATH', '') } else { '' }
+      if ($zk) { $zk.Close() }
+      $base.Close()
+      if ($leftPath -ieq $recSettingsDir) { Write-TeardownLog "ASSERT FAIL: VDDPATH still points to our dir: $leftPath"; $vddAssertFail++ } else { Write-TeardownLog "ASSERT ok: VDDPATH not pointing to our dir (value='$leftPath')" }
+    } catch { Write-TeardownLog "WARN: assert VDDPATH failed: $($_.Exception.Message)" }
+  }
+  if (Test-VddRecordKeyExists) { Write-TeardownLog "ASSERT FAIL: vdd record still present"; $vddAssertFail++ } else { Write-TeardownLog "ASSERT ok: vdd record absent" }
+} else {
+  # 其它/旧版本记录（如未迁移的旧 MTT 记录）：按外部保守处理，不删不改不写
+  Write-TeardownLog "vdd: record is neither ours ZakoVDD nor external (source='$($vddRec['Source'])' driver='$($vddRec['Driver'])' inf='$($vddRec['InfName'])'): conservative, leave record/device/driver/certs/settings untouched"
+}
 
 Write-TeardownLog "uninstall begin RemoveConfig=$([bool]$RemoveConfig) InstallDir=$InstallDir"
 if ($ModeReason) { Write-TeardownLog "uninstall mode: $ModeReason" }
 
-# ---------- 0.3-41 T0-4：虚拟显示助手服务：必须先停 + 删服务，再让后面删文件 ----------
-# 顺序不可颠倒：服务在跑时 $InstallDir\tools\vdd-assistant\VddAssistant.exe 被占用，文件删不干净。
-# 助手自带 --uninstall --keep-record：只删服务/管道/快照目录，保留 VDD 记录，因为后面的驱动卸载要靠记录定位设备。
-$assistantDir = Join-Path $InstallDir 'tools\vdd-assistant'
-$assistantExe = Join-Path $assistantDir 'VddAssistant.exe'
-if (Test-Path -LiteralPath $assistantExe) {
-  $out = & $assistantExe --uninstall --keep-record 2>&1 | Out-String
-  $rc = $LASTEXITCODE
-  foreach ($line in ($out -split "`r?`n")) { if ($line.Trim()) { Write-TeardownLog "assistant: $($line.Trim())" } }
-  Write-TeardownLog "assistant uninstall rc=$rc (keep-record: 记录留给驱动卸载用)"
-  if ($rc -ne 0) {
-    Write-TeardownLog "WARN: assistant uninstall returned rc=$rc, falling back to explicit sc delete"
-    & $scExe stop SMLVddAssistant | Out-Null
-    & $scExe delete SMLVddAssistant | Out-Null
-    Start-Sleep -Seconds 1
-  }
+# ---------- 0.7-B B5：VddAssistant 已退场；清旧版本残留（服务 / 数据目录 / 旧二进制）----------
+# 新安装不再装 SMLVddAssistant；这里兼容旧版本升级未清干净的残留，直接按服务名/已知路径清，不再调用旧 exe。
+$assistantSvc = Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue
+if ($assistantSvc) {
+  Write-TeardownLog "assistant legacy service found: status=$($assistantSvc.Status); stopping+deleting"
+  if ($assistantSvc.Status -ne 'Stopped') { & $scExe stop SMLVddAssistant | Out-Null; Write-TeardownLog "assistant sc stop rc=$LASTEXITCODE" }
+  $swStop = [Diagnostics.Stopwatch]::StartNew()
+  while ((Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) -and (Get-Service -Name 'SMLVddAssistant').Status -ne 'Stopped' -and $swStop.Elapsed.TotalSeconds -lt 15) { Start-Sleep -Milliseconds 300 }
+  & $scExe delete SMLVddAssistant | Out-Null
+  Write-TeardownLog "assistant sc delete rc=$LASTEXITCODE"
+  $swDel = [Diagnostics.Stopwatch]::StartNew()
+  while ((Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) -and $swDel.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 250 }
+  if (Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) {
+    Write-TeardownLog "ASSERT FAIL: assistant legacy service still present"
+    $vddAssertFail++
+  } else { Write-TeardownLog "ASSERT ok: assistant legacy service absent" }
 } else {
-  Write-TeardownLog "assistant binary not present at $assistantExe, skip"
+  Write-TeardownLog "assistant legacy service absent (VddAssistant retired in 0.7-B)"
 }
-# 0.3-41 修复：sc delete 是延迟生效的（服务会先进入标记删除状态），这里最多等 10s 再断言，
-# 避免把正常卸载判成残留；等不到才计失败。
-$swDel = [Diagnostics.Stopwatch]::StartNew()
-while ((Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) -and $swDel.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 250 }
-if (Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) {
-  Write-TeardownLog "ASSERT FAIL: assistant service still present"
-  $vddAssertFail++
-} else { Write-TeardownLog "ASSERT ok: assistant service absent" }
-$assistantData = 'C:\ProgramData\SunMoonLink\VddAssistant'
-if (Test-Path -LiteralPath $assistantData) {
-  Remove-Item -LiteralPath $assistantData -Recurse -Force -ErrorAction SilentlyContinue
+$assistantPaths = @(
+  'C:\ProgramData\SunMoonLink\VddAssistant',
+  (Join-Path $InstallDir 'tools\vdd-assistant'),
+  (Join-Path $InstallDir 'resources\vdd-assistant')
+)
+foreach ($ap in $assistantPaths) {
+  if (Test-Path -LiteralPath $ap) {
+    if (Remove-Hardened $ap) { Write-TeardownLog "assistant legacy residue removed: $ap" }
+    else { Write-TeardownLog "ASSERT FAIL: assistant legacy residue still present: $ap"; $vddAssertFail++ }
+  } else { Write-TeardownLog "assistant legacy residue absent: $ap" }
 }
-if (Test-Path -LiteralPath $assistantData) {
-  Write-TeardownLog "ASSERT FAIL: assistant data dir still present: $assistantData"
-  $vddAssertFail++
-} else { Write-TeardownLog "ASSERT ok: assistant data dir absent" }
-
 # ---------- 服务：停 -> 删（逻辑不动，0.1.3-07 验收过） ----------
 $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 if ($svc) {

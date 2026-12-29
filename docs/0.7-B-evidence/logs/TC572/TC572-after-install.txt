@@ -1,0 +1,90 @@
+=== SNAPSHOT TC572-after-install @ 2026-12-30T03:07:13.7494393+08:00 ===
+OS: Microsoft Windows NT 10.0.19045.0 Build=19045 User=L Admin=False
+--- VDD RECORD (HKLM\SOFTWARE\SunMoonLink\Vdd) ---
+  AddedRootCertThumbs = 0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+  DeviceInstanceId = ROOT\DISPLAY\0001
+  Driver = ZakoVDD
+  DriverVersion = 15.0.15.10
+  HardwareId = Root\ZakoVDD
+  InfName = ZakoVDD.inf
+  InstalledAt = 2026-12-30T03:07:03+08:00
+  InstalledBy = SunMoonLink installer 0.6.4-beta.2 (0.7-B)
+  PayloadKey = win10
+  PayloadVersion = 15.0.15.10
+  PublishedName = oem65.inf
+  Schema = 1
+  SettingsCreated = 1
+  SettingsDir = C:\Program Files\SunMoonLink\config
+  Source = ours
+  Stage = installed
+  VddPathAdded = 1
+  ZakoTechExisted = 0
+--- Zakotech registry ---
+  key: HKEY_LOCAL_MACHINE\SOFTWARE\ZakoTech\ZakoDisplayAdapter
+    VDDPATH = C:\Program Files\SunMoonLink\config
+--- VDD settings files ---
+  C:\VirtualDisplayDriver exists=True
+  C:\Program Files\SunMoonLink\config\vdd_settings.xml exists=True
+  C:\ProgramData\SunMoonLink\VddAssistant exists=False
+--- SERVICES ---
+  SunshineService: Status=Running StartMode=Auto Path="C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"
+  SMLVddAssistant: <absent>
+--- PNP DISPLAY DEVICES ---
+  PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10 | Status=Unknown | Class=Display | Friendly=Intel(R) UHD Graphics 730 | Ver=31.0.101.3430 | Inf=oem24.inf | Problem= | HW=PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C,PCI\VEN_8086&DEV_4682&SUBSYS_D0001458,PCI\VEN_8086&DEV_4682&CC_030000,PCI\VEN_8086&DEV_4682&CC_0300
+  PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10 | Status=OK | Class=Display | Friendly=Intel(R) UHD Graphics 730 | Ver=32.0.101.7088 | Inf=oem56.inf | Problem=0 | HW=PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C,PCI\VEN_8086&DEV_4692&SUBSYS_86941043,PCI\VEN_8086&DEV_4692&CC_030000,PCI\VEN_8086&DEV_4692&CC_0300
+  ROOT\DISPLAY\0000 | Status=OK | Class=Display | Friendly=GameViewer Virtual Display Adapter | Ver=15.6.5.199 | Inf=oem36.inf | Problem=0 | HW=Root\GameViewerIddDriver
+  ROOT\DISPLAY\0001 | Status=OK | Class=Display | Friendly=Zako Display Adapter | Ver=15.0.15.10 | Inf=oem65.inf | Problem=0 | HW=Root\ZakoVDD
+  ROOT\DISPLAY\0002 | Status=Error | Class=Display | Friendly=Virtual Display Driver | Ver=11.30.4.434 | Inf=oem73.inf | Problem=22 | HW=Root\MttVDD
+--- PNPUTIL DRIVERS (MttVDD/ZakoVDD/MTT) ---
+Published Name:     oem73.inf
+Original Name:      mttvdd.inf
+Provider Name:      MikeTheTech
+Class Name:         Display adapters
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     12/24/2024 11.30.4.434
+Signer Name:        SignPath Foundation
+
+Published Name:     oem65.inf
+Original Name:      zakovdd.inf
+Provider Name:      ZakoTech
+Class Name:         Display adapters
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     09/22/2026 15.0.15.10
+Signer Name:        WDKTestCert mohaha,133884961232351780
+
+--- CERT STORES ---
+  [Root]
+    0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B | CN="WDKTestCert mohaha,133884961232351780"
+    1AA66C51016DF16BEA74B8D6CFB12D91DCC5B230 | CN="WDKTestCert runneradmin,134250418721461222"
+  [TrustedPublisher]
+    0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B | CN="WDKTestCert mohaha,133884961232351780"
+    1AA66C51016DF16BEA74B8D6CFB12D91DCC5B230 | CN="WDKTestCert runneradmin,134250418721461222"
+--- SCREENS ---
+  System.Windows.Forms.Screen count=1
+    \\.\DISPLAY1 Primary=True Bounds={X=0,Y=0,Width=1920,Height=1080}
+  Win32_DesktopMonitor count=4
+--- CONFIG (output_name / vdd_*) ---
+  file: C:\Program Files\SunMoonLink\config\sunshine.conf
+    config backup files: sunshine.conf
+--- INSTALL DIR VDD TREE ---
+  esources\vdd\LICENSE-ZakoVDD.txt 1072
+  esources\vdd\manifest.json 5245
+  esources\vdd\tools\nefcon-LICENSE.txt 1096
+  esources\vdd\tools\nefconw.exe 1013624
+  esources\vdd\win10\vdd_settings.xml 4492
+  esources\vdd\win10\zakovdd.cat 2443
+  esources\vdd\win10\ZakoVDD.cer 786
+  esources\vdd\win10\ZakoVDD.dll 373536
+  esources\vdd\win10\ZakoVDD.inf 4146
+  esources\vdd\win11\vdd_settings.xml 4500
+  esources\vdd\win11\VkLayer_zako_virtual_hdr.json 490
+  esources\vdd\win11\vulkan_hdr_probe.exe 334848
+  esources\vdd\win11\zako_vulkan_hdr_bridge.dll 247296
+  esources\vdd\win11\zakovdd.cat 2443
+  esources\vdd\win11\ZakoVDD.cer 786
+  esources\vdd\win11\ZakoVDD.dll 407104
+  esources\vdd\win11\ZakoVDD.inf 1943
+--- HOST API /api/vdd/status ---
+  HTTP 200 {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}

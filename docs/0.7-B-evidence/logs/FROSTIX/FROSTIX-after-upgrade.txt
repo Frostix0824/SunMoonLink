@@ -1,0 +1,83 @@
+=== SNAPSHOT FROSTIX-after-upgrade @ 2026-12-30T03:05:12.3886185+08:00 ===
+OS: Microsoft Windows NT 10.0.22631.0 Build=22631 User=Frostix Admin=True
+--- VDD RECORD (HKLM\SOFTWARE\SunMoonLink\Vdd) ---
+  DeviceInstanceId = ROOT\DISPLAY\0000
+  Driver = ZakoVDD
+  HardwareId = Root\ZakoVDD
+  InstalledAt = 2026-12-30T03:04:46+08:00
+  InstalledBy = SunMoonLink installer (0.7-B external pre-existing detection)
+  Schema = 1
+  Source = external
+  Stage = external
+--- Zakotech registry ---
+  key: HKEY_LOCAL_MACHINE\SOFTWARE\ZakoTech\ZakoDisplayAdapter
+    VDDPATH = D:\software\Sunshine\config
+--- VDD settings files ---
+  C:\VirtualDisplayDriver exists=False
+  C:\Program Files\SunMoonLink\config\vdd_settings.xml exists=False
+  C:\ProgramData\SunMoonLink\VddAssistant exists=False
+--- SERVICES ---
+  SunshineService: Status=Running StartMode=Auto Path="C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"
+  SMLVddAssistant: <absent>
+--- PNP DISPLAY DEVICES ---
+  PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA&REV_A1\4&D0BDF66&0&0009 | Status=OK | Class=Display | Friendly=NVIDIA GeForce RTX 4060 Laptop GPU | Ver=32.0.16.2140 | Inf=oem60.inf | Problem=0 | HW=PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA&REV_A1,PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA,PCI\VEN_10DE&DEV_28E0&CC_030000,PCI\VEN_10DE&DEV_28E0&CC_0300
+  ROOT\DISPLAY\0000 | Status=OK | Class=Display | Friendly=Zako Display Adapter | Ver=100.0.18.2 | Inf=oem80.inf | Problem=0 | HW=Root\ZakoVDD
+  ROOT\DISPLAY\0001 | Status=OK | Class=Display | Friendly=GameViewer Virtual Display Adapter | Ver=15.6.5.199 | Inf=oem2.inf | Problem=0 | HW=Root\GameViewerIddDriver
+--- PNPUTIL DRIVERS (MttVDD/ZakoVDD/MTT) ---
+Published Name:     oem82.inf
+Original Name:      mttvdd.inf
+Provider Name:      MikeTheTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     12/24/2024 11.30.4.434
+Signer Name:        SignPath Foundation
+
+Published Name:     oem80.inf
+Original Name:      zakovdd.inf
+Provider Name:      ZakoTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     10/27/2026 100.0.18.2
+Signer Name:        WDKTestCert mohaha,133884961232351780
+
+--- CERT STORES ---
+  [Root]
+    0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B | CN="WDKTestCert mohaha,133884961232351780"
+    1AA66C51016DF16BEA74B8D6CFB12D91DCC5B230 | CN="WDKTestCert runneradmin,134250418721461222"
+    58BE77B873ECCD9DEFD5587FEF11A6B4D0C73C0E | CN="WDKTestCert mohaha,133692379803635401"
+    7E6AAE0791DBE61377BD666EFDEB18EA9DF7650F | E=contact@mikethetech.com, CN=Virtual Display Driver, OU=Development, O=MikeTheTech, L=Salinas, S=CA, C=US
+  [TrustedPublisher]
+    0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B | CN="WDKTestCert mohaha,133884961232351780"
+    1AA66C51016DF16BEA74B8D6CFB12D91DCC5B230 | CN="WDKTestCert runneradmin,134250418721461222"
+    58BE77B873ECCD9DEFD5587FEF11A6B4D0C73C0E | CN="WDKTestCert mohaha,133692379803635401"
+    7E6AAE0791DBE61377BD666EFDEB18EA9DF7650F | E=contact@mikethetech.com, CN=Virtual Display Driver, OU=Development, O=MikeTheTech, L=Salinas, S=CA, C=US
+--- SCREENS ---
+  System.Windows.Forms.Screen count=2
+    \\.\DISPLAY1 Primary=True Bounds={X=0,Y=0,Width=2560,Height=1440}
+    \\.\DISPLAY2 Primary=False Bounds={X=-2560,Y=0,Width=1707,Height=1067}
+  Win32_DesktopMonitor count=3
+--- CONFIG (output_name / vdd_*) ---
+  file: C:\Program Files\SunMoonLink\config\sunshine.conf
+    config backup files: sunshine.conf
+--- INSTALL DIR VDD TREE ---
+  esources\vdd\LICENSE-ZakoVDD.txt 1072
+  esources\vdd\manifest.json 5245
+  esources\vdd\tools\nefcon-LICENSE.txt 1096
+  esources\vdd\tools\nefconw.exe 1013624
+  esources\vdd\win10\vdd_settings.xml 4492
+  esources\vdd\win10\zakovdd.cat 2443
+  esources\vdd\win10\ZakoVDD.cer 786
+  esources\vdd\win10\ZakoVDD.dll 373536
+  esources\vdd\win10\ZakoVDD.inf 4146
+  esources\vdd\win11\vdd_settings.xml 4500
+  esources\vdd\win11\VkLayer_zako_virtual_hdr.json 490
+  esources\vdd\win11\vulkan_hdr_probe.exe 334848
+  esources\vdd\win11\zako_vulkan_hdr_bridge.dll 247296
+  esources\vdd\win11\zakovdd.cat 2443
+  esources\vdd\win11\ZakoVDD.cer 786
+  esources\vdd\win11\ZakoVDD.dll 407104
+  esources\vdd\win11\ZakoVDD.inf 1943
+--- HOST API /api/vdd/status ---
+  HTTP 200 {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}

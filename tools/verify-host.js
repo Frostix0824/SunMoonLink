@@ -432,7 +432,166 @@ function assertNoWebUi() {
 }
 
 assertNoWebUi();
+
+/* ═══════════ D. 0.7-B 随包 ZakoVDD 载荷 / MIT 许可 / 无 MTT 与 VddAssistant ═══════════ */
+const VDD_TAG = '[vdd-check]';
+const VDD_MANIFEST_REL = 'tools/vdd-manifest.json';
+const VDD_SRC_DIR = path.join(repoRoot, 'installer', 'vdd');
+const VDD_PKG_DIR = path.join(repoRoot, 'dist', 'win-unpacked', 'resources', 'vdd');
+
+function failVdd(lines) {
+  console.error(VDD_TAG + ' FAIL ' + lines[0]);
+  for (const l of lines.slice(1)) console.error(VDD_TAG + '      ' + l);
+  console.error(VDD_TAG + ' 已中止出包：随包 VDD 载荷/许可校验没通过，安装包没有开始生成。');
+  process.exit(1);
+}
+
+function loadVddManifest() {
+  let m;
+  try {
+    m = JSON.parse(fs.readFileSync(path.join(repoRoot, VDD_MANIFEST_REL), 'utf8'));
+  } catch (e) {
+    failVdd(['读不出清单 ' + VDD_MANIFEST_REL + '：' + e.message]);
+  }
+  const lines = [];
+  if (Number(m.schema) !== 2) lines.push('清单 schema=' + m.schema + '（期望 2）');
+  if (!/^MIT$/i.test(String((m.license || {}).id || ''))) lines.push('清单 license.id 不是 MIT');
+  if (!/Copyright \(c\) 2024 Virtual Display/.test(String((m.license || {}).copyright || ''))) lines.push('清单 license.copyright 缺 Copyright (c) 2024 Virtual Display');
+  for (const key of ['win11', 'win10']) {
+    const p = (m.payloads || {})[key];
+    if (!p) { lines.push('清单缺 payloads.' + key); continue; }
+    if (String(p.provider) !== 'ZakoTech') lines.push(key + ' provider 不是 ZakoTech');
+    const names = (p.files || []).map((f) => String(f.relPath).replace(/\\/g, '/').split('/').pop());
+    for (const req of ['ZakoVDD.inf', 'ZakoVDD.dll', 'zakovdd.cat', 'ZakoVDD.cer']) {
+      if (!names.includes(req)) lines.push(key + ' 缺必需文件 ' + req);
+    }
+  }
+  if (lines.length) failVdd(['' + VDD_MANIFEST_REL + ' 校验失败', ...lines]);
+  return m;
+}
+
+function readTextAuto(p) {
+  const buf = fs.readFileSync(p);
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return buf.slice(2).toString('utf16le');
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) return Buffer.from(buf.slice(2)).swap16().toString('utf16le');
+  return buf.toString('utf8').replace(/^\uFEFF/, '');
+}
+
+function verifyVddTree(rootDir, manifest, where) {
+  const lines = [];
+  const checkFile = (rel, bytes, sha, label) => {
+    const p = path.join(rootDir, rel);
+    if (!fs.existsSync(p)) { lines.push(label + ' 缺失：' + rel); return; }
+    const st = fs.statSync(p);
+    const got = sha256(p);
+    if (st.size !== bytes || got !== String(sha).toUpperCase()) {
+      lines.push(label + ' 不一致：' + rel + ' 期望 ' + bytes + ' B/' + sha + '，实际 ' + st.size + ' B/' + got);
+    }
+  };
+  const lic = manifest.license || {};
+  checkFile(lic.relPath, lic.bytes, lic.sha256, 'LICENSE');
+  const licPath = path.join(rootDir, String(lic.relPath || ''));
+  if (fs.existsSync(licPath)) {
+    const txt = fs.readFileSync(licPath, 'utf8');
+    if (!/MIT License/.test(txt) || !/Copyright \(c\) 2024 Virtual Display/.test(txt)) {
+      lines.push('LICENSE 文本缺 MIT License 或 Copyright (c) 2024 Virtual Display');
+    }
+  }
+  for (const t of manifest.tools || []) checkFile(t.relPath, t.bytes, t.sha256, 'tool');
+  for (const key of ['win11', 'win10']) {
+    const p = manifest.payloads[key];
+    for (const f of p.files) checkFile(f.relPath, f.bytes, f.sha256, key);
+    const infPath = path.join(rootDir, p.dir, 'ZakoVDD.inf');
+    if (fs.existsSync(infPath)) {
+      const m = readTextAuto(infPath).match(/^\s*DriverVer\s*=\s*[^,\r\n]*,\s*([^\r\n]+)/im);
+      const ver = m ? m[1].trim() : '';
+      if (ver !== String(p.driverVersion)) lines.push(key + ' INF DriverVer=' + ver + ' != manifest ' + p.driverVersion);
+    }
+  }
+  // 目录里不允许出现任何 MTT / VddAssistant 残留（白名单之外的文件也算）
+  const allowed = new Set();
+  for (const f of [...(manifest.tools || []), ...manifest.payloads.win11.files, ...manifest.payloads.win10.files]) {
+    allowed.add(String(f.relPath).replace(/\\/g, '/').toLowerCase());
+  }
+  allowed.add(String(lic.relPath).toLowerCase());
+  if (where === 'packaged') allowed.add('manifest.json');
+  else allowed.add('manifest.json');
+  allowed.add('tools/nefcon-license.txt');
+  const walk = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) { walk(full); continue; }
+      const rel = path.relative(rootDir, full).replace(/\\/g, '/');
+      if (/^MttVDD/i.test(ent.name) || /VddAssistant/i.test(ent.name)) lines.push('发现禁止的旧组件文件：' + rel);
+      else if (!allowed.has(rel.toLowerCase())) lines.push('发现清单外文件：' + rel);
+    }
+  };
+  walk(rootDir);
+  if (lines.length) failVdd([where + ' 随包 VDD 目录校验失败：' + rootDir, ...lines]);
+  const total = (manifest.payloads.win11.files.length + manifest.payloads.win10.files.length + (manifest.tools || []).length + 1);
+  if (!quiet) console.log(VDD_TAG + ' OK ' + where + ' 随包 ZakoVDD 校验通过：win11=' + manifest.payloads.win11.driverVersion + '(' + manifest.payloads.win11.files.length + ' files) win10=' + manifest.payloads.win10.driverVersion + '(' + manifest.payloads.win10.files.length + ' files) + MIT LICENSE；共 ' + total + ' 项 bytes+sha256 一致，无 MttVDD/VddAssistant');
+}
+
+function findForbiddenLegacyInPackaged() {
+  const rootDir = path.join(repoRoot, 'dist', 'win-unpacked');
+  if (!fs.existsSync(rootDir)) failVdd(['找不到打包产物目录：dist/win-unpacked（--check-packaged 要在 electron-builder --dir 之后跑）']);
+  const hits = [];
+  const walk = (dir) => {
+    let ents = [];
+    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const ent of ents) {
+      const full = path.join(dir, ent.name);
+      const rel = path.relative(rootDir, full).replace(/\\/g, '/');
+      if (ent.isDirectory()) {
+        if (ent.name.toLowerCase() === 'vdd-assistant') hits.push(rel + '/');
+        walk(full);
+      } else if (/^MttVDD/i.test(ent.name) || /^VddAssistant\.exe$/i.test(ent.name)) {
+        hits.push(rel);
+      }
+    }
+  };
+  walk(rootDir);
+  if (hits.length) failVdd(['打包产物里出现旧组件（0.7-B 起包内只允许 ZakoVDD，不得含 MTT / VddAssistant）', ...hits]);
+}
+
+function checkVddSource() {
+  const m = loadVddManifest();
+  verifyVddTree(VDD_SRC_DIR, m, 'source');
+  // package.json 不得再引用 VddAssistant 载荷
+  const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+  const extra = ((pkg.build && pkg.build.extraFiles) || []).map((e) => String(e.from || '') + ' -> ' + String(e.to || '')).join('\n');
+  if (/vdd-assistant|VddAssistant/i.test(extra)) failVdd(['package.json build.extraFiles 仍引用 VddAssistant 载荷']);
+  if (process.argv.includes('--check-packaged')) return m;
+  return m;
+}
+
+function checkVddPackaged(m) {
+  // 1) 打包产物根目录/任意目录不得有 MttVDD 或 VddAssistant
+  findForbiddenLegacyInPackaged();
+  // 2) resources/vdd 树按清单逐文件校验
+  if (!fs.existsSync(VDD_PKG_DIR)) failVdd(['打包产物缺 resources/vdd 目录：' + VDD_PKG_DIR]);
+  const srcManifest = path.join(repoRoot, VDD_MANIFEST_REL);
+  const pkgManifest = path.join(VDD_PKG_DIR, 'manifest.json');
+  if (!fs.existsSync(pkgManifest)) failVdd(['打包产物缺 resources/vdd/manifest.json']);
+  if (sha256(srcManifest) !== sha256(pkgManifest)) failVdd(['包里 resources/vdd/manifest.json 与仓库 tools/vdd-manifest.json 不一致']);
+  verifyVddTree(VDD_PKG_DIR, m, 'packaged');
+  // 3) 包内 sunshine.exe 也必须等于 host-manifest active（release-0.4-50）
+  const hm = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const active = (hm.entries || []).find((e) => e.id === hm.active);
+  if (!active) failVdd(['host-manifest active 条目不存在：' + hm.active]);
+  const pkgBin = path.join(repoRoot, 'dist', 'win-unpacked', 'sunshine.exe');
+  if (!fs.existsSync(pkgBin)) failVdd(['打包产物缺 sunshine.exe（dist/win-unpacked/sunshine.exe）']);
+  const pSize = fs.statSync(pkgBin).size;
+  const pSha = sha256(pkgBin);
+  if (pSize !== active.bytes || pSha !== String(active.sha256).toUpperCase()) {
+    failVdd(['包装进包里的 sunshine.exe 与 host-manifest active=' + active.id + ' 不符', '期望 ' + active.bytes + ' / ' + active.sha256, '实际 ' + pSize + ' / ' + pSha]);
+  }
+  if (!quiet) console.log(TAG + ' OK packaged host 二进制与清单 active=' + active.id + '（' + active.applicableVersion + '）一致 size=' + fmt(pSize) + ' sha256=' + pSha);
+}
+
+const vddManifest = checkVddSource();
 if (process.argv.includes('--check-packaged')) {
+  checkVddPackaged(vddManifest);
   checkPackaged(trackedTemplate);
 } else {
   checkBinary();

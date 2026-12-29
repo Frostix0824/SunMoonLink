@@ -18,8 +18,8 @@
   "scripts": {
     "dev": "electron .",
     "start": "electron .",
-    "pack": "node tools/apply-vendor-patches.js && node tools/build-vdd-assistant.js && node tools/verify-host.js && electron-builder --dir && node tools/verify-host.js --check-packaged && node tools/build-vdd-assistant.js --check-packed dist/win-unpacked",
-    "dist": "node tools/apply-vendor-patches.js && node tools/build-vdd-assistant.js && node tools/verify-host.js && electron-builder --dir && node tools/verify-host.js --check-packaged && node tools/build-vdd-assistant.js --check-packed dist/win-unpacked && electron-builder --win nsis && node tools/build-vdd-assistant.js --check-packed dist/win-unpacked",
+    "pack": "node tools/apply-vendor-patches.js && node tools/verify-host.js && electron-builder --dir && node tools/verify-host.js --check-packaged",
+    "dist": "node tools/apply-vendor-patches.js && node tools/verify-host.js && electron-builder --dir && node tools/verify-host.js --check-packaged && electron-builder --win nsis && node tools/verify-host.js --check-packaged",
     "vendor:patch": "node tools/apply-vendor-patches.js",
     "vendor:check": "node tools/apply-vendor-patches.js --check",
     "host:verify": "node tools/verify-host.js",
@@ -83,20 +83,16 @@
         "filter": [
           "**/*",
           "!*.bak*",
-          "!*.bak-*"
+          "!*.bak-*",
+          "!MttVDD*",
+          "!**/MttVDD*",
+          "!VDD-LICENSE.txt",
+          "!**/VddAssistant*"
         ]
       },
       {
         "from": "tools/vdd-manifest.json",
         "to": "resources/vdd/manifest.json"
-      },
-      {
-        "from": "tools/vdd-assistant/VddAssistant.exe",
-        "to": "resources/vdd-assistant/VddAssistant.exe"
-      },
-      {
-        "from": "tools/vdd-assistant/vddc.ps1",
-        "to": "resources/vdd-assistant/vddc.ps1"
       }
     ],
     "afterPack": "build/afterPack.js",
