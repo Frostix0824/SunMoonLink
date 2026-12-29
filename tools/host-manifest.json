@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "release-0.4-50",
-  "activeWhy": "0.7-B0：主机守卫改为只认随包 ZakoVDD（记录键契约 Stage=installed/Source=ours/Driver=ZakoVDD/HardwareId=Root\\ZakoVDD/InfName=ZakoVDD.inf + 健康且 ping 通的 Root\\ZakoVDD 适配器），不再凭旧 MTT 记录或创建前枚举 Zako 显示器判定；只销毁/改模式本会话创建的 Zako 屏，既存外部 Zako 屏拒绝接管；旧 /sml/vdd/* 七条路由与 sml/vdd_extend.* 退场，旧 vdd_* 配置键忽略告警，旧 MTT output_name 回退主显示器。上一份 release-0.4-49 原样保留。",
+  "active": "release-0.4-51",
+  "activeWhy": "0.7-B1：主机 /displays（配对 mTLS）每屏新增 current_mode:{width,height,refresh_hz} 或 null，取自官方 display_device::get_current_display_modes（与 /serverinfo FsDisplayModes 同源，刷新率同口径整数截断 Hz），按 device_id 逐屏对应、主屏仍以 is_primary 为准；现有字段与路由、/api/config 仅本机 token、489xx/管理面/配对/外壳均未动；客户端运行时未改（0.7-C 随后重发）。上一份 release-0.4-50 原样保留。",
   "updatedAt": "2026-12-30",
   "entries": [
+    {
+      "id": "release-0.4-51",
+      "applicableVersion": "0.4-51 /displays 每屏当前模式上报（current_mode：width/height/refresh_hz）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 311637623,
+      "sha256": "B5E89357E520673FC907905E59FA71B66921680B5D2E807360558B502AD5F3B7",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.4-51",
+        "versionStamp": "2026.1230.035215.5e9826d1.杂鱼（构建 configure 时基线 5e9826d1 工作区含本卡改动 dirty=1，提交后未重跑 configure；勿用版本串识别内核）",
+        "commit": "f576570037cdab0b4755eac6b96e03a451a9bf55",
+        "commitRepo": "Sunshine-Foundation（sml-base：0.7-B1 /displays 每屏补 current_mode，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-30 03:52:53",
+        "copiedIntoRepo": "2026-12-30"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；相对 release-0.4-50 只改 src/nvhttp/display_scale.cpp（新增 current_modes_by_device/current_mode_field，build_windows_displays 逐屏写 current_mode；inactive 设备为 null）与 src/nvhttp/display_control.cpp（非 Windows 分支 current_mode=null）：/displays 每项新增 current_mode:{width,height,refresh_hz}（取该 device_id 当前 source mode：宽高取 source mode、刷新率取 targetInfo.refreshRate，与 /serverinfo FsDisplayModes 同源同口径 numerator/denominator 整数截断 Hz），读不到为 null 不填默认；is_primary 等现有字段与响应结构不变；未动解码/编码/音频/输入/FEC/489xx/管理面/配对/外壳/守卫。"
+      },
+      "evidence": "与 D:\\dev_fork\\Sunshine-Foundation 在 f576570037cdab0b4755eac6b96e03a451a9bf55 的 build\\sunshine.exe 同 size 同 SHA256（311,637,623 / B5E89357…2AD5F3B7）；构建日志 docs/0.7-B1-evidence/build/；FROSTIX 双屏实测（DISPLAY1 主屏 2560x1440@180、DISPLAY2 2560x1600@180）见 docs/0.7-B1-evidence/logs/03-new-0.4-51-displays.json 与 02-system-screens.json；汇总见 docs/0.7-B1-evidence/结论.md。"
+    },
     {
       "id": "release-0.4-50",
       "applicableVersion": "0.4-50 虚拟屏按会话创建/释放（只认随包 ZakoVDD + 只销毁本会话创建的屏，旧 /sml/vdd 退场）",
