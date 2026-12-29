@@ -1,0 +1,37 @@
+Host cursor trace stats (derived from d2_host_trace.csv)
+NOTE: This measurement was taken in the ONLY locked state reachable on 0.6.3-beta.1: mouseMode=host (使用被控端鼠标 / absolute-locked).
+      The card's requested state (smart + Ctrl+Alt+Shift+Z -> decision=relative reason=locked_keep_relative) does NOT exist on this build; see README section d2.
+trace: samples=11000 duration=109999 ms poll_interval_target=10 ms
+sweep window: elapsed_ms 18104 .. 94145  (~76 s)
+sweeps detected=20 (10 round trips, alternating R/L), y constant=721 during sweep
+
+k  dir  e0(ms)  e1(ms)  dur(ms)  from  to    samples  maxBack(px)  nonMono  maxStep(px)
+1  R     18104   21814    3710    1 2552     372           0        0         20
+2  L     21814   25634    3820 2552    1     383           0        0         12
+3  R     25634   29414    3780    1 2552     379           0        0         12
+4  L     29414   33224    3810 2552    1     382           0        0         12
+5  R     33224   37004    3780    1 2552     379           0        0         12
+6  L     37004   40824    3820 2552    1     383           0        0         12
+7  R     40824   44594    3770    1 2552     378           0        0         12
+8  L     44594   48415    3821 2552    1     383           0        0         12
+9  R     48415   52195    3780    1 2552     379           0        0         12
+10 L     52195   56185    3990 2552    1     400           0        0         12
+11 R     56185   59955    3770    1 2552     378           0        0         12
+12 L     59955   63775    3820 2552    1     383           0        0         12
+13 R     63775   67555    3780    1 2552     379           0        0         12
+14 L     67555   71365    3810 2552    1     382           0        0         12
+15 R     71365   75145    3780    1 2552     379           0        0         12
+16 L     75145   78955    3810 2552    1     382           0        0         12
+17 R     78955   82745    3790    1 2552     380           0        0         12
+18 L     82745   86555    3810 2552    1     382           0        0         12
+19 R     86555   90335    3780    1 2552     379           0        0         12
+20 L     90335   94145    3810 2552    1     382           0        0         12
+
+overall:
+  maxRebound(backward vs running extreme) = 0 px  (threshold >2px: none)
+  non-monotonic samples = 0
+  max single-sample step = 20 px
+  x range over whole trace = 1 .. 2552  (host screen 2560x1440, valid 0..2559)
+  every sweep covers full span 1 <-> 2552 (net 2551 px): True
+  boundary dwells (turnarounds, 30..2000ms): count=19  min=50ms  max=250ms  right(2552)=10  left(1)=9
+  max sampling gap during sweep = 11ms
