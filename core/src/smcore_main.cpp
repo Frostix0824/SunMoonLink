@@ -1575,8 +1575,41 @@ static LRESULT CALLBACK PictureWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             // 改成 HTCLIENT 后若让 overlay 自己激活，前景会落到本进程窗口，低级键盘钩子在
             // 同进程目标上收不到输入（实测），系统键捕获会失效。这里把前台还给宿主窗口并
             // 禁止 overlay 激活，既保持 Electron 的输入焦点，也让钩子能正常拦截。
+            // 0.6.4-D：不许静默失败——记录 SetForegroundWindow 是否成功；失败时走允许前台的兜底
+            // （AllowSetForegroundWindow + AttachThreadInput 附加当前前台线程 + BringWindowToTop）。
             HWND host = GetWindow(hwnd, GW_OWNER);
-            if (host && GetForegroundWindow() != host) SetForegroundWindow(host);
+            if (host && GetForegroundWindow() != host) {
+                HWND before = GetForegroundWindow();
+                SetLastError(0);
+                BOOL direct = SetForegroundWindow(host);
+                DWORD directErr = direct ? 0UL : (DWORD)GetLastError();
+                if (GetForegroundWindow() == host) {
+                    std::printf("  overlay FOCUS: 点击画面取前台 host=%p before=%p 直接SetForegroundWindow=%d(err=%lu) -> after=%p 结果=成功(直接)\n",
+                                (void*)host, (void*)before, (int)direct, (unsigned long)directErr,
+                                (void*)GetForegroundWindow());
+                    std::fflush(stdout);
+                } else {
+                    AllowSetForegroundWindow(ASFW_ANY);
+                    DWORD fgTid = 0;
+                    HWND fgNow = GetForegroundWindow();
+                    if (fgNow) fgTid = GetWindowThreadProcessId(fgNow, nullptr);
+                    const DWORD curTid = GetCurrentThreadId();
+                    BOOL attached = FALSE;
+                    if (fgTid && fgTid != curTid) attached = AttachThreadInput(curTid, fgTid, TRUE);
+                    BringWindowToTop(host);
+                    SetLastError(0);
+                    BOOL fbSet = SetForegroundWindow(host);
+                    DWORD fbErr = fbSet ? 0UL : (DWORD)GetLastError();
+                    if (attached) AttachThreadInput(curTid, fgTid, FALSE);
+                    const bool fbOk = (GetForegroundWindow() == host);
+                    std::printf("  overlay FOCUS: 点击画面取前台 host=%p before=%p 直接SetForegroundWindow=%d(err=%lu) -> 兜底 AllowSetForegroundWindow+AttachThreadInput=%d(fgTid=%lu) SetForegroundWindow=%d(err=%lu) -> after=%p 结果=%s\n",
+                                (void*)host, (void*)before, (int)direct, (unsigned long)directErr,
+                                (int)(attached != FALSE), (unsigned long)fgTid, (int)fbSet,
+                                (unsigned long)fbErr, (void*)GetForegroundWindow(),
+                                fbOk ? "成功(兜底)" : "失败");
+                    std::fflush(stdout);
+                }
+            }
             return MA_NOACTIVATE;
         }
         case WM_NCHITTEST: {

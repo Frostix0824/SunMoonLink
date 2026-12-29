@@ -616,6 +616,34 @@ bool InputPump::Active() const {
     return hostPid != 0 && hostPid == fgPid;
 }
 
+// 0.6.4-D：键盘放行判据（替代 0.6.4-A 的 Active() || MouseCanAct()）。
+//   1) 窗口前台（Active()：前台是宿主 Electron 进程或 overlay 自己）→ 放行；
+//   2) 兜底口径（第 4 步前台获取在某些环境仍拿不到前台时）：只允许「前台为空 / 桌面 / 任务栏 / 本程序」，
+//      前台是任何第三方应用（记事本、浏览器…）时一律不转发。
+// MouseCanAct() 只表示「鼠标能否操作画面」，不参与键盘放行——光标停在画面内、前台是别的应用时
+// 键盘必须一个字节都不发（否则输入既进前台应用又进被控端 = 双发）。
+bool InputPump::KeyboardAllowed() const {
+    if (Active()) return true;
+    if (!overlay_ || !host_) return false;
+    if (connected_ && !connected_->load()) return false;
+    if (!IsWindowVisible(overlay_)) return false;
+    const HWND fg = GetForegroundWindow();
+    if (!fg) return true;  // 前台为空
+    DWORD hostPid = 0, fgPid = 0;
+    GetWindowThreadProcessId(host_, &hostPid);
+    GetWindowThreadProcessId(fg, &fgPid);
+    // 本程序（宿主 Electron 进程 / overlay 自己 / 其它同进程窗口）
+    if (fg == overlay_ || (hostPid != 0 && fgPid == hostPid) || fgPid == GetCurrentProcessId()) return true;
+    // 桌面 / 任务栏（前后台切换瞬间或点桌面时前台可能是这些壳窗口）
+    wchar_t cls[64]{};
+    if (GetClassNameW(fg, cls, 64) > 0) {
+        if (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 ||
+            wcscmp(cls, L"Shell_TrayWnd") == 0 || wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0)
+            return true;
+    }
+    return false;
+}
+
 bool InputPump::MouseCanAct() const {
     if (!renderer_) return false;
     if (paused_ && paused_->load()) return false;
@@ -626,7 +654,8 @@ bool InputPump::MouseCanAct() const {
     POINT p{};
     if (!GetCursorPos(&p)) return false;
     // 0.6.4-A：若前台是别的应用，且光标正落在那个前台窗口的矩形里，说明用户人已经在别的
-    // 应用里（真失焦），不算画面可用——键盘闸 Active() || MouseCanAct() 下仍一个字节都不发。
+    // 应用里，不算画面可用。0.6.4-D：此判据只服务于「鼠标能否操作画面」/ HUD mouse=，
+    // 不再承担键盘失焦保护（键盘只认 Active()/KeyboardAllowed()，前台是第三方一律不转发）。
     // 不用 WindowFromPoint 判归属：overlay 是 WS_EX_TRANSPARENT，会被跳过，且桌面其它窗口
     // （安装器弹窗等）会干扰命中；这里只看前台窗口矩形，前台仍是我们（Electron/overlay）时直接放行。
     {
@@ -649,6 +678,7 @@ bool InputPump::MouseCanAct() const {
 
 // 0.6.1：现在只用于日志回显「光标在不在画面里」（门 接管=）。悬停接管已经删掉：
 // 窗口没有焦点时一个位置包都不发（口径 B），点击画面由画面窗自己取回焦点。
+// 0.6.4-D：MouseCanAct/HoverOnly 只服务鼠标能否操作画面与回显，不再参与键盘放行。
 bool InputPump::HoverOnly() const {
     if (lockApplied_.load()) return false;             // 锁定期间走相对模式，绝对位置一律不发
     return MouseCanAct();
@@ -891,6 +921,13 @@ void InputPump::EmitPageClick(bool down) {
     std::fflush(stdout);
 }
 
+// 0.6.4-D：画面内左键按下 → 通知 Electron 主进程 win.focus() 把宿主窗口拿回前台。
+// 与 uipage 分开：uipage 只给智能档/捕获入口做页面点击注入；uifocus 只负责前台获取。
+void InputPump::EmitFocusRequest() {
+    std::printf("uifocus down\n");
+    std::fflush(stdout);
+}
+
 InputPump::SmartDecision InputPump::EvalSmart(bool* fullOut, bool* cursorInOut, bool* focusedOut,
                                                bool* lockedOut, int* appOut, bool* clickedOut) const {
     SmartDecision d;
@@ -1013,7 +1050,9 @@ void InputPump::Tick() {
     // 给界面画「已释放 / 已恢复」HUD 反馈（含当前档位）。
     {
         const bool mouseOk = MouseCanAct();
-        const bool kbOk = Active() || mouseOk;
+        // 0.6.4-D：keyboard = 键盘放行判据 KeyboardAllowed()（窗口前台 Active()，或兜底口径的
+        // 前台为空/桌面/任务栏/本程序；前台是第三方应用恒为 0）。MouseCanAct 不再参与键盘。
+        const bool kbOk = KeyboardAllowed();
         const bool releasedNow = userReleasedInMode_;
         const int mmNow = mouseMode_.load();
         if (mouseOk != hudMouse_ || kbOk != hudKb_ || releasedNow != hudReleased_ ||
@@ -1298,15 +1337,15 @@ void InputPump::Tick() {
         flushBusy_.store(false);
     }
 
-    // 0.6.4-A 键盘闸：不再只认窗口前台——画面可用（MouseCanAct，光标所在处确实是我们露出的画面）
-    // 也转发键盘；两处都不成立（真失焦到别的应用 / 画面被别家盖住 / 最小化）仍然一个字节都不发，
-    // 并补松键盘，远端不能留着"某个键按着"的状态。
-    if (!(Active() || MouseCanAct())) {
+    // 0.6.4-D 键盘闸：恢复严格前台判据（Active() 或兜底口径 KeyboardAllowed：前台为空/桌面/任务栏/本程序）。
+    // 不再用 MouseCanAct() 放行键盘——光标停在画面内但前台是记事本/浏览器时必须补松并一个字节都不发，
+    // 否则输入同时进前台应用和被控端（双发）。MouseCanAct 只用于鼠标能否操作画面。
+    if (!KeyboardAllowed()) {
         ReleaseAllKeys("失焦");
         return;
     }
     if (!Active()) {
-        // 0.6.4-A：画面可用但窗口未在前台：键盘照转（OnKey 同判据），鼠标位置/按键保持原口径不发
+        // 兜底口径（前台为空/桌面/任务栏）：键盘照转（OnKey 同判据），鼠标位置/按键保持原口径不发
         //（不改鼠标三档行为），也不补松键盘。
         return;
     }
@@ -1407,6 +1446,13 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     const double nowMs = NowMs();
     const bool leftDownFlag = (flags & RI_MOUSE_LEFT_BUTTON_DOWN) != 0;
     const bool leftUpFlag = (flags & RI_MOUSE_LEFT_BUTTON_UP) != 0;
+    // 0.6.4-D：画面内左键按下（按几何判定，不看 Active）→ 通知 Electron 主进程 win.focus()
+    // 把宿主窗口拿回前台。各档位都发，不和 uipage（仅智能档/捕获入口的页面点击注入）混用。
+    if (leftDownFlag && !chromeOver_.load()) {
+        FrameMap fm{};
+        int fx0 = 0, fy0 = 0;
+        if (Target(&fm, &fx0, &fy0, /*allowOutside=*/false)) EmitFocusRequest();
+    }
     // 0.6.1：按键 / 滚轮都算本机鼠标输入活动，刷新空闲释放的时间戳（停手释放后一按键立刻恢复）。
     NoteInput();
 
@@ -1572,7 +1618,7 @@ void InputPump::HandleHookedKey(WPARAM wparam, bool up, bool ext) {
     const int vk = NormalizeVk(rawVk);
     if (!sysKeysCaptureActive_.load()) return;
     if (paused_ && paused_->load()) return;
-    if (watchOnly_.load() || !Active()) return;
+    if (watchOnly_.load() || !KeyboardAllowed()) return;
     if (up) {
         hookKeyDown_[vk] = false;
         if (IsWinKeyVk(rawVk)) winHeld_ = false;
@@ -1669,10 +1715,11 @@ void InputPump::OnKey(const RAWKEYBOARD& kb) {
         return;
     }
 
-    // 0.6.4-A：键盘闸=Active() || MouseCanAct()：窗口前台或画面可用即转发；
-    // 真失焦到别的应用（两处都不成立）仍一个字节都不发，收到的按下不记账，
+    // 0.6.4-D：键盘闸=KeyboardAllowed()（窗口前台 Active()；兜底只放行前台为空/桌面/任务栏/本程序）。
+    // 光标在画面内但前台是记事本/浏览器等第三方应用 → 一个字节都不发，收到的按下不记账，
     // 否则抬起时会对主机发一个"我们从来没按过"的 UP，某些游戏会当成一次真实输入。
-    if (!(Active() || MouseCanAct())) {
+    // MouseCanAct() 只表示鼠标能否操作画面，不参与键盘放行。
+    if (!KeyboardAllowed()) {
         if (!up) {
             std::lock_guard<std::mutex> g(stMu_);
             st_.inactive++;

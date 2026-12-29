@@ -169,6 +169,8 @@ private:
     void OnKey(const RAWKEYBOARD& kb);
     void HandleHookedKey(WPARAM wparam, bool up, bool ext);
     void EmitPageClick(bool down);
+    // 0.6.4-D：画面内左键按下 → 通知 Electron 主进程调用 win.focus() 把宿主窗口拿回前台。
+    void EmitFocusRequest();
     void EnterLock(bool centerCursor);
     void ExitLock(const char* why);
     // 任务 A：键盘状态（全部只在 input 线程读写）
@@ -182,9 +184,13 @@ private:
     void LogSmart(const SmartDecision& d, bool full, bool cursorIn, bool focused, bool locked, int app, bool clicked);
 
     bool Active() const;
+    // 0.6.4-D：键盘放行判据——只认窗口前台 Active()；兜底口径仅放行「前台为空 / 桌面 / 任务栏 / 本程序」，
+    // 前台是任何第三方应用（记事本、浏览器…）一律不转发。MouseCanAct 只用于鼠标能否操作画面，不参与键盘放行。
+    bool KeyboardAllowed() const;
     // 0.6.1：日志回显用——光标在不在画面里（悬停接管已删，它不再触发任何发送）。
     bool HoverOnly() const;
     // 界面状态提示用：光标在画面矩形里、没暂停（不看焦点）。描边亮 = 鼠标能操作，就靠它。
+    // 0.6.4-D：只用于鼠标能否操作画面与 HUD mouse=，不参与键盘放行（键盘只认 Active()/KeyboardAllowed）。
     bool MouseCanAct() const;
     bool Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const;
     void SendPosition(const FrameMap& map, int fx, int fy, bool force);

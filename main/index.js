@@ -1638,6 +1638,11 @@ function writeChromeOver(on) {
 function pageClickAtCursor(down) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   try {
+    // 0.6.4-D：点击画面时把宿主窗口真正拿回前台（Electron 侧 win.focus()）。
+    if (down) {
+      mainWindow.focus();
+      writeRenderLog(`PAGE focus down focused=${mainWindow.isFocused()}`);
+    }
     const wc = mainWindow.webContents;
     const b = mainWindow.getContentBounds();
     const pt = screen.getCursorScreenPoint();
@@ -1648,6 +1653,17 @@ function pageClickAtCursor(down) {
     writeRenderLog(`PAGE input ${down ? 'mouseDown' : 'mouseUp'} x=${x} y=${y} (screen ${pt.x},${pt.y})`);
   } catch (e) {
     writeRenderLog(`PAGE input error: ${e && e.message}`);
+  }
+}
+/* 0.6.4-D：core 画面窗收到画面内左键按下（任意档位）都会发一行 uifocus down；
+   主进程据此调用 mainWindow.focus() 把宿主窗口拿回前台，并记录结果（不许静默失败）。 */
+function pageFocusHost() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    mainWindow.focus();
+    writeRenderLog(`PAGE focus host (uifocus) focused=${mainWindow.isFocused()}`);
+  } catch (e) {
+    writeRenderLog(`PAGE focus host error: ${e && e.message}`);
   }
 }
 
@@ -3327,6 +3343,8 @@ function registerIpc() {
         // 0.6-B1：画面窗把真实点击递过来 → 页面收到等价鼠标事件（页面点击计数 +1）。
         const pm = /^uipage (down|up)$/.exec(line);
         if (pm) pageClickAtCursor(pm[1] === 'down');
+        // 0.6.4-D：画面内左键按下 → Electron 侧 win.focus() 把宿主窗口拿回前台
+        if (/^uifocus down$/.test(line)) pageFocusHost();
         // 0.6.3-A3：用户按停流键。core 先打独立结构化事件 EVT user-stop，再走退出流程；
         // 禁止用匹配日志字符串识别用户停流（日志里的键位是动态文本）。
         // 命中立即：标记用户主动停 → 取消自动重连 → stopSession（stopReasonFor 归 user）→ 留日志 → 通知页面关标签。

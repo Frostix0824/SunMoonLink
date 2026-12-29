@@ -1,0 +1,1135 @@
+  热键键位: 释放鼠标=Ctrl + Alt + Enter | 停流=Ctrl + Alt + Shift + Q
+AUDIO panel: muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo audioConfiguration=0x302ca
+  格式顺序     : av1,hevc,h264（先试谁；主机不支持就退下一个并写 CODEC 行）
+smcore T05-B  host=192.168.31.178 pin=****  1920x1080@60 10000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=10000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 6988 kbps
+  ipc mouse -> client(使用主控端鼠标/绝对不锁)
+  ipc syskeys -> CSK_ALWAYS
+  ipc gp -> multiController=1 swapFaceButtons=0 backgroundGamepad=0 gamepadMouse=1
+  ipc watch -> 恢复输入
+  ipc rect -> 0,134 1200x643
+  identity     : 复用已有证书 C:\Users\26736\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-0a46d4c6b5425f1d）
+  uniqueid     : 0a46d4c6b5425f1d
+  设备名       : SunMoonLink-FROSTIX
+  证书 CN      : SunMoonLink-0a46d4c6b5425f1d
+  证书指纹     : 53:3C:D2:23:BF:C1:BD:AB:15:79:29:56:33:F2:1C:68:34:1F:A4:67:03:5F:5A:92:30:3B:D1:16:5D:4F:38:96（DER SHA-256，726 B）
+  身份文件     : C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+[SMLServerInfo] attempt=1/5 elapsed_ms=6 ok=1 err=-
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  已配对       : 是
+FOLLOW display mode=2560x1440@180 (from host FsDisplayModes, n=1)
+[   0.068] I input: 启动兜底恢复桌面输入状态（开始串流）裁剪=已放开 SPI_SETCURSORS=ok
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554 appKind=desktop（智能档 S6）
+  MTU 探测     : 接口 MTU=1500，实测路径 MTU=1499（ICMP+DF）-> packetSize=1392（总包 1432 字节）
+CODEC order try=av1 host_support=no (codecModes=0x301) -> next=hevc
+CODEC order try=hevc host_support=yes -> selected=hevc (codecModes=0x301)
+CODEC request=hevc order=av1,hevc,h264（主机最终用哪种看 SDP 协商）
+  /launch OK，sessionUrl0=rtspenc://192.168.31.178:48010
+  手柄回传回调已注册: rumble/rumbleTriggers/setMotionEventState/setControllerLED/setAdaptiveTriggers
+  音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION）
+  发起 LiStartConnection ...
+[init] 会话状态: connecting（开始尝试连接 RTSP，进程内 0.287s）
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 2560x1440 60fps HEVC 请求 10000 kbps（主机侧视频上限 6988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+AUDIO lossinject mode=off params=off build=release private=off（off=不注入；注入仅在私有诊断构建可用）
+AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）
+AUDIO official config: audioConfiguration=0x302ca channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000
+SDL[INFO] Desired audio buffer: 720 samples (5760 bytes)
+SDL[INFO] Obtained audio buffer: 720 samples (5760 bytes)
+SDL[INFO] SDL audio driver: wasapi
+SDL[INFO] Audio stream has 2 channels
+AUDIO session volume: pid=15468 sessions=7 matched=1 SetMasterVolume=1.00 (--volume 100%)
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文）
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] 会话状态: established（RTSP 会话已建立，进程内 0.446s，尝试耗时 159 ms）
+[init] T1 会话已建立（进程内 0.446s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.000s 开始 overlay 创建
+[init] +  0.004s 完成 overlay 创建，耗时 4 ms
+[init] +  0.004s 开始 D3D11 设备创建
+[   0.455] I ---- DXGI adapters ----
+[   0.455] I adapter[0] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00017D3B flags=0x0
+[   0.456] I     output[0] "\\.\DISPLAY1" monitor=0x0000000000010001 rect=(0,0)-(2560,1440) attached=1
+[   0.456] I     output[1] "\\.\DISPLAY2" monitor=0x0000000000010003 rect=(-2560,0)-(0,1600) attached=1
+[   0.456] I adapter[1] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00027116 flags=0x0
+[   0.456] I     (no outputs: not driving a display)
+[   0.456] I adapter[2] "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE device=0x28E0 vram=7956MB luid=00000000:00026C0A flags=0x0
+[   0.456] I     (no outputs: not driving a display)
+[   0.456] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:00019A1F flags=0x2
+[   0.456] I     (no outputs: not driving a display)
+[   0.456] I ---- end adapters ----
+[   0.456] I monitor 0x0000000000010001 is driven by the selected adapter
+    ml: Received first video packet after 100 ms
+    ml: Leaving speculative RFI mode after OOS video data at frame 1
+[   0.606] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   0.606] I selected adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" vendor=0x10DE vram=7956MB luid=00000000:00017D3B
+[init] +  0.160s 完成 D3D11 设备创建，耗时 156 ms
+[init] +  0.160s 开始 adapter 选择
+[init]   选中的 adapter: "NVIDIA GeForce RTX 4060 Laptop GPU" LUID=00000000:00017D3B VRAM=7956 MB vendor=0x10DE 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:00017D3B）
+[init] +  0.160s 完成 adapter 选择，耗时 0 ms
+[init] +  0.160s 开始 渲染器初始化
+[   0.613] I video processor available on this device
+[   0.615] I swapchain created: 2560x1440 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.168s 完成 渲染器初始化，耗时 8 ms
+[init] +  0.168s 开始 解码器初始化
+[   0.615] I hw frame pool: allocated by d3d11va from coded 2560x1440 (not hand-built by us); sampleable through device BindFlags=decoder|shader-resource
+[   0.615] I stream mode: hevc 2560x1440 (pool 2560x1440), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[init] +  0.169s 完成 解码器初始化，耗时 1 ms
+[init] +  0.169s 初始化设备完成，等首帧（到这里为止 169 ms）
+  画面输出就绪: 2560x1440 | 解码 hevc (HEVC (High Efficiency Video Coding)) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   0.654] I input: 启动兜底恢复桌面输入状态（输入线程启动）裁剪=已放开 SPI_SETCURSORS=ok
+[   0.657] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000002B0430
+[   0.657] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000002B0430
+[   0.657] I input: 低级键盘钩子已安装（系统键捕获：捕获生效时吞本地消息并转发主机）
+  输入线程已启动: 鼠标三档 + 键盘 + 悬停接管（独立线程）
+  热键: Ctrl + Alt + Enter 释放鼠标 | Ctrl + Alt + Shift + Q 停流
+  热键: Ctrl + Alt + Enter = 释放鼠标 | Ctrl + Alt + Shift + Q = 停流 + 解锁
+  手柄线程已启动: SDL_GameController 采集（独立线程，事件泵单线程独占）
+  overlay HITTEST: exstyle=0x080000A0 -> HTCLIENT（点击转交页面）
+[   0.658] I host dpi=96 (scale 100%)
+[   0.661] I overlay placed: 680,427 1200x643 (host client 1200x806 at screen 680,293, dpi 96)
+[   0.661] I rectcheck page=(0,134 1200x643) client=(680,293 1200x806) ours=(680,427 1200x643) expect=(680,427) ok
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+[   0.661] I ResizeBuffers ok: 1200x643
+[   0.662] I ffmpeg[16] non-existing PPS 175 referenced
+[   0.662] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   0.662] I ffmpeg[16] non-existing PPS 175 referenced
+[   0.662] I ffmpeg[24] Ignoring slice data partition C without a matching partition A
+[   0.662] I ffmpeg[16] sps_id 0 out of range
+[   0.662] I ffmpeg[16] no frame!
+  [探测] 整 AU 软解 61971 字节 -> 0x0，耗时 1.00 ms
+  [重建] 第 1 次：流内 SPS/PPS 变化，按当前 2560x1440 重开解码器（SPS 55 B / PPS 11 B）
+[   0.662] I hw frame pool: allocated by d3d11va from coded 2560x1440 (not hand-built by us); sampleable through device BindFlags=decoder|shader-resource
+[   0.662] I stream mode: hevc 2560x1440 (pool 2560x1440), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[   0.662] I ffmpeg[16] VPS 0 does not exist
+[   0.662] I ffmpeg[24] Skipping invalid undecodable NALU: 33
+[   0.662] I ffmpeg[16] SPS 0 does not exist.
+[   0.662] I ffmpeg[24] Skipping invalid undecodable NALU: 34
+[   0.663] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 vaapi cuda cuarray vulkan yuv420p 
+hud mouse=0 keyboard=1 released=0 mode=smart
+[   0.665] I [输入][模式] mouseMode=client 行为=absolute-unlocked（切换即生效，不重连）
+[   0.665] I [输入][系统键] syskeysMode=CSK_ALWAYS
+[   0.665] I [输入][主机光标] 会话能力位 LiGetHostFeatureFlags=0xc8c3 cursor_shape(0x40)=1 → 智能档/主控端档走主机光标通道（0x5509 mode=1）
+hud mouse=0 keyboard=1 released=0 mode=client
+[   0.691] I hardware decode ENGAGED: pix_fmt=d3d11, frame 2560x1440
+[   0.691] I hw frames context: 2560x1536, sw_format=nv12, pool allocated by d3d11va, array=28, bind=0x208
+[init] 就绪：第 1 帧已解码，T2 起 245 ms（收到 6 / 解码 1 / 显示 0 / visible=1）
+[audio] where=ready audio=active first_packet_ms=-1 first_play_ms=-1 last_packet_ms=0
+[   0.748] I array texture 2560x1536 array=28: per-plane SRV is not allowed by D3D11 on multi-slice textures, staying on the video processor (this notice prints once)
+[   0.748] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   0.748] I frame path: video processor (NV12 -> BGRA)
+[   0.748] I video processor conversion ready: NV12 2560x1440 -> BGRA (video engine, no CPU copy)
+[   0.748] I 画幅映射: 缓冲 1200x643 视频 2560x1440 -> 矩形 28,0 1143x643（等比系数 0.4465）
+  overlay HITTEST: exstyle=0x080000A0 -> HTCLIENT（点击转交页面）
+hud mouse=1 keyboard=1 released=0 mode=client
+[   0.757] I [输入][主机光标] 主控端鼠标档：已发本地光标通道开启请求（IDX_CURSOR 0x5509 mode=1，载荷 {1,1,0,0}；首帧已到，主机将停画光标）
+[   0.757] I input: 已发一次绝对位置对齐 1418,1105
+GP init sdl=2.32.75 mappings=566 joysticks=0 test=0 db="D:\dev\SunMoonLink\core\build\Release\SDL_GameControllerDB\gamecontrollerdb.txt" virtualModel="" config(multi=1 swap=0 bg=0 mouse=1) hint_bg=0
+PADS {"count":0,"items":[]}
+  ipc rect -> 0,134 1200x672
+[   0.998] I overlay placed: 680,427 1200x672 (host client 1200x806 at screen 680,293, dpi 96)
+[   0.999] I ResizeBuffers ok: 1200x672
+[   1.000] I 画幅映射: 缓冲 1200x672 视频 2560x1440 -> 矩形 2,0 1195x672（等比系数 0.4667）
+  overlay HITTEST: exstyle=0x080000A0 -> HTCLIENT（点击转交页面）
+recv: lastPktAgo=1ms bytes=260990 q=1 fps=150.0
+recv: lastPktAgo=20ms bytes=19204 q=0 fps=20.0
+recv: lastPktAgo=12ms bytes=39829 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=45348 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=70101 q=0 fps=25.0
+[   2.661] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=24ms bytes=38468 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=38468 q=0 fps=20.0
+recv: lastPktAgo=19ms bytes=48085 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=52228 q=0 fps=20.0
+recv: lastPktAgo=9ms bytes=57717 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=43972 q=0 fps=20.0
+recv: lastPktAgo=2ms bytes=54965 q=1 fps=25.0
+recv: lastPktAgo=13ms bytes=78357 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=68725 q=0 fps=25.0
+[   4.662] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=20ms bytes=54980 q=0 fps=20.0
+recv: lastPktAgo=39ms bytes=54980 q=0 fps=20.0
+recv: lastPktAgo=22ms bytes=70101 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=68725 q=0 fps=25.0
+recv: lastPktAgo=9ms bytes=68725 q=0 fps=25.0
+       重复帧: 同字节数 71/117 = 60.7% ，完全同内容 0.0%
+[   5.660] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.2ms / 发送 0.0ms | 落点 1418,1105 -> 归一化 36314,50323 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1341,920 | 累计绝对发送 1 / 末次发送距今 4902ms | 末次本机输入距今 -1ms
+[   5.660] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=25ms bytes=86628 q=0 fps=20.0
+recv: lastPktAgo=0ms bytes=89365 q=1 fps=25.0
+recv: lastPktAgo=29ms bytes=67364 q=0 fps=20.0
+recv: lastPktAgo=2ms bytes=82485 q=1 fps=25.0
+recv: lastPktAgo=20ms bytes=65988 q=0 fps=20.0
+[   6.663] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=37ms bytes=65988 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=82485 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=67364 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=82485 q=0 fps=25.0
+recv: lastPktAgo=25ms bytes=65988 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=65988 q=0 fps=20.0
+recv: lastPktAgo=17ms bytes=82485 q=0 fps=25.0
+recv: lastPktAgo=21ms bytes=82485 q=0 fps=25.0
+recv: lastPktAgo=44ms bytes=65988 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=82485 q=0 fps=25.0
+[   8.664] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=35ms bytes=65988 q=0 fps=20.0
+recv: lastPktAgo=7ms bytes=82485 q=0 fps=25.0
+recv: lastPktAgo=42ms bytes=65988 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=82485 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=65988 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=82485 q=0 fps=25.0
+recv: lastPktAgo=25ms bytes=65988 q=0 fps=20.0
+recv: lastPktAgo=38ms bytes=83861 q=0 fps=25.0
+recv: lastPktAgo=11ms bytes=82485 q=0 fps=25.0
+VSTAT recv=2529 req=6988 err=0 gap=52 ses=1 host=21.2/57.3/57.3 dec=0.3/0.3/28.9 q=4.0/1.9/197.0 au=228 fr=227 mg=0 lost=0 mx=0 收到=228 解码=227 显示=227 队列峰值=1 帧率=22.7 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=29ms bytes=65988 q=0 fps=20.0
+       重复帧: 同字节数 172/229 = 75.1% ，完全同内容 0.0%
+[  10.660] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 16.5ms / 发送 0.0ms | 落点 1418,1105 -> 归一化 36314,50323 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1341,920 | 累计绝对发送 1 / 末次发送距今 9902ms | 末次本机输入距今 -1ms
+[  10.660] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  10.665] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=2ms bytes=82485 q=1 fps=25.0
+recv: lastPktAgo=20ms bytes=65988 q=0 fps=20.0
+recv: lastPktAgo=37ms bytes=456772 q=0 fps=20.0
+recv: lastPktAgo=17ms bytes=50837 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=38468 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=48085 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=38468 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=48085 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=38468 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=38468 q=0 fps=20.0
+[  12.665] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=16ms bytes=59093 q=0 fps=25.0
+recv: lastPktAgo=3ms bytes=78357 q=0 fps=25.0
+recv: lastPktAgo=21ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=17ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=37ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=76981 q=0 fps=25.0
+recv: lastPktAgo=45ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=75605 q=0 fps=25.0
+[  14.666] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=37ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=19ms bytes=60484 q=0 fps=20.0
+       重复帧: 同字节数 273/340 = 80.3% ，完全同内容 0.0%
+[  15.658] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 1418,1105 -> 归一化 36314,50323 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1341,920 | 累计绝对发送 1 / 末次发送距今 14901ms | 末次本机输入距今 -1ms
+[  15.658] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=39ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=25ms bytes=60484 q=0 fps=20.0
+[  16.668] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=41ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=19ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=38ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=17ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=60484 q=0 fps=20.0
+[  18.670] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=9ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=45ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=37ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=61860 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=60484 q=0 fps=20.0
+VSTAT recv=2860 req=6988 err=0 gap=54 ses=1 host=18.3/30.4/30.4 dec=0.2/0.3/0.5 q=1.0/1.9/2.5 au=222 fr=222 mg=0 lost=0 mx=0 收到=450 解码=449 显示=449 队列峰值=1 帧率=22.1 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=42ms bytes=60484 q=0 fps=20.0
+       重复帧: 同字节数 381/450 = 84.7% ，完全同内容 0.0%
+[  20.658] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.7ms / 发送 0.0ms | 落点 1418,1105 -> 归一化 36314,50323 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1341,920 | 累计绝对发送 1 / 末次发送距今 19901ms | 末次本机输入距今 -1ms
+[  20.658] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  20.671] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=17ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=42ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=60484 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=75605 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=588868 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=41205 q=1 fps=25.0
+[  22.673] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=19ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=37ms bytes=34340 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=41205 q=1 fps=25.0
+recv: lastPktAgo=17ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=38ms bytes=34340 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=41205 q=0 fps=25.0
+[  24.675] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=21ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=34340 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=39ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=14ms bytes=41205 q=0 fps=25.0
+       重复帧: 同字节数 483/561 = 86.1% ，完全同内容 0.0%
+[  25.660] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 1418,1105 -> 归一化 36314,50323 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1341,920 | 累计绝对发送 1 / 末次发送距今 24902ms | 末次本机输入距今 -1ms
+[  25.660] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=33ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=50822 q=0 fps=30.0
+recv: lastPktAgo=21ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=39ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=41205 q=0 fps=25.0
+[  26.676] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=33ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=42581 q=0 fps=25.0
+recv: lastPktAgo=27ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=42581 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=9ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=32964 q=0 fps=20.0
+[  28.676] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=3ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=16ms bytes=42581 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=7ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=27ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=2ms bytes=41205 q=1 fps=25.0
+recv: lastPktAgo=25ms bytes=34340 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=19ms bytes=41205 q=0 fps=25.0
+VSTAT recv=2076 req=6988 err=0 gap=56 ses=1 host=20.3/28.9/28.9 dec=0.2/0.3/0.7 q=0.9/1.9/2.4 au=223 fr=223 mg=0 lost=0 mx=0 收到=673 解码=672 显示=672 队列峰值=1 帧率=22.3 分辨率=2560x1440
+consistency: ok
+       重复帧: 同字节数 585/673 = 86.9% ，完全同内容 0.0%
+[  30.659] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 1418,1105 -> 归一化 36314,50323 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1341,920 | 累计绝对发送 1 / 末次发送距今 29901ms | 末次本机输入距今 -1ms
+[  30.659] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=36ms bytes=32964 q=0 fps=20.0
+[  30.677] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=11ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=42581 q=0 fps=25.0
+recv: lastPktAgo=40ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=0ms bytes=41205 q=1 fps=25.0
+recv: lastPktAgo=29ms bytes=34340 q=0 fps=20.0
+recv: lastPktAgo=0ms bytes=41205 q=1 fps=25.0
+recv: lastPktAgo=21ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=38ms bytes=32964 q=0 fps=20.0
+[  32.679] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=12ms bytes=723701 q=0 fps=25.0
+recv: lastPktAgo=7ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=19ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=37ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=12ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=6805 q=0 fps=25.0
+[  34.680] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=24ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=8166 q=0 fps=30.0
+recv: lastPktAgo=30ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=6805 q=0 fps=25.0
+       重复帧: 同字节数 691/785 = 88.0% ，完全同内容 0.0%
+[  35.659] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 1418,1105 -> 归一化 36314,50323 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1341,920 | 累计绝对发送 1 / 末次发送距今 34902ms | 末次本机输入距今 -1ms
+[  35.659] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+recv: lastPktAgo=26ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=46ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=19ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=39ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=12ms bytes=6805 q=0 fps=25.0
+[  36.681] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=32ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=0ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=26ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=6805 q=0 fps=25.0
+[  38.682] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=32ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=7ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=14ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=0ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=19ms bytes=5444 q=0 fps=20.0
+VSTAT recv=1068 req=6988 err=0 gap=56 ses=1 host=20.7/30.4/30.4 dec=0.2/0.3/0.9 q=0.9/1.9/2.3 au=224 fr=224 mg=0 lost=0 mx=0 收到=897 解码=896 显示=896 队列峰值=1 帧率=22.3 分辨率=2560x1440
+consistency: ok
+       重复帧: 同字节数 802/896 = 89.5% ，完全同内容 0.0%
+[  40.660] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 16.9ms / 发送 0.0ms | 落点 1418,1105 -> 归一化 36314,50323 (帧 2560x1440 矩形 28,0 1143x643, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1341,920 | 累计绝对发送 1 / 末次发送距今 39902ms | 末次本机输入距今 -1ms
+[  40.660] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+[  40.683] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=38ms bytes=5444 q=0 fps=20.0
+[  40.813] I input: 已发一次绝对位置对齐 1399,1021
+recv: lastPktAgo=2ms bytes=12249 q=1 fps=45.0
+recv: lastPktAgo=28ms bytes=9527 q=0 fps=35.0
+recv: lastPktAgo=46ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=21ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=37ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=40ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=14ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=5444 q=0 fps=20.0
+[  42.684] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=5ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=25ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=40ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=14ms bytes=590229 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=25ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=2ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=27460 q=0 fps=20.0
+[  44.685] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=13ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=10ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=34325 q=0 fps=25.0
+       重复帧: 同字节数 913/1014 = 90.0% ，完全同内容 0.0%
+[  45.658] I [输入] 绝对模式 | 采样 116/s | 位置 2/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 2 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 4705ms | 末次本机输入距今 4703ms
+[  45.658] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 2.0ms
+recv: lastPktAgo=19ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=35ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=12ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=34325 q=0 fps=25.0
+[  46.685] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=22ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=36ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=0ms bytes=34325 q=1 fps=25.0
+recv: lastPktAgo=17ms bytes=28836 q=0 fps=20.0
+recv: lastPktAgo=40ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=34325 q=0 fps=25.0
+[  48.686] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=29ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=2ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=28836 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=38ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=10ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=28836 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=25ms bytes=27460 q=0 fps=20.0
+       重复帧: 同字节数 1013/1124 = 90.1% ，完全同内容 0.0%
+[  50.658] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 2 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 9706ms | 末次本机输入距今 9704ms
+[  50.658] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 2.0ms
+VSTAT recv=1430 req=6988 err=0 gap=55 ses=1 host=16.6/17.5/26.6 dec=0.2/0.3/0.6 q=0.9/1.9/2.4 au=229 fr=229 mg=0 lost=0 mx=0 收到=1126 解码=1125 显示=1125 队列峰值=0 帧率=22.8 分辨率=2560x1440
+consistency: ok
+[  50.686] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=42ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=19ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=8ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=45ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=10ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=0ms bytes=34325 q=0 fps=25.0
+[  52.688] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=21ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=20ms bytes=723701 q=0 fps=25.0
+recv: lastPktAgo=40ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=6805 q=0 fps=25.0
+[  54.688] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=31ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=18ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=39ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=12ms bytes=6805 q=0 fps=25.0
+       重复帧: 同字节数 1116/1236 = 90.3% ，完全同内容 0.0%
+[  55.659] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 2 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 14706ms | 末次本机输入距今 14704ms
+[  55.659] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 2.0ms
+recv: lastPktAgo=28ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=40ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=14ms bytes=6805 q=0 fps=25.0
+[  56.689] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=32ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=18ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=38ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=5444 q=0 fps=20.0
+[  58.692] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=44ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=2ms bytes=8166 q=0 fps=30.0
+recv: lastPktAgo=31ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=19ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=41ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=5444 q=0 fps=20.0
+       重复帧: 同字节数 1227/1347 = 91.1% ，完全同内容 0.0%
+[  60.660] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 2 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 19708ms | 末次本机输入距今 19705ms
+[  60.660] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 2.0ms
+[  60.692] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+VSTAT recv=1137 req=6988 err=0 gap=56 ses=1 host=20.1/29.6/29.6 dec=0.2/0.3/0.9 q=0.9/1.8/2.0 au=224 fr=224 mg=0 lost=0 mx=0 收到=1350 解码=1349 显示=1349 队列峰值=1 帧率=22.3 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=4ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=27ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=5444 q=0 fps=20.0
+[  62.694] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=7ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=12ms bytes=9527 q=0 fps=35.0
+recv: lastPktAgo=13ms bytes=9527 q=0 fps=35.0
+recv: lastPktAgo=20ms bytes=9527 q=0 fps=35.0
+recv: lastPktAgo=26ms bytes=9527 q=0 fps=35.0
+recv: lastPktAgo=29ms bytes=9527 q=0 fps=35.0
+recv: lastPktAgo=16ms bytes=9527 q=0 fps=35.0
+recv: lastPktAgo=29ms bytes=584725 q=0 fps=25.0
+recv: lastPktAgo=19ms bytes=54920 q=0 fps=40.0
+recv: lastPktAgo=39ms bytes=48055 q=0 fps=35.0
+[  64.694] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=32ms bytes=48055 q=0 fps=35.0
+recv: lastPktAgo=18ms bytes=49431 q=0 fps=35.0
+recv: lastPktAgo=23ms bytes=48055 q=0 fps=35.0
+recv: lastPktAgo=24ms bytes=54920 q=0 fps=40.0
+recv: lastPktAgo=31ms bytes=48055 q=0 fps=35.0
+       重复帧: 同字节数 1370/1495 = 91.6% ，完全同内容 0.0%
+[  65.659] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 2 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 24706ms | 末次本机输入距今 24704ms
+[  65.659] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 2.0ms
+recv: lastPktAgo=24ms bytes=48055 q=0 fps=35.0
+recv: lastPktAgo=21ms bytes=49431 q=0 fps=35.0
+recv: lastPktAgo=27ms bytes=48055 q=0 fps=35.0
+recv: lastPktAgo=31ms bytes=48055 q=0 fps=35.0
+recv: lastPktAgo=43ms bytes=48055 q=0 fps=35.0
+[  66.694] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=21ms bytes=54920 q=0 fps=40.0
+recv: lastPktAgo=24ms bytes=56296 q=0 fps=40.0
+recv: lastPktAgo=39ms bytes=41190 q=0 fps=30.0
+recv: lastPktAgo=29ms bytes=54920 q=0 fps=40.0
+recv: lastPktAgo=33ms bytes=48055 q=0 fps=35.0
+recv: lastPktAgo=1ms bytes=61785 q=1 fps=45.0
+recv: lastPktAgo=21ms bytes=56296 q=0 fps=40.0
+recv: lastPktAgo=1ms bytes=54920 q=1 fps=40.0
+recv: lastPktAgo=42ms bytes=41190 q=0 fps=30.0
+recv: lastPktAgo=20ms bytes=48055 q=0 fps=35.0
+[  68.695] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=34ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=42566 q=0 fps=30.0
+recv: lastPktAgo=24ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=2ms bytes=42566 q=1 fps=30.0
+recv: lastPktAgo=21ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=40ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=12ms bytes=34325 q=0 fps=25.0
+       重复帧: 同字节数 1514/1649 = 91.8% ，完全同内容 0.0%
+[  70.660] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 2 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 29708ms | 末次本机输入距今 29705ms
+[  70.660] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 2.0ms
+[  70.695] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+VSTAT recv=1715 req=6988 err=0 gap=57 ses=1 host=21.6/30.0/31.3 dec=0.2/0.3/0.6 q=0.9/1.9/2.5 au=302 fr=302 mg=0 lost=0 mx=0 收到=1652 解码=1651 显示=1651 队列峰值=1 帧率=30.2 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=32ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=12ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=740198 q=0 fps=30.0
+recv: lastPktAgo=28ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=2ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=5444 q=0 fps=20.0
+[  72.696] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=41ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=38ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=21ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=17ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=7ms bytes=6805 q=0 fps=25.0
+[  74.698] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=25ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=39ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=15ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=5444 q=0 fps=20.0
+       重复帧: 同字节数 1622/1761 = 92.1% ，完全同内容 0.0%
+[  75.660] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 2 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 34707ms | 末次本机输入距今 34705ms
+[  75.660] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 2.0ms
+recv: lastPktAgo=5ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=6805 q=0 fps=25.0
+[  76.700] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=34ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=10ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=5444 q=0 fps=20.0
+[  78.701] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=42ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=8166 q=0 fps=30.0
+recv: lastPktAgo=32ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=19ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=38ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=22ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=43ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=6805 q=0 fps=25.0
+       重复帧: 同字节数 1733/1872 = 92.6% ，完全同内容 0.0%
+[  80.659] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 2 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 39707ms | 末次本机输入距今 39704ms
+[  80.659] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 2.0ms
+recv: lastPktAgo=38ms bytes=5444 q=0 fps=20.0
+[  80.702] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+VSTAT recv=933 req=6988 err=0 gap=48 ses=1 host=21.3/33.6/33.6 dec=0.2/0.3/0.6 q=1.0/2.0/2.5 au=224 fr=224 mg=0 lost=0 mx=0 收到=1876 解码=1875 显示=1875 队列峰值=1 帧率=22.3 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=21ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=42ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=31ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=5444 q=0 fps=20.0
+[  82.703] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=42ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=590229 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=28836 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=2ms bytes=34325 q=1 fps=25.0
+recv: lastPktAgo=20ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=35ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=11ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=31ms bytes=27460 q=0 fps=20.0
+[  84.703] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=2ms bytes=34325 q=1 fps=25.0
+recv: lastPktAgo=21ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=28836 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=27460 q=0 fps=20.0
+       重复帧: 同字节数 1836/1984 = 92.5% ，完全同内容 0.0%
+[  85.660] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 2 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 44707ms | 末次本机输入距今 44705ms
+[  85.660] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 2.0ms
+recv: lastPktAgo=4ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=28836 q=0 fps=20.0
+recv: lastPktAgo=14ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=31ms bytes=27460 q=0 fps=20.0
+[  86.704] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=4ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=20ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=35701 q=1 fps=25.0
+recv: lastPktAgo=19ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=37ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=25ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=46ms bytes=27460 q=0 fps=20.0
+[  88.705] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=18ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=31ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=19ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=39ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=42566 q=0 fps=30.0
+recv: lastPktAgo=29ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=34325 q=1 fps=25.0
+       重复帧: 同字节数 1937/2095 = 92.5% ，完全同内容 0.0%
+[  90.658] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 2 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 49705ms | 末次本机输入距今 49703ms
+[  90.658] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 2.0ms
+[  90.706] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=19ms bytes=27460 q=0 fps=20.0
+VSTAT recv=1485 req=6988 err=0 gap=57 ses=1 host=20.4/29.6/29.6 dec=0.2/0.3/0.5 q=0.9/1.9/2.4 au=223 fr=223 mg=0 lost=0 mx=0 收到=2099 解码=2098 显示=2098 队列峰值=1 帧率=22.3 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=39ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=17ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=38ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=22ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=41ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=34325 q=0 fps=25.0
+[  92.708] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=34ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=7ms bytes=34325 q=0 fps=25.0
+recv: lastPktAgo=21ms bytes=35701 q=0 fps=25.0
+recv: lastPktAgo=40ms bytes=27460 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=738837 q=0 fps=25.0
+recv: lastPktAgo=31ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=44ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=19ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=36ms bytes=5444 q=0 fps=20.0
+[  94.709] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=12ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=52ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=24ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=41ms bytes=5444 q=0 fps=20.0
+       重复帧: 同字节数 2040/2208 = 92.4% ，完全同内容 0.0%
+[  95.660] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 5 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 54707ms | 末次本机输入距今 54705ms
+[  95.660] I [输入] 键盘 | 转发 5 次 | 按住 1 | 重复丢弃 0 | 补松 0 | 最后 VK 0x31 mods=0x00 | 最大间隔 50744.0ms
+recv: lastPktAgo=4ms bytes=15016 q=0 fps=40.0
+recv: lastPktAgo=28ms bytes=15046 q=0 fps=30.0
+recv: lastPktAgo=9ms bytes=20535 q=0 fps=35.0
+recv: lastPktAgo=39ms bytes=21926 q=0 fps=30.0
+recv: lastPktAgo=13ms bytes=6805 q=0 fps=25.0
+[  96.710] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=33ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=7ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=41ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=17ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=36ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=8166 q=0 fps=30.0
+recv: lastPktAgo=17ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=36ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=9542 q=0 fps=30.0
+[  98.711] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=22ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=24ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=41ms bytes=6820 q=0 fps=20.0
+recv: lastPktAgo=19ms bytes=8181 q=0 fps=25.0
+recv: lastPktAgo=39ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=12294 q=0 fps=30.0
+recv: lastPktAgo=24ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=8181 q=0 fps=25.0
+       重复帧: 同字节数 2137/2331 = 91.7% ，完全同内容 0.0%
+[ 100.658] I [输入] 绝对模式 | 采样 116/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 59706ms | 末次本机输入距今 59703ms
+[ 100.658] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+[ 100.712] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=36ms bytes=5444 q=0 fps=20.0
+VSTAT recv=1130 req=6988 err=0 gap=58 ses=1 host=18.8/28.9/28.9 dec=0.2/0.3/0.7 q=0.9/1.9/2.3 au=237 fr=237 mg=0 lost=0 mx=0 收到=2336 解码=2335 显示=2335 队列峰值=1 帧率=23.6 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=9ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=8196 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=9557 q=0 fps=25.0
+recv: lastPktAgo=16ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=9ms bytes=8181 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=5444 q=0 fps=20.0
+[ 102.714] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=42ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=8181 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=7ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=586116 q=0 fps=20.0
+recv: lastPktAgo=19ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=38ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=14ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=32964 q=0 fps=20.0
+[ 104.715] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=1ms bytes=41205 q=1 fps=25.0
+recv: lastPktAgo=20ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=39ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=10ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=32964 q=0 fps=20.0
+       重复帧: 同字节数 2239/2443 = 91.6% ，完全同内容 0.0%
+[ 105.658] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 64706ms | 末次本机输入距今 64703ms
+[ 105.658] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+recv: lastPktAgo=1ms bytes=41205 q=1 fps=25.0
+recv: lastPktAgo=23ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=32964 q=0 fps=20.0
+[ 106.716] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=6ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=13ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=42ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=37ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=32964 q=0 fps=20.0
+[ 108.716] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=16ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=38ms bytes=34340 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=41205 q=0 fps=25.0
+       重复帧: 同字节数 2348/2554 = 91.9% ，完全同内容 0.0%
+[ 110.660] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 69707ms | 末次本机输入距今 69705ms
+[ 110.660] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+[ 110.718] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+VSTAT recv=1573 req=6988 err=0 gap=55 ses=1 host=17.8/29.3/29.3 dec=0.2/0.2/0.5 q=0.9/1.9/2.2 au=223 fr=223 mg=0 lost=0 mx=0 收到=2559 解码=2558 显示=2558 队列峰值=1 帧率=22.3 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=23ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=26ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=7ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=17ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=42ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=41205 q=0 fps=25.0
+[ 112.720] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=28ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=42581 q=0 fps=25.0
+recv: lastPktAgo=18ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=38ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=38ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=10ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=719588 q=0 fps=20.0
+[ 114.721] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=1ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=39ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=5444 q=0 fps=20.0
+       重复帧: 同字节数 2455/2665 = 92.1% ，完全同内容 0.0%
+[ 115.658] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 74706ms | 末次本机输入距今 74703ms
+[ 115.658] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+recv: lastPktAgo=4ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=5444 q=0 fps=20.0
+[ 116.721] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=9ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=0ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=21ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=27ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=0ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=19ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=37ms bytes=5444 q=0 fps=20.0
+[ 118.722] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=36ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=45ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=39ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=5444 q=0 fps=20.0
+       重复帧: 同字节数 2566/2776 = 92.4% ，完全同内容 0.0%
+[ 120.659] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 79707ms | 末次本机输入距今 79704ms
+[ 120.659] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+recv: lastPktAgo=6ms bytes=6805 q=0 fps=25.0
+[ 120.723] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+VSTAT recv=1256 req=6988 err=0 gap=57 ses=1 host=19.3/29.6/29.6 dec=0.2/0.3/0.6 q=0.9/1.8/2.5 au=223 fr=223 mg=0 lost=0 mx=0 收到=2782 解码=2781 显示=2781 队列峰值=1 帧率=22.2 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=23ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=38ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=9ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=44ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=35ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=6805 q=0 fps=25.0
+[ 122.724] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=30ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=14ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=20ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=37ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=12ms bytes=6805 q=0 fps=25.0
+[ 124.725] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=32ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=14ms bytes=572356 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=32964 q=0 fps=20.0
+       重复帧: 同字节数 2676/2888 = 92.7% ，完全同内容 0.0%
+[ 125.658] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 84705ms | 末次本机输入距今 84703ms
+[ 125.658] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+recv: lastPktAgo=18ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=25ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=45ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=41205 q=0 fps=25.0
+[ 126.727] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=36ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=4ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=25ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=45ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=36ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=32964 q=0 fps=20.0
+[ 128.728] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=2ms bytes=41205 q=1 fps=25.0
+recv: lastPktAgo=20ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=39ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=42581 q=0 fps=25.0
+recv: lastPktAgo=39ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=12ms bytes=41205 q=0 fps=25.0
+       重复帧: 同字节数 2786/3000 = 92.9% ，完全同内容 0.0%
+[ 130.660] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 89707ms | 末次本机输入距今 89705ms
+[ 130.660] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+recv: lastPktAgo=31ms bytes=32964 q=0 fps=20.0
+[ 130.729] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+VSTAT recv=1384 req=6988 err=0 gap=55 ses=1 host=21.9/30.3/30.3 dec=0.2/0.3/0.6 q=0.9/1.9/3.2 au=224 fr=224 mg=0 lost=0 mx=0 收到=3006 解码=3005 显示=3005 队列峰值=1 帧率=22.4 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=3ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=41205 q=1 fps=25.0
+recv: lastPktAgo=18ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=38ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=10ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=32964 q=0 fps=20.0
+[ 132.730] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=19ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=5ms bytes=42581 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=10ms bytes=42581 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=41205 q=1 fps=25.0
+recv: lastPktAgo=19ms bytes=32964 q=0 fps=20.0
+[ 134.730] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=40ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=9ms bytes=49446 q=0 fps=30.0
+recv: lastPktAgo=28ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=41205 q=1 fps=25.0
+       重复帧: 同字节数 2893/3111 = 93.0% ，完全同内容 0.0%
+[ 135.660] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 94707ms | 末次本机输入距今 94705ms
+[ 135.660] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+recv: lastPktAgo=21ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=42ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=18ms bytes=734709 q=0 fps=25.0
+recv: lastPktAgo=36ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=6805 q=0 fps=25.0
+[ 136.731] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=27ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=45ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=23ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=38ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=0ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=23ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=41ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=16ms bytes=6805 q=0 fps=25.0
+[ 138.733] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=34ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=6ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=27ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=2ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=20ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=40ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=13ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=27ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=1ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=19ms bytes=5444 q=0 fps=20.0
+       重复帧: 同字节数 3002/3222 = 93.2% ，完全同内容 0.0%
+[ 140.659] I [输入] 绝对模式 | 采样 119/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 99706ms | 末次本机输入距今 99704ms
+[ 140.659] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+[ 140.734] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=35ms bytes=5444 q=0 fps=20.0
+VSTAT recv=1438 req=6988 err=0 gap=57 ses=1 host=19.2/29.8/29.8 dec=0.2/0.2/0.7 q=0.9/1.9/2.2 au=223 fr=223 mg=0 lost=0 mx=0 收到=3229 解码=3228 显示=3228 队列峰值=1 帧率=22.2 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=7ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=21ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=36ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=7ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=24ms bytes=5444 q=0 fps=20.0
+[ 142.734] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=47ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=21ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=37ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=12ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=3ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=22ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=1ms bytes=6805 q=1 fps=25.0
+recv: lastPktAgo=20ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=37ms bytes=5444 q=0 fps=20.0
+[ 144.735] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=23ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=5444 q=0 fps=20.0
+       重复帧: 同字节数 3113/3333 = 93.4% ，完全同内容 0.0%
+[ 145.659] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 104706ms | 末次本机输入距今 104704ms
+[ 145.659] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+recv: lastPktAgo=16ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=5444 q=0 fps=20.0
+recv: lastPktAgo=46ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=20ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=38ms bytes=5444 q=0 fps=20.0
+[ 146.736] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=11ms bytes=6805 q=0 fps=25.0
+recv: lastPktAgo=29ms bytes=592996 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=27ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=43ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=14ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=33ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=30ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=0ms bytes=41205 q=1 fps=25.0
+[ 148.737] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=20ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=39ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=15ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=34ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=8ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=26ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=44ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=20ms bytes=42581 q=0 fps=25.0
+recv: lastPktAgo=37ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=10ms bytes=41205 q=0 fps=25.0
+       重复帧: 同字节数 3220/3444 = 93.5% ，完全同内容 0.0%
+[ 150.658] I [输入] 绝对模式 | 采样 118/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 40056.3ms | 落点 1282,693 -> 归一化 32831,31560 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,750 | 累计绝对发送 11 / 末次发送距今 109705ms | 末次本机输入距今 109703ms
+[ 150.658] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x34 mods=0x00 | 最大间隔 50744.0ms
+[ 150.738] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=30ms bytes=32964 q=0 fps=20.0
+VSTAT recv=1191 req=6988 err=0 gap=57 ses=1 host=19.4/30.0/30.0 dec=0.2/0.3/0.6 q=0.9/1.9/2.5 au=222 fr=222 mg=0 lost=0 mx=0 收到=3451 解码=3450 显示=3450 队列峰值=1 帧率=22.2 分辨率=2560x1440
+consistency: ok
+recv: lastPktAgo=3ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=21ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=36ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=32ms bytes=32964 q=0 fps=20.0
+hud mouse=0 keyboard=0 released=0 mode=client
+recv: lastPktAgo=9ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=28ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=5ms bytes=41205 q=0 fps=25.0
+recv: lastPktAgo=20ms bytes=32964 q=0 fps=20.0
+[ 152.739] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+recv: lastPktAgo=40ms bytes=32964 q=0 fps=20.0
+recv: lastPktAgo=11ms bytes=42581 q=0 fps=25.0
