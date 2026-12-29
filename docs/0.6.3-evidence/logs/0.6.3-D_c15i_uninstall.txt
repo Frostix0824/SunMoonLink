@@ -1,0 +1,120 @@
+=== 0.6.3-D C1.5 i FROSTIX uninstall start 2026-12-29 14:19:54 user=frostix\frostix admin=True ===
+uninstall_mode=default (silent /S, do NOT check delete config)
+=== SNAP BEFORE @ 2026-12-29T14:19:56.1313280+08:00 ===
+reg_vdd:
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    AddedCertThumbs    REG_MULTI_SZ    7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32\04EFC31460C619ECAE59C1BCE2C008036D94C84B8
+    Schema    REG_SZ    1
+    InfName    REG_SZ    MttVDD.inf
+    Stage    REG_SZ    installed
+    DriverVersion    REG_SZ    26.12.3.103
+    PublishedName    REG_SZ    oem83.inf
+    MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\MTT1337\1&33320f0&3e&UID256
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0002
+    SettingsCreated    REG_SZ    1
+    SettingsDir    REG_SZ    C:\VirtualDisplayDriver
+    InstalledAt    REG_SZ    2026-12-29T13:46:57+08:00
+reg_vdd_query_exit=0
+pnputil_0002:
+Instance ID:                ROOT\DISPLAY\0002
+Device Description:         Virtual Display Driver
+Status:                     Disabled
+Driver Name:                oem83.inf
+root_display_devices:
+InstanceId        Status FriendlyName                                Problem
+----------        ------ ------------                                -------
+ROOT\DISPLAY\0000 OK     Zako Display Adapter                   CM_PROB_NONE
+ROOT\DISPLAY\0001 OK     GameViewer Virtual Display Adapter     CM_PROB_NONE
+ROOT\DISPLAY\0002 Error  Virtual Display Driver             CM_PROB_DISABLED
+oem83_in_driver_store=True mttvdd_in_driver_store=True
+oem83_inf_file_exists=True
+mttvdd_driverstore_dirs=mttvdd.inf_amd64_04fa52f5be99e621,mttvdd.inf_amd64_d9cd99eb029b9822
+certs_trustedpub_count=21 7A2146=1 4EFC31=1
+C_VirtualDisplayDriver_exists=True
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 2560x1440 primary=True
+screen=\\.\DISPLAY2 bounds=(-2560,0) 1707x1067 primary=False
+install_exe_exists=True
+program_files_sunmoonlink_tree=assets,backup,config,config-template,locales,resources,tools,chrome_100_percent.pak,chrome_200_percent.pak,d3dcompiler_47.dll,debug.log,dxcompiler.dll,electron_wer.dll,ffmpeg.dll,icudtl.dat,LICENSE.electron.txt,LICENSES.chromium.html,resources.pak,snapshot_blob.bin,SunMoonLink.exe,sunshine.exe,Uninstall SunMoonLink.exe,v8_context_snapshot.bin,version,vk_swiftshader_icd.json,vk_swiftshader.dll,vulkan-1.dll
+svc_assistant=Running svc_host=Running
+config_sunshine_conf_exists=True state_json_exists=True apps_json_exists=True creds_ca_exists=True creds_key_exists=True
+client_cert_exists=True client_key_exists=True client_uid_exists=True
+uninstaller_exists=True
+### uninstall finished 2026-12-29T14:20:11.1293935+08:00 took_s=14.1 launcher_exited=True launcher_exit=0 dir_still=False
+=== SNAP AFTER @ 2026-12-29T14:20:14.1348409+08:00 ===
+reg_vdd:
+ERROR: The system was unable to find the specified registry key or value.
+reg_vdd_query_exit=1
+pnputil_0002:
+
+root_display_devices:
+InstanceId        Status FriendlyName                            Problem
+----------        ------ ------------                            -------
+ROOT\DISPLAY\0000 OK     Zako Display Adapter               CM_PROB_NONE
+ROOT\DISPLAY\0001 OK     GameViewer Virtual Display Adapter CM_PROB_NONE
+oem83_in_driver_store=False mttvdd_in_driver_store=True
+oem83_inf_file_exists=False
+mttvdd_driverstore_dirs=mttvdd.inf_amd64_d9cd99eb029b9822
+certs_trustedpub_count=19 7A2146=0 4EFC31=0
+C_VirtualDisplayDriver_exists=False
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 2560x1440 primary=True
+screen=\\.\DISPLAY2 bounds=(-2560,0) 1707x1067 primary=False
+install_exe_exists=False
+program_files_sunmoonlink_tree=config
+svc_assistant= svc_host=
+config_sunshine_conf_exists=True state_json_exists=True apps_json_exists=True creds_ca_exists=True creds_key_exists=True
+client_cert_exists=True client_key_exists=True client_uid_exists=True
+### teardown log (latest uninstall-*.log)
+log_file=C:\ProgramData\SunMoonLink\logs\uninstall-20261229-142003.log mtime=2026-12-29T14:20:10 copied_to=D:\dev\SunMoonLink\docs\0.6.3-evidence\logs\0.6.3-D_c15i_uninstall-raw.log
+[2026-12-29 14:20:03] vdd: record loaded (schema=1 stage=installed device=ROOT\DISPLAY\0002 published=oem83.inf settingsCreated=1)
+[2026-12-29 14:20:04] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3e&UID256): Microsoft PnP 工具
+[2026-12-29 14:20:04] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3e&UID256): 
+[2026-12-29 14:20:04] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3e&UID256): 正在删除设备:          DISPLAY\MTT1337\1&33320f0&3e&UID256
+[2026-12-29 14:20:04] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3e&UID256): 已成功删除设备。
+[2026-12-29 14:20:04] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3e&UID256): 
+[2026-12-29 14:20:04] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3e&UID256) rc=0
+[2026-12-29 14:20:05] vdd: remove-device(ROOT\DISPLAY\0002): Microsoft PnP 工具
+[2026-12-29 14:20:05] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-29 14:20:05] vdd: remove-device(ROOT\DISPLAY\0002): 正在删除设备:          ROOT\DISPLAY\0002
+[2026-12-29 14:20:05] vdd: remove-device(ROOT\DISPLAY\0002): 已成功删除设备。
+[2026-12-29 14:20:05] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-29 14:20:05] vdd: remove-device(ROOT\DISPLAY\0002) rc=0
+[2026-12-29 14:20:05] vdd: delete-driver(oem83.inf): Microsoft PnP 工具
+[2026-12-29 14:20:05] vdd: delete-driver(oem83.inf): 
+[2026-12-29 14:20:05] vdd: delete-driver(oem83.inf): 已卸载驱动程序包。
+[2026-12-29 14:20:05] vdd: delete-driver(oem83.inf): 已成功删除驱动程序程序包。
+[2026-12-29 14:20:05] vdd: delete-driver(oem83.inf) rc=0
+[2026-12-29 14:20:05] vdd: publisher certs removed from TrustedPublisher: 2 of 2 recorded
+[2026-12-29 14:20:05] vdd: settings dir removed: C:\VirtualDisplayDriver
+[2026-12-29 14:20:05] vdd: record removed (HKLM\SOFTWARE\SunMoonLink\Vdd)
+[2026-12-29 14:20:05] ASSERT ok: vdd device absent
+[2026-12-29 14:20:05] ASSERT ok: vdd driver package absent from store
+[2026-12-29 14:20:05] ASSERT ok: vdd publisher certs absent
+[2026-12-29 14:20:05] ASSERT ok: vdd settings dir absent
+[2026-12-29 14:20:05] ASSERT ok: vdd record absent
+[2026-12-29 14:20:05] uninstall begin RemoveConfig=False InstallDir=C:\Program Files\SunMoonLink
+[2026-12-29 14:20:05] uninstall mode: silent=/S unattended (upgrade path likely), default keep config
+[2026-12-29 14:20:06] assistant uninstall rc=0 (keep-record: 记录留给驱动卸载用)
+[2026-12-29 14:20:06] ASSERT ok: assistant service absent
+[2026-12-29 14:20:06] ASSERT ok: assistant data dir absent
+[2026-12-29 14:20:09] firewall record removed: HKLM\SOFTWARE\SunMoonLink\Firewall
+[2026-12-29 14:20:09] removed after ACL fix: C:\Program Files\SunMoonLink\config\local-auth.token
+[2026-12-29 14:20:09] cleaned regenerable config dir: telemetry
+[2026-12-29 14:20:09] cleaned regenerable config dir: covers
+[2026-12-29 14:20:09] cleaned regenerable config dir: crashes
+[2026-12-29 14:20:09] cleaned regenerable config dir: logs_archive
+[2026-12-29 14:20:09] cleaned regenerable config dir: sparxie
+[2026-12-29 14:20:09] cleaned regenerable config dir: components
+[2026-12-29 14:20:09] kept pairing credentials + user config (reinstall needs no re-pair)
+[2026-12-29 14:20:09] SUMMARY deleted: local-auth.token | startup_guard.json | telemetry\ | covers\ | crashes\ | logs_archive\ | sparxie\ | components\
+[2026-12-29 14:20:09] SUMMARY kept: apps.json | sunshine.conf | sunshine_state.json | credentials | fs-app-facts.json
+[2026-12-29 14:20:09] SUMMARY why: 选了保留配置，保留 apps.json / apps.json.bak-* / sunshine.conf / sunshine_state.json（配对状态）/ credentials（主机身份证书）；客户端私钥同留，重装免重新配对；只清运行产物（令牌、启动守卫、sunshine.log.*、可再生目录）；白名单以外一律不动
+[2026-12-29 14:20:09] appdata cache cleanup pass1: zero-byte removed=8 empty dirs removed=8 (user config kept)
+[2026-12-29 14:20:09] ASSERT ok: config\local-auth.token absent
+[2026-12-29 14:20:09] ASSERT ok: config\startup_guard.json absent
+[2026-12-29 14:20:09] ASSERT ok: config\sparxie (posters/tmp) absent
+[2026-12-29 14:20:09] ASSERT ok: config\components absent
+[2026-12-29 14:20:10] ASSERT ok: %APPDATA%\SunMoonLink has no zero-byte files / empty dirs
+[2026-12-29 14:20:10] uninstall done (all assertions ok) log=C:\ProgramData\SunMoonLink\logs\uninstall-20261229-142003.log
+=== done 2026-12-29 14:20:14 ===

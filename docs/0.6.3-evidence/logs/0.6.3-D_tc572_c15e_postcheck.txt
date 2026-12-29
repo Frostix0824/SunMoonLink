@@ -1,0 +1,38 @@
+=== 0.6.3-D C1.5 e POSTCHECK @ 2026-12-29 14:18:17 user=tc572\l ===
+--- reg query ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0003
+    Schema    REG_SZ    1
+    Source    REG_SZ    external
+    Stage    REG_SZ    external
+    InstalledAt    REG_SZ    2026-12-29T14:17:46+08:00
+--- pnputil /enum-drivers (Display class lines, oem73 check) ---
+oem73_occurrences_in_enum_drivers=1
+Provider Name:      Intel Corporation | Class Name:         Sound, video and game controllers | Class GUID:         {4d36e96c-e325-11ce-bfc1-08002be10318} | Driver Version:     06/17/2026 32.0.101.7088 | Signer Name:        Microsoft Windows Hardware Compatibility Publisher |  | Published Name:     oem73.inf | Original Name:      mttvdd.inf | Provider Name:      MikeTheTech | Class Name:         Display adapters
+oem73_inf_file_exists=True
+driverstore_mttvdd_dirs=mttvdd.inf_amd64_d9cd99eb029b9822
+--- pnputil /enum-devices /instanceid ROOT\DISPLAY\0003 ---
+Microsoft PnP Utility
+
+Instance ID:                ROOT\DISPLAY\0003
+Device Description:         Virtual Display Driver
+Class Name:                 Display
+Class GUID:                 {4d36e968-e325-11ce-bfc1-08002be10318}
+Manufacturer Name:          MikeTheTech
+Status:                     Started
+Driver Name:                oem73.inf
+--- ROOT\DISPLAY* ---
+InstanceId        Status Class   FriendlyName                            Problem
+----------        ------ -----   ------------                            -------
+ROOT\DISPLAY\0000 OK     Display GameViewer Virtual Display Adapter CM_PROB_NONE
+ROOT\DISPLAY\0001 OK     Display Zako Display Adapter               CM_PROB_NONE
+ROOT\DISPLAY\0003 OK     Display Virtual Display Driver             CM_PROB_NONE
+--- services ---
+SMLVddAssistant=Running/Automatic; SunshineService=Running/Automatic
+screens_count=2
+screen=\\.\DISPLAY1 (0,0) 1920x1080 primary=True
+screen=\\.\DISPLAY28 (-2560,0) 1463x823 primary=False
+--- install dir keys ---
+C:\Program Files\SunMoonLink\SunMoonLink.exe bytes=250531328 sha256=6283669EC8C6D02EB0F04DB88600C7BDA84603CC3635BC5FAD7D7F5567A5C167
+C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe bytes=87040 sha256=9185FED41E58936AE42CD9DDF14E06FE4E397DE31810CF08F19715EB057115E4
+C:\Program Files\SunMoonLink\resources\app.asar bytes=1068297 sha256=D2052D1D68A7C3E009A9CF9F6C40BCBAC57AB57EA5CA0B4F90CFB79A0E3AA116

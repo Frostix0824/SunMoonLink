@@ -1,0 +1,53 @@
+=== 0.6.3-D C1.5 e PRE @ 2026-12-29 14:17:02 user=tc572\l admin=False ===
+--- reg query HKLM\SOFTWARE\SunMoonLink\Vdd ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0003
+    Schema    REG_SZ    1
+    Source    REG_SZ    external
+    Stage    REG_SZ    external
+    InstalledAt    REG_SZ    2026-12-29T13:41:29+08:00
+--- reg export to C:\Users\L\sml-c2c\logs\0.6.3-D_c15e_vdd_record_backup.reg ---
+export_output=The operation completed successfully.
+backup_exists=True bytes=460 sha256=72D301A5B2406AC345401015CB056D758D04672B432CA564F4E8167B3BA0D7F9
+--- backup content (decoded) ---
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd]
+"DeviceInstanceId"="ROOT\\DISPLAY\\0003"
+"Schema"="1"
+"Source"="external"
+"Stage"="external"
+"InstalledAt"="2026-12-29T13:41:29+08:00"
+--- pnputil ROOT\DISPLAY\0003 ---
+Microsoft PnP Utility
+
+Instance ID:                ROOT\DISPLAY\0003
+Device Description:         Virtual Display Driver
+Class Name:                 Display
+Class GUID:                 {4d36e968-e325-11ce-bfc1-08002be10318}
+Manufacturer Name:          MikeTheTech
+Status:                     Started
+Driver Name:                oem73.inf
+--- ROOT\DISPLAY* ---
+InstanceId        Status Class   FriendlyName                            Problem
+----------        ------ -----   ------------                            -------
+ROOT\DISPLAY\0000 OK     Display GameViewer Virtual Display Adapter CM_PROB_NONE
+ROOT\DISPLAY\0001 OK     Display Zako Display Adapter               CM_PROB_NONE
+ROOT\DISPLAY\0003 OK     Display Virtual Display Driver             CM_PROB_NONE
+--- driver store oem73 ---
+oem73_present=True
+oem73_inf_file_exists=True
+--- services ---
+SMLVddAssistant=Running/Automatic; SunshineService=Running/Automatic
+screens_count=2
+screen=\\.\DISPLAY1 (0,0) 1920x1080 primary=True
+screen=\\.\DISPLAY28 (-2560,0) 1463x823 primary=False
+--- install dir files ---
+C:\Program Files\SunMoonLink\SunMoonLink.exe bytes=250531328 sha256=6283669EC8C6D02EB0F04DB88600C7BDA84603CC3635BC5FAD7D7F5567A5C167
+C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe bytes=87040 sha256=9185FED41E58936AE42CD9DDF14E06FE4E397DE31810CF08F19715EB057115E4
+C:\Program Files\SunMoonLink\resources\vdd-assistant\VddAssistant.exe bytes=87040 sha256=9185FED41E58936AE42CD9DDF14E06FE4E397DE31810CF08F19715EB057115E4
+C:\Program Files\SunMoonLink\resources\app.asar bytes=1068297 sha256=D2052D1D68A7C3E009A9CF9F6C40BCBAC57AB57EA5CA0B4F90CFB79A0E3AA116
+C:\Program Files\SunMoonLink\resources\host-teardown.ps1 bytes=39941 sha256=AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A
+MISSING C:\Program Files\SunMoonLink\resources\smcore.exe
+output_name_lines=0
+assets, backup, config, config-template, locales, resources, tools, chrome_100_percent.pak, chrome_200_percent.pak, d3dcompiler_47.dll, dxcompiler.dll, electron_wer.dll, ffmpeg.dll, icudtl.dat, LICENSE.electron.txt, LICENSES.chromium.html, resources.pak, snapshot_blob.bin, SunMoonLink.exe, sunshine.exe, Uninstall SunMoonLink.exe, v8_context_snapshot.bin, version, vk_swiftshader_icd.json, vk_swiftshader.dll, vulkan-1.dll
