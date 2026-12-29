@@ -1,0 +1,186 @@
+[2026-12-30T02:27:19.6288031+08:00] R2 install start host=TC572 user=TC572\L admin=True build=19045
+[2026-12-30T02:27:19.6382632+08:00] ### stage Win10 ZakoVDD 0.15.15.10 payload into resources\misc\vdd\driver\win10 and refresh helper
+staged win10 files:
+
+Name             Length
+----             ------
+.release-version     22
+vdd_settings.xml   4492
+zakovdd.cat        2443
+ZakoVDD.cer         786
+ZakoVDD.dll      373536
+ZakoVDD.inf        4146
+
+
+win10 INF DriverVer: DriverVer = 09/22/2026,15.0.15.10
+latest INF DriverVer: DriverVer = 10/27/2026,100.0.18.2
+helper exists=True nefcon exists=True
+
+[2026-12-30T02:27:19.7081550+08:00] ### official helper Install (Win10 build 19045 -> should select driver\win10)
+Detected Windows build: 19045
+Using VDD payload: C:\Program Files\SunMoonLink\resources\misc\vdd\driver\win10
+Existing VDD devices: 0
+VDD control interface available: False
+Bundled VDD version: 15.0.15.10
+VDD state requires reconciliation before installation.
+root "受信任的根证书颁发机构"
+签名与公钥匹配
+证书 "WDKTestCert mohaha,133884961232351780" 添加到存储。
+CertUtil: -addstore 命令成功完成。
+Staging VDD driver package...
+Microsoft PnP 工具
+
+正在添加驱动程序包:  ZakoVDD.inf
+已成功添加驱动程序程序包。
+发布名称:         oem65.inf
+
+驱动程序包总数:  1
+已添加驱动程序包数:  1
+Creating VDD adapter...
+2026-12-30 02:27:20,624 INFO [default] Device node created successfully
+2026-12-30 02:27:20,894 INFO [default] Driver installed successfully
+Pruning superseded VDD driver packages...
+Active VDD driver package: oem65.inf
+VDD_DRIVER_PACKAGE_COUNT=1
+VDD installation completed.
+helper exit=0
+
+[2026-12-30T02:27:22.0002935+08:00] ### write 0.7-B0 contract record from actual device
+zako_device_count=1 instance=ROOT\DISPLAY\0001 status=OK problem=
+driver_version=15.0.15.10 cert_thumb=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    Schema    REG_SZ    1
+    Stage    REG_SZ    installed
+    Source    REG_SZ    ours
+    Driver    REG_SZ    ZakoVDD
+    HardwareId    REG_SZ    Root\ZakoVDD
+    InfName    REG_SZ    ZakoVDD.inf
+    DriverVersion    REG_SZ    15.0.15.10
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0001
+    InstalledAt    REG_SZ    2026-12-30T02:27:23+08:00
+    InstalledBy    REG_SZ    0.7-B0-R-manual-test-harness
+    AddedRootCertThumbs    REG_MULTI_SZ    0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+
+
+[2026-12-30T02:27:23.2355384+08:00] ### verify driver files, packages, cert, ZakoTech
+--- misc tools\vdd staged files ---
+
+Name             Length
+----             ------
+.release-version     22
+vdd_settings.xml   4492
+zakovdd.cat        2443
+ZakoVDD.cer         786
+ZakoVDD.dll      373536
+ZakoVDD.inf        4146
+
+
+--- misc config ---
+
+Name             Length
+----             ------
+vdd_settings.xml   4492
+
+
+--- Zako driver package ---
+发布名称:     oem64.inf
+原始名称:      zakovirtualmouse.inf
+提供程序名称:      AlkaidLab
+类名:         人机接口设备
+类 GUID:         {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+驱动程序版本:     06/04/2026 10.17.39.409
+签名者姓名:        WDKTestCert runneradmin,134250418721461222
+发布名称:     oem65.inf
+原始名称:      zakovdd.inf
+提供程序名称:      ZakoTech
+类名:         显示适配器
+类 GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+类版本:      2.0
+驱动程序版本:     09/22/2026 15.0.15.10
+签名者姓名:        WDKTestCert mohaha,133884961232351780
+--- cert Root 0BDD ---
+Root "受信任的根证书颁发机构"
+================ 证书 21 ================
+序列号: 6fc2688554421b9a4afad1df8b45b15b
+颁发者: CN=WDKTestCert mohaha,133884961232351780
+ NotBefore: 2025.04.07 18:42
+ NotAfter: 2035.04.07 8:00
+使用者: CN=WDKTestCert mohaha,133884961232351780
+签名与公钥匹配
+根证书: 使用者与颁发者匹配
+证书哈希(sha1): 0bddfe6d71bd7bcadbbc519d11fd883d83c0941b
+没有密钥提供程序信息
+找不到解密的证书和私钥。
+CertUtil: -store 命令成功完成。
+--- ZakoTech ---
+
+HKEY_LOCAL_MACHINE\SOFTWARE\ZakoTech\ZakoDisplayAdapter
+    VDDPATH    REG_SZ    C:\Program Files\SunMoonLink\resources\misc\config
+
+--- PnP Display ---
+Unknown problem= instance=PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10 name=Intel(R) UHD Graphics 730 hwid=PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C,PCI\VEN_8086&DEV_4682&SUBSYS_D0001458,PCI\VEN_8086&DEV_4682&CC_030000,PCI\VEN_8086&DEV_4682&CC_0300 ver=31.0.101.3430
+OK problem= instance=PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10 name=Intel(R) UHD Graphics 730 hwid=PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C,PCI\VEN_8086&DEV_4692&SUBSYS_86941043,PCI\VEN_8086&DEV_4692&CC_030000,PCI\VEN_8086&DEV_4692&CC_0300 ver=32.0.101.7088
+OK problem= instance=ROOT\DISPLAY\0000 name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver ver=15.6.5.199
+OK problem= instance=ROOT\DISPLAY\0001 name=Zako Display Adapter hwid=Root\ZakoVDD ver=15.0.15.10
+Error problem= instance=ROOT\DISPLAY\0002 name=Virtual Display Driver hwid=Root\MttVDD ver=11.30.4.434
+
+[2026-12-30T02:27:26.1168794+08:00] ### start SunshineService and read API status/config/screens
+
+Name             Status
+----             ------
+SunshineService Running
+
+
+--- /api/vdd/status ---
+{"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+
+--- /api/config selected ---
+    "display_devices": [
+            "device_id": "{4de9e747-0d22-52c2-97ed-f20f7e9326c8}",
+    "version": "2026.1230.011804.ea6c47c5.鏉傞奔",
+        "version": "1"
+    "usb_forwarding_config_version": "1",
+--- screens ---
+{
+    "timestamp":  "2026-12-30T02:27:34.3867412+08:00",
+    "host":  "TC572",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  1920,
+                        "height":  1080,
+                        "enumOk":  true,
+                        "modeWidth":  1920,
+                        "modeHeight":  1080,
+                        "hz":  100
+                    }
+                ]
+}
+screenshot_saved=C:\sml_b0\TC572-retry\shots\R2-after.jpg 1920x1080
+--- sunshine.log tail ---
+[2026-12-30 02:27:27.697]: Info: HAGS: disabled, GPU priority: realtime
+[2026-12-30 02:27:27.697]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 8, Luminance: 0.5/270/270 nits
+[2026-12-30 02:27:27.698]: Info: Capture gamma: sRGB (G22)
+[2026-12-30 02:27:27.698]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [100.087Hz], Requested frame rate [60fps]
+[2026-12-30 02:27:27.698]: Info: Windows SDR reference white: 80 nits
+[2026-12-30 02:27:27.698]: Info: Creating encoder [hevc_qsv], Color coding: SDR (Rec. 601), Color depth: 10-bit, Color range: MPEG
+[2026-12-30 02:27:27.715]: Info: HDR luminance analyzer initialized (two-pass): 1920x1080, analysis 1920x1080, 8160 groups (120x68), interval 1/4, staging: 1044 bytes
+[2026-12-30 02:27:27.899]: Info: Streaming bitrate is 1000000
+[2026-12-30 02:27:27.964]: Info: HDR luminance analysis disabled: no dynamic metadata format is both allowed by this transfer function and codec, and writable by this encoder
+[2026-12-30 02:27:28.045]: Info: Ignore any errors, Encoder testing completed (忽略任何错误，编码器测试完成)
+[2026-12-30 02:27:28.045]: Info: Found H.264 encoder: h264_qsv [quicksync]
+[2026-12-30 02:27:28.045]: Info: Found HEVC encoder: hevc_qsv [quicksync]
+[2026-12-30 02:27:28.045]: Info: Encoder probe completed in 1501ms
+[2026-12-30 02:27:28.045]: Info: [startup] encoder probe 1501 ms (at +1867 ms)
+[2026-12-30 02:27:28.547]: Info: SMLTick: n=2 clients=1 blocked_ms=0
+[2026-12-30 02:27:29.561]: Info: SMLTick: n=3 clients=1 blocked_ms=0
+[2026-12-30 02:27:30.575]: Info: SMLTick: n=4 clients=1 blocked_ms=0
+[2026-12-30 02:27:31.581]: Info: SMLTick: n=5 clients=1 blocked_ms=0
+[2026-12-30 02:27:32.587]: Info: SMLTick: n=6 clients=1 blocked_ms=0
+[2026-12-30 02:27:33.591]: Info: SMLTick: n=7 clients=1 blocked_ms=0
+

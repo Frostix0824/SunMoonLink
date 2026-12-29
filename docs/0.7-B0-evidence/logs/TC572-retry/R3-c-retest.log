@@ -1,0 +1,75 @@
+=== TC572 0.7-B0-R c retest (external pre-existing Zako monitor) @ 2026-12-30T02:29:44.7916322+08:00 elevated=True ===
+C1 pre-existing external vdd_status: {"control_available":true,"installed":true,"monitor_active":true,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+C1 screens: {"timestamp":"2026-12-30T02:29:45.0513872+08:00","host":"TC572","screen_count":2,"screens":[{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":1920,"height":1080,"enumOk":true,"modeWidth":1920,"modeHeight":1080,"hz":100},{"device":"\\\\.\\DISPLAY30","primary":false,"x":-2560,"y":0,"width":2048,"height":1152,"enumOk":true,"modeWidth":2560,"modeHeight":1440,"hz":60}]}
+launch with pre-existing Zako monitor resp: HTTP 200 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="503" status_message="Sunshine could not configure the requested virtual display mode. Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto."><sunshine_auto_recovery_attempted>1</sunshine_auto_recovery_attempted><sunshine_auto_recovery_action>current_display_settings_fallback</sunshine_auto_recovery_action><sunshine_auto_recovery_result>failed</sunshine_auto_recovery_result><sunshine_auto_recovery_detail>The current display settings were kept, but encoder probing still failed.</sunshine_auto_recovery_detail><sunshine_error_code>DISPLAY_MODE_FAILED</sunshine_error_code><sunshine_error_hint>Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto.</sunshine_error_hint><sunshine_recovery_action>review_display_settings</sunshine_recovery_action><sunshine_error_source>display</sunshine_error_source><sunshine_error_stage>display_configuration</sunshine_error_stage><sunshine_recoverable>1</sunshine_recoverable><gamesession>0</gamesession></root>
+[2026-12-30 02:29:45.274]: Info: Launch request from IP: 127.0.0.1, Port: 2039
+[2026-12-30 02:29:45.281]: Info: VDD HDR luminance source: safe_defaults [max=1000, min=0.001, max-full-frame=1000]
+[2026-12-30 02:29:45.283]: Info: Rebuilding VDD to refresh session identity or HDR luminance capabilities (identity:  -> FA5935BE-81C2-4E6A-9F73-780102603A0E, HDR capabilities changed: true)
+[2026-12-30 02:29:45.283]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0001 DriverVersion=15.0.15.10 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 02:29:45.283]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 02:29:45.325]: Info: state: post-write check ok
+[2026-12-30 02:29:45.741]: Info: SMLTick: n=138 clients=1 blocked_ms=0
+[2026-12-30 02:29:45.787]: Info: [VDD-OWNER] set session mode 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0001 DriverVersion=15.0.15.10 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 02:29:45.789]: Warning: [VDD-OWNER] 拒绝 set session mode：目标 Zako 显示器不是本会话创建的（本进程尚未创建过虚拟屏）；不接管、不销毁、不改模式
+[2026-12-30 02:29:45.789]: Error: VDD SETMODES IOCTL failed for 1920x1080@60 [src/display_device/session.cpp:745:update_vdd_resolution]
+[2026-12-30 02:29:45.789]: Error: Failed to update the VDD mode list [src/display_device/session.cpp:501:configure_display]
+[2026-12-30 02:29:45.791]: Info: 检测到异常残留的 VDD（无 persistent_data），清理 VDD
+[2026-12-30 02:29:45.791]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0001 DriverVersion=15.0.15.10 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 02:29:45.791]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 02:29:46.743]: Info: SMLTick: n=139 clients=1 blocked_ms=0
+[2026-12-30 02:29:46.805]: Warning: Display configuration failed; continuing with current display settings if encoder probing succeeds
+[2026-12-30 02:29:46.810]: Error: Requested output [{a051e2ab-bfb0-5c67-ae5e-6b77ab737cc6}] could not be resolved for encoder probing [src/video.cpp:5514:probe_encoders]
+[2026-12-30 02:29:46.811]: Info: 检测到异常残留的 VDD（无 persistent_data），清理 VDD
+[2026-12-30 02:29:46.812]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0001 DriverVersion=15.0.15.10 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 02:29:46.812]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 02:29:47.748]: Info: SMLTick: n=140 clients=1 blocked_ms=0
+[2026-12-30 02:29:48.763]: Info: SMLTick: n=141 clients=1 blocked_ms=0
+[2026-12-30 02:29:49.776]: Info: SMLTick: n=142 clients=1 blocked_ms=0
+[2026-12-30 02:29:50.788]: Info: SMLTick: n=143 clients=1 blocked_ms=0
+C2 after launch attempt vdd_status: {"control_available":true,"installed":true,"monitor_active":true,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+C2 screens: {"timestamp":"2026-12-30T02:29:51.0910718+08:00","host":"TC572","screen_count":2,"screens":[{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":1920,"height":1080,"enumOk":true,"modeWidth":1920,"modeHeight":1080,"hz":100},{"device":"\\\\.\\DISPLAY30","primary":false,"x":-2560,"y":0,"width":2048,"height":1152,"enumOk":true,"modeWidth":2560,"modeHeight":1440,"hz":60}]}
+cancel resp: HTTP 200 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="200"><cancel>1</cancel></root>
+C3 after cancel vdd_status: {"control_available":true,"installed":true,"monitor_active":true,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+C3 screens: {"timestamp":"2026-12-30T02:29:56.4843002+08:00","host":"TC572","screen_count":2,"screens":[{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":1920,"height":1080,"enumOk":true,"modeWidth":1920,"modeHeight":1080,"hz":100},{"device":"\\\\.\\DISPLAY30","primary":false,"x":-2560,"y":0,"width":2048,"height":1152,"enumOk":true,"modeWidth":2560,"modeHeight":1440,"hz":60}]}
+--- log lines after cancel ---
+[2026-12-30 02:29:45.274]: Info: Launch request from IP: 127.0.0.1, Port: 2039
+[2026-12-30 02:29:45.281]: Info: VDD HDR luminance source: safe_defaults [max=1000, min=0.001, max-full-frame=1000]
+[2026-12-30 02:29:45.283]: Info: Rebuilding VDD to refresh session identity or HDR luminance capabilities (identity:  -> FA5935BE-81C2-4E6A-9F73-780102603A0E, HDR capabilities changed: true)
+[2026-12-30 02:29:45.283]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0001 DriverVersion=15.0.15.10 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 02:29:45.283]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 02:29:45.325]: Info: state: post-write check ok
+[2026-12-30 02:29:45.741]: Info: SMLTick: n=138 clients=1 blocked_ms=0
+[2026-12-30 02:29:45.787]: Info: [VDD-OWNER] set session mode 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0001 DriverVersion=15.0.15.10 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 02:29:45.789]: Warning: [VDD-OWNER] 拒绝 set session mode：目标 Zako 显示器不是本会话创建的（本进程尚未创建过虚拟屏）；不接管、不销毁、不改模式
+[2026-12-30 02:29:45.789]: Error: VDD SETMODES IOCTL failed for 1920x1080@60 [src/display_device/session.cpp:745:update_vdd_resolution]
+[2026-12-30 02:29:45.789]: Error: Failed to update the VDD mode list [src/display_device/session.cpp:501:configure_display]
+[2026-12-30 02:29:45.791]: Info: 检测到异常残留的 VDD（无 persistent_data），清理 VDD
+[2026-12-30 02:29:45.791]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0001 DriverVersion=15.0.15.10 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 02:29:45.791]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 02:29:46.743]: Info: SMLTick: n=139 clients=1 blocked_ms=0
+[2026-12-30 02:29:46.805]: Warning: Display configuration failed; continuing with current display settings if encoder probing succeeds
+[2026-12-30 02:29:46.810]: Error: Requested output [{a051e2ab-bfb0-5c67-ae5e-6b77ab737cc6}] could not be resolved for encoder probing [src/video.cpp:5514:probe_encoders]
+[2026-12-30 02:29:46.811]: Info: 检测到异常残留的 VDD（无 persistent_data），清理 VDD
+[2026-12-30 02:29:46.812]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0001 DriverVersion=15.0.15.10 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 02:29:46.812]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 02:29:47.748]: Info: SMLTick: n=140 clients=1 blocked_ms=0
+[2026-12-30 02:29:48.763]: Info: SMLTick: n=141 clients=1 blocked_ms=0
+[2026-12-30 02:29:49.776]: Info: SMLTick: n=142 clients=1 blocked_ms=0
+[2026-12-30 02:29:50.788]: Info: SMLTick: n=143 clients=1 blocked_ms=0
+[2026-12-30 02:29:51.254]: Info: Cancel request from IP: 127.0.0.1, Port: 2100
+[2026-12-30 02:29:51.254]: Info: Global app cancel accepted; stopping all streaming sessions asynchronously
+[2026-12-30 02:29:51.256]: Info: 检测到异常残留的 VDD（无 persistent_data），清理 VDD
+[2026-12-30 02:29:51.256]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0001 DriverVersion=15.0.15.10 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 02:29:51.256]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 02:29:51.790]: Info: SMLTick: n=144 clients=1 blocked_ms=0
+[2026-12-30 02:29:52.265]: Info: Global app cancel cleanup finished
+[2026-12-30 02:29:52.800]: Info: SMLTick: n=145 clients=1 blocked_ms=0
+[2026-12-30 02:29:53.803]: Info: SMLTick: n=146 clients=1 blocked_ms=0
+[2026-12-30 02:29:54.817]: Info: SMLTick: n=147 clients=1 blocked_ms=0
+[2026-12-30 02:29:55.819]: Info: SMLTick: n=148 clients=1 blocked_ms=0
+external cleanup vddctl DESTROYMONITOR: iface=\\?\root#display#0001#{da9f8c2b-7e4f-49a1-9d4e-6f2b0e1a0c4d}
+result=success command=DESTROYMONITOR
+C4 after external cleanup vdd_status: {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+C4 screens: {"timestamp":"2026-12-30T02:30:01.7270754+08:00","host":"TC572","screen_count":1,"screens":[{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":1920,"height":1080,"enumOk":true,"modeWidth":1920,"modeHeight":1080,"hz":100}]}

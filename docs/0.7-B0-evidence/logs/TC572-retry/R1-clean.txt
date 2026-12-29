@@ -1,0 +1,172 @@
+[2026-12-30T02:26:56.8056898+08:00] R1 clean start host=TC572 user=TC572\L admin=True os=Microsoft Windows NT 10.0.19045.0 build=19045
+[2026-12-30T02:26:56.8152775+08:00] ### BEFORE: record / registry / device / driver packages / cert / service / API
+--- exe ---
+exe bytes=311526666 sha256=D93E71BF06233F2CE2D16C630DEC15FE25B4CB01353096886E4C190680F311D6
+--- services ---
+
+Name             Status StartType
+----             ------ ---------
+SunshineService Running Automatic
+
+
+--- HKLM SunMoonLink Vdd ---
+
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    Schema    REG_SZ    1
+    Stage    REG_SZ    installed
+    Source    REG_SZ    ours
+    Driver    REG_SZ    ZakoVDD
+    HardwareId    REG_SZ    Root\ZakoVDD
+    InfName    REG_SZ    ZakoVDD.inf
+    DriverVersion    REG_SZ    100.0.18.2
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0001
+    InstalledAt    REG_SZ    2026-12-30T01:40:58+08:00
+    InstalledBy    REG_SZ    0.7-B0-manual-test-harness
+    AddedRootCertThumbs    REG_MULTI_SZ    0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+
+--- HKLM ZakoTech ---
+
+HKEY_LOCAL_MACHINE\SOFTWARE\ZakoTech\ZakoDisplayAdapter
+    VDDPATH    REG_SZ    C:\Program Files\SunMoonLink\resources\misc\config
+
+--- PnP Display ---
+Unknown problem= instance=PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10 name=Intel(R) UHD Graphics 730 hwid=PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C,PCI\VEN_8086&DEV_4682&SUBSYS_D0001458,PCI\VEN_8086&DEV_4682&CC_030000,PCI\VEN_8086&DEV_4682&CC_0300 ver=31.0.101.3430
+OK problem= instance=PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10 name=Intel(R) UHD Graphics 730 hwid=PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C,PCI\VEN_8086&DEV_4692&SUBSYS_86941043,PCI\VEN_8086&DEV_4692&CC_030000,PCI\VEN_8086&DEV_4692&CC_0300 ver=32.0.101.7088
+OK problem= instance=ROOT\DISPLAY\0000 name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver ver=15.6.5.199
+OK problem= instance=ROOT\DISPLAY\0001 name=Zako Display Adapter hwid=Root\ZakoVDD ver=100.0.18.2
+Error problem= instance=ROOT\DISPLAY\0002 name=Virtual Display Driver hwid=Root\MttVDD ver=11.30.4.434
+--- Zako driver packages ---
+--- cert LocalMachine Root 0BDD ---
+Root "受信任的根证书颁发机构"
+================ 证书 21 ================
+序列号: 6fc2688554421b9a4afad1df8b45b15b
+颁发者: CN=WDKTestCert mohaha,133884961232351780
+ NotBefore: 2025.04.07 18:42
+ NotAfter: 2035.04.07 8:00
+使用者: CN=WDKTestCert mohaha,133884961232351780
+签名与公钥匹配
+根证书: 使用者与颁发者匹配
+证书哈希(sha1): 0bddfe6d71bd7bcadbbc519d11fd883d83c0941b
+没有密钥提供程序信息
+找不到解密的证书和私钥。
+CertUtil: -store 命令成功完成。
+--- misc tree ---
+
+FullName                                                                        Length
+--------                                                                        ------
+C:\Program Files\SunMoonLink\resources\misc\config\vdd_settings.xml               4500
+C:\Program Files\SunMoonLink\resources\misc\tools\nefconw.exe                  1013624
+C:\Program Files\SunMoonLink\resources\misc\tools\vdd\vdd_settings.xml            4500
+C:\Program Files\SunMoonLink\resources\misc\tools\vdd\zakovdd.cat                 2443
+C:\Program Files\SunMoonLink\resources\misc\tools\vdd\ZakoVDD.cer                  786
+C:\Program Files\SunMoonLink\resources\misc\tools\vdd\ZakoVDD.dll               407104
+C:\Program Files\SunMoonLink\resources\misc\tools\vdd\ZakoVDD.inf                 1943
+C:\Program Files\SunMoonLink\resources\misc\vdd\vdd-device-helper.ps1            42168
+C:\Program Files\SunMoonLink\resources\misc\vdd\driver\latest\vdd_settings.xml    4500
+C:\Program Files\SunMoonLink\resources\misc\vdd\driver\latest\zakovdd.cat         2443
+C:\Program Files\SunMoonLink\resources\misc\vdd\driver\latest\ZakoVDD.cer          786
+C:\Program Files\SunMoonLink\resources\misc\vdd\driver\latest\ZakoVDD.dll       407104
+C:\Program Files\SunMoonLink\resources\misc\vdd\driver\latest\ZakoVDD.inf         1943
+
+
+--- API vdd status ---
+{"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+
+--- screens ---
+{
+    "timestamp":  "2026-12-30T02:27:00.6461382+08:00",
+    "host":  "TC572",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  1920,
+                        "height":  1080,
+                        "enumOk":  true,
+                        "modeWidth":  1920,
+                        "modeHeight":  1080,
+                        "hz":  100
+                    }
+                ]
+}
+screenshot_saved=C:\sml_b0\TC572-retry\shots\R1-before.jpg 1920x1080
+
+[2026-12-30T02:27:00.7832725+08:00] ### stop SunshineService before touching VDD driver
+
+Name             Status
+----             ------
+SunshineService Stopped
+
+
+
+[2026-12-30T02:27:03.0453268+08:00] ### backup and remove our ZakoVDD record + only recorded cert thumbprint
+操作成功完成。
+
+record Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DriverVersion=100.0.18.2 DeviceInstanceId=ROOT\DISPLAY\0001
+record AddedRootCertThumbs=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+removing cert thumb=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+Root "受信任的根证书颁发机构"
+正在删除证书 21: CN=WDKTestCert mohaha,133884961232351780:0bddfe6d71bd7bcadbbc519d11fd883d83c0941b
+CertUtil: -delstore 命令成功完成。
+record key removed
+
+[2026-12-30T02:27:03.0922373+08:00] ### official helper Uninstall (Zako VDD device nodes + published Zako packages + ZakoTech)
+helper=C:\Program Files\SunMoonLink\resources\misc\vdd\vdd-device-helper.ps1 exists=True
+Removing all VDD device nodes...
+Removing VDD device nodes (1 found)...
+2026-12-30 02:27:03,775 INFO [default] Device and driver removed successfully
+Removing all VDD driver packages...
+VDD_DRIVER_PACKAGE_COUNT=0
+Cleaning VDD files and registry...
+VDD uninstall completed.
+helper exit=0
+
+[2026-12-30T02:27:05.1312711+08:00] ### remove only our VDD settings dir (C:\Program Files\SunMoonLink\resources\misc\config) and stale staged tools\vdd
+removed C:\Program Files\SunMoonLink\resources\misc\config
+C:\Program Files\SunMoonLink\resources\misc\tools\vdd absent
+
+[2026-12-30T02:27:05.1359563+08:00] ### AFTER: verify clean state (no Zako device/package/record/cert; screens untouched)
+--- HKLM SunMoonLink Vdd ---
+错误: 系统找不到指定的注册表项或值。
+--- HKLM ZakoTech ---
+错误: 系统找不到指定的注册表项或值。
+--- PnP Display ---
+
+Status  ProblemCode FriendlyName                       InstanceId
+------  ----------- ------------                       ----------
+Unknown             Intel(R) UHD Graphics 730          PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10
+OK                  Intel(R) UHD Graphics 730          PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0000
+Error               Virtual Display Driver             ROOT\DISPLAY\0002
+
+
+--- Zako driver packages ---
+--- cert LocalMachine Root 0BDD ---
+Root "受信任的根证书颁发机构"
+CertUtil: -store 失败: 0x80090011 (-2146893807 NTE_NOT_FOUND)
+CertUtil: 找不到对象。
+--- screens ---
+{
+    "timestamp":  "2026-12-30T02:27:05.6890863+08:00",
+    "host":  "TC572",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  1920,
+                        "height":  1080,
+                        "enumOk":  true,
+                        "modeWidth":  1920,
+                        "modeHeight":  1080,
+                        "hz":  100
+                    }
+                ]
+}
+screenshot_saved=C:\sml_b0\TC572-retry\shots\R1-after.jpg 1920x1080
+
