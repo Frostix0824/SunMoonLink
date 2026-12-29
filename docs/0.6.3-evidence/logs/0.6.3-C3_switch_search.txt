@@ -1,0 +1,40 @@
+0.6.3-C3 验收 e：测试开关搜索原始输出
+时间：2026-12-29 14:02:41 +08:00
+仓库：D:\dev\SunMoonLink 分支：main HEAD：dbaf49150a684d212df6a44648baf5d3e3f1618d（基线 dbaf491）
+
+[1] 全仓（排除 docs）git grep -n -I -E "SML_TEST|SML_CURSOR_MODE_FAIL|CURSOR_MODE_FAIL" -- . ':!docs'
+0 行命中（git grep exit=1，1 表示零命中）
+
+[2] 产品代码/脚本目录分段核对
+  core/src: 0 行
+  tools: 0 行
+  main: 0 行
+  app: 0 行
+  installer: 0 行
+  build: 0 行
+  package.json: 0 行
+  .github: 0 行
+
+[3] core/src/sml_input.cpp 内 getenv / SML_
+  0 行
+
+[4] docs 历史证据区（故意保留不改写）命中明细
+  共 18 行
+"docs/0.6.3-evidence/0.6.3-B-\346\231\272\350\203\275\346\241\243\347\256\255\345\244\264\344\270\216\344\270\273\346\234\272\345\205\211\346\240\207\345\217\243\345\276\204.md":25:- 测试注入开关（仅本卡验收临时使用，0.6.3 收口卡删除）：`SML_TEST_NO_CURSOR_CAP=1` 时在能力位赋值处强制 `hostCursorCapable_=false`，其余判据不变；未设置或为其它值时行为与普通连接完全一致，默认关闭。
+"docs/0.6.3-evidence/0.6.3-B-\346\231\272\350\203\275\346\241\243\347\256\255\345\244\264\344\270\216\344\270\273\346\234\272\345\205\211\346\240\207\345\217\243\345\276\204.md":32:- 按用户 2026-12-28 的 f1 处理决定采用方案 A：在 core 新增仅测试用环境变量开关 `SML_TEST_NO_CURSOR_CAP`（仅值为 `1` 时生效，只改 `capable = LiGetHostFeatureFlags() & 0x40` 的赋值处，强制置 false；不改其它判据、不加界面项；默认关闭）。**以下 f1 证据是注入模拟，不是真实「无能力位主机」**。
+"docs/0.6.3-evidence/0.6.3-B-\346\231\272\350\203\275\346\241\243\347\256\255\345\244\264\344\270\216\344\270\273\346\234\272\345\205\211\346\240\207\345\217\243\345\276\204.md":34:### f1 注入模拟：桌面态（FROSTIX 正常 Electron 会话连 TC572，带 `SML_TEST_NO_CURSOR_CAP=1`，`mouseMode=智能`）
+"docs/0.6.3-evidence/0.6.3-B-\346\231\272\350\203\275\346\241\243\347\256\255\345\244\264\344\270\216\344\270\273\346\234\272\345\205\211\346\240\207\345\217\243\345\276\204.md":47:### f1 注入模拟：游戏态（A 机 harness 连 TC572，带 `SML_TEST_NO_CURSOR_CAP=1`）
+"docs/0.6.3-evidence/0.6.3-B-\346\231\272\350\203\275\346\241\243\347\256\255\345\244\264\344\270\216\344\270\273\346\234\272\345\205\211\346\240\207\345\217\243\345\276\204.md":107:### f3 发包失败降级：FROSTIX Electron 带 `SML_CURSOR_MODE_FAIL=1` 连 A 机智能档
+"docs/0.6.3-evidence/0.6.3-B-\346\231\272\350\203\275\346\241\243\347\256\255\345\244\264\344\270\216\344\270\273\346\234\272\345\205\211\346\240\207\345\217\243\345\276\204.md":123:- 临时开关 `SML_TEST_NO_CURSOR_CAP` 仅供 f1 注入验收，默认关闭，将在 0.6.3 收口卡删除。
+"docs/0.6.3-evidence/0.6.3-C1-\346\211\223\345\214\205\351\223\276\344\270\216\346\265\213\350\257\225\345\274\200\345\205\263.md":32:- 删除 `UpdateHostCursorState()` 中 `SML_TEST_NO_CURSOR_CAP` 注入分支整段（两行注释 + `getenv`/`strcmp` 两行）。卡面写的行号是 792-796，实际文件里该段位于 791-794 行（行号偏移 1 行），按内容整段删除；删后 `hostCursorCapable_` 只来自 `(ff & kHostCursorFeatureCursorShape) != 0`。
+"docs/0.6.3-evidence/0.6.3-C1-\346\211\223\345\214\205\351\223\276\344\270\216\346\265\213\350\257\225\345\274\200\345\205\263.md":33:- 备注（不在本卡删除范围，未动）：同文件 807-811 行仍有 0.6.3-B 的 f3 发包失败注入钩子 `SML_CURSOR_MODE_FAIL`，只影响 `LiSendCursorModePacket(1)` 的发送失败模拟、与能力位无关；本卡只要求删光标能力位开关，留给后续收口卡处理。
+"docs/0.6.3-evidence/0.6.3-C1-\346\211\223\345\214\205\351\223\276\344\270\216\346\265\213\350\257\225\345\274\200\345\205\263.md":43:| e 开关删除：全仓搜 `SML_TEST_NO_CURSOR_CAP` 零命中；FROSTIX 上串流智能档日志能力位仍为 1 | 通过（附说明） | 源码/脚本/配置目录（`core\src`、`tools`、`main`、`app`、`installer`、`build`、`docs\0.6.3-evidence\scripts`）搜索零命中；`git grep` 仅剩 `docs/0.6.3-evidence/0.6.3-B-智能档箭头与主机光标口径.md` 5 行，是 0.6.3-B 当时「加过该开关」的历史证据描述，属历史留档不改写（非代码、非脚本）。实测：FROSTIX 上用重新编译的 `core\build\Release\smcore.exe` 以默认智能档直连本机已配对的 A 机（`192.168.31.178`，PIN 1234，1920x1080 60fps H.264 2000 kbps）跑一次会话，`logs\0.6.3-C1_e_cursor_cap.log`：`[   1.061] I [输入][主机光标] 会话能力位 LiGetHostFeatureFlags=0xc8c3 cursor_shape(0x40)=1 → 智能档/主控端档走主机光标通道（0x5509 mode=1）`，紧随 `[   1.146] I [输入][主机光标] 智能档：已发本地光标通道开启请求（IDX_CURSOR 0x5509 mode=1，载荷 {1,1,0,0}；首帧已到，主机将停画光标）`；`quit` 后 `mode=0` 正常关闭 |
+"docs/0.6.3-evidence/0.6.3-C1-\346\211\223\345\214\205\351\223\276\344\270\216\346\265\213\350\257\225\345\274\200\345\205\263.md":48:`git grep SML_TEST_NO_CURSOR_CAP` 命中的 5 行全部在 `docs/0.6.3-evidence/0.6.3-B-智能档箭头与主机光标口径.md`（B 阶段验收文档对当时临时开关的文字记录，例如「测试注入开关（仅本卡验收临时使用，0.6.3 收口卡删除）」以及 f1 注入模拟小节）。该文件是历史证据，改写它会篡改 B 阶段记录，本卡未动。代码与脚本侧（`core/src/sml_input.cpp`、`tools/`、`package.json` 等）已零命中。
+"docs/0.6.3-evidence/0.6.3-C1.5-\345\244\226\351\203\250\345\256\211\350\243\205VDD.md":47:- 删除 `UpdateHostCursorState()` 里 0.6.3-B 的 `SML_CURSOR_MODE_FAIL` 注入段（原两行注释 + `const char* cursorFailHook = std::getenv("SML_CURSOR_MODE_FAIL")` + `forceCursorModeFail` 判定），改为直接 `const int cursorSendRc = LiSendCursorModePacket(1);`；真实发包失败时的降级判定（`cursorSendRc != 0` 分支里累计 `hostCursorFailCount_`、时间窗 `kHostCursorFailWindowMs`、置 `hostCursorDegraded_` 并写 WARN 的三段逻辑）原样保留未改。
+"docs/0.6.3-evidence/0.6.3-C1.5-\345\244\226\351\203\250\345\256\211\350\243\205VDD.md":71:| j 全仓搜 SML_CURSOR_MODE_FAIL 零命中（docs 历史证据除外并注明） | 通过（附注） | `git grep SML_CURSOR_MODE_FAIL` 仅 2 处命中，全在 docs 历史证据 md：`docs\0.6.3-evidence\0.6.3-B-智能档箭头与主机光标口径.md:107`（B 阶段当时带该开关做的 f3 注入记录）与 `docs\0.6.3-evidence\0.6.3-C1-打包链与测试开关.md:33`（C1 记录「这个钩子还在、留给后续收口卡」）——均属历史留档，故意保留不改写。代码与脚本侧（`core\src`、`tools`、`main`、`app`、`installer`、`build`）零命中；`sml_input.cpp` 已无任何 `getenv`/`SML_` 开关。（另：C1 旧取证脚本 `docs\0.6.3-evidence\scripts\verify_c1_e.js` 注释里有已删的另一个开关名 `SML_TEST_NO_CURSOR_CAP`，不在本次搜索词内，供检索时知悉） |
+docs/0.6.3-evidence/logs/0.6.3-C1.5_static_check.txt:29:--- SML_CURSOR_MODE_FAIL / SML_TEST_NO_CURSOR_CAP 搜索 ---
+docs/0.6.3-evidence/logs/0.6.3-C1.5_static_check.txt:30:git grep SML_CURSOR_MODE_FAIL:
+docs/0.6.3-evidence/logs/0.6.3-C1.5_static_check.txt:31:  "docs/0.6.3-evidence/0.6.3-B-\346\231\272\350\203\275\346\241\243\347\256\255\345\244\264\344\270\216\344\270\273\346\234\272\345\205\211\346\240\207\345\217\243\345\276\204.md":107:### f3 发包失败降级：FROSTIX Electron 带 `SML_CURSOR_MODE_FAIL=1` 连 A 机智能档
+docs/0.6.3-evidence/logs/0.6.3-C1.5_static_check.txt:32:  "docs/0.6.3-evidence/0.6.3-C1-\346\211\223\345\214\205\351\223\276\344\270\216\346\265\213\350\257\225\345\274\200\345\205\263.md":33:- 备注（不在本卡删除范围，未动）：同文件 807-811 行仍有 0.6.3-B 的 f3 发包失败注入钩子 `SML_CURSOR_MODE_FAIL`，只影响 `LiSendCursorModePacket(1)` 的发送失败模拟、与能力位无关；本卡只要求删光标能力位开关，留给后续收口卡处理。
+docs/0.6.3-evidence/scripts/verify_c1_5_core.js:1:// 0.6.3-C1.5 验收 k：删除 SML_CURSOR_MODE_FAIL 注入钩子后重编 smcore.exe，连 A 机（192.168.31.178，已配对）
+docs/0.6.3-evidence/scripts/verify_c1_e.js:1:// 0.6.3-C1 acceptance e: 删除 SML_TEST_NO_CURSOR_CAP 后，用重新编译的 smcore.exe 连 A 机
