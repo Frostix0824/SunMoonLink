@@ -51,6 +51,13 @@
     color:#ffc46b; font-size:12px; white-space:nowrap; backdrop-filter:blur(8px);
     pointer-events:none; }
   .cnotice.show { display:block; }
+  /* 0.6.4-A：全屏时锁定/释放/恢复 HUD 提示（与主页面 #lockHint 同一句话，含当前档位）。 */
+  .clockhint { position:absolute; display:none; left:50%; transform:translateX(-50%); bottom:64px;
+    height:34px; line-height:34px; padding:0 14px; border-radius:9px;
+    background:rgba(20,24,32,.92); border:1px solid rgba(255,255,255,.16);
+    color:#fff; font-size:12.5px; white-space:nowrap; backdrop-filter:blur(10px);
+    pointer-events:none; }
+  .clockhint.show { display:block; }
 </style>
 </head>
 <body>
@@ -70,6 +77,7 @@
 <div class="rbmenu" id="cmenu"></div>
 <div class="bwhint" id="cbw">当前网速较低，建议降低码率</div>
 <div class="cnotice" id="cnotice"></div>
+<div class="clockhint" id="clockhint"></div>
 <script>
   const S = window.sunmoon && window.sunmoon.chrome;
   const statEl = document.getElementById('cstat');
@@ -170,6 +178,10 @@
     cn.textContent = s.notice || '';
     cn.classList.toggle('show', !!s.notice);
     if(s.notice) cn.style.top = s.hint ? '54px' : '14px';
+    // 0.6.4-A：锁定/释放/恢复 HUD 提示（全屏版），空串即不显示。
+    const lh = document.getElementById('clockhint');
+    lh.textContent = s.lockHint || '';
+    lh.classList.toggle('show', !!s.lockHint);
   }
 
   // 拖动（状态栏 / 悬浮球都能拖）

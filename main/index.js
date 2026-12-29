@@ -1670,7 +1670,10 @@ function pushRenderHud(sess) {
     key: sess.key,
     mouse: !!(sess.hud && sess.hud.mouse),
     keyboard: !!(sess.hud && sess.hud.keyboard),
-    locked: !!sess.lockState
+    locked: !!sess.lockState,
+    // 0.6.4-A：hud 行尾追加字段（released/mode），给界面画「已释放 / 已恢复」HUD 提示（含档位）
+    released: !!(sess.hud && sess.hud.released),
+    mode: (sess.hud && sess.hud.mode) || ''
   });
 }
 
@@ -2712,7 +2715,7 @@ function registerIpc() {
     const s = payload || {};
     /* 0.3-25：这一层窗不再只画状态栏/悬浮球，也画「当前网速较低」提示条。
        所以只要提示条要显示，就算状态栏和悬浮球都关着，也不能把窗藏起来。 */
-    const want = !!s.on || !!s.hint;
+    const want = !!s.on || !!s.hint || !!s.lockHint;
     if (!want) { hideChromeWindow(); return { ok: true, on: false }; }
     const w = ensureChromeWindow();
     if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
@@ -3269,7 +3272,7 @@ function registerIpc() {
       logBytes: 0,
       logTruncated: false,
       hudBuf: '',
-      hud: { mouse: false, keyboard: false },
+      hud: { mouse: false, keyboard: false, released: false, mode: '' },
       lockState: false,
       statusTimer: null,
       lastStatusJSON: '',
@@ -3309,9 +3312,16 @@ function registerIpc() {
       while ((nl = sess.hudBuf.indexOf('\n')) >= 0) {
         const line = sess.hudBuf.slice(0, nl).trim();
         sess.hudBuf = sess.hudBuf.slice(nl + 1);
-        const m = /^hud mouse=(\d) keyboard=(\d)$/.exec(line);
+        // 0.6.4-A：既有字段 mouse/keyboard 格式不动，行尾可追加 released=<0|1> mode=<client|host|smart>；
+        // 老格式（没有行尾字段）也兼容。
+        const m = /^hud mouse=(\d) keyboard=(\d)(?: released=(\d) mode=(client|host|smart))?$/.exec(line);
         if (m) {
-          sess.hud = { mouse: m[1] === '1', keyboard: m[2] === '1' };
+          sess.hud = {
+            mouse: m[1] === '1',
+            keyboard: m[2] === '1',
+            released: m[3] === '1',
+            mode: m[4] || ''
+          };
           pushRenderHud(sess);
         }
         // 0.6-B1：画面窗把真实点击递过来 → 页面收到等价鼠标事件（页面点击计数 +1）。

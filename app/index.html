@@ -3273,7 +3273,7 @@ function syncChrome(){
     const rem = document.getElementById('remote');
     const r = rem ? rem.getBoundingClientRect() : { left:0, top:0, width:0, height:0 };
     api.sync({
-      on: true, compact: true, hint: 1,
+      on: true, compact: true, hint: 1, lockHint: '',
       rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: 56 },
       statFull: false, sbtnShow: false, name: '', mode: '', time: ''
     }).catch(()=>{});
@@ -3289,6 +3289,7 @@ function syncChrome(){
     on: true,
     hint: bwHintOverlay === 'full' ? 1 : 0,
     notice: noticeShown,
+    lockHint: lockHintOverlayNow || '',
     statFull: !!S.rd.statFull,
     statFullOp: Number(S.rd.statFullOp) || 50,
     sbtnShow: !!S.tg.sbtnShow,
@@ -4451,7 +4452,7 @@ async function videoMount(tab, opt){
   VIDEO.sessions.set(tb.id, {
     tabId: tb.id, key: sessKeyOf(tb.id), el, mounted: true,
     last: rect, sentAt: 0, req, budget: res.bitrate || 0, noAudio: !!res.noAudio,
-    status: null, hud: { mouse:false, keyboard:false }, pausedShown: false
+    status: null, hud: { mouse:false, keyboard:false, locked:false, released:false, mode:'' }, pausedShown: false
   });
   if(dev.id) smlDeviceApi('update', { id: dev.id, patch: { lastConnectedAt: Date.now() } });
   // 仅观看落到 core 里：挂载前 core 还没起，拿到会话之后再推一次
@@ -4500,34 +4501,83 @@ function hudSet(st){
   let s = st.key ? sessByKey(st.key) : null;
   if(!s){ const t = curTab(); s = t ? sessOf(t.id) : null; }
   if(!s){ lockHintPaint(); return; }
+  const beforeReleased = !!(s.hud && s.hud.released);
+  const beforeMode = (s.hud && s.hud.mode) || '';
   s.hud.mouse = !!st.mouse;
   s.hud.keyboard = !!st.keyboard;
   if('locked' in st) s.hud.locked = !!st.locked;
+  if('released' in st) s.hud.released = !!st.released;
+  if('mode' in st) s.hud.mode = st.mode || '';
+  // 0.6.4-A：释放 → 恢复的瞬间给 HUD 一行「鼠标已恢复（档位）」；释放态常驻显示。
+  if(beforeReleased && !s.hud.released){
+    lockHintFlash = '鼠标已恢复（' + hudModeLabel(s.hud.mode || beforeMode) + '）';
+  }
+  if(s.hud.released) lockHintFlash = '';
   hudPaint(s);
   paintStats();
   lockHintPaint();
 }
 
+function hudModeLabel(m){
+  return m === 'host' ? '使用被控端鼠标档' : (m === 'smart' ? '智能档' : '使用主控端鼠标档');
+}
+
 /* 0.2-03：锁定提示条。状态只认 core 推来的 hud.locked（主进程解析 core stdout），不自己猜。
-   锁定中常驻；解锁后停留 2 秒再淡出。 */
+   锁定中常驻；解锁后停留 2 秒再淡出。
+   0.6.4-A：同一行 HUD 也承担「已释放 / 已恢复」反馈（含当前档位，Client 档也有）；
+   全屏时交给全屏浮层窗画（lockHintOverlayNow -> syncChrome -> chrome.html #clockhint）。 */
 let lockHintTimer = 0;
+var lockHintFlash = '';
+var lockHintOverlayNow = '';
 function lockHintPaint(){
   const el = document.getElementById('lockHint');
   if(!el) return;
   const t = curTab();
   const s = t ? sessOf(t.id) : null;
   const locked = !!(s && s.hud && s.hud.locked);
+  const released = !!(s && s.hud && s.hud.released);
+  const mode = (s && s.hud && s.hud.mode) || '';
+  let overlayText = '';
   clearTimeout(lockHintTimer);
-  if(locked){
+  if(released){
+    lockHintFlash = '';
+    el.textContent = '鼠标已释放（' + hudModeLabel(mode) + '）· 再按 Ctrl+Alt+Enter 或点击画面恢复';
+    el.classList.remove('fade');
+    el.classList.add('show');
+    overlayText = el.textContent;
+  } else if(lockHintFlash){
+    el.textContent = lockHintFlash;
+    el.classList.remove('fade');
+    el.classList.add('show');
+    overlayText = lockHintFlash;
+    lockHintTimer = setTimeout(()=>{
+      lockHintFlash = '';
+      const t2 = curTab();
+      const s2 = t2 ? sessOf(t2.id) : null;
+      if(s2 && s2.hud && s2.hud.locked){ lockHintPaint(); return; }
+      // 「已恢复」只闪 2 秒：到点直接淡出，不再走下面「解锁后再停留 2 秒」的分支。
+      el.classList.remove('show');
+      el.classList.add('fade');
+      lockHintOverlayNow = '';
+      if(S.full && S.remote) syncChrome();
+      lockHintTimer = setTimeout(()=>{ lockHintPaint(); }, 300);
+    }, 2000);
+  } else if(locked){
     el.textContent = '鼠标已锁定 · 按 Ctrl+Alt+Enter 释放';
     el.classList.remove('fade');
     el.classList.add('show');
+    overlayText = el.textContent;
   } else if(el.classList.contains('show')){
+    overlayText = el.textContent;
     lockHintTimer = setTimeout(()=>{
       el.classList.remove('show');
       el.classList.add('fade');
+      lockHintOverlayNow = '';
+      if(S.full && S.remote) syncChrome();
     }, 2000);
   }
+  lockHintOverlayNow = overlayText;
+  if(S.full && S.remote) syncChrome();
 }
 
 /* 0.3-15：超发提示。触发条件全在主进程里算（最近 60 秒 ≥3 个窗口受损率 ≥15%、有有效样本、
@@ -4670,7 +4720,7 @@ async function videoReconnect(){
   VIDEO.sessions.set(t.id, {
     tabId: t.id, key, el, mounted: true, last: cur, sentAt: 0,
     req: (old && old.req) || videoRequestOptions(), budget: res.bitrate || 0,
-    noAudio: !!res.noAudio, status: null, hud: { mouse:false, keyboard:false }, pausedShown: false
+    noAudio: !!res.noAudio, status: null, hud: { mouse:false, keyboard:false, locked:false, released:false, mode:'' }, pausedShown: false
   });
   paintStats();
   if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);

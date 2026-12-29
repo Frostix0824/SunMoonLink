@@ -216,6 +216,8 @@ private:
     const std::atomic<bool>* hover_ = nullptr;   // 网页层：光标在不在画面矩形里（只做调试回显，不参与判断）
     bool hudMouse_ = false;   // 上一次推给界面的鼠标态（变化才发，别刷屏）
     bool hudKb_ = false;      // 上一次推给界面的键盘态
+    bool hudReleased_ = false; // 0.6.4-A：上一次推给界面的「本档已释放」态（追加在 hud 行尾）
+    int hudMode_ = -1;         // 0.6.4-A：上一次推给界面的档位（0=client 1=host 2=smart）
 
     HANDLE wake_ = nullptr;
     HANDLE ready_ = nullptr;

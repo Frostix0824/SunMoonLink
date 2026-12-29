@@ -619,10 +619,30 @@ bool InputPump::Active() const {
 bool InputPump::MouseCanAct() const {
     if (!renderer_) return false;
     if (paused_ && paused_->load()) return false;
+    // 0.6.4-A：画面窗隐藏（宿主最小化等）时不算「画面可用」。
+    if (!overlay_ || !IsWindowVisible(overlay_)) return false;
     FrameMap m;
     if (!renderer_->GetFrameMap(&m) || !m.valid()) return false;
     POINT p{};
     if (!GetCursorPos(&p)) return false;
+    // 0.6.4-A：若前台是别的应用，且光标正落在那个前台窗口的矩形里，说明用户人已经在别的
+    // 应用里（真失焦），不算画面可用——键盘闸 Active() || MouseCanAct() 下仍一个字节都不发。
+    // 不用 WindowFromPoint 判归属：overlay 是 WS_EX_TRANSPARENT，会被跳过，且桌面其它窗口
+    // （安装器弹窗等）会干扰命中；这里只看前台窗口矩形，前台仍是我们（Electron/overlay）时直接放行。
+    {
+        const HWND fg = GetForegroundWindow();
+        if (fg && fg != overlay_) {
+            DWORD fgPid = 0, hostPid = 0;
+            GetWindowThreadProcessId(fg, &fgPid);
+            if (host_) GetWindowThreadProcessId(host_, &hostPid);
+            if (fgPid != GetCurrentProcessId() && fgPid != hostPid) {
+                RECT fr{};
+                if (GetWindowRect(fg, &fr) && p.x >= fr.left && p.x < fr.right &&
+                    p.y >= fr.top && p.y < fr.bottom)
+                    return false;
+            }
+        }
+    }
     if (!ScreenToClient(overlay_, &p)) return false;   // 和 Target() 同一套换算
     return p.x >= m.rx && p.x < m.rx + m.rw && p.y >= m.ry && p.y < m.ry + m.rh;
 }
@@ -987,14 +1007,25 @@ void InputPump::Tick() {
     }
 
     // 界面状态提示：网页层在窗口失焦时收不到鼠标事件（rAF 被节流），所以"鼠标能不能操作"
-    // 只能在这里算好推上去。两态分开：mouse = 光标在画面里（能操作）；keyboard = 键盘在转发（有焦点）。
+    // 只能在这里算好推上去。两态分开：mouse = 光标在画面里（能操作）；
+    // keyboard = 键盘在转发（0.6.4-A：窗口前台 Active() 或画面可用 MouseCanAct()，不再只认前台）。
+    // 0.6.4-A：原有两个字段格式不动，只在行尾追加 released=<0|1> mode=<client|host|smart>，
+    // 给界面画「已释放 / 已恢复」HUD 反馈（含当前档位）。
     {
         const bool mouseOk = MouseCanAct();
-        const bool kbOk = Active();
-        if (mouseOk != hudMouse_ || kbOk != hudKb_) {
+        const bool kbOk = Active() || mouseOk;
+        const bool releasedNow = userReleasedInMode_;
+        const int mmNow = mouseMode_.load();
+        if (mouseOk != hudMouse_ || kbOk != hudKb_ || releasedNow != hudReleased_ ||
+            mmNow != hudMode_) {
             hudMouse_ = mouseOk;
             hudKb_ = kbOk;
-            std::printf("hud mouse=%d keyboard=%d\n", mouseOk ? 1 : 0, kbOk ? 1 : 0);
+            hudReleased_ = releasedNow;
+            hudMode_ = mmNow;
+            std::printf("hud mouse=%d keyboard=%d released=%d mode=%s\n", mouseOk ? 1 : 0,
+                        kbOk ? 1 : 0, releasedNow ? 1 : 0,
+                        mmNow == (int)MouseMode::Smart ? "smart"
+                        : (mmNow == (int)MouseMode::Host ? "host" : "client"));
             std::fflush(stdout);
         }
     }
@@ -1052,33 +1083,39 @@ void InputPump::Tick() {
 
     // 0.6.3-A3：释放鼠标键位改为从配置读（默认 Ctrl+Alt+Enter，与旧行为一致）。
     // 任何档位任何时刻都生效（含锁定中）；修饰键必须完全一致，取上升沿（caeComboPrev_）。
-    //   第一次按：补松按键/按钮 + 若在捕获中立刻 ExitLock + locked_=false +
-    //             userReleasedInMode_=true（本档内不再自动重新捕获）；
+    // 0.6.4-A 口径：明确两态、释放态保持——
+    //   第一次按：必定进入「已释放」（userReleasedInMode_=true 并保持）；补松按键/按钮 + 若在捕获中
+    //             立刻 ExitLock + locked_=false + lockApplied_=false；直到「再按一次」或「画面内左键点击」才恢复。
     //   再按一次：清除释放标志（恢复捕获/绝对发送），等效于「画面内左键点击」。
+    // 释放 / 恢复两态都由 HUD 行尾的 released/mode 字段推给界面提示（Client 档也有可见反馈）。
     {
         const sml::HotkeySlot relHk = GetHotkeyRelease();
         const bool combo = relHk.enabled && MatchHotkey(relHk.spec);
         if (combo && !caeComboPrev_) {
+            const int mmNow = mouseMode_.load();
+            const char* mmName = mmNow == (int)MouseMode::Smart ? "smart"
+                                  : (mmNow == (int)MouseMode::Host ? "host" : "client");
             if (userReleasedInMode_) {
                 userReleasedInMode_ = false;
                 needLockNow_.store(true);
                 needPosSync_.store(true);
-                LOGI("input: 快捷键 %s（再次按下） -> 清除本档释放标志，恢复自动捕获/绝对发送", relHk.text.c_str());
+                LOGI("input: 快捷键 %s（再次按下） -> 已恢复鼠标（mouseMode=%s，清除本档释放标志，恢复自动捕获/绝对发送）",
+                     relHk.text.c_str(), mmName);
             } else {
-                const int mmNow = mouseMode_.load();
                 userReleasedInMode_ = true;
                 needLockNow_.store(false);
                 locked_.store(false);
                 ReleaseAllButtons();
+                // 0.6.4-A：释放路径与鼠标按钮一起补松键盘（日志 input: 补松 N 个键（快捷键释放鼠标））。
+                // 恢复路径不需要补松。
+                ReleaseAllKeys("快捷键释放鼠标");
                 if (lockApplied_.load()) {
                     ExitLock(relHk.text.c_str());
                     lockApplied_.store(false);
                 }
                 LOGI("input: 快捷键 %s -> 强制释放鼠标（mouseMode=%s，本档内不再自动捕获，"
                      "直到再按一次 %s 或点击画面）",
-                     relHk.text.c_str(),
-                     mmNow == (int)MouseMode::Smart ? "smart" : (mmNow == (int)MouseMode::Host ? "host" : "client"),
-                     relHk.text.c_str());
+                     relHk.text.c_str(), mmName, relHk.text.c_str());
             }
         }
         caeComboPrev_ = combo;
@@ -1261,10 +1298,16 @@ void InputPump::Tick() {
         flushBusy_.store(false);
     }
 
-    if (!Active()) {
-        // 0.6.1 口径 B：删掉悬停接管的「只发位置」。窗口没有焦点时一个位置/按键都不发（点击画面
-        // 由画面窗自己取回焦点）；同时补松键盘：远端不能留着"某个键按着"的状态。
+    // 0.6.4-A 键盘闸：不再只认窗口前台——画面可用（MouseCanAct，光标所在处确实是我们露出的画面）
+    // 也转发键盘；两处都不成立（真失焦到别的应用 / 画面被别家盖住 / 最小化）仍然一个字节都不发，
+    // 并补松键盘，远端不能留着"某个键按着"的状态。
+    if (!(Active() || MouseCanAct())) {
         ReleaseAllKeys("失焦");
+        return;
+    }
+    if (!Active()) {
+        // 0.6.4-A：画面可用但窗口未在前台：键盘照转（OnKey 同判据），鼠标位置/按键保持原口径不发
+        //（不改鼠标三档行为），也不补松键盘。
         return;
     }
 
@@ -1369,10 +1412,11 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
 
     // 0.6.2-D1：画面内左键点击清除「本档强制释放」标志（Ctrl+Alt+Enter 释放后，
     // 点击画面是恢复捕获/自动发送的第二个入口；下一拍 want=true 走 EnterLock）。
-    if (userReleasedInMode_ && leftDownFlag && inPicture) {
+    // 0.6.4-A：画面可用 MouseCanAct() 时也算「点击画面」（窗口未前台但画面可用也能恢复释放态）。
+    if (userReleasedInMode_ && leftDownFlag && (inPicture || MouseCanAct())) {
         userReleasedInMode_ = false;
         needLockNow_.store(true);
-        LOGI("input: 画面内左键点击 -> 清除本档释放标志（mouseMode=%s）",
+        LOGI("input: 画面内左键点击 -> 已恢复鼠标（mouseMode=%s，清除本档释放标志）",
              mm == (int)MouseMode::Smart ? "smart" : (mm == (int)MouseMode::Host ? "host" : "client"));
     }
 
@@ -1625,9 +1669,10 @@ void InputPump::OnKey(const RAWKEYBOARD& kb) {
         return;
     }
 
-    if (!Active()) {
-        // 没焦点：一个字节都不往外发。这时收到的按下也不记账，否则抬起时会对主机发一个
-        // "我们从来没按过"的 UP，某些游戏会当成一次真实输入。
+    // 0.6.4-A：键盘闸=Active() || MouseCanAct()：窗口前台或画面可用即转发；
+    // 真失焦到别的应用（两处都不成立）仍一个字节都不发，收到的按下不记账，
+    // 否则抬起时会对主机发一个"我们从来没按过"的 UP，某些游戏会当成一次真实输入。
+    if (!(Active() || MouseCanAct())) {
         if (!up) {
             std::lock_guard<std::mutex> g(stMu_);
             st_.inactive++;
