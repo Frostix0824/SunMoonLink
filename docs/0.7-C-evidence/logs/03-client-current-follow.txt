@@ -1,0 +1,87 @@
+[0.7-C client current follow-display / display adapt facts @ 58ad26790ee23d635db276d8f9095b8192eec4c5]
+format: <file>:<line>: <source text>
+
+--- core\src\smcore_main.cpp:2943-2974  client current: reads FsDisplayModes from paired serverinfo XML and parses only the FIRST comma item into displayModeW/H/R
+core\src\smcore_main.cpp:2943:     /* 0.5-B6：主机当前屏幕模式。主机侧在已配对时把 display_device 枚举出来的 "WxH@R" 列表写进
+core\src\smcore_main.cpp:2944:        root.FsDisplayModes（主机仓 src/client_interface.cpp:129-141 生成、183 行下发，profile 30 秒缓存），
+core\src\smcore_main.cpp:2945:        未配对时不下发。这里只解析，不新增任何网络请求；取第一条的宽高，宽高各 <= 4096 才算合法，
+core\src\smcore_main.cpp:2946:        非法（空串 / 解析不出 / 宽高越界）一律按「拿不到」处理。
+core\src\smcore_main.cpp:2947:        注意来源：明文 HTTP 那份不带 FsDisplayModes，只有 TLS 那份（已配对后复核）带，
+core\src\smcore_main.cpp:2948:        所以有 TLS 那份就用它，没有才回落明文。 */
+core\src\smcore_main.cpp:2949:     si.displayModes = XmlTag(si.xmlPaired.empty() ? si.xml : si.xmlPaired, "FsDisplayModes");
+core\src\smcore_main.cpp:2950:     {
+core\src\smcore_main.cpp:2951:         int n = 0;
+core\src\smcore_main.cpp:2952:         size_t pos = 0;
+core\src\smcore_main.cpp:2953:         while (pos <= si.displayModes.size()) {
+core\src\smcore_main.cpp:2954:             const size_t comma = si.displayModes.find(',', pos);
+core\src\smcore_main.cpp:2955:             const std::string item = si.displayModes.substr(
+core\src\smcore_main.cpp:2956:                 pos, comma == std::string::npos ? std::string::npos : comma - pos);
+core\src\smcore_main.cpp:2957:             if (!item.empty()) ++n;
+core\src\smcore_main.cpp:2958:             if (comma == std::string::npos) break;
+core\src\smcore_main.cpp:2959:             pos = comma + 1;
+core\src\smcore_main.cpp:2960:         }
+core\src\smcore_main.cpp:2961:         si.displayModeCount = n;
+core\src\smcore_main.cpp:2962:         if (n > 0) {
+core\src\smcore_main.cpp:2963:             int w = 0, h = 0, r = 0;
+core\src\smcore_main.cpp:2964:             if (sscanf_s(si.displayModes.c_str(), "%dx%d@%d", &w, &h, &r) >= 2 &&
+core\src\smcore_main.cpp:2965:                 w > 0 && h > 0 && w <= 4096 && h <= 4096) {
+core\src\smcore_main.cpp:2966:                 si.displayModeOk = true;
+core\src\smcore_main.cpp:2967:                 si.displayModeW = w;
+core\src\smcore_main.cpp:2968:                 si.displayModeH = h;
+core\src\smcore_main.cpp:2969:                 si.displayModeR = r;
+core\src\smcore_main.cpp:2970:             }
+core\src\smcore_main.cpp:2971:         }
+core\src\smcore_main.cpp:2972:     }
+core\src\smcore_main.cpp:2973:     return si;
+core\src\smcore_main.cpp:2974: }
+
+--- core\src\smcore_main.cpp:4920-4934  --follow-display uses displayModeW/H; comment admits multi-display takes first entry as known limitation
+core\src\smcore_main.cpp:4920:             /* 0.5-B6：跟随被控端 = 真跟随。这里已经是配对复核之后的那份 si，FsDisplayModes 在场即用。
+core\src\smcore_main.cpp:4921:                单屏主机拿到的就是主屏；多屏主机取第一条（按主机 display_device 的枚举顺序，不保证是主屏），
+core\src\smcore_main.cpp:4922:                这是本卡的已知局限，不在这里猜。宽高只影响本次 /launch 请求，不改 fps。 */
+core\src\smcore_main.cpp:4923:             if (g_followDisplay) {
+core\src\smcore_main.cpp:4924:                 if (si.displayModeOk) {
+core\src\smcore_main.cpp:4925:                     width = si.displayModeW;
+core\src\smcore_main.cpp:4926:                     height = si.displayModeH;
+core\src\smcore_main.cpp:4927:                     std::printf("FOLLOW display mode=%dx%d@%d (from host FsDisplayModes, n=%d)\n",
+core\src\smcore_main.cpp:4928:                                 width, height, si.displayModeR, si.displayModeCount);
+core\src\smcore_main.cpp:4929:                 } else {
+core\src\smcore_main.cpp:4930:                     std::printf("FOLLOW no host mode -> default 1920x1080 (paired=%d n=%d)\n",
+core\src\smcore_main.cpp:4931:                                 si.paired ? 1 : 0, si.displayModeCount);
+core\src\smcore_main.cpp:4932:                 }
+core\src\smcore_main.cpp:4933:                 std::fflush(stdout);
+core\src\smcore_main.cpp:4934:             }
+
+--- main\index.js:3076-3083  main passes --follow-display 1 to smcore when followHost
+main\index.js:3076:      * 由 core 按主机 /serverinfo 的 FsDisplayModes（被控端当前屏幕模式）决定本次请求的分辨率，
+main\index.js:3077:      * 拿不到时 core 退回 1920×1080。其余两档（沿用设置 / 单独设）一律不传这个参数，行为不变。 */
+main\index.js:3078:     const followHost = opts.followHost === true || opts.followHost === 1 ||
+main\index.js:3079:       opts.followHost === '1' || opts.followHost === 'true';
+main\index.js:3080:     if (followHost) args.push('--follow-display', '1');
+main\index.js:3081:     const vw = Number(opts.width || 0);
+main\index.js:3082:     const vh = Number(opts.height || 0);
+main\index.js:3083:     if (!followHost && vw > 0 && vh > 0) args.push('--width', String(Math.round(vw)), '--height', String(Math.round(vh)));
+
+--- main\host\displays.js:22-30  ADAPT_PATCH hardcodes resolution_change/refresh_rate_change/display_device_prep=no_operation
+main\host\displays.js:22: 
+main\host\displays.js:23: /** 选屏时必须一起下发的连带项（0.2-05 三组对照结论）。 */
+main\host\displays.js:24: const ADAPT_PATCH = {
+main\host\displays.js:25:   resolution_change: 'no_operation',
+main\host\displays.js:26:   refresh_rate_change: 'no_operation',
+main\host\displays.js:27:   display_device_prep: 'no_operation'
+main\host\displays.js:28: };
+main\host\displays.js:29: 
+main\host\displays.js:30: /**
+
+--- main\host\displays.js:434-444  buildSavePatch = output_name + ADAPT_PATCH
+main\host\displays.js:434:   }
+main\host\displays.js:435:   return { status: 'no_display', selectedName: '', warning: '没有枚举到任何物理屏幕。', confName, confChanged: false, diffFromPersisted };
+main\host\displays.js:436: }
+main\host\displays.js:437: 
+main\host\displays.js:438: /** 组装本次改动的 4 个键：output_name + 三个连带 no_operation（调用方再与 conf 全量键合并后整体提交）。 */
+main\host\displays.js:439: function buildSavePatch(item) {
+main\host\displays.js:440:   return { output_name: item.name, ...ADAPT_PATCH };
+main\host\displays.js:441: }
+main\host\displays.js:442: 
+main\host\displays.js:443: /** 持久化记录（防编号漂移），含等比推荐请求分辨率。 */
+main\host\displays.js:444: function buildPersistedRecord(item) {

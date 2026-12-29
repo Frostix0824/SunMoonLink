@@ -1,0 +1,238 @@
+[0.7-C host interface facts @ 5e9826d1a2e9edf64be1eeedab7f25abd47b6db3]
+format: <file>:<line>: <source text>
+
+--- src\nvhttp.cpp:1448-1461  47984 paired HTTPS route table: /displays /display-scale-options /display-scale /rotate-display /launch /resume /cancel ... /sessions; no per-display mode route
+src\nvhttp.cpp:1448:     https_server.resource["^/displays$"]["GET"] = display_control::get_displays;
+src\nvhttp.cpp:1449:     https_server.resource["^/display-scale-options$"]["GET"] = display_scale::get_options;
+src\nvhttp.cpp:1450:     https_server.resource["^/display-scale$"]["POST"] = display_scale::set;
+src\nvhttp.cpp:1451:     https_server.resource["^/rotate-display$"]["GET"] = display_control::rotate;
+src\nvhttp.cpp:1452:     https_server.resource["^/launch$"]["GET"] = [&host_audio](auto resp, auto req) { launch(host_audio, resp, req); };
+src\nvhttp.cpp:1453:     https_server.resource["^/resume$"]["GET"] = [&host_audio](auto resp, auto req) { resume(host_audio, resp, req); };
+src\nvhttp.cpp:1454:     https_server.resource["^/cancel$"]["GET"] = cancel;
+src\nvhttp.cpp:1455:     https_server.resource["^/pcsleep$"]["GET"] = sleep;
+src\nvhttp.cpp:1456:     https_server.resource["^/supercmd$"]["GET"] = apps::exec_super_cmd;
+src\nvhttp.cpp:1457:     https_server.resource["^/bitrate$"]["GET"] = dynamic_params::change_bitrate;
+src\nvhttp.cpp:1458:     https_server.resource["^/stream/settings$"]["GET"] = dynamic_params::change;
+src\nvhttp.cpp:1459:     https_server.resource["^/sessions$"]["GET"] = sessions::get;
+src\nvhttp.cpp:1460: 
+src\nvhttp.cpp:1461:     // Clipboard blob routes are mirrored onto nvhttp so paired Moonlight
+
+--- src\nvhttp\display_control.cpp:96-102  get_displays builds list via display_scale::build_windows_displays
+src\nvhttp\display_control.cpp:96:         }
+src\nvhttp\display_control.cpp:97:         else {
+src\nvhttp\display_control.cpp:98:           displays_array = display_scale::build_windows_displays(platf::display_names(platf::mem_type_e::dxgi));
+src\nvhttp\display_control.cpp:99:           display_cache.displays = displays_array;
+src\nvhttp\display_control.cpp:100:           display_cache.updated_at = now;
+src\nvhttp\display_control.cpp:101:           display_cache.valid = true;
+src\nvhttp\display_control.cpp:102:         }
+
+--- src\nvhttp\display_control.cpp:130-141  get_displays response: count/displays + vdd{capability_version,state}
+src\nvhttp\display_control.cpp:130:       response_json["count"] = static_cast<int>(displays_array.size());
+src\nvhttp\display_control.cpp:131:       response_json["displays"] = std::move(displays_array);
+src\nvhttp\display_control.cpp:132: 
+src\nvhttp\display_control.cpp:133:       const auto vdd_state = display_device::vdd_capability::query_state();
+src\nvhttp\display_control.cpp:134:       response_json["vdd"] = {
+src\nvhttp\display_control.cpp:135: #ifdef _WIN32
+src\nvhttp\display_control.cpp:136:         { "capability_version", display_device::vdd_capability::capability_version },
+src\nvhttp\display_control.cpp:137: #else
+src\nvhttp\display_control.cpp:138:         { "capability_version", 0 },
+src\nvhttp\display_control.cpp:139: #endif
+src\nvhttp\display_control.cpp:140:         { "state", display_device::vdd_capability::to_string(vdd_state) }
+src\nvhttp\display_control.cpp:141:       };
+
+--- src\nvhttp\display_scale.cpp:69-76  add_fields: per display fields = is_primary + scale fields ONLY (no width/height/refresh)
+src\nvhttp\display_scale.cpp:69:     void
+src\nvhttp\display_scale.cpp:70:     add_fields(json &node, const display_device::w_utils::display_scale_info_t &scale_info) {
+src\nvhttp\display_scale.cpp:71:       node["is_primary"] = scale_info.is_primary;
+src\nvhttp\display_scale.cpp:72:       node["current_scale_percent"] = scale_info.current_scale_percent ? json(*scale_info.current_scale_percent) : json(nullptr);
+src\nvhttp\display_scale.cpp:73:       node["recommended_scale_percent"] = scale_info.recommended_scale_percent ? json(*scale_info.recommended_scale_percent) : json(nullptr);
+src\nvhttp\display_scale.cpp:74:       node["supported_scale_percents"] = scale_info.supported_scale_percents;
+src\nvhttp\display_scale.cpp:75:       node["scale_set_supported"] = scale_info.scale_set_supported;
+src\nvhttp\display_scale.cpp:76:     }
+
+--- src\nvhttp\display_scale.cpp:155-229  build_windows_displays: per-display node = display_name/device_id/friendly_name + add_fields/add_unsupported_fields (+inactive devices)
+src\nvhttp\display_scale.cpp:155: #ifdef _WIN32
+src\nvhttp\display_scale.cpp:156:   json
+src\nvhttp\display_scale.cpp:157:   build_windows_displays(const std::vector<std::string> &display_names) {
+src\nvhttp\display_scale.cpp:158:     display_device::device_info_map_t available_devices;
+src\nvhttp\display_scale.cpp:159:     std::unordered_map<std::string, std::pair<std::string, std::string>> display_info_map;
+src\nvhttp\display_scale.cpp:160:     try {
+src\nvhttp\display_scale.cpp:161:       for (const auto &device : display_device::enum_available_devices()) {
+src\nvhttp\display_scale.cpp:162:         const auto &device_id = device.first;
+src\nvhttp\display_scale.cpp:163:         available_devices.emplace(device_id, device.second);
+src\nvhttp\display_scale.cpp:164:         if (!device.second.display_name.empty()) {
+src\nvhttp\display_scale.cpp:165:           display_info_map[device.second.display_name] = { device_id, device.second.friendly_name };
+src\nvhttp\display_scale.cpp:166:         }
+src\nvhttp\display_scale.cpp:167:       }
+src\nvhttp\display_scale.cpp:168:     }
+src\nvhttp\display_scale.cpp:169:     catch (const std::exception &e) {
+src\nvhttp\display_scale.cpp:170:       BOOST_LOG(warning) << "Failed to get display friendly names: " << e.what();
+src\nvhttp\display_scale.cpp:171:     }
+src\nvhttp\display_scale.cpp:172: 
+src\nvhttp\display_scale.cpp:173:     std::unordered_map<std::string, display_device::w_utils::display_scale_info_t> scale_info_by_display_name;
+src\nvhttp\display_scale.cpp:174:     std::unordered_map<std::string, display_device::w_utils::display_scale_info_t> scale_info_by_device_id;
+src\nvhttp\display_scale.cpp:175:     try {
+src\nvhttp\display_scale.cpp:176:       for (auto scale_info : display_device::w_utils::list_display_scale_info()) {
+src\nvhttp\display_scale.cpp:177:         if (!scale_info.display_name.empty()) {
+src\nvhttp\display_scale.cpp:178:           scale_info_by_display_name[scale_info.display_name] = scale_info;
+src\nvhttp\display_scale.cpp:179:         }
+src\nvhttp\display_scale.cpp:180:         if (!scale_info.device_id.empty()) {
+src\nvhttp\display_scale.cpp:181:           scale_info_by_device_id[scale_info.device_id] = std::move(scale_info);
+src\nvhttp\display_scale.cpp:182:         }
+src\nvhttp\display_scale.cpp:183:       }
+src\nvhttp\display_scale.cpp:184:     }
+src\nvhttp\display_scale.cpp:185:     catch (const std::exception &e) {
+src\nvhttp\display_scale.cpp:186:       BOOST_LOG(warning) << "Failed to get display scale info: " << e.what();
+src\nvhttp\display_scale.cpp:187:     }
+src\nvhttp\display_scale.cpp:188: 
+src\nvhttp\display_scale.cpp:189:     json displays_array = json::array();
+src\nvhttp\display_scale.cpp:190:     for (size_t i = 0; i < display_names.size(); ++i) {
+src\nvhttp\display_scale.cpp:191:       const auto &name = display_names[i];
+src\nvhttp\display_scale.cpp:192:       auto it = display_info_map.find(name);
+src\nvhttp\display_scale.cpp:193:       const bool found = it != display_info_map.end();
+src\nvhttp\display_scale.cpp:194:       const auto device_id = found ? it->second.first : std::string {};
+src\nvhttp\display_scale.cpp:195:       json display_node { { "index", static_cast<int>(i) },
+src\nvhttp\display_scale.cpp:196:         { "display_name", name },
+src\nvhttp\display_scale.cpp:197:         { "device_id", device_id },
+src\nvhttp\display_scale.cpp:198:         { "friendly_name", (found && !it->second.second.empty()) ? it->second.second : name } };
+src\nvhttp\display_scale.cpp:199: 
+src\nvhttp\display_scale.cpp:200:       auto scale_by_device = scale_info_by_device_id.find(device_id);
+src\nvhttp\display_scale.cpp:201:       auto scale_by_name = scale_info_by_display_name.find(name);
+src\nvhttp\display_scale.cpp:202:       if (scale_by_device != std::end(scale_info_by_device_id)) {
+src\nvhttp\display_scale.cpp:203:         add_fields(display_node, scale_by_device->second);
+src\nvhttp\display_scale.cpp:204:       }
+src\nvhttp\display_scale.cpp:205:       else if (scale_by_name != std::end(scale_info_by_display_name)) {
+src\nvhttp\display_scale.cpp:206:         add_fields(display_node, scale_by_name->second);
+src\nvhttp\display_scale.cpp:207:       }
+src\nvhttp\display_scale.cpp:208:       else {
+src\nvhttp\display_scale.cpp:209:         add_unsupported_fields(display_node);
+src\nvhttp\display_scale.cpp:210:       }
+src\nvhttp\display_scale.cpp:211: 
+src\nvhttp\display_scale.cpp:212:       displays_array.push_back(std::move(display_node));
+src\nvhttp\display_scale.cpp:213:     }
+src\nvhttp\display_scale.cpp:214: 
+src\nvhttp\display_scale.cpp:215:     for (const auto &[device_id, device] : available_devices) {
+src\nvhttp\display_scale.cpp:216:       if (device.device_state != display_device::device_state_e::inactive) {
+src\nvhttp\display_scale.cpp:217:         continue;
+src\nvhttp\display_scale.cpp:218:       }
+src\nvhttp\display_scale.cpp:219: 
+src\nvhttp\display_scale.cpp:220:       json display_node { { "index", static_cast<int>(displays_array.size()) },
+src\nvhttp\display_scale.cpp:221:         { "display_name", device.display_name },
+src\nvhttp\display_scale.cpp:222:         { "device_id", device_id },
+src\nvhttp\display_scale.cpp:223:         { "friendly_name", device.friendly_name } };
+src\nvhttp\display_scale.cpp:224:       add_unsupported_fields(display_node);
+src\nvhttp\display_scale.cpp:225:       displays_array.push_back(std::move(display_node));
+src\nvhttp\display_scale.cpp:226:     }
+src\nvhttp\display_scale.cpp:227: 
+src\nvhttp\display_scale.cpp:228:     return displays_array;
+src\nvhttp\display_scale.cpp:229:   }
+
+--- src\client_interface.cpp:122-142  serverinfo FsDisplayModes: active/primary devices -> get_current_display_modes -> std::set<string> "WxH@Hz" comma joined (lexicographic de-dup set, no primary attribution)
+src\client_interface.cpp:122:       std::unordered_set<std::string> active_devices;
+src\client_interface.cpp:123:       for (const auto &[id, device] : display_device::enum_available_devices()) {
+src\client_interface.cpp:124:         if (device.device_state == display_device::device_state_e::active ||
+src\client_interface.cpp:125:             device.device_state == display_device::device_state_e::primary) {
+src\client_interface.cpp:126:           active_devices.insert(id);
+src\client_interface.cpp:127:         }
+src\client_interface.cpp:128:       }
+src\client_interface.cpp:129:       const auto modes = display_device::get_current_display_modes(active_devices);
+src\client_interface.cpp:130:       std::set<std::string> formatted_modes;
+src\client_interface.cpp:131:       for (const auto &[_, mode] : modes) {
+src\client_interface.cpp:132:         if (mode.refresh_rate.denominator == 0) continue;
+src\client_interface.cpp:133:         formatted_modes.insert(
+src\client_interface.cpp:134:           std::to_string(mode.resolution.width) + "x" +
+src\client_interface.cpp:135:           std::to_string(mode.resolution.height) + "@" +
+src\client_interface.cpp:136:           std::to_string(mode.refresh_rate.numerator / mode.refresh_rate.denominator));
+src\client_interface.cpp:137:       }
+src\client_interface.cpp:138:       for (const auto &mode : formatted_modes) {
+src\client_interface.cpp:139:         if (!profile.display_modes.empty()) profile.display_modes.push_back(',');
+src\client_interface.cpp:140:         profile.display_modes += mode;
+src\client_interface.cpp:141:       }
+src\client_interface.cpp:142:       return profile;
+
+--- src\client_interface.cpp:146-159  host_profile() cached 30s
+src\client_interface.cpp:146:   host_profile_t
+src\client_interface.cpp:147:   host_profile() {
+src\client_interface.cpp:148:     // The system inventory is cached by system_info, but the display enumeration is a Windows call (QueryDisplayConfig) and serverinfo is polled by every client every few seconds:
+src\client_interface.cpp:149:     // the profile is read at most once in 30 s.
+src\client_interface.cpp:150:     static std::mutex mutex;
+src\client_interface.cpp:151:     static host_profile_t cached;
+src\client_interface.cpp:152:     static std::chrono::steady_clock::time_point at {};
+src\client_interface.cpp:153:     std::lock_guard lock { mutex };
+src\client_interface.cpp:154:     const auto now = std::chrono::steady_clock::now();
+src\client_interface.cpp:155:     if (at != std::chrono::steady_clock::time_point {} && now - at < std::chrono::seconds { 30 }) return cached;
+src\client_interface.cpp:156:     cached = probe_host_profile();
+src\client_interface.cpp:157:     at = now;
+src\client_interface.cpp:158:     return cached;
+src\client_interface.cpp:159:   }
+
+--- src\client_interface.cpp:178-185  append_serverinfo: FsDisplayModes only when paired
+src\client_interface.cpp:178:     if (!paired) return;
+src\client_interface.cpp:179:     const auto profile = host_profile();
+src\client_interface.cpp:180:     if (!profile.platform.empty()) tree.put("root.FsPlatform", profile.platform);
+src\client_interface.cpp:181:     if (!profile.os_version.empty()) tree.put("root.FsOsVersion", profile.os_version);
+src\client_interface.cpp:182:     if (!profile.gpu.empty()) tree.put("root.FsGpu", profile.gpu);
+src\client_interface.cpp:183:     if (!profile.display_modes.empty()) tree.put("root.FsDisplayModes", profile.display_modes);
+src\client_interface.cpp:184:     if (!profile.host_icon.empty()) tree.put("root.FsHostIcon", profile.host_icon);
+src\client_interface.cpp:185:   }
+
+--- src\display_device\to_string.cpp:46-58  display_devices[].data text: DISPLAY NAME/FRIENDLY NAME/DEVICE STATE/HDR STATE only (no mode)
+src\display_device\to_string.cpp:46: 
+src\display_device\to_string.cpp:47:   std::string
+src\display_device\to_string.cpp:48:   to_string(const device_info_t &value) {
+src\display_device\to_string.cpp:49:     std::stringstream output;
+src\display_device\to_string.cpp:50:     output << "DISPLAY NAME: " << (value.display_name.empty() ? "NOT AVAILABLE" : value.display_name) << std::endl;
+src\display_device\to_string.cpp:51:     output << "FRIENDLY NAME: " << (value.friendly_name.empty() ? "通用/内建显示器" : value.friendly_name) << std::endl;
+src\display_device\to_string.cpp:52:     output << "DEVICE STATE: " << to_string(value.device_state) << std::endl;
+src\display_device\to_string.cpp:53:     output << "HDR STATE: " << to_string(value.hdr_state);
+src\display_device\to_string.cpp:54:     return output.str();
+src\display_device\to_string.cpp:55:   }
+src\display_device\to_string.cpp:56: 
+src\display_device\to_string.cpp:57:   std::string
+src\display_device\to_string.cpp:58:   to_string(const device_info_map_t &value) {
+
+--- src\confighttp\configuration.cpp:510-516  /api/config registered on confighttp (47990)
+src\confighttp\configuration.cpp:510:   void
+src\confighttp\configuration.cpp:511:   register_routes(https_server_t &server) {
+src\confighttp\configuration.cpp:512:     server.resource["^/api/config$"]["GET"] = getConfig;
+src\confighttp\configuration.cpp:513:     server.resource["^/api/config$"]["POST"] = saveConfig;
+src\confighttp\configuration.cpp:514:     server.resource["^/api/config/reset$"]["GET"] = getConfigReset;
+src\confighttp\configuration.cpp:515:     server.resource["^/api/config/reset$"]["POST"] = resetConfig;
+src\confighttp\configuration.cpp:516:     server.resource["^/api/config/reset/restore$"]["POST"] = restoreConfigReset;
+
+--- src\confighttp\auth.cpp:1221-1229  confighttp authenticate: local token accepted only when is_local(request) (plus cookie/basic)
+src\confighttp\auth.cpp:1221:     // A valid local panel token remains usable even if unrelated Basic
+src\confighttp\auth.cpp:1222:     // credentials have exhausted the password backoff for this address.
+src\confighttp\auth.cpp:1223:     const auto local_token = get_single_request_header(request, local_auth_token::header_name);
+src\confighttp\auth.cpp:1224:     if (is_local(request) && local_token.valid && local_token.value &&
+src\confighttp\auth.cpp:1225:         local_auth_token::matches(*local_token.value)) {
+src\confighttp\auth.cpp:1226:       return true;
+src\confighttp\auth.cpp:1227:     }
+src\confighttp\auth.cpp:1228: 
+src\confighttp\auth.cpp:1229:     const auto auth = get_single_request_header(request, "authorization");
+
+--- src\nvhttp\sessions.cpp:65-79  /sessions: localhost-only (403 for non-localhost); only active session launch width/height
+src\nvhttp\sessions.cpp:65:     auto client_address = request->remote_endpoint().address();
+src\nvhttp\sessions.cpp:66:     auto address = net::addr_to_normalized_string(client_address);
+src\nvhttp\sessions.cpp:67:     auto ip_type = net::from_address(address);
+src\nvhttp\sessions.cpp:68:     if (ip_type != net::PC) {
+src\nvhttp\sessions.cpp:69:       json response_json;
+src\nvhttp\sessions.cpp:70:       response_json["success"] = false;
+src\nvhttp\sessions.cpp:71:       response_json["status_code"] = 403;
+src\nvhttp\sessions.cpp:72:       std::ostringstream msg_stream;
+src\nvhttp\sessions.cpp:73:       msg_stream << "Access denied. Only localhost requests are allowed. Client IP: " << client_address.to_string();
+src\nvhttp\sessions.cpp:74:       response_json["status_message"] = msg_stream.str();
+src\nvhttp\sessions.cpp:75: 
+src\nvhttp\sessions.cpp:76:       response->write(web::StatusCode::forbidden, response_json.dump(), headers);
+src\nvhttp\sessions.cpp:77:       response->close_connection_after_response = true;
+src\nvhttp\sessions.cpp:78:       return;
+src\nvhttp\sessions.cpp:79:     }
+
+--- src\confighttp\diagnostics.cpp:720-726  /api/vdd/status route (confighttp 47990, local token; vdd capability state only, no display mode)
+src\confighttp\diagnostics.cpp:720:     server.resource["^/api/microphone/status$"]["GET"] = getMicrophoneStatus;
+src\confighttp\diagnostics.cpp:721:     server.resource["^/api/audio/devices$"]["GET"] = getAudioDevices;
+src\confighttp\diagnostics.cpp:722:     server.resource["^/api/mat/status$"]["GET"] = getMatLiveStatus;
+src\confighttp\diagnostics.cpp:723: #ifdef _WIN32
+src\confighttp\diagnostics.cpp:724:     server.resource["^/api/vdd/status$"]["GET"] = getVddStatus;
+src\confighttp\diagnostics.cpp:725:     server.resource["^/api/usbip-root/status$"]["GET"] = getUsbipRootStatus;
+src\confighttp\diagnostics.cpp:726:     server.resource["^/api/usbip-root/repair$"]["POST"] = repairUsbipRoot;
