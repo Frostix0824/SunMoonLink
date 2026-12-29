@@ -139,14 +139,58 @@ function Read-VddRecord {
   return $out
 }
 
+function Test-VddRecordKeyExists {
+  # 0.6.3-C1.7：记录键是否真的还在（按「键存在」判，不按「值个数 > 0」判 —— 键在但值被删空也算没删掉）。
+  # 读失败时返回 $true：确认不了就当它还在，走 ASSERT FAIL，不静默放过。
+  try {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $k = $base.OpenSubKey($vddRecordKey, $false)
+    $exists = ($null -ne $k)
+    if ($k) { $k.Close() }
+    $base.Close()
+    return $exists
+  } catch {
+    Write-TeardownLog "WARN: probe vdd record key failed: $($_.Exception.Message)"
+    return $true
+  }
+}
+
 $vddRec = Read-VddRecord
 if ($vddRec.Count -eq 0) {
   Write-TeardownLog "vdd: 没有本程序安装记录（HKLM\$vddRecordKey），跳过；机器上其它虚拟显示器一律保留"
 } elseif (([string]$vddRec['Source']) -ieq 'external') {
   # 0.6.3-C1.5：外部安装（用户自装同款 VDD 的最小登记）——设备、驱动包、证书、设置目录一概不删。
   # 跳过第 1~5 步全部清理，只执行第 6 步删记录键；断言反过来做：记录该没，设备 / 驱动包 / 设置目录该在。
+  # 0.6.3-C1.7：外部记录只有 5 个最小字段（Schema/Stage/Source/DeviceInstanceId/InstalledAt），
+  #   没有 PublishedName / AddedCertThumbs / SettingsCreated / SettingsDir；外部安装也从不创建
+  #   C:\VirtualDisplayDriver。原来无条件要求「C:\VirtualDisplayDriver 必须存在」在用户自装的机器上
+  #   必然失败 → teardown 非零退出 → installer.nsh 按「清理未完成」中止，程序目录留在机器上形成半卸载。
+  #   现在：删记录前先只读采样「设置目录原本在不在」「该设备实例当前绑定的 INF 叫什么」，
+  #   断言只对采样为真 / 非空的那部分做；记录键消失、记录的设备仍在仍无条件必验。
   $recDev = [string]$vddRec['DeviceInstanceId']
   Write-TeardownLog "vdd: external install record loaded (schema=$($vddRec['Schema']) stage=$($vddRec['Stage']) source=external device=$recDev): skip steps 1-5, keep device/driver/certs/settings untouched"
+
+  # 5.5) 删记录前只读采样两类前提（只采不改）
+  $settingsDirExistedBefore = Test-Path -LiteralPath $vddSettingsDir
+  Write-TeardownLog "vdd: pre-sample settings dir existed=$settingsDirExistedBefore ($vddSettingsDir)"
+  $deviceInfRaw = ''
+  $deviceInfBefore = ''
+  if ($recDev) {
+    try {
+      $deviceInfRaw = [string]@(Get-PnpDeviceProperty -InstanceId $recDev -KeyName 'DEVPKEY_Device_DriverInfPath' -ErrorAction SilentlyContinue).Data
+    } catch { }
+    if (-not $deviceInfRaw) {
+      # 兜底：签名驱动表按 DeviceID 精确匹配（逐个比，避免 WQL 反斜杠转义问题）
+      try {
+        $deviceInfRaw = [string]@(Get-CimInstance -ClassName Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { [string]$_.DeviceID -eq $recDev } | Select-Object -First 1).InfName
+      } catch { }
+    }
+    if ($deviceInfRaw) {
+      $infLeaf = [System.IO.Path]::GetFileName(($deviceInfRaw.Trim() -replace '/', '\'))
+      if ($infLeaf -and $infLeaf -match '(?i)\.inf$') { $deviceInfBefore = $infLeaf }
+    }
+  }
+  Write-TeardownLog "vdd: pre-sample device inf raw='$deviceInfRaw' usable='$deviceInfBefore'"
 
   # 6) 记录（仅此一步）
   try {
@@ -165,8 +209,13 @@ if ($vddRec.Count -eq 0) {
   }
   Write-TeardownLog "vdd: external install record removed, device and driver left as-is"
 
-  # 7) 反向断言：记录键必须消失；记录的设备实例必须仍在；驱动包仍应存在；C:\VirtualDisplayDriver 必须仍存在
-  if ((Read-VddRecord).Count -gt 0) {
+  # 7) 反向断言（0.6.3-C1.7：按删记录前的采样结果判定）
+  #   a. 记录键必须消失（无条件必验）
+  #   b. 记录的 DeviceInstanceId 设备必须仍在（无条件必验）
+  #   c. 设置目录：删前存在才要求仍在；删前不存在则跳过（日志写明）
+  #   d. 驱动包：删前采到 INF 名才要求该 INF 仍在系统里；采不到则跳过（日志写明）
+  #   任何一条该验的没通过：仍记 ASSERT FAIL 并 $vddAssertFail++（末尾非零退出）。
+  if (Test-VddRecordKeyExists) {
     Write-TeardownLog "ASSERT FAIL: vdd external record still present"
     $vddAssertFail++
   } else { Write-TeardownLog "ASSERT ok: vdd external record absent" }
@@ -176,23 +225,25 @@ if ($vddRec.Count -eq 0) {
     Write-TeardownLog "ASSERT FAIL: vdd external device missing after uninstall: $recDev"
     $vddAssertFail++
   }
-  $extInf = ''
-  if ($recDev) {
-    try {
-      $extInf = [string]@(Get-PnpDeviceProperty -InstanceId $recDev -KeyName 'DEVPKEY_Device_DriverInfPath' -ErrorAction SilentlyContinue).Data
-    } catch { }
-  }
-  if ($extInf -and (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$extInf"))) {
-    Write-TeardownLog "ASSERT ok: vdd external driver package still present: $extInf"
+  if ($settingsDirExistedBefore) {
+    if (Test-Path -LiteralPath $vddSettingsDir) {
+      Write-TeardownLog "ASSERT ok: vdd settings dir still present: $vddSettingsDir"
+    } else {
+      Write-TeardownLog "ASSERT FAIL: vdd settings dir missing after uninstall: $vddSettingsDir"
+      $vddAssertFail++
+    }
   } else {
-    Write-TeardownLog "ASSERT FAIL: vdd external driver package missing after uninstall (inf='$extInf')"
-    $vddAssertFail++
+    Write-TeardownLog "vdd: settings dir 原本不存在，跳过存在性断言"
   }
-  if (Test-Path -LiteralPath $vddSettingsDir) {
-    Write-TeardownLog "ASSERT ok: vdd settings dir still present: $vddSettingsDir"
+  if ($deviceInfBefore) {
+    if (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$deviceInfBefore")) {
+      Write-TeardownLog "ASSERT ok: vdd external driver package still present: $deviceInfBefore"
+    } else {
+      Write-TeardownLog "ASSERT FAIL: vdd external driver package missing after uninstall (inf='$deviceInfBefore')"
+      $vddAssertFail++
+    }
   } else {
-    Write-TeardownLog "ASSERT FAIL: vdd settings dir missing after uninstall: $vddSettingsDir"
-    $vddAssertFail++
+    Write-TeardownLog "vdd: 未能确认外部驱动包名，跳过断言"
   }
 } else {
   $recDev = [string]$vddRec['DeviceInstanceId']

@@ -1,0 +1,116 @@
+host=FROSTIX time=2026-12-29T12:35:37+08:00
+new_script_sha256=AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A
+=== SNAP E0-BEFORE @ 2026-12-29T12:35:37.404+08:00 ===
+elevated=True user=frostix\frostix
+install_dir_exists=True
+device_0002: Status:                     Disabled ; Driver Name:                oem83.inf
+device_0002_pnp: present status=Error
+oem83_inf_exists=True
+trustedpub_count=21
+trustedpub_thumb 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=True
+trustedpub_thumb 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=True
+settings_dir C:\VirtualDisplayDriver exists=True
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 2560x1440 primary=True
+screen=\\.\DISPLAY2 bounds=(-2560,0) 1707x1067 primary=False
+reg_vdd_present=True
+  AddedCertThumbs    REG_MULTI_SZ    7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32\04EFC31460C619ECAE59C1BCE2C008036D94C84B8
+  Schema    REG_SZ    1
+  InfName    REG_SZ    MttVDD.inf
+  Stage    REG_SZ    installed
+  DriverVersion    REG_SZ    26.12.3.103
+  PublishedName    REG_SZ    oem83.inf
+  MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\MTT1337\1&33320f0&36&UID256
+  DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0002
+  SettingsCreated    REG_SZ    1
+  SettingsDir    REG_SZ    C:\VirtualDisplayDriver
+  InstalledAt    REG_SZ    2026-12-28T18:49:45+08:00
+services: SMLVddAssistant=Running SunshineService=Running
+deployed: installed_len=39941 sha256=AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A
+backup_of_orig: C:\Users\26736\c17-verify\host-teardown.installed-orig.ps1 len=34010 sha256=EBBD8C81E94D4207E787A38EE5B7BE0E63D4D27C85CB5AC4A6E285FF28044A21
+acl_before: BUILTIN\Users ReadKey Allow | BUILTIN\Administrators FullControl Allow | NT AUTHORITY\SYSTEM FullControl Allow | CREATOR OWNER FullControl Allow | APPLICATION PACKAGE AUTHORITY\ALL APPLICATION PACKAGES ReadKey Allow | S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681 ReadKey Allow
+acl_after_deny: Everyone Delete Deny | BUILTIN\Users ReadKey Allow | BUILTIN\Administrators FullControl Allow | NT AUTHORITY\SYSTEM FullControl Allow | CREATOR OWNER FullControl Allow | APPLICATION PACKAGE AUTHORITY\ALL APPLICATION PACKAGES ReadKey Allow | S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681 ReadKey Allow
+run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\Program Files\SunMoonLink\resources\host-teardown.ps1 -InstallDir C:\Program Files\SunMoonLink -ServiceName SunshineService -ModeReason C1.7-e-negative-test: keep vdd record key on purpose
+teardown_exitcode=4
+teardown_log=C:\ProgramData\SunMoonLink\logs\uninstall-20261229-123540.log
+--- teardown log (vdd/ASSERT lines) ---
+[2026-12-29 12:35:40] vdd: record loaded (schema=1 stage=installed device=ROOT\DISPLAY\0002 published=oem83.inf settingsCreated=1)
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256): Microsoft PnP Utility
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256): 
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256): Removing device:          DISPLAY\MTT1337\1&33320f0&36&UID256
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256): Device removed successfully.
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256): 
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256) rc=0
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002): Microsoft PnP Utility
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002): Removing device:          ROOT\DISPLAY\0002
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002): Device removed successfully.
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002) rc=0
+[2026-12-29 12:35:45] vdd: delete-driver(oem83.inf): Microsoft PnP Utility
+[2026-12-29 12:35:45] vdd: delete-driver(oem83.inf): 
+[2026-12-29 12:35:45] vdd: delete-driver(oem83.inf): Driver package uninstalled.
+[2026-12-29 12:35:45] vdd: delete-driver(oem83.inf): Driver package deleted successfully.
+[2026-12-29 12:35:45] vdd: delete-driver(oem83.inf) rc=0
+[2026-12-29 12:35:45] vdd: publisher certs removed from TrustedPublisher: 2 of 2 recorded
+[2026-12-29 12:35:45] vdd: settings dir removed: C:\VirtualDisplayDriver
+[2026-12-29 12:35:45] WARN: remove vdd record failed: Exception calling "DeleteSubKeyTree" with "2" argument(s): "Attempted to perform an unauthorized operation."
+[2026-12-29 12:35:45] ASSERT ok: vdd device absent
+[2026-12-29 12:35:45] ASSERT ok: vdd driver package absent from store
+[2026-12-29 12:35:45] ASSERT ok: vdd publisher certs absent
+[2026-12-29 12:35:45] ASSERT ok: vdd settings dir absent
+[2026-12-29 12:35:45] ASSERT FAIL: vdd record still present
+[2026-12-29 12:35:45] uninstall mode: C1.7-e-negative-test: keep vdd record key on purpose
+[2026-12-29 12:35:46] ASSERT ok: assistant service absent
+[2026-12-29 12:35:46] ASSERT ok: assistant data dir absent
+[2026-12-29 12:35:50] ASSERT ok: config\local-auth.token absent
+[2026-12-29 12:35:50] ASSERT ok: config\startup_guard.json absent
+[2026-12-29 12:35:50] ASSERT ok: config\sparxie (posters/tmp) absent
+[2026-12-29 12:35:50] ASSERT ok: config\components absent
+[2026-12-29 12:35:50] ASSERT ok: %APPDATA%\SunMoonLink has no zero-byte files / empty dirs
+[2026-12-29 12:35:50] uninstall done WITH 1 assertion failure(s)
+=== SNAP E1-AFTER-E @ 2026-12-29T12:35:50.824+08:00 ===
+elevated=True user=frostix\frostix
+install_dir_exists=True
+device_0002: 
+device_0002_pnp: ABSENT
+oem83_inf_exists=False
+trustedpub_count=19
+trustedpub_thumb 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=False
+trustedpub_thumb 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=False
+settings_dir C:\VirtualDisplayDriver exists=False
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 2560x1440 primary=True
+screen=\\.\DISPLAY2 bounds=(-2560,0) 1707x1067 primary=False
+reg_vdd_present=True
+  AddedCertThumbs    REG_MULTI_SZ    7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32\04EFC31460C619ECAE59C1BCE2C008036D94C84B8
+  Schema    REG_SZ    1
+  InfName    REG_SZ    MttVDD.inf
+  Stage    REG_SZ    installed
+  DriverVersion    REG_SZ    26.12.3.103
+  PublishedName    REG_SZ    oem83.inf
+  MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\MTT1337\1&33320f0&36&UID256
+  DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0002
+  SettingsCreated    REG_SZ    1
+  SettingsDir    REG_SZ    C:\VirtualDisplayDriver
+  InstalledAt    REG_SZ    2026-12-28T18:49:45+08:00
+services: 
+acl_after_restore: BUILTIN\Users ReadKey Allow | BUILTIN\Administrators FullControl Allow | NT AUTHORITY\SYSTEM FullControl Allow | CREATOR OWNER FullControl Allow | APPLICATION PACKAGE AUTHORITY\ALL APPLICATION PACKAGES ReadKey Allow | S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681 ReadKey Allow
+restore: deleted HKLM\SOFTWARE\SunMoonLink\Vdd
+restore: deleted empty HKLM\SOFTWARE\SunMoonLink
+restore_done: record_key_exists=False
+=== SNAP E2-RESTORED-TO-CLEAN @ 2026-12-29T12:35:51.511+08:00 ===
+elevated=True user=frostix\frostix
+install_dir_exists=True
+device_0002: 
+device_0002_pnp: ABSENT
+oem83_inf_exists=False
+trustedpub_count=19
+trustedpub_thumb 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=False
+trustedpub_thumb 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=False
+settings_dir C:\VirtualDisplayDriver exists=False
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 2560x1440 primary=True
+screen=\\.\DISPLAY2 bounds=(-2560,0) 1707x1067 primary=False
+reg_vdd_present=False
+services: 

@@ -1,0 +1,175 @@
+host=FROSTIX time=2026-12-29T12:38:13+08:00
+new_script_sha256=AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A
+=== SNAP F0-BEFORE @ 2026-12-29T12:38:13.765+08:00 ===
+install_dir_exists=True
+device_0002: Status:                     Disabled ; Driver Name:                oem83.inf
+device_0002_pnp: present status=Error
+monitor_node_child_pnp: present status=Unknown
+oem83_inf_exists=True
+trustedpub_count=21
+trustedpub_thumb 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=True
+trustedpub_thumb 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=True
+settings_dir C:\VirtualDisplayDriver exists=True
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 2560x1440 primary=True
+screen=\\.\DISPLAY2 bounds=(-2560,0) 1707x1067 primary=False
+reg_vdd_present=True
+  AddedCertThumbs    REG_MULTI_SZ    7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32\04EFC31460C619ECAE59C1BCE2C008036D94C84B8
+  Schema    REG_SZ    1
+  InfName    REG_SZ    MttVDD.inf
+  Stage    REG_SZ    installed
+  DriverVersion    REG_SZ    26.12.3.103
+  PublishedName    REG_SZ    oem83.inf
+  MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\MTT1337\1&33320f0&38&UID256
+  DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0002
+  SettingsCreated    REG_SZ    1
+  SettingsDir    REG_SZ    C:\VirtualDisplayDriver
+  InstalledAt    REG_SZ    2026-12-29T12:37:48+08:00
+services: SMLVddAssistant=Running SunshineService=Running
+deployed: installed_len=39941 sha256=AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A
+backup_of_pkg_orig: C:\Users\26736\c17-verify\host-teardown.installed-0.6.3-orig.ps1 len=36865 sha256=D084C434BED0770829FC84F9701ACCC5477A2A8E1B86376E296B3DE78971D05D
+run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\Program Files\SunMoonLink\resources\host-teardown.ps1 -InstallDir C:\Program Files\SunMoonLink -ServiceName SunshineService -ModeReason C1.7-f-own-uninstall-regression: silent=keep config
+teardown_exitcode=0
+teardown_log=C:\ProgramData\SunMoonLink\logs\uninstall-20261229-123819.log
+--- teardown log (full) ---
+[2026-12-29 12:38:19] log file: C:\ProgramData\SunMoonLink\logs\uninstall-20261229-123819.log
+[2026-12-29 12:38:19] tool paths (absolute): sc=C:\Windows\System32\sc.exe takeown=C:\Windows\System32\takeown.exe icacls=C:\Windows\System32\icacls.exe
+[2026-12-29 12:38:19] host context: 64-bit-process=True ps-edition=Desktop
+[2026-12-29 12:38:19] vdd: record loaded (schema=1 stage=installed device=ROOT\DISPLAY\0002 published=oem83.inf settingsCreated=1)
+[2026-12-29 12:38:24] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&38&UID256): Microsoft PnP Utility
+[2026-12-29 12:38:24] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&38&UID256): 
+[2026-12-29 12:38:24] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&38&UID256): Removing device:          DISPLAY\MTT1337\1&33320f0&38&UID256
+[2026-12-29 12:38:24] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&38&UID256): Device removed successfully.
+[2026-12-29 12:38:24] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&38&UID256): 
+[2026-12-29 12:38:24] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&38&UID256) rc=0
+[2026-12-29 12:38:24] vdd: remove-device(ROOT\DISPLAY\0002): Microsoft PnP Utility
+[2026-12-29 12:38:24] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-29 12:38:24] vdd: remove-device(ROOT\DISPLAY\0002): Removing device:          ROOT\DISPLAY\0002
+[2026-12-29 12:38:24] vdd: remove-device(ROOT\DISPLAY\0002): Device removed successfully.
+[2026-12-29 12:38:24] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-29 12:38:24] vdd: remove-device(ROOT\DISPLAY\0002) rc=0
+[2026-12-29 12:38:24] vdd: delete-driver(oem83.inf): Microsoft PnP Utility
+[2026-12-29 12:38:24] vdd: delete-driver(oem83.inf): 
+[2026-12-29 12:38:24] vdd: delete-driver(oem83.inf): Driver package uninstalled.
+[2026-12-29 12:38:24] vdd: delete-driver(oem83.inf): Driver package deleted successfully.
+[2026-12-29 12:38:24] vdd: delete-driver(oem83.inf) rc=0
+[2026-12-29 12:38:24] vdd: publisher certs removed from TrustedPublisher: 2 of 2 recorded
+[2026-12-29 12:38:24] vdd: settings dir removed: C:\VirtualDisplayDriver
+[2026-12-29 12:38:24] vdd: record removed (HKLM\SOFTWARE\SunMoonLink\Vdd)
+[2026-12-29 12:38:25] ASSERT ok: vdd device absent
+[2026-12-29 12:38:25] ASSERT ok: vdd driver package absent from store
+[2026-12-29 12:38:25] ASSERT ok: vdd publisher certs absent
+[2026-12-29 12:38:25] ASSERT ok: vdd settings dir absent
+[2026-12-29 12:38:25] ASSERT ok: vdd record absent
+[2026-12-29 12:38:25] uninstall begin RemoveConfig=False InstallDir=C:\Program Files\SunMoonLink
+[2026-12-29 12:38:25] uninstall mode: C1.7-f-own-uninstall-regression: silent=keep config
+[2026-12-29 12:38:25] assistant: 卸载完成：服务已删除、快照目录已删、记录保留（留给驱动卸载）
+[2026-12-29 12:38:25] assistant uninstall rc=0 (keep-record: 记录留给驱动卸载用)
+[2026-12-29 12:38:25] ASSERT ok: assistant service absent
+[2026-12-29 12:38:25] ASSERT ok: assistant data dir absent
+[2026-12-29 12:38:33] service SunshineService stopped+deleted (waited=8s stopRc=0 deleteRc=0)
+[2026-12-29 12:38:33] firewall record loaded (2): SunMoonLink Core (TCP) | SunMoonLink Core (UDP)
+[2026-12-29 12:38:34] firewall enumeration: 677 rules scanned
+[2026-12-29 12:38:34] firewall rules to delete (2):
+[2026-12-29 12:38:34]   - DisplayName='SunMoonLink Core (TCP)' Name={F3DD3D2B-0EF2-4080-901A-A536DD1796C1}
+[2026-12-29 12:38:34]   - DisplayName='SunMoonLink Core (UDP)' Name={25783A50-3F06-496B-9329-44DE8D460469}
+[2026-12-29 12:38:34] deleted firewall rule Name={F3DD3D2B-0EF2-4080-901A-A536DD1796C1} DisplayName='SunMoonLink Core (TCP)'
+[2026-12-29 12:38:35] deleted firewall rule Name={25783A50-3F06-496B-9329-44DE8D460469} DisplayName='SunMoonLink Core (UDP)'
+[2026-12-29 12:38:35] firewall record removed: HKLM\SOFTWARE\SunMoonLink\Firewall
+[2026-12-29 12:38:35] removed after ACL fix: C:\Program Files\SunMoonLink\config\local-auth.token
+[2026-12-29 12:38:35] cleaned runtime item: local-auth.token
+[2026-12-29 12:38:35] cleaned runtime item: startup_guard.json
+[2026-12-29 12:38:35] cleaned regenerable config dir: telemetry
+[2026-12-29 12:38:35] cleaned regenerable config dir: covers
+[2026-12-29 12:38:35] cleaned regenerable config dir: crashes
+[2026-12-29 12:38:35] cleaned regenerable config dir: logs_archive
+[2026-12-29 12:38:35] cleaned regenerable config dir: sparxie
+[2026-12-29 12:38:35] cleaned regenerable config dir: components
+[2026-12-29 12:38:35] kept pairing credentials + user config (reinstall needs no re-pair)
+[2026-12-29 12:38:35] SUMMARY deleted: local-auth.token | startup_guard.json | telemetry\ | covers\ | crashes\ | logs_archive\ | sparxie\ | components\
+[2026-12-29 12:38:35] SUMMARY kept: apps.json | sunshine.conf | sunshine_state.json | credentials | fs-app-facts.json
+[2026-12-29 12:38:35] SUMMARY why: 选了保留配置，保留 apps.json / apps.json.bak-* / sunshine.conf / sunshine_state.json（配对状态）/ credentials（主机身份证书）；客户端私钥同留，重装免重新配对；只清运行产物（令牌、启动守卫、sunshine.log.*、可再生目录）；白名单以外一律不动
+[2026-12-29 12:38:35] kept client identity files (reinstall needs no re-pair): client.crt, client.key, client.uid
+[2026-12-29 12:38:35] appdata cache cleanup pass1: zero-byte removed=4 empty dirs removed=8 (user config kept)
+[2026-12-29 12:38:35] ASSERT ok: config\local-auth.token absent
+[2026-12-29 12:38:35] ASSERT ok: config\startup_guard.json absent
+[2026-12-29 12:38:35] ASSERT ok: config\sparxie (posters/tmp) absent
+[2026-12-29 12:38:35] ASSERT ok: config\components absent
+[2026-12-29 12:38:35] appdata cache cleanup pass2: zero-byte removed=0 empty dirs removed=0
+[2026-12-29 12:38:35] ASSERT WARN: %APPDATA% leftovers zero-byte=4 empty-dir=0 but client is running (recreated after cleanup), not counted as failure
+[2026-12-29 12:38:35] uninstall done (all assertions ok) log=C:\ProgramData\SunMoonLink\logs\uninstall-20261229-123819.log
+=== SNAP F1-AFTER-TEARDOWN @ 2026-12-29T12:38:35.841+08:00 ===
+install_dir_exists=True
+device_0002: 
+device_0002_pnp: ABSENT
+monitor_node_child_pnp: ABSENT
+oem83_inf_exists=False
+trustedpub_count=19
+trustedpub_thumb 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=False
+trustedpub_thumb 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=False
+settings_dir C:\VirtualDisplayDriver exists=False
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 2560x1440 primary=True
+screen=\\.\DISPLAY2 bounds=(-2560,0) 1707x1067 primary=False
+reg_vdd_present=False
+services: (none)
+xcopy config to temp rc=0
+RMDir INSTDIR failed: The process cannot access the file 'C:\Program Files\SunMoonLink\resources\app.asar' because it is being used by another process.
+install_dir_exists_after_rmdir=True
+xcopy config back rc=0
+=== SNAP F2-AFTER-REMOVEFILES @ 2026-12-29T12:38:37.117+08:00 ===
+install_dir_exists=True
+device_0002: 
+device_0002_pnp: ABSENT
+monitor_node_child_pnp: ABSENT
+oem83_inf_exists=False
+trustedpub_count=19
+trustedpub_thumb 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=False
+trustedpub_thumb 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=False
+settings_dir C:\VirtualDisplayDriver exists=False
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 2560x1440 primary=True
+screen=\\.\DISPLAY2 bounds=(-2560,0) 1707x1067 primary=False
+reg_vdd_present=False
+services: (none)
+=== leftover tree of C:\Program Files\SunMoonLink ===
+  \config
+  \resources
+  \tools
+  \chrome_100_percent.pak
+  \chrome_200_percent.pak
+  \d3dcompiler_47.dll
+  \debug.log
+  \dxcompiler.dll
+  \electron_wer.dll
+  \ffmpeg.dll
+  \icudtl.dat
+  \LICENSE.electron.txt
+  \LICENSES.chromium.html
+  \resources.pak
+  \snapshot_blob.bin
+  \SunMoonLink.exe
+  \sunshine.exe
+  \Uninstall SunMoonLink.exe
+  \v8_context_snapshot.bin
+  \version
+  \vk_swiftshader_icd.json
+  \vk_swiftshader.dll
+  \vulkan-1.dll
+  \config\credentials
+  \config\apps.json
+  \config\fs-app-facts.json
+  \config\sunshine_state.json
+  \config\sunshine_state.json.bak-wire
+  \config\sunshine.conf
+  \config\credentials\cacert.pem
+  \config\credentials\cakey.pem
+  \resources\app.asar
+  \resources\default_app.asar
+  \resources\elevate.exe
+  \resources\host-setup.ps1
+  \resources\host-teardown.ps1
+  \tools\vdd-assistant
+  \tools\sunshinesvc.exe
+  \tools\vdd-assistant\VddAssistant.exe
+  \tools\vdd-assistant\vddc.ps1

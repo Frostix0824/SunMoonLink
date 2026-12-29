@@ -1,0 +1,67 @@
+﻿[2026-12-29 12:35:40] log file: C:\ProgramData\SunMoonLink\logs\uninstall-20261229-123540.log
+[2026-12-29 12:35:40] tool paths (absolute): sc=C:\Windows\System32\sc.exe takeown=C:\Windows\System32\takeown.exe icacls=C:\Windows\System32\icacls.exe
+[2026-12-29 12:35:40] host context: 64-bit-process=True ps-edition=Desktop
+[2026-12-29 12:35:40] vdd: record loaded (schema=1 stage=installed device=ROOT\DISPLAY\0002 published=oem83.inf settingsCreated=1)
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256): Microsoft PnP Utility
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256): 
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256): Removing device:          DISPLAY\MTT1337\1&33320f0&36&UID256
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256): Device removed successfully.
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256): 
+[2026-12-29 12:35:44] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&36&UID256) rc=0
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002): Microsoft PnP Utility
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002): Removing device:          ROOT\DISPLAY\0002
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002): Device removed successfully.
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-29 12:35:45] vdd: remove-device(ROOT\DISPLAY\0002) rc=0
+[2026-12-29 12:35:45] vdd: delete-driver(oem83.inf): Microsoft PnP Utility
+[2026-12-29 12:35:45] vdd: delete-driver(oem83.inf): 
+[2026-12-29 12:35:45] vdd: delete-driver(oem83.inf): Driver package uninstalled.
+[2026-12-29 12:35:45] vdd: delete-driver(oem83.inf): Driver package deleted successfully.
+[2026-12-29 12:35:45] vdd: delete-driver(oem83.inf) rc=0
+[2026-12-29 12:35:45] vdd: publisher certs removed from TrustedPublisher: 2 of 2 recorded
+[2026-12-29 12:35:45] vdd: settings dir removed: C:\VirtualDisplayDriver
+[2026-12-29 12:35:45] WARN: remove vdd record failed: Exception calling "DeleteSubKeyTree" with "2" argument(s): "Attempted to perform an unauthorized operation."
+[2026-12-29 12:35:45] ASSERT ok: vdd device absent
+[2026-12-29 12:35:45] ASSERT ok: vdd driver package absent from store
+[2026-12-29 12:35:45] ASSERT ok: vdd publisher certs absent
+[2026-12-29 12:35:45] ASSERT ok: vdd settings dir absent
+[2026-12-29 12:35:45] ASSERT FAIL: vdd record still present
+[2026-12-29 12:35:45] uninstall begin RemoveConfig=False InstallDir=C:\Program Files\SunMoonLink
+[2026-12-29 12:35:45] uninstall mode: C1.7-e-negative-test: keep vdd record key on purpose
+[2026-12-29 12:35:46] assistant: 卸载完成：服务已删除、快照目录已删、记录保留（留给驱动卸载）
+[2026-12-29 12:35:46] assistant uninstall rc=0 (keep-record: 记录留给驱动卸载用)
+[2026-12-29 12:35:46] ASSERT ok: assistant service absent
+[2026-12-29 12:35:46] ASSERT ok: assistant data dir absent
+[2026-12-29 12:35:48] service SunshineService stopped+deleted (waited=2s stopRc=0 deleteRc=0)
+[2026-12-29 12:35:48] firewall record loaded (2): SunMoonLink Core (TCP) | SunMoonLink Core (UDP)
+[2026-12-29 12:35:49] firewall enumeration: 677 rules scanned
+[2026-12-29 12:35:49] firewall rules to delete (2):
+[2026-12-29 12:35:49]   - DisplayName='SunMoonLink Core (TCP)' Name={6023E70F-DFB7-4E15-AA27-0B2EA72B61E2}
+[2026-12-29 12:35:49]   - DisplayName='SunMoonLink Core (UDP)' Name={6F44ACCF-4028-4064-BE7B-10C9B53CA5CB}
+[2026-12-29 12:35:49] deleted firewall rule Name={6023E70F-DFB7-4E15-AA27-0B2EA72B61E2} DisplayName='SunMoonLink Core (TCP)'
+[2026-12-29 12:35:50] deleted firewall rule Name={6F44ACCF-4028-4064-BE7B-10C9B53CA5CB} DisplayName='SunMoonLink Core (UDP)'
+[2026-12-29 12:35:50] firewall record removed: HKLM\SOFTWARE\SunMoonLink\Firewall
+[2026-12-29 12:35:50] removed after ACL fix: C:\Program Files\SunMoonLink\config\local-auth.token
+[2026-12-29 12:35:50] cleaned runtime item: local-auth.token
+[2026-12-29 12:35:50] cleaned runtime item: startup_guard.json
+[2026-12-29 12:35:50] cleaned runtime log: sunshine.log.1
+[2026-12-29 12:35:50] cleaned regenerable config dir: telemetry
+[2026-12-29 12:35:50] cleaned regenerable config dir: covers
+[2026-12-29 12:35:50] cleaned regenerable config dir: crashes
+[2026-12-29 12:35:50] cleaned regenerable config dir: logs_archive
+[2026-12-29 12:35:50] cleaned regenerable config dir: sparxie
+[2026-12-29 12:35:50] cleaned regenerable config dir: components
+[2026-12-29 12:35:50] kept pairing credentials + user config (reinstall needs no re-pair)
+[2026-12-29 12:35:50] SUMMARY deleted: local-auth.token | startup_guard.json | sunshine.log.1 | telemetry\ | covers\ | crashes\ | logs_archive\ | sparxie\ | components\
+[2026-12-29 12:35:50] SUMMARY kept: apps.json | sunshine.conf | sunshine_state.json | credentials | fs-app-facts.json
+[2026-12-29 12:35:50] SUMMARY why: 选了保留配置，保留 apps.json / apps.json.bak-* / sunshine.conf / sunshine_state.json（配对状态）/ credentials（主机身份证书）；客户端私钥同留，重装免重新配对；只清运行产物（令牌、启动守卫、sunshine.log.*、可再生目录）；白名单以外一律不动
+[2026-12-29 12:35:50] kept client identity files (reinstall needs no re-pair): client.crt, client.key, client.uid
+[2026-12-29 12:35:50] appdata cache cleanup pass1: zero-byte removed=9 empty dirs removed=8 (user config kept)
+[2026-12-29 12:35:50] ASSERT ok: config\local-auth.token absent
+[2026-12-29 12:35:50] ASSERT ok: config\startup_guard.json absent
+[2026-12-29 12:35:50] ASSERT ok: config\sparxie (posters/tmp) absent
+[2026-12-29 12:35:50] ASSERT ok: config\components absent
+[2026-12-29 12:35:50] appdata cache cleanup pass2: zero-byte removed=0 empty dirs removed=0
+[2026-12-29 12:35:50] ASSERT ok: %APPDATA%\SunMoonLink has no zero-byte files / empty dirs
+[2026-12-29 12:35:50] uninstall done WITH 1 assertion failure(s)

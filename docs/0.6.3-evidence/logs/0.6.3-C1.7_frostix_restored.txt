@@ -1,0 +1,35 @@
+=== FROSTIX 收尾复原核对 @ 2026-12-29T12:42:03+08:00 ===
+restored_with=dist\SunMoonLink-Setup-0.6.3-beta.1.exe /S
+version=0.6.3.1
+services: SMLVddAssistant=Running SunshineService=Running
+--- HKLM\SOFTWARE\SunMoonLink\Vdd
+
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    AddedCertThumbs    REG_MULTI_SZ    7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32\04EFC31460C619ECAE59C1BCE2C008036D94C84B8
+    Schema    REG_SZ    1
+    InfName    REG_SZ    MttVDD.inf
+    Stage    REG_SZ    installed
+    DriverVersion    REG_SZ    26.12.3.103
+    PublishedName    REG_SZ    oem83.inf
+    MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\MTT1337\1&33320f0&3b&UID256
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0002
+    SettingsCreated    REG_SZ    1
+    SettingsDir    REG_SZ    C:\VirtualDisplayDriver
+    InstalledAt    REG_SZ    2026-12-29T12:41:55+08:00
+
+--- pnp
+ROOT\DISPLAY\0000 OK Zako Display Adapter
+ROOT\DISPLAY\0001 OK GameViewer Virtual Display Adapter
+ROOT\DISPLAY\0002 Error Virtual Display Driver
+PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA&REV_A1\4&D0BDF66&0&0009 OK NVIDIA GeForce RTX 4060 Laptop GPU
+oem83=True settingsdir=True assistant=True
+trustedpub 7A2146=1 4EFC31=1
+screens=2
+  \\.\DISPLAY1 0,0 2560x1440 primary=True
+  \\.\DISPLAY2 -2560,0 1707x1067 primary=False
+installed teardown (package orig) len=36865 sha256=D084C434BED0770829FC84F9701ACCC5477A2A8E1B86376E296B3DE78971D05D
+--- install log tail
+[2026-12-29 12:41:59] assistant service: status=Running startType=Automatic
+[2026-12-29 12:41:59] assert 0.3-11 C1 ok: no assets\web in the package
+[2026-12-29 12:41:59] assert 0.3-11 A3 ok: 47990 listeners = 127.0.0.1 (loopback only)
+[2026-12-29 12:41:59] final: status=Running imagePath="C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"

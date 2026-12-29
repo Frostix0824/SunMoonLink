@@ -1,0 +1,69 @@
+host=FROSTIX time=2026-12-29T12:41:05+08:00
+deployed new teardown: len=39941 sha256=AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A
+uninstaller exists=True size=
+before: services=SMLVddAssistant=Running SunshineService=Running vdd_record=True screens=2
+stopping client pid=9572
+stopping client pid=15264
+stopping client pid=29856
+stopping client pid=30184
+uninstaller launcher exited=True exitcode=0 elapsed=17s (waited for async uninstall to finish)
+uninstaller processes still running=0
+teardown_log=C:\ProgramData\SunMoonLink\logs\uninstall-20261229-124114.log
+--- teardown log (vdd/ASSERT/mode/done lines) ---
+[2026-12-29 12:41:14] vdd: record loaded (schema=1 stage=installed device=ROOT\DISPLAY\0002 published=oem83.inf settingsCreated=1)
+[2026-12-29 12:41:18] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3a&UID256): Microsoft PnP 工具
+[2026-12-29 12:41:18] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3a&UID256): 
+[2026-12-29 12:41:18] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3a&UID256): 正在删除设备:          DISPLAY\MTT1337\1&33320f0&3a&UID256
+[2026-12-29 12:41:18] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3a&UID256): 已成功删除设备。
+[2026-12-29 12:41:18] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3a&UID256): 
+[2026-12-29 12:41:18] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&3a&UID256) rc=0
+[2026-12-29 12:41:19] vdd: remove-device(ROOT\DISPLAY\0002): Microsoft PnP 工具
+[2026-12-29 12:41:19] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-29 12:41:19] vdd: remove-device(ROOT\DISPLAY\0002): 正在删除设备:          ROOT\DISPLAY\0002
+[2026-12-29 12:41:19] vdd: remove-device(ROOT\DISPLAY\0002): 已成功删除设备。
+[2026-12-29 12:41:19] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-29 12:41:19] vdd: remove-device(ROOT\DISPLAY\0002) rc=0
+[2026-12-29 12:41:19] vdd: delete-driver(oem83.inf): Microsoft PnP 工具
+[2026-12-29 12:41:19] vdd: delete-driver(oem83.inf): 
+[2026-12-29 12:41:19] vdd: delete-driver(oem83.inf): 已卸载驱动程序包。
+[2026-12-29 12:41:19] vdd: delete-driver(oem83.inf): 已成功删除驱动程序程序包。
+[2026-12-29 12:41:19] vdd: delete-driver(oem83.inf) rc=0
+[2026-12-29 12:41:19] vdd: publisher certs removed from TrustedPublisher: 2 of 2 recorded
+[2026-12-29 12:41:19] vdd: settings dir removed: C:\VirtualDisplayDriver
+[2026-12-29 12:41:19] vdd: record removed (HKLM\SOFTWARE\SunMoonLink\Vdd)
+[2026-12-29 12:41:19] ASSERT ok: vdd device absent
+[2026-12-29 12:41:19] ASSERT ok: vdd driver package absent from store
+[2026-12-29 12:41:19] ASSERT ok: vdd publisher certs absent
+[2026-12-29 12:41:19] ASSERT ok: vdd settings dir absent
+[2026-12-29 12:41:19] ASSERT ok: vdd record absent
+[2026-12-29 12:41:19] uninstall begin RemoveConfig=False InstallDir=C:\Program Files\SunMoonLink
+[2026-12-29 12:41:19] uninstall mode: silent=/S unattended (upgrade path likely), default keep config
+[2026-12-29 12:41:20] ASSERT ok: assistant service absent
+[2026-12-29 12:41:20] ASSERT ok: assistant data dir absent
+[2026-12-29 12:41:24] ASSERT ok: config\local-auth.token absent
+[2026-12-29 12:41:24] ASSERT ok: config\startup_guard.json absent
+[2026-12-29 12:41:24] ASSERT ok: config\sparxie (posters/tmp) absent
+[2026-12-29 12:41:24] ASSERT ok: config\components absent
+[2026-12-29 12:41:24] ASSERT ok: %APPDATA%\SunMoonLink has no zero-byte files / empty dirs
+[2026-12-29 12:41:24] uninstall done (all assertions ok) log=C:\ProgramData\SunMoonLink\logs\uninstall-20261229-124114.log
+--- after ---
+install_dir_exists=True
+  \config
+  \config\credentials
+  \config\apps.json
+  \config\fs-app-facts.json
+  \config\sunshine_state.json
+  \config\sunshine_state.json.bak-wire
+  \config\sunshine.conf
+  \config\credentials\cacert.pem
+  \config\credentials\cakey.pem
+reg_vdd_present=False
+device_0002: ABSENT
+oem83_inf_exists=False
+trustedpub_count=19 7A2146_present=False 4EFC31_present=False
+settings_dir_exists=False
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 2560x1440 primary=True
+screen=\\.\DISPLAY2 bounds=(-2560,0) 1707x1067 primary=False
+services=
+key HKLM\SOFTWARE\SunMoonLink exists=False

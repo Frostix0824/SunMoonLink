@@ -1,0 +1,68 @@
+﻿host=TC572 user=tc572\l elevated=False
+
+=== RESIDUAL DIR BEFORE CLEANUP ===
+dir_exists=True
+recursive_entries=215 dirs=17 files=198 total_bytes=897830958
+tree_file=C:\Users\L\c17-verify\c17_tc572_residual_tree.txt lines=245
+--- top level ---
+--- top level ---
+F       568479 2026-12-29 12:09:02 chrome_100_percent.pak
+F       927818 2026-12-29 12:09:02 chrome_200_percent.pak
+F      4753864 2026-12-29 12:09:02 d3dcompiler_47.dll
+F     25779712 2026-12-29 12:09:02 dxcompiler.dll
+F       425472 2026-12-29 12:09:02 electron_wer.dll
+F      3097600 2026-12-29 12:09:02 ffmpeg.dll
+F     10824576 2026-12-29 12:09:02 icudtl.dat
+F         1096 2026-12-29 12:09:02 LICENSE.electron.txt
+F      5705935 2026-12-29 12:09:02 LICENSES.chromium.html
+F     13372167 2026-12-29 12:09:02 resources.pak
+F       374568 2026-12-29 12:09:02 snapshot_blob.bin
+F    250531328 2026-12-29 12:09:02 SunMoonLink.exe
+F    313322537 2026-12-29 12:09:02 sunshine.exe
+F       301461 2026-12-29 12:09:02 Uninstall SunMoonLink.exe
+F       753600 2026-12-29 12:09:02 v8_context_snapshot.bin
+F            6 2026-12-29 12:09:02 version
+F      5453312 2026-12-29 12:09:02 vk_swiftshader.dll
+F          106 2026-12-29 12:09:02 vk_swiftshader_icd.json
+F       957440 2026-12-29 12:09:02 vulkan-1.dll
+D              2026-12-29 12:16:36 assets
+D              2026-12-29 12:16:37 backup
+D              2026-12-29 12:17:53 config
+D              2026-12-29 12:16:36 config-template
+D              2026-12-29 12:16:36 locales
+D              2026-12-29 12:16:36 resources
+D              2026-12-29 12:16:40 tools
+--- recursive (dirs then files) ---
+D \assets
+D \assets\shaders
+
+=== SNAP BEFORE @ 2026-12-29T12:33:13.720+08:00 ===
+install_dir_exists=True
+device_0003: Instance ID:                ROOT\DISPLAY\0003 ; Device Description:         Virtual Display Driver ; Driver Name:                oem73.inf
+oem73_inf_exists=True
+driverstore_oem73_refs=1
+trustedpub_count=5 trustedpub_digest=77B252FD2B972487CE43FE0429A312067B4BC10AD9336DDEFFDD6B4FC3ABB003
+trustedpub_vdd_cert: Subject=CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US Thumbprint=3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 NotAfter=2027.09.08 1:23:55
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 1920x1080 primary=True
+screen=\\.\DISPLAY28 bounds=(-2560,0) 1463x823 primary=False
+VirtualDisplayDriver_dir_exists=False
+reg_vdd=reg.exe : ERROR: The system was unable to find the specified registry key or value. | At C:\Users\L\c17-verify\c17_tc572_cleanup.ps1:36 char:14 | + ...  $regOut = (& "$env:SystemRoot\System32\reg.exe" query 'HKLM\SOFTWARE ... | +                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ |     + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException |     + FullyQualifiedErrorId : NativeCommandError
+elevated delete process exit=0
+del_result: elevated=True user=tc572\l time=2026-12-29T12:33:14 | Remove-Item rc=ok | dir_exists_after=False
+
+=== RESIDUAL DIR AFTER CLEANUP ===
+dir_exists=False
+
+=== SNAP AFTER @ 2026-12-29T12:33:14.495+08:00 ===
+install_dir_exists=False
+device_0003: Instance ID:                ROOT\DISPLAY\0003 ; Device Description:         Virtual Display Driver ; Driver Name:                oem73.inf
+oem73_inf_exists=True
+driverstore_oem73_refs=1
+trustedpub_count=5 trustedpub_digest=77B252FD2B972487CE43FE0429A312067B4BC10AD9336DDEFFDD6B4FC3ABB003
+trustedpub_vdd_cert: Subject=CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US Thumbprint=3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 NotAfter=2027.09.08 1:23:55
+screens_count=2
+screen=\\.\DISPLAY1 bounds=(0,0) 1920x1080 primary=True
+screen=\\.\DISPLAY28 bounds=(-2560,0) 1463x823 primary=False
+VirtualDisplayDriver_dir_exists=False
+reg_vdd=reg.exe : ERROR: The system was unable to find the specified registry key or value. | At C:\Users\L\c17-verify\c17_tc572_cleanup.ps1:36 char:14 | + ...  $regOut = (& "$env:SystemRoot\System32\reg.exe" query 'HKLM\SOFTWARE ... | +                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ |     + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException |     + FullyQualifiedErrorId : NativeCommandError

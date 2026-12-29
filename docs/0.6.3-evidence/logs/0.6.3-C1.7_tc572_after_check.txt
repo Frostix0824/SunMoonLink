@@ -1,0 +1,25 @@
+=== TC572 final state check @ 2026-12-29T12:33:28+08:00 ===
+install_dir_exists=False
+--- pnputil /enum-devices /instanceid ROOT\DISPLAY\0003 ---
+Microsoft PnP Utility
+
+Instance ID:                ROOT\DISPLAY\0003
+Device Description:         Virtual Display Driver
+Class Name:                 Display
+Class GUID:                 {4d36e968-e325-11ce-bfc1-08002be10318}
+Manufacturer Name:          MikeTheTech
+Status:                     Started
+Driver Name:                oem73.inf
+--- Get-PnpDevice ROOT\DISPLAY\0003 ---
+InstanceId   : ROOT\DISPLAY\0003
+Status       : OK
+Class        : Display
+FriendlyName : Virtual Display Driver
+--- screens ---
+\\.\DISPLAY1 0,0 1920x1080 primary=True
+\\.\DISPLAY28 -2560,0 1463x823 primary=False
+--- oem73.inf exists=True ; C:\VirtualDisplayDriver exists=False
+--- TrustedPublisher vdd cert ---
+CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US | 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76
+--- services SunshineService/SMLVddAssistant: 0 ---
+--- HKLM\SOFTWARE\SunMoonLink key exists: False ---

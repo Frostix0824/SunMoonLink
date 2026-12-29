@@ -1,0 +1,137 @@
+== 0.6.3-C1.7 host-teardown.ps1 静态核对 ==
+time=2026-12-29 12:32:34
+file=D:\dev\SunMoonLink\installer\host-teardown.ps1 bytes=39941 lines=706
+
+PSParser(pwsh 7.6.4) syntax_errors=0
+PSParser(Windows PowerShell 5.1) syntax_errors=0
+
+== 分支边界行号 ==
+L158: $vddRec = Read-VddRecord
+L161-L247: external 分支（L248 起为自家 else 分支）
+L173-L194: external 删记录前只读采样（设置目录 L174，INF 采样 L177）
+L195-L211: external 第 6 步删记录
+L212-L247: external 第 7 步反向断言
+L330: 自家路径第 7 步断言起（一行未改）
+
+== external 采样段原文（只读，无写操作） ==
+ 174:   $settingsDirExistedBefore = Test-Path -LiteralPath $vddSettingsDir
+ 175:   Write-TeardownLog "vdd: pre-sample settings dir existed=$settingsDirExistedBefore ($vddSettingsDir)"
+ 176:   $deviceInfRaw = ''
+ 177:   $deviceInfBefore = ''
+ 178:   if ($recDev) {
+ 179:     try {
+ 180:       $deviceInfRaw = [string]@(Get-PnpDeviceProperty -InstanceId $recDev -KeyName 'DEVPKEY_Device_DriverInfPath' -ErrorAction SilentlyContinue).Data
+ 181:     } catch { }
+ 182:     if (-not $deviceInfRaw) {
+ 183:       # 兜底：签名驱动表按 DeviceID 精确匹配（逐个比，避免 WQL 反斜杠转义问题）
+ 184:       try {
+ 185:         $deviceInfRaw = [string]@(Get-CimInstance -ClassName Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { [string]$_.DeviceID -eq $recDev } | Select-Object -First 1).InfName
+ 186:       } catch { }
+ 187:     }
+ 188:     if ($deviceInfRaw) {
+ 189:       $infLeaf = [System.IO.Path]::GetFileName(($deviceInfRaw.Trim() -replace '/', '\'))
+ 190:       if ($infLeaf -and $infLeaf -match '(?i)\.inf$') { $deviceInfBefore = $infLeaf }
+ 191:     }
+ 192:   }
+ 193:   Write-TeardownLog "vdd: pre-sample device inf raw='$deviceInfRaw' usable='$deviceInfBefore'"
+ 194: 
+
+== external 断言段原文 ==
+ 212:   # 7) 反向断言（0.6.3-C1.7：按删记录前的采样结果判定）
+ 213:   #   a. 记录键必须消失（无条件必验）
+ 214:   #   b. 记录的 DeviceInstanceId 设备必须仍在（无条件必验）
+ 215:   #   c. 设置目录：删前存在才要求仍在；删前不存在则跳过（日志写明）
+ 216:   #   d. 驱动包：删前采到 INF 名才要求该 INF 仍在系统里；采不到则跳过（日志写明）
+ 217:   #   任何一条该验的没通过：仍记 ASSERT FAIL 并 $vddAssertFail++（末尾非零退出）。
+ 218:   if (Test-VddRecordKeyExists) {
+ 219:     Write-TeardownLog "ASSERT FAIL: vdd external record still present"
+ 220:     $vddAssertFail++
+ 221:   } else { Write-TeardownLog "ASSERT ok: vdd external record absent" }
+ 222:   if ($recDev -and @(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -gt 0) {
+ 223:     Write-TeardownLog "ASSERT ok: vdd external device still present: $recDev"
+ 224:   } else {
+ 225:     Write-TeardownLog "ASSERT FAIL: vdd external device missing after uninstall: $recDev"
+ 226:     $vddAssertFail++
+ 227:   }
+ 228:   if ($settingsDirExistedBefore) {
+ 229:     if (Test-Path -LiteralPath $vddSettingsDir) {
+ 230:       Write-TeardownLog "ASSERT ok: vdd settings dir still present: $vddSettingsDir"
+ 231:     } else {
+ 232:       Write-TeardownLog "ASSERT FAIL: vdd settings dir missing after uninstall: $vddSettingsDir"
+ 233:       $vddAssertFail++
+ 234:     }
+ 235:   } else {
+ 236:     Write-TeardownLog "vdd: settings dir 原本不存在，跳过存在性断言"
+ 237:   }
+ 238:   if ($deviceInfBefore) {
+ 239:     if (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$deviceInfBefore")) {
+ 240:       Write-TeardownLog "ASSERT ok: vdd external driver package still present: $deviceInfBefore"
+ 241:     } else {
+ 242:       Write-TeardownLog "ASSERT FAIL: vdd external driver package missing after uninstall (inf='$deviceInfBefore')"
+ 243:       $vddAssertFail++
+ 244:     }
+ 245:   } else {
+ 246:     Write-TeardownLog "vdd: 未能确认外部驱动包名，跳过断言"
+ 247:   }
+
+== 自家路径断言段原文（与基线 2a96a95 比对一致） ==
+ 330:   # 7) 断言：设备 / 驱动包 / 证书 / 设置目录都必须没了（只断言记录过的那一份）
+ 331:   if ($recDev -and @(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -gt 0) {
+ 332:     Write-TeardownLog "ASSERT FAIL: vdd device still present: $recDev"
+ 333:     $vddAssertFail++
+ 334:   } else { Write-TeardownLog "ASSERT ok: vdd device absent" }
+ 335:   if ($recPub -and (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub"))) {
+ 336:     Write-TeardownLog "ASSERT FAIL: vdd driver package still in store: $recPub"
+ 337:     $vddAssertFail++
+ 338:   } else { Write-TeardownLog "ASSERT ok: vdd driver package absent from store" }
+ 339:   if ($recCerts.Count -gt 0) {
+ 340:     $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
+ 341:     $store.Open('ReadOnly')
+ 342:     $leftCerts = @($recCerts | Where-Object { $tp = $_; @($store.Certificates | Where-Object { $_.Thumbprint -eq $tp }).Count -gt 0 })
+ 343:     $store.Close()
+ 344:     if ($leftCerts.Count -gt 0) {
+ 345:       Write-TeardownLog ("ASSERT FAIL: vdd publisher cert(s) still trusted: " + ($leftCerts -join ', '))
+ 346:       $vddAssertFail++
+ 347:     } else { Write-TeardownLog "ASSERT ok: vdd publisher certs absent" }
+ 348:   }
+ 349:   if ($recSettingsCreated -eq '1') {
+ 350:     if (Test-Path -LiteralPath $vddSettingsDir) {
+ 351:       Write-TeardownLog "ASSERT FAIL: vdd settings dir still present: $vddSettingsDir"
+ 352:       $vddAssertFail++
+ 353:     } else { Write-TeardownLog "ASSERT ok: vdd settings dir absent" }
+ 354:   }
+ 355:   if ((Read-VddRecord).Count -gt 0) {
+ 356:     Write-TeardownLog "ASSERT FAIL: vdd record still present"
+ 357:     $vddAssertFail++
+ 358:   } else { Write-TeardownLog "ASSERT ok: vdd record absent" }
+
+== external 最小字段（无 PublishedName / AddedCertThumbs / SettingsCreated / SettingsDir）判定推演 ==
+minimal record keys: InstalledAt, Source, Stage, Schema, DeviceInstanceId
+L161 外部判定 ([string]$vddRec['Source'] -ieq 'external') => True
+  field PublishedName 缺失 => [string] 取值 ''（external 分支全段不引用该字段，仅自家 else 分支引用）
+  field AddedCertThumbs 缺失 => [string] 取值 ''（external 分支全段不引用该字段，仅自家 else 分支引用）
+  field SettingsCreated 缺失 => [string] 取值 ''（external 分支全段不引用该字段，仅自家 else 分支引用）
+  field SettingsDir 缺失 => [string] 取值 ''（external 分支全段不引用该字段，仅自家 else 分支引用）
+  field MonitorInstanceIds 缺失 => [string] 取值 ''（external 分支全段不引用该字段，仅自家 else 分支引用）
+断言 1（记录键消失，L218-L221）：判定依据 Test-VddRecordKeyExists（L142-156，OpenSubKey != $null）；与记录字段无关，external 最小字段缺 PublishedName 等不会误判；读失败返回 $true→ASSERT FAIL
+断言 2（设备仍在，L222-L227）：判定依据 $recDev='ROOT\DISPLAY\0003'（最小字段必有 DeviceInstanceId）+ Get-PnpDevice -InstanceId；不依赖其它字段
+断言 3（设置目录，L228-L237）：判定依据 $settingsDirExistedBefore（L174 删记录前 Test-Path 采样）；采样为假 → 走 L236 跳过并写日志，不再无条件要求存在
+断言 4（驱动包，L238-L246）：判定依据 $deviceInfBefore（L177-L194 删记录前采样：Get-PnpDeviceProperty DEVPKEY_Device_DriverInfPath → 兜底 Win32_PnPSignedDriver.InfName，取叶名且以 .inf 结尾）；采样为空 → 走 L246 跳过并写日志
+
+== 自家路径断言与基线 2a96a95 比对 ==
+baseline else-branch chars=21867; new else-branch chars=21867; identical=True
+git diff --stat 只应出现 installer/host-teardown.ps1：
+ installer/host-teardown.ps1 | 83 ++++++++++++++++++++++++++++++++++++---------
+ 1 file changed, 67 insertions(+), 16 deletions(-)
+其它已跟踪文件改动（应为空）：
+
+== 末尾退出码逻辑 ==
+ 698: }
+ 699: 
+ 700: Remove-Item -LiteralPath 'HKCU:\Software\SunMoonLink' -Recurse -Force -ErrorAction SilentlyContinue
+ 701: if ($assertFail -gt 0) {
+ 702:   Write-TeardownLog "uninstall done WITH $assertFail assertion failure(s)"
+ 703:   exit 4
+ 704: }
+ 705: if (Test-Path -LiteralPath $logFile) { Write-TeardownLog "uninstall done (all assertions ok) log=$logFile" }
+ 706: exit 0
