@@ -142,6 +142,58 @@ function Read-VddRecord {
 $vddRec = Read-VddRecord
 if ($vddRec.Count -eq 0) {
   Write-TeardownLog "vdd: 没有本程序安装记录（HKLM\$vddRecordKey），跳过；机器上其它虚拟显示器一律保留"
+} elseif (([string]$vddRec['Source']) -ieq 'external') {
+  # 0.6.3-C1.5：外部安装（用户自装同款 VDD 的最小登记）——设备、驱动包、证书、设置目录一概不删。
+  # 跳过第 1~5 步全部清理，只执行第 6 步删记录键；断言反过来做：记录该没，设备 / 驱动包 / 设置目录该在。
+  $recDev = [string]$vddRec['DeviceInstanceId']
+  Write-TeardownLog "vdd: external install record loaded (schema=$($vddRec['Schema']) stage=$($vddRec['Stage']) source=external device=$recDev): skip steps 1-5, keep device/driver/certs/settings untouched"
+
+  # 6) 记录（仅此一步）
+  try {
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $k = $base.OpenSubKey($vddRecordKey, $true)
+    if ($k) { $k.Close(); $base.DeleteSubKeyTree($vddRecordKey, $false) }
+    $parent = $base.OpenSubKey('SOFTWARE\SunMoonLink', $true)
+    if ($parent) {
+      $empty = ($parent.SubKeyCount -eq 0 -and $parent.ValueCount -eq 0)
+      $parent.Close()
+      if ($empty) { $base.DeleteSubKeyTree('SOFTWARE\SunMoonLink', $false) }
+    }
+    $base.Close()
+  } catch {
+    Write-TeardownLog "WARN: remove vdd record failed: $($_.Exception.Message)"
+  }
+  Write-TeardownLog "vdd: external install record removed, device and driver left as-is"
+
+  # 7) 反向断言：记录键必须消失；记录的设备实例必须仍在；驱动包仍应存在；C:\VirtualDisplayDriver 必须仍存在
+  if ((Read-VddRecord).Count -gt 0) {
+    Write-TeardownLog "ASSERT FAIL: vdd external record still present"
+    $vddAssertFail++
+  } else { Write-TeardownLog "ASSERT ok: vdd external record absent" }
+  if ($recDev -and @(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -gt 0) {
+    Write-TeardownLog "ASSERT ok: vdd external device still present: $recDev"
+  } else {
+    Write-TeardownLog "ASSERT FAIL: vdd external device missing after uninstall: $recDev"
+    $vddAssertFail++
+  }
+  $extInf = ''
+  if ($recDev) {
+    try {
+      $extInf = [string]@(Get-PnpDeviceProperty -InstanceId $recDev -KeyName 'DEVPKEY_Device_DriverInfPath' -ErrorAction SilentlyContinue).Data
+    } catch { }
+  }
+  if ($extInf -and (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$extInf"))) {
+    Write-TeardownLog "ASSERT ok: vdd external driver package still present: $extInf"
+  } else {
+    Write-TeardownLog "ASSERT FAIL: vdd external driver package missing after uninstall (inf='$extInf')"
+    $vddAssertFail++
+  }
+  if (Test-Path -LiteralPath $vddSettingsDir) {
+    Write-TeardownLog "ASSERT ok: vdd settings dir still present: $vddSettingsDir"
+  } else {
+    Write-TeardownLog "ASSERT FAIL: vdd settings dir missing after uninstall: $vddSettingsDir"
+    $vddAssertFail++
+  }
 } else {
   $recDev = [string]$vddRec['DeviceInstanceId']
   $recPub = [string]$vddRec['PublishedName']

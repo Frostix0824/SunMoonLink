@@ -1,0 +1,62 @@
+{
+  "at": "2026-12-29T02:14:34.670Z",
+  "regQuery": {
+    "exit": 0,
+    "raw": "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\SunMoonLink\\Vdd\r\n    AddedCertThumbs    REG_MULTI_SZ    7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32\\04EFC31460C619ECAE59C1BCE2C008036D94C84B8\r\n    Schema    REG_SZ    1\r\n    InfName    REG_SZ    MttVDD.inf\r\n    Stage    REG_SZ    installed\r\n    DriverVersion    REG_SZ    26.12.3.103\r\n    PublishedName    REG_SZ    oem83.inf\r\n    MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\\MTT1337\\1&33320f0&36&UID256\r\n    DeviceInstanceId    REG_SZ    ROOT\\DISPLAY\\0002\r\n    SettingsCreated    REG_SZ    1\r\n    SettingsDir    REG_SZ    C:\\VirtualDisplayDriver\r\n    InstalledAt    REG_SZ    2026-12-28T18:49:45+08:00\r\n\r\n",
+    "parsed": {
+      "addedcertthumbs": "7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32\\04EFC31460C619ECAE59C1BCE2C008036D94C84B8",
+      "schema": "1",
+      "infname": "MttVDD.inf",
+      "stage": "installed",
+      "driverversion": "26.12.3.103",
+      "publishedname": "oem83.inf",
+      "monitorinstanceids": "DISPLAY\\MTT1337\\1&33320f0&36&UID256",
+      "deviceinstanceid": "ROOT\\DISPLAY\\0002",
+      "settingscreated": "1",
+      "settingsdir": "C:\\VirtualDisplayDriver",
+      "installedat": "2026-12-28T18:49:45+08:00"
+    },
+    "expect": {
+      "present": true,
+      "source": "ours",
+      "deviceInstanceId": "ROOT\\DISPLAY\\0002",
+      "stage": "installed"
+    }
+  },
+  "normalCall": {
+    "resolved": true,
+    "r": {
+      "ok": true,
+      "present": true,
+      "source": "ours",
+      "deviceInstanceId": "ROOT\\DISPLAY\\0002",
+      "stage": "installed"
+    }
+  },
+  "compare": {
+    "presentMatch": true,
+    "sourceMatch": true,
+    "deviceInstanceIdMatch": true
+  },
+  "failPath": {
+    "injectedSystemRoot": "C:\\\\__c15_no_such_root__",
+    "callResult": {
+      "resolved": true,
+      "r": {
+        "ok": false,
+        "reason": "spawn C:\\__c15_no_such_root__\\System32\\reg.exe ENOENT"
+      }
+    }
+  },
+  "afterRestore": {
+    "resolved": true,
+    "r": {
+      "ok": true,
+      "present": true,
+      "source": "ours",
+      "deviceInstanceId": "ROOT\\DISPLAY\\0002",
+      "stage": "installed"
+    }
+  },
+  "origSysRoot": "C:\\Windows"
+}

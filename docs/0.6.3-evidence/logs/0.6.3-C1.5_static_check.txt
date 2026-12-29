@@ -1,0 +1,34 @@
+=== 0.6.3-C1.5 安装器脚本静态核对（PSParser，仅解析不执行） ===
+PSParser installer\host-setup.ps1 : syntax_errors=0
+PSParser installer\host-teardown.ps1 : syntax_errors=0
+
+--- host-setup.ps1 Install-Vdd 关键行 ---
+342: function Install-Vdd {
+376: $rec = Read-VddRecord
+380: if ($rec.Count -gt 0 -and ([string]$rec['Source']) -ieq 'external') {
+385: Write-Log "vdd: external install record present, keep device untouched: instance=$extDev status=$($extEnt.Status) problemCode=$($extEnt.ProblemCode)"
+387: Write-Log "vdd: external install record present, keep device untouched: instance=$extDev device-not-enumerated"
+389: return
+408: return
+412: Remove-VddArtifacts $rec 'stale record cleanup' $hwid
+422: Write-Log "vdd: pre-existing VDD detected (user-installed), registering only: instance=$extInst provider=$prov status=$($foreign[0].Status) problemCode=$($foreign[0].ProblemCode)"
+435: Write-Log "vdd: external minimal record written: instance=$extInst source=external (fields: Schema Stage Source DeviceInstanceId InstalledAt)"
+436: return
+
+--- host-teardown.ps1 VDD 分支关键行 ---
+142: $vddRec = Read-VddRecord
+145: } elseif (([string]$vddRec['Source']) -ieq 'external') {
+166: Write-TeardownLog "vdd: external install record removed, device and driver left as-is"
+205: # 1) 记录过的监视器子节点（禁用状态下是 phantom，父节点删掉后不会自己消失）
+215: # 2) 记录过的设备实例
+225: # 3) 记录过的驱动包（Published Name 精确等值）
+235: # 4) 本程序导入的发布者证书（只按指纹删）
+251: # 5) 设置目录（只在记录说「本程序建的」时才删）
+279: # 7) 断言：设备 / 驱动包 / 证书 / 设置目录都必须没了（只断言记录过的那一份）
+
+--- SML_CURSOR_MODE_FAIL / SML_TEST_NO_CURSOR_CAP 搜索 ---
+git grep SML_CURSOR_MODE_FAIL:
+  "docs/0.6.3-evidence/0.6.3-B-\346\231\272\350\203\275\346\241\243\347\256\255\345\244\264\344\270\216\344\270\273\346\234\272\345\205\211\346\240\207\345\217\243\345\276\204.md":107:### f3 发包失败降级：FROSTIX Electron 带 `SML_CURSOR_MODE_FAIL=1` 连 A 机智能档
+  "docs/0.6.3-evidence/0.6.3-C1-\346\211\223\345\214\205\351\223\276\344\270\216\346\265\213\350\257\225\345\274\200\345\205\263.md":33:- 备注（不在本卡删除范围，未动）：同文件 807-811 行仍有 0.6.3-B 的 f3 发包失败注入钩子 `SML_CURSOR_MODE_FAIL`，只影响 `LiSendCursorModePacket(1)` 的发送失败模拟、与能力位无关；本卡只要求删光标能力位开关，留给后续收口卡处理。
+  core/src, tools, main, app, installer, build 目录：zero hits
+sml_input.cpp getenv/SML_ matches: #include "sml_input.h" | #include "sml_log.h"

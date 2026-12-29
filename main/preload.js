@@ -141,6 +141,8 @@ contextBridge.exposeInMainWorld('sunmoon', {
     // 0.3-41 收尾 W4：显示方式里「扩展虚拟屏」这一条要能先问清楚能不能选
     // （没装助手 / 没启动 / 记录对不上 / 设备被禁用 → 置灰 + 一句人话）。
     vddStatus: (payload) => ipcRenderer.invoke('vdd:status', payload || {}),
+    // 0.6.3-C1.5：设置页「本机虚拟屏」节只读查询本机 VDD 安装记录（HKLM\SOFTWARE\SunMoonLink\Vdd）
+    vddHostRecord: () => ipcRenderer.invoke('vdd:host-record'),
     // 0.3-44 P3：「让主机恢复显示」—— 不看主机屏幕也能退出扩展/独占会话（要求已配对）
     vddRestoreHostDisplay: (payload) => ipcRenderer.invoke('vdd:restore-host-display', payload || {}),
     // 0.3-48 卡3：横幅上「清除标记并重试」的唯一入口（主机侧要求已配对；失败会带明确原因回来）

@@ -2861,6 +2861,52 @@ function registerIpc() {
     return { ...st, host, mode: (lastMountOpts && lastMountOpts.mode) || null };
   });
 
+  /** 0.6.3-C1.5：设置页「本机虚拟屏」节用的只读查询（HKLM\SOFTWARE\SunMoonLink\Vdd，64 位视图）。
+   *  只读 DeviceInstanceId / Source / Stage 三个字段，不写注册表、不改设备、不做长缓存。
+   *  返回 { ok:true, present:true|false, source:'external'|'ours'|'', deviceInstanceId:'', stage:'' }；
+   *  键不存在 → present:false；reg 执行失败 → { ok:false, reason }（不向页面抛异常）。 */
+  const VDD_HOST_RECORD_KEY = 'HKLM\\SOFTWARE\\SunMoonLink\\Vdd';
+  ipcMain.handle('vdd:host-record', async () => {
+    const absent = { ok: true, present: false, source: '', deviceInstanceId: '', stage: '' };
+    try {
+      const regExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe');
+      const r = await new Promise((resolve) => {
+        let out = '', err = '', done = false, timer = null, child = null;
+        const finish = (v) => { if (done) return; done = true; if (timer) clearTimeout(timer); resolve(v); };
+        try {
+          child = spawn(regExe, ['query', VDD_HOST_RECORD_KEY, '/reg:64'], { windowsHide: true });
+        } catch (e) {
+          finish({ status: -1, out, err: String((e && e.message) || e) });
+          return;
+        }
+        timer = setTimeout(() => { try { child.kill(); } catch (_) {} finish({ status: -2, out, err: err || 'reg query timeout' }); }, 5000);
+        child.stdout.on('data', (d) => { out += d.toString('utf8'); });
+        child.stderr.on('data', (d) => { err += d.toString('utf8'); });
+        child.on('error', (e) => finish({ status: -1, out, err: String((e && e.message) || e) }));
+        child.on('close', (code) => finish({ status: code, out, err }));
+      });
+      if (r.status === 1) return absent;   // reg query 退出码 1 = 找不到这个键（未登记）
+      if (r.status !== 0) {
+        const detail = String(r.err || r.out || '').trim().split(/\r?\n/).filter(Boolean).join(' | ');
+        return { ok: false, reason: detail || ('reg.exe 退出码 ' + r.status) };
+      }
+      const vals = {};
+      for (const line of String(r.out).split(/\r?\n/)) {
+        const m = /^\s+(\S.*?)\s+(REG_[A-Z_]+)\s*(.*)$/.exec(line);
+        if (m) vals[m[1].trim().toLowerCase()] = m[3].trim();
+      }
+      return {
+        ok: true,
+        present: true,
+        source: (vals['source'] || '').toLowerCase() === 'external' ? 'external' : 'ours',
+        deviceInstanceId: vals['deviceinstanceid'] || '',
+        stage: vals['stage'] || ''
+      };
+    } catch (e) {
+      return { ok: false, reason: String((e && e.message) || e) };
+    }
+  });
+
   /** 0.3-44 P3：客户端「恢复显示」入口（要求被控端确认已配对；不配对会被 401 挡回来，
    *  不是「点了没反应」）。走的是和看门狗同一条恢复队列，不会和自动恢复打架。 */
   ipcMain.handle('vdd:restore-host-display', async (_event, payload = {}) => {

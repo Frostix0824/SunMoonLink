@@ -802,11 +802,7 @@ void InputPump::UpdateHostCursorState() {
         if (hostCursorChannelOn_) return;
         if (hostCursorLastTryMs_ > 0.0 && now - hostCursorLastTryMs_ < kHostCursorRetryMs) return;
         hostCursorLastTryMs_ = now;
-        // 0.6.3-B 测试钩子（仅取证用，不设置时零影响）：SML_CURSOR_MODE_FAIL=1 时把 mode=1 发送人为判失败，
-        // 用来在有能力位主机上复跑 f3「发包失败降级」三段（连续 3 次 / 1500ms → degraded）。
-        const char* cursorFailHook = std::getenv("SML_CURSOR_MODE_FAIL");
-        const bool forceCursorModeFail = cursorFailHook && cursorFailHook[0] == '1';
-        const int cursorSendRc = forceCursorModeFail ? -1 : LiSendCursorModePacket(1);
+        const int cursorSendRc = LiSendCursorModePacket(1);
         if (cursorSendRc == 0) {
             hostCursorChannelOn_ = true;
             hostCursorFailLogged_ = false;

@@ -374,6 +374,20 @@ function Install-Vdd {
 
   # --- 1) 现状判定：已装（我们装的）/ 用户自装同款 / 干净 ---
   $rec = Read-VddRecord
+  # 0.6.3-C1.5：外部安装记录（用户自装 VDD 的最小登记，Source=external）必须在任何已装判定 / 残渣清理之前拦截。
+  # 外部安装记录没有 PublishedName / AddedCertThumbs / SettingsCreated，若放进下面「记录存在但驱动包不完整」分支，
+  # 重装时会被当成残渣清理，把用户自己的设备删掉。命中时只确认设备还在、写日志，然后原样 return，什么都不动。
+  if ($rec.Count -gt 0 -and ([string]$rec['Source']) -ieq 'external') {
+    $extDev = [string]$rec['DeviceInstanceId']
+    $extEnt = $null
+    if ($extDev) { $extEnt = Get-VddEntityByInstance $extDev }
+    if ($extEnt) {
+      Write-Log "vdd: external install record present, keep device untouched: instance=$extDev status=$($extEnt.Status) problemCode=$($extEnt.ProblemCode)"
+    } else {
+      Write-Log "vdd: external install record present, keep device untouched: instance=$extDev device-not-enumerated"
+    }
+    return
+  }
   $recDev = [string]$rec['DeviceInstanceId']
   $recPub = [string]$rec['PublishedName']
   $recEntity = $null
@@ -400,10 +414,25 @@ function Install-Vdd {
 
   $foreign = @(Get-VddDevices $hwid)
   if ($foreign.Count -gt 0) {
-    # 硬件 ID 撞上但不是本程序装的：用户自装同款，整套跳过（不覆盖、不删除、不加证书）
-    $prov = (Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { $_.DeviceID -eq $foreign[0].InstanceId } | Select-Object -First 1).DriverProviderName
-    Write-Log "vdd: pre-existing VDD detected (not installed by us), SKIP: instance=$($foreign[0].InstanceId) provider=$prov status=$($foreign[0].Status)"
-    Write-Log "vdd: 用户已自装同款虚拟显示器，本次安装不覆盖、不删除、不改其设置"
+    # 0.6.3-C1.5：硬件 ID 撞上但不是本程序装的＝用户自装同款 VDD。
+    # 不覆盖、不删除、不改启停、不加证书、不建设置目录；只写一条最小登记（定位设备所需的最小字段 + 来源标记），
+    # 让主机侧能定位并继续用这块屏；卸载只删这条登记，不删设备。
+    $extInst = [string]$foreign[0].InstanceId
+    $prov = (Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { $_.DeviceID -eq $extInst } | Select-Object -First 1).DriverProviderName
+    Write-Log "vdd: pre-existing VDD detected (user-installed), registering only: instance=$extInst provider=$prov status=$($foreign[0].Status) problemCode=$($foreign[0].ProblemCode)"
+    Write-Log "vdd: 外部安装，不归本程序管理，卸载只删登记不删设备"
+    $extOk = Set-VddRecord @{
+      Schema           = '1'
+      Stage            = 'external'
+      Source           = 'external'
+      DeviceInstanceId = $extInst
+      InstalledAt      = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+    }
+    if (-not $extOk) {
+      Write-Log "WARN: vdd external minimal record write failed (instance=$extInst); 安装继续，设备保持原样（主机侧自检仍会拦）"
+      return
+    }
+    Write-Log "vdd: external minimal record written: instance=$extInst source=external (fields: Schema Stage Source DeviceInstanceId InstalledAt)"
     return
   }
 

@@ -1821,6 +1821,8 @@ const S = {
   av1Bad:false, av1At:0,
   /* 0.4-C：声道能力探测结果（主进程 audio:caps，来自 smcore --audio-probe）。null / !ok 一律不置灰。 */
   audioCaps:null,
+  /* 0.6.3-C1.5：本机 VDD 安装记录（主进程 vdd:host-record 只读注册表）。null=还没读；进「本机虚拟屏」节时读一次。 */
+  hostVdd:null,
   tg:{ ...DEF_TG }
 };
 
@@ -2550,7 +2552,28 @@ const slider = (k,min,max,step,val,unit,stepped)=>{
   </div>`;
 };
 
-const SET_ORDER = ['general','appearance','video','audio','priv','stat','ball','hotkey','mouse','keyboard','gamepad','mic','forward','transfer','backup','about'];
+/* 0.6.3-C1.5：本机虚拟屏驱动来源（只读）。进「本机虚拟屏」节时读一次再回填；不缓存、不写、不改设备。 */
+function refreshHostVdd(){
+  try{
+    const api = window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.vddHostRecord;
+    if(!api){
+      S.hostVdd = { ok:false, reason:'当前环境没有原生桥' };
+      if(S.view === 'settings' && S.set === 'hostvdd') render();
+      return;
+    }
+    api().then(r=>{
+      S.hostVdd = (r && typeof r === 'object') ? r : { ok:false, reason:'主进程没有返回结果' };
+    }).catch(e=>{
+      S.hostVdd = { ok:false, reason:String((e && e.message) || e) };
+    }).then(()=>{
+      if(S.view === 'settings' && S.set === 'hostvdd') render();
+    });
+  }catch(e){
+    S.hostVdd = { ok:false, reason:String((e && e.message) || e) };
+  }
+}
+
+const SET_ORDER = ['general','appearance','video','hostvdd','audio','priv','stat','ball','hotkey','mouse','keyboard','gamepad','mic','forward','transfer','backup','about'];
 
 const opt = (k,def) => S.opts[k] !== undefined ? S.opts[k] : def;
 
@@ -2638,6 +2661,29 @@ const SET_DEFS = {
     ${row('优先请求的编码格式','只在「自动」下生效：按顺序先试谁，主机不支持就退到下一个', `<button class="btn-mini" data-act="resetAv1">重新检测解码能力</button>`)}
     ${codecOrderRows()}
   `},
+
+  /* 0.6.3-C1.5：本机虚拟屏驱动来源（只读标识）。节内只显示状态，不放任何开关和按钮；
+     外部安装＝用户自己装的同款 VDD，本程序只登记位置供串流定位，卸载只删登记不删设备。 */
+  hostvdd:{ n:'本机虚拟屏', ic:'i-vscreen', d:'这台电脑当被控端时的虚拟屏驱动来源，只读', tail:'本页不修改任何设置', body:()=>{
+    const v = S.hostVdd;
+    let title = '正在读取本机虚拟屏状态…', desc = '';
+    if(v && v.ok === false){
+      title = '无法读取本机虚拟屏状态';
+      desc = String(v.reason || '原因未知');
+    } else if(v && v.ok){
+      if(!v.present){
+        title = '未检测到虚拟屏驱动';
+        desc = '扩展虚拟屏需要被控端装有虚拟显示驱动。';
+      } else if(v.source === 'external'){
+        title = '外部安装，卸载不会删除';
+        desc = '这块虚拟屏由你自己安装的驱动提供，本程序只登记它的位置以便串流时定位，不接管、不改启停；卸载时只删这条登记，不删驱动、证书和设置目录。';
+      } else {
+        title = '本程序安装（当前禁用，不新增屏幕）';
+        desc = '卸载时会一并清理本程序装的设备、驱动包与证书。';
+      }
+    }
+    return row(esc(title), desc ? esc(desc) : '', '');
+  }},
 
   /* 0.4-C：官方音频三项（主机静音 / 音量 / 声道）—— 一对一接真后端，不加官方没有的开关。
      旧的「在本机播放被控端声音」「串流时被控端静音」合成一个「主机静音」；旧「音质」改为「声道」。 */
@@ -6086,7 +6132,9 @@ document.addEventListener('click', async e=>{
   if(act==='ftclear'){ S.ft.tasks = S.ft.tasks.filter(t=>t.st === '已完成'); renderFT(); toast('已清除完结任务'); return; }
   if(act==='ftall'){ S.ft.tasks.forEach(t=>{ t.st = '传输中'; }); renderFT(); return; }
 
-  if(act==='nav'){ if(dispLabel()!=='窗口') await setDispMode('窗口'); S.view = el.dataset.view; S.lastView = S.view; S.remote = false; clearInterval(S.timerId); render(); return; }
+  if(act==='nav'){ if(dispLabel()!=='窗口') await setDispMode('窗口'); S.view = el.dataset.view; S.lastView = S.view; S.remote = false; clearInterval(S.timerId);
+      if(S.view === 'settings' && S.set === 'hostvdd'){ S.hostVdd = null; refreshHostVdd(); }
+      render(); return; }
 
   if(act==='home'){ if(dispLabel()!=='窗口') await setDispMode('窗口'); S.remote = false; S.menu = null; clearInterval(S.timerId); S.view = S.lastView || 'host'; render(); return; }
 
@@ -6252,6 +6300,8 @@ document.addEventListener('click', async e=>{
     if(S.set === 'video') refreshEncNow();
     // 0.4-C：进音频页时重探一次本机默认播放设备的声道能力（只读，结果用于声道置灰）
     if(S.set === 'audio') refreshAudioCaps(false);
+    // 0.6.3-C1.5：进「本机虚拟屏」节时读一次本机 VDD 记录（只读，不缓存）
+    if(S.set === 'hostvdd'){ S.hostVdd = null; refreshHostVdd(); }
     render(); return;
   }
 
