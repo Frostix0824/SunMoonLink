@@ -1,0 +1,41 @@
+## f keyboard test 2026-12-29 18:39:31
+target=SunMoonLink pid=15336 ok=True fg=0xD0A26 fgPid=15336
+done pos=1280,748 at=18:39:33.053
+STATE after click: {"view":"host","mode":"使用主控端鼠标","disp":"窗口","hud":{"mouse":true,"keyboard":true,"locked":false,"released":false,"mode":"client","hide":false},"lockHint":"","lockHintClass":"lock-hint"}
+fg=0xD0A26 pid=15336 proc=SunMoonLink class=Chrome_WidgetWin_1 rect=672,293..1888,1107 cursor=1280,748
+--- f1 Client mode in-picture type q1w2e3 at 18:39:39
+typed: typed=q1w2e3 fgPid=15336
+[ 261.183] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 25.9ms / 发送 49126.9ms | 落点 1282,688 -> 归一化 32831,31332 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 1 | 按键 1 / 滚轮 0 | 错误 0 | 原始 down 1 / up 1 / 补释放 2 | 拒:前台 40 / 界外 1 | 键盘 7 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1280,748 | 累计绝对发送 12 / 末次发送距今 7066ms | 末次本机输入距今 7066ms
+[ 261.183] I [输入] 键盘 | 转发 7 次 | 按住 1 | 重复丢弃 0 | 补松 0 | 最后 VK 0x57 mods=0x00 | 最大间隔 7710.5ms
+STATE: {"hud":{"mouse":true,"keyboard":true,"locked":false,"released":false,"mode":"client","hide":false}}
+--- f2 Alt+Tab to local notepad, type z9x8c7 at 18:39:49
+target=SunMoonLink pid=15336 ok=True fg=0xD0A26 fgPid=15336
+alt_tab sent
+fg=0x11169E pid=4020 proc=Notepad class=Notepad rect=435,232..1415,652 cursor=1280,748
+typed: typed=z9x8c7 fgPid=4020
+STATE: {"hud":{"mouse":true,"keyboard":false,"locked":false,"released":false,"mode":"client","hide":false},"lockHint":""}
+--- core log lines around f2 (tail)
+--- f3 Host mode: switch + click to lock at 18:40:09
+{"label":"使用被控端鼠标","clicked":"on","before":{"view":"host","mode":"使用主控端鼠标","disp":"窗口","full":false,"hud":{"mouse":true,"keyboard":false,"locked":false,"released":false,"mode":"client","hide":false},"lockHint":"","lockHintClass":"lock-hint","clockhint":null},"after":{"view":"host","mode":"使用被控端鼠标","disp":"窗口","full":false,"hud":{"mouse":true,"keyboard":false,"locked":false,"released":false,"mode":"host","hide":false},"lockHint":"","lockHintClass":"lock-hint","clockhint":null}}
+target=SunMoonLink pid=15336 ok=True fg=0xD0A26 fgPid=15336
+done pos=1280,748 at=18:40:12.989
+STATE after host click: {"view":"host","mode":"使用被控端鼠标","hud":{"mouse":true,"keyboard":true,"locked":true,"released":false,"mode":"host","hide":true},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放","lockHintClass":"lock-hint show"}
+[ 293.044] I input: 进入捕获 原因=被控端档进入即捕获 行为=absolute-locked 光标回中=否（只加裁剪）
+[ 293.068] I input: 进入锁定 裁剪=680,427 1200x672 光标回中=否（被控端档只加裁剪） 1280,763（按档位决定本机光标可见性）
+[ 293.068] I input: 画面内本机光标 隐藏（档位=host 显示本机箭头=0 智能相对=0 已释放=0 降级=0 能力位=1 激活=1 暂停=0 浮层=0 画面内=1 锁定=1 去抖=0）
+hud mouse=1 keyboard=1 released=0 mode=host hide=1
+--- f3 Host locked reg_keys alt_tab at 18:40:18
+alt_tab sent
+[ 300.526] I input: 系统键捕获转发 vk=0x09（DOWN）
+[ 300.597] I input: 系统键捕获转发 vk=0x09（UP）
+[ 301.182] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 25.9ms / 发送 49126.9ms | 落点 1282,688 -> 归一化 32831,31332 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 1 | 按键 2 / 滚轮 0 | 错误 0 | 原始 down 2 / up 2 / 补释放 3 | 拒:前台 48 / 界外 1 | 键盘 20 | 门 激活=1 接管=0 可见=1 暂停=0 光标=1280,748 | 累计绝对发送 16 / 末次发送距今 7129ms | 末次本机输入距今 7129ms
+[ 301.182] I [输入] 键盘 | 转发 20 次 | 按住 0 | 重复丢弃 0 | 补松 1 | 最后 VK 0x12 mods=0x00 | 最大间隔 28579.3ms
+--- f3 Host locked reg_keys win at 18:40:20
+win sent
+[ 302.407] I input: 系统键捕获转发 vk=0x5B（DOWN）
+[ 302.488] I input: 系统键捕获转发 vk=0x5B（UP）
+--- f3 Host locked reg_keys alt_f4 at 18:40:22
+alt_f4 sent
+[ 304.063] I input: 系统键捕获转发 vk=0x73（DOWN）
+[ 304.133] I input: 系统键捕获转发 vk=0x73（UP）
+STATE after f3: {"hud":{"mouse":true,"keyboard":true,"locked":true,"released":false,"mode":"host","hide":true},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放"}

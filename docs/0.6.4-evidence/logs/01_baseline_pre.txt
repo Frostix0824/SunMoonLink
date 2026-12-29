@@ -1,0 +1,31 @@
+== TC572 pre-install 2026-12-29T18:30:09.5179464+08:00 ==
+exe=250531328 ver=0.6.3.1/0.6.3.0
+svc SMLVddAssistant Running Automatic
+svc SunshineService Running Automatic
+screen \\.\DISPLAY1 {X=0,Y=0,Width=1920,Height=1080} primary=True
+screen \\.\DISPLAY28 {X=-2560,Y=0,Width=1463,Height=823} primary=False
+--- reg ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0003
+    Schema    REG_SZ    1
+    Source    REG_SZ    external
+    Stage    REG_SZ    external
+    InstalledAt    REG_SZ    2026-12-29T14:17:46+08:00
+--- pnputil 0003 ---
+Microsoft PnP Utility
+
+Instance ID:                ROOT\DISPLAY\0003
+Device Description:         Virtual Display Driver
+Class Name:                 Display
+Class GUID:                 {4d36e968-e325-11ce-bfc1-08002be10318}
+Manufacturer Name:          MikeTheTech
+Status:                     Started
+Driver Name:                oem73.inf
+pnp ROOT\DISPLAY\0000 OK GameViewer Virtual Display Adapter
+pnp ROOT\DISPLAY\0001 OK Zako Display Adapter
+pnp ROOT\DISPLAY\0003 OK Virtual Display Driver
+file VddAssistant.exe 87040 9185FED41E58936AE42CD9DDF14E06FE4E397DE31810CF08F19715EB057115E4
+file app.asar 1068297 D2052D1D68A7C3E009A9CF9F6C40BCBAC57AB57EA5CA0B4F90CFB79A0E3AA116
+file smcore.exe 1363968 939FB51100A619FBAA648459753C7CD938D8B3A065DA81CD760558B5810E6B89
+file host-teardown.ps1 39941 AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A
+output_name_lines=0

@@ -1,0 +1,39 @@
+## g hotkey HUD test 2026-12-29 18:40:31
+target=SunMoonLink pid=15336 ok=True fg=0xD0A26 fgPid=15336
+--- [host] before press: {"mode":"使用被控端鼠标","hud":{"mouse":true,"keyboard":true,"locked":true,"released":false,"mode":"host","hide":true},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放","lockHintClass":"lock-hint show"}
+press1: sent CTRL+ALT+ENTER
+[host] after press1: {"mode":"使用被控端鼠标","hud":{"mouse":true,"keyboard":true,"locked":true,"released":false,"mode":"host","hide":true},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放","lockHintClass":"lock-hint show"}
+press2: sent CTRL+ALT+ENTER
+[host] after press2: {"mode":"使用被控端鼠标","hud":{"mouse":true,"keyboard":true,"locked":true,"released":false,"mode":"host","hide":true},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放","lockHintClass":"lock-hint show"}
+[ 316.184] I [输入] 键盘 | 转发 34 次 | 按住 2 | 重复丢弃 0 | 补松 1 | 最后 VK 0x12 mods=0x06 | 最大间隔 28579.3ms
+--- [client] state before press2: {"mode":"使用主控端鼠标","hud":{"mouse":false,"keyboard":false,"locked":false,"released":true,"mode":"client","hide":false},"lockHint":"鼠标已释放（使用主控端鼠标档）· 再按 Ctrl+Alt+Enter 或点击画面恢复","lockHintClass":"lock-hint show"}
+press2: sent CTRL+ALT+ENTER
+[client] after press2: {"mode":"使用主控端鼠标","hud":{"mouse":false,"keyboard":false,"locked":false,"released":false,"mode":"client","hide":false},"lockHint":"鼠标已恢复（使用主控端鼠标档）","lockHintClass":"lock-hint show"}
+[ 555.823] I input: 快捷键 Ctrl + Alt + Enter（再次按下） -> 已恢复鼠标（mouseMode=client，清除本档释放标志，恢复自动捕获/绝对发送）
+hud mouse=0 keyboard=0 released=0 mode=client hide=0
+[ 556.183] I [输入] 键盘 | 转发 50 次 | 按住 0 | 重复丢弃 0 | 补松 3 | 最后 VK 0x12 mods=0x00 | 最大间隔 83465.8ms
+--- [smart] switch + click at 18:44:42
+{"label":"智能","clicked":"on","before":{"view":"host","mode":"使用主控端鼠标","disp":"窗口","full":false,"hud":{"mouse":false,"keyboard":false,"locked":false,"released":false,"mode":"client","hide":false},"lockHint":"鼠标已恢复（使用主控端鼠标档）","lockHintClass":"lock-hint fade","clockhint":null},"after":{"view":"host","mode":"智能","disp":"窗口","full":false,"hud":{"mouse":false,"keyboard":false,"locked":false,"released":false,"mode":"smart","hide":false},"lockHint":"鼠标已恢复（使用主控端鼠标档）","lockHintClass":"lock-hint fade","clockhint":null}}
+target=SunMoonLink pid=15336 ok=True fg=0xD0A26 fgPid=15336
+done pos=1280,748 at=18:44:45.805
+[smart] before press: {"mode":"智能","hud":{"mouse":true,"keyboard":true,"locked":false,"released":false,"mode":"smart","hide":false},"lockHint":"鼠标已恢复（使用主控端鼠标档）","lockHintClass":"lock-hint fade"}
+press1: sent CTRL+ALT+ENTER
+[smart] after press1: {"mode":"智能","hud":{"mouse":true,"keyboard":true,"locked":false,"released":true,"mode":"smart","hide":false},"lockHint":"鼠标已释放（智能档）· 再按 Ctrl+Alt+Enter 或点击画面恢复","lockHintClass":"lock-hint show"}
+[ 568.642] I input: 补松 2 个键（快捷键释放鼠标）
+[ 568.642] I input: 快捷键 Ctrl + Alt + Enter -> 强制释放鼠标（mouseMode=smart，本档内不再自动捕获，直到再按一次 Ctrl + Alt + Enter 或点击画面）
+hud mouse=1 keyboard=1 released=1 mode=smart hide=0
+press2: sent CTRL+ALT+ENTER
+[smart] after press2: {"mode":"智能","hud":{"mouse":true,"keyboard":true,"locked":false,"released":false,"mode":"smart","hide":false},"lockHint":"鼠标已恢复（智能档）","lockHintClass":"lock-hint show"}
+[ 570.379] I input: 快捷键 Ctrl + Alt + Enter（再次按下） -> 已恢复鼠标（mouseMode=smart，清除本档释放标志，恢复自动捕获/绝对发送）
+hud mouse=1 keyboard=1 released=0 mode=smart hide=0
+[ 571.183] I [输入] 键盘 | 转发 58 次 | 按住 0 | 重复丢弃 0 | 补松 5 | 最后 VK 0x11 mods=0x00 | 最大间隔 130785.2ms
+--- [host retry] switch + lock at 18:45:00
+{"label":"使用被控端鼠标","clicked":"on","before":{"view":"host","mode":"智能","disp":"窗口","full":false,"hud":{"mouse":true,"keyboard":true,"locked":false,"released":false,"mode":"smart","hide":false},"lockHint":"鼠标已恢复（智能档）","lockHintClass":"lock-hint fade","clockhint":null},"after":{"view":"host","mode":"使用被控端鼠标","disp":"窗口","full":false,"hud":{"mouse":true,"keyboard":true,"locked":true,"released":false,"mode":"host","hide":true},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放","lockHintClass":"lock-hint show","clockhint":null}}
+target=SunMoonLink pid=15336 ok=True fg=0xD0A26 fgPid=15336
+done pos=1280,748 at=18:45:04.425
+fg=0xD0A26 pid=15336 proc=SunMoonLink class=Chrome_WidgetWin_1 rect=672,293..1888,1107 cursor=1280,748
+[host] before press: {"mode":"使用被控端鼠标","hud":{"mouse":true,"keyboard":true,"locked":true,"released":false,"mode":"host","hide":true},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放","lockHintClass":"lock-hint show"}
+press1: sent CTRL+ALT+ENTER
+[host] after press1: {"mode":"使用被控端鼠标","hud":{"mouse":true,"keyboard":true,"locked":true,"released":false,"mode":"host","hide":true},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放","lockHintClass":"lock-hint show"}
+press2: sent CTRL+ALT+ENTER
+[host] after press2: {"mode":"使用被控端鼠标","hud":{"mouse":true,"keyboard":true,"locked":true,"released":false,"mode":"host","hide":true},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放","lockHintClass":"lock-hint show"}
