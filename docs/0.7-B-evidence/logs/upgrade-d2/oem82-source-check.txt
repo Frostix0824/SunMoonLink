@@ -1,0 +1,69 @@
+=== oem82.inf source check (FROSTIX, read-only) host=FROSTIX time=2026-12-30T03:26:53.7886861+08:00 ===
+--- pnputil /enum-drivers (oem82 block) ---
+Published Name:     oem82.inf
+Original Name:      mttvdd.inf
+Provider Name:      MikeTheTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     12/24/2024 11.30.4.434
+Signer Name:        SignPath Foundation
+--- current PnP display devices (ROOT\\DISPLAY) ---
+ROOT\DISPLAY\0000 status=OK name=Zako Display Adapter inf=oem80.inf ver=100.0.18.2
+ROOT\DISPLAY\0001 status=OK name=GameViewer Virtual Display Adapter inf=oem2.inf ver=15.6.5.199
+devices_using_oem82=0
+--- HKLM\\SOFTWARE\\SunMoonLink\\Vdd (current FROSTIX external record) ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    InstalledAt    REG_SZ    2026-12-30T03:04:46+08:00
+    Stage    REG_SZ    external
+    Schema    REG_SZ    1
+    Driver    REG_SZ    ZakoVDD
+    Source    REG_SZ    external
+    HardwareId    REG_SZ    Root\ZakoVDD
+    InstalledBy    REG_SZ    SunMoonLink installer (0.7-B external pre-existing detection)
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0000
+current_record_mentions_oem82=False
+--- old record before 0.7-B upgrade (backup json) ---
+{
+    "AddedCertThumbs":  [
+                            "7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32",
+                            "4EFC31460C619ECAE59C1BCE2C008036D94C84B8"
+                        ],
+    "PublishedName":  "oem83.inf",
+    "InfName":  "MttVDD.inf",
+    "SettingsCreated":  "1",
+    "DriverVersion":  "26.12.3.103",
+    "InstalledAt":  "2026-12-30T03:04:15+08:00",
+    "SettingsDir":  "C:\\VirtualDisplayDriver",
+    "Schema":  "1",
+    "MonitorInstanceIds":  [
+                               "DISPLAY\\MTT1337\\1\u002633320f0\u002642\u0026UID256"
+                           ],
+    "Stage":  "installed",
+    "DeviceInstanceId":  "ROOT\\DISPLAY\\0002"
+}
+old_record_mentions_oem82=False
+--- 0.6.4-beta.2 install log on FROSTIX (backup install-log.txt lines around oem82) ---
+5: [2026-12-29 21:43:07] vdd: payload verified MttVDD.inf (4132 bytes, sha256 ok)
+14: [2026-12-29 21:43:08] vdd: pnputil add-driver: 正在添加驱动程序包:  MttVDD.inf
+16: [2026-12-29 21:43:08] vdd: pnputil add-driver: 发布名称:         oem83.inf
+20: [2026-12-29 21:43:08] vdd: store package oem82.inf version=12/24/2024 11.30.4.434 (expected 26.12.3.103)
+21: [2026-12-29 21:43:08] vdd: package staged as published name oem83.inf (Original=mttvdd.inf Provider=MikeTheTech Version=12/03/2026 26.12.3.103)
+34: [2026-12-29 21:43:15] vdd: install OK (driver=26.12.3.103 published=oem83.inf instance=ROOT\DISPLAY\0002 disabled=yes settingsCreated=1 monitorNodes=1)
+--- pre-0.7-B pnputil snapshot (backup pnputil-enum-drivers.txt lines around oem82) ---
+lines 804-816:
+Signer Name:        SignPath Foundation
+
+Published Name:     oem82.inf
+Original Name:      mttvdd.inf
+Provider Name:      MikeTheTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     12/24/2024 11.30.4.434
+Signer Name:        SignPath Foundation
+
+Published Name:     oem26.inf
+Original Name:      myappshidbus.inf
+--- conclusion ---
+oem82.inf: OriginalName=mttvdd.inf Provider=MikeTheTech DriverVersion=12/24/2024 11.30.4.434 Signer=SignPath Foundation; no device uses it; not in HKLM Vdd record before/after 0.7-B; 0.6.4-beta.2 installer log shows oem82.inf was already present (version 11.30.4.434 != expected 26.12.3.103) and it staged its own MttVDD.inf as oem83.inf. Evidence cannot prove oem82.inf was installed by SunMoonLink/this program -> conservative keep (do not delete); list in 0.7 ledger as known residual.

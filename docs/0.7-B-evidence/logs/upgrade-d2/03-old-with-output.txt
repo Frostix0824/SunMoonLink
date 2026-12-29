@@ -1,0 +1,197 @@
+=== snapshot host=PC-20260803HECV user=PC-20260803HECV\Administrator admin=True time=2026-12-30T03:21:56.0991737+08:00 ===
+os_build=22631
+--- exe ---
+exe bytes=313322537 sha256=549B886E6883DCB446053F0255D04D7FFDDAFFCF8CB1B9035B9A5E60211DEB3C mtime=2026-12-29T21:41:14.0000000+08:00
+--- app version ---
+C:\Program Files\SunMoonLink\resources\app.asar bytes=1074242 mtime=2026-12-29T21:41:14.0000000+08:00
+--- services ---
+Name            State   StartMode PathName                                                                     
+----            -----   --------- --------                                                                     
+SMLVddAssistant Running Auto      "C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe" --service
+SunshineService Running Auto      "C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"
+--- install tree resources ---
+C:\Program Files\SunMoonLink\resources\vdd exists=True
+manifest.json|3558; MttVDD.cat|13289; MttVDD.dll|388440; MttVDD.inf|4132; VDD-LICENSE.txt|1074; vdd_settings.xml|7772; tools\nefcon-LICENSE.txt|1096; tools\nefconw.exe|1013624
+C:\Program Files\SunMoonLink\resources\vdd-assistant exists=True
+VddAssistant.exe|87040; vddc.ps1|2519
+C:\Program Files\SunMoonLink\tools\vdd-assistant exists=True
+VddAssistant.exe|87040; vddc.ps1|2519
+C:\ProgramData\SunMoonLink\VddAssistant exists=True
+assistant.log|1041; pipe.token|67
+C:\VirtualDisplayDriver exists=True
+vdd_settings.xml|7772
+install_bad_files=7 C:\Program Files\SunMoonLink\resources\vdd\MttVDD.cat; C:\Program Files\SunMoonLink\resources\vdd\MttVDD.dll; C:\Program Files\SunMoonLink\resources\vdd\MttVDD.inf; C:\Program Files\SunMoonLink\resources\vdd-assistant\VddAssistant.exe; C:\Program Files\SunMoonLink\resources\vdd-assistant\vddc.ps1; C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe; C:\Program Files\SunMoonLink\tools\vdd-assistant\vddc.ps1
+--- sunshine.conf ---
+# SunMoonLink host core 的默认配置（安装器首次创建 config 时用）
+# 阶段 A 的 core 已经清空遥测端点，这里只补两件事：关掉遥测同意项、关掉 UPnP 自启
+sunshine_name =
+min_log_level = 2
+upnp = disabled
+system_tray = false
+telemetry_consent = false
+telemetry_errors = false
+# 0.2-02：本机 client.crt 的绝对路径，安装器会自动填写；留空时 GET /sml/client-cert 返回 404
+sml_client_cert = C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+# 0.3-48 卡 2：最后一个视频会话结束（含客户端崩溃、拔网线、被强杀）就由主机自己收尾回 FREE。
+# 关闭时主机只认客户端发来的 /cancel；客户端来不及发（或根本没发）就一直在 BUSY，下一次 /launch 被拒。
+stop_on_last_video_session = true
+# 0.4-C：官方音频四键（只把二进制默认值显式写进模板，不改任何行为；取值语义见主机 src/config.cpp）
+# 音频输出设备：留空 = 系统默认播放设备
+audio_sink =
+# 虚拟音频设备（串流建立时切过去采集、主机扬声器静音）：留空 = 沿用默认虚拟 sink 规则
+virtual_sink =
+# 串流音频总开关：true = 开启（官方默认）
+stream_audio = true
+# FEC 冗余比例（0..255）：默认 20，不动
+fec_percentage = 20
+
+output_name = Virtual Display Driver
+output_name_lines=output_name = Virtual Display Driver
+vdd_key_lines=
+--- HKLM SunMoonLink Vdd ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    AddedCertThumbs    REG_SZ    
+    Schema    REG_SZ    1
+    InfName    REG_SZ    MttVDD.inf
+    Stage    REG_SZ    installed
+    DriverVersion    REG_SZ    26.12.3.103
+    PublishedName    REG_SZ    oem7.inf
+    MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\MTT1337\1&28a6823a&2&UID256
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0000
+    SettingsCreated    REG_SZ    1
+    SettingsDir    REG_SZ    C:\VirtualDisplayDriver
+    InstalledAt    REG_SZ    2026-12-30T03:16:19+08:00
+--- HKLM ZakoTech ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\upgrade-d2\snapshot.ps1:41 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\ZakoTech' /s /reg:64 2> ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- PnP Display ---
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+Error               Virtual Display Driver             ROOT\DISPLAY\0000                                                 
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 status=Unknown problem= name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem18.inf ver=32.0.21045.1000
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 status=OK problem=0 name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem36.inf ver=32.0.21045.29003
+ROOT\DISPLAY\0000 status=Error problem=22 name=Virtual Display Driver hwid=Root\MttVDD inf=oem7.inf ver=26.12.3.103
+ROOT\DISPLAY\0001 status=OK problem=0 name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem6.inf ver=15.6.5.199
+--- driver store Zako/MTT ---
+Published Name:     oem7.inf
+Original Name:      mttvdd.inf
+Provider Name:      MikeTheTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     12/03/2026 26.12.3.103
+Signer Name:        SignPath Foundation
+---
+driver_store_matches=1
+--- certificates ---
+LocalMachine\Root 0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B present=False
+LocalMachine\Root 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=False
+LocalMachine\Root 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=True
+LocalMachine\TrustedPublisher 0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B present=True
+LocalMachine\TrustedPublisher 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=True
+LocalMachine\TrustedPublisher 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=True
+--- dirs ---
+C:\Program Files\SunMoonLink exists=True
+C:\VirtualDisplayDriver exists=True
+C:\Users\Administrator\AppData\Local\SunMoonLink exists=True
+C:\Users\Administrator\AppData\Roaming\SunMoonLink exists=True
+C:\ProgramData\SunMoonLink exists=True
+C:\ProgramData\SunMoonLink\VddAssistant exists=True
+--- screens ---
+{
+    "timestamp":  "2026-12-30T03:21:59.1698799+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+
+{
+    "timestamp":  "2026-12-30T03:21:59.4661574+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+screenshot_saved=C:\sml_b0\upgrade-d2\03-old-with-output.jpg 2560x1440
+
+--- api vdd status ---
+{"control_available":false,"installed":false,"monitor_active":false,"problem_code":0,"problem_code_valid":false,"running":false,"state":"not_installed","status":true,"version_supported":false}
+
+--- api config ---
+{
+    "display_devices": [
+        {
+            "device_id": "{5a4ae058-e393-5593-8f46-7d02e0010631}",
+            "data": "DISPLAY NAME: \\\\.\\DISPLAY1\nFRIENDLY NAME: H27T22C\nDEVICE STATE: PRIMARY\nHDR STATE: DISABLED"
+        }
+    ],
+    "adapters": [
+        {
+            "name": "AMD Radeon RX 5700"
+        },
+        {
+            "name": "AMD Radeon RX 5700"
+        },
+        {
+            "name": "Microsoft Basic Render Driver"
+        }
+    ],
+    "status": "true",
+    "platform": "windows",
+    "windows_build": "22631",
+    "version": "2026.1215.000215.4d5d24a6.杂鱼",
+    "output_name": "Virtual Display Driver",
+    "stop_on_last_video_session": "true",
+    "telemetry_errors": "false",
+    "stream_audio": "true",
+    "telemetry_consent": "false",
+    "system_tray": "false",
+    "fec_percentage": "20",
+    "upnp": "disabled",
+    "sml_client_cert": "C:\\Users\\Administrator\\AppData\\Local\\SunMoonLink\\client.crt",
+    "min_log_level": "2",
+    "widget_token_configured": "false",
+    "nvidia_vsync": {
+        "supported": "false",
+        "detection_known": "true",
+        "state": "idle",
+        "version": "1"
+    },
+    "active_encoder": "amdvce",
+    "active_hevc_mode": "3",
+    "active_av1_mode": "1",
+    "usb_forwarding_config_version": "1",
+    "pair_name": ""
+}

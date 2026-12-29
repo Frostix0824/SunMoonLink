@@ -1,0 +1,99 @@
+=== snapshot host=PC-20260803HECV user=PC-20260803HECV\Administrator admin=True time=2026-12-30T03:15:55.2136373+08:00 ===
+os_build=22631
+--- exe ---
+exe=absent
+--- app version ---
+--- services ---
+
+(none)
+--- install tree resources ---
+C:\Program Files\SunMoonLink\resources\vdd exists=False
+C:\Program Files\SunMoonLink\resources\vdd-assistant exists=False
+C:\Program Files\SunMoonLink\tools\vdd-assistant exists=False
+C:\ProgramData\SunMoonLink\VddAssistant exists=False
+C:\VirtualDisplayDriver exists=False
+install_bad_files=0
+--- sunshine.conf ---
+conf=absent
+output_name_lines=(no conf)
+vdd_key_lines=(no conf)
+--- HKLM SunMoonLink Vdd ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\upgrade-d2\snapshot.ps1:39 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Vdd' /s /re ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- HKLM ZakoTech ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\upgrade-d2\snapshot.ps1:41 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\ZakoTech' /s /reg:64 2> ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- PnP Display ---
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 status=Unknown problem= name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem18.inf ver=32.0.21045.1000
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 status=OK problem=0 name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem36.inf ver=32.0.21045.29003
+ROOT\DISPLAY\0001 status=OK problem=0 name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem6.inf ver=15.6.5.199
+--- driver store Zako/MTT ---
+driver_store_matches=0
+--- certificates ---
+LocalMachine\Root 0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B present=False
+LocalMachine\Root 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=False
+LocalMachine\Root 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=True
+LocalMachine\TrustedPublisher 0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B present=True
+LocalMachine\TrustedPublisher 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=True
+LocalMachine\TrustedPublisher 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=True
+--- dirs ---
+C:\Program Files\SunMoonLink exists=False
+C:\VirtualDisplayDriver exists=False
+C:\Users\Administrator\AppData\Local\SunMoonLink exists=False
+C:\Users\Administrator\AppData\Roaming\SunMoonLink exists=False
+C:\ProgramData\SunMoonLink exists=True
+C:\ProgramData\SunMoonLink\VddAssistant exists=False
+--- screens ---
+{
+    "timestamp":  "2026-12-30T03:16:02.9246668+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+
+{
+    "timestamp":  "2026-12-30T03:16:03.2209534+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+screenshot_saved=C:\sml_b0\upgrade-d2\01-pre-old-clean.jpg 2560x1440

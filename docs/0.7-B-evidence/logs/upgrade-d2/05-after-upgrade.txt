@@ -1,0 +1,197 @@
+=== snapshot host=PC-20260803HECV user=PC-20260803HECV\Administrator admin=True time=2026-12-30T03:25:24.6585119+08:00 ===
+os_build=22631
+--- exe ---
+exe bytes=311526666 sha256=D93E71BF06233F2CE2D16C630DEC15FE25B4CB01353096886E4C190680F311D6 mtime=2026-12-30T03:24:46.6672712+08:00
+--- app version ---
+C:\Program Files\SunMoonLink\resources\app.asar bytes=1074242 mtime=2026-12-29T21:41:14.0000000+08:00
+--- services ---
+Name            State   StartMode PathName                                            
+----            -----   --------- --------                                            
+SunshineService Running Auto      "C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"
+--- install tree resources ---
+C:\Program Files\SunMoonLink\resources\vdd exists=True
+LICENSE-ZakoVDD.txt|1072; manifest.json|5245; tools\nefcon-LICENSE.txt|1096; tools\nefconw.exe|1013624; win10\vdd_settings.xml|4492; win10\zakovdd.cat|2443; win10\ZakoVDD.cer|786; win10\ZakoVDD.dll|373536; win10\ZakoVDD.inf|4146; win11\vdd_settings.xml|4500; win11\VkLayer_zako_virtual_hdr.json|490; win11\vulkan_hdr_probe.exe|334848; win11\zakovdd.cat|2443; win11\ZakoVDD.cer|786; win11\ZakoVDD.dll|407104; win11\ZakoVDD.inf|1943; win11\zako_vulkan_hdr_bridge.dll|247296
+C:\Program Files\SunMoonLink\resources\vdd-assistant exists=False
+C:\Program Files\SunMoonLink\tools\vdd-assistant exists=False
+C:\ProgramData\SunMoonLink\VddAssistant exists=False
+C:\VirtualDisplayDriver exists=False
+install_bad_files=0
+--- sunshine.conf ---
+# SunMoonLink host core 的默认配置（安装器首次创建 config 时用）
+# 阶段 A 的 core 已经清空遥测端点，这里只补两件事：关掉遥测同意项、关掉 UPnP 自启
+sunshine_name =
+min_log_level = 2
+upnp = disabled
+system_tray = false
+telemetry_consent = false
+telemetry_errors = false
+# 0.2-02：本机 client.crt 的绝对路径，安装器会自动填写；留空时 GET /sml/client-cert 返回 404
+sml_client_cert = C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+# 0.3-48 卡 2：最后一个视频会话结束（含客户端崩溃、拔网线、被强杀）就由主机自己收尾回 FREE。
+# 关闭时主机只认客户端发来的 /cancel；客户端来不及发（或根本没发）就一直在 BUSY，下一次 /launch 被拒。
+stop_on_last_video_session = true
+# 0.4-C：官方音频四键（只把二进制默认值显式写进模板，不改任何行为；取值语义见主机 src/config.cpp）
+# 音频输出设备：留空 = 系统默认播放设备
+audio_sink =
+# 虚拟音频设备（串流建立时切过去采集、主机扬声器静音）：留空 = 沿用默认虚拟 sink 规则
+virtual_sink =
+# 串流音频总开关：true = 开启（官方默认）
+stream_audio = true
+# FEC 冗余比例（0..255）：默认 20，不动
+fec_percentage = 20
+
+
+output_name_lines=
+vdd_key_lines=
+--- HKLM SunMoonLink Vdd ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    Driver    REG_SZ    ZakoVDD
+    PublishedName    REG_SZ    oem7.inf
+    Source    REG_SZ    ours
+    AddedRootCertThumbs    REG_MULTI_SZ    0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+    InstalledBy    REG_SZ    SunMoonLink installer 0.6.4-beta.2 (0.7-B)
+    VddPathAdded    REG_SZ    1
+    HardwareId    REG_SZ    Root\ZakoVDD
+    ZakoTechExisted    REG_SZ    0
+    DriverVersion    REG_SZ    100.0.18.2
+    InfName    REG_SZ    ZakoVDD.inf
+    SettingsDir    REG_SZ    C:\Program Files\SunMoonLink\config
+    Stage    REG_SZ    installed
+    SettingsCreated    REG_SZ    1
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0000
+    PayloadVersion    REG_SZ    100.0.18.2
+    PayloadKey    REG_SZ    win11
+    Schema    REG_SZ    1
+    InstalledAt    REG_SZ    2026-12-30T03:24:59+08:00
+--- HKLM ZakoTech ---
+HKEY_LOCAL_MACHINE\SOFTWARE\ZakoTech\ZakoDisplayAdapter
+    VDDPATH    REG_SZ    C:\Program Files\SunMoonLink\config
+--- PnP Display ---
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK                  Zako Display Adapter               ROOT\DISPLAY\0000                                                 
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 status=Unknown problem= name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem18.inf ver=32.0.21045.1000
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 status=OK problem=0 name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem36.inf ver=32.0.21045.29003
+ROOT\DISPLAY\0000 status=OK problem=0 name=Zako Display Adapter hwid=Root\ZakoVDD inf=oem7.inf ver=100.0.18.2
+ROOT\DISPLAY\0001 status=OK problem=0 name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem6.inf ver=15.6.5.199
+--- driver store Zako/MTT ---
+Published Name:     oem7.inf
+Original Name:      zakovdd.inf
+Provider Name:      ZakoTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     10/27/2026 100.0.18.2
+Signer Name:        WDKTestCert mohaha,133884961232351780
+---
+driver_store_matches=1
+--- certificates ---
+LocalMachine\Root 0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B present=True
+LocalMachine\Root 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=False
+LocalMachine\Root 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=True
+LocalMachine\TrustedPublisher 0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B present=True
+LocalMachine\TrustedPublisher 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=True
+LocalMachine\TrustedPublisher 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=True
+--- dirs ---
+C:\Program Files\SunMoonLink exists=True
+C:\VirtualDisplayDriver exists=False
+C:\Users\Administrator\AppData\Local\SunMoonLink exists=True
+C:\Users\Administrator\AppData\Roaming\SunMoonLink exists=True
+C:\ProgramData\SunMoonLink exists=True
+C:\ProgramData\SunMoonLink\VddAssistant exists=False
+--- screens ---
+{
+    "timestamp":  "2026-12-30T03:25:27.8612090+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+
+{
+    "timestamp":  "2026-12-30T03:25:28.1579844+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+screenshot_saved=C:\sml_b0\upgrade-d2\05-after-upgrade.jpg 2560x1440
+
+--- api vdd status ---
+{"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+
+--- api config ---
+{
+    "display_devices": [
+        {
+            "device_id": "{5a4ae058-e393-5593-8f46-7d02e0010631}",
+            "data": "DISPLAY NAME: \\\\.\\DISPLAY1\nFRIENDLY NAME: H27T22C\nDEVICE STATE: PRIMARY\nHDR STATE: DISABLED"
+        }
+    ],
+    "adapters": [
+        {
+            "name": "AMD Radeon RX 5700"
+        },
+        {
+            "name": "AMD Radeon RX 5700"
+        },
+        {
+            "name": "AMD Radeon RX 5700"
+        },
+        {
+            "name": "Microsoft Basic Render Driver"
+        }
+    ],
+    "status": "true",
+    "platform": "windows",
+    "windows_build": "22631",
+    "version": "2026.1230.011804.ea6c47c5.杂鱼",
+    "stop_on_last_video_session": "true",
+    "telemetry_errors": "false",
+    "stream_audio": "true",
+    "telemetry_consent": "false",
+    "system_tray": "false",
+    "fec_percentage": "20",
+    "upnp": "disabled",
+    "sml_client_cert": "C:\\Users\\Administrator\\AppData\\Local\\SunMoonLink\\client.crt",
+    "min_log_level": "2",
+    "widget_token_configured": "false",
+    "nvidia_vsync": {
+        "supported": "false",
+        "detection_known": "true",
+        "state": "idle",
+        "version": "1"
+    },
+    "active_encoder": "amdvce",
+    "active_hevc_mode": "3",
+    "active_av1_mode": "1",
+    "usb_forwarding_config_version": "1",
+    "pair_name": ""
+}
