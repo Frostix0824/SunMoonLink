@@ -1,0 +1,17 @@
+diff --git a/core/src/sml_input.cpp b/core/src/sml_input.cpp
+index 909b3ae..3ab75f7 100644
+--- a/core/src/sml_input.cpp
++++ b/core/src/sml_input.cpp
+@@ -802,7 +802,11 @@ void InputPump::UpdateHostCursorState() {
+         if (hostCursorChannelOn_) return;
+         if (hostCursorLastTryMs_ > 0.0 && now - hostCursorLastTryMs_ < kHostCursorRetryMs) return;
+         hostCursorLastTryMs_ = now;
+-        const int cursorSendRc = LiSendCursorModePacket(1);
++        // 0.6-G 临时注入（仅测试分支，不进 main）：环境变量 SML_TEST_CURSOR_MODE_FAIL 存在且不为 "0" 时
++        // 直接把返回值当 -1（不真实发送）；其余逻辑一行不改。
++        const char* testFailEnv = std::getenv("SML_TEST_CURSOR_MODE_FAIL");
++        const bool testFailInject = testFailEnv && testFailEnv[0] && std::strcmp(testFailEnv, "0") != 0;
++        const int cursorSendRc = testFailInject ? -1 : LiSendCursorModePacket(1);
+         if (cursorSendRc == 0) {
+             hostCursorChannelOn_ = true;
+             hostCursorFailLogged_ = false;

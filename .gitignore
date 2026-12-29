@@ -106,3 +106,6 @@ init-slow-*.txt
 # 0.6-F 脱敏：可由源码重建的取证/辅助 exe 不再入库（devwatch.cs、tools/vdd-assistant/build.ps1 现场编译）
 docs/0.4.1-evidence/scripts/devwatch.exe
 tools/vdd-assistant/VddAssistant.exe
+
+# 0.6-G 补验：证据目录日志放行（*.log 全局规则例外）
+!docs/0.6-G-evidence/logs/*.log
