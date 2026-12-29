@@ -1,0 +1,23 @@
+(async () => {
+  const list = await (await fetch('http://127.0.0.1:9333/json')).json();
+  const ws = new WebSocket(list[0].webSocketDebuggerUrl);
+  await new Promise(r => ws.addEventListener('open', r));
+  let id = 0; const pend = new Map();
+  ws.addEventListener('message', ev => { const m = JSON.parse(ev.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } });
+  const send = (method, params={}) => new Promise(res => { const i = ++id; pend.set(i, res); ws.send(JSON.stringify({id:i, method, params})); });
+  const ev = async (expr) => { const r = await send('Runtime.evaluate', {expression: expr, returnByValue: true}); return r.result && r.result.result ? r.result.result.value : JSON.stringify(r); };
+  const r = await ev("(()=>{const els=[...document.querySelectorAll('button,a,div,span,li')];const cands=els.filter(e=>e.innerText&&e.innerText.trim()==='本机虚拟屏');const t=cands[cands.length-1];if(t){t.click();return 'clicked:'+cands.length}return 'none'})()");
+  console.log('CLICK=' + r);
+  await new Promise(r=>setTimeout(r,1200));
+  console.log('BODY_HAS_NEW=' + await ev("document.body.innerText.includes('外部安装，虚拟屏模式不支持')"));
+  console.log('BODY_HAS_OLD=' + await ev("document.body.innerText.includes('外部安装，卸载不会删除')"));
+  console.log('DESC=' + await ev("document.body.innerText.includes('这台电脑已装有第三方虚拟显示器，本程序不接管它的启停、分辨率和摆位。扩展虚拟屏需要本程序自带的虚拟显示驱动；卸载本程序不会删除你自己的驱动和设置。')"));
+  const all = await ev("document.body.innerText");
+  const idx = all.indexOf('外部安装，虚拟屏模式不支持');
+  const sn = idx>=0 ? all.slice(Math.max(0, idx-200), idx+420) : all.slice(-800);
+  console.log('SNIPPET=\n' + sn);
+  require('fs').writeFileSync('C:\\Users\\L\\c16-verify\\e_settings_body.txt', all, 'utf8');
+  const shot = await send('Page.captureScreenshot', {format:'png'});
+  require('fs').writeFileSync('C:\\Users\\L\\c16-verify\\0.6.3-C1.6_TC572_hostvdd.png', Buffer.from(shot.result.data, 'base64'));
+  ws.close();
+})();

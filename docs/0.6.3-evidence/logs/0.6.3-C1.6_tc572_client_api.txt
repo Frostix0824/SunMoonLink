@@ -1,0 +1,10 @@
+--- GET /sml/vdd/status => HTTP 409
+{"blocked":"","detail":"","error":"虚拟屏不可用：ERR|external_not_supported","ok":false,"step":"status","target":""}
+--- POST /sml/vdd/prepare => HTTP 409
+{"blocked":"","detail":"","error":"虚拟屏不可用：ERR|external_not_supported","ok":false,"step":"status","target":""}
+--- POST /sml/vdd/clear-manual => HTTP 200
+{"blocked":"","detail":"人工标记已清（reason=client_manual_retry）","error":"","ok":true,"step":"clear-manual","target":""}
+--- POST /sml/vdd/prepare => HTTP 409
+{"blocked":"","detail":"","error":"虚拟屏不可用：ERR|external_not_supported","ok":false,"step":"status","target":""}
+--- POST /sml/vdd/restore => HTTP 409
+{"blocked":"虚拟屏未能恢复，请跑修复（会话结束未收回设备：ROOT\\DISPLAY\\0003）","detail":"ERR|external_not_supported","error":"恢复失败：禁用设备失败：ERR|external_not_supported；屏数=2 与快照 0 不一致（已排除我方虚拟屏 our=未识别）；我方虚拟屏仍在桌面（禁用未生效）：（our_display_unknown）","ok":false,"step":"restore","target":""}

@@ -1,0 +1,33 @@
+[2026-12-29 11:58:49.414]: Error: [VDD] 失败 step=status : 虚拟屏不可用：ERR|external_not_supported [src/sml/vdd_extend.cpp:1627:fail]
+[2026-12-29 11:58:49.488]: Info: SmlVdd: prepare request mode=extend 1920x1080@60
+[2026-12-29 11:58:49.489]: Error: [VDD] 失败 step=status : 虚拟屏不可用：ERR|external_not_supported [src/sml/vdd_extend.cpp:1627:fail]
+[2026-12-29 11:58:49.560]: Info: [VDD] clear-manual 放行（已配对客户端）reason=client_manual_retry
+[2026-12-29 11:58:49.560]: Info: [VDD] clear-manual by client:1771DB48-B2F8-4034-A571-B4C271B83C15，原原因=restore 失败（why=repair:prepare）：禁用设备失败：ERR|external_not_supported；屏数=2 与快照 0 不一致（已排除我方虚拟屏 our=未识别）；我方虚拟屏仍在桌面（禁用未生效）：（our_display_unknown）（本次理由=client_manual_retry）
+[2026-12-29 11:58:49.560]: Info: [VDD] manual flag cleared: manual API reason=client_manual_retry
+[2026-12-29 11:58:49.636]: Info: SmlVdd: prepare request mode=extend 1920x1080@60
+[2026-12-29 11:58:49.637]: Error: [VDD] 失败 step=status : 虚拟屏不可用：ERR|external_not_supported [src/sml/vdd_extend.cpp:1627:fail]
+[2026-12-29 11:58:49.713]: Warning: [VDD] restore 队列：开始执行（why=c16_client_test，后面还排着 0 条）
+[2026-12-29 11:58:49.715]: Warning: [VDD] 复核口径：我方虚拟屏=未识别（按严格口径复核，失败原因会带 our_display_unknown）
+[2026-12-29 11:58:49.718]: Info: [VDD] skip ghost=\\.\DISPLAY2（attached=0、背后没有显示器记录：只剩残留注册表/CCD 模式，不写进会话快照）
+[2026-12-29 11:58:49.718]: Info: [VDD] skip ghost=\\.\DISPLAY3（attached=0、背后没有显示器记录：只剩残留注册表/CCD 模式，不写进会话快照）
+[2026-12-29 11:58:49.718]: Info: [VDD] skip ghost=\\.\DISPLAY15（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.718]: Info: [VDD] skip ghost=\\.\DISPLAY16（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.718]: Info: [VDD] skip ghost=\\.\DISPLAY17（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.719]: Info: [VDD] skip ghost=\\.\DISPLAY18（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.719]: Info: [VDD] skip ghost=\\.\DISPLAY19（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.719]: Info: [VDD] skip ghost=\\.\DISPLAY20（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.719]: Info: [VDD] skip ghost=\\.\DISPLAY21（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.719]: Info: [VDD] skip ghost=\\.\DISPLAY22（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.719]: Info: [VDD] skip ghost=\\.\DISPLAY23（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.719]: Info: [VDD] skip ghost=\\.\DISPLAY24（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.719]: Info: [VDD] skip ghost=\\.\DISPLAY25（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.719]: Info: [VDD] skip ghost=\\.\DISPLAY26（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.719]: Info: [VDD] skip ghost=\\.\DISPLAY27（attached=0、不在 CCD 路径表、注册表也读不到模式，不写进会话快照）
+[2026-12-29 11:58:49.720]: Info: [VDD] 采集明细（含摘屏）n=2: \\.\DISPLAY1(attached=1,src=current) \\.\DISPLAY28(attached=1,src=current)
+[2026-12-29 11:58:49.721]: Warning: [VDD] 我方屏未识别且设备实例 ROOT\DISPLAY\0003 problem=0（非 22，不放宽）
+[2026-12-29 11:58:49.721]: Error: [VDD] 复核未过：不重写基线（保留 at= lastEnd=dirty），按失败上报 needs_manual [src/sml/vdd_extend.cpp:3529:restore_locked]
+[2026-12-29 11:58:49.721]: Error: [VDD] 会话恢复结果：恢复失败（why=c16_client_test）：禁用设备失败：ERR|external_not_supported；屏数=2 与快照 0 不一致（已排除我方虚拟屏 our=未识别）；我方虚拟屏仍在桌面（禁用未生效）：（our_display_unknown）；快照保留 dirty，服务不静默 [src/sml/vdd_extend.cpp:3616:restore_locked]
+[2026-12-29 11:58:49.721]: Error: [VDD] 已置为不可开会话：虚拟屏未能恢复，请跑修复（会话结束未收回设备：ROOT\DISPLAY\0003） [src/sml/vdd_extend.cpp:1608:set_block]
+[2026-12-29 11:58:49.722]: Error: [VDD] 已置人工标记 vdd_needs_manual=1（set_at=2026-12-29 11:58:49，原因：restore 失败（why=c16_client_test）：禁用设备失败：ERR|external_not_supported；屏数=2 与快照 0 不一致（已排除我方虚拟屏 our=未识别）；我方虚拟屏仍在桌面（禁用未生效）：（our_display_unknown）） [src/sml/vdd_extend.cpp:134:mark_needs_manual]
+[2026-12-29 11:58:49.722]: Error: [VDD] 失败 step=restore : 恢复失败：禁用设备失败：ERR|external_not_supported；屏数=2 与快照 0 不一致（已排除我方虚拟屏 our=未识别）；我方虚拟屏仍在桌面（禁用未生效）：（our_display_unknown） [src/sml/vdd_extend.cpp:1627:fail]
+[2026-12-29 11:58:49.785]: Info: SMLTick: n=418 clients=2 blocked_ms=0

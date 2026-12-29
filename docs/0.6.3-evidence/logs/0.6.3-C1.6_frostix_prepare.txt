@@ -1,0 +1,6 @@
+--- GET /sml/vdd/status => HTTP 200
+{"blocked":"","detail":"state=disabled display=（未在桌面出现） deviceId=（未解析） output_name=（空） armed=0 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0002；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&33320f0&36&UID256"}
+--- POST /sml/vdd/prepare => HTTP 200
+{"blocked":"","detail":"屏=\\\\.\\DISPLAY18 1920x1080@60 output_name={f8eb32ab-e556-5015-b383-2f2dbbcc08b3} 主屏=物理屏（未改）","error":"","ok":true,"step":"done","target":"设备实例路径 ROOT\\DISPLAY\\0002；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&33320f0&36&UID256"}
+--- GET /sml/vdd/status => HTTP 200
+{"blocked":"","detail":"state=enabled display=\\\\.\\DISPLAY18 deviceId={f8eb32ab-e556-5015-b383-2f2dbbcc08b3} output_name={f8eb32ab-e556-5015-b383-2f2dbbcc08b3} armed=1 vdd_needs_manual=0 set_at=none","error":"","ok":true,"step":"status","target":"设备实例路径 ROOT\\DISPLAY\\0002；硬件ID Root\\MttVDD；记录来源 HKLM\\SOFTWARE\\SunMoonLink\\Vdd（DeviceInstanceId/MonitorInstanceIds），记录显示器 DISPLAY\\MTT1337\\1&33320F0&36&UID256"}

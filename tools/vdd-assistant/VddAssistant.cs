@@ -50,9 +50,27 @@ namespace SunMoonLink.VddAssistant
 
         public bool RecordFound;
         public string Stage;
+        public string Source;
         public string DeviceInstanceIdFromRecord;
         public string MonitorInstanceId;
         public string HardwareMarker;
+
+        private static bool IsExternalValue(string v)
+        {
+            return string.Equals(v, "external", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /* 0.6.3-C1.6：Source 或 Stage 任一等于 external（大小写不敏感）即视为「外部安装的第三方虚拟显示器」，
+           本程序不接管：不 enable / 不 disable / 不改分辨率 / 不改摆位 / 不改 output_name / 不写快照。 */
+        public bool ExternalOnly
+        {
+            get { return IsExternalValue(Source) || IsExternalValue(Stage); }
+        }
+
+        public string ExternalLogHead()
+        {
+            return "外部安装的虚拟显示器（instance=" + (DeviceInstanceIdFromRecord ?? "") + "），本程序不接管";
+        }
 
         public static VddIdentity Read()
         {
@@ -62,6 +80,7 @@ namespace SunMoonLink.VddAssistant
                 if (key == null) return id;
                 id.RecordFound = true;
                 id.Stage = (string)key.GetValue("Stage", "");
+                id.Source = (string)key.GetValue("Source", "");
                 id.DeviceInstanceIdFromRecord = (string)key.GetValue("DeviceInstanceId", "");
                 var monitors = key.GetValue("MonitorInstanceIds") as string[];
                 if (monitors != null && monitors.Length > 0)
@@ -695,6 +714,12 @@ namespace SunMoonLink.VddAssistant
             if (!identity.RecordFound)
             {
                 reason = "找不到本程序的虚拟显示设备记录（" + VddIdentity.RecordSource + " 缺失）";
+                return null;
+            }
+            // 0.6.3-C1.6：外部安装的记录不进入任何设备动作链路
+            if (identity.ExternalOnly)
+            {
+                reason = "外部安装的虚拟显示器（instance=" + identity.DeviceInstanceIdFromRecord + "），本程序不接管";
                 return null;
             }
             if (!string.Equals(identity.Stage, "installed", StringComparison.OrdinalIgnoreCase))
@@ -1877,6 +1902,24 @@ namespace SunMoonLink.VddAssistant
                 return "ERR|token";
             }
             var cmd = fields[0];
+            /* 0.6.3-C1.6：外部安装的虚拟显示器明确不支持 —— 令牌校验之后、任何动作之前先拦。
+               这里在 Target.Resolve、EnsureEnabled、EnsureDisabled、CM_Enable_DevNode、CM_Disable_DevNode、
+               pnputil、注册表写入之前 return；除纯查询 check_session 外，所有命令一律拒绝（含 status、
+               get_snapshot、prepare、enable_our_vdd、disable_our_vdd、set_topology、restore、修复入口）。 */
+            if (cmd != "check_session")
+            {
+                var extIdent = VddIdentity.Read();
+                if (extIdent.ExternalOnly)
+                {
+                    Log.Error(extIdent.ExternalLogHead() + "，拒绝动作 " + cmd);
+                    /* host 启动自检靠 get_snapshot 的应答判定三种状态（vdd_extend.cpp probe_snapshot_once）：
+                       ERR|no snapshot = 助手在线但从未写过快照。外部安装时我们永远不写快照，必须按这个语义回答，
+                       否则 host 会走「读快照失败→宿主兜底」并置不可开会话，连普通桌面串流都被 503 拦住。
+                       仍然是拒绝动作、不读也不写任何快照，日志按统一格式记「拒绝动作 get_snapshot」。 */
+                    if (cmd == "get_snapshot") return "ERR|no snapshot|external_not_supported";
+                    return "ERR|external_not_supported";
+                }
+            }
             // 0.3-42：这四条不针对「我方设备」，在 Target.Resolve 之前就处理掉
             // （会话资格判断在没有设备记录时也必须能给答案）。
             if (cmd == "check_session") return AssistantService.CheckSession();
@@ -1902,7 +1945,14 @@ namespace SunMoonLink.VddAssistant
                 // 拿到每一步的真实返回码，再如实报「断开状态，请跑安装器修复」——绝不当成功，也绝不静默。
                 if (cmd == "enable_our_vdd" || (cmd == "set_topology" && fields.Length >= 3 && fields[2] == "extend"))
                 {
-                    var recorded = VddIdentity.Read().DeviceInstanceIdFromRecord;
+                    var recIdent = VddIdentity.Read();
+                    // 0.6.3-C1.6：外部安装的记录绝不允许拿 DeviceInstanceId 去跑 EnsureEnabled，直接返回
+                    if (recIdent.ExternalOnly)
+                    {
+                        Log.Error(recIdent.ExternalLogHead() + "，拒绝动作 " + cmd);
+                        return "ERR|external_not_supported";
+                    }
+                    var recorded = recIdent.DeviceInstanceIdFromRecord;
                     if (!string.IsNullOrEmpty(recorded))
                     {
                         string log;
@@ -2107,6 +2157,10 @@ namespace SunMoonLink.VddAssistant
                host 连兜底的机会都没有。现在开机只做三件事：起日志、起管道、起两个后台循环。
                设备态/拓扑一律交给 host 的 startup_recover；助手只在 LoginWatchLoop 里补跑 pending-replay。 */
             Log.Info("[VDD] 启动自检：交给 host 执行（助手开机不再做设备态恢复，只保留 pending-replay 补跑）");
+            /* 0.6.3-C1.6：外部安装记录视为「本机没有我方虚拟显示器」，自检走跳过路径，服务照常启动 */
+            var startIdent = VddIdentity.Read();
+            if (startIdent.ExternalOnly)
+                Log.Info(startIdent.ExternalLogHead() + "：本机没有我方虚拟显示器，启动自检跳过，服务正常启动");
             _pipe = SecurePipe.Create(PipeName);
             _worker = new System.Threading.Thread(PipeLoop) { IsBackground = true };
             _worker.Start();
@@ -2491,6 +2545,12 @@ namespace SunMoonLink.VddAssistant
         {
             _armed = false;
             StopHotkeyGuard();
+            var selfIdent = VddIdentity.Read();
+            if (selfIdent.ExternalOnly)
+            {
+                Log.Warn(selfIdent.ExternalLogHead() + "，跳过自行恢复");
+                return;
+            }
             if (_dryrun)
             {
                 // 演练模式：不做任何真实动作（不碰设备、不碰拓扑、不标 clean、不改 lastEnd）
@@ -2561,6 +2621,14 @@ namespace SunMoonLink.VddAssistant
 
         public static void SelfCheck()
         {
+            /* 0.6.3-C1.6：外部安装的虚拟显示器不归本程序管 —— 自检视为「本机没有我方虚拟显示器」，
+               走跳过路径，助手服务正常启动（不得因 external 记录抛异常拒绝启动）。 */
+            var preIdent = VddIdentity.Read();
+            if (preIdent.ExternalOnly)
+            {
+                Log.Info(preIdent.ExternalLogHead() + "：本机没有我方虚拟显示器，启动自检跳过，服务正常启动");
+                return;
+            }
             if (!File.Exists(SnapshotFile)) { Log.Info("启动自检：无快照，视为干净"); return; }
             var text = File.ReadAllText(SnapshotFile, Encoding.UTF8);
             var data = Snapshot.Parse(text);
@@ -2580,6 +2648,11 @@ namespace SunMoonLink.VddAssistant
             try
             {
                 var identity = VddIdentity.Read();
+                if (identity.ExternalOnly)
+                {
+                    why = identity.ExternalLogHead() + "，拒绝恢复设备态";
+                    return false;
+                }
                 if (!identity.RecordFound || !string.Equals(identity.Stage, "installed", StringComparison.OrdinalIgnoreCase))
                 {
                     why = "记录不可用（found=" + identity.RecordFound + " stage=" + identity.Stage + "），无法确认设备归属";
@@ -2886,12 +2959,25 @@ namespace SunMoonLink.VddAssistant
         private static void LoginWatchLoop()
         {
             var lastTryUtc = DateTime.MinValue;
+            var extLogged = false;
             while (true)
             {
                 System.Threading.Thread.Sleep(30000);
                 try
                 {
-                    if (!File.Exists(PendingReplayFile)) continue;
+                    if (!File.Exists(PendingReplayFile)) { extLogged = false; continue; }
+                    /* 0.6.3-C1.6：外部安装的虚拟显示器不接管 —— 不补回放、不动拓扑，只留一条日志 */
+                    var loopIdent = VddIdentity.Read();
+                    if (loopIdent.ExternalOnly)
+                    {
+                        if (!extLogged)
+                        {
+                            Log.Warn(loopIdent.ExternalLogHead() + "，跳过 pending-replay 补回放");
+                            extLogged = true;
+                        }
+                        continue;
+                    }
+                    extLogged = false;
                     var sid = WTSGetActiveConsoleSessionId();
                     if (sid == 0xFFFFFFFF) continue;
                     if (string.IsNullOrWhiteSpace(QuerySessionString(sid, WTSUserName))) continue;
@@ -2957,10 +3043,22 @@ namespace SunMoonLink.VddAssistant
 
     internal static class InSession
     {
+        /* 0.6.3-C1.6：外部安装的虚拟显示器明确不支持 —— 交互会话侧所有动作入口（快照/回放/改分辨率/摆位/
+           记我方屏名/热键守门）在改任何显示状态之前统一拒绝，日志格式与管道侧一致。 */
+        private static bool RejectIfExternal(string cmd)
+        {
+            var ident = VddIdentity.Read();
+            if (!ident.ExternalOnly) return false;
+            Log.Error(ident.ExternalLogHead() + "，拒绝动作 " + cmd);
+            Console.WriteLine("ERR|external_not_supported");
+            return true;
+        }
+
         // 交互会话侧：采集快照并送到服务存储
         public static string Capture()
         {
             Log.Init(AssistantService.LogFile);
+            if (RejectIfExternal("snapshot")) return "ERR|external_not_supported";
             var screens = SunMoonLink.VddAssistant.Snapshot.Capture();
             if (screens.Count == 0)
             {
@@ -2984,6 +3082,8 @@ namespace SunMoonLink.VddAssistant
         public static string ReplayFromSnapshot(bool noAttach = false, bool internalCall = false)
         {
             Log.Init(AssistantService.LogFile);
+            // 0.6.3-C1.6：外部安装的记录一律拒绝回放（先于取快照、改拓扑、写 clean、置标记）
+            if (RejectIfExternal("replay")) return "ERR|external_not_supported";
             /* 0.3-47 P1 B：会话进行中（host armed=1）直接拒。不跑复核、不写盘、不置 needs_manual ——
                这时候回放会把正在用的拓扑拆掉。会话收尾那条内部链路（SelfRestore / LoginWatchLoop）
                显式带 --internal 走，不受这条拦；拦的只是「会话中有人手工调 replay」。 */
@@ -3035,6 +3135,7 @@ namespace SunMoonLink.VddAssistant
         public static string RecordOurDisplay()
         {
             Log.Init(AssistantService.LogFile);
+            if (RejectIfExternal("our-display")) return "ERR|external_not_supported";
             SunMoonLink.VddAssistant.Snapshot.RecordOurDisplay();
             return "OK";
         }
@@ -3042,6 +3143,7 @@ namespace SunMoonLink.VddAssistant
         public static string SetMode(string device, int w, int h, int hz)
         {
             Log.Init(AssistantService.LogFile);
+            if (RejectIfExternal("set-mode")) return "ERR|external_not_supported";
             var rc = SunMoonLink.VddAssistant.Snapshot.SetMode(device, w, h, hz);
             return rc == 0 ? "OK" : "ERR|rc=" + rc;
         }
@@ -3049,6 +3151,7 @@ namespace SunMoonLink.VddAssistant
         public static string ExtendRight(string device)
         {
             Log.Init(AssistantService.LogFile);
+            if (RejectIfExternal("extend-right")) return "ERR|external_not_supported";
             var rc = SunMoonLink.VddAssistant.Snapshot.PlaceRightOfPrimary(device);
             return rc == 0 ? "OK" : "ERR|rc=" + rc;
         }
@@ -3089,6 +3192,7 @@ namespace SunMoonLink.VddAssistant
         public static string HotkeyGuard()
         {
             Log.Init(AssistantService.LogFile);
+            if (RejectIfExternal("hotkey-guard")) return "ERR|external_not_supported";
             const int id = 0x4242;
             var self = System.Diagnostics.Process.GetCurrentProcess().Id;
             // MOD_ALT=1 | MOD_CONTROL=2 | MOD_SHIFT=4，VK_F=0x46
@@ -3380,6 +3484,14 @@ namespace SunMoonLink.VddAssistant
                                 }
                                 {
                                     Log.Init(AssistantService.LogFile);
+                                    // 0.6.3-C1.6：外部安装的记录拒绝任何拓扑改动（演练入口也不例外）
+                                    var detachIdent = VddIdentity.Read();
+                                    if (detachIdent.ExternalOnly)
+                                    {
+                                        Log.Error(detachIdent.ExternalLogHead() + "，拒绝动作 detach");
+                                        Console.WriteLine("ERR|external_not_supported");
+                                        return 1;
+                                    }
                                     var save = args.Any(a => string.Equals(a, "--save", StringComparison.OrdinalIgnoreCase));
                                     Log.Warn("[VDD] 演练模式：detach " + args[2] + "（--drill 已显式声明"
                                              + (save ? "，--save 写显示库）" : "）"));
