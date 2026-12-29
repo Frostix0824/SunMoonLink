@@ -1,0 +1,14 @@
+diff --git a/main/index.js b/main/index.js
+index e569a00..1666ff7 100644
+--- a/main/index.js
++++ b/main/index.js
+@@ -3042,6 +3042,9 @@ function registerIpc() {
+       '--child-of', hwnd,
+       '--slot-rect',
+       `${Math.round(slot.x)},${Math.round(slot.y)},${Math.round(slot.w)},${Math.round(slot.h)}`,
++      // 0.6.4-E 临时测试口（仅证据构建工作区，不进提交）：指定 appid 让 core 按 unknown 应用走
++      // 智能档 fullscreen+clicked 相对态，避免改主机 apps.json/sunshine.conf。
++      ...(process.env.SML_E_TEST_APPID ? ['--appid', String(process.env.SML_E_TEST_APPID)] : []),
+       // smcore 的 --seconds 默认 180（跑基准用的），应用里必须显式关掉，
+       // 否则任何一次串流都会在整整 3 分钟时被自己停掉、主机返回 FREE。
+       '--seconds', '0'

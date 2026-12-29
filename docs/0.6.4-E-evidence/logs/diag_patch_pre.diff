@@ -1,0 +1,139 @@
+diff --git a/core/src/smcore_main.cpp b/core/src/smcore_main.cpp
+index 87e3db9..6ec3000 100644
+--- a/core/src/smcore_main.cpp
++++ b/core/src/smcore_main.cpp
+@@ -2208,6 +2208,24 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
+             static bool comboPrev = false;
+             const sml::HotkeySlot stopHk = sml::GetHotkeyStop();
+             const bool combo = stopHk.enabled && sml::MatchHotkey(stopHk.spec);
++            // ===== TEMP 0.6.4-E 诊断（仅证据构建）=====
++            {
++                static long long lastDiagMs = 0;
++                static int lastSig = -1;
++                const long long dn = NowMs();
++                const int sig = (combo ? 1 : 0) | ((GetAsyncKeyState(VK_SHIFT) & 0x8000) ? 2 : 0) |
++                                ((GetAsyncKeyState('Q') & 0x8000) ? 4 : 0) | ((GetAsyncKeyState(VK_CONTROL) & 0x8000) ? 8 : 0) |
++                                ((GetAsyncKeyState(VK_MENU) & 0x8000) ? 16 : 0);
++                if (sig != lastSig || dn - lastDiagMs >= 200) {
++                    lastSig = sig;
++                    lastDiagMs = dn;
++                    sml::EDiag("[E-STOP] t=%.1f enabled=%d combo=%d prev=%d asyncQ=%d ctrl=%d alt=%d shift=%d",
++                               dn / 1000.0, stopHk.enabled ? 1 : 0, combo ? 1 : 0, comboPrev ? 1 : 0,
++                               (GetAsyncKeyState('Q') & 0x8000) ? 1 : 0, (GetAsyncKeyState(VK_CONTROL) & 0x8000) ? 1 : 0,
++                               (GetAsyncKeyState(VK_MENU) & 0x8000) ? 1 : 0, (GetAsyncKeyState(VK_SHIFT) & 0x8000) ? 1 : 0);
++                }
++            }
++            // ===== TEMP 0.6.4-E 诊断结束 =====
+             if (combo && !comboPrev) {
+                 // 先发结构化事件（独立前缀，主进程按整行匹配识别用户停流），再走原有退出流程。
+                 std::printf("EVT user-stop\n");
+diff --git a/core/src/sml_input.cpp b/core/src/sml_input.cpp
+index f5c391f..359dd23 100644
+--- a/core/src/sml_input.cpp
++++ b/core/src/sml_input.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include <cctype>
+ #include <cmath>
++#include <cstdarg>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+@@ -134,6 +135,27 @@ bool IsExtendedVk(int vk) {
+ 
+ }  // namespace
+ 
++// ===== TEMP 0.6.4-E 诊断（仅证据构建，不进提交） =====
++void EDiag(const char* fmt, ...) {
++    static FILE* f = nullptr;
++    static bool tried = false;
++    if (!tried) {
++        tried = true;
++        char path[MAX_PATH] = {0};
++        if (GetEnvironmentVariableA("SML_E_DIAG_FILE", path, MAX_PATH) > 0 && path[0]) {
++            f = std::fopen(path, "ab");
++        }
++    }
++    if (!f) return;
++    va_list ap;
++    va_start(ap, fmt);
++    std::vfprintf(f, fmt, ap);
++    va_end(ap);
++    std::fputc('\n', f);
++    std::fflush(f);
++}
++// ===== TEMP 0.6.4-E 诊断结束 =====
++
+ // 0.6.3-A3：可配置热键（释放鼠标 / 停流）。
+ // 全局键位：g_hotkeyRelease / g_hotkeyStop 各一份完整快照（HotkeySpec + 显示文本），
+ // 读写都用这把锁；读侧一次拷一整份，不做局部字段拼装。
+@@ -1115,6 +1137,15 @@ void InputPump::Tick() {
+     {
+         const sml::HotkeySlot relHk = GetHotkeyRelease();
+         const bool combo = relHk.enabled && MatchHotkey(relHk.spec);
++        // ===== TEMP 0.6.4-E 诊断（仅证据构建）=====
++        EDiag("[E-TICK] t=%.1f enabled=%d vk=0x%02X combo=%d prev=%d asyncMain=%d asyncCtrl=%d asyncAlt=%d asyncShift=%d asyncWin=%d sysCap=%d lctrl=%d rctrl=%d lalt=%d ralt=%d",
++              NowMs(), relHk.enabled ? 1 : 0, relHk.spec.vk, combo ? 1 : 0, caeComboPrev_ ? 1 : 0,
++              AsyncKeyDown(relHk.spec.vk) ? 1 : 0, AsyncKeyDown(VK_CONTROL) ? 1 : 0, AsyncKeyDown(VK_MENU) ? 1 : 0,
++              AsyncKeyDown(VK_SHIFT) ? 1 : 0, (AsyncKeyDown(VK_LWIN) || AsyncKeyDown(VK_RWIN)) ? 1 : 0,
++              sysKeysCaptureActive_.load() ? 1 : 0,
++              (GetAsyncKeyState(VK_LCONTROL) & 0x8000) ? 1 : 0, (GetAsyncKeyState(VK_RCONTROL) & 0x8000) ? 1 : 0,
++              (GetAsyncKeyState(VK_LMENU) & 0x8000) ? 1 : 0, (GetAsyncKeyState(VK_RMENU) & 0x8000) ? 1 : 0);
++        // ===== TEMP 0.6.4-E 诊断结束 =====
+         if (combo && !caeComboPrev_) {
+             const int mmNow = mouseMode_.load();
+             const char* mmName = mmNow == (int)MouseMode::Smart ? "smart"
+@@ -1683,7 +1714,33 @@ void InputPump::HandleHookedKey(WPARAM wparam, bool up, bool ext) {
+ LRESULT CALLBACK InputPump::LowLevelKeyboardProc(int nCode, WPARAM wp, LPARAM lp) {
+     if (nCode != HC_ACTION) return CallNextHookEx(nullptr, nCode, wp, lp);
+     InputPump* self = g_hookPump.load();
+-    if (!self || !self->sysKeysCaptureActive_.load()) return CallNextHookEx(nullptr, nCode, wp, lp);
++    if (!self) return CallNextHookEx(nullptr, nCode, wp, lp);
++    // ===== TEMP 0.6.4-E 诊断（仅证据构建）=====
++    {
++        const KBDLLHOOKSTRUCT* ksD = (const KBDLLHOOKSTRUCT*)lp;
++        const int rawD = (int)ksD->vkCode;
++        const bool upD = (wp == WM_KEYUP || wp == WM_SYSKEYUP);
++        const int vkD = NormalizeVk(rawD);
++        const bool sysCapD = self->sysKeysCaptureActive_.load();
++        const HotkeySlot relD = GetHotkeyRelease();
++        const HotkeySlot stopD = GetHotkeyStop();
++        const bool relM = HotkeyMatchesVk(relD, vkD);
++        const bool stopM = HotkeyMatchesVk(stopD, vkD);
++        const bool interceptD = IsSystemShortcutVk(rawD) || self->winHeld_ || self->hookKeyDown_[vkD] || self->hookHandled_[vkD];
++        const char* actD = !sysCapD ? "PASS_NOCAP" : (relM || stopM) ? "SWALLOW_HOTKEY" : interceptD ? "SWALLOW_SYS" : "PASS";
++        EDiag("[E-HOOK] t=%.1f sysCap=%d rawVk=0x%02X vk=0x%02X %s ext=%d relMatch=%d stopMatch=%d intercept=%d act=%s | async 0xA2=%d 0xA3=%d 0xA4=%d 0xA5=%d 0x0D=%d 0x51=%d ctrl=%d alt=%d shift=%d enter=%d q=%d",
++              NowMs(), sysCapD ? 1 : 0, rawD, vkD, upD ? "UP" : "DOWN",
++              (((ksD->flags & LLKHF_EXTENDED) != 0) || IsExtendedVk(vkD)) ? 1 : 0,
++              relM ? 1 : 0, stopM ? 1 : 0, interceptD ? 1 : 0, actD,
++              (GetAsyncKeyState(0xA2) & 0x8000) ? 1 : 0, (GetAsyncKeyState(0xA3) & 0x8000) ? 1 : 0,
++              (GetAsyncKeyState(0xA4) & 0x8000) ? 1 : 0, (GetAsyncKeyState(0xA5) & 0x8000) ? 1 : 0,
++              (GetAsyncKeyState(0x0D) & 0x8000) ? 1 : 0, (GetAsyncKeyState(0x51) & 0x8000) ? 1 : 0,
++              (GetAsyncKeyState(VK_CONTROL) & 0x8000) ? 1 : 0, (GetAsyncKeyState(VK_MENU) & 0x8000) ? 1 : 0,
++              (GetAsyncKeyState(VK_SHIFT) & 0x8000) ? 1 : 0, (GetAsyncKeyState(VK_RETURN) & 0x8000) ? 1 : 0,
++              (GetAsyncKeyState('Q') & 0x8000) ? 1 : 0);
++    }
++    // ===== TEMP 0.6.4-E 诊断结束 =====
++    if (!self->sysKeysCaptureActive_.load()) return CallNextHookEx(nullptr, nCode, wp, lp);
+     const KBDLLHOOKSTRUCT* ks = (const KBDLLHOOKSTRUCT*)lp;
+     const int rawVk = (int)ks->vkCode;
+     const bool up = (wp == WM_KEYUP || wp == WM_SYSKEYUP);
+diff --git a/core/src/sml_input.h b/core/src/sml_input.h
+index 8225558..1249c0b 100644
+--- a/core/src/sml_input.h
++++ b/core/src/sml_input.h
+@@ -48,6 +48,8 @@ HotkeySlot GetHotkeyRelease();
+ HotkeySlot GetHotkeyStop();
+ // 轮询用：修饰键状态与配置完全一致（多按少按都不算）且主键按着才命中。
+ bool MatchHotkey(const HotkeySpec& spec);
++// TEMP 0.6.4-E 诊断（仅证据构建）
++void EDiag(const char* fmt, ...);
+ 
+ // ClipCursor 是桌面级设置，实测被强杀的进程不会把它放开（光标会永久夹在卡片里）。
+ // 所以进锁时顺带起一个独立的小守护进程：父进程一消失就放开裁剪、并把系统光标方案还原
+diff --git a/core/third_party/moonlight-common-c b/core/third_party/moonlight-common-c
+--- a/core/third_party/moonlight-common-c
++++ b/core/third_party/moonlight-common-c
+@@ -1 +1 @@
+-Subproject commit f007641bd148a0d2f3b611178f4f606facb9156b
++Subproject commit f007641bd148a0d2f3b611178f4f606facb9156b-dirty

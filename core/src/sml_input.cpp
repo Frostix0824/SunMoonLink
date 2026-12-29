@@ -1114,8 +1114,13 @@ void InputPump::Tick() {
     // 释放 / 恢复两态都由 HUD 行尾的 released/mode 字段推给界面提示（Client 档也有可见反馈）。
     {
         const sml::HotkeySlot relHk = GetHotkeyRelease();
+        // 0.6.4-E：释放热键判定来源互斥——钩子在时只认钩子路径在物理按下沿置的 pending（含未捕获的
+        // Client/释放态，钩子照常跟踪）；钩子不在（安装失败/无钩子）才退回 AsyncKeyDown 上升沿轮询。
+        // 不再在捕获关闭时清 hookHotkeySwallowedDown_：按下跨捕获开关的自动重复不能算成第二次按下。
         const bool combo = relHk.enabled && MatchHotkey(relHk.spec);
-        if (combo && !caeComboPrev_) {
+        const bool hookPressed = hookInstalled_.load() ? hotkeyReleasePending_.exchange(false) : false;
+        const bool pollPressed = !hookInstalled_.load() && combo && !caeComboPrev_;
+        if (relHk.enabled && (pollPressed || hookPressed)) {
             const int mmNow = mouseMode_.load();
             const char* mmName = mmNow == (int)MouseMode::Smart ? "smart"
                                   : (mmNow == (int)MouseMode::Host ? "host" : "client");
@@ -1683,19 +1688,39 @@ void InputPump::HandleHookedKey(WPARAM wparam, bool up, bool ext) {
 LRESULT CALLBACK InputPump::LowLevelKeyboardProc(int nCode, WPARAM wp, LPARAM lp) {
     if (nCode != HC_ACTION) return CallNextHookEx(nullptr, nCode, wp, lp);
     InputPump* self = g_hookPump.load();
-    if (!self || !self->sysKeysCaptureActive_.load()) return CallNextHookEx(nullptr, nCode, wp, lp);
+    if (!self) return CallNextHookEx(nullptr, nCode, wp, lp);
     const KBDLLHOOKSTRUCT* ks = (const KBDLLHOOKSTRUCT*)lp;
     const int rawVk = (int)ks->vkCode;
     const bool up = (wp == WM_KEYUP || wp == WM_SYSKEYUP);
     const int vk = NormalizeVk(rawVk);
     const bool ext = ((ks->flags & LLKHF_EXTENDED) != 0) || IsExtendedVk(vk);
-    // 0.6.3-A3：释放鼠标 / 停流键位从配置读；仅当按键组合与当前两个热键之一完全匹配时才剔除
-    // （修饰键多按少按都不算），其余一律正常转发。
+    const bool cap = self->sysKeysCaptureActive_.load();
+    // 0.6.4-E：释放鼠标 / 停流热键主键的物理按下/抬起边沿，在钩子路径按 vk 自维护——只要钩子装着就跟踪
+    // （捕获未生效时也记，但不吞键，原样 CallNextHookEx），这样「释放态按住热键恢复捕获」后系统继续送来的
+    // 自动重复 keydown 只是同一物理按下的重复，不会在捕获切回后又被当成一次新按下而二次触发。
+    // 捕获生效时，命中的主键连同抬起一律吞掉（与 0.6.3-A3 原口径一致）；只在物理按下沿置一次 pending，
+    // 由 Tick（释放）与主循环（停流）各消费一次。钩子回调只做状态记录，不做释放鼠标/关标签页/写日志。
     {
         const HotkeySlot rel = GetHotkeyRelease();
         const HotkeySlot stop = GetHotkeyStop();
-        if (HotkeyMatchesVk(rel, vk) || HotkeyMatchesVk(stop, vk)) return 1;
+        const bool relMatch = HotkeyMatchesVk(rel, vk);
+        const bool stopMatch = HotkeyMatchesVk(stop, vk);
+        const bool wasDown = self->hookHotkeySwallowedDown_[vk];
+        if (up) {
+            if (relMatch || stopMatch || wasDown) {
+                self->hookHotkeySwallowedDown_[vk] = false;
+                if (cap) return 1;
+            }
+        } else if (relMatch || stopMatch) {
+            if (!wasDown) {
+                self->hookHotkeySwallowedDown_[vk] = true;
+                if (relMatch) self->hotkeyReleasePending_.store(true);
+                if (stopMatch) self->hotkeyStopPending_.store(true);
+            }
+            if (cap) return 1;
+        }
     }
+    if (!cap) return CallNextHookEx(nullptr, nCode, wp, lp);
     // 0.6-B1：只有系统快捷键本身（Win/Alt+Tab/Alt+Esc/Alt+F4/Ctrl+Esc/菜单键）以及
     // 已被 Win/系统键按住后的连带按键才在本地吞掉并转发主机；普通键继续走 raw input。
     const bool intercept = IsSystemShortcutVk(rawVk) || self->winHeld_ || self->hookKeyDown_[vk] ||
@@ -1885,8 +1910,10 @@ void InputPump::Run() {
     kbHook_ = SetWindowsHookExW(WH_KEYBOARD_LL, &InputPump::LowLevelKeyboardProc,
                                 GetModuleHandleW(nullptr), 0);
     if (kbHook_) {
+        hookInstalled_.store(true);
         LOGI("input: 低级键盘钩子已安装（系统键捕获：捕获生效时吞本地消息并转发主机）");
     } else {
+        hookInstalled_.store(false);
         LOGE("input: 低级键盘钩子安装失败 %lu（系统键捕获三态将只能本地处理）", GetLastError());
     }
 
@@ -1916,6 +1943,7 @@ void InputPump::Run() {
         UnhookWindowsHookEx(kbHook_);
         kbHook_ = nullptr;
     }
+    hookInstalled_.store(false);
     g_hookPump.store(nullptr);
 
     // Undo the registration and destroy the window on the thread that created it.

@@ -2208,7 +2208,14 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             static bool comboPrev = false;
             const sml::HotkeySlot stopHk = sml::GetHotkeyStop();
             const bool combo = stopHk.enabled && sml::MatchHotkey(stopHk.spec);
-            if (combo && !comboPrev) {
+            // 0.6.4-E：热键判定来源互斥——钩子在时只认钩子路径在物理按下沿置的 pending（含未捕获时钩子照常
+            // 跟踪，捕获生效时主键被吞也能触发）；钩子不在才退回 AsyncKeyDown 轮询。
+            sml::InputPump* ip = g_inputPump.load();
+            const bool hasHook = ip && ip->HookInstalled();
+            bool hookPressed = false;
+            if (ip) hookPressed = hasHook ? ip->ConsumeHotkeyStopPending() : false;
+            const bool pollPressed = !hasHook && combo && !comboPrev;
+            if (stopHk.enabled && (pollPressed || hookPressed)) {
                 // 先发结构化事件（独立前缀，主进程按整行匹配识别用户停流），再走原有退出流程。
                 std::printf("EVT user-stop\n");
                 std::fflush(stdout);

@@ -143,6 +143,11 @@ public:
     void RequestReleaseAll(bool streambreak);
     void SetLocked(bool on) { locked_.store(on); }
     bool Locked() const { return locked_.load(); }
+    // 0.6.4-E：系统键捕获钩子路径置的「停流热键已按下」一次性标志；主循环每拍取一次并清零。
+    bool ConsumeHotkeyStopPending() { return hotkeyStopPending_.exchange(false); }
+    // 0.6.4-E：低级键盘钩子是否安装成功。钩子在时热键统一读钩子自维护的物理边沿（未捕获时钩子照常
+    // 跟踪但不吞键），钩子不在时才退回 AsyncKeyDown 轮询；两者不同时生效，避免同一次按下被算两次。
+    bool HookInstalled() const { return hookInstalled_.load(); }
     /* 0.2-11 仅观看：被控端同时只认一个控制者，没拿到令牌的一方在这一侧自律——
        一个输入包都不发（键鼠/手柄/剪贴板全停），画面照收。打开时先补松已按下的键。 */
     void SetWatchOnly(bool on);
@@ -258,6 +263,14 @@ private:
     bool pageClickDown_ = false;
     bool hookKeyDown_[256] = {false};
     bool hookHandled_[256] = {false};
+    // 0.6.4-E：系统键捕获开启时，钩子会吞掉热键主键（默认 Enter / Q），被吞键不更新系统异步键状态，
+    // 原先 Tick / 主循环的 AsyncKeyDown 轮询对它恒为假。这里在钩子路径按归一化 vk 自维护被吞主键的
+    // 物理按下态（只在输入线程读写），物理按下沿置一次 pending；长按自动重复不重复置位，抬起后可再次置位。
+    // 钩子回调只做状态记录，不做释放鼠标/关标签页/写日志；pending 由 Tick（释放）与主循环（停流）各消费一次。
+    bool hookHotkeySwallowedDown_[256] = {false};
+    std::atomic<bool> hotkeyReleasePending_{false};
+    std::atomic<bool> hotkeyStopPending_{false};
+    std::atomic<bool> hookInstalled_{false};
     bool winHeld_ = false;
     // 0.6.2-D1 鼠标档位语义返工状态（全部只在 input 线程读写）
     bool userReleasedInMode_ = false;       // 本档内被用户显式强制释放（Ctrl+Alt+Enter）：

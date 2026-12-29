@@ -1,0 +1,40 @@
+## app-20261229.log 13:27:45–13:31:00（客户端主进程日志摘录，含两次停流）
+[2026-12-29T13:27:36.401Z] [INFO] 应用启动 version=0.6.4-beta.1 packaged=false electron=45.5.0 userData=C:\Users\26736\AppData\Roaming\SunMoonLink logDir=C:\Users\26736\AppData\Roaming\SunMoonLink\logs
+[2026-12-29T13:27:36.497Z] [INFO] 切换全屏快捷键 -> Control+Alt+F（已注册，来源 startup）
+[2026-12-29T13:27:36.548Z] [INFO] 客户端身份就绪: 热键键位: 释放鼠标=Ctrl + Alt + Enter | 停流=Ctrl + Alt + Shift + Q
+[2026-12-29T13:27:36.586Z] [INFO] SMLDevEvents: connected n=1 (200)
+[2026-12-29T13:27:36.654Z] [INFO] 配对密码验证材料已同步到 core（启动）
+[2026-12-29T13:27:36.745Z] [INFO] ui-scale 100% reason=slider display=2661051593 content=1200x806 zoom=1
+[2026-12-29T13:27:41.535Z] [INFO] SMLDevSync: read n=1 source=startup
+[2026-12-29T13:27:41.538Z] [INFO] audio:caps probe exit=0 mixCh=2 tiers=stereo:ok/ok,surround51:ok/no,surround71:ok/no
+[2026-12-29T13:27:41.539Z] [INFO] 切换全屏快捷键 -> Control+Alt+F（已注册，来源 page）
+[2026-12-29T13:27:43.226Z] [INFO] 本机信息 gpus=NVIDIA GeForce RTX 4060 Laptop GPU/NVENC screens=物理显示器 · 2560×1600 · 180Hz|物理显示器 · 2560×1440 · 180Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-29T13:27:43.269Z] [INFO] ui-scale 100% reason=startup display=2661051593 content=1200x806 zoom=1
+[2026-12-29T13:27:43.272Z] [WARN] 设备列表：旧证书无对应 peer（name=SunMoonLink-FROSTIX uuid=B4B1EFF0-CA53-4537-A4B9-80B4B1502CB4）只记录不建卡；从未产生会话，建议重新配对
+[2026-12-29T13:27:43.273Z] [INFO] SMLProbe id=dev_1798293660603_0 host=192.168.31.178 status=ok changed=false code=http_200 xml=- body={"enabled":true,"name":"FROSTIX","status":true}
+[2026-12-29T13:27:43.279Z] [INFO] SMLDevSync: read n=2 source=focus
+[2026-12-29T13:27:43.365Z] [INFO] SMLProbe id=dev_1798293660612_1 host=10.126.126.21 status=ok changed=false code=http_200 xml=- body={"enabled":true,"name":"FROSTIX","status":true}
+[2026-12-29T13:27:45.922Z] [INFO] render:mount 拉起 key=tab1 pid=2804 args=--host 192.168.31.178 --pin **** --child-of 0x1620FE8 --slot-rect 0,134,1200,643 --appid 1191261554 --seconds 0 --follow-display 1 --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 075b99336f6055efb4c3439ae8f9b05afe8c9dcf044406325922bd98ada604d4 --codec-caps-age 295 --decoder-priority d3d11va,software --mute-host on --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+[2026-12-29T13:27:45.927Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-29T13:27:45.898Z end=2026-12-29T13:27:45.927Z duration_ms=29 ok=1 code=- verdict=ok
+[2026-12-29T13:27:46.926Z] [INFO] CAPS refresh fp=075b99336f6055efb4c3439ae8f9b05afe8c9dcf044406325922bd98ada604d4 codecModes=0x301 -> 0x301 key=tab1
+[2026-12-29T13:29:28.080Z] [INFO] render:stop key=tab1 reason=user-stopfkey stopReason=user pid=2804
+[2026-12-29T13:29:28.102Z] [INFO] SMLProbe id=dev_1798293660603_0 host=192.168.31.178 status=ok changed=false code=http_200 xml=- body={"enabled":true,"name":"FROSTIX","status":true}
+[2026-12-29T13:29:28.399Z] [INFO] render:mount 退出 key=tab1 code=0 signal=null
+[2026-12-29T13:29:45.285Z] [INFO] render:mount 拉起 key=tab2 pid=32844 args=--host 192.168.31.178 --pin **** --child-of 0x1620FE8 --slot-rect 0,134,1200,643 --appid 1191261554 --seconds 0 --follow-display 1 --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 075b99336f6055efb4c3439ae8f9b05afe8c9dcf044406325922bd98ada604d4 --codec-caps-age 118 --decoder-priority d3d11va,software --mute-host on --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+[2026-12-29T13:29:45.291Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-29T13:29:45.263Z end=2026-12-29T13:29:45.291Z duration_ms=28 ok=1 code=- verdict=ok
+[2026-12-29T13:29:46.288Z] [INFO] CAPS refresh fp=075b99336f6055efb4c3439ae8f9b05afe8c9dcf044406325922bd98ada604d4 codecModes=0x301 -> 0x301 key=tab2
+[2026-12-29T13:29:48.929Z] [INFO] 屏幕模式 -> borderless（只改窗口形态，不重启会话）
+[2026-12-29T13:30:12.657Z] [INFO] SMLProbe: 忽略焦点抖动 away=972ms
+[2026-12-29T13:30:12.658Z] [INFO] SMLDevSync: read n=3 source=focus
+[2026-12-29T13:30:37.402Z] [INFO] render:stop key=tab2 reason=user-stopfkey stopReason=user pid=32844
+[2026-12-29T13:30:37.422Z] [INFO] SMLProbe id=dev_1798293660603_0 host=192.168.31.178 status=ok changed=false code=http_200 xml=- body={"enabled":true,"name":"FROSTIX","status":true}
+[2026-12-29T13:30:37.767Z] [INFO] render:mount 退出 key=tab2 code=0 signal=null
+[2026-12-29T13:30:50.494Z] [INFO] 屏幕模式 -> window（只改窗口形态，不重启会话）
+[2026-12-29T13:30:54.209Z] [INFO] render:mount 拉起 key=tab3 pid=7848 args=--host 192.168.31.178 --pin **** --child-of 0x1620FE8 --slot-rect 0,134,1200,643 --appid 1191261554 --seconds 0 --follow-display 1 --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 075b99336f6055efb4c3439ae8f9b05afe8c9dcf044406325922bd98ada604d4 --codec-caps-age 68 --decoder-priority d3d11va,software --mute-host on --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+[2026-12-29T13:30:54.215Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-29T13:30:54.187Z end=2026-12-29T13:30:54.215Z duration_ms=28 ok=1 code=- verdict=ok
+[2026-12-29T13:30:55.211Z] [INFO] CAPS refresh fp=075b99336f6055efb4c3439ae8f9b05afe8c9dcf044406325922bd98ada604d4 codecModes=0x301 -> 0x301 key=tab3
+[2026-12-29T13:31:15.699Z] [INFO] SMLProbe id=dev_1798293660612_1 host=10.126.126.21 status=ok changed=false code=http_200 xml=- body={"enabled":true,"name":"FROSTIX","status":true}
+
+## renderer-20261229.log 13:29–13:30 unmount
+[2026-12-29T13:29:28.090Z] [WARN] [main] [unmount] {"why":"videoUnmount","view":"host","remote":true,"key":"tab1"} (file:///D:/dev/SunMoonLink/app/index.html:4483)
+[2026-12-29T13:30:37.408Z] [WARN] [main] [unmount] {"why":"videoUnmount","view":"host","remote":true,"key":"tab2"} (file:///D:/dev/SunMoonLink/app/index.html:4483)
