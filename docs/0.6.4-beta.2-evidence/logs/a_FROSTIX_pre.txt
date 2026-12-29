@@ -1,0 +1,31 @@
+== FROSTIX pre-install 2026-12-29T21:42:30.4456266+08:00 ==
+exe=250531328 ver=0.6.4.1/0.6.4.0
+svc SMLVddAssistant Running Automatic
+svc SunshineService Running Automatic
+screen \\.\DISPLAY1 {X=0,Y=0,Width=2560,Height=1440} primary=True
+screen \\.\DISPLAY2 {X=-2560,Y=0,Width=1707,Height=1067} primary=False
+--- reg ---
+vdd AddedCertThumbs=7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32;4EFC31460C619ECAE59C1BCE2C008036D94C84B8
+vdd DeviceInstanceId=ROOT\DISPLAY\0002
+vdd DriverVersion=26.12.3.103
+vdd InfName=MttVDD.inf
+vdd InstalledAt=2026-12-29T18:23:43+08:00
+vdd MonitorInstanceIds=DISPLAY\MTT1337\1&33320f0&40&UID256
+vdd PublishedName=oem83.inf
+vdd Schema=1
+vdd SettingsCreated=1
+vdd SettingsDir=C:\VirtualDisplayDriver
+vdd Stage=installed
+--- uninstall reg ---
+uninstall DisplayName=SunMoonLink 0.6.4-beta.1 DisplayVersion=0.6.4-beta.1 InstallLocation=C:\Program Files\SunMoonLink
+--- pnp ---
+pnp OK Zako Display Adapter ROOT\DISPLAY\0000
+pnp OK GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+pnp Error Virtual Display Driver ROOT\DISPLAY\0002
+pnp OK NVIDIA GeForce RTX 4060 Laptop GPU PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA&REV_A1\4&D0BDF66&0&0009
+--- files ---
+file resources\vdd-assistant\VddAssistant.exe 87040 F6BE99B6244F7F221470D627CDCD86B62227EEF033187BB2BCC70150E0136487
+file resources\app.asar 1074242 7A6D5DEA80DE8270ED1ACAF6EC5DC75A98427BB25686EE616FD13E772A028DA7
+file resources\core\smcore.exe 1367040 055B7228C92392F4903DC6CE0CBE1F4024A3CD085FB3FA6A93882BCA1E3CD3BC
+file resources\host-teardown.ps1 39941 AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A
+file resources\host-setup.ps1 51633 21F6D1E879DE2468C8777118873A4A2E82D89FCC5E147DD2943743C524BAB489

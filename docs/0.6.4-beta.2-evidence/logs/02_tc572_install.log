@@ -1,0 +1,123 @@
+﻿=== elevated install start 2026-12-29 21:48:43 user=tc572\l admin=True ===
+setup=C:\Users\L\sml0642\SunMoonLink-Setup-0.6.4-beta.2.exe size=222970331 sha256=8FCE39DC4498F65AADDBF2726664FCC6D9250BB0CB0CBC111FE9C95AFCBC977E
+installer_exit=0 elapsed_s=25.5
+killing leftover client pid=3012
+killing leftover client pid=13408
+killing leftover client pid=18576
+killing leftover client pid=21184
+--- uninstall registry (after) ---
+DisplayName     : SunMoonLink 0.6.4-beta.2
+DisplayVersion  : 0.6.4-beta.2
+InstallLocation : C:\Program Files\SunMoonLink
+--- installed files ---
+C:\Program Files\SunMoonLink\SunMoonLink.exe bytes=250531328 sha256=7A22EDD9190A5775D96C5FC8984EEEDD6744CC4E317C2C4CB557D1EEDBF7B9C8 mtime=2026-12-29 21:41:14 fileversion=0.6.4.2 productversion=0.6.4.0
+C:\Program Files\SunMoonLink\resources\vdd-assistant\VddAssistant.exe bytes=87040 sha256=DCE58858E0122576B50A8FAB361DBEFDFEEDC4FFB684F8C63A2B130F823AD6EE mtime=2026-12-29 21:41:14 fileversion=0.0.0.0 productversion=0.0.0.0
+C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe bytes=87040 sha256=DCE58858E0122576B50A8FAB361DBEFDFEEDC4FFB684F8C63A2B130F823AD6EE mtime=2026-12-29 21:41:14 fileversion=0.0.0.0 productversion=0.0.0.0
+C:\Program Files\SunMoonLink\resources\core\smcore.exe bytes=1367552 sha256=CF31BAD75246AE55D40EF98E57ED92A17612FD38D0775D9376BFC2E41BFDD66A mtime=2026-12-29 21:41:14 fileversion= productversion=
+C:\Program Files\SunMoonLink\resources\app.asar bytes=1074242 sha256=74B51F4E8D8B9EEC2BA3AFC9E09B17F11A22F97EF19E0CD639676D6758E39218 mtime=2026-12-29 21:41:14
+C:\Program Files\SunMoonLink\resources\host-teardown.ps1 bytes=39941 sha256=AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A mtime=2026-12-29 21:41:14
+--- registry HKLM\SOFTWARE\SunMoonLink\Vdd (after) ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0003
+    Schema    REG_SZ    1
+    Source    REG_SZ    external
+    Stage    REG_SZ    external
+    InstalledAt    REG_SZ    2026-12-29T21:49:06+08:00
+--- property names ---
+DeviceInstanceId=ROOT\DISPLAY\0003
+Schema=1
+Source=external
+Stage=external
+InstalledAt=2026-12-29T21:49:06+08:00
+--- pnputil enum ROOT\DISPLAY\0003 ---
+Microsoft PnP 工具
+
+实例 ID:                ROOT\DISPLAY\0003
+设备描述:         Virtual Display Driver
+类名:                 Display
+类 GUID:                 {4d36e968-e325-11ce-bfc1-08002be10318}
+制造商名称:          MikeTheTech
+状态:                     已启动
+驱动程序名称:                oem73.inf
+--- ROOT\DISPLAY\* devices ---
+InstanceId        Status FriendlyName                            Problem
+----------        ------ ------------                            -------
+ROOT\DISPLAY\0000 OK     GameViewer Virtual Display Adapter CM_PROB_NONE
+ROOT\DISPLAY\0001 OK     Zako Display Adapter               CM_PROB_NONE
+ROOT\DISPLAY\0003 OK     Virtual Display Driver             CM_PROB_NONE
+--- services ---
+Name             Status StartType
+----             ------ ---------
+SMLVddAssistant Running Automatic
+SunshineService Running Automatic
+--- screens ---
+screen: \\.\DISPLAY1 1920x1080 at(0,0) primary=True
+screen: \\.\DISPLAY28 1463x823 at(-2560,0) primary=False
+--- sunshine.conf output_name ---
+output_name_lines=0
+conf_lines_total=16
+--- install-log.txt (last 40) ---
+[2026-12-29 21:49:05] vdd: payload verified MttVDD.cat (13289 bytes, sha256 ok)
+[2026-12-29 21:49:05] vdd: payload verified MttVDD.dll (388440 bytes, sha256 ok)
+[2026-12-29 21:49:05] vdd: payload verified vdd_settings.xml (7772 bytes, sha256 ok)
+[2026-12-29 21:49:05] vdd: tool verified tools\nefconw.exe (NefCon by Nefarius v1.21.1, sha256 ok)
+[2026-12-29 21:49:06] vdd: pre-existing VDD detected (user-installed), registering only: instance=ROOT\DISPLAY\0003 provider=MikeTheTech status=OK problemCode=0
+[2026-12-29 21:49:06] vdd: 外部安装，不归本程序管理，卸载只删登记不删设备
+[2026-12-29 21:49:06] vdd: external minimal record written: instance=ROOT\DISPLAY\0003 source=external (fields: Schema Stage Source DeviceInstanceId InstalledAt)
+[2026-12-29 21:49:06] sc create rc=0
+[2026-12-29 21:49:06] imagePath set to quoted form
+[2026-12-29 21:49:06] keep existing config: apps.json
+[2026-12-29 21:49:06] keep existing config: sunshine.conf
+[2026-12-29 21:49:06] config preserved (existing, not seeded)
+[2026-12-29 21:49:06] sml_client_cert set to C:\Users\L\AppData\Local\SunMoonLink\client.crt
+[2026-12-29 21:49:06] config: stop_on_last_video_session kept as-is (already present)
+[2026-12-29 21:49:06] uninstall key InstallLocation set: LocalMachine/Registry64/1f8f3444-a1ff-5170-90e8-9db27588d024
+[2026-12-29 21:49:06] uninstall InstallLocation patched on 1 key(s)
+[2026-12-29 21:49:06] sc start final rc=0
+[2026-12-29 21:49:06] fw tcp rc=0
+[2026-12-29 21:49:06] fw udp rc=0
+[2026-12-29 21:49:07] fw rule created and recorded: 'SunMoonLink Core (TCP)' (1 instance(s))
+[2026-12-29 21:49:07] fw rule created and recorded: 'SunMoonLink Core (UDP)' (1 instance(s))
+[2026-12-29 21:49:07] fw record written: HKLM\SOFTWARE\SunMoonLink\Firewall\Rules = SunMoonLink Core (TCP) | SunMoonLink Core (UDP)
+[2026-12-29 21:49:08] cleared config\telemetry: 1 child item(s) removed
+[2026-12-29 21:49:08] assistant staged: C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe (87040 bytes)
+[2026-12-29 21:49:09] assistant: sc create: [SC] CreateService 成功
+[2026-12-29 21:49:09] assistant: sc start: SERVICE_NAME: SMLVddAssistant
+[2026-12-29 21:49:09] assistant: TYPE               : 10  WIN32_OWN_PROCESS
+[2026-12-29 21:49:09] assistant: STATE              : 2  START_PENDING
+[2026-12-29 21:49:09] assistant: (NOT_STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)
+[2026-12-29 21:49:09] assistant: WIN32_EXIT_CODE    : 0  (0x0)
+[2026-12-29 21:49:09] assistant: SERVICE_EXIT_CODE  : 0  (0x0)
+[2026-12-29 21:49:09] assistant: CHECKPOINT         : 0x0
+[2026-12-29 21:49:09] assistant: WAIT_HINT          : 0x7d0
+[2026-12-29 21:49:09] assistant: PID                : 2016
+[2026-12-29 21:49:09] assistant: FLAGS              :
+[2026-12-29 21:49:09] assistant --install rc=0
+[2026-12-29 21:49:09] assistant service: status=Running startType=Automatic
+[2026-12-29 21:49:09] assert 0.3-11 C1 ok: no assets\web in the package
+[2026-12-29 21:49:09] assert 0.3-11 A3 ok: 47990 listeners = 127.0.0.1 (loopback only)
+[2026-12-29 21:49:09] final: status=Running imagePath="C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"
+--- assistant.log (last 25) ---
+[2026-12-29 21:49:09.060] [INFO] 服务启动：LocalSystem，仅本地命名管道 SunMoonLink.VddAssistant，不监听外部端口，ACL=SYSTEM+Administrators
+[2026-12-29 21:49:09.061] [INFO] [VDD] 启动自检：交给 host 执行（助手开机不再做设备态恢复，只保留 pending-replay 补跑）
+[2026-12-29 21:49:09.062] [INFO] 外部安装的虚拟显示器（instance=ROOT\DISPLAY\0003），本程序不接管：本机没有我方虚拟显示器，启动自检跳过，服务正常启动
+[2026-12-29 21:49:09.063] [INFO] 硬上限线程已起：默认 600s，心跳窗口 120s（主机死了由它们兜底）
+[2026-12-29 21:49:09.063] [INFO] 待回放线程已起：有 pending-replay.flag 且出现活动交互会话时补跑 --in-session replay（30s 一轮）
+[2026-12-29 21:49:09.095] [ERROR] 外部安装的虚拟显示器（instance=ROOT\DISPLAY\0003），本程序不接管，拒绝动作 get_snapshot
+--- sunshine.log startup/VDD lines (last 15) ---
+[2026-12-29 21:49:09.108]: Info: [VDD] 客户端存活探针已接入（会话表）：第二道看门狗可按「会话还在不在」判活
+[2026-12-29 21:49:10.106]: Info: SMLTick: n=1 clients=1 blocked_ms=0
+[2026-12-29 21:49:10.923]: Info: Encoder probe completed in 1826ms
+[2026-12-29 21:49:10.923]: Info: [startup] encoder probe 1825 ms (at +4212 ms)
+[2026-12-29 21:49:11.109]: Info: SMLTick: n=2 clients=1 blocked_ms=0
+[2026-12-29 21:49:12.125]: Info: SMLTick: n=3 clients=1 blocked_ms=0
+[2026-12-29 21:49:13.132]: Info: SMLTick: n=4 clients=1 blocked_ms=0
+[2026-12-29 21:49:14.146]: Info: SMLTick: n=5 clients=1 blocked_ms=0
+[2026-12-29 21:49:15.160]: Info: SMLTick: n=6 clients=1 blocked_ms=0
+[2026-12-29 21:49:16.163]: Info: SMLTick: n=7 clients=1 blocked_ms=0
+[2026-12-29 21:49:17.177]: Info: SMLTick: n=8 clients=1 blocked_ms=0
+[2026-12-29 21:49:18.185]: Info: SMLTick: n=9 clients=1 blocked_ms=0
+[2026-12-29 21:49:19.199]: Info: SMLTick: n=10 clients=1 blocked_ms=0
+[2026-12-29 21:49:20.202]: Info: SMLTick: n=11 clients=1 blocked_ms=0
+[2026-12-29 21:49:21.212]: Info: SMLTick: n=12 clients=1 blocked_ms=0
+=== done 2026-12-29 21:49:21 ===

@@ -1,0 +1,41 @@
+## 0.6.4-beta.2 包内核对（出包审计，2026-12-29）
+
+repo = D:\dev\SunMoonLink  branch = main
+HEAD = 9ca0847c660e94446992c4f12ba308546f2b1264  (0.6.4-E: 修复系统键捕获态释放与停流热键不响应)
+子模块 core/third_party/moonlight-common-c gitlink = f007641bd148a0d2f3b611178f4f606facb9156b（未改；工作区 M 为既有 vendor dirty，未入库）
+
+### 1. package.json 版本字段
+git diff --numstat -- package.json  ->  2  2  package.json（仅 version 与 build.buildVersion 两行）
+- "version": "0.6.4-beta.1"  ->  "version": "0.6.4-beta.2"
+- "buildVersion": "0.6.4.1"  ->  "buildVersion": "0.6.4.2"
+
+### 2. 完整 dist 链
+npm run dist（apply-vendor-patches → build-vdd-assistant → verify-host → electron-builder --dir → verify-host --check-packaged → build-vdd-assistant --check-packed → electron-builder --win nsis）
+构建日志 dist\0.6.4-beta.2-build.log（7,503 B，末行 EXITCODE=0）；打包校验行「[vdd-assistant] OK 打包产物存在且大小正常：87040 字节（>= 61440）…\resources\vdd-assistant\VddAssistant.exe」
+
+### 3. 安装包
+file = dist\SunMoonLink-Setup-0.6.4-beta.2.exe
+bytes = 222970331
+sha256 = 8FCE39DC4498F65AADDBF2726664FCC6D9250BB0CB0CBC111FE9C95AFCBC977E
+Installer FileVersion = 0.6.4.2   ProductVersion = 0.6.4-beta.2
+win-unpacked\SunMoonLink.exe 250531328 B  FileVersion = 0.6.4.2  ProductVersion = 0.6.4.0
+app.asar（1,074,242 B，SHA256 74B51F4E8D8B9EEC2BA3AFC9E09B17F11A22F97EF19E0CD639676D6758E39218）内 package.json：version = 0.6.4-beta.2（electron-builder 剥离 build 段，buildVersion 只体现在 exe 版本资源）
+
+### 4. 包内关键文件与 dev 产物对照
+resources\core\smcore.exe       1367552 B  CF31BAD75246AE55D40EF98E57ED92A17612FD38D0775D9376BFC2E41BFDD66A
+core\build\Release\smcore.exe   1367552 B  CF31BAD75246AE55D40EF98E57ED92A17612FD38D0775D9376BFC2E41BFDD66A
+→ 大小、SHA256 完全一致（同一 HEAD 9ca0847c 同源构建；beta.1 包内为 1,367,040 B / 055B7228…，本版多 512 B 为 0.6.4-E 修复代码增量）
+resources\vdd-assistant\VddAssistant.exe 87040 B  DCE58858E0122576B50A8FAB361DBEFDFEEDC4FFB684F8C63A2B130F823AD6EE（在包内，大小正常）
+
+### 5. 全包文本扫描（node 审计脚本遍历 dist\win-unpacked 187 个文件 + 安装包 exe = 188 个文件，逐文件按 UTF-8 与 UTF-16LE 两种编码检索）
+SML_E_TEST_APPID              0 命中
+SML_TEST_CURSOR_MODE_FAIL     0 命中
+SML_CURSOR_MODE_FAIL          0 命中
+SML_E_DIAG_FILE               0 命中
+旧文案「外部安装，卸载不会删除」 0 命中
+新文案「外部安装，虚拟屏模式不支持」 1 命中
+
+### 6. 旧包核对（未被覆盖、哈希未变）
+dist\SunMoonLink-Setup-0.6.4-beta.1.exe  222970089 B  A25B4B194AE0B997C4F4FECB8F9E3503309A704344C92B057EC594BAED42A908
+dist\SunMoonLink-Setup-0.6.3-beta.1.exe  222967634 B  49E5C57F3E597309207DD766769C9DE93FFBD3BC5AD4653E9A26C4DE6B7EACE1
+（dist\ 内其余历史包哈希均与出包前一致；dist\ 被 .gitignore 忽略，安装包不入库）

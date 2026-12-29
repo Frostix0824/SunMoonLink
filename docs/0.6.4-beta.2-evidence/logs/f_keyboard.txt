@@ -1,0 +1,36 @@
+## f keyboard test 2026-12-29 21:55:24  prod=0.6.4-beta.2 installed log=C:\Users\26736\AppData\Roaming\SunMoonLink\logs\core-tab1-20261229.log
+=== switch to client mode ===
+{"label":"使用主控端鼠标","clicked":"on","before":{"view":"host","mode":"智能","disp":"窗口","full":false,"hud":{"mouse":true,"keyboard":true,"locked":false,"released":false,"mode":"smart","hide":false},"lockHint":"","lockHintClass":"lock-hint","clockhint":null},"after":{"view":"host","mode":"使用主控端鼠标","disp":"窗口","full":false,"hud":{"mouse":true,"keyboard":true,"locked":false,"released":false,"mode":"client","hide":false},"lockHint":"","lockHintClass":"lock-hint","clockhint":null}}
+target=SunMoonLink pid=5100 ok=True isFg=True
+done pos=1280,748 at=21:55:28.141
+STATE after click: "{\"view\":\"host\",\"mode\":\"使用主控端鼠标\",\"disp\":\"窗口\",\"full\":false,\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":false,\"released\":false,\"mode\":\"client\",\"hide\":false},\"lockHint\":\"\",\"lockHintClass\":\"lock-hint\",\"tabs\":[1],\"active\":1,\"remote\":true}"
+fg=0x37129E pid=5100 proc=SunMoonLink class=Chrome_WidgetWin_1 rect=672,293..1888,1107 cursor=1280,748
+--- f1 Client mode in-picture type q1w2e3 at 21:55:29.741
+typed: typed=q1w2e3 fgPid=5100
+---- core after f1 (lines 457..475) ----
+[  46.092] I [输入] 绝对模式 | 采样 115/s | 位置 3/s | 最大间隔 采样 16.8ms / 发送 38319.3ms | 落点 1282,688 -> 归一化 32831,31332 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 1 / 滚轮 0 | 错误 0 | 原始 down 1 / up 1 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 14 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1280,748 | 累计绝对发送 15 / 末次发送距今 3168ms | 末次本机输入距今 3168ms
+[  46.092] I [输入] 键盘 | 转发 14 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x33 mods=0x00 | 最大间隔 3588.8ms
+STATE: "{\"view\":\"host\",\"mode\":\"使用主控端鼠标\",\"disp\":\"窗口\",\"full\":false,\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":false,\"released\":false,\"mode\":\"client\",\"hide\":false},\"lockHint\":\"\",\"lockHintClass\":\"lock-hint\",\"tabs\":[1],\"active\":1,\"remote\":true}"
+--- f2 Alt+Tab to local notepad, type z9x8c7 at 21:55:32.652
+target=SunMoonLink pid=5100 ok=True isFg=True
+alt_tab sent
+fg=0x407D0 pid=29148 proc=Doubao class=Chrome_WidgetWin_1 rect=-8,-8..2568,1400 cursor=1280,748
+typed: typed=z9x8c7 fgPid=29148
+fg=0x407D0 pid=29148 proc=Doubao class=Chrome_WidgetWin_1 rect=-8,-8..2568,1400 cursor=1280,748
+STATE: "{\"view\":\"host\",\"mode\":\"使用主控端鼠标\",\"disp\":\"窗口\",\"full\":false,\"hud\":{\"mouse\":false,\"keyboard\":false,\"locked\":false,\"released\":false,\"mode\":\"client\",\"hide\":false},\"lockHint\":\"\",\"lockHintClass\":\"lock-hint\",\"tabs\":[1],\"active\":1,\"remote\":true}"
+---- core after f2 (lines 477..517) ----
+[  51.093] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 16.8ms / 发送 38319.3ms | 落点 1282,688 -> 归一化 32831,31332 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 1 / 滚轮 0 | 错误 0 | 原始 down 1 / up 1 / 补释放 1 | 拒:前台 0 / 界外 0 | 键盘 18 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1280,748 | 累计绝对发送 15 / 末次发送距今 8169ms | 末次本机输入距今 8169ms
+[  51.093] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 1 | 最后 VK 0x12 mods=0x00 | 最大间隔 3588.8ms
+--- f2 (clean) Alt+Tab to local notepad pid=24732 type z9x8c7 at 21:55:58.780
+focus notepad: target=Notepad pid=24732 ok=True isFg=True
+focus client: target=SunMoonLink pid=5100 ok=True isFg=True
+alt_tab sent
+fg=0x3E163E pid=24732 proc=Notepad class=Notepad rect=78,78..1058,498 cursor=1280,748
+typed: typed=z9x8c7 fgPid=24732
+fg=0x3E163E pid=24732 proc=Notepad class=Notepad rect=78,78..1058,498 cursor=1280,748
+STATE: "{\"view\":\"host\",\"mode\":\"使用主控端鼠标\",\"hud\":{\"mouse\":true,\"keyboard\":false,\"locked\":false,\"released\":false,\"mode\":\"client\",\"hide\":false}}"
+---- core after f2-clean (lines 645..708) ----
+[  76.092] I [输入] 绝对模式 | 采样 117/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 38319.3ms | 落点 1282,688 -> 归一化 32831,31332 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 1 / 滚轮 0 | 错误 0 | 原始 down 1 / up 1 / 补释放 1 | 拒:前台 8 / 界外 0 | 键盘 18 | 门 激活=1 接管=1 可见=1 暂停=0 光标=1280,748 | 累计绝对发送 15 / 末次发送距今 33168ms | 末次本机输入距今 33168ms
+[  76.092] I [输入] 键盘 | 转发 18 次 | 按住 0 | 重复丢弃 0 | 补松 1 | 最后 VK 0x12 mods=0x00 | 最大间隔 3588.8ms
+[  81.092] I [输入] 绝对模式 | 采样 116/s | 位置 0/s | 最大间隔 采样 17.0ms / 发送 38319.3ms | 落点 1282,688 -> 归一化 32831,31332 (帧 2560x1440 矩形 2,0 1195x672, x25.6096) | 黑边/界外丢弃 0 | 按键 1 / 滚轮 0 | 错误 0 | 原始 down 1 / up 1 / 补释放 1 | 拒:前台 14 / 界外 0 | 键盘 20 | 门 激活=0 接管=1 可见=1 暂停=0 光标=1280,748 | 累计绝对发送 15 / 末次发送距今 38168ms | 末次本机输入距今 38168ms
+[  81.092] I [输入] 键盘 | 转发 20 次 | 按住 0 | 重复丢弃 0 | 补松 2 | 最后 VK 0x12 mods=0x00 | 最大间隔 28237.6ms

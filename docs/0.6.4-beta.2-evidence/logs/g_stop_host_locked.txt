@@ -1,0 +1,27 @@
+## stop-hotkey phase prefix=e_host 2026-12-29 21:57:45 log=C:\Users\26736\AppData\Roaming\SunMoonLink\logs\core-tab1-20261229.log
+STATE before stop: "{\"view\":\"host\",\"mode\":\"使用被控端鼠标\",\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"host\",\"hide\":true}}"
+SHOT e_host_before_tab ok
+tabs_before="{\"tabs\":[{\"id\":1,\"dev\":\"dev_1798293660603_0\"}],\"active\":1,\"remote\":true,\"view\":\"host\",\"toast\":\"\",\"modal\":\"\"}"
+sent CTRL+ALT+SHIFT+Q at 21:57:46.487
+SHOT e_host_after_tab ok
+SHOT e_host_after_4s ok
+tabs_after="{\"tabs\":[],\"active\":null,\"remote\":false,\"view\":\"host\",\"toast\":\"\",\"modal\":\"\"}"
+---- core log from 1475 ----
+hud mouse=0 keyboard=1 released=0 mode=host hide=1
+EVT user-stop
+  收到 Ctrl + Alt + Shift + Q -> 停流并解锁
+[ 181.191] I input: Stop() 兜底解锁，裁剪已放开
+[ 181.191] I input: 本地光标已恢复
+[ 181.191] I input: 退出锁定（线程退出）丢弃余量 0 px
+[ 181.192] I input: 补松 3 个键（线程退出）
+total=1520
+---- app log from 1531 ----
+[2026-12-29T13:57:46.667Z] [INFO] render:mount 退出 key=tab1 code=0 signal=null
+total=1534
+---- processes ----
+Id ProcessName
+   -- -----------
+ 5100 SunMoonLink
+17864 SunMoonLink
+30068 SunMoonLink
+33352 SunMoonLink

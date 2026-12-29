@@ -1,0 +1,41 @@
+== TC572 post-install 2026-12-29T21:49:27.9010779+08:00 ==
+exe=250531328 ver=0.6.4.2/0.6.4.0
+svc SMLVddAssistant Running Automatic
+svc SunshineService Running Automatic
+screen \\.\DISPLAY1 {X=0,Y=0,Width=1920,Height=1080} primary=True
+screen \\.\DISPLAY28 {X=-2560,Y=0,Width=1463,Height=823} primary=False
+--- uninstall reg ---
+uninstall DisplayName=SunMoonLink 0.6.4-beta.2 DisplayVersion=0.6.4-beta.2 InstallLocation=C:\Program Files\SunMoonLink
+--- reg ---
+
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0003
+    Schema    REG_SZ    1
+    Source    REG_SZ    external
+    Stage    REG_SZ    external
+    InstalledAt    REG_SZ    2026-12-29T21:49:06+08:00
+
+--- pnputil 0003 ---
+Microsoft PnP Utility
+
+Instance ID:                ROOT\DISPLAY\0003
+Device Description:         Virtual Display Driver
+Class Name:                 Display
+Class GUID:                 {4d36e968-e325-11ce-bfc1-08002be10318}
+Manufacturer Name:          MikeTheTech
+Status:                     Started
+Driver Name:                oem73.inf
+
+--- pnp ---
+pnp OK GameViewer Virtual Display Adapter ROOT\DISPLAY\0000
+pnp OK Zako Display Adapter ROOT\DISPLAY\0001
+pnp OK Virtual Display Driver ROOT\DISPLAY\0003
+pnp Unknown Intel(R) UHD Graphics 730 PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10
+pnp OK Intel(R) UHD Graphics 730 PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10
+--- files ---
+file resources\vdd-assistant\VddAssistant.exe 87040 DCE58858E0122576B50A8FAB361DBEFDFEEDC4FFB684F8C63A2B130F823AD6EE
+file resources\app.asar 1074242 74B51F4E8D8B9EEC2BA3AFC9E09B17F11A22F97EF19E0CD639676D6758E39218
+file resources\core\smcore.exe 1367552 CF31BAD75246AE55D40EF98E57ED92A17612FD38D0775D9376BFC2E41BFDD66A
+file resources\host-teardown.ps1 39941 AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A
+file resources\host-setup.ps1 51633 21F6D1E879DE2468C8777118873A4A2E82D89FCC5E147DD2943743C524BAB489
+output_name_lines=0

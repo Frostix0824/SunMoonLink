@@ -1,0 +1,29 @@
+## stop-hotkey phase prefix=e_smart 2026-12-29 21:59:50 log=C:\Users\26736\AppData\Roaming\SunMoonLink\logs\core-tab2-20261229.log
+STATE before stop: "{\"view\":\"host\",\"mode\":\"智能\",\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"smart\",\"hide\":true}}"
+SHOT e_smart_before_tab ok
+tabs_before="{\"tabs\":[{\"id\":2,\"dev\":\"dev_1798293660603_0\"}],\"active\":2,\"remote\":true,\"view\":\"host\",\"toast\":\"\",\"modal\":\"\"}"
+sent CTRL+ALT+SHIFT+Q at 21:59:52.266
+SHOT e_smart_after_tab ok
+SHOT e_smart_after_4s ok
+tabs_after="{\"tabs\":[],\"active\":null,\"remote\":false,\"view\":\"host\",\"toast\":\"\",\"modal\":\"\"}"
+---- core log from 568 ----
+EVT user-stop
+  收到 Ctrl + Alt + Shift + Q -> 停流并解锁
+[  51.098] I input: 补松 3 个键（解锁请求）
+[  51.165] I input: Stop() 兜底解锁，裁剪已放开
+[  51.165] I input: 本地光标已恢复
+[  51.165] I input: 退出锁定（解锁请求）丢弃余量 0 px
+[  51.165] I input: 解锁请求（mouseMode=smart 原本锁定=是 已放开裁剪=是）
+[  51.167] I [输入][主机光标] 输入线程退出：已发本地光标通道关闭请求（IDX_CURSOR 0x5509 mode=0，返回 0）
+total=617
+---- app log from 1541 ----
+[2026-12-29T13:59:52.252Z] [INFO] render:mount 退出 key=tab2 code=0 signal=null
+total=1543
+---- processes ----
+Id ProcessName
+   -- -----------
+ 5100 SunMoonLink
+17864 SunMoonLink
+30068 SunMoonLink
+33352 SunMoonLink
+34376 SunMoonLink

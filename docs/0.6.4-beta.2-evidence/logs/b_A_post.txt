@@ -1,0 +1,31 @@
+== A(PC-20260803HECV) post-install 2026-12-29T21:47:14.4129293+08:00 ==
+exe=250531328 ver=0.6.4.2/0.6.4.0
+svc SMLVddAssistant Running Automatic
+svc SunshineService Running Automatic
+screen \\.\DISPLAY1 {X=0,Y=0,Width=2560,Height=1440} primary=True
+--- reg ---
+vdd AddedCertThumbs=
+vdd DeviceInstanceId=ROOT\DISPLAY\0002
+vdd DriverVersion=26.12.3.103
+vdd InfName=MttVDD.inf
+vdd InstalledAt=2026-12-29T21:47:09+08:00
+vdd MonitorInstanceIds=DISPLAY\MTT1337\1&33320f0&30&UID256
+vdd PublishedName=oem7.inf
+vdd Schema=1
+vdd SettingsCreated=1
+vdd SettingsDir=C:\VirtualDisplayDriver
+vdd Stage=installed
+--- uninstall reg ---
+uninstall DisplayName=SunMoonLink 0.6.4-beta.2 DisplayVersion=0.6.4-beta.2 InstallLocation=C:\Program Files\SunMoonLink
+--- pnp ---
+pnp OK Zako Display Adapter ROOT\DISPLAY\0000
+pnp OK GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+pnp Error Virtual Display Driver ROOT\DISPLAY\0002
+pnp Unknown AMD Radeon RX 5700 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+pnp OK AMD Radeon RX 5700 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+--- files ---
+file resources\vdd-assistant\VddAssistant.exe 87040 DCE58858E0122576B50A8FAB361DBEFDFEEDC4FFB684F8C63A2B130F823AD6EE
+file resources\app.asar 1074242 74B51F4E8D8B9EEC2BA3AFC9E09B17F11A22F97EF19E0CD639676D6758E39218
+file resources\core\smcore.exe 1367552 CF31BAD75246AE55D40EF98E57ED92A17612FD38D0775D9376BFC2E41BFDD66A
+file resources\host-teardown.ps1 39941 AD18A7E820F78A039D4A4FC9F2461005CEBBC78856FB274DDAFC2BE56016533A
+file resources\host-setup.ps1 51633 21F6D1E879DE2468C8777118873A4A2E82D89FCC5E147DD2943743C524BAB489

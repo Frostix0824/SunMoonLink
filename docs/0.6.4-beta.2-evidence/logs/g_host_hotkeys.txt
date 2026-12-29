@@ -1,0 +1,97 @@
+## Host mode phase prefix=c 2026-12-29 21:57:05 log=C:\Users\26736\AppData\Roaming\SunMoonLink\logs\core-tab1-20261229.log
+=== switch to host mode ===
+{"label":"使用被控端鼠标","clicked":"on","before":{"view":"host","mode":"智能","disp":"窗口","full":false,"hud":{"mouse":false,"keyboard":false,"locked":false,"released":false,"mode":"smart","hide":false},"lockHint":"","lockHintClass":"lock-hint","clockhint":null},"after":{"view":"host","mode":"使用被控端鼠标","disp":"窗口","full":false,"hud":{"mouse":false,"keyboard":false,"locked":false,"released":false,"mode":"host","hide":false},"lockHint":"","lockHintClass":"lock-hint","clockhint":null}}
+target=SunMoonLink pid=5100 ok=True isFg=True
+done pos=1280,748 at=21:57:10.399
+STATE after click-lock: "{\"view\":\"host\",\"mode\":\"使用被控端鼠标\",\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"host\",\"hide\":true},\"lockHint\":\"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放\",\"lockHintClass\":\"lock-hint show\"}"
+fg=0x37129E pid=5100 proc=SunMoonLink class=Chrome_WidgetWin_1 rect=672,293..1888,1107 cursor=1280,748
+---- H0 locked-before-enter ----
+[ 146.092] I [输入] 键盘 | 转发 20 次 | 按住 0 | 重复丢弃 0 | 补松 2 | 最后 VK 0x12 mods=0x00 | 最大间隔 28237.6ms
+lines=1205..1216
+SHOT c_host_before_enter ok
+--- f3 Host locked system keys (alt_tab / win / alt_f4) at 21:57:12.327
+alt_tab sent at 21:57:12.984
+STATE after alt_tab : "{\"view\":\"host\",\"mode\":\"使用被控端鼠标\",\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"host\",\"hide\":true},\"lockHint\":\"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放\",\"lockHintClass\":\"lock-hint show\"}"
+fg_after_alt_tab=fg=0x37129E pid=5100 proc=SunMoonLink class=Chrome_WidgetWin_1 rect=672,293..1888,1107 cursor=1280,748
+process alive: 4
+---- after alt_tab ----
+[ 147.684] I input: 系统键捕获转发 vk=0x09（DOWN）
+[ 147.755] I input: 系统键捕获转发 vk=0x09（UP）
+lines=1218..1232
+win sent at 21:57:15.026
+STATE after win : "{\"view\":\"host\",\"mode\":\"使用被控端鼠标\",\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"host\",\"hide\":true},\"lockHint\":\"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放\",\"lockHintClass\":\"lock-hint show\"}"
+fg_after_win=fg=0x37129E pid=5100 proc=SunMoonLink class=Chrome_WidgetWin_1 rect=672,293..1888,1107 cursor=1280,748
+process alive: 4
+---- after win ----
+[ 149.788] I input: 系统键捕获转发 vk=0x5B（DOWN）
+[ 149.869] I input: 系统键捕获转发 vk=0x5B（UP）
+[ 151.092] I [输入] 键盘 | 转发 26 次 | 按住 0 | 重复丢弃 0 | 补松 2 | 最后 VK 0x5B mods=0x00 | 最大间隔 70167.5ms
+lines=1233..1251
+alt_f4 sent at 21:57:17.174
+STATE after alt_f4 : "{\"view\":\"host\",\"mode\":\"使用被控端鼠标\",\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"host\",\"hide\":true},\"lockHint\":\"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放\",\"lockHintClass\":\"lock-hint show\"}"
+fg_after_alt_f4=fg=0x37129E pid=5100 proc=SunMoonLink class=Chrome_WidgetWin_1 rect=672,293..1888,1107 cursor=1280,748
+process alive: 4
+---- after alt_f4 ----
+[ 151.874] I input: 系统键捕获转发 vk=0x73（DOWN）
+[ 151.945] I input: 系统键捕获转发 vk=0x73（UP）
+lines=1252..1265
+SHOT c_host_after_system_keys ok
+--- C1 release: Ctrl+Alt+Enter at 21:57:18.961
+STATE after release: "{\"view\":\"host\",\"mode\":\"使用被控端鼠标\",\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":false,\"released\":true,\"mode\":\"host\",\"hide\":true},\"lockHint\":\"鼠标已释放（使用被控端鼠标档）· 再按 Ctrl+Alt+Enter 或点击画面恢复\",\"lockHintClass\":\"lock-hint show\"}"
+---- C1 release ----
+[ 154.361] I input: 补松 2 个键（快捷键释放鼠标）
+[ 154.398] I input: 本地光标已恢复
+[ 154.398] I input: 退出锁定（Ctrl + Alt + Enter）丢弃余量 0 px
+[ 154.398] I input: 快捷键 Ctrl + Alt + Enter -> 强制释放鼠标（mouseMode=host，本档内不再自动捕获，直到再按一次 Ctrl + Alt + Enter 或点击画面）
+[ 154.398] I input: 系统键捕获 放行本地（mode=2 disp=0 active=1 lock=0 pause=0 watch=0）
+hud mouse=1 keyboard=1 released=1 mode=host hide=1
+[ 154.406] I input: 已发一次绝对位置对齐 1361,1267
+lines=1267..1284
+SHOT c_host_released ok
+--- C2 restore (press again) at 21:57:20.999
+STATE after restore: "{\"view\":\"host\",\"mode\":\"使用被控端鼠标\",\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"host\",\"hide\":true},\"lockHint\":\"鼠标已恢复（使用被控端鼠标档）\",\"lockHintClass\":\"lock-hint show\"}"
+---- C2 restore ----
+[ 156.093] I [输入] 键盘 | 转发 34 次 | 按住 0 | 重复丢弃 0 | 补松 4 | 最后 VK 0x12 mods=0x00 | 最大间隔 70167.5ms
+[ 156.379] I input: 快捷键 Ctrl + Alt + Enter（再次按下） -> 已恢复鼠标（mouseMode=host，清除本档释放标志，恢复自动捕获/绝对发送）
+[ 156.379] I input: 进入捕获 原因=被控端档进入即捕获 行为=absolute-locked 光标回中=否（只加裁剪）
+[ 156.397] I input: 进入锁定 裁剪=680,427 1200x672 光标回中=否（被控端档只加裁剪） 1280,763（按档位决定本机光标可见性）
+[ 156.397] I input: 系统键捕获 生效（mode=2 disp=0 active=1 lock=1 pause=0 watch=0）
+hud mouse=1 keyboard=1 released=0 mode=host hide=1
+[ 156.397] I input: 已发一次绝对位置对齐 1361,1267
+lines=1285..1305
+SHOT c_host_recaptured ok
+--- C3 long press from locked (auto-repeat keydowns, 1200ms) at 21:57:23.015
+held Ctrl+Alt+Enter 1200ms
+STATE after longpress: "{\"view\":\"host\",\"mode\":\"使用被控端鼠标\",\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":false,\"released\":true,\"mode\":\"host\",\"hide\":true},\"lockHint\":\"鼠标已释放（使用被控端鼠标档）· 再按 Ctrl+Alt+Enter 或点击画面恢复\",\"lockHintClass\":\"lock-hint show\"}"
+---- C3 longpress-from-locked ----
+[ 158.413] I input: 补松 2 个键（快捷键释放鼠标）
+[ 158.454] I input: 本地光标已恢复
+[ 158.454] I input: 退出锁定（Ctrl + Alt + Enter）丢弃余量 0 px
+[ 158.454] I input: 快捷键 Ctrl + Alt + Enter -> 强制释放鼠标（mouseMode=host，本档内不再自动捕获，直到再按一次 Ctrl + Alt + Enter 或点击画面）
+[ 158.454] I input: 系统键捕获 放行本地（mode=2 disp=0 active=1 lock=0 pause=0 watch=0）
+hud mouse=1 keyboard=1 released=1 mode=host hide=1
+lines=1306..1327
+SHOT c_host_after_longpress ok
+--- C4 restore via single press then quick double press at 21:57:26.127
+STATE after doublepress: "{\"view\":\"host\",\"mode\":\"使用被控端鼠标\",\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"host\",\"hide\":true},\"lockHint\":\"鼠标已恢复（使用被控端鼠标档）\",\"lockHintClass\":\"lock-hint show\"}"
+---- C4 single-restore-then-doublepress ----
+[ 161.548] I input: 快捷键 Ctrl + Alt + Enter（再次按下） -> 已恢复鼠标（mouseMode=host，清除本档释放标志，恢复自动捕获/绝对发送）
+[ 161.549] I input: 进入捕获 原因=被控端档进入即捕获 行为=absolute-locked 光标回中=否（只加裁剪）
+[ 161.566] I input: 进入锁定 裁剪=680,427 1200x672 光标回中=否（被控端档只加裁剪） 1280,763（按档位决定本机光标可见性）
+[ 161.566] I input: 系统键捕获 生效（mode=2 disp=0 active=1 lock=1 pause=0 watch=0）
+hud mouse=1 keyboard=1 released=0 mode=host hide=1
+[ 161.566] I input: 已发一次绝对位置对齐 1361,1267
+[ 163.289] I input: 补松 2 个键（快捷键释放鼠标）
+[ 163.327] I input: 本地光标已恢复
+[ 163.327] I input: 退出锁定（Ctrl + Alt + Enter）丢弃余量 0 px
+[ 163.327] I input: 快捷键 Ctrl + Alt + Enter -> 强制释放鼠标（mouseMode=host，本档内不再自动捕获，直到再按一次 Ctrl + Alt + Enter 或点击画面）
+[ 163.327] I input: 系统键捕获 放行本地（mode=2 disp=0 active=1 lock=0 pause=0 watch=0）
+hud mouse=1 keyboard=1 released=1 mode=host hide=1
+[ 164.330] I input: 快捷键 Ctrl + Alt + Enter（再次按下） -> 已恢复鼠标（mouseMode=host，清除本档释放标志，恢复自动捕获/绝对发送）
+[ 164.330] I input: 进入捕获 原因=被控端档进入即捕获 行为=absolute-locked 光标回中=否（只加裁剪）
+[ 164.347] I input: 进入锁定 裁剪=680,427 1200x672 光标回中=否（被控端档只加裁剪） 1280,763（按档位决定本机光标可见性）
+[ 164.347] I input: 系统键捕获 生效（mode=2 disp=0 active=1 lock=1 pause=0 watch=0）
+hud mouse=1 keyboard=1 released=0 mode=host hide=1
+[ 164.347] I input: 已发一次绝对位置对齐 1361,1267
+lines=1328..1380
+SHOT c_host_after_doublepress ok

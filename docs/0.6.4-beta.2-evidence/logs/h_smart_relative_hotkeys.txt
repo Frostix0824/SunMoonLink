@@ -1,0 +1,75 @@
+## Smart relative phase prefix=d 2026-12-29 21:59:15 log=C:\Users\26736\AppData\Roaming\SunMoonLink\logs\core-tab2-20261229.log
+{"label":"智能","clicked":"on","before":{"view":"host","mode":"使用被控端鼠标","disp":"窗口","full":false,"hud":{"mouse":true,"keyboard":true,"locked":true,"released":false,"mode":"host","hide":true},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放","lockHintClass":"lock-hint show","clockhint":null},"after":{"view":"host","mode":"智能","disp":"窗口","full":false,"hud":{"mouse":false,"keyboard":true,"locked":false,"released":false,"mode":"smart","hide":false},"lockHint":"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放","lockHintClass":"lock-hint show","clockhint":null}}
+"disp_ok"
+STATE after fullscreen: "{\"view\":\"host\",\"mode\":\"智能\",\"disp\":\"无边框全屏\",\"full\":true,\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"smart\",\"hide\":true},\"lockHint\":\"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放\",\"lockHintClass\":\"lock-hint show\"}"
+target=SunMoonLink pid=5100 ok=True isFg=True
+fg=fg=0xD15B8 pid=5100 proc=SunMoonLink class=Chrome_WidgetWin_1 rect=0,0..2560,1440 cursor=1280,720
+SHOT d_smart_before_click ok
+clicked 1280,720
+STATE after click: "{\"view\":\"host\",\"mode\":\"智能\",\"disp\":\"无边框全屏\",\"full\":true,\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"smart\",\"hide\":true},\"lockHint\":\"鼠标已锁定 · 按 Ctrl+Alt+Enter 释放\",\"lockHintClass\":\"lock-hint show\"}"
+---- D1 relative-locked after click ----
+[  21.089] I [输入] 键盘 | 转发 2 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x12 mods=0x00 | 最大间隔 0.6ms
+lines=332..352
+SHOT d_smart_relative_locked ok
+--- D2 release (Ctrl+Alt+Enter) at 21:59:23.869
+STATE after release: "{\"view\":\"host\",\"mode\":\"智能\",\"disp\":\"无边框全屏\",\"full\":true,\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":false,\"released\":true,\"mode\":\"smart\",\"hide\":false},\"lockHint\":\"鼠标已释放（智能档）· 再按 Ctrl+Alt+Enter 或点击画面恢复\",\"lockHintClass\":\"lock-hint show\"}"
+---- D2 release ----
+[  23.509] I input: 补松 2 个键（快捷键释放鼠标）
+[  23.546] I input: 本地光标已恢复
+[  23.546] I input: 退出锁定（Ctrl + Alt + Enter）丢弃余量 0 px
+[  23.546] I input: 快捷键 Ctrl + Alt + Enter -> 强制释放鼠标（mouseMode=smart，本档内不再自动捕获，直到再按一次 Ctrl + Alt + Enter 或点击画面）
+[  23.546] I input: 系统键捕获 放行本地（mode=2 disp=1 active=1 lock=0 pause=0 watch=0）
+[  23.546] I input: 画面内本机光标 恢复（档位=smart 显示本机箭头=1 智能相对=1 已释放=1 降级=0 能力位=1 激活=1 暂停=0 浮层=0 画面内=1 锁定=0 去抖=0）
+hud mouse=1 keyboard=1 released=1 mode=smart hide=0
+lines=353..370
+SHOT d_smart_released ok
+--- D3 restore (again) at 21:59:26.047
+STATE after restore: "{\"view\":\"host\",\"mode\":\"智能\",\"disp\":\"无边框全屏\",\"full\":true,\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"smart\",\"hide\":true},\"lockHint\":\"鼠标已恢复（智能档）\",\"lockHintClass\":\"lock-hint show\"}"
+---- D3 restore ----
+[  25.650] I input: 快捷键 Ctrl + Alt + Enter（再次按下） -> 已恢复鼠标（mouseMode=smart，清除本档释放标志，恢复自动捕获/绝对发送）
+[  25.650] I input: 进入捕获 原因=智能档相对态 行为=relative-locked 光标回中=是
+[  25.669] I input: 进入锁定 裁剪=0,0 2560x1440 光标回中=是 1280,720（按档位决定本机光标可见性）
+[  25.669] I input: 系统键捕获 生效（mode=2 disp=1 active=1 lock=1 pause=0 watch=0）
+[  25.669] I input: 画面内本机光标 隐藏（档位=smart 显示本机箭头=0 智能相对=1 已释放=0 降级=0 能力位=1 激活=1 暂停=0 浮层=0 画面内=1 锁定=1 去抖=0）
+hud mouse=1 keyboard=1 released=0 mode=smart hide=1
+[  26.087] I [输入] 键盘 | 转发 10 次 | 按住 0 | 重复丢弃 0 | 补松 2 | 最后 VK 0x11 mods=0x00 | 最大间隔 4682.4ms
+lines=372..394
+SHOT d_smart_recaptured ok
+--- D4 long press 1200ms at 21:59:28.185
+held Ctrl+Alt+Enter 1200ms
+STATE after longpress: "{\"view\":\"host\",\"mode\":\"智能\",\"disp\":\"无边框全屏\",\"full\":true,\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":false,\"released\":true,\"mode\":\"smart\",\"hide\":false},\"lockHint\":\"鼠标已释放（智能档）· 再按 Ctrl+Alt+Enter 或点击画面恢复\",\"lockHintClass\":\"lock-hint show\"}"
+---- D4 longpress ----
+[  27.979] I input: 补松 2 个键（快捷键释放鼠标）
+[  28.017] I input: 本地光标已恢复
+[  28.017] I input: 退出锁定（Ctrl + Alt + Enter）丢弃余量 0 px
+[  28.017] I input: 快捷键 Ctrl + Alt + Enter -> 强制释放鼠标（mouseMode=smart，本档内不再自动捕获，直到再按一次 Ctrl + Alt + Enter 或点击画面）
+[  28.017] I input: 系统键捕获 放行本地（mode=2 disp=1 active=1 lock=0 pause=0 watch=0）
+[  28.017] I input: 画面内本机光标 恢复（档位=smart 显示本机箭头=1 智能相对=1 已释放=1 降级=0 能力位=1 激活=1 暂停=0 浮层=0 画面内=1 锁定=0 去抖=0）
+hud mouse=1 keyboard=1 released=1 mode=smart hide=0
+lines=395..419
+SHOT d_smart_after_longpress ok
+--- D5 restore + quick double press at 21:59:31.613
+STATE after doublepress: "{\"view\":\"host\",\"mode\":\"智能\",\"disp\":\"无边框全屏\",\"full\":true,\"hud\":{\"mouse\":true,\"keyboard\":true,\"locked\":true,\"released\":false,\"mode\":\"smart\",\"hide\":true},\"lockHint\":\"鼠标已恢复（智能档）\",\"lockHintClass\":\"lock-hint show\"}"
+---- D5 single-restore-then-doublepress ----
+[  31.087] I [输入] 键盘 | 转发 14 次 | 按住 0 | 重复丢弃 0 | 补松 4 | 最后 VK 0x12 mods=0x00 | 最大间隔 4682.4ms
+[  31.252] I input: 快捷键 Ctrl + Alt + Enter（再次按下） -> 已恢复鼠标（mouseMode=smart，清除本档释放标志，恢复自动捕获/绝对发送）
+[  31.252] I input: 进入捕获 原因=智能档相对态 行为=relative-locked 光标回中=是
+[  31.270] I input: 进入锁定 裁剪=0,0 2560x1440 光标回中=是 1280,720（按档位决定本机光标可见性）
+[  31.270] I input: 系统键捕获 生效（mode=2 disp=1 active=1 lock=1 pause=0 watch=0）
+[  31.270] I input: 画面内本机光标 隐藏（档位=smart 显示本机箭头=0 智能相对=1 已释放=0 降级=0 能力位=1 激活=1 暂停=0 浮层=0 画面内=1 锁定=1 去抖=0）
+hud mouse=1 keyboard=1 released=0 mode=smart hide=1
+[  33.008] I input: 补松 2 个键（快捷键释放鼠标）
+[  33.046] I input: 本地光标已恢复
+[  33.046] I input: 退出锁定（Ctrl + Alt + Enter）丢弃余量 0 px
+[  33.046] I input: 快捷键 Ctrl + Alt + Enter -> 强制释放鼠标（mouseMode=smart，本档内不再自动捕获，直到再按一次 Ctrl + Alt + Enter 或点击画面）
+[  33.046] I input: 系统键捕获 放行本地（mode=2 disp=1 active=1 lock=0 pause=0 watch=0）
+[  33.046] I input: 画面内本机光标 恢复（档位=smart 显示本机箭头=1 智能相对=1 已释放=1 降级=0 能力位=1 激活=1 暂停=0 浮层=0 画面内=1 锁定=0 去抖=0）
+hud mouse=1 keyboard=1 released=1 mode=smart hide=0
+[  34.369] I input: 快捷键 Ctrl + Alt + Enter（再次按下） -> 已恢复鼠标（mouseMode=smart，清除本档释放标志，恢复自动捕获/绝对发送）
+[  34.369] I input: 进入捕获 原因=智能档相对态 行为=relative-locked 光标回中=是
+[  34.387] I input: 进入锁定 裁剪=0,0 2560x1440 光标回中=是 1280,720（按档位决定本机光标可见性）
+[  34.387] I input: 系统键捕获 生效（mode=2 disp=1 active=1 lock=1 pause=0 watch=0）
+[  34.387] I input: 画面内本机光标 隐藏（档位=smart 显示本机箭头=0 智能相对=1 已释放=0 降级=0 能力位=1 激活=1 暂停=0 浮层=0 画面内=1 锁定=1 去抖=0）
+hud mouse=1 keyboard=1 released=0 mode=smart hide=1
+lines=420..474
+SHOT d_smart_after_doublepress ok
