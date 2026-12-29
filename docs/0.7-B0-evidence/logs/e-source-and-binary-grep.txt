@@ -1,0 +1,28 @@
+=== source grep (host repo HEAD+worktree) @ 2026-12-30T01:53:01.7973489+08:00 ===
+PATTERN [vdd_extend] hits=0
+PATTERN [/sml/vdd] hits=0
+PATTERN [VDD-GUARD] hits=0
+PATTERN [session_block_reason] hits=0
+PATTERN [startup_recover] hits=0
+PATTERN [set_session_probe] hits=3
+src/main.cpp:449:  telemetry::set_session_probe([] {
+src/telemetry/telemetry.cpp:1005:  set_session_probe(std::function<std::vector<session_probe_t>()> probe) {
+src/telemetry/telemetry.h:124:  void set_session_probe(std::function<std::vector<session_probe_t>()> probe);
+
+=== binary string scan: build\sunshine.exe ===
+path=D:\dev_fork\Sunshine-Foundation\build\sunshine.exe bytes=311526666 sha256=D93E71BF06233F2CE2D16C630DEC15FE25B4CB01353096886E4C190680F311D6
+OLD [[VDD-GUARD]] ascii_hits=0 utf16_hits=0
+OLD [/sml/vdd/] ascii_hits=0 utf16_hits=0
+OLD [/sml/vdd] ascii_hits=0 utf16_hits=0
+OLD [vdd_extend] ascii_hits=0 utf16_hits=0
+OLD [session_block_reason] ascii_hits=0 utf16_hits=0
+OLD [startup_recover] ascii_hits=0 utf16_hits=0
+OLD [VDD-NEEDS-MANUAL] ascii_hits=0 utf16_hits=0
+OLD [MttVDD.inf] ascii_hits=1 utf16_hits=0
+KEEP [Zako Display Adapter] ascii_hits=1 utf16_hits=0
+KEEP [Root\ZakoVDD] ascii_hits=7 utf16_hits=1
+KEEP [ZakoVDD.inf] ascii_hits=2 utf16_hits=0
+KEEP [[VDD-OWNER]] ascii_hits=1 utf16_hits=0
+KEEP [VDD_PREEXISTING_NOT_OURS] ascii_hits=1 utf16_hits=0
+KEEP [ZakoVDD must be installed] ascii_hits=1 utf16_hits=0
+KEEP [/api/vdd/status] ascii_hits=1 utf16_hits=0

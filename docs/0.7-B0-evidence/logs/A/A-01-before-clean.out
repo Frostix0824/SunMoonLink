@@ -1,0 +1,194 @@
+=== snapshot host=PC-20260803HECV user=PC-20260803HECV\Administrator admin=True time=2026-12-30T01:30:27.0847577+08:00 ===
+--- exe ---
+exe bytes=313322537 sha256=549B886E6883DCB446053F0255D04D7FFDDAFFCF8CB1B9035B9A5E60211DEB3C mtime=2026-12-29T21:41:14.0000000+08:00
+--- services ---
+Name            State   StartMode PathName                                                                     
+----            -----   --------- --------                                                                     
+SunshineService Running Auto      "C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"                         
+SMLVddAssistant Running Auto      "C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe" --service
+--- sunshine.conf ---
+# SunMoonLink host core 的默认配置（安装器首次创建 config 时用）
+# 阶段 A 的 core 已经清空遥测端点，这里只补两件事：关掉遥测同意项、关掉 UPnP 自启
+sunshine_name =
+min_log_level = 2
+upnp = disabled
+system_tray = false
+telemetry_consent = false
+telemetry_errors = false
+# 0.2-02：本机 client.crt 的绝对路径，安装器会自动填写；留空时 GET /sml/client-cert 返回 404
+sml_client_cert = C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+# 0.3-48 卡 2：最后一个视频会话结束（含客户端崩溃、拔网线、被强杀）就由主机自己收尾回 FREE。
+# 关闭时主机只认客户端发来的 /cancel；客户端来不及发（或根本没发）就一直在 BUSY，下一次 /launch 被拒。
+stop_on_last_video_session = true
+
+# 0.4-C：官方音频四键（只把二进制默认值显式写进模板，不改任何行为；取值语义见主机 src/config.cpp）
+# 音频输出设备：留空 = 系统默认播放设备
+audio_sink =
+# 虚拟音频设备（串流建立时切过去采集、主机扬声器静音）：留空 = 沿用默认虚拟 sink 规则
+virtual_sink =
+# 串流音频总开关：true = 开启（官方默认）
+stream_audio = true
+# FEC 冗余比例（0..255）：默认 20，不动
+fec_percentage = 20
+
+--- HKLM SunMoonLink Vdd ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    AddedCertThumbs    REG_SZ    
+    Schema    REG_SZ    1
+    InfName    REG_SZ    MttVDD.inf
+    Stage    REG_SZ    installed
+    DriverVersion    REG_SZ    26.12.3.103
+    PublishedName    REG_SZ    oem7.inf
+    MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\MTT1337\1&33320f0&30&UID256
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0002
+    SettingsCreated    REG_SZ    1
+    SettingsDir    REG_SZ    C:\VirtualDisplayDriver
+    InstalledAt    REG_SZ    2026-12-29T21:47:09+08:00
+--- HKLM SunMoonLink Firewall ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Firewall
+    Rules    REG_MULTI_SZ    SunMoonLink Core (TCP)\0SunMoonLink Core (UDP)
+    Schema    REG_DWORD    0x1
+    RecordedAt    REG_SZ    2026-12-29T21:47:10+08:00
+--- HKLM ZakoTech ---
+HKEY_LOCAL_MACHINE\SOFTWARE\ZakoTech\ZakoDisplayAdapter
+    VDDPATH    REG_SZ    D:\software\Sunshine\config
+--- PnP Display ---
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK                  Zako Display Adapter               ROOT\DISPLAY\0000                                                 
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001                                                 
+Error               Virtual Display Driver             ROOT\DISPLAY\0002
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 status=Unknown problem= name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem18.inf
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 status=OK problem=0 name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem36.inf
+ROOT\DISPLAY\0000 status=OK problem=0 name=Zako Display Adapter hwid=Root\ZakoVDD inf=oem31.inf
+ROOT\DISPLAY\0001 status=OK problem=0 name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem6.inf
+ROOT\DISPLAY\0002 status=Error problem=22 name=Virtual Display Driver hwid=Root\MttVDD inf=oem7.inf
+--- driver store Zako/MTT ---
+Published Name:     oem7.inf
+Original Name:      mttvdd.inf
+Provider Name:      MikeTheTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     12/03/2026 26.12.3.103
+Signer Name:        SignPath Foundation
+---
+Published Name:     oem31.inf
+Original Name:      zakovdd.inf
+Provider Name:      ZakoTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     07/31/2026 100.0.17.2
+Signer Name:        WDKTestCert mohaha,133884961232351780
+---
+driver_store_matches=2
+--- dirs ---
+C:\Program Files\SunMoonLink exists=True
+C:\VirtualDisplayDriver exists=True
+C:\Users\Administrator\AppData\Local\SunMoonLink exists=True
+C:\Users\Administrator\AppData\Roaming\SunMoonLink exists=True
+C:\ProgramData\SunMoonLink exists=True
+--- firewall rules (SunMoonLink) ---
+Rule Name:                            SunMoonLink Core (TCP)
+----------------------------------------------------------------------
+Enabled:                              Yes
+Rule Name:                            SunMoonLink Core (UDP)
+----------------------------------------------------------------------
+Enabled:                              Yes
+--- screens ---
+{
+    "timestamp":  "2026-12-30T01:30:30.4171474+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+
+{
+    "timestamp":  "2026-12-30T01:30:30.7094151+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+screenshot_saved=C:\sml_b0\A-01-before.jpg 2560x1440
+
+--- api vdd status ---
+{"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+
+--- api config ---
+{
+    "display_devices": [
+        {
+            "device_id": "{5a4ae058-e393-5593-8f46-7d02e0010631}",
+            "data": "DISPLAY NAME: \\\\.\\DISPLAY1\nFRIENDLY NAME: H27T22C\nDEVICE STATE: PRIMARY\nHDR STATE: DISABLED"
+        }
+    ],
+    "adapters": [
+        {
+            "name": "AMD Radeon RX 5700"
+        },
+        {
+            "name": "AMD Radeon RX 5700"
+        },
+        {
+            "name": "AMD Radeon RX 5700"
+        },
+        {
+            "name": "Microsoft Basic Render Driver"
+        }
+    ],
+    "status": "true",
+    "platform": "windows",
+    "windows_build": "22631",
+    "version": "2026.1215.000215.4d5d24a6.杂鱼",
+    "stop_on_last_video_session": "true",
+    "telemetry_errors": "false",
+    "stream_audio": "true",
+    "telemetry_consent": "false",
+    "system_tray": "false",
+    "fec_percentage": "20",
+    "upnp": "disabled",
+    "sml_client_cert": "C:\\Users\\Administrator\\AppData\\Local\\SunMoonLink\\client.crt",
+    "min_log_level": "2",
+    "widget_token_configured": "false",
+    "nvidia_vsync": {
+        "supported": "false",
+        "detection_known": "true",
+        "state": "idle",
+        "version": "1"
+    },
+    "active_encoder": "amdvce",
+    "active_hevc_mode": "3",
+    "active_av1_mode": "1",
+    "usb_forwarding_config_version": "1",
+    "pair_name": ""
+}
+

@@ -1,0 +1,177 @@
+﻿[2026-12-30T01:31:14.3453638+08:00] clean start host=PC-20260803HECV user=PC-20260803HECV\Administrator
+[2026-12-30T01:31:14.3523699+08:00] ### kill client processes
+[2026-12-30T01:31:16.4016142+08:00] ### run official uninstaller /S: C:\Program Files\SunMoonLink\Uninstall SunMoonLink.exe
+[2026-12-30T01:31:24.4719128+08:00] uninstaller wait done launcher_exited=True exe_still=False elapsed_ok=True
+[2026-12-30T01:31:24.4819245+08:00] teardown log=C:\ProgramData\SunMoonLink\logs\uninstall-20261230-013120.log
+[2026-12-30T01:31:24.4819245+08:00] ### teardown log key lines
+[2026-12-30 01:31:20] log file: C:\ProgramData\SunMoonLink\logs\uninstall-20261230-013120.log
+[2026-12-30 01:31:20] vdd: record loaded (schema=1 stage=installed device=ROOT\DISPLAY\0002 published=oem7.inf settingsCreated=1)
+[2026-12-30 01:31:20] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&30&UID256): Microsoft PnP 工具
+[2026-12-30 01:31:20] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&30&UID256): 
+[2026-12-30 01:31:20] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&30&UID256): 正在删除设备:          DISPLAY\MTT1337\1&33320f0&30&UID256
+[2026-12-30 01:31:20] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&30&UID256): 已成功删除设备。
+[2026-12-30 01:31:20] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&30&UID256): 
+[2026-12-30 01:31:20] vdd: remove-device(DISPLAY\MTT1337\1&33320f0&30&UID256) rc=0
+[2026-12-30 01:31:20] vdd: remove-device(ROOT\DISPLAY\0002): Microsoft PnP 工具
+[2026-12-30 01:31:20] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-30 01:31:20] vdd: remove-device(ROOT\DISPLAY\0002): 正在删除设备:          ROOT\DISPLAY\0002
+[2026-12-30 01:31:20] vdd: remove-device(ROOT\DISPLAY\0002): 已成功删除设备。
+[2026-12-30 01:31:20] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-30 01:31:20] vdd: remove-device(ROOT\DISPLAY\0002) rc=0
+[2026-12-30 01:31:20] vdd: delete-driver(oem7.inf): Microsoft PnP 工具
+[2026-12-30 01:31:20] vdd: delete-driver(oem7.inf): 
+[2026-12-30 01:31:20] vdd: delete-driver(oem7.inf): 已卸载驱动程序包。
+[2026-12-30 01:31:20] vdd: delete-driver(oem7.inf): 已成功删除驱动程序程序包。
+[2026-12-30 01:31:20] vdd: delete-driver(oem7.inf) rc=0
+[2026-12-30 01:31:20] vdd: no publisher cert recorded, nothing to remove
+[2026-12-30 01:31:20] vdd: settings dir removed: C:\VirtualDisplayDriver
+[2026-12-30 01:31:20] vdd: record removed (HKLM\SOFTWARE\SunMoonLink\Vdd)
+[2026-12-30 01:31:21] ASSERT ok: vdd device absent
+[2026-12-30 01:31:21] ASSERT ok: vdd driver package absent from store
+[2026-12-30 01:31:21] ASSERT ok: vdd settings dir absent
+[2026-12-30 01:31:21] ASSERT ok: vdd record absent
+[2026-12-30 01:31:21] uninstall begin RemoveConfig=False InstallDir=C:\Program Files\SunMoonLink
+[2026-12-30 01:31:21] uninstall mode: silent=/S unattended (upgrade path likely), default keep config
+[2026-12-30 01:31:21] assistant uninstall rc=0 (keep-record: 记录留给驱动卸载用)
+[2026-12-30 01:31:21] ASSERT ok: assistant service absent
+[2026-12-30 01:31:21] ASSERT ok: assistant data dir absent
+[2026-12-30 01:31:22] service SunshineService stopped+deleted (waited=1s stopRc=1062 deleteRc=0)
+[2026-12-30 01:31:22] firewall record loaded (2): SunMoonLink Core (TCP) | SunMoonLink Core (UDP)
+[2026-12-30 01:31:22] firewall enumeration: 642 rules scanned
+[2026-12-30 01:31:22] firewall rules to delete (2):
+[2026-12-30 01:31:23] deleted firewall rule Name={C3E40B2A-C6D7-4F5F-A67E-61DD379F82F0} DisplayName='SunMoonLink Core (TCP)'
+[2026-12-30 01:31:23] deleted firewall rule Name={021621B4-5DE1-4D3B-B779-E491F1789082} DisplayName='SunMoonLink Core (UDP)'
+[2026-12-30 01:31:23] firewall record removed: HKLM\SOFTWARE\SunMoonLink\Firewall
+[2026-12-30 01:31:23] removed after ACL fix: C:\Program Files\SunMoonLink\config\local-auth.token
+[2026-12-30 01:31:23] cleaned regenerable config dir: telemetry
+[2026-12-30 01:31:23] cleaned regenerable config dir: covers
+[2026-12-30 01:31:23] cleaned regenerable config dir: crashes
+[2026-12-30 01:31:23] cleaned regenerable config dir: logs_archive
+[2026-12-30 01:31:23] cleaned regenerable config dir: sparxie
+[2026-12-30 01:31:23] cleaned regenerable config dir: components
+[2026-12-30 01:31:23] kept pairing credentials + user config (reinstall needs no re-pair)
+[2026-12-30 01:31:23] SUMMARY deleted: local-auth.token | startup_guard.json | sunshine.log | sunshine.log.1 | sunshine.log.2 | telemetry\ | covers\ | crashes\ | logs_archive\ | sparxie\ | components\
+[2026-12-30 01:31:23] SUMMARY kept: apps.json | sunshine.conf | sunshine_state.json | credentials | fs-app-facts.json
+[2026-12-30 01:31:23] SUMMARY why: 选了保留配置，保留 apps.json / apps.json.bak-* / sunshine.conf / sunshine_state.json（配对状态）/ credentials（主机身份证书）；客户端私钥同留，重装免重新配对；只清运行产物（令牌、启动守卫、sunshine.log.*、可再生目录）；白名单以外一律不动
+[2026-12-30 01:31:23] appdata cache cleanup pass1: zero-byte removed=8 empty dirs removed=8 (user config kept)
+[2026-12-30 01:31:23] ASSERT ok: config\local-auth.token absent
+[2026-12-30 01:31:23] ASSERT ok: config\startup_guard.json absent
+[2026-12-30 01:31:23] ASSERT ok: config\sparxie (posters/tmp) absent
+[2026-12-30 01:31:23] ASSERT ok: config\components absent
+[2026-12-30 01:31:23] ASSERT ok: %APPDATA%\SunMoonLink has no zero-byte files / empty dirs
+[2026-12-30 01:31:23] uninstall done (all assertions ok) log=C:\ProgramData\SunMoonLink\logs\uninstall-20261230-013120.log
+
+[2026-12-30T01:31:24.4934398+08:00] ### stop+delete leftover services
+service SunshineService absent
+service SMLVddAssistant absent
+
+[2026-12-30T01:31:24.4984449+08:00] ### kill leftover processes again
+[2026-12-30T01:31:25.5130881+08:00] ### zako official helper uninstall
+Removing all VDD device nodes...
+Removing VDD device nodes (1 found)...
+2026-12-30 01:31:26,168 INFO [default] Device and driver removed successfully
+Removing all VDD driver packages...
+VDD_DRIVER_PACKAGE_COUNT=0
+Cleaning VDD files and registry...
+VDD uninstall completed.
+
+[2026-12-30T01:31:26.6759492+08:00] ### manual remove Zako/MTT PnP display devices
+
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001                                                 
+
+
+
+
+[2026-12-30T01:31:30.6848007+08:00] ### manual remove Zako/MTT driver packages from DriverStore
+[2026-12-30T01:31:30.7288418+08:00] ### remove VirtualDisplayDriver dir and Vdd/ZakoTech registry
+C:\VirtualDisplayDriver absent
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:79 char:3
++   & "$sys\reg.exe" delete 'HKLM\SOFTWARE\SunMoonLink\Vdd' /f /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:80 char:3
++   & "$sys\reg.exe" delete 'HKLM\SOFTWARE\ZakoTech' /f /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:81 char:3
++   & "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Vdd' /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:82 char:3
++   & "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Firewall' /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+[2026-12-30T01:31:30.7913998+08:00] ### remove leftover SunMoonLink dirs
+removed C:\Program Files\SunMoonLink
+exists_after C:\Program Files\SunMoonLink = False
+removed C:\ProgramData\SunMoonLink
+exists_after C:\ProgramData\SunMoonLink = False
+removed C:\Users\Administrator\AppData\Local\SunMoonLink
+exists_after C:\Users\Administrator\AppData\Local\SunMoonLink = False
+removed C:\Users\Administrator\AppData\Roaming\SunMoonLink
+exists_after C:\Users\Administrator\AppData\Roaming\SunMoonLink = False
+
+[2026-12-30T01:31:30.8644660+08:00] ### remove firewall rules if present
+
+No rules match the specified criteria.
+
+
+No rules match the specified criteria.
+
+
+[2026-12-30T01:31:30.9445387+08:00] ### final verification
+services:
+
+dirs:
+C:\Program Files\SunMoonLink exists=False
+C:\ProgramData\SunMoonLink exists=False
+C:\Users\Administrator\AppData\Local\SunMoonLink exists=False
+C:\Users\Administrator\AppData\Roaming\SunMoonLink exists=False
+C:\VirtualDisplayDriver exists=False
+PnpDisplay:
+
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001                                                 
+
+
+
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem18.inf
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem36.inf
+ROOT\DISPLAY\0001 hwid=Root\GameViewerIddDriver inf=oem6.inf
+driver store matches:
+reg Vdd/ZakoTech:
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:113 char:3
++   & "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Vdd' /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:114 char:3
++   & "$sys\reg.exe" query 'HKLM\SOFTWARE\ZakoTech' /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+

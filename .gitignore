@@ -126,3 +126,8 @@ tools/vdd-assistant/VddAssistant.exe
 
 # 0.7-A 取证：证据目录日志放行（*.log 全局规则例外）
 !docs/0.7-A-evidence/logs/*.log
+
+# 0.7-B0 证据：构建日志与嵌套证据日志放行（*.log 全局规则例外）
+!docs/0.7-B0-evidence/build/*.log
+!docs/0.7-B0-evidence/logs/*.log
+!docs/0.7-B0-evidence/logs/**/*.log

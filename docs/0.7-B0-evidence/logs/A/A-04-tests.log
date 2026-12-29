@@ -1,0 +1,326 @@
+=== A-machine 0.7-B0 guard/session test @ 2026-12-30T01:37:11.2613065+08:00 ===
+T0 vdd_status: {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+T0 config display_devices: {"device_id":"{5a4ae058-e393-5593-8f46-7d02e0010631}","data":"DISPLAY NAME: \\\\.\\DISPLAY1\nFRIENDLY NAME: H27T22C\nDEVICE STATE: PRIMARY\nHDR STATE: DISABLED"}
+T0 screens: {"timestamp":"2026-12-30T01:37:11.5685148+08:00","host":"PC-20260803HECV","screen_count":1,"screens":[{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":2560,"height":1440,"enumOk":true,"modeWidth":2560,"modeHeight":1440,"hz":180}]}
+
+=== a-state missing ===
+record written: record removed (key absent)
+launch resp: HTTP 200 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="503" status_message="Sunshine could not configure the requested virtual display mode. Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto."><sunshine_auto_recovery_attempted>1</sunshine_auto_recovery_attempted><sunshine_auto_recovery_action>current_display_settings_fallback</sunshine_auto_recovery_action><sunshine_auto_recovery_result>failed</sunshine_auto_recovery_result><sunshine_auto_recovery_detail>The current display settings were kept, but encoder probing still failed.</sunshine_auto_recovery_detail><sunshine_error_code>DISPLAY_MODE_FAILED</sunshine_error_code><sunshine_error_hint>Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto.</sunshine_error_hint><sunshine_recovery_action>review_display_settings</sunshine_recovery_action><sunshine_error_source>display</sunshine_error_source><sunshine_error_stage>display_configuration</sunshine_error_stage><sunshine_recoverable>1</sunshine_recoverable><gamesession>0</gamesession></root>
+--- host log lines ---
+[2026-12-30 01:37:11.790]: Info: Launch request from IP: 127.0.0.1, Port: 2663
+[2026-12-30 01:37:11.796]: Info: VDD HDR luminance source: safe_defaults [max=1000, min=0.001, max-full-frame=1000]
+[2026-12-30 01:37:11.798]: Error: [VDD-OWNER] 拒绝 set session mode：记录缺失（HKLM\SOFTWARE\SunMoonLink\Vdd 不存在）（来源 HKLM\SOFTWARE\SunMoonLink\Vdd）；不创建、不销毁、不改模式、不启用或禁用任何显示设备 [src/display_device/vdd_utils.cpp:260:sml_vdd_target_is_ours]
+[2026-12-30 01:37:11.798]: Error: VDD SETMODES IOCTL failed for 1920x1080@60 [src/display_device/session.cpp:745:update_vdd_resolution]
+[2026-12-30 01:37:11.798]: Error: Failed to update the VDD mode list [src/display_device/session.cpp:501:configure_display]
+[2026-12-30 01:37:11.799]: Warning: Display configuration failed; continuing with current display settings if encoder probing succeeds
+[2026-12-30 01:37:11.801]: Error: Requested output [] could not be resolved for encoder probing [src/video.cpp:5514:probe_encoders]
+[2026-12-30 01:37:11.845]: Info: state: post-write check ok
+[2026-12-30 01:37:12.321]: Info: SMLTick: n=50 clients=1 blocked_ms=0
+[2026-12-30 01:37:13.322]: Info: SMLTick: n=51 clients=1 blocked_ms=0
+vdd_status: {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+screens_count=1 screen_devices=\\.\DISPLAY1
+
+=== a-state old_mtt_no_source ===
+record written: old MTT record no Source (InfName=MttVDD.inf etc)
+launch resp: HTTP 200 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="503" status_message="Sunshine could not configure the requested virtual display mode. Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto."><sunshine_auto_recovery_attempted>1</sunshine_auto_recovery_attempted><sunshine_auto_recovery_action>current_display_settings_fallback</sunshine_auto_recovery_action><sunshine_auto_recovery_result>failed</sunshine_auto_recovery_result><sunshine_auto_recovery_detail>The current display settings were kept, but encoder probing still failed.</sunshine_auto_recovery_detail><sunshine_error_code>DISPLAY_MODE_FAILED</sunshine_error_code><sunshine_error_hint>Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto.</sunshine_error_hint><sunshine_recovery_action>review_display_settings</sunshine_recovery_action><sunshine_error_source>display</sunshine_error_source><sunshine_error_stage>display_configuration</sunshine_error_stage><sunshine_recoverable>1</sunshine_recoverable><gamesession>0</gamesession></root>
+--- host log lines ---
+[2026-12-30 01:37:15.176]: Info: Launch request from IP: 127.0.0.1, Port: 2666
+[2026-12-30 01:37:15.183]: Info: VDD HDR luminance source: safe_defaults [max=1000, min=0.001, max-full-frame=1000]
+[2026-12-30 01:37:15.184]: Error: [VDD-OWNER] 拒绝 set session mode：记录缺少 Source（旧 MTT 记录或未按 0.7-B 契约登记）（来源 HKLM\SOFTWARE\SunMoonLink\Vdd）；不创建、不销毁、不改模式、不启用或禁用任何显示设备 [src/display_device/vdd_utils.cpp:260:sml_vdd_target_is_ours]
+[2026-12-30 01:37:15.184]: Error: VDD SETMODES IOCTL failed for 1920x1080@60 [src/display_device/session.cpp:745:update_vdd_resolution]
+[2026-12-30 01:37:15.184]: Error: Failed to update the VDD mode list [src/display_device/session.cpp:501:configure_display]
+[2026-12-30 01:37:15.186]: Warning: Display configuration failed; continuing with current display settings if encoder probing succeeds
+[2026-12-30 01:37:15.188]: Error: Requested output [] could not be resolved for encoder probing [src/video.cpp:5514:probe_encoders]
+[2026-12-30 01:37:15.255]: Info: state: post-write check ok
+[2026-12-30 01:37:15.324]: Info: SMLTick: n=53 clients=1 blocked_ms=0
+[2026-12-30 01:37:16.324]: Info: SMLTick: n=54 clients=1 blocked_ms=0
+vdd_status: {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+screens_count=1 screen_devices=\\.\DISPLAY1
+
+=== a-state mtt_infname ===
+record written: MTT InfName with otherwise ours-like fields
+launch resp: HTTP 200 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="503" status_message="Sunshine could not configure the requested virtual display mode. Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto."><sunshine_auto_recovery_attempted>1</sunshine_auto_recovery_attempted><sunshine_auto_recovery_action>current_display_settings_fallback</sunshine_auto_recovery_action><sunshine_auto_recovery_result>failed</sunshine_auto_recovery_result><sunshine_auto_recovery_detail>The current display settings were kept, but encoder probing still failed.</sunshine_auto_recovery_detail><sunshine_error_code>DISPLAY_MODE_FAILED</sunshine_error_code><sunshine_error_hint>Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto.</sunshine_error_hint><sunshine_recovery_action>review_display_settings</sunshine_recovery_action><sunshine_error_source>display</sunshine_error_source><sunshine_error_stage>display_configuration</sunshine_error_stage><sunshine_recoverable>1</sunshine_recoverable><gamesession>0</gamesession></root>
+--- host log lines ---
+[2026-12-30 01:37:18.522]: Info: Launch request from IP: 127.0.0.1, Port: 2675
+[2026-12-30 01:37:18.529]: Info: VDD HDR luminance source: safe_defaults [max=1000, min=0.001, max-full-frame=1000]
+[2026-12-30 01:37:18.531]: Error: [VDD-OWNER] 拒绝 set session mode：旧 MTT 记录（InfName=MttVDD.inf HardwareId=Root\ZakoVDD）（来源 HKLM\SOFTWARE\SunMoonLink\Vdd）；不创建、不销毁、不改模式、不启用或禁用任何显示设备 [src/display_device/vdd_utils.cpp:260:sml_vdd_target_is_ours]
+[2026-12-30 01:37:18.531]: Error: VDD SETMODES IOCTL failed for 1920x1080@60 [src/display_device/session.cpp:745:update_vdd_resolution]
+[2026-12-30 01:37:18.531]: Error: Failed to update the VDD mode list [src/display_device/session.cpp:501:configure_display]
+[2026-12-30 01:37:18.533]: Warning: Display configuration failed; continuing with current display settings if encoder probing succeeds
+[2026-12-30 01:37:18.534]: Error: Requested output [] could not be resolved for encoder probing [src/video.cpp:5514:probe_encoders]
+[2026-12-30 01:37:18.568]: Info: state: post-write check ok
+[2026-12-30 01:37:19.327]: Info: SMLTick: n=57 clients=1 blocked_ms=0
+[2026-12-30 01:37:20.327]: Info: SMLTick: n=58 clients=1 blocked_ms=0
+vdd_status: {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+screens_count=1 screen_devices=\\.\DISPLAY1
+
+=== a-state source_external ===
+record written: Source=external record
+launch resp: HTTP 200 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="503" status_message="Sunshine could not configure the requested virtual display mode. Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto."><sunshine_auto_recovery_attempted>1</sunshine_auto_recovery_attempted><sunshine_auto_recovery_action>current_display_settings_fallback</sunshine_auto_recovery_action><sunshine_auto_recovery_result>failed</sunshine_auto_recovery_result><sunshine_auto_recovery_detail>The current display settings were kept, but encoder probing still failed.</sunshine_auto_recovery_detail><sunshine_error_code>DISPLAY_MODE_FAILED</sunshine_error_code><sunshine_error_hint>Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto.</sunshine_error_hint><sunshine_recovery_action>review_display_settings</sunshine_recovery_action><sunshine_error_source>display</sunshine_error_source><sunshine_error_stage>display_configuration</sunshine_error_stage><sunshine_recoverable>1</sunshine_recoverable><gamesession>0</gamesession></root>
+--- host log lines ---
+[2026-12-30 01:37:21.867]: Info: Launch request from IP: 127.0.0.1, Port: 2683
+[2026-12-30 01:37:21.873]: Info: VDD HDR luminance source: safe_defaults [max=1000, min=0.001, max-full-frame=1000]
+[2026-12-30 01:37:21.875]: Error: [VDD-OWNER] 拒绝 set session mode：Source=external（用户自装的同款 ZakoVDD，不属于本程序安装）（来源 HKLM\SOFTWARE\SunMoonLink\Vdd）；不创建、不销毁、不改模式、不启用或禁用任何显示设备 [src/display_device/vdd_utils.cpp:260:sml_vdd_target_is_ours]
+[2026-12-30 01:37:21.875]: Error: VDD SETMODES IOCTL failed for 1920x1080@60 [src/display_device/session.cpp:745:update_vdd_resolution]
+[2026-12-30 01:37:21.875]: Error: Failed to update the VDD mode list [src/display_device/session.cpp:501:configure_display]
+[2026-12-30 01:37:21.876]: Warning: Display configuration failed; continuing with current display settings if encoder probing succeeds
+[2026-12-30 01:37:21.878]: Error: Requested output [] could not be resolved for encoder probing [src/video.cpp:5514:probe_encoders]
+[2026-12-30 01:37:21.880]: Info: state: post-write check ok
+[2026-12-30 01:37:22.328]: Info: SMLTick: n=60 clients=1 blocked_ms=0
+[2026-12-30 01:37:23.329]: Info: SMLTick: n=61 clients=1 blocked_ms=0
+vdd_status: {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+screens_count=1 screen_devices=\\.\DISPLAY1
+
+=== restore ours record before session test ===
+record written: ours full contract (device=ROOT\DISPLAY\0000 version=100.0.18.2)
+
+=== b) ours session test: launch useVdd=1 ===
+launch resp: HTTP 200 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="200"><sessionUrl0>rtsp://127.0.0.1:48010</sessionUrl0><gamesession>1</gamesession></root>
+--- host log lines (launch) ---
+[2026-12-30 01:37:25.737]: Info: Launch request from IP: 127.0.0.1, Port: 2688
+[2026-12-30 01:37:25.744]: Info: VDD HDR luminance source: safe_defaults [max=1000, min=0.001, max-full-frame=1000]
+[2026-12-30 01:37:25.746]: Info: [VDD-OWNER] set session mode 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:25.747]: Info: [VDD-OWNER] set session mode：本机尚无 Zako 显示器（允许准备驱动模式表，不涉及任何既有屏）
+[2026-12-30 01:37:25.747]: Info: VDD live mode list updated via SETMODES: 36 modes; requested 1920x1080@60Hz
+[2026-12-30 01:37:25.748]: Info: VDD会话模式列表更新完成（未写入XML）: 1920x1080@60
+[2026-12-30 01:37:25.749]: Info: 已保存pre-VDD设备列表: 
+DEVICE ID: {5a4ae058-e393-5593-8f46-7d02e0010631}
+DISPLAY NAME: \\.\DISPLAY1
+FRIENDLY NAME: H27T22C
+DEVICE STATE: PRIMARY
+HDR STATE: DISABLED
+[2026-12-30 01:37:25.749]: Info: 创建虚拟显示器...
+[2026-12-30 01:37:25.749]: Info: [VDD-OWNER] create monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:25.753]: Info: 创建虚拟显示器，客户端标识符: 5ECF097F-945F-473A-AF87-FF07DF5A183C, GUID: {4966fc5f-cfad-5c9a-8723-093e32044008}, HDR亮度范围: [1000, 0.001, 1000]
+[2026-12-30 01:37:25.753]: Info: 创建虚拟显示器完成 (IOCTL)
+[2026-12-30 01:37:25.753]: Info: [VDD-OWNER] 已记录本会话创建的虚拟屏（GUID={4966fc5f-cfad-5c9a-8723-093e32044008} identifier=5ECF097F-945F-473A-AF87-FF07DF5A183C）
+[2026-12-30 01:37:25.796]: Info: state: post-write check ok
+[2026-12-30 01:37:25.956]: Info: 成功配置VDD设备: {6d7f567c-d493-5714-8a32-f7d4a408543f}
+[2026-12-30 01:37:25.957]: Info: Session lock check - Locked: false
+[2026-12-30 01:37:25.988]: Info: [VDD-OWNER] set hdr state 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:25.993]: Info: 虚拟显示器HDR状态已是目标状态
+[2026-12-30 01:37:25.993]: Info: Applying configuration to the display device.
+[2026-12-30 01:37:25.993]: Info: VDD mode: topology controlled by the session VDD display stage, only getting current topology metadata
+[2026-12-30 01:37:25.997]: Info: Available display devices: 
+DEVICE ID: {5a4ae058-e393-5593-8f46-7d02e0010631}
+DISPLAY NAME: \\.\DISPLAY1
+FRIENDLY NAME: H27T22C
+DEVICE STATE: PRIMARY
+HDR STATE: DISABLED
+-----------------------
+DEVICE ID: {6d7f567c-d493-5714-8a32-f7d4a408543f}
+DISPLAY NAME: \\.\DISPLAY67
+FRIENDLY NAME: Zako HDR
+DEVICE STATE: ACTIVE
+HDR STATE: DISABLED
+[2026-12-30 01:37:25.998]: Info: VDD mode: using pre-saved initial topology (physical displays) instead of current VDD-only topology
+[2026-12-30 01:37:25.999]: Info: Changing display modes to: 
+{5a4ae058-e393-5593-8f46-7d02e0010631} -> 2560x1440x180
+{6d7f567c-d493-5714-8a32-f7d4a408543f} -> 1920x1080x60
+[2026-12-30 01:37:26.060]: Info: 检测到HDR切换操作，等待其他显示器操作稳定...
+[2026-12-30 01:37:26.063]: Info: Changing hdr states to: 
+{5a4ae058-e393-5593-8f46-7d02e0010631} -> DISABLED
+{6d7f567c-d493-5714-8a32-f7d4a408543f} -> DISABLED
+[2026-12-30 01:37:26.068]: Info: Display device configuration applied.
+[2026-12-30 01:37:26.093]: Info: Probing encoders: the last probe did not succeed
+[2026-12-30 01:37:26.093]: Info: Testing for available encoders - Errors during this phase can be ignored (测试可用编码器 - 此阶段的错误可以忽略)
+[2026-12-30 01:37:26.093]: Info: Trying encoder [nvenc]
+[2026-12-30 01:37:26.093]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-30 01:37:26.172]: Info: Device Description : AMD Radeon RX 5700, Vendor ID: 0x00001002, Device ID: 0x0000731F, Video Mem: 8151 MiB, Feature Level: 0x0000B100, Capture: 1920x1080, Offset: 2560x0
+[2026-12-30 01:37:26.172]: Info: HAGS: disabled, GPU priority: realtime
+[2026-12-30 01:37:26.172]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 8, Luminance: 0.0014/1015.27/1015.27 nits
+[2026-12-30 01:37:26.172]: Info: Capture gamma: sRGB (G22)
+[2026-12-30 01:37:26.176]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-30 01:37:26.176]: Info: Windows SDR reference white: 80 nits
+[2026-12-30 01:37:26.178]: Info: Encoder [nvenc] is not supported on this GPU
+[2026-12-30 01:37:26.186]: Info: Trying encoder [vulkan]
+[2026-12-30 01:37:26.186]: Info: Encoder [vulkan] failed
+[2026-12-30 01:37:26.187]: Info: Trying encoder [quicksync]
+[2026-12-30 01:37:26.187]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-30 01:37:26.250]: Info: Device Description : AMD Radeon RX 5700, Vendor ID: 0x00001002, Device ID: 0x0000731F, Video Mem: 8151 MiB, Feature Level: 0x0000B100, Capture: 1920x1080, Offset: 2560x0
+[2026-12-30 01:37:26.251]: Info: HAGS: disabled, GPU priority: realtime
+[2026-12-30 01:37:26.251]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 8, Luminance: 0.0014/1015.27/1015.27 nits
+[2026-12-30 01:37:26.251]: Info: Capture gamma: sRGB (G22)
+[2026-12-30 01:37:26.254]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-30 01:37:26.254]: Info: Windows SDR reference white: 80 nits
+[2026-12-30 01:37:26.255]: Info: Encoder [quicksync] is not supported on this GPU
+[2026-12-30 01:37:26.265]: Info: Trying encoder [amdvce]
+[2026-12-30 01:37:26.265]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-30 01:37:26.330]: Info: SMLTick: n=64 clients=1 blocked_ms=0
+[2026-12-30 01:37:26.337]: Info: Device Description : AMD Radeon RX 5700, Vendor ID: 0x00001002, Device ID: 0x0000731F, Video Mem: 8151 MiB, Feature Level: 0x0000B100, Capture: 1920x1080, Offset: 2560x0
+[2026-12-30 01:37:26.337]: Info: HAGS: disabled, GPU priority: realtime
+[2026-12-30 01:37:26.337]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 8, Luminance: 0.0014/1015.27/1015.27 nits
+[2026-12-30 01:37:26.337]: Info: Capture gamma: sRGB (G22)
+[2026-12-30 01:37:26.338]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-30 01:37:26.338]: Info: Windows SDR reference white: 80 nits
+[2026-12-30 01:37:26.340]: Info: Creating encoder [h264_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: JPEG
+[2026-12-30 01:37:26.360]: Info: AMF runtime version: 1.4.37.0
+[2026-12-30 01:37:26.368]: Info: AMF: QUERY_TIMEOUT supported (value=1)
+[2026-12-30 01:37:26.368]: Info: AMF: standalone H.264 encoder created (1920x1080 @ 60fps, LTR=0, slices=1)
+[2026-12-30 01:37:26.389]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: JPEG
+[2026-12-30 01:37:26.411]: Info: AMF runtime version: 1.4.37.0
+[2026-12-30 01:37:26.417]: Info: AMF: HEVC GOP 240 frames (requested -1; -1=driver default, 0=on-demand refresh)
+[2026-12-30 01:37:26.417]: Info: AMF: QUERY_TIMEOUT supported (value=1)
+[2026-12-30 01:37:26.417]: Info: AMF: standalone HEVC encoder created (1920x1080 @ 60fps, LTR=0, slices=1)
+[2026-12-30 01:37:26.439]: Info: Creating encoder [av1_amf], Color coding: SDR (Rec. 601), Color depth: 8-bit, Color range: JPEG
+[2026-12-30 01:37:26.460]: Info: AMF runtime version: 1.4.37.0
+[2026-12-30 01:37:26.464]: Error: AMF: CreateComponent failed for codec 2, error: 30 [src/amf/amf_d3d11.cpp:712:create_encoder]
+[2026-12-30 01:37:26.476]: Info: Running in service mode, using DDX capture (WGC not available in services)
+[2026-12-30 01:37:26.535]: Info: Device Description : AMD Radeon RX 5700, Vendor ID: 0x00001002, Device ID: 0x0000731F, Video Mem: 8151 MiB, Feature Level: 0x0000B100, Capture: 1920x1080, Offset: 2560x0
+[2026-12-30 01:37:26.535]: Info: HAGS: disabled, GPU priority: realtime
+[2026-12-30 01:37:26.535]: Info: HDR: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, Bits: 8, Luminance: 0.0014/1015.27/1015.27 nits
+[2026-12-30 01:37:26.535]: Info: Capture gamma: sRGB (G22)
+[2026-12-30 01:37:26.535]: Info: Desktop resolution [1920x1080], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [60Hz], Requested frame rate [60fps]
+[2026-12-30 01:37:26.536]: Info: Windows SDR reference white: 80 nits
+[2026-12-30 01:37:26.537]: Info: Creating encoder [hevc_amf], Color coding: SDR (Rec. 601), Color depth: 10-bit, Color range: MPEG
+[2026-12-30 01:37:26.562]: Info: HDR luminance analyzer initialized (two-pass): 1920x1080, analysis 1920x1080, 8160 groups (120x68), interval 1/4, staging: 1044 bytes
+[2026-12-30 01:37:26.562]: Info: AMF runtime version: 1.4.37.0
+[2026-12-30 01:37:26.570]: Info: AMF: HEVC GOP 240 frames (requested -1; -1=driver default, 0=on-demand refresh)
+[2026-12-30 01:37:26.570]: Info: AMF: QUERY_TIMEOUT supported (value=1)
+[2026-12-30 01:37:26.571]: Info: AMF: standalone HEVC encoder created (1920x1080 @ 60fps, LTR=0, slices=1)
+[2026-12-30 01:37:26.602]: Info: Ignore any errors, Encoder testing completed (忽略任何错误，编码器测试完成)
+[2026-12-30 01:37:26.602]: Info: Found H.264 encoder: h264_amf [amdvce]
+[2026-12-30 01:37:26.602]: Info: Found HEVC encoder: hevc_amf [amdvce]
+[2026-12-30 01:37:26.602]: Info: Mouse mode set to: auto
+[2026-12-30 01:37:26.602]: Info: Gamepad mode set to: global
+[2026-12-30 01:37:26.603]: Info: Mouse mode set to: auto
+[2026-12-30 01:37:26.603]: Info: Gamepad mode set to: global
+[2026-12-30 01:37:26.603]: Info: Executing [Desktop]
+[2026-12-30 01:37:26.603]: Info: Launch timing: display and encoder setup 864 ms, application start 1 ms, total before the answer 865 ms
+[2026-12-30 01:37:27.331]: Info: SMLTick: n=65 clients=1 blocked_ms=0
+[2026-12-30 01:37:28.332]: Info: SMLTick: n=66 clients=1 blocked_ms=0
+[2026-12-30 01:37:29.333]: Info: SMLTick: n=67 clients=1 blocked_ms=0
+T1 vdd_status: {"control_available":true,"installed":true,"monitor_active":true,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+T1 screens: {"timestamp":"2026-12-30T01:37:29.8820038+08:00","host":"PC-20260803HECV","screen_count":2,"screens":[{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":2560,"height":1440,"enumOk":true,"modeWidth":2560,"modeHeight":1440,"hz":180},{"device":"\\\\.\\DISPLAY67","primary":false,"x":2560,"y":0,"width":1920,"height":1080,"enumOk":true,"modeWidth":1920,"modeHeight":1080,"hz":60}]}
+T1 config display_devices: [{"device_id":"{5a4ae058-e393-5593-8f46-7d02e0010631}","data":"DISPLAY NAME: \\\\.\\DISPLAY1\nFRIENDLY NAME: H27T22C\nDEVICE STATE: PRIMARY\nHDR STATE: DISABLED"},{"device_id":"{6d7f567c-d493-5714-8a32-f7d4a408543f}","data":"DISPLAY NAME: \\\\.\\DISPLAY67\nFRIENDLY NAME: Zako HDR\nDEVICE STATE: ACTIVE\nHDR STATE: DISABLED"}]
+waiting 12s for launch ticket ping_timeout(10s) before /cancel
+cancel resp: HTTP 200 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="200"><cancel>1</cancel></root>
+--- host log lines (cancel/restore) ---
+[2026-12-30 01:37:42.058]: Info: Cancel request from IP: 127.0.0.1, Port: 2729
+[2026-12-30 01:37:42.058]: Info: Global app cancel accepted; stopping all streaming sessions asynchronously
+[2026-12-30 01:37:42.059]: Info: Mouse mode set to: auto
+[2026-12-30 01:37:42.059]: Info: Gamepad mode set to: global
+[2026-12-30 01:37:42.061]: Info: 非常驻模式，销毁VDD
+[2026-12-30 01:37:42.063]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:42.233]: Info: 销毁虚拟显示器完成 (IOCTL)
+[2026-12-30 01:37:42.233]: Info: [VDD-OWNER] 已销毁本会话创建的虚拟屏并清除会话创建状态
+[2026-12-30 01:37:42.340]: Info: SMLTick: n=80 clients=1 blocked_ms=0
+[2026-12-30 01:37:43.340]: Info: SMLTick: n=81 clients=1 blocked_ms=0
+[2026-12-30 01:37:43.735]: Info: Session lock check - Locked: false
+[2026-12-30 01:37:43.737]: Info: 正在恢复显示设备设置 (原因: 串流结束)
+[2026-12-30 01:37:43.742]: Info: Removed VDD devices from persistent topology (VDD may have been destroyed)
+[2026-12-30 01:37:43.743]: Info: Changing back the HDR states to: 
+{5a4ae058-e393-5593-8f46-7d02e0010631} -> DISABLED
+[2026-12-30 01:37:43.743]: Info: Changing back the display modes to: 
+{5a4ae058-e393-5593-8f46-7d02e0010631} -> 2560x1440x180
+[2026-12-30 01:37:43.745]: Info: Changing display topology back to: [[{5a4ae058-e393-5593-8f46-7d02e0010631}]]
+[2026-12-30 01:37:43.745]: Info: 显示设备配置已恢复
+[2026-12-30 01:37:43.745]: Info: Global app cancel cleanup finished
+[2026-12-30 01:37:44.340]: Info: SMLTick: n=82 clients=1 blocked_ms=0
+[2026-12-30 01:37:45.341]: Info: SMLTick: n=83 clients=1 blocked_ms=0
+[2026-12-30 01:37:46.342]: Info: SMLTick: n=84 clients=1 blocked_ms=0
+[2026-12-30 01:37:47.343]: Info: SMLTick: n=85 clients=1 blocked_ms=0
+[2026-12-30 01:37:48.344]: Info: SMLTick: n=86 clients=1 blocked_ms=0
+T2 vdd_status: {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+T2 screens: {"timestamp":"2026-12-30T01:37:49.3278419+08:00","host":"PC-20260803HECV","screen_count":1,"screens":[{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":2560,"height":1440,"enumOk":true,"modeWidth":2560,"modeHeight":1440,"hz":180}]}
+T2 config display_devices: {"device_id":"{5a4ae058-e393-5593-8f46-7d02e0010631}","data":"DISPLAY NAME: \\\\.\\DISPLAY1\nFRIENDLY NAME: H27T22C\nDEVICE STATE: PRIMARY\nHDR STATE: DISABLED"}
+
+=== e) legacy /sml/vdd/* routes (with paired cert) ===
+/sml/vdd/status -> HTTP 404 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="404"/>
+/sml/vdd/prepare -> HTTP 404 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="404"/>
+/sml/vdd/confirm -> HTTP 404 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="404"/>
+/sml/vdd/clear-manual -> HTTP 404 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="404"/>
+/sml/vdd/restore -> HTTP 404 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="404"/>
+/sml/vdd/beat -> HTTP 404 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="404"/>
+/sml/vdd/client-restore -> HTTP 404 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="404"/>
+official /api/vdd/status: {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+
+=== c) external pre-existing Zako monitor ===
+external vddctl CREATEMONITOR: iface=\\?\root#display#0000#{da9f8c2b-7e4f-49a1-9d4e-6f2b0e1a0c4d} result=success command=CREATEMONITOR
+after external create vdd_status: {"control_available":true,"installed":true,"monitor_active":true,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+screens after external create: {"timestamp":"2026-12-30T01:37:54.6808361+08:00","host":"PC-20260803HECV","screen_count":2,"screens":[{"device":"\\\\.\\DISPLAY67","primary":false,"x":2560,"y":0,"width":1920,"height":1080,"enumOk":true,"modeWidth":1920,"modeHeight":1080,"hz":60},{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":2560,"height":1440,"enumOk":true,"modeWidth":2560,"modeHeight":1440,"hz":180}]}
+launch with pre-existing Zako monitor resp: HTTP 200 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="503" status_message="Sunshine could not configure the requested virtual display mode. Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto."><sunshine_auto_recovery_attempted>1</sunshine_auto_recovery_attempted><sunshine_auto_recovery_action>current_display_settings_fallback</sunshine_auto_recovery_action><sunshine_auto_recovery_result>failed</sunshine_auto_recovery_result><sunshine_auto_recovery_detail>The current display settings were kept, but encoder probing still failed.</sunshine_auto_recovery_detail><sunshine_error_code>DISPLAY_MODE_FAILED</sunshine_error_code><sunshine_error_hint>Choose a resolution and refresh rate supported by the virtual display, or set resolution and FPS to Auto.</sunshine_error_hint><sunshine_recovery_action>review_display_settings</sunshine_recovery_action><sunshine_error_source>display</sunshine_error_source><sunshine_error_stage>display_configuration</sunshine_error_stage><sunshine_recoverable>1</sunshine_recoverable><gamesession>0</gamesession></root>
+--- host log lines (pre-existing guard) ---
+[2026-12-30 01:37:54.837]: Info: Launch request from IP: 127.0.0.1, Port: 2743
+[2026-12-30 01:37:54.843]: Info: VDD HDR luminance source: safe_defaults [max=1000, min=0.001, max-full-frame=1000]
+[2026-12-30 01:37:54.845]: Info: Rebuilding VDD to refresh session identity or HDR luminance capabilities (identity:  -> 5ECF097F-945F-473A-AF87-FF07DF5A183C, HDR capabilities changed: true)
+[2026-12-30 01:37:54.845]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:54.845]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 01:37:54.905]: Info: state: post-write check ok
+[2026-12-30 01:37:55.346]: Info: [VDD-OWNER] set session mode 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:55.347]: Info: SMLTick: n=93 clients=1 blocked_ms=0
+[2026-12-30 01:37:55.348]: Warning: [VDD-OWNER] 拒绝 set session mode：目标 Zako 显示器不是本会话创建的（本进程尚未创建过虚拟屏）；不接管、不销毁、不改模式
+[2026-12-30 01:37:55.348]: Error: VDD SETMODES IOCTL failed for 1920x1080@60 [src/display_device/session.cpp:745:update_vdd_resolution]
+[2026-12-30 01:37:55.348]: Error: Failed to update the VDD mode list [src/display_device/session.cpp:501:configure_display]
+[2026-12-30 01:37:55.351]: Info: 检测到异常残留的 VDD（无 persistent_data），清理 VDD
+[2026-12-30 01:37:55.351]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:55.351]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 01:37:56.347]: Info: SMLTick: n=94 clients=1 blocked_ms=0
+[2026-12-30 01:37:56.351]: Warning: Display configuration failed; continuing with current display settings if encoder probing succeeds
+[2026-12-30 01:37:56.355]: Error: Requested output [{6d7f567c-d493-5714-8a32-f7d4a408543f}] could not be resolved for encoder probing [src/video.cpp:5514:probe_encoders]
+[2026-12-30 01:37:56.357]: Info: 检测到异常残留的 VDD（无 persistent_data），清理 VDD
+[2026-12-30 01:37:56.358]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:56.358]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 01:37:57.348]: Info: SMLTick: n=95 clients=1 blocked_ms=0
+[2026-12-30 01:37:58.348]: Info: SMLTick: n=96 clients=1 blocked_ms=0
+[2026-12-30 01:37:59.349]: Info: SMLTick: n=97 clients=1 blocked_ms=0
+[2026-12-30 01:38:00.349]: Info: SMLTick: n=98 clients=1 blocked_ms=0
+after launch attempt vdd_status: {"control_available":true,"installed":true,"monitor_active":true,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+screens after launch attempt: {"timestamp":"2026-12-30T01:38:00.6456284+08:00","host":"PC-20260803HECV","screen_count":2,"screens":[{"device":"\\\\.\\DISPLAY67","primary":false,"x":2560,"y":0,"width":1920,"height":1080,"enumOk":true,"modeWidth":1920,"modeHeight":1080,"hz":60},{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":2560,"height":1440,"enumOk":true,"modeWidth":2560,"modeHeight":1440,"hz":180}]}
+cancel resp: HTTP 200 :: <?xml version="1.0" encoding="utf-8"?>
+<root status_code="200"><cancel>1</cancel></root>
+after cancel vdd_status: {"control_available":true,"installed":true,"monitor_active":true,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+screens after cancel: {"timestamp":"2026-12-30T01:38:06.0676959+08:00","host":"PC-20260803HECV","screen_count":2,"screens":[{"device":"\\\\.\\DISPLAY67","primary":false,"x":2560,"y":0,"width":1920,"height":1080,"enumOk":true,"modeWidth":1920,"modeHeight":1080,"hz":60},{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":2560,"height":1440,"enumOk":true,"modeWidth":2560,"modeHeight":1440,"hz":180}]}
+--- log lines after cancel ---
+[2026-12-30 01:37:54.837]: Info: Launch request from IP: 127.0.0.1, Port: 2743
+[2026-12-30 01:37:54.843]: Info: VDD HDR luminance source: safe_defaults [max=1000, min=0.001, max-full-frame=1000]
+[2026-12-30 01:37:54.845]: Info: Rebuilding VDD to refresh session identity or HDR luminance capabilities (identity:  -> 5ECF097F-945F-473A-AF87-FF07DF5A183C, HDR capabilities changed: true)
+[2026-12-30 01:37:54.845]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:54.845]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 01:37:54.905]: Info: state: post-write check ok
+[2026-12-30 01:37:55.346]: Info: [VDD-OWNER] set session mode 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:55.347]: Info: SMLTick: n=93 clients=1 blocked_ms=0
+[2026-12-30 01:37:55.348]: Warning: [VDD-OWNER] 拒绝 set session mode：目标 Zako 显示器不是本会话创建的（本进程尚未创建过虚拟屏）；不接管、不销毁、不改模式
+[2026-12-30 01:37:55.348]: Error: VDD SETMODES IOCTL failed for 1920x1080@60 [src/display_device/session.cpp:745:update_vdd_resolution]
+[2026-12-30 01:37:55.348]: Error: Failed to update the VDD mode list [src/display_device/session.cpp:501:configure_display]
+[2026-12-30 01:37:55.351]: Info: 检测到异常残留的 VDD（无 persistent_data），清理 VDD
+[2026-12-30 01:37:55.351]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:55.351]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 01:37:56.347]: Info: SMLTick: n=94 clients=1 blocked_ms=0
+[2026-12-30 01:37:56.351]: Warning: Display configuration failed; continuing with current display settings if encoder probing succeeds
+[2026-12-30 01:37:56.355]: Error: Requested output [{6d7f567c-d493-5714-8a32-f7d4a408543f}] could not be resolved for encoder probing [src/video.cpp:5514:probe_encoders]
+[2026-12-30 01:37:56.357]: Info: 检测到异常残留的 VDD（无 persistent_data），清理 VDD
+[2026-12-30 01:37:56.358]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:37:56.358]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 01:37:57.348]: Info: SMLTick: n=95 clients=1 blocked_ms=0
+[2026-12-30 01:37:58.348]: Info: SMLTick: n=96 clients=1 blocked_ms=0
+[2026-12-30 01:37:59.349]: Info: SMLTick: n=97 clients=1 blocked_ms=0
+[2026-12-30 01:38:00.349]: Info: SMLTick: n=98 clients=1 blocked_ms=0
+[2026-12-30 01:38:00.798]: Info: Cancel request from IP: 127.0.0.1, Port: 2746
+[2026-12-30 01:38:00.798]: Info: Global app cancel accepted; stopping all streaming sessions asynchronously
+[2026-12-30 01:38:00.800]: Info: 检测到异常残留的 VDD（无 persistent_data），清理 VDD
+[2026-12-30 01:38:00.800]: Info: [VDD-OWNER] destroy monitor 判据通过: Stage=installed Source=ours Driver=ZakoVDD HardwareId=Root\ZakoVDD InfName=ZakoVDD.inf DeviceInstanceId=ROOT\DISPLAY\0000 DriverVersion=100.0.18.2 适配器=Root\ZakoVDD 健康且 ping 通（记录来源 HKLM\SOFTWARE\SunMoonLink\Vdd）
+[2026-12-30 01:38:00.800]: Warning: [VDD-OWNER] 拒绝 destroy monitor：本会话没有创建过该虚拟屏（本进程尚未创建过虚拟屏）；不执行 DESTROYMONITOR，不改模式、不接管
+[2026-12-30 01:38:01.349]: Info: SMLTick: n=99 clients=1 blocked_ms=0
+[2026-12-30 01:38:01.801]: Info: Global app cancel cleanup finished
+[2026-12-30 01:38:02.350]: Info: SMLTick: n=100 clients=1 blocked_ms=0
+[2026-12-30 01:38:03.351]: Info: SMLTick: n=101 clients=1 blocked_ms=0
+[2026-12-30 01:38:04.352]: Info: SMLTick: n=102 clients=1 blocked_ms=0
+[2026-12-30 01:38:05.352]: Info: SMLTick: n=103 clients=1 blocked_ms=0
+external cleanup vddctl DESTROYMONITOR: iface=\\?\root#display#0000#{da9f8c2b-7e4f-49a1-9d4e-6f2b0e1a0c4d} result=success command=DESTROYMONITOR
+after external cleanup vdd_status: {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+screens after external cleanup: {"timestamp":"2026-12-30T01:38:11.2925497+08:00","host":"PC-20260803HECV","screen_count":1,"screens":[{"device":"\\\\.\\DISPLAY1","primary":true,"x":0,"y":0,"width":2560,"height":1440,"enumOk":true,"modeWidth":2560,"modeHeight":1440,"hz":180}]}

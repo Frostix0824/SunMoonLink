@@ -1,0 +1,32 @@
+=== FROSTIX 0.7-B0 final exe swap @ 2026-12-30T01:53:55.0162700+08:00 ===
+before_installed_bytes=311525638 before_installed_sha256=644B9F32061A47ABE06090CB778F0579E5599101597EDCD7C9F39634AF1D7384
+target_build_bytes=311526666 target_build_sha256=D93E71BF06233F2CE2D16C630DEC15FE25B4CB01353096886E4C190680F311D6
+backup_true_0.4-49_bytes=313322537 sha256=549B886E6883DCB446053F0255D04D7FFDDAFFCF8CB1B9035B9A5E60211DEB3C
+--- stop service ---
+SERVICE_NAME: SunshineService 
+        TYPE               : 10  WIN32_OWN_PROCESS  
+        STATE              : 3  STOP_PENDING 
+                                (NOT_STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x7530
+service_after_stop=Stopped
+copied_installed_bytes=311526666 sha256=D93E71BF06233F2CE2D16C630DEC15FE25B4CB01353096886E4C190680F311D6
+--- start service ---
+SERVICE_NAME: SunshineService 
+        TYPE               : 10  WIN32_OWN_PROCESS  
+        STATE              : 2  START_PENDING 
+                                (NOT_STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+        PID                : 20360
+        FLAGS              :
+service_after_start=Running
+processes:
+ProcessId Name            ExecutablePath
+--------- ----            --------------
+    20360 sunshinesvc.exe C:\Program Files\SunMoonLink\tools\sunshinesvc.exe
+    12056 sunshine.exe    C:\Program Files\SunMoonLink\Sunshine.exe

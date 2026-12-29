@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "release-0.4-49",
-  "activeWhy": "0.4.1 第二段：修 b 项主机还原判据 —— 原设备只有 state==DEVICE_STATE_ACTIVE 才算可用，禁用的原设备不再调 SetDefaultEndpoint 后把 S_OK 当成功；默认不在我方 sink 上时只有我方 sink 与原设备都可用且默认落在可用非我方设备才算用户主动改走，其余（我方 sink 消失、原设备禁用/消失）进等待保留状态；SetDefaultEndpoint 后逐角色回读并用 all_default_roles_match 复核，不匹配记 readback_mismatch、不清状态、不打 ok。上一份 release-0.4-48、release-0.3-48 原样保留。",
-  "updatedAt": "2026-12-27",
+  "active": "release-0.4-50",
+  "activeWhy": "0.7-B0：主机守卫改为只认随包 ZakoVDD（记录键契约 Stage=installed/Source=ours/Driver=ZakoVDD/HardwareId=Root\\ZakoVDD/InfName=ZakoVDD.inf + 健康且 ping 通的 Root\\ZakoVDD 适配器），不再凭旧 MTT 记录或创建前枚举 Zako 显示器判定；只销毁/改模式本会话创建的 Zako 屏，既存外部 Zako 屏拒绝接管；旧 /sml/vdd/* 七条路由与 sml/vdd_extend.* 退场，旧 vdd_* 配置键忽略告警，旧 MTT output_name 回退主显示器。上一份 release-0.4-49 原样保留。",
+  "updatedAt": "2026-12-30",
   "entries": [
+    {
+      "id": "release-0.4-50",
+      "applicableVersion": "0.4-50 虚拟屏按会话创建/释放（只认随包 ZakoVDD + 只销毁本会话创建的屏，旧 /sml/vdd 退场）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 311526666,
+      "sha256": "D93E71BF06233F2CE2D16C630DEC15FE25B4CB01353096886E4C190680F311D6",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.4-50",
+        "versionStamp": "2026.1230.011804.ea6c47c5.杂鱼（构建 configure 时基线 ea6c47c5，提交后未重跑 configure；勿用版本串识别内核）",
+        "commit": "5e9826d1a2e9edf64be1eeedab7f25abd47b6db3",
+        "commitRepo": "Sunshine-Foundation（sml-base：0.7-B0 只认随包 ZakoVDD、只销毁本会话创建的虚拟屏、旧 /sml/vdd 与 vdd_extend 退场，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-30 01:36:15",
+        "copiedIntoRepo": "2026-12-30 02:05"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；相对 release-0.4-49 改 src/display_device/vdd_utils.cpp/.h、src/nvhttp.cpp、src/main.cpp、src/config.cpp、src/display_device/parsed_config.cpp、cmake/sources/host.cmake，删除 src/sml/vdd_extend.cpp/.h：拆除旧 [VDD-GUARD] 守卫（不再认 HKLM\\SOFTWARE\\SunMoonLink\\Vdd 旧 MTT 记录、不再要求创建前枚举到 Zako 显示器），改为 [VDD-OWNER] 新判据（记录键契约 + 健康 Root\\ZakoVDD 适配器 + vdd_ioctl ping；Source=external/缺失/旧 MTT 记录一律拒绝且不创建、不销毁、不改模式、不启停设备）；本会话创建记录 created+identifier+guid，destroy/destroy_nolog/模式/拓扑/HDR/prep 均校验本会话创建，既存非本会话 Zako 屏拒绝接管；删除旧 /sml/vdd/{status,prepare,confirm,clear-manual,restore,beat,client-restore} 七条路由与 session_block_reason、set_session_probe 注入；H4 忽略旧 vdd_* 配置键并告警、旧 MTT friendly name 回退主屏；未动解码/编码/音频/输入/FEC/489xx/管理面/配对/Electron 外壳，保留官方 /api/vdd/status 等官方接口。"
+      },
+      "evidence": "与 D:\\dev_fork\\Sunshine-Foundation 在 5e9826d1a2e9edf64be1eeedab7f25abd47b6db3 的 build\\sunshine.exe 同 size 同 SHA256（311,526,666 / D93E71BF…F311D6）；构建日志 docs/0.7-B0-evidence/build/host-050-build2.log；验收与三机读数见 docs/0.7-B0-evidence/结论.md。"
+    },
     {
       "id": "release-0.4-49",
       "applicableVersion": "0.4-49 还原判据区分设备消失与用户改走，设后回读确认",

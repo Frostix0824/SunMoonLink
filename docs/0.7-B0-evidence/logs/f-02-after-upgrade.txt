@@ -1,0 +1,192 @@
+﻿=== FROSTIX 0.7-B0 f upgrade AFTER @ 2026-12-30T01:28:42.8760430+08:00 ===
+
+===== exe @ 2026-12-30T01:28:42.8760430+08:00 =====
+exe=C:\Program Files\SunMoonLink\sunshine.exe bytes=311525638 mtime=2026-12-30T01:19:13.7974266+08:00 sha256=644B9F32061A47ABE06090CB778F0579E5599101597EDCD7C9F39634AF1D7384
+
+===== services @ 2026-12-30T01:28:43.1727347+08:00 =====
+Name            State   StartMode PathName                                                                     
+----            -----   --------- --------                                                                     
+SunshineService Running Auto      "C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"                         
+SMLVddAssistant Running Auto      "C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe" --service
+
+===== sunshine.conf @ 2026-12-30T01:28:43.5251176+08:00 =====
+fec_percentage = 20
+min_log_level = 2
+output_name = {f8eb32ab-e556-5015-b383-2f2dbbcc08b3}
+sml_client_cert = C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+stop_on_last_video_session = true
+stream_audio = true
+system_tray = false
+telemetry_consent = false
+telemetry_errors = false
+upnp = disabled
+
+
+===== HKLM Vdd record @ 2026-12-30T01:28:43.5261163+08:00 =====
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    AddedCertThumbs    REG_MULTI_SZ    7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32\04EFC31460C619ECAE59C1BCE2C008036D94C84B8
+    Schema    REG_SZ    1
+    InfName    REG_SZ    MttVDD.inf
+    Stage    REG_SZ    installed
+    DriverVersion    REG_SZ    26.12.3.103
+    PublishedName    REG_SZ    oem83.inf
+    MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\MTT1337\1&33320f0&41&UID256
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0002
+    SettingsCreated    REG_SZ    1
+    SettingsDir    REG_SZ    C:\VirtualDisplayDriver
+    InstalledAt    REG_SZ    2026-12-29T21:43:15+08:00
+
+===== HKLM ZakoTech @ 2026-12-30T01:28:43.5463507+08:00 =====
+HKEY_LOCAL_MACHINE\SOFTWARE\ZakoTech\ZakoDisplayAdapter
+    VDDPATH    REG_SZ    D:\software\Sunshine\config
+
+===== PnP Display @ 2026-12-30T01:28:43.5657474+08:00 =====
+Status ProblemCode FriendlyName                       InstanceId                                                   
+------ ----------- ------------                       ----------                                                   
+OK                 NVIDIA GeForce RTX 4060 Laptop GPU PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA&REV_A1\4&D0BDF66&0&0009
+OK                 Zako Display Adapter               ROOT\DISPLAY\0000                                            
+OK                 GameViewer Virtual Display Adapter ROOT\DISPLAY\0001                                            
+Error              Virtual Display Driver             ROOT\DISPLAY\0002
+
+===== PnP display hardware ids / parent @ 2026-12-30T01:28:43.9629812+08:00 =====
+PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA&REV_A1\4&D0BDF66&0&0009 status=OK problem= name=NVIDIA GeForce RTX 4060 Laptop GPU hwid=PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA&REV_A1,PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA,PCI\VEN_10DE&DEV_28E0&CC_030000,PCI\VEN_10DE&DEV_28E0&CC_0300 inf=oem60.inf
+ROOT\DISPLAY\0000 status=OK problem= name=Zako Display Adapter hwid=Root\ZakoVDD inf=oem80.inf
+ROOT\DISPLAY\0001 status=OK problem= name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem2.inf
+ROOT\DISPLAY\0002 status=Error problem= name=Virtual Display Driver hwid=Root\MttVDD inf=oem83.inf
+
+===== driver store Zako/MTT @ 2026-12-30T01:28:47.4350193+08:00 =====
+Published Name:     oem14.inf
+Original Name:      zakovirtualmouse.inf
+Provider Name:      AlkaidLab
+Class Name:         HIDClass
+Class GUID:         {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Driver Version:     06/04/2026 10.17.39.409
+Signer Name:        WDKTestCert runneradmin,134250418721461222
+---
+Published Name:     oem83.inf
+Original Name:      mttvdd.inf
+Provider Name:      MikeTheTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     12/03/2026 26.12.3.103
+Signer Name:        SignPath Foundation
+---
+Published Name:     oem82.inf
+Original Name:      mttvdd.inf
+Provider Name:      MikeTheTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     12/24/2024 11.30.4.434
+Signer Name:        SignPath Foundation
+---
+Published Name:     oem80.inf
+Original Name:      zakovdd.inf
+Provider Name:      ZakoTech
+Class Name:         Display
+Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+Class Version:      2.0
+Driver Version:     10/27/2026 100.0.18.2
+Signer Name:        WDKTestCert mohaha,133884961232351780
+---
+
+===== screens json @ 2026-12-30T01:28:47.5197018+08:00 =====
+{
+    "timestamp":  "2026-12-30T01:28:49.0865909+08:00",
+    "host":  "FROSTIX",
+    "screen_count":  2,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    },
+                    {
+                        "device":  "\\\\.\\DISPLAY2",
+                        "primary":  false,
+                        "x":  -2560,
+                        "y":  0,
+                        "width":  1707,
+                        "height":  1067,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1600,
+                        "hz":  180
+                    }
+                ]
+}
+
+
+===== api vdd status @ 2026-12-30T01:28:49.1994813+08:00 =====
+{"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+
+
+--- api config ---
+{
+    "display_devices": [
+        {
+            "device_id": "{01b1941b-215c-5aee-9e2f-195a315c6fa6}",
+            "data": "DISPLAY NAME: \\\\.\\DISPLAY2\nFRIENDLY NAME: \\\\.\\DISPLAY2\nDEVICE STATE: ACTIVE\nHDR STATE: DISABLED"
+        },
+        {
+            "device_id": "{3081e562-6e76-5a81-8922-a8eb5dc90f50}",
+            "data": "DISPLAY NAME: \\\\.\\DISPLAY1\nFRIENDLY NAME: H27T22S\nDEVICE STATE: PRIMARY\nHDR STATE: DISABLED"
+        }
+    ],
+    "adapters": [
+        {
+            "name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+        },
+        {
+            "name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+        },
+        {
+            "name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+        },
+        {
+            "name": "Microsoft Basic Render Driver"
+        }
+    ],
+    "status": "true",
+    "platform": "windows",
+    "windows_build": "22631",
+    "version": "2026.1230.011804.ea6c47c5.杂鱼",
+    "telemetry_errors": "false",
+    "system_tray": "false",
+    "telemetry_consent": "false",
+    "stream_audio": "true",
+    "stop_on_last_video_session": "true",
+    "output_name": "{f8eb32ab-e556-5015-b383-2f2dbbcc08b3}",
+    "sml_client_cert": "C:\\Users\\26736\\AppData\\Local\\SunMoonLink\\client.crt",
+    "min_log_level": "2",
+    "upnp": "disabled",
+    "fec_percentage": "20",
+    "widget_token_configured": "false",
+    "nvidia_vsync": {
+        "supported": "true",
+        "detection_known": "true",
+        "state": "idle",
+        "version": "1"
+    },
+    "active_encoder": "nvenc",
+    "active_hevc_mode": "3",
+    "active_av1_mode": "3",
+    "usb_forwarding_config_version": "1",
+    "pair_name": ""
+}
+
+
+===== sunshine.log startup and VDD/display lines @ 2026-12-30T01:28:49.2728027+08:00 =====
+[2026-12-30 01:28:34.947]: Info: Sunshine version: 2026.1230.011804.ea6c47c5.杂鱼
+[2026-12-30 01:28:34.948]: Info: Modified config settings: {"fec_percentage": "20", "upnp": "disabled", "min_log_level": "2", "sml_client_cert": "C:\Users\26736\AppData\Local\SunMoonLink\client.crt", "output_name": "{f8eb32ab-e556-5015-b383-2f2dbbcc08b3}", "stop_on_last_video_session": "true", "stream_audio": "true", "telemetry_consent": "false", "system_tray": "false", "telemetry_errors": "false"}
+[2026-12-30 01:28:35.816]: Info: Desktop resolution [2560x1440], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [180Hz], Requested frame rate [60fps]
+[2026-12-30 01:28:36.275]: Info: Desktop resolution [2560x1440], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [180Hz], Requested frame rate [60fps]
+[2026-12-30 01:28:36.472]: Warning: NvEnc: gpu doesn't support YUV444 encode, format: 1048576, encode_guid_support: AV1, NVENCAPI_VERSION: 16777229

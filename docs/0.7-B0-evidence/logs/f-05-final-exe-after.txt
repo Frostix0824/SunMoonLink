@@ -1,0 +1,60 @@
+=== FROSTIX 0.7-B0 final exe AFTER snapshot @ 2026-12-30T01:54:05.5185609+08:00 ===
+exe_bytes=311526666 sha256=D93E71BF06233F2CE2D16C630DEC15FE25B4CB01353096886E4C190680F311D6
+services:
+Name            State   StartMode PathName
+----            -----   --------- --------
+SunshineService Running Auto      "C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"
+SMLVddAssistant Running Auto      "C:\Program Files\SunMoonLink\tools\vdd-assistant\VddAssistant.exe" --service
+sunshine.conf:
+fec_percentage = 20
+min_log_level = 2
+output_name = {f8eb32ab-e556-5015-b383-2f2dbbcc08b3}
+sml_client_cert = C:\Users\26736\AppData\Local\SunMoonLink\client.crt
+stop_on_last_video_session = true
+stream_audio = true
+system_tray = false
+telemetry_consent = false
+telemetry_errors = false
+upnp = disabled
+HKLM Vdd record:
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    AddedCertThumbs    REG_MULTI_SZ    7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32\04EFC31460C619ECAE59C1BCE2C008036D94C84B8
+    Schema    REG_SZ    1
+    InfName    REG_SZ    MttVDD.inf
+    Stage    REG_SZ    installed
+    DriverVersion    REG_SZ    26.12.3.103
+    PublishedName    REG_SZ    oem83.inf
+    MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\MTT1337\1&33320f0&41&UID256
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0002
+    SettingsCreated    REG_SZ    1
+    SettingsDir    REG_SZ    C:\VirtualDisplayDriver
+    InstalledAt    REG_SZ    2026-12-29T21:43:15+08:00
+C:\VirtualDisplayDriver present=True
+Name             Length LastWriteTime
+----             ------ -------------
+vdd_settings.xml   7772 2026.12.29 21:41:14
+PnP Display:
+Status ProblemCode FriendlyName                       InstanceId
+------ ----------- ------------                       ----------
+OK                 NVIDIA GeForce RTX 4060 Laptop GPU PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA&REV_A1\4&D0BDF66&0&0009
+OK                 Zako Display Adapter               ROOT\DISPLAY\0000
+OK                 GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+Error              Virtual Display Driver             ROOT\DISPLAY\0002
+api /api/vdd/status:
+{"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+api /api/config regex fields:
+    "display_devices": [
+            "device_id": "{01b1941b-215c-5aee-9e2f-195a315c6fa6}",
+            "data": "DISPLAY NAME: \\\\.\\DISPLAY2\nFRIENDLY NAME: \\\\.\\DISPLAY2\nDEVICE STATE: ACTIVE\nHDR STATE: DISABLED"
+            "device_id": "{3081e562-6e76-5a81-8922-a8eb5dc90f50}",
+            "data": "DISPLAY NAME: \\\\.\\DISPLAY1\nFRIENDLY NAME: H27T22S\nDEVICE STATE: PRIMARY\nHDR STATE: DISABLED"
+    "version": "2026.1230.011804.ea6c47c5.杂鱼",
+    "output_name": "{f8eb32ab-e556-5015-b383-2f2dbbcc08b3}",
+        "version": "1"
+    "usb_forwarding_config_version": "1",
+sunshine.log startup/display lines:
+[2026-12-30 01:53:57.520]: Info: Sunshine version: 2026.1230.011804.ea6c47c5.杂鱼
+[2026-12-30 01:53:57.543]: Info: Modified config settings: {"fec_percentage": "20", "upnp": "disabled", "min_log_level": "2", "sml_client_cert": "C:\Users\26736\AppData\Local\SunMoonLink\client.crt", "output_name": "{f8eb32ab-e556-5015-b383-2f2dbbcc08b3}", "stop_on_last_video_session": "true", "stream_audio": "true", "telemetry_consent": "false", "system_tray": "false", "telemetry_errors": "false"}
+[2026-12-30 01:53:58.316]: Info: Desktop resolution [2560x1440], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [180Hz], Requested frame rate [60fps]
+[2026-12-30 01:53:58.746]: Info: Desktop resolution [2560x1440], Desktop format [DXGI_FORMAT_B8G8R8A8_UNORM], Display refresh rate [180Hz], Requested frame rate [60fps]
+[2026-12-30 01:53:58.883]: Warning: NvEnc: gpu doesn't support YUV444 encode, format: 1048576, encode_guid_support: AV1, NVENCAPI_VERSION: 16777229
