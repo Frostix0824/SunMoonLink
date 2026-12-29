@@ -1689,7 +1689,9 @@ function pushRenderHud(sess) {
     locked: !!sess.lockState,
     // 0.6.4-A：hud 行尾追加字段（released/mode），给界面画「已释放 / 已恢复」HUD 提示（含档位）
     released: !!(sess.hud && sess.hud.released),
-    mode: (sess.hud && sess.hud.mode) || ''
+    mode: (sess.hud && sess.hud.mode) || '',
+    // 0.6.4-B：画面内本机箭头隐藏态（core 去抖后的最终判定），给全屏浮层窗压住系统箭头
+    hide: !!(sess.hud && sess.hud.hide)
   });
 }
 
@@ -3329,14 +3331,16 @@ function registerIpc() {
         const line = sess.hudBuf.slice(0, nl).trim();
         sess.hudBuf = sess.hudBuf.slice(nl + 1);
         // 0.6.4-A：既有字段 mouse/keyboard 格式不动，行尾可追加 released=<0|1> mode=<client|host|smart>；
+        // 0.6.4-B：行尾再追加 hide=<0|1>（画面内本机箭头隐藏态，全屏浮层窗据此把自身光标设为 none）。
         // 老格式（没有行尾字段）也兼容。
-        const m = /^hud mouse=(\d) keyboard=(\d)(?: released=(\d) mode=(client|host|smart))?$/.exec(line);
+        const m = /^hud mouse=(\d) keyboard=(\d)(?: released=(\d) mode=(client|host|smart))?(?: hide=(\d))?$/.exec(line);
         if (m) {
           sess.hud = {
             mouse: m[1] === '1',
             keyboard: m[2] === '1',
             released: m[3] === '1',
-            mode: m[4] || ''
+            mode: m[4] || '',
+            hide: m[5] === '1'
           };
           pushRenderHud(sess);
         }

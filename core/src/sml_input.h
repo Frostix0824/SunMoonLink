@@ -224,6 +224,7 @@ private:
     bool hudKb_ = false;      // 上一次推给界面的键盘态
     bool hudReleased_ = false; // 0.6.4-A：上一次推给界面的「本档已释放」态（追加在 hud 行尾）
     int hudMode_ = -1;         // 0.6.4-A：上一次推给界面的档位（0=client 1=host 2=smart）
+    bool hudHide_ = false;     // 0.6.4-B：上一次推给界面的「画面内本机箭头隐藏」态（hud 行尾 hide=，给全屏浮层窗）
 
     HANDLE wake_ = nullptr;
     HANDLE ready_ = nullptr;
@@ -269,6 +270,10 @@ private:
     HHOOK kbHook_ = nullptr;
     bool hideCursorPosted_ = false;
     double lastModeLogMs_ = 0.0;
+    // 0.6.4-B：s1 修复——chromeOver_ 进入沿去抖（input 线程）与透明光标周期重设计时。
+    double chromeOverSinceMs_ = 0.0;
+    bool chromeOverDebounced_ = false;
+    double lastCursorReassertMs_ = 0.0;
 
     mutable std::mutex stMu_;
     Stats st_;

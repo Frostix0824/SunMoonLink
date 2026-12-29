@@ -9,6 +9,9 @@
 <style>
   html, body { margin:0; padding:0; width:100%; height:100%; background:transparent; overflow:hidden;
     font-family:"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif; user-select:none; }
+  /* 0.6.4-B：画面内本机箭头应隐藏时（Host 档 / 智能相对态 / 智能降级），本窗自身光标设 none，
+     不再在转发 pointermove 时把系统光标换回箭头，避免与 core 透明光标打架造成箭头闪现。 */
+  html.hidecur, html.hidecur body, html.hidecur body * { cursor:none !important; }
   .fstat { position:absolute; display:none; align-items:center; gap:10px; height:32px; padding:0 12px;
     box-sizing:border-box; border-radius:10px; background:rgba(14,18,26,.72);
     border:1px solid rgba(255,255,255,.10); color:#dfe7f5; font-size:12px; white-space:nowrap;
@@ -137,6 +140,7 @@
     if(!s) return;
     st = s;
     document.body.classList.toggle('compact', !!s.compact);
+    document.documentElement.classList.toggle('hidecur', !!s.hideCursor);
     // 状态栏
     statEl.classList.toggle('show', !!s.statFull && !s.compact);
     statEl.style.opacity = String((Number(s.statFullOp) || 50) / 100);

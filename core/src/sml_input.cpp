@@ -49,6 +49,14 @@ const uint32_t kHostCursorFeatureCursorShape = 0x40u;
 const int kHostCursorFailMax = 3;
 const double kHostCursorFailWindowMs = 1500.0;
 
+// 0.6.4-B：s1 修复——全屏浮层(chromeOver_)去抖与透明光标周期重设。
+// 快速划过全屏 chromeWin 的悬浮球/状态栏时 chromeOver_ 会瞬时翻真几个 ms，旧逻辑立刻恢复箭头造成闪现；
+// 改为连续为真 >=180ms 才算「在浮层上」；离开立即恢复隐藏。其它使用 chromeOver_ 的瞬间量语义不变。
+const double kChromeOverDebounceMs = 180.0;
+// 全屏时顶层透明 chromeWin 转发 pointermove 会让系统把光标设回标准箭头，与画面窗的透明光标打架；
+// 隐藏档位下每隔一个采样周期(8ms)重设一次透明光标，把闪现压到不可见。
+const double kCursorReassertMs = 8.0;
+
 struct ButtonMap {
     unsigned short down;
     unsigned short up;
@@ -1043,31 +1051,8 @@ void InputPump::Tick() {
         }
     }
 
-    // 界面状态提示：网页层在窗口失焦时收不到鼠标事件（rAF 被节流），所以"鼠标能不能操作"
-    // 只能在这里算好推上去。两态分开：mouse = 光标在画面里（能操作）；
-    // keyboard = 键盘在转发（0.6.4-A：窗口前台 Active() 或画面可用 MouseCanAct()，不再只认前台）。
-    // 0.6.4-A：原有两个字段格式不动，只在行尾追加 released=<0|1> mode=<client|host|smart>，
-    // 给界面画「已释放 / 已恢复」HUD 反馈（含当前档位）。
-    {
-        const bool mouseOk = MouseCanAct();
-        // 0.6.4-D：keyboard = 键盘放行判据 KeyboardAllowed()（窗口前台 Active()，或兜底口径的
-        // 前台为空/桌面/任务栏/本程序；前台是第三方应用恒为 0）。MouseCanAct 不再参与键盘。
-        const bool kbOk = KeyboardAllowed();
-        const bool releasedNow = userReleasedInMode_;
-        const int mmNow = mouseMode_.load();
-        if (mouseOk != hudMouse_ || kbOk != hudKb_ || releasedNow != hudReleased_ ||
-            mmNow != hudMode_) {
-            hudMouse_ = mouseOk;
-            hudKb_ = kbOk;
-            hudReleased_ = releasedNow;
-            hudMode_ = mmNow;
-            std::printf("hud mouse=%d keyboard=%d released=%d mode=%s\n", mouseOk ? 1 : 0,
-                        kbOk ? 1 : 0, releasedNow ? 1 : 0,
-                        mmNow == (int)MouseMode::Smart ? "smart"
-                        : (mmNow == (int)MouseMode::Host ? "host" : "client"));
-            std::fflush(stdout);
-        }
-    }
+    // 0.6.4-B：本机光标隐藏态（hide=）随 hud 行一起推给界面，全屏浮层窗据此把自身 CSS 光标设为 none，
+    // 避免透明置顶 chromeWin 在 pointermove 时把系统光标换回箭头（见本拍下方 hud 输出块）。
 
     // 0.6-B1：应用来自主进程的配置（切换即生效，不重连）。
     // 0.6.2-D1 档位→行为映射：
@@ -1287,18 +1272,68 @@ void InputPump::Tick() {
         const bool smartDegraded = !hostCursorCapable_ || hostCursorDegraded_;
         const bool hideLocal = !clientSem || (mmNow == (int)MouseMode::Smart && smartDegraded);
         const bool inPic = lockApplied_.load() || MouseCanAct();
-        const bool allowed = hideLocal && Active() && !(paused_ && paused_->load()) && !chromeOver_.load() &&
+        // 0.6.4-B：s1 修复——chromeOver_ 进入沿去抖 180ms（离开立即生效）。
+        // 只在隐藏判定里用去抖后的值；OnMove/OnButtons 仍读原始 chromeOver_（瞬时量语义不变）。
+        const bool chromeRaw = chromeOver_.load();
+        if (!chromeRaw) {
+            chromeOverSinceMs_ = 0.0;
+            chromeOverDebounced_ = false;
+        } else if (chromeOverSinceMs_ <= 0.0) {
+            chromeOverSinceMs_ = now;
+            chromeOverDebounced_ = false;
+        } else if (!chromeOverDebounced_ && now - chromeOverSinceMs_ >= kChromeOverDebounceMs) {
+            chromeOverDebounced_ = true;
+        }
+        const bool chromeBlock = chromeOverDebounced_;
+        const bool allowed = hideLocal && Active() && !(paused_ && paused_->load()) && !chromeBlock &&
                              overlay_ && IsWindowVisible(overlay_) && inPic;
         if (allowed != g_hidePictureCursor.load()) {
             g_hidePictureCursor.store(allowed);
-            LOGI("input: 画面内本机光标 %s（档位=%s 显示本机箭头=%d 智能相对=%d 已释放=%d 降级=%d 能力位=%d 激活=%d 暂停=%d 浮层=%d 画面内=%d 锁定=%d）",
+            LOGI("input: 画面内本机光标 %s（档位=%s 显示本机箭头=%d 智能相对=%d 已释放=%d 降级=%d 能力位=%d 激活=%d 暂停=%d 浮层=%d 画面内=%d 锁定=%d 去抖=%d）",
                  allowed ? "隐藏" : "恢复",
                  mmNow == (int)MouseMode::Smart ? "smart" : (mmNow == (int)MouseMode::Host ? "host" : "client"),
                  clientSem ? 1 : 0, smartRelative_.load() ? 1 : 0, userReleasedInMode_ ? 1 : 0,
                  smartDegraded ? 1 : 0, hostCursorCapable_ ? 1 : 0, Active() ? 1 : 0,
-                 (paused_ && paused_->load()) ? 1 : 0, chromeOver_.load() ? 1 : 0, inPic ? 1 : 0,
-                 lockApplied_.load() ? 1 : 0);
+                 (paused_ && paused_->load()) ? 1 : 0, chromeRaw ? 1 : 0, inPic ? 1 : 0,
+                 lockApplied_.load() ? 1 : 0, chromeBlock ? 1 : 0);
             if (overlay_) PostMessageW(overlay_, WM_SETCURSOR, (WPARAM)overlay_, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+            lastCursorReassertMs_ = now;
+        }
+        // 0.6.4-B：s1 修复（机制二）——应隐藏且光标在画面内时周期性重设透明光标，压制全屏 chromeWin 把光标换回箭头。
+        if (allowed && overlay_ && now - lastCursorReassertMs_ >= kCursorReassertMs) {
+            lastCursorReassertMs_ = now;
+            PostMessageW(overlay_, WM_SETCURSOR, (WPARAM)overlay_, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+        }
+    }
+
+    // 界面状态提示：网页层在窗口失焦时收不到鼠标事件（rAF 被节流），所以"鼠标能不能操作"
+    // 只能在这里算好推上去。两态分开：mouse = 光标在画面里（能操作）；
+    // keyboard = 键盘在转发（0.6.4-A：窗口前台 Active() 或画面可用 MouseCanAct()，不再只认前台）。
+    // 0.6.4-A：原有两个字段格式不动，只在行尾追加 released=<0|1> mode=<client|host|smart>，
+    // 给界面画「已释放 / 已恢复」HUD 反馈（含当前档位）。
+    // 0.6.4-B：行尾再追加 hide=<0|1>（画面上本机箭头是否应隐藏，取本拍去抖后的 g_hidePictureCursor），
+    // 供全屏浮层窗 chromeWin 在隐藏档位下把自身 CSS 光标设为 none，压住它把系统光标换回箭头。
+    {
+        const bool mouseOk = MouseCanAct();
+        // 0.6.4-D：keyboard = 键盘放行判据 KeyboardAllowed()（窗口前台 Active()，或兜底口径的
+        // 前台为空/桌面/任务栏/本程序；前台是第三方应用恒为 0）。MouseCanAct 不再参与键盘。
+        const bool kbOk = KeyboardAllowed();
+        const bool releasedNow = userReleasedInMode_;
+        const int mmNow = mouseMode_.load();
+        const bool hideNow = g_hidePictureCursor.load();
+        if (mouseOk != hudMouse_ || kbOk != hudKb_ || releasedNow != hudReleased_ ||
+            mmNow != hudMode_ || hideNow != hudHide_) {
+            hudMouse_ = mouseOk;
+            hudKb_ = kbOk;
+            hudReleased_ = releasedNow;
+            hudMode_ = mmNow;
+            hudHide_ = hideNow;
+            std::printf("hud mouse=%d keyboard=%d released=%d mode=%s hide=%d\n", mouseOk ? 1 : 0,
+                        kbOk ? 1 : 0, releasedNow ? 1 : 0,
+                        mmNow == (int)MouseMode::Smart ? "smart"
+                        : (mmNow == (int)MouseMode::Host ? "host" : "client"),
+                        hideNow ? 1 : 0);
+            std::fflush(stdout);
         }
     }
 

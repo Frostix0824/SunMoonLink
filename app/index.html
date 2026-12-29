@@ -2325,8 +2325,9 @@ const swR = (k,on)=>`<button class="switch ${on?'on':''}" data-act="rtog" data-k
 const seg = (k,opts,val,unsup)=>{ unsup = unsup || {}; return `<div class="seg">${opts.map(o=>{ const why = unsup[o]; return `<button class="${o===val?'on':''}" data-act="seg" data-key="${k}" data-val="${o}"${why ? ` disabled title="${why}"` : ''}><span>${o}</span></button>`; }).join('')}</div>`; };
 /* 0.6-B1：键值分离的分段按钮（显示中文文案，落盘存枚举值，如 CSK_OFF/CSK_FULLSCREEN/CSK_ALWAYS）。 */
 const segKV = (k,pairs,val)=>{ return `<div class="seg">${pairs.map(([v,t])=>`<button class="${v===val?'on':''}" data-act="seg" data-key="${k}" data-val="${v}"><span>${t}</span></button>`).join('')}</div>`; };
-/* 0.6-B1 鼠标三档：设置页与串流菜单共用同一个配置键 opts.mouseMode；默认「智能」。 */
-const MOUSE_MODE_LIST = ['智能','使用被控端鼠标','使用主控端鼠标'];
+/* 0.6-B1 鼠标三档：设置页与串流菜单共用同一个配置键 opts.mouseMode；默认「智能」。
+   0.6.4-B：按钮顺序对调为 智能 → 使用主控端鼠标 → 使用被控端鼠标（说明文案同步对齐）。 */
+const MOUSE_MODE_LIST = ['智能','使用主控端鼠标','使用被控端鼠标'];
 const SYSKEYS_PAIRS = [['CSK_OFF','关'],['CSK_FULLSCREEN','全屏'],['CSK_ALWAYS','总是']];
 function mouseModeCur(){
   const m = String(opt('mouseMode','智能'));
@@ -2711,7 +2712,7 @@ const SET_DEFS = {
   `},
 
   mouse:{ n:'鼠标', ic:'i-mouse', d:'指针模式', t:'', body:()=>`
-    ${row('鼠标模式','智能：默认只显示本机箭头、点哪控制哪；判定为游戏场景时切成相对移动并隐藏所有箭头；判不出回落只显示本机箭头。<br>使用被控端鼠标：只显示被控端箭头，鼠标锁定在画面内，点哪控制哪。<br>使用主控端鼠标：只显示本机箭头，不锁定，可移出画面，跟手不受网络延迟影响。', segKV('mouseMode', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur()))}
+    ${row('鼠标模式','智能：默认只显示本机箭头、点哪控制哪；判定为游戏场景时切成相对移动并隐藏所有箭头；判不出回落只显示本机箭头。<br>使用主控端鼠标：只显示本机箭头，不锁定，可移出画面，跟手不受网络延迟影响。<br>使用被控端鼠标：只显示被控端箭头，鼠标锁定在画面内，点哪控制哪。', segKV('mouseMode', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur()))}
   `},
 
   keyboard:{ n:'键盘', ic:'i-keyboard', d:'系统快捷键捕获', t:'', body:()=>`
@@ -3017,7 +3018,7 @@ const RSUB = {
   /* ---- 外设 ---- */
   mouse: () => `<div class="mt">鼠标</div>
     ${rChipsKV('鼠标模式', MOUSE_MODE_LIST.map(m=>[m,m]), mouseModeCur(), 'mouseMode')}
-    ${rHint('智能：默认只显示本机箭头、点哪控制哪；判定为游戏场景时切成相对移动并隐藏所有箭头；判不出回落只显示本机箭头。<br>使用被控端鼠标：只显示被控端箭头，鼠标锁定在画面内，点哪控制哪。<br>使用主控端鼠标：只显示本机箭头，不锁定，可移出画面，跟手不受网络延迟影响。')}`,
+    ${rHint('智能：默认只显示本机箭头、点哪控制哪；判定为游戏场景时切成相对移动并隐藏所有箭头；判不出回落只显示本机箭头。<br>使用主控端鼠标：只显示本机箭头，不锁定，可移出画面，跟手不受网络延迟影响。<br>使用被控端鼠标：只显示被控端箭头，鼠标锁定在画面内，点哪控制哪。')}`,
 
   keyboard: () => `<div class="mt">键盘</div>
     ${rChipsKV('捕获系统快捷键', SYSKEYS_PAIRS, sysKeysCur(), 'captureSysKeysMode')}
@@ -3283,6 +3284,7 @@ function syncChrome(){
   /* V6b V2 B1：「真全屏会被原生 core 画面盖住」——页面里那条 #videoReconnectNotice 在全屏下看不见，
      所以同一个 VIDEO.notice 也交给浮层窗画（chrome.html 的 cnotice）。只传当前活动标签那一条。 */
   const cur = curTab();
+  const curS = cur ? sessOf(cur.id) : null;
   const noticeShown = !!VIDEO.notice &&
     (VIDEO.noticeTabId == null || !cur || VIDEO.noticeTabId === cur.id) ? VIDEO.notice : '';
   api.sync({
@@ -3300,7 +3302,9 @@ function syncChrome(){
     ballMenu: !!S.ballMenu && !!(S.full && S.remote),
     name: txt('rName') || '当前会话',
     mode: VIDEO.notice || txt('rMode') || '',
-    time: txt('rTime') || '00:00:00'
+    time: txt('rTime') || '00:00:00',
+    // 0.6.4-B：画面内本机箭头应隐藏时，浮层窗把自身 CSS 光标设为 none（不再把系统光标换回箭头）
+    hideCursor: !!(curS && curS.hud && curS.hud.hide)
   }).catch(()=>{});
 }
 
@@ -4508,6 +4512,8 @@ function hudSet(st){
   if('locked' in st) s.hud.locked = !!st.locked;
   if('released' in st) s.hud.released = !!st.released;
   if('mode' in st) s.hud.mode = st.mode || '';
+  // 0.6.4-B：画面内本机箭头隐藏态（core 去抖后的最终判定）→ 全屏浮层窗把自身光标设为 none
+  if('hide' in st) s.hud.hide = !!st.hide;
   // 0.6.4-A：释放 → 恢复的瞬间给 HUD 一行「鼠标已恢复（档位）」；释放态常驻显示。
   if(beforeReleased && !s.hud.released){
     lockHintFlash = '鼠标已恢复（' + hudModeLabel(s.hud.mode || beforeMode) + '）';

@@ -1,0 +1,46 @@
+Host: PC-20260803HECV (192.168.31.178)
+File: C:\Program Files\SunMoonLink\config\sunshine.log
+Extracted: 2026-12-29 18:14 (FROSTIX, read-only)
+
+--- All "Local cursor mode" / disconnect lines (2026-12-29) ---
+[2026-12-29 16:57:29.163]: Info: Local cursor mode enabled for session 1
+[2026-12-29 16:58:17.820]: Info: CLIENT DISCONNECTED
+[2026-12-29 16:58:17.820]: Info: Stopping streaming session 1 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+[2026-12-29 17:11:46.794]: Info: Local cursor mode enabled for session 2
+[2026-12-29 17:17:13.646]: Info: Local cursor mode disabled for session 2
+[2026-12-29 17:17:13.838]: Info: CLIENT DISCONNECTED
+[2026-12-29 17:17:13.838]: Info: Stopping streaming session 2 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+[2026-12-29 17:18:09.019]: Info: Local cursor mode enabled for session 3
+[2026-12-29 17:24:51.772]: Info: CLIENT DISCONNECTED
+[2026-12-29 17:24:51.772]: Info: Stopping streaming session 3 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+[2026-12-29 17:27:28.929]: Info: CLIENT DISCONNECTED
+[2026-12-29 17:27:28.929]: Info: Stopping streaming session 4 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+[2026-12-29 17:28:59.318]: Info: CLIENT DISCONNECTED
+[2026-12-29 17:28:59.318]: Info: Stopping streaming session 5 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+[2026-12-29 17:48:38.356]: Info: Local cursor mode enabled for session 6
+[2026-12-29 18:00:04.156]: Info: CLIENT DISCONNECTED
+[2026-12-29 18:00:04.156]: Info: Stopping streaming session 6 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+[2026-12-29 18:00:40.140]: Info: Local cursor mode enabled for session 7
+[2026-12-29 18:01:04.185]: Info: Local cursor mode disabled for session 7
+[2026-12-29 18:04:38.576]: Info: CLIENT DISCONNECTED
+[2026-12-29 18:04:38.576]: Info: Stopping streaming session 7 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+[2026-12-29 18:06:07.466]: Info: Local cursor mode enabled for session 8
+[2026-12-29 18:06:57.099]: Info: Local cursor mode disabled for session 8
+[2026-12-29 18:07:00.671]: Info: Local cursor mode enabled for session 8
+[2026-12-29 18:07:07.653]: Info: Local cursor mode disabled for session 8
+[2026-12-29 18:07:10.782]: Info: Local cursor mode enabled for session 8
+[2026-12-29 18:07:17.017]: Info: Local cursor mode disabled for session 8
+[2026-12-29 18:07:20.173]: Info: Local cursor mode enabled for session 8
+[2026-12-29 18:07:26.413]: Info: Local cursor mode disabled for session 8
+[2026-12-29 18:07:29.600]: Info: Local cursor mode enabled for session 8
+[2026-12-29 18:07:35.810]: Info: Local cursor mode disabled for session 8
+[2026-12-29 18:07:39.269]: Info: Local cursor mode enabled for session 8
+[2026-12-29 18:07:55.666]: Info: Local cursor mode disabled for session 8
+[2026-12-29 18:09:26.495]: Info: CLIENT DISCONNECTED
+[2026-12-29 18:09:26.495]: Info: Stopping streaming session 8 [client_uuid=6EAEF115-0DBA-458E-B94F-8D483932E338, reason=control_disconnect]
+
+--- Latest session (18:12:23, 0.6.4-B after-fix build, 使用被控端鼠标 / Client 档) ---
+18:12:23 CLIENT CONNECTED (New streaming session started [active sessions: 1])
+Between 18:12:23 and 18:14:00 there are ZERO "Local cursor mode enabled/disabled" lines in sunshine.log.
+During this session, 18:13:21-18:13:43 FROSTIX dragged the host Notepad title bar (screens\s2_after_client_drag_hostwin.mp4); host Notepad moved (see s2_after_drag_host_rect.txt).
+Conclusion: the host never entered/exited local cursor mode during the drag; the host kept drawing its own cursor and the client never requested a mode switch.
