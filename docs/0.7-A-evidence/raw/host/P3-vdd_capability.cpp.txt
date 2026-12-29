@@ -1,0 +1,55 @@
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_capability.cpp : 1-53 =====
+1: #include "vdd_capability.h"
+2: 
+3: #ifdef _WIN32
+4:   #include "vdd_utils.h"
+5: #endif
+6: 
+7: namespace display_device::vdd_capability {
+8: 
+9:   state_e
+10:   query_state() {
+11:     return query_detail().state;
+12:   }
+13: 
+14:   detail_t
+15:   query_detail() {
+16:     detail_t detail;
+17: #ifndef _WIN32
+18:     detail.state = state_e::unsupported_platform;
+19: #else
+20:     const auto status = vdd_utils::get_vdd_status();
+21:     detail.control_available = status.control_available;
+22:     if (!status.installed) {
+23:       detail.state = state_e::driver_missing;
+24:     }
+25:     // is_usable() already requires control_available.
+26:     else if (status.is_usable()) {
+27:       detail.state = state_e::ready;
+28:     }
+29:     else {
+30:       detail.state = state_e::driver_unreachable;
+31:       detail.unreachable = classify_unreachable(status.running, status.problem_code_valid, status.problem_code);
+32:     }
+33: #endif
+34:     return detail;
+35:   }
+36: 
+37:   std::string_view
+38:   to_string(state_e state) {
+39:     switch (state) {
+40:       case state_e::ready:
+41:         return "ready";
+42:       case state_e::driver_missing:
+43:         return "driver_missing";
+44:       case state_e::driver_unreachable:
+45:         return "driver_unreachable";
+46:       case state_e::unsupported_platform:
+47:         return "unsupported_platform";
+48:     }
+49: 
+50:     return "driver_unreachable";
+51:   }
+52: 
+53: }  // namespace display_device::vdd_capability
+

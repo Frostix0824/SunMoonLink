@@ -1,0 +1,120 @@
+===== D:\dev\SunMoonLink\main\host\api.js : 1-60 =====
+1: 'use strict';
+2: 
+3: /**
+4:  * core（阶段 A 产物）的管理接口客户端。
+5:  * 只走 47990 + X-Sunshine-Local-Token，不依赖浏览器、不依赖 Web UI 资源。
+6:  *
+7:  * 为什么是 https：47990 是自签证书的 HTTPS 服务端，明文 http 会被直接断连（curl exit 52）。
+8:  * 本机回环访问，`rejectUnauthorized: false` 只作用于 127.0.0.1。
+9:  */
+10: 
+11: const fs = require('node:fs');
+12: const path = require('node:path');
+13: const https = require('node:https');
+14: 
+15: const DEFAULT_PORT = 47990;
+16: 
+17: /** token 在 core 的数据目录里：<install>\config\local-auth.token，每次 core 启动轮换。 */
+18: function readToken(configDir) {
+19:   const p = path.join(configDir, 'local-auth.token');
+20:   try {
+21:     return fs.readFileSync(p, 'utf8').trim();
+22:   } catch {
+23:     return '';
+24:   }
+25: }
+26: 
+27: function tokenMtime(configDir) {
+28:   try {
+29:     return fs.statSync(path.join(configDir, 'local-auth.token')).mtimeMs;
+30:   } catch {
+31:     return 0;
+32:   }
+33: }
+34: 
+35: function rawRequest({ port, method = 'GET', path: reqPath, token, body, timeout = 8000 }) {
+36:   return new Promise((resolve, reject) => {
+37:     const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf8');
+38:     const headers = { Accept: 'application/json' };
+39:     if (token) headers['X-Sunshine-Local-Token'] = token;
+40:     if (payload) {
+41:       headers['Content-Type'] = 'application/json';
+42:       headers['Content-Length'] = payload.length;
+43:     }
+44:     const req = https.request(
+45:       { host: '127.0.0.1', port, path: reqPath, method, headers, rejectUnauthorized: false, timeout },
+46:       (res) => {
+47:         const chunks = [];
+48:         res.on('data', (c) => chunks.push(c));
+49:         res.on('end', () => {
+50:           const text = Buffer.concat(chunks).toString('utf8');
+51:           let json = null;
+52:           try {
+53:             json = text ? JSON.parse(text) : null;
+54:           } catch {
+55:             /* 非 JSON 原样返回 text */
+56:           }
+57:           resolve({ status: res.statusCode, json, text });
+58:         });
+59:       }
+60:     );
+===== D:\dev\SunMoonLink\main\host\api.js : 69-110 =====
+69:   constructor({ configDir, port = DEFAULT_PORT } = {}) {
+70:     this.configDir = configDir;
+71:     this.port = port;
+72:     this.token = '';
+73:     this.tokenStamp = 0;
+74:   }
+75: 
+76:   /** core 每次启动都会轮换 token：读太早会拿到旧值并 401，所以按 mtime 缓存。 */
+77:   refreshToken(force = false) {
+78:     const stamp = tokenMtime(this.configDir);
+79:     if (force || !this.token || stamp !== this.tokenStamp) {
+80:       this.token = readToken(this.configDir);
+81:       this.tokenStamp = stamp;
+82:     }
+83:     return this.token;
+84:   }
+85: 
+86:   async call(method, reqPath, body, timeout = 8000) {
+87:     this.refreshToken();
+88:     let res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body, timeout });
+89:     // token 轮换瞬间可能撞上 401：重读一次再试。但配对密码闸（B1/B2）的 401
+90:     // 是密码错误/缺参，不是 token 失效，绝不能重试——否则一次错密码会在共享
+91:     // 限流桶里记两次，提前锁死。
+92:     if (res.status === 401) {
+93:       let gateCode = '';
+94:       try { gateCode = res.json && res.json.error ? String(res.json.error) : ''; } catch { /* ignore */ }
+95:       const passwordGate = ['bad_password', 'no_secret', 'password required', 'bad_current_password'].includes(gateCode);
+96:       if (!passwordGate) {
+97:         this.refreshToken(true);
+98:         res = await rawRequest({ port: this.port, method, path: reqPath, token: this.token, body, timeout });
+99:       }
+100:     }
+101:     if (res.status >= 400) {
+102:       const err = new Error(`${method} ${reqPath} -> ${res.status}`);
+103:       err.status = res.status;
+104:       err.body = res.text;
+105:       throw err;
+106:     }
+107:     return res;
+108:   }
+109: 
+110:   /* ---- 五个动作 ---- */
+===== D:\dev\SunMoonLink\main\host\api.js : 132-145 =====
+132:   async getConfig() {
+133:     const r = await this.call('GET', '/api/config');
+134:     return r.json;
+135:   }
+136: 
+137:   async setConfig(patch) {
+138:     const r = await this.call('POST', '/api/config', patch);
+139:     return r.json;
+140:   }
+141: 
+142:   /**
+143:    * 0.3-04 第二刀：真的探测编码器能不能初始化。
+144:    * 走 core 的 /api/doctor?only=encoder —— 它内部对每个后端做一次真实 init（不是名字比对），
+145:    * 每个后端最多 15 秒，5 个后端最坏 75 秒，所以单独给一个长超时。
+

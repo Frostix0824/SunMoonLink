@@ -1,0 +1,210 @@
+===== D:\dev\SunMoonLink\installer\host-teardown.ps1 : 88-125 =====
+88: # ======================= 0.3-39 虚拟显示器驱动（VDD）卸载 =======================
+89: # 只删「本程序装的那一份」：依据是 host-setup.ps1 写在 HKLM\SOFTWARE\SunMoonLink\Vdd（64 位视图）的记录
+90: #   - DeviceInstanceId：设备实例 ID（精确到实例，不按硬件 ID 批量删 —— 那会连用户自装的同款一起删）
+91: #   - PublishedName：oemXX.inf（驱动包名精确等值）
+92: #   - AddedCertThumbs：本程序导入到 LocalMachine\TrustedPublisher 的证书指纹（只删这些）
+93: #   - SettingsCreated：设置目录是不是本程序建的（不是就不动）
+94: # 没有记录 = 不是本程序装的（用户自装 / 别的软件），整套跳过并记一行日志，绝不按名字模糊匹配。
+95: # 全程幂等：记录里的东西已经不在就跳过，重复卸载不报错。
+96: # 删除一个文件/目录；被 core 以 LocalSystem 建的密级 ACL 挡住时先接管所有权再删。
+97: # 实测：config\local-auth.token 由 core(LocalSystem) 创建，DACL 只给 BUILTIN\Administrators
+98: # 「读取+同步」，没有 DELETE，管理员直接 Remove-Item 报 Access denied。
+99: # 这里只在删除失败时做 ACL 修正，且只作用于本脚本本来就要删的路径。
+100: function Remove-Hardened([string]$path) {
+101:   if (-not (Test-Path -LiteralPath $path)) { return $true }
+102:   $firstMsg = ''
+103:   try {
+104:     Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop
+105:     return $true
+106:   } catch {
+107:     $firstMsg = $_.Exception.Message
+108:   }
+109:   try {
+110:     $isDir = (Get-Item -LiteralPath $path -Force).PSIsContainer
+111:     if ($isDir) { & $takeownExe /F $path /A /R | Out-Null } else { & $takeownExe /F $path /A | Out-Null }
+112:     # 用 Administrators 的固定 SID，避免中英文系统组名差异
+113:     & $icaclsExe $path /grant '*S-1-5-32-544:F' /T /C /Q | Out-Null
+114:     Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop
+115:     Write-TeardownLog "removed after ACL fix: $path"
+116:     return $true
+117:   } catch {
+118:     Write-TeardownLog "WARN: remove failed $path : first=$firstMsg second=$($_.Exception.Message)"
+119:     return $false
+120:   }
+121: }
+122: 
+123: $vddRecordKey = 'SOFTWARE\SunMoonLink\Vdd'
+124: $vddSettingsDir = 'C:\VirtualDisplayDriver'
+125: $pnputilExe = Resolve-SystemExe 'pnputil.exe'
+===== D:\dev\SunMoonLink\installer\host-teardown.ps1 : 155-175 =====
+155:   }
+156: }
+157: 
+158: $vddRec = Read-VddRecord
+159: if ($vddRec.Count -eq 0) {
+160:   Write-TeardownLog "vdd: 没有本程序安装记录（HKLM\$vddRecordKey），跳过；机器上其它虚拟显示器一律保留"
+161: } elseif (([string]$vddRec['Source']) -ieq 'external') {
+162:   # 0.6.3-C1.5：外部安装（用户自装同款 VDD 的最小登记）——设备、驱动包、证书、设置目录一概不删。
+163:   # 跳过第 1~5 步全部清理，只执行第 6 步删记录键；断言反过来做：记录该没，设备 / 驱动包 / 设置目录该在。
+164:   # 0.6.3-C1.7：外部记录只有 5 个最小字段（Schema/Stage/Source/DeviceInstanceId/InstalledAt），
+165:   #   没有 PublishedName / AddedCertThumbs / SettingsCreated / SettingsDir；外部安装也从不创建
+166:   #   C:\VirtualDisplayDriver。原来无条件要求「C:\VirtualDisplayDriver 必须存在」在用户自装的机器上
+167:   #   必然失败 → teardown 非零退出 → installer.nsh 按「清理未完成」中止，程序目录留在机器上形成半卸载。
+168:   #   现在：删记录前先只读采样「设置目录原本在不在」「该设备实例当前绑定的 INF 叫什么」，
+169:   #   断言只对采样为真 / 非空的那部分做；记录键消失、记录的设备仍在仍无条件必验。
+170:   $recDev = [string]$vddRec['DeviceInstanceId']
+171:   Write-TeardownLog "vdd: external install record loaded (schema=$($vddRec['Schema']) stage=$($vddRec['Stage']) source=external device=$recDev): skip steps 1-5, keep device/driver/certs/settings untouched"
+172: 
+173:   # 5.5) 删记录前只读采样两类前提（只采不改）
+174:   $settingsDirExistedBefore = Test-Path -LiteralPath $vddSettingsDir
+175:   Write-TeardownLog "vdd: pre-sample settings dir existed=$settingsDirExistedBefore ($vddSettingsDir)"
+===== D:\dev\SunMoonLink\installer\host-teardown.ps1 : 245-360 =====
+245:   } else {
+246:     Write-TeardownLog "vdd: 未能确认外部驱动包名，跳过断言"
+247:   }
+248: } else {
+249:   $recDev = [string]$vddRec['DeviceInstanceId']
+250:   $recPub = [string]$vddRec['PublishedName']
+251:   $recCerts = @($vddRec['AddedCertThumbs'] | Where-Object { $_ })
+252:   $recKids = @($vddRec['MonitorInstanceIds'] | Where-Object { $_ })
+253:   $recSettingsCreated = [string]$vddRec['SettingsCreated']
+254:   Write-TeardownLog "vdd: record loaded (schema=$($vddRec['Schema']) stage=$($vddRec['Stage']) device=$recDev published=$recPub settingsCreated=$recSettingsCreated)"
+255: 
+256:   # 1) 记录过的监视器子节点（禁用状态下是 phantom，父节点删掉后不会自己消失）
+257:   foreach ($child in $recKids) {
+258:     if (@(Get-PnpDevice -InstanceId $child -ErrorAction SilentlyContinue).Count -eq 0) {
+259:       Write-TeardownLog "vdd: recorded monitor node already gone: $child"
+260:       continue
+261:     }
+262:     & $pnputilExe /remove-device $child 2>&1 | ForEach-Object { Write-TeardownLog "vdd: remove-device($child): $_" }
+263:     Write-TeardownLog "vdd: remove-device($child) rc=$LASTEXITCODE"
+264:   }
+265: 
+266:   # 2) 记录过的设备实例
+267:   if ($recDev) {
+268:     if (@(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -eq 0) {
+269:       Write-TeardownLog "vdd: recorded device already gone: $recDev"
+270:     } else {
+271:       & $pnputilExe /remove-device $recDev 2>&1 | ForEach-Object { Write-TeardownLog "vdd: remove-device($recDev): $_" }
+272:       Write-TeardownLog "vdd: remove-device($recDev) rc=$LASTEXITCODE"
+273:     }
+274:   }
+275: 
+276:   # 3) 记录过的驱动包（Published Name 精确等值）
+277:   if ($recPub) {
+278:     if (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub")) {
+279:       & $pnputilExe /delete-driver $recPub /uninstall /force 2>&1 | ForEach-Object { Write-TeardownLog "vdd: delete-driver($recPub): $_" }
+280:       Write-TeardownLog "vdd: delete-driver($recPub) rc=$LASTEXITCODE"
+281:     } else {
+282:       Write-TeardownLog "vdd: driver package already absent from store: $recPub"
+283:     }
+284:   }
+285: 
+286:   # 4) 本程序导入的发布者证书（只按指纹删）
+287:   if ($recCerts.Count -gt 0) {
+288:     $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
+289:     $store.Open('ReadWrite')
+290:     $rmCount = 0
+291:     foreach ($tp in $recCerts) {
+292:       $hit = @($store.Certificates | Where-Object { $_.Thumbprint -eq $tp })
+293:       if ($hit.Count -eq 0) { continue }
+294:       foreach ($c in $hit) { $store.Remove($c); $rmCount++ }
+295:     }
+296:     $store.Close()
+297:     Write-TeardownLog "vdd: publisher certs removed from TrustedPublisher: $rmCount of $($recCerts.Count) recorded"
+298:   } else {
+299:     Write-TeardownLog "vdd: no publisher cert recorded, nothing to remove"
+300:   }
+301: 
+302:   # 5) 设置目录（只在记录说「本程序建的」时才删）
+303:   if ($recSettingsCreated -eq '1') {
+304:     if (Test-Path -LiteralPath $vddSettingsDir) {
+305:       Remove-Hardened $vddSettingsDir | Out-Null
+306:       Write-TeardownLog "vdd: settings dir removed: $vddSettingsDir"
+307:     } else {
+308:       Write-TeardownLog "vdd: settings dir already absent: $vddSettingsDir"
+309:     }
+310:   } else {
+311:     Write-TeardownLog "vdd: settings dir not created by us, left untouched: $vddSettingsDir"
+312:   }
+313: 
+314:   # 6) 记录
+315:   try {
+316:     $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+317:     $k = $base.OpenSubKey($vddRecordKey, $true)
+318:     if ($k) { $k.Close(); $base.DeleteSubKeyTree($vddRecordKey, $false); Write-TeardownLog "vdd: record removed (HKLM\$vddRecordKey)" }
+319:     $parent = $base.OpenSubKey('SOFTWARE\SunMoonLink', $true)
+320:     if ($parent) {
+321:       $empty = ($parent.SubKeyCount -eq 0 -and $parent.ValueCount -eq 0)
+322:       $parent.Close()
+323:       if ($empty) { $base.DeleteSubKeyTree('SOFTWARE\SunMoonLink', $false) }
+324:     }
+325:     $base.Close()
+326:   } catch {
+327:     Write-TeardownLog "WARN: remove vdd record failed: $($_.Exception.Message)"
+328:   }
+329: 
+330:   # 7) 断言：设备 / 驱动包 / 证书 / 设置目录都必须没了（只断言记录过的那一份）
+331:   if ($recDev -and @(Get-PnpDevice -InstanceId $recDev -ErrorAction SilentlyContinue).Count -gt 0) {
+332:     Write-TeardownLog "ASSERT FAIL: vdd device still present: $recDev"
+333:     $vddAssertFail++
+334:   } else { Write-TeardownLog "ASSERT ok: vdd device absent" }
+335:   if ($recPub -and (Test-Path -LiteralPath (Join-Path $env:SystemRoot "INF\$recPub"))) {
+336:     Write-TeardownLog "ASSERT FAIL: vdd driver package still in store: $recPub"
+337:     $vddAssertFail++
+338:   } else { Write-TeardownLog "ASSERT ok: vdd driver package absent from store" }
+339:   if ($recCerts.Count -gt 0) {
+340:     $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
+341:     $store.Open('ReadOnly')
+342:     $leftCerts = @($recCerts | Where-Object { $tp = $_; @($store.Certificates | Where-Object { $_.Thumbprint -eq $tp }).Count -gt 0 })
+343:     $store.Close()
+344:     if ($leftCerts.Count -gt 0) {
+345:       Write-TeardownLog ("ASSERT FAIL: vdd publisher cert(s) still trusted: " + ($leftCerts -join ', '))
+346:       $vddAssertFail++
+347:     } else { Write-TeardownLog "ASSERT ok: vdd publisher certs absent" }
+348:   }
+349:   if ($recSettingsCreated -eq '1') {
+350:     if (Test-Path -LiteralPath $vddSettingsDir) {
+351:       Write-TeardownLog "ASSERT FAIL: vdd settings dir still present: $vddSettingsDir"
+352:       $vddAssertFail++
+353:     } else { Write-TeardownLog "ASSERT ok: vdd settings dir absent" }
+354:   }
+355:   if ((Read-VddRecord).Count -gt 0) {
+356:     Write-TeardownLog "ASSERT FAIL: vdd record still present"
+357:     $vddAssertFail++
+358:   } else { Write-TeardownLog "ASSERT ok: vdd record absent" }
+359: }
+360: 
+===== D:\dev\SunMoonLink\installer\host-teardown.ps1 : 366-395 =====
+366: # 顺序不可颠倒：服务在跑时 $InstallDir\tools\vdd-assistant\VddAssistant.exe 被占用，文件删不干净。
+367: # 助手自带 --uninstall --keep-record：只删服务/管道/快照目录，保留 VDD 记录，因为后面的驱动卸载要靠记录定位设备。
+368: $assistantDir = Join-Path $InstallDir 'tools\vdd-assistant'
+369: $assistantExe = Join-Path $assistantDir 'VddAssistant.exe'
+370: if (Test-Path -LiteralPath $assistantExe) {
+371:   $out = & $assistantExe --uninstall --keep-record 2>&1 | Out-String
+372:   $rc = $LASTEXITCODE
+373:   foreach ($line in ($out -split "`r?`n")) { if ($line.Trim()) { Write-TeardownLog "assistant: $($line.Trim())" } }
+374:   Write-TeardownLog "assistant uninstall rc=$rc (keep-record: 记录留给驱动卸载用)"
+375:   if ($rc -ne 0) {
+376:     Write-TeardownLog "WARN: assistant uninstall returned rc=$rc, falling back to explicit sc delete"
+377:     & $scExe stop SMLVddAssistant | Out-Null
+378:     & $scExe delete SMLVddAssistant | Out-Null
+379:     Start-Sleep -Seconds 1
+380:   }
+381: } else {
+382:   Write-TeardownLog "assistant binary not present at $assistantExe, skip"
+383: }
+384: # 0.3-41 修复：sc delete 是延迟生效的（服务会先进入标记删除状态），这里最多等 10s 再断言，
+385: # 避免把正常卸载判成残留；等不到才计失败。
+386: $swDel = [Diagnostics.Stopwatch]::StartNew()
+387: while ((Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) -and $swDel.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 250 }
+388: if (Get-Service -Name 'SMLVddAssistant' -ErrorAction SilentlyContinue) {
+389:   Write-TeardownLog "ASSERT FAIL: assistant service still present"
+390:   $vddAssertFail++
+391: } else { Write-TeardownLog "ASSERT ok: assistant service absent" }
+392: $assistantData = 'C:\ProgramData\SunMoonLink\VddAssistant'
+393: if (Test-Path -LiteralPath $assistantData) {
+394:   Remove-Item -LiteralPath $assistantData -Recurse -Force -ErrorAction SilentlyContinue
+395: }
+

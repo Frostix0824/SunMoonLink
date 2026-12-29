@@ -1,0 +1,401 @@
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\parsed_config.cpp : 179-307 =====
+179:     bool
+180:     parse_resolution_option(const config::video_t &config, const rtsp_stream::launch_session_t &session, parsed_config_t &parsed_config) {
+181:       const auto resolution_option { static_cast<parsed_config_t::resolution_change_e>(config.resolution_change) };
+182:       switch (resolution_option) {
+183:         case parsed_config_t::resolution_change_e::automatic: {
+184:           if (!session.enable_sops) {
+185:             BOOST_LOG(warning) << "Sunshine is configured to change resolution automatically, but the \"Optimize game settings\" is not set in the client! Resolution will not be changed.";
+186:             parsed_config.resolution = boost::none;
+187:           }
+188:           else if (session.width > 16384 || session.height > 16384) {
+189:             BOOST_LOG(warning) << "奇怪的分辨率增加了...";
+190:             parsed_config.resolution = boost::none;
+191:           }
+192:           else if (session.width >= 0 && session.height >= 0) {
+193:             parsed_config.resolution = resolution_t {
+194:               static_cast<unsigned int>(session.width),
+195:               static_cast<unsigned int>(session.height)
+196:             };
+197:           }
+198:           else {
+199:             BOOST_LOG(error) << "Resolution provided by client session config is invalid: " << session.width << "x" << session.height;
+200:             return false;
+201:           }
+202:           break;
+203:         }
+204:         case parsed_config_t::resolution_change_e::manual: {
+205:           if (!session.enable_sops) {
+206:             BOOST_LOG(warning) << "Sunshine is configured to change resolution manually, but the \"Optimize game settings\" is not set in the client! Resolution will not be changed.";
+207:             parsed_config.resolution = boost::none;
+208:           }
+209:           else {
+210:             if (!parse_resolution_string(config.manual_resolution, parsed_config.resolution)) {
+211:               BOOST_LOG(error) << "Failed to parse manual resolution string!";
+212:               return false;
+213:             }
+214: 
+215:             if (!parsed_config.resolution) {
+216:               BOOST_LOG(error) << "Manual resolution must be specified!";
+217:               return false;
+218:             }
+219:           }
+220:           break;
+221:         }
+222:         case parsed_config_t::resolution_change_e::no_operation:
+223:         default:
+224:           break;
+225:       }
+226: 
+227:       return true;
+228:     }
+229: 
+230:     /**
+231:      * @brief Parse refresh rate option from the user configuration and the session information.
+232:      * @param config User's video related configuration.
+233:      * @param session Session information.
+234:      * @param parsed_config A reference to a config object that will be modified on success.
+235:      * @returns True on successful parsing, false otherwise.
+236:      *
+237:      * EXAMPLES:
+238:      * ```cpp
+239:      * const std::shared_ptr<rtsp_stream::launch_session_t> launch_session; // Assuming ptr is properly initialized
+240:      * const config::video_t &video_config { config::video };
+241:      *
+242:      * parsed_config_t parsed_config;
+243:      * const bool success = parse_refresh_rate_option(video_config, *launch_session, parsed_config);
+244:      * ```
+245:      */
+246:     bool
+247:     parse_refresh_rate_option(const config::video_t &config, const rtsp_stream::launch_session_t &session, parsed_config_t &parsed_config) {
+248:       const auto refresh_rate_option { static_cast<parsed_config_t::refresh_rate_change_e>(config.refresh_rate_change) };
+249:       switch (refresh_rate_option) {
+250:         case parsed_config_t::refresh_rate_change_e::automatic: {
+251:           if (session.fps >= 0) {
+252:             parsed_config.refresh_rate = refresh_rate_t { static_cast<unsigned int>(session.fps), 1 };
+253:           }
+254:           else {
+255:             BOOST_LOG(error) << "FPS value provided by client session config is invalid: " << session.fps;
+256:             return false;
+257:           }
+258:           break;
+259:         }
+260:         case parsed_config_t::refresh_rate_change_e::manual: {
+261:           if (!parse_refresh_rate_string(config.manual_refresh_rate, parsed_config.refresh_rate)) {
+262:             BOOST_LOG(error) << "Failed to parse manual refresh rate string!";
+263:             return false;
+264:           }
+265: 
+266:           if (!parsed_config.refresh_rate) {
+267:             BOOST_LOG(error) << "Manual refresh rate must be specified!";
+268:             return false;
+269:           }
+270:           break;
+271:         }
+272:         case parsed_config_t::refresh_rate_change_e::no_operation:
+273:         default:
+274:           break;
+275:       }
+276: 
+277:       return true;
+278:     }
+279: 
+280:     /**
+281:      * @brief Parse HDR option from the user configuration and the session information.
+282:      * @param config User's video related configuration.
+283:      * @param session Session information.
+284:      * @returns Parsed HDR state value we need to switch to (true == ON, false == OFF).
+285:      *          Empty optional if no action is required.
+286:      *
+287:      * EXAMPLES:
+288:      * ```cpp
+289:      * const std::shared_ptr<rtsp_stream::launch_session_t> launch_session; // Assuming ptr is properly initialized
+290:      * const config::video_t &video_config { config::video };
+291:      * const auto hdr_option = parse_hdr_option(video_config, *launch_session);
+292:      * ```
+293:      */
+294:     boost::optional<bool>
+295:     parse_hdr_option(const config::video_t &config, const rtsp_stream::launch_session_t &session) {
+296:       const auto hdr_prep_option { static_cast<parsed_config_t::hdr_prep_e>(config.hdr_prep) };
+297:       switch (hdr_prep_option) {
+298:         case parsed_config_t::hdr_prep_e::automatic:
+299:           // An SDR-to-HDR pre-encode filter needs the source desktop to stay
+300:           // SDR even though the client-facing stream is HDR. This decision is
+301:           // made during display preparation, before capture is constructed.
+302:           return display_prepared_for_hdr(config, session);
+303:         case parsed_config_t::hdr_prep_e::no_operation:
+304:         default:
+305:           return boost::none;
+306:       }
+307:     }
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\parsed_config.cpp : 328-371 =====
+328:     /**
+329:      * @brief The device preparation the launch actually runs with.
+330:      *
+331:      * The client's custom screen mode, when it names a known value, replaces the
+332:      * configured one for this stream only.
+333:      */
+334:     parsed_config_t::device_prep_e
+335:     resolve_device_prep(const config::video_t &config, const rtsp_stream::launch_session_t &session) {
+336:       using device_prep_e = parsed_config_t::device_prep_e;
+337: 
+338:       const auto configured = static_cast<device_prep_e>(config.display_device_prep);
+339:       if (session.custom_screen_mode < 0) {
+340:         return configured;
+341:       }
+342: 
+343:       switch (static_cast<device_prep_e>(session.custom_screen_mode)) {
+344:         case device_prep_e::no_operation:
+345:         case device_prep_e::ensure_active:
+346:         case device_prep_e::ensure_primary:
+347:         case device_prep_e::ensure_only_display:
+348:         case device_prep_e::ensure_secondary:
+349:           BOOST_LOG(debug) << "客户端自定义屏幕模式: "sv << session.custom_screen_mode;
+350:           return static_cast<device_prep_e>(session.custom_screen_mode);
+351:         default:
+352:           return configured;
+353:       }
+354:     }
+355:   }  // namespace
+356: 
+357:   bool
+358:   display_prepared_for_hdr(const config::video_t &config, const rtsp_stream::launch_session_t &session) {
+359:     if (session.frame_pipeline_policy_resolved) {
+360:       switch (session.frame_pipeline_policy.source_display) {
+361:         case platf::source_display_intent_e::require_hdr:
+362:           return true;
+363:         case platf::source_display_intent_e::require_sdr:
+364:           return false;
+365:         case platf::source_display_intent_e::unchanged:
+366:         default:
+367:           break;
+368:       }
+369:     }
+370:     return session.enable_hdr && !session.synthetic_hdr.enabled;
+371:   }
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\parsed_config.cpp : 373-454 =====
+373:   display_intent_t
+374:   resolve_display_intent(const config::video_t &config, const rtsp_stream::launch_session_t &session) {
+375:     // The client may pick a display for its own stream; otherwise the host config decides.
+376:     std::string device_id = config.output_name;
+377:     bool client_named_it = false;
+378:     if (auto it = session.env.find("SUNSHINE_CLIENT_DISPLAY_NAME"); it != session.env.end()) {
+379:       if (std::string client_display_name = it->to_string(); !client_display_name.empty()) {
+380:         device_id = std::move(client_display_name);
+381:         client_named_it = true;
+382:         BOOST_LOG(debug) << "使用客户端指定的显示器: "sv << device_id;
+383:       }
+384:     }
+385: 
+386:     display_intent_t intent {
+387:       display_intent_t::target_e::physical,
+388:       device_id,
+389:       !device_id.empty(),
+390:       resolve_device_prep(config, session)
+391:     };
+392: 
+393:     // An explicit VDD request does not depend on CCD being available.
+394:     bool explicit_vdd = session.use_vdd;
+395: #ifdef _WIN32
+396:     // VDD_NAME is the stable alias exposed by the Windows host configuration UI.
+397:     explicit_vdd = explicit_vdd || intent.device_id == VDD_NAME;
+398: #endif
+399:     if (explicit_vdd) {
+400:       intent.target = display_intent_t::target_e::vdd;
+401:       return intent;
+402:     }
+403: 
+404:     if (intent.device_id.empty()) {
+405:       return intent;
+406:     }
+407: 
+408:     bool requested_device_exists = false;
+409:     bool requested_device_is_vdd = false;
+410: #ifdef _WIN32
+411:     const auto available_devices = enum_available_devices_checked();
+412:     if (!available_devices) {
+413:       // A locked desktop and other transient CCD failures do not prove that a
+414:       // selected display was disconnected. Keep the intent so configure_display
+415:       // can take its normal deferred-retry path.
+416:       BOOST_LOG(warning) << "Could not verify the selected display; preserving the requested display intent: "sv << intent.device_id;
+417:       return intent;
+418:     }
+419: 
+420:     if (const auto device = available_devices->find(intent.device_id); device != available_devices->end()) {
+421:       requested_device_exists = true;
+422:       requested_device_is_vdd = device->second.friendly_name == ZAKO_NAME;
+423:     }
+424: #else
+425:     // The enumeration behind find_one_of_the_available_devices exists on
+426:     // Windows only (CCD). Other platforms cannot verify the configured id;
+427:     // keep the intent, as the locked-desktop case above keeps it, and let
+428:     // stream startup resolve the display.
+429:     requested_device_exists = true;
+430: #endif
+431: 
+432:     if (requested_device_is_vdd) {
+433:       intent.target = display_intent_t::target_e::vdd;
+434:       return intent;
+435:     }
+436: 
+437:     if (!requested_device_exists) {
+438:       if (client_named_it) {
+439:         // The client picked this display for this stream, so quietly streaming a
+440:         // different one is worse than telling it the display is gone.
+441:         BOOST_LOG(error) << "客户端指定的物理显示器不存在，拒绝回退到其他显示器: "sv << intent.device_id;
+442:         intent.target = display_intent_t::target_e::unavailable;
+443:         return intent;
+444:       }
+445: 
+446:       // A stale entry in the host config. Aim at the primary display; whether a
+447:       // virtual display is a better answer is decided during stream startup.
+448:       BOOST_LOG(warning) << "配置的显示器不存在，改用主显示器: "sv << intent.device_id;
+449:       intent.device_id.clear();
+450:       intent.user_named_display = false;
+451:     }
+452: 
+453:     return intent;
+454:   }
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\parsed_config.cpp : 456-534 =====
+456:   int
+457:   parsed_config_t::device_prep_from_view(std::string_view value) {
+458:     using namespace std::string_view_literals;
+459: #define _CONVERT_(x) \
+460:   if (value == #x##sv) return static_cast<int>(parsed_config_t::device_prep_e::x);
+461:     _CONVERT_(no_operation);
+462:     _CONVERT_(ensure_active);
+463:     _CONVERT_(ensure_primary);
+464:     _CONVERT_(ensure_only_display);
+465:     _CONVERT_(ensure_secondary);
+466: #undef _CONVERT_
+467:     return numeric_enum_fallback(value, 4, static_cast<int>(parsed_config_t::device_prep_e::no_operation));
+468:   }
+469: 
+470:   int
+471:   parsed_config_t::resolution_change_from_view(std::string_view value) {
+472:     using namespace std::string_view_literals;
+473: #define _CONVERT_(x) \
+474:   if (value == #x##sv) return static_cast<int>(parsed_config_t::resolution_change_e::x);
+475:     _CONVERT_(no_operation);
+476:     _CONVERT_(automatic);
+477:     _CONVERT_(manual);
+478: #undef _CONVERT_
+479:     return numeric_enum_fallback(value, 2, static_cast<int>(parsed_config_t::resolution_change_e::no_operation));
+480:   }
+481: 
+482:   int
+483:   parsed_config_t::refresh_rate_change_from_view(std::string_view value) {
+484:     using namespace std::string_view_literals;
+485: #define _CONVERT_(x) \
+486:   if (value == #x##sv) return static_cast<int>(parsed_config_t::refresh_rate_change_e::x);
+487:     _CONVERT_(no_operation);
+488:     _CONVERT_(automatic);
+489:     _CONVERT_(manual);
+490: #undef _CONVERT_
+491:     return numeric_enum_fallback(value, 2, static_cast<int>(parsed_config_t::refresh_rate_change_e::no_operation));
+492:   }
+493: 
+494:   int
+495:   parsed_config_t::hdr_prep_from_view(std::string_view value) {
+496:     using namespace std::string_view_literals;
+497: #define _CONVERT_(x) \
+498:   if (value == #x##sv) return static_cast<int>(parsed_config_t::hdr_prep_e::x);
+499:     _CONVERT_(no_operation);
+500:     _CONVERT_(automatic);
+501: #undef _CONVERT_
+502:     return numeric_enum_fallback(value, 1, static_cast<int>(parsed_config_t::hdr_prep_e::no_operation));
+503:   }
+504: 
+505:   int
+506:   parsed_config_t::vdd_prep_from_view(std::string_view value) {
+507:     using namespace std::string_view_literals;
+508: #define _CONVERT_(x) \
+509:   if (value == #x##sv) return static_cast<int>(parsed_config_t::vdd_prep_e::x);
+510:     _CONVERT_(no_operation);
+511:     _CONVERT_(vdd_as_primary);
+512:     _CONVERT_(vdd_as_secondary);
+513:     _CONVERT_(display_off);
+514: #undef _CONVERT_
+515:     return numeric_enum_fallback(value, 3, static_cast<int>(parsed_config_t::vdd_prep_e::no_operation));
+516:   }
+517: 
+518:   parsed_config_t::vdd_prep_e
+519:   parsed_config_t::to_vdd_prep(device_prep_e unified) {
+520:     switch (unified) {
+521:       case device_prep_e::no_operation:
+522:         return vdd_prep_e::no_operation;
+523:       case device_prep_e::ensure_active:
+524:         return vdd_prep_e::no_operation;  // VDD is always active when created
+525:       case device_prep_e::ensure_primary:
+526:         return vdd_prep_e::vdd_as_primary;
+527:       case device_prep_e::ensure_secondary:
+528:         return vdd_prep_e::vdd_as_secondary;
+529:       case device_prep_e::ensure_only_display:
+530:         return vdd_prep_e::display_off;
+531:       default:
+532:         return vdd_prep_e::no_operation;
+533:     }
+534:   }
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\parsed_config.cpp : 536-596 =====
+536:   parsed_config_t::device_prep_e
+537:   parsed_config_t::to_physical_device_prep(device_prep_e unified) {
+538:     switch (unified) {
+539:       case device_prep_e::ensure_secondary:
+540:         return device_prep_e::ensure_active;  // In physical mode, activate as secondary
+541:       default:
+542:         return unified;  // All other values map 1:1
+543:     }
+544:   }
+545: 
+546:   boost::optional<parsed_config_t>
+547:   make_parsed_config(const config::video_t &config, const rtsp_stream::launch_session_t &session, bool is_reconfigure) {
+548:     parsed_config_t parsed_config;
+549: 
+550:     // 显示器目标、是否为VDD、以及device_prep统一在此解析
+551:     const auto intent = resolve_display_intent(config, session);
+552:     if (intent.target == display_intent_t::target_e::unavailable) {
+553:       return boost::none;
+554:     }
+555: 
+556:     parsed_config.device_id = intent.device_id;
+557:     parsed_config.device_prep = intent.device_prep;
+558:     parsed_config.change_hdr_state = parse_hdr_option(config, session);
+559: 
+560:     // Resume 的任意零值模式都不能用于显示配置；保持现有分辨率和刷新率。
+561:     const bool resume_mode_invalid = !is_reconfigure && (session.width <= 0 || session.height <= 0 || session.fps <= 0);
+562:     // 解析分辨率和刷新率配置
+563:     if (!resume_mode_invalid &&
+564:         (!parse_resolution_option(config, session, parsed_config) ||
+565:          !parse_refresh_rate_option(config, session, parsed_config))) {
+566:       // 任何一步失败都返回空值
+567:       return boost::none;
+568:     }
+569: 
+570:     // 记录解析后的配置信息
+571:     BOOST_LOG(debug) << "解析后的显示设备配置:"sv
+572:                      << "\n设备ID: "sv << parsed_config.device_id
+573:                      << "\n设备准备模式: "sv << static_cast<int>(parsed_config.device_prep)
+574:                      << "\nHDR状态: "sv << (parsed_config.change_hdr_state ? (*parsed_config.change_hdr_state ? "启用" : "禁用") : "不变")
+575:                      << "\n分辨率: "sv << (parsed_config.resolution ? to_string(*parsed_config.resolution) : "不变")
+576:                      << "\n刷新率: "sv << (parsed_config.refresh_rate ? to_string(*parsed_config.refresh_rate) : "不变")
+577:                      << "\n"sv;
+578: 
+579:     // 不需要VDD时，使用物理模式映射
+580:     if (intent.target != display_intent_t::target_e::vdd) {
+581:       BOOST_LOG(debug) << "使用物理显示器，跳过VDD准备"sv;
+582:       parsed_config.use_vdd = false;
+583:       parsed_config.device_prep = parsed_config_t::to_physical_device_prep(parsed_config.device_prep);
+584:       parsed_config.vdd_prep = parsed_config_t::vdd_prep_e::no_operation;
+585:       return parsed_config;
+586:     }
+587: 
+588:     // 标记为VDD模式，从统一的 device_prep 映射到内部 vdd_prep
+589:     // device_prep 保留原始统一值（用于 apply_config 中的 display_may_change 等判断）
+590:     parsed_config.use_vdd = true;
+591:     parsed_config.vdd_prep = parsed_config_t::to_vdd_prep(parsed_config.device_prep);
+592:     BOOST_LOG(debug) << "VDD模式：统一值 " << static_cast<int>(parsed_config.device_prep)
+593:                      << " 映射为 vdd_prep=" << static_cast<int>(parsed_config.vdd_prep);
+594: 
+595:     return parsed_config;
+596:   }
+

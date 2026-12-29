@@ -1,0 +1,68 @@
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_unreachable.h : 1-66 =====
+1: #pragma once
+2: 
+3: #include <cstdint>
+4: #include <string>
+5: 
+6: namespace display_device::vdd_capability {
+7: 
+8:   /**
+9:    * Why a ZakoVDD adapter that Windows lists is still not usable. The stream-start preflight used to report every
+10:    * one of these as "unreachable"; the cause decides what the person has to do next.
+11:    */
+12:   enum class unreachable_cause_e {
+13:     reboot_required,  ///< Device Manager problem 14 (CM_PROB_NEED_RESTART): Windows has to restart first.
+14:     not_running,      ///< A nonzero Device Manager problem code: disabled (22), failed to start (10, 43), unsigned (52) ...
+15:     status_unknown,   ///< The adapter is listed but Windows would not give its problem code.
+16:     control_interface,  ///< The adapter runs (problem code 0) but the control interface does not open or does not answer a ping.
+17:   };
+18: 
+19:   struct unreachable_t {
+20:     unreachable_cause_e cause = unreachable_cause_e::control_interface;
+21:     std::uint32_t problem_code = 0;
+22:   };
+23: 
+24:   constexpr unreachable_t
+25:   classify_unreachable(bool running, bool problem_code_valid, std::uint32_t problem_code) {
+26:     if (!problem_code_valid) {
+27:       return { unreachable_cause_e::status_unknown, 0 };
+28:     }
+29:     if (!running) {
+30:       return { problem_code == 14 ? unreachable_cause_e::reboot_required : unreachable_cause_e::not_running, problem_code };
+31:     }
+32:     return { unreachable_cause_e::control_interface, 0 };
+33:   }
+34: 
+35:   struct unreachable_text_t {
+36:     std::string message;
+37:     std::string hint;
+38:     std::string recovery_action;
+39:     const char *cause_word;
+40:   };
+41: 
+42:   /** What the client is told for each cause (the error code stays VDD_DRIVER_UNREACHABLE). */
+43:   inline unreachable_text_t
+44:   describe_unreachable(const unreachable_t &why) {
+45:     switch (why.cause) {
+46:       case unreachable_cause_e::reboot_required:
+47:         return { "The virtual display driver is installed, but Windows has to restart before it can start.",
+48:           "Restart Windows on the host, then try again.", "restart_windows", "reboot_required" };
+49:       case unreachable_cause_e::not_running:
+50:         if (why.problem_code == 22) {
+51:           return { "The virtual display driver is disabled in Windows (Device Manager error 22).",
+52:             "Enable the ZakoVDD display adapter in Device Manager, or repair ZakoVDD, then try again.", "repair_vdd_driver", "not_running" };
+53:         }
+54:         return { "The virtual display driver is installed but not running (Device Manager error " + std::to_string(why.problem_code) + ").",
+55:           "Restart the ZakoVDD display adapter in Device Manager, or repair ZakoVDD, then try again.", "repair_vdd_driver", "not_running" };
+56:       case unreachable_cause_e::status_unknown:
+57:         return { "Windows did not report the state of the virtual display driver.",
+58:           "Repair ZakoVDD, or restart Windows on the host, then try again.", "repair_vdd_driver", "status_unknown" };
+59:       case unreachable_cause_e::control_interface:
+60:         break;
+61:     }
+62:     return { "The virtual display driver is running, but its control interface does not answer.",
+63:       "Repair or update ZakoVDD so the driver matches this Sunshine, then try again.", "repair_vdd_driver", "control_interface" };
+64:   }
+65: 
+66: }  // namespace display_device::vdd_capability
+

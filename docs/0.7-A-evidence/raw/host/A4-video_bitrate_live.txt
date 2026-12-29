@@ -1,0 +1,55 @@
+===== D:\dev_fork\Sunshine-Foundation\src\video.cpp : 3670-3695 =====
+3670:     }
+3671: 
+3672:     auto nr_change_event = session->nr_change_event();
+3673:     auto apply_pending_nr_change = [&nr_change_event, &session]() {
+3674:       if (nr_change_event && nr_change_event->peek()) {
+3675:         nr_change_event->pop(0ms);
+3676:         session->apply_nr_change();
+3677:       }
+3678:     };
+3679: 
+3680:     if (session_factory && config.bitrate_budget) {
+3681:       // PyroWave factories bypass make_encode_session; initialize their encoder
+3682:       // target from the same session budget after a backend reinitialization.
+3683:       if (!session->set_bitrate(config.bitrate_budget->applied().encoder_kbps)) return;
+3684:       session->bitrate_budget = config.bitrate_budget;
+3685:     }
+3686:     session->perf_session_id = config.perf_session_id;
+3687:     apply_pending_nr_change();
+3688: 
+3689:     // As a workaround for NVENC hangs and to generally speed up encoder reinit,
+3690:     // we will complete the encoder teardown in a separate thread if supported.
+3691:     // This will move expensive processing off the encoder thread to allow us
+3692:     // to restart encoding as soon as possible. For cases where the NVENC driver
+3693:     // hang occurs, this thread may probably never exit, but it will allow
+3694:     // streaming to continue without requiring a full restart of Sunshine.
+3695:     auto fail_guard = util::fail_guard([&encoder, &session] {
+===== D:\dev_fork\Sunshine-Foundation\src\video.cpp : 3840-3865 =====
+3840:       }
+3841: 
+3842:       if (idr_events->peek()) {
+3843:         requested_idr_frame = true;
+3844:         idr_events->pop();
+3845:       }
+3846: 
+3847:       apply_pending_nr_change();
+3848: 
+3849:       // 处理动态参数调整
+3850:       while (dynamic_param_events_ptr->peek()) {
+3851:         if (auto param = dynamic_param_events_ptr->pop(0ms)) {
+3852:           if (param->valid && param->type == dynamic_param_type_e::BITRATE && session->bitrate_budget) {
+3853:             session->bitrate_budget->request(param->value.int_value);
+3854:             continue;
+3855:           }
+3856:           if (config.videoFormat == static_cast<int>(LI_PYROWAVE_VIDEO_FORMAT) &&
+3857:               param->type != dynamic_param_type_e::BITRATE &&
+3858:               param->type != dynamic_param_type_e::CLIENT_SDR_WHITE_NITS) {
+3859:             // PyroWave supports a bounded next-frame bitrate budget, but not
+3860:             // the other encoder reconfiguration knobs yet. Do not consume a
+3861:             // QP/FPS/VBV request and pretend it applied; reconnect so the
+3862:             // client can negotiate a backend that owns that setting.
+3863:             BOOST_LOG(warning) << "PyroWave does not support dynamic parameter type "
+3864:                                << static_cast<int>(param->type)
+3865:                                << "; ending video session for renegotiation"sv;
+

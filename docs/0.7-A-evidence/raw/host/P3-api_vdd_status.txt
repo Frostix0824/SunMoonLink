@@ -1,0 +1,36 @@
+===== D:\dev_fork\Sunshine-Foundation\src\confighttp\diagnostics.cpp : 611-626 =====
+611:     getVddStatus(resp_https_t response, req_https_t request) {
+612:       if (!authenticate(response, request)) return;
+613: 
+614:       const auto status = display_device::vdd_utils::get_vdd_status();
+615:       send_response(response, nlohmann::json {
+616:                                 { "status", true },
+617:                                 { "state", status.state },
+618:                                 { "installed", status.installed },
+619:                                 { "running", status.running },
+620:                                 { "control_available", status.control_available },
+621:                                 { "monitor_active", status.monitor_active },
+622:                                 { "problem_code_valid", status.problem_code_valid },
+623:                                 { "problem_code", status.problem_code },
+624:                                 { "version_supported", false },
+625:                               });
+626:     }
+===== D:\dev_fork\Sunshine-Foundation\src\confighttp\diagnostics.cpp : 712-728 =====
+712:   void
+713:   register_routes(https_server_t &server) {
+714:     server.resource["^/api/logs$"]["GET"] = getLogs;
+715:     server.resource["^/api/restart$"]["POST"] = restart;
+716:     server.resource["^/api/restart$"]["GET"] = restart;
+717:     server.resource["^/api/boom$"]["GET"] = boom;
+718:     server.resource["^/api/reset-display-device-persistence$"]["POST"] = resetDisplayDevicePersistence;
+719:     server.resource["^/api/microphone/test$"]["POST"] = testMicrophone;
+720:     server.resource["^/api/microphone/status$"]["GET"] = getMicrophoneStatus;
+721:     server.resource["^/api/audio/devices$"]["GET"] = getAudioDevices;
+722:     server.resource["^/api/mat/status$"]["GET"] = getMatLiveStatus;
+723: #ifdef _WIN32
+724:     server.resource["^/api/vdd/status$"]["GET"] = getVddStatus;
+725:     server.resource["^/api/usbip-root/status$"]["GET"] = getUsbipRootStatus;
+726:     server.resource["^/api/usbip-root/repair$"]["POST"] = repairUsbipRoot;
+727: #endif
+728: #ifdef _WIN32
+

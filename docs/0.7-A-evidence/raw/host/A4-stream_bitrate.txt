@@ -1,0 +1,117 @@
+===== D:\dev_fork\Sunshine-Foundation\src\stream.cpp : 148-165 =====
+148:   0x0200,  // Periodic Ping
+149:   0x0302,  // IDR frame
+150:   0x0001,  // fully encrypted
+151:   0x010e,  // HDR mode
+152:   0x5500,  // Rumble triggers (Sunshine protocol extension)
+153:   0x5501,  // Set motion event (Sunshine protocol extension)
+154:   0x5502,  // Set RGB LED (Sunshine protocol extension)
+155:   0x5503,  // Set Adaptive triggers (Sunshine protocol extension)
+156:   0x5504,  // Microphone data (Sunshine protocol extension)
+157:   0x5505,  // Microphone config (Sunshine protocol extension)
+158:   0x5506,  // Dynamic parameter change (Sunshine protocol extension) - 统一动态参数调整
+159:   0x5507,  // Resolution change (Sunshine protocol extension) - 分辨率变化通知
+160:   0x5508,  // Clipboard sync (Sunshine protocol extension) - opaque payload forwarded to user-session GUI agent
+161:   0x5509,  // Local cursor mode/update (Sunshine protocol extension)
+162:   0x550A,  // Authored DualSense haptics PCM (Sunshine protocol extension)
+163:   0x550B,  // Device-independent DualSense haptics IR v2 (Sunshine protocol extension)
+164:   0x550C,  // Remote text context update (Sunshine protocol extension)
+165:   0x550E,  // Host session lock state (Sunshine protocol extension)
+===== D:\dev_fork\Sunshine-Foundation\src\stream.cpp : 1110-1125 =====
+1110:   start_broadcast(broadcast_ctx_t &ctx);
+1111:   void
+1112:   end_broadcast(broadcast_ctx_t &ctx);
+1113: 
+1114:   // A client's or the ABR's bitrate request goes to the session's budget as it is asked: the budget holds the total to the host ceiling (0 = none) and remembers the ask, so a ceiling that is raised or
+1115:   // removed gives it back. Returns the total the session has now.
+1116:   static int
+1117:   request_total_bitrate(session_t &session, int bitrate_kbps) {
+1118:     const auto total = session.config.monitor.bitrate_budget->request(bitrate_kbps);
+1119:     if (total < bitrate_kbps) {
+1120:       BOOST_LOG(info) << "Holding dynamic bitrate for client " << logging::quoted_name(session.client_name)
+1121:                       << " from " << bitrate_kbps << " Kbps to host maximum " << total << " Kbps";
+1122:     }
+1123:     return total;
+1124:   }
+1125: 
+===== D:\dev_fork\Sunshine-Foundation\src\stream.cpp : 1985-2001 =====
+1985:   // The host advertises and the client opts in with the same registry bit.
+1986:   static_assert(platf::platform_caps::bitrate_callback == streaming::dynamic_param_protocol::bitrate_callback_feature);
+1987: 
+1988:   static bool
+1989:   send_host_bitrate_update(session_t *session, std::int32_t bitrate_kbps) {
+1990:     if ((static_cast<std::uint32_t>(session->config.mlFeatureFlags) &
+1991:           streaming::dynamic_param_protocol::bitrate_callback_feature) == 0) {
+1992:       return false;
+1993:     }
+1994:     const auto payload = streaming::dynamic_param_protocol::encode_bitrate_update(bitrate_kbps);
+1995:     return send_control_payload(
+1996:              session,
+1997:              streaming::dynamic_param_protocol::control_type,
+1998:              std::string_view { reinterpret_cast<const char *>(payload.data()), payload.size() },
+1999:              "host bitrate update"sv) == 0;
+2000:   }
+2001: 
+===== D:\dev_fork\Sunshine-Foundation\src\stream.cpp : 5340-5400 =====
+5340:       }
+5341: 
+5342:       auto lg = broadcast_ref->control_server._sessions.lock();
+5343:       for (auto session_p : *broadcast_ref->control_server._sessions) {
+5344:         if (session_p->client_name == client_name &&
+5345:             session_p->lifecycle.state() == state_e::RUNNING) {
+5346:           // Update session's current total bitrate if this is a bitrate change
+5347:           if (effective_param.type == video::dynamic_param_type_e::BITRATE && effective_param.valid) {
+5348:             // The param.value.int_value is the total bitrate (user-configured, including FEC)
+5349:             effective_param.value.int_value = request_total_bitrate(*session_p, effective_param.value.int_value);
+5350:             perf::update_session_bitrate(session_p->launch_session_id, effective_param.value.int_value);
+5351:             BOOST_LOG(info) << "Updated session total bitrate for client " << logging::quoted_name(client_name)
+5352:                             << ": " << effective_param.value.int_value << " Kbps (including FEC)";
+5353:             if (!send_host_bitrate_update(session_p, effective_param.value.int_value)) {
+5354:               BOOST_LOG(debug) << "Client " << logging::quoted_name(client_name)
+5355:                                << " did not negotiate host bitrate callbacks; 0x5506 update omitted";
+5356:             }
+5357:             return true;
+5358:           }
+5359: 
+5360:           session_p->video.dynamic_param_change_events->raise(effective_param);
+5361:           BOOST_LOG(info) << "Sent dynamic parameter change event to client " << logging::quoted_name(client_name)
+5362:                           << ": type=" << (int) effective_param.type;
+5363:           return true;
+5364:         }
+5365:       }
+5366: 
+5367:       BOOST_LOG(warning) << "No active session found for client: " << logging::quoted_name(client_name);
+5368:       return false;
+5369:     }
+5370: 
+5371:     std::vector<bitrate_cap_result_t>
+5372:     apply_host_bitrate_cap() {
+5373:       std::vector<bitrate_cap_result_t> changed;
+5374:       if (!broadcast_shared.has_ref()) return changed;  // no stream: the next one is made with the current ceiling (rtsp.cpp)
+5375:       auto broadcast_ref = broadcast_shared.ref();
+5376:       if (!broadcast_ref) return changed;
+5377: 
+5378:       const auto cap = config::host_max_bitrate_kbps();
+5379:       // the adaptive controller works inside the same ceiling: its range, current bitrate and target follow it, so it neither probes above a lowered ceiling nor stays below a raised one
+5380:       abr::apply_host_ceiling(cap);
+5381:       auto lg = broadcast_ref->control_server._sessions.lock();
+5382:       for (auto session_p : *broadcast_ref->control_server._sessions) {
+5383:         const auto &budget = session_p->config.monitor.bitrate_budget;
+5384:         if (!budget || session_p->lifecycle.state() != state_e::RUNNING) continue;
+5385:         const auto was = budget->total();
+5386:         const auto now = budget->set_maximum(cap);
+5387:         if (now == was) continue;
+5388:         perf::update_session_bitrate(session_p->launch_session_id, now);
+5389:         BOOST_LOG(info) << "Host bitrate ceiling " << (cap > 0 ? std::to_string(cap) + " Kbps" : std::string { "none" })
+5390:                         << ": session of client " << logging::quoted_name(session_p->client_name) << " " << was << " -> " << now << " Kbps (including FEC)";
+5391:         if (!send_host_bitrate_update(session_p, now)) {
+5392:           BOOST_LOG(debug) << "Client " << logging::quoted_name(session_p->client_name) << " did not negotiate host bitrate callbacks; 0x5506 update omitted";
+5393:         }
+5394:         changed.push_back({ session_p->client_name, now, was });
+5395:       }
+5396:       return changed;
+5397:     }
+5398: 
+5399:     bool
+5400:     set_host_audio_for_client(const std::string &client_name, bool enabled) {
+

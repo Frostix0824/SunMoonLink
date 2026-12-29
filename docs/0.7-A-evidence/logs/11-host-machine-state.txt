@@ -1,0 +1,50 @@
+=== HKLM\SOFTWARE\SunMoonLink\Vdd ===
+
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    AddedCertThumbs    REG_MULTI_SZ    7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32\04EFC31460C619ECAE59C1BCE2C008036D94C84B8
+    Schema    REG_SZ    1
+    InfName    REG_SZ    MttVDD.inf
+    Stage    REG_SZ    installed
+    DriverVersion    REG_SZ    26.12.3.103
+    PublishedName    REG_SZ    oem83.inf
+    MonitorInstanceIds    REG_MULTI_SZ    DISPLAY\MTT1337\1&33320f0&41&UID256
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0002
+    SettingsCreated    REG_SZ    1
+    SettingsDir    REG_SZ    C:\VirtualDisplayDriver
+    InstalledAt    REG_SZ    2026-12-29T21:43:15+08:00
+
+=== HKLM\SOFTWARE\ZakoTech ===
+
+HKEY_LOCAL_MACHINE\SOFTWARE\ZakoTech\ZakoDisplayAdapter
+    VDDPATH    REG_SZ    D:\software\Sunshine\config
+
+=== PnP Display ===
+
+Status Class   FriendlyName                       InstanceId                                                    ProblemC
+                                                                                                                ode
+------ -----   ------------                       ----------                                                    --------
+OK     Display Zako Display Adapter               ROOT\DISPLAY\0000                                             
+OK     Display GameViewer Virtual Display Adapter ROOT\DISPLAY\0001                                             
+Error  Display Virtual Display Driver             ROOT\DISPLAY\0002                                             
+OK     Display NVIDIA GeForce RTX 4060 Laptop GPU PCI\VEN_10DE&DEV_28E0&SUBSYS_3C5117AA&REV_A1\4&D0BDF66&0&0009 
+
+
+=== Zako adapter properties ===
+
+KeyName : DEVPKEY_Device_Children
+
+KeyName : DEVPKEY_Device_HardwareIds
+Data    : {Root\ZakoVDD}
+
+KeyName : DEVPKEY_Device_ProblemCode
+Data    : 0
+
+
+=== Services ===
+
+Name             Status StartType
+----             ------ ---------
+SMLVddAssistant Running Automatic
+SunshineService Running Automatic
+
+

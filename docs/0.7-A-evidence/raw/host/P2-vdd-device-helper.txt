@@ -1,0 +1,184 @@
+===== D:\dev_fork\Sunshine-Foundation\src_assets\windows\misc\vdd\vdd-device-helper.ps1 : 1-60 =====
+1: [CmdletBinding()]
+2: param(
+3:     [ValidateSet('Install', 'Uninstall')]
+4:     [string] $Action,
+5: 
+6:     [ValidateSet('Run', 'ProbeOnly', 'ResolveOnly')]
+7:     [string] $Mode = 'Run',
+8: 
+9:     [string] $ScriptDirectory,
+10: 
+11:     [switch] $PreserveHealthyExisting
+12: )
+13: 
+14: $ErrorActionPreference = 'Stop'
+15: if (-not $ScriptDirectory) {
+16:     $ScriptDirectory = $PSScriptRoot
+17: }
+18: $hardwareId = 'Root\ZakoVDD'
+19: $managedHardwareIds = @($hardwareId, 'ZakoVDD')
+20: $displayClassGuid = '4d36e968-e325-11ce-bfc1-08002be10318'
+21: $serviceName = 'ZAKO_HDR_FOR_SUNSHINE'
+22: $deviceEnumPath = 'SYSTEM\CurrentControlSet\Enum\ROOT\DISPLAY'
+23: $deviceClassPath = 'SYSTEM\CurrentControlSet\Control\Class'
+24: $dnStarted = 0x00000008
+25: $crInvalidDevnode = 0x00000005
+26: $crNoSuchDevnode = 0x0000000D
+27: $crBufferSmall = 0x0000001A
+28: $deviceTimeoutSeconds = 120
+29: $targetedRemovalTimeoutSeconds = 10
+30: $win32ErrorTimeout = 1460
+31: $script:vddRestartRequired = $false
+32: # A restart is only ever reported for a real Windows signal:
+33: # ERROR_SUCCESS_REBOOT_REQUIRED (3010) from pnputil /add-driver or from the driver bind (bRebootRequired of
+34: # UpdateDriverForPlugAndPlayDevices / DiInstallDriver), the device problem CM_PROB_NEED_RESTART (14), or
+35: # DEVPKEY_Device_IsRebootRequired. A device that is bound but not ready in time without such a signal is a failure.
+36: # Authority: installer-ms-error-success-reboot-required-20261109, installer-ms-updatedriverforpnp-20261109,
+37: # installer-ms-cm-prob-need-restart-20261109, installer-ms-pnputil-return-values-20261109 (DEVPKEY_Device_IsRebootRequired:
+38: # devpkey.h; no Microsoft Learn reference page found 2026-11-09, also read by tools\driver-reboot-check.ps1).
+39: $script:vddStagingRestartSignal = $false
+40: $cmProbNeedRestart = 14
+41: $vddDeviceReady = 'Ready'
+42: $vddDeviceRestartRequired = 'RestartRequired'
+43: $vddControlInterfaceGuid = 'DA9F8C2B-7E4F-49A1-9D4E-6F2B0E1A0C4D'
+44: $requiredDriverFiles = @('ZakoVDD.inf', 'ZakoVDD.dll', 'zakovdd.cat', 'ZakoVDD.cer')
+45: 
+46: function Initialize-CfgMgr32 {
+47:     if ('SunshineVddCfgMgr32' -as [type]) {
+48:         return
+49:     }
+50: 
+51:     Add-Type -TypeDefinition @'
+52: using System;
+53: using System.Runtime.InteropServices;
+54: 
+55: public static class SunshineVddCfgMgr32
+56: {
+57:     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+58:     public static extern uint CM_Locate_DevNodeW(
+59:         out uint deviceInstance,
+60:         string deviceInstanceId,
+===== D:\dev_fork\Sunshine-Foundation\src_assets\windows\misc\vdd\vdd-device-helper.ps1 : 305-335 =====
+305: function Get-VddPaths([string] $Directory) {
+306:     if (-not $Directory) {
+307:         throw 'ScriptDirectory is required.'
+308:     }
+309: 
+310:     $scripts = [IO.Path]::GetFullPath($Directory).TrimEnd('\')
+311:     $root = [IO.Path]::GetFullPath((Join-Path $scripts '..'))
+312:     $dist = Join-Path $root 'tools\vdd'
+313:     $nefcon = Join-Path $root 'tools\nefconw.exe'
+314:     if (-not (Test-Path -LiteralPath $nefcon)) {
+315:         $nefcon = Join-Path $dist 'nefconw.exe'
+316:     }
+317: 
+318:     return [pscustomobject]@{
+319:         Scripts = $scripts
+320:         Root = $root
+321:         DriverRoot = Join-Path $scripts 'driver'
+322:         Dist = $dist
+323:         ConfigDir = Join-Path $root 'config'
+324:         Nefcon = $nefcon
+325:     }
+326: }
+327: 
+328: function Resolve-VddPayload([string] $Directory, [string] $BuildOverride) {
+329:     $paths = Get-VddPaths $Directory
+330:     $rawBuild = $BuildOverride
+331:     if (-not $rawBuild) {
+332:         $registryView = if ([Environment]::Is64BitOperatingSystem) {
+333:             [Microsoft.Win32.RegistryView]::Registry64
+334:         }
+335:         else {
+===== D:\dev_fork\Sunshine-Foundation\src_assets\windows\misc\vdd\vdd-device-helper.ps1 : 650-703 =====
+650: }
+651: 
+652: function Remove-VddRegistry {
+653:     [Microsoft.Win32.Registry]::LocalMachine.DeleteSubKeyTree('SOFTWARE\ZakoTech', $false)
+654: }
+655: 
+656: function Set-VddConfiguration([object] $Payload) {
+657:     [void] [IO.Directory]::CreateDirectory($Payload.Paths.ConfigDir)
+658:     $target = Join-Path $Payload.Paths.ConfigDir 'vdd_settings.xml'
+659:     if (-not (Test-Path -LiteralPath $target)) {
+660:         Copy-Item -LiteralPath $Payload.ConfigSource -Destination $target
+661:     }
+662:     if (-not (Test-Path -LiteralPath $target)) {
+663:         throw "Failed to create VDD configuration file $target"
+664:     }
+665: 
+666:     $key = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey(
+667:         'SOFTWARE\ZakoTech\ZakoDisplayAdapter')
+668:     try {
+669:         $key.SetValue(
+670:             'VDDPATH',
+671:             $Payload.Paths.ConfigDir,
+672:             [Microsoft.Win32.RegistryValueKind]::String)
+673:     }
+674:     finally {
+675:         $key.Dispose()
+676:     }
+677: }
+678: 
+679: function Add-VddDriverPackage([object] $Payload) {
+680:     $certificate = Join-Path $Payload.Paths.Dist 'ZakoVDD.cer'
+681:     $inf = Join-Path $Payload.Paths.Dist 'ZakoVDD.inf'
+682:     foreach ($requiredPath in @($certificate, $inf)) {
+683:         if (-not (Test-Path -LiteralPath $requiredPath)) {
+684:             throw "Required VDD installer file is unavailable: $requiredPath"
+685:         }
+686:     }
+687: 
+688:     & (Join-Path $env:SystemRoot 'System32\certutil.exe') -addstore -f root $certificate
+689:     if ($LASTEXITCODE -ne 0) {
+690:         throw "Failed to import the VDD certificate (exit code $LASTEXITCODE)."
+691:     }
+692: 
+693:     Write-Output 'Staging VDD driver package...'
+694:     & (Join-Path $env:SystemRoot 'System32\pnputil.exe') /add-driver $inf
+695:     $pnputilExitCode = $LASTEXITCODE
+696:     if ($pnputilExitCode -notin @(0, 3010)) {
+697:         throw "Failed to stage the VDD driver package (exit code $pnputilExitCode)."
+698:     }
+699:     if ($pnputilExitCode -eq 3010) {
+700:         $script:vddStagingRestartSignal = $true
+701:         Write-Output 'VDD driver package staged; Windows reports that a reboot is required.'
+702:     }
+703: }
+===== D:\dev_fork\Sunshine-Foundation\src_assets\windows\misc\vdd\vdd-device-helper.ps1 : 1030-1063 =====
+1030: function Invoke-VddUninstall([string] $Directory) {
+1031:     $paths = Get-VddPaths $Directory
+1032:     $failure = ''
+1033:     try {
+1034:         Write-Output 'Removing all VDD device nodes...'
+1035:         Remove-AllVddDevices $paths.Nefcon
+1036:     }
+1037:     catch {
+1038:         $failure = $_.Exception.Message
+1039:         Write-Warning 'Failed to remove every VDD device node; driver packages will be preserved.'
+1040:     }
+1041: 
+1042:     if (-not $failure) {
+1043:         try {
+1044:             Write-Output 'Removing all VDD driver packages...'
+1045:             Cleanup-VddPackages
+1046:         }
+1047:         catch {
+1048:             $failure = $_.Exception.Message
+1049:             Write-Warning 'Failed to remove every VDD driver package.'
+1050:         }
+1051:     }
+1052: 
+1053:     Write-Output 'Cleaning VDD files and registry...'
+1054:     Clear-VddTransaction ([pscustomobject]@{ Paths = $paths })
+1055:     Remove-VddRegistry
+1056:     if (Test-Path -LiteralPath $paths.Dist) {
+1057:         Remove-Item -LiteralPath $paths.Dist -Recurse -Force
+1058:     }
+1059:     if ($failure) {
+1060:         throw $failure
+1061:     }
+1062:     Write-Output 'VDD uninstall completed.'
+1063: }
+

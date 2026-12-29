@@ -1,0 +1,112 @@
+===== D:\dev\SunMoonLink\core\src\smcore_main.cpp : 2790-2800 =====
+2790:     std::string hostName;
+2791:     int codecModes = 0;
+2792:     bool paired = false;
+2793:     int httpsPort = 47984;
+2794:     /* 0.5-B6：主机当前屏幕模式（root.FsDisplayModes，"WxH@R[,WxH@R...]"，只在已配对时下发）。
+2795:        只给 --follow-display 用：取第一条并且宽高各 <= 4096 才算合法。 */
+2796:     std::string displayModes;
+2797:     int displayModeCount = 0;
+2798:     bool displayModeOk = false;
+2799:     int displayModeW = 0, displayModeH = 0, displayModeR = 0;
+2800: };
+===== D:\dev\SunMoonLink\core\src\smcore_main.cpp : 2940-2960 =====
+2940:         std::printf("CODEC caps missing -> assume H264\n");
+2941:         std::fflush(stdout);
+2942:     }
+2943:     /* 0.5-B6：主机当前屏幕模式。主机侧在已配对时把 display_device 枚举出来的 "WxH@R" 列表写进
+2944:        root.FsDisplayModes（主机仓 src/client_interface.cpp:129-141 生成、183 行下发，profile 30 秒缓存），
+2945:        未配对时不下发。这里只解析，不新增任何网络请求；取第一条的宽高，宽高各 <= 4096 才算合法，
+2946:        非法（空串 / 解析不出 / 宽高越界）一律按「拿不到」处理。
+2947:        注意来源：明文 HTTP 那份不带 FsDisplayModes，只有 TLS 那份（已配对后复核）带，
+2948:        所以有 TLS 那份就用它，没有才回落明文。 */
+2949:     si.displayModes = XmlTag(si.xmlPaired.empty() ? si.xml : si.xmlPaired, "FsDisplayModes");
+2950:     {
+2951:         int n = 0;
+2952:         size_t pos = 0;
+2953:         while (pos <= si.displayModes.size()) {
+2954:             const size_t comma = si.displayModes.find(',', pos);
+2955:             const std::string item = si.displayModes.substr(
+2956:                 pos, comma == std::string::npos ? std::string::npos : comma - pos);
+2957:             if (!item.empty()) ++n;
+2958:             if (comma == std::string::npos) break;
+2959:             pos = comma + 1;
+2960:         }
+===== D:\dev\SunMoonLink\core\src\smcore_main.cpp : 4918-4955 =====
+4918:             }
+4919: 
+4920:             /* 0.5-B6：跟随被控端 = 真跟随。这里已经是配对复核之后的那份 si，FsDisplayModes 在场即用。
+4921:                单屏主机拿到的就是主屏；多屏主机取第一条（按主机 display_device 的枚举顺序，不保证是主屏），
+4922:                这是本卡的已知局限，不在这里猜。宽高只影响本次 /launch 请求，不改 fps。 */
+4923:             if (g_followDisplay) {
+4924:                 if (si.displayModeOk) {
+4925:                     width = si.displayModeW;
+4926:                     height = si.displayModeH;
+4927:                     std::printf("FOLLOW display mode=%dx%d@%d (from host FsDisplayModes, n=%d)\n",
+4928:                                 width, height, si.displayModeR, si.displayModeCount);
+4929:                 } else {
+4930:                     std::printf("FOLLOW no host mode -> default 1920x1080 (paired=%d n=%d)\n",
+4931:                                 si.paired ? 1 : 0, si.displayModeCount);
+4932:                 }
+4933:                 std::fflush(stdout);
+4934:             }
+4935: 
+4936:             if (!si.appVersion.empty()) {
+4937:                 int streamRc = StartStream(si, host, uid, identity, appId, width, height, fps, videoFormats,
+4938:                                 bplan.controlKbps, seconds, localAuth, hostWindow, &embed, packetSize,
+4939:                                 mtuProbe, noAudio, muteHost, panelAudioCfg);
+4940:                 if (streamRc == 0) return 0;
+4941:                 if (streamRc == 21) return 21;  // 初始化超时：别落进下面的交互式重试提示
+4942:                 if (streamRc == 23) return 23;  // 0.3-06l：会话已判断开，交给主进程自动重连，别走"失败"分支
+4943:                 if (streamRc == 24) return 24;  // 0.5-B4：显式编码整条退档链都没有可用家族（保留但实际不可达）
+4944:             } else {
+4945:                 std::printf("  serverinfo 里没有 appversion，无法协商协议版本\n");
+4946:             }
+4947:         }
+4948: 
+4949:         std::printf("\n失败。");
+4950:         if (WaitRetryOrExit()) { std::printf("\n"); continue; }
+4951:         std::printf("\n");
+4952:         LiStopConnection();
+4953:         return 3;
+4954:     }
+4955: }
+
+===== core/src/smcore_main.cpp 2960-2995 =====
+2960:         }
+2961:         si.displayModeCount = n;
+2962:         if (n > 0) {
+2963:             int w = 0, h = 0, r = 0;
+2964:             if (sscanf_s(si.displayModes.c_str(), "%dx%d@%d", &w, &h, &r) >= 2 &&
+2965:                 w > 0 && h > 0 && w <= 4096 && h <= 4096) {
+2966:                 si.displayModeOk = true;
+2967:                 si.displayModeW = w;
+2968:                 si.displayModeH = h;
+2969:                 si.displayModeR = r;
+2970:             }
+2971:         }
+2972:     }
+2973:     return si;
+2974: }
+2975: 
+2976: // 配对前的 TCP 探测。目的只有一个：把「根本连不上」和「连上了但主机不说话」分开，
+2977: // 界面才能给出两种不一样的提示。默认的 TCP 重传在 Windows 上能拖到 21 秒，这里自己限时。
+2978: enum class ProbeResult { Ok, Refused, Unreachable, Timeout, BadAddress };
+2979: 
+2980: static ProbeResult TcpProbe(const std::string& host, int port, int timeoutMs, int* errOut) {
+2981:     if (errOut) *errOut = 0;
+2982:     sockaddr_in addr{};
+2983:     addr.sin_family = AF_INET;
+2984:     addr.sin_port = htons(static_cast<unsigned short>(port));
+2985:     if (inet_pton(AF_INET, host.c_str(), &addr.sin_addr) != 1) return ProbeResult::BadAddress;
+2986: 
+2987:     SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+2988:     if (s == INVALID_SOCKET) {
+2989:         if (errOut) *errOut = WSAGetLastError();
+2990:         return ProbeResult::Unreachable;
+2991:     }
+2992:     u_long nonBlocking = 1;
+2993:     ioctlsocket(s, FIONBIO, &nonBlocking);
+2994: 
+2995:     const int rc = connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+

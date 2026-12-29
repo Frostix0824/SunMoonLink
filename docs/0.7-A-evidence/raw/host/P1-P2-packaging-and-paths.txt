@@ -1,0 +1,35 @@
+=== sunshine.iss.in license packaging lines ===
+253: Source: "{#MySourceDir}\zlib1.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: application
+254: ; Source: inno-setup-files-20261117.
+255: Source: "{#MySourceDir}\NOTICE"; DestDir: "{app}"; Flags: ignoreversion; Components: application
+256: Source: "{#MySourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion; Components: application
+257: Source: "{#MySourceDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: application
+258: 
+=== windows.cmake install licenses ===
+42: # copies the staging tree and the CPack ZIP is built from it, so both packages
+43: # carry the same files.
+44: install(DIRECTORY "${CMAKE_SOURCE_DIR}/third_party/licenses/"
+45:         DESTINATION "licenses"
+46:         COMPONENT application)
+47: install(FILES "${CMAKE_SOURCE_DIR}/NOTICE"
+48:               "${CMAKE_SOURCE_DIR}/LICENSE"
+=== host vdd_settings path/VDDPATH ===
+303:     }
+304: 
+305:     bool
+306:     persist_hardware_cursor_setting(bool enabled) {
+307:       const auto settings_path = std::filesystem::path(platf::appdata()) / "vdd_settings.xml";
+308: 
+309:       try {
+310:         pt::ptree root;
+347:       if (changed) {
+348:         *changed = false;
+349:       }
+350: 
+351:       const auto settings_path = std::filesystem::path(platf::appdata()) / "vdd_settings.xml";
+352:       bool persisted_enabled = false;
+353: 
+354:       try {
+355:         if (std::filesystem::exists(settings_path)) {
+356:           pt::ptree tree;
+357:           std::ifstream input(settings_path, std::ios::binary);

@@ -1,0 +1,142 @@
+===== D:\dev_fork\Sunshine-Foundation\src\nvhttp\dynamic_params.cpp : 1-140 =====
+1: #include "dynamic_params.h"
+2: 
+3: #include <sstream>
+4: #include <stdexcept>
+5: #include <string>
+6: 
+7: #include "src/http/server.h"
+8: #include <boost/property_tree/ptree.hpp>
+9: #include <boost/property_tree/xml_parser.hpp>
+10: 
+11: #include "src/log_text.h"
+12: #include "src/logging.h"
+13: #include "src/rtsp.h"
+14: #include "src/stream.h"
+15: #include "src/streaming/video_pacing.h"
+16: #include "src/utility.h"
+17: #include "src/video.h"
+18: 
+19: using namespace std::literals;
+20: 
+21: namespace nvhttp::dynamic_params {
+22: 
+23:   namespace {
+24: 
+25:     namespace pt = boost::property_tree;
+26: 
+27:     void
+28:     log_request(const req_https_t &request) {
+29:       BOOST_LOG(debug) << "Request - Protocol: HTTPS"
+30:                        << ", IP: " << request->remote_endpoint().address().to_string()
+31:                        << ", PORT: " << request->remote_endpoint().port()
+32:                        << ", METHOD: " << request->method
+33:                        << ", PATH: " << request->path;
+34:     }
+35: 
+36:     void
+37:     write_tree(resp_https_t response, const pt::ptree &tree) {
+38:       std::ostringstream data;
+39:       pt::write_xml(data, tree);
+40:       response->write(data.str());
+41:       response->close_connection_after_response = true;
+42:     }
+43: 
+44:     void
+45:     set_error(pt::ptree &tree, int code, const std::string &message) {
+46:       tree.put("root.success", 0);
+47:       tree.put("root.<xmlattr>.status_code", code);
+48:       tree.put("root.<xmlattr>.status_message", message);
+49:     }
+50: 
+51:   }  // namespace
+52: 
+53:   void
+54:   change_bitrate(resp_https_t response, req_https_t request) {
+55:     log_request(request);
+56: 
+57:     pt::ptree tree;
+58:     auto g = util::fail_guard([&]() {
+59:       write_tree(response, tree);
+60:     });
+61: 
+62:     try {
+63:       auto args = request->parse_query_string();
+64:       auto bitrate_param = args.find("bitrate");
+65:       auto clientname_param = args.find("clientname");
+66: 
+67:       if (bitrate_param == args.end()) {
+68:         tree.put("root.bitrate", 0);
+69:         tree.put("root.<xmlattr>.status_code", 400);
+70:         tree.put("root.<xmlattr>.status_message", "Missing bitrate parameter");
+71:         return;
+72:       }
+73: 
+74:       if (clientname_param == args.end()) {
+75:         tree.put("root.bitrate", 0);
+76:         tree.put("root.<xmlattr>.status_code", 400);
+77:         tree.put("root.<xmlattr>.status_message", "Missing clientname parameter");
+78:         return;
+79:       }
+80: 
+81:       int bitrate = std::stoi(bitrate_param->second);
+82:       std::string client_name = clientname_param->second;
+83: 
+84:       if (bitrate <= 0 || bitrate > 800000) {
+85:         tree.put("root.bitrate", 0);
+86:         tree.put("root.<xmlattr>.status_code", 400);
+87:         tree.put("root.<xmlattr>.status_message", "Invalid bitrate value. Must be between 1 and 800000 Kbps");
+88:         return;
+89:       }
+90: 
+91:       video::dynamic_param_t param;
+92:       param.type = video::dynamic_param_type_e::BITRATE;
+93:       param.value.int_value = bitrate;
+94:       param.valid = true;
+95: 
+96:       bool success = stream::session::change_dynamic_param_for_client(client_name, param);
+97: 
+98:       if (success) {
+99:         tree.put("root.bitrate", 1);
+100:         tree.put("root.<xmlattr>.status_code", 200);
+101:         tree.put("root.<xmlattr>.bitrate", bitrate);
+102:         tree.put("root.<xmlattr>.clientname", client_name);
+103:         tree.put("root.<xmlattr>.status_message", "Bitrate change request sent to client session");
+104:         BOOST_LOG(info) << "NVHTTP API: Dynamic bitrate change requested for client "
+105:                         << logging::quoted_name(client_name) << ": " << bitrate << " Kbps";
+106:       }
+107:       else {
+108:         tree.put("root.bitrate", 0);
+109:         tree.put("root.<xmlattr>.status_code", 404);
+110:         tree.put("root.<xmlattr>.status_message", "No active streaming session found for client: " + client_name);
+111:       }
+112:     }
+113:     catch (const std::invalid_argument &) {
+114:       tree.put("root.bitrate", 0);
+115:       tree.put("root.<xmlattr>.status_code", 400);
+116:       tree.put("root.<xmlattr>.status_message", "Invalid bitrate parameter");
+117:     }
+118:     catch (const std::out_of_range &) {
+119:       tree.put("root.bitrate", 0);
+120:       tree.put("root.<xmlattr>.status_code", 400);
+121:       tree.put("root.<xmlattr>.status_message", "Bitrate parameter out of range");
+122:     }
+123:     catch (std::exception &e) {
+124:       BOOST_LOG(warning) << "ChangeBitrate: "sv << e.what();
+125:       tree.put("root.bitrate", 0);
+126:       tree.put("root.<xmlattr>.status_code", 500);
+127:       tree.put("root.<xmlattr>.status_message", "Internal server error");
+128:     }
+129:   }
+130: 
+131:   void
+132:   change(resp_https_t response, req_https_t request) {
+133:     log_request(request);
+134: 
+135:     pt::ptree tree;
+136:     auto g = util::fail_guard([&]() {
+137:       write_tree(response, tree);
+138:     });
+139: 
+140:     try {
+

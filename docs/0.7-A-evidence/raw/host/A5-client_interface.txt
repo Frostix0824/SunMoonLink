@@ -1,0 +1,70 @@
+===== D:\dev_fork\Sunshine-Foundation\src\client_interface.cpp : 100-150 =====
+100:     probe_host_profile() {
+101:       // fs-linux-os-release-20261110 documents the /etc/os-release precedence
+102:       // used by the existing system_info backend; ds5-ms-idxgiadapter-enumoutputs-20261105
+103:       // records the Windows display enumeration facility. The cached inventory
+104:       // keeps this optional profile off the request hot path.
+105:       const auto snapshot = system_info::sample(config::video.adapter_name, false);
+106:       host_profile_t profile;
+107: #ifdef _WIN32
+108:       profile.platform = "windows";
+109: #elif defined(__APPLE__)
+110:       profile.platform = "macos";
+111: #else
+112:       profile.platform = "linux";
+113: #endif
+114:       profile.os_version = snapshot.os.name;
+115:       if (!snapshot.os.version.empty()) {
+116:         if (!profile.os_version.empty()) profile.os_version.push_back(' ');
+117:         profile.os_version += snapshot.os.version;
+118:       }
+119:       if (!snapshot.gpus.empty()) profile.gpu = snapshot.gpus.front().name;
+120:       profile.host_icon = config::nvhttp.fs_host_icon;
+121: 
+122:       std::unordered_set<std::string> active_devices;
+123:       for (const auto &[id, device] : display_device::enum_available_devices()) {
+124:         if (device.device_state == display_device::device_state_e::active ||
+125:             device.device_state == display_device::device_state_e::primary) {
+126:           active_devices.insert(id);
+127:         }
+128:       }
+129:       const auto modes = display_device::get_current_display_modes(active_devices);
+130:       std::set<std::string> formatted_modes;
+131:       for (const auto &[_, mode] : modes) {
+132:         if (mode.refresh_rate.denominator == 0) continue;
+133:         formatted_modes.insert(
+134:           std::to_string(mode.resolution.width) + "x" +
+135:           std::to_string(mode.resolution.height) + "@" +
+136:           std::to_string(mode.refresh_rate.numerator / mode.refresh_rate.denominator));
+137:       }
+138:       for (const auto &mode : formatted_modes) {
+139:         if (!profile.display_modes.empty()) profile.display_modes.push_back(',');
+140:         profile.display_modes += mode;
+141:       }
+142:       return profile;
+143:     }
+144:   }  // namespace
+145: 
+146:   host_profile_t
+147:   host_profile() {
+148:     // The system inventory is cached by system_info, but the display enumeration is a Windows call (QueryDisplayConfig) and serverinfo is polled by every client every few seconds:
+149:     // the profile is read at most once in 30 s.
+150:     static std::mutex mutex;
+===== D:\dev_fork\Sunshine-Foundation\src\client_interface.cpp : 175-190 =====
+175:     tree.put("root.FsFeatures", features);
+176:     // The client reads this element. 1 opts in; anything else is left alone.
+177:     tree.put("root.poster_variants", 1);
+178:     if (!paired) return;
+179:     const auto profile = host_profile();
+180:     if (!profile.platform.empty()) tree.put("root.FsPlatform", profile.platform);
+181:     if (!profile.os_version.empty()) tree.put("root.FsOsVersion", profile.os_version);
+182:     if (!profile.gpu.empty()) tree.put("root.FsGpu", profile.gpu);
+183:     if (!profile.display_modes.empty()) tree.put("root.FsDisplayModes", profile.display_modes);
+184:     if (!profile.host_icon.empty()) tree.put("root.FsHostIcon", profile.host_icon);
+185:   }
+186: 
+187:   app_facts_t
+188:   make_app_facts(std::string app_id,
+189:     std::string command,
+190:     bool opens_big_screen,
+

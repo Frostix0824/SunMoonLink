@@ -1,0 +1,73 @@
+===== D:\dev\SunMoonLink\core\third_party\moonlight-common-c\src\ControlStream.c : 130-200 =====
+130: static atomic_uint lastEnetRttVariance;
+131: 
+132: static LINKED_BLOCKING_QUEUE referenceFrameControlQueue;
+133: static LINKED_BLOCKING_QUEUE frameFecStatusQueue;
+134: static LINKED_BLOCKING_QUEUE asyncCallbackQueue;
+135: static PLT_EVENT idrFrameRequiredEvent;
+136: 
+137: static PPLT_CRYPTO_CONTEXT encryptionCtx;
+138: static PPLT_CRYPTO_CONTEXT decryptionCtx;
+139: 
+140: #define CONN_IMMEDIATE_POOR_LOSS_RATE 30
+141: #define CONN_CONSECUTIVE_POOR_LOSS_RATE 15
+142: #define CONN_OKAY_LOSS_RATE 5
+143: #define CONN_STATUS_SAMPLE_PERIOD 3000
+144: 
+145: #define IDX_START_A 0
+146: #define IDX_REQUEST_IDR_FRAME 0
+147: #define IDX_START_B 1
+148: #define IDX_INVALIDATE_REF_FRAMES 2
+149: #define IDX_LOSS_STATS 3
+150: #define IDX_INPUT_DATA 5
+151: #define IDX_RUMBLE_DATA 6
+152: #define IDX_TERMINATION 7
+153: #define IDX_HDR_INFO 8
+154: #define IDX_RUMBLE_TRIGGER_DATA 9
+155: #define IDX_SET_MOTION_EVENT 10
+156: #define IDX_SET_RGB_LED 11
+157: #define IDX_DS_ADAPTIVE_TRIGGERS 12
+158: 
+159: #define CONTROL_STREAM_TIMEOUT_SEC 10
+160: #define CONTROL_STREAM_LINGER_TIMEOUT_SEC 2
+161: 
+162: static const short packetTypesGen3[] = {
+163:     0x1407, // Request IDR frame
+164:     0x1410, // Start B
+165:     0x1404, // Invalidate reference frames
+166:     0x140c, // Loss Stats
+167:     0x1417, // Frame Stats (unused)
+168:     -1,     // Input data (unused)
+169:     -1,     // Rumble data (unused)
+170:     -1,     // Termination (unused)
+171:     -1,     // HDR mode (unused)
+172:     -1,     // Rumble triggers (unused)
+173:     -1,     // Set motion event (unused)
+174:     -1,     // Set RGB LED (unused)
+175:     -1,     // Set Adaptive Triggers (unused)
+176: };
+177: static const short packetTypesGen4[] = {
+178:     0x0606, // Request IDR frame
+179:     0x0609, // Start B
+180:     0x0604, // Invalidate reference frames
+181:     0x060a, // Loss Stats
+182:     0x0611, // Frame Stats (unused)
+183:     -1,     // Input data (unused)
+184:     -1,     // Rumble data (unused)
+185:     -1,     // Termination (unused)
+186:     -1,     // HDR mode (unused)
+187:     -1,     // Rumble triggers (unused)
+188:     -1,     // Set motion event (unused)
+189:     -1,     // Set RGB LED (unused)
+190:     -1,     // Set Adaptive Triggers (unused)
+191: };
+192: static const short packetTypesGen5[] = {
+193:     0x0305, // Start A
+194:     0x0307, // Start B
+195:     0x0301, // Invalidate reference frames
+196:     0x0201, // Loss Stats
+197:     0x0204, // Frame Stats (unused)
+198:     0x0207, // Input data
+199:     -1,     // Rumble data (unused)
+200:     -1,     // Termination (unused)
+

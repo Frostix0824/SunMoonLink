@@ -1,0 +1,33 @@
+===== D:\dev_fork\Sunshine-Foundation\src\nvhttp.cpp : 580-610 =====
+580:       if (video::last_encoder_probe_supported_yuv444_for_codec[2]) {
+581:         codec_mode_flags |= SCM_AV1_HIGH8_444;
+582:       }
+583:     }
+584:     if (video::active_av1_mode >= 3) {
+585:       codec_mode_flags |= SCM_AV1_MAIN10;
+586:       if (video::last_encoder_probe_supported_yuv444_for_codec[2]) {
+587:         codec_mode_flags |= SCM_AV1_HIGH10_444;
+588:       }
+589:     }
+590:     tree.put("root.ServerCodecModeSupport", codec_mode_flags);
+591:     auto current_appid = proc::proc.running();
+592:     tree.put("root.PairStatus", pair_status);
+593:     tree.put("root.currentgame", current_appid);
+594:     tree.put("root.state", current_appid > 0 ? "SUNSHINE_SERVER_BUSY" : "SUNSHINE_SERVER_FREE");
+595:     tree.put("root.appListEtag", proc::proc.get_apps_etag());
+596:     client_interface::append_serverinfo(tree, pair_status == 1);
+597:     // AI capability: inform client if AI proxy is available
+598:     tree.put("root.AiCapability", ai::isAiEnabled() ? 1 : 0);
+599: 
+600: #ifdef _WIN32
+601:     tree.put("root.VddCapabilityVersion", display_device::vdd_capability::capability_version);
+602: #else
+603:     tree.put("root.VddCapabilityVersion", 0);
+604: #endif
+605: 
+606:     std::ostringstream data;
+607: 
+608:     pt::write_xml(data, tree);
+609:     response->write(data.str());
+610:   }
+

@@ -1,0 +1,53 @@
+=== D:\dev_fork\Sunshine-Foundation\build\_driver_deps\vdd\ZakoVDD.inf ===
+1: ; ZakoVDD.inf
+7: ClassGUID = {4D36E968-E325-11CE-BFC1-08002BE10318}
+10: Provider=%ManufacturerName%
+11: CatalogFile=ZakoVDD.cat
+12: DriverVer = 10/27/2026,100.0.18.2
+18: %DeviceName%=MyDevice_Install, Root\ZakoVDD
+19: %DeviceName%=MyDevice_Install, ZakoVDD
+22: ZakoVDD.dll=1
+27: ; =================== UMDF Device ==================================
+33: AddReg = MyDevice_HardwareDeviceSettings, MyDevice_DeviceSecurity
+35: [MyDevice_HardwareDeviceSettings]
+37: HKR, "WUDF", "DeviceGroupId", %REG_SZ%, "ZakoVDDGroup"
+43: AddService=WUDFRd,0x000001fa,WUDFRD_ServiceInstall
+46: UmdfService=ZakoVDD,ZakoVDD_Install
+47: UmdfServiceOrder=ZakoVDD
+48: UmdfKernelModeClientPolicy = AllowKernelModeClients
+49: UmdfImpersonationLevel=Impersonation
+51: [ZakoVDD_Install]
+52: UmdfLibraryVersion=2.25.0
+53: ServiceBinary=%12%\UMDF\ZakoVDD.dll
+54: UmdfExtensions = IddCx0102
+63: [DestinationDirs]
+64: UMDriverCopy=12,UMDF ; copy to drivers\umdf
+67: ZakoVDD.dll
+72: ManufacturerName="ZakoTech"
+73: DiskName = "ZakoVDD Installation Disk"
+=== D:\dev_fork\Sunshine-Foundation\build\_driver_deps\vdd-win10\ZakoVDD.inf ===
+2: ; ZakoVDD.inf
+8: ClassGUID = {4D36E968-E325-11CE-BFC1-08002BE10318}
+11: Provider=%ManufacturerName%
+12: CatalogFile=ZakoVDD.cat
+13: DriverVer = 09/22/2026,15.0.15.10
+19: %DeviceName%=MyDevice_Install, Root\ZakoVDD ; TODO: edit hw-id
+20: %DeviceName%=MyDevice_Install, ZakoVDD      ; TODO: edit hw-id, this hardware if is used by the IddSampleApp.exe
+23: ZakoVDD.dll=1
+28: ; =================== UMDF Device ==================================
+34: AddReg = MyDevice_HardwareDeviceSettings
+36: [MyDevice_HardwareDeviceSettings]
+38: HKR, "WUDF", "DeviceGroupId", %REG_SZ%, "ZakoVDDGroup" ; TODO: edit driver group name, see README.md for more info
+41: AddService=WUDFRd,0x000001fa,WUDFRD_ServiceInstall
+44: UmdfService=ZakoVDD,ZakoVDD_Install
+45: UmdfServiceOrder=ZakoVDD
+46: UmdfKernelModeClientPolicy = AllowKernelModeClients
+48: [ZakoVDD_Install]
+49: UmdfLibraryVersion=2.25.0
+50: ServiceBinary=%12%\UMDF\ZakoVDD.dll
+51: UmdfExtensions = IddCx0102
+60: [DestinationDirs]
+61: UMDriverCopy=12,UMDF ; copy to drivers\umdf
+64: ZakoVDD.dll
+69: ManufacturerName="ZakoTech" ; TODO: Replace with your manufacturer name
+70: DiskName = "ZakoVDD Installation Disk" ; TODO: Replace with driver disk name

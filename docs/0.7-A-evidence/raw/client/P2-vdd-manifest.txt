@@ -1,0 +1,75 @@
+===== D:\dev\SunMoonLink\tools\vdd-manifest.json : 1-80 =====
+1: {
+2:   "schema": 1,
+3:   "what": "SunMoonLink 随包虚拟显示器驱动（VDD by MikeTheTech）文件清单 + 自签工具清单",
+4:   "rule": "二进制不入 Git（.gitignore 排掉 installer/vdd/ 下的 inf/cat/dll/xml/exe），只入这份清单。安装时逐个文件核对 bytes + sha256，任何一个对不上就中止整个安装并回滚，不允许装一半继续跑。",
+5:   "updatedAt": "2026-12-14",
+6:   "card": "0.3-39",
+7:   "driver": {
+8:     "id": "vdd-mtt-26.12.3",
+9:     "product": "Virtual Display Driver (VDD)",
+10:     "upstream": "https://github.com/VirtualDrivers/Virtual-Display-Driver",
+11:     "license": "MIT",
+12:     "release": "26.12.3",
+13:     "driverVersion": "26.12.3.103",
+14:     "releaseAsset": "VirtualDisplayDriver-x64.Driver.Only.zip",
+15:     "releaseUrl": "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip",
+16:     "infName": "MttVDD.inf",
+17:     "catalogName": "MttVDD.cat",
+18:     "provider": "MikeTheTech",
+19:     "hardwareId": "Root\\MttVDD",
+20:     "classGuid": "{4d36e968-e325-11ce-bfc1-08002be10318}",
+21:     "class": "Display",
+22:     "signing": {
+23:       "kind": "third-party-oss-codesign",
+24:       "signer": "SignPath Foundation",
+25:       "chain": "GlobalSign Code Signing Root R45 / GlobalSign GCC R45 CodeSigning CA 2020",
+26:       "timestamp": "RFC3161 by DigiCert, permanent",
+27:       "microsoftSigned": false,
+28:       "installImpact": "非 Microsoft WHQL/attestation 签名：装驱动包前必须把发布者证书导入本机「受信任的发布者」(LocalMachine\\TrustedPublisher)，否则会弹交互式安全确认框、静默安装会卡住；不需要关闭安全启动、不需要关闭驱动签名强制、不需要 testsigning。"
+29:     },
+30:     "runtime": {
+31:       "kind": "UMDF2 + IddCx（用户态 Indirect Display Driver，无自有内核 .sys）",
+32:       "service": "WUDFRd（系统既有，不是本驱动新建的服务）",
+33:       "settingsPath": "C:\\VirtualDisplayDriver\\vdd_settings.xml",
+34:       "settingsNote": "上游把设置文件路径硬编码为 C:\\VirtualDisplayDriver\\vdd_settings.xml，且可由 HKLM\\SOFTWARE\\MikeTheTech\\VirtualDisplayDriver 覆盖；缺省 monitors.count=1，即设备一启用就会立刻多出一块扩展屏，所以「已安装未启用」只能靠禁用设备节点实现。"
+35:     },
+36:     "files": [
+37:       {
+38:         "relPath": "MttVDD.inf",
+39:         "bytes": 4132,
+40:         "sha256": "2CB2BBF71A3174BC37E5E12BE245EB8B767B6B3AAC0AB2B36DA55CCC61F943B9"
+41:       },
+42:       {
+43:         "relPath": "MttVDD.cat",
+44:         "bytes": 13289,
+45:         "sha256": "EE3501E3120210E16CF198B57CAC55B23F4AD41A58F597199D99C47D6A5F5AC8"
+46:       },
+47:       {
+48:         "relPath": "MttVDD.dll",
+49:         "bytes": 388440,
+50:         "sha256": "B0E39E6EA01171F1DCA7B047D09100400F40883CE6A4FE1B37EB80AC095D7828"
+51:       },
+52:       {
+53:         "relPath": "vdd_settings.xml",
+54:         "bytes": 7772,
+55:         "sha256": "F2D9D56CB62AB7F406B47B0C351AEBE8B22486E7567953D591F69D439E03A535"
+56:       }
+57:     ],
+58:     "tools": [
+59:       {
+60:         "relPath": "tools\\nefconw.exe",
+61:         "what": "创建 ROOT 枚举设备节点（devcon 等价能力）：pnputil 只能把驱动包装进 DriverStore，不能凭空造设备实例",
+62:         "product": "NefCon by Nefarius",
+63:         "version": "v1.21.1",
+64:         "license": "MIT",
+65:         "source": "https://github.com/nefarius/nefcon/releases/download/v1.21.1/nefcon_v1.21.1.zip",
+66:         "licenseFile": "tools\\nefcon-LICENSE.txt",
+67:         "bytes": 1013624,
+68:         "sha256": "3692DA23CBF36D74E42C02713D4D7D250251EAA3C4D503B613444CCEAC687223"
+69:       }
+70:     ]
+71:   }
+72: }
+73: 
+

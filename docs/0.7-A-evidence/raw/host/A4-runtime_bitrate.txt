@@ -1,0 +1,140 @@
+===== D:\dev_fork\Sunshine-Foundation\src\confighttp\runtime.cpp : 442-560 =====
+442:     void
+443:     changeRuntimeBitrate(resp_https_t response, req_https_t request) {
+444:       if (!authenticate(response, request)) return;
+445: 
+446:       print_req(request);
+447: 
+448:       if (!require_localhost(response, request, "changing runtime bitrate")) {
+449:         return;
+450:       }
+451: 
+452:       try {
+453:         auto args = request->parse_query_string();
+454:         auto bitrate_param = args.find("bitrate");
+455:         auto clientname_param = args.find("clientname");
+456: 
+457:         // 验证参数
+458:         if (bitrate_param == args.end()) {
+459:           std::ostringstream msg_stream;
+460:           msg_stream << "Missing bitrate parameter when changing bitrate";
+461:           BOOST_LOG(warning) << msg_stream.str();
+462:           write_runtime_error(response, web::StatusCode::bad_request, 400, msg_stream.str());
+463:           return;
+464:         }
+465: 
+466:         if (clientname_param == args.end()) {
+467:           std::ostringstream msg_stream;
+468:           msg_stream << "Missing clientname parameter when changing bitrate";
+469:           BOOST_LOG(warning) << msg_stream.str();
+470:           write_runtime_error(response, web::StatusCode::bad_request, 400, msg_stream.str());
+471:           return;
+472:         }
+473: 
+474:         // 安全地解析码率参数
+475:         int bitrate = 0;
+476:         try {
+477:           bitrate = std::stoi(bitrate_param->second);
+478:         }
+479:         catch (...) {
+480:           write_runtime_error(response, web::StatusCode::bad_request, 400, "Invalid bitrate parameter format");
+481:           return;
+482:         }
+483: 
+484:         std::string client_name = clientname_param->second;
+485: 
+486:         // 验证码率范围
+487:         if (bitrate <= 0 || bitrate > 800000) {
+488:           std::ostringstream msg_stream;
+489:           msg_stream << "Invalid bitrate value when changing bitrate. Must be between 1 and 800000 Kbps";
+490:           BOOST_LOG(warning) << msg_stream.str();
+491:           write_runtime_error(response, web::StatusCode::bad_request, 400, msg_stream.str());
+492:           return;
+493:         }
+494: 
+495:         // 获取所有活动会话以便调试
+496:         std::vector<std::string> available_clients;
+497:         try {
+498:           auto sessions_info = stream::session::get_all_sessions_info();
+499:           for (const auto &session_info : sessions_info) {
+500:             if (session_info.state == "RUNNING") {
+501:               available_clients.push_back(session_info.client_name);
+502:             }
+503:           }
+504:         }
+505:         catch (...) {
+506:           // 继续执行，即使获取会话信息失败，仍然尝试修改码率
+507:         }
+508: 
+509:         BOOST_LOG(info) << "Config API: Attempting to change bitrate for client " << logging::quoted_name(client_name)
+510:                         << " to " << bitrate << " Kbps";
+511:         // names go into the log between double quotes (see src/log_text.h)
+512:         std::vector<std::string> logged_clients;
+513:         logged_clients.reserve(available_clients.size());
+514:         for (const auto &name : available_clients) logged_clients.push_back(logging::quoted_name(name));
+515:         if (!logged_clients.empty()) {
+516:           BOOST_LOG(info) << "Available RUNNING clients: " << boost::algorithm::join(logged_clients, ", ");
+517:         }
+518: 
+519:         // 调用底层 API 修改码率
+520:         video::dynamic_param_t param;
+521:         param.type = video::dynamic_param_type_e::BITRATE;
+522:         param.value.int_value = bitrate;
+523:         param.valid = true;
+524: 
+525:         bool success = stream::session::change_dynamic_param_for_client(client_name, param);
+526: 
+527:         json response_json;
+528:         if (success) {
+529:           response_json["success"] = true;
+530:           response_json["status_code"] = 200;
+531:           response_json["status_message"] = "Bitrate change request sent to client session";
+532:           response_json["bitrate"] = bitrate;
+533:           response_json["client_name"] = client_name;
+534: 
+535:           BOOST_LOG(info) << "Config API: Dynamic bitrate change requested for client "
+536:                           << logging::quoted_name(client_name) << ": " << bitrate << " Kbps";
+537:         }
+538:         else {
+539:           std::string error_msg = "No active streaming session found for client: " + client_name;
+540:           if (!available_clients.empty()) {
+541:             error_msg += ". Available clients: " + boost::algorithm::join(available_clients, ", ");
+542:           }
+543:           else {
+544:             error_msg += ". No RUNNING sessions available.";
+545:           }
+546: 
+547:           response_json["success"] = false;
+548:           response_json["status_code"] = 404;
+549:           response_json["status_message"] = error_msg;
+550: 
+551:           // the response above keeps the plain names; the log gets them between double quotes
+552:           std::string logged_msg = "No active streaming session found for client: " + logging::quoted_name(client_name);
+553:           logged_msg += logged_clients.empty() ? std::string { ". No RUNNING sessions available." } : ". Available clients: " + boost::algorithm::join(logged_clients, ", ");
+554:           BOOST_LOG(warning) << "Config API: Failed to change bitrate - " << logged_msg;
+555:         }
+556: 
+557:         response->write(
+558:           success ? web::StatusCode::ok : web::StatusCode::not_found,
+559:           response_json.dump());
+560:         response->close_connection_after_response = true;
+===== D:\dev_fork\Sunshine-Foundation\src\confighttp\runtime.cpp : 595-612 =====
+595:       response->close_connection_after_response = true;
+596:     }
+597: 
+598:   }  // namespace
+599: 
+600:   void
+601:   register_routes(https_server_t &server) {
+602:     server.resource["^/api/runtime/sessions$"]["GET"] = getRuntimeSessions;
+603:     server.resource["^/api/runtime/sessions/stop$"]["POST"] = stopRuntimeSessions;
+604:     server.resource["^/api/runtime/system$"]["GET"] = getRuntimeSystem;
+605:     server.resource["^/api/runtime/hdr$"]["GET"] = getRuntimeHdrStatus;
+606:     server.resource["^/api/runtime/hdr-calibration$"]["GET"] = getRuntimeHdrCalibration;
+607:     server.resource["^/api/runtime/hdr-calibration$"]["POST"] = saveRuntimeHdrCalibration;
+608:     server.resource["^/api/runtime/bitrate$"]["GET"] = changeRuntimeBitrate;
+609:     server.resource["^/api/runtime/audio$"]["POST"] = changeRuntimeHostAudio;
+610:     server.resource["^/api/perf/current$"]["GET"] = getPerfCurrent;
+611:     server.resource["^/api/perf/frame-rates$"]["POST"] = setPerfFrameRates;
+612:   }
+

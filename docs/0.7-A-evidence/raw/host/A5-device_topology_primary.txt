@@ -1,0 +1,57 @@
+325:     auto display_data { w_utils::query_display_config(w_utils::ALL_DEVICES) };
+326:     if (!display_data) {
+327:       // Error already logged
+328:       return boost::none;
+329:     }
+330: 
+331:     if (display_data->paths.empty()) {
+332:       // A successful CCD query with no paths is a valid headless result.
+333:       return device_info_map_t {};
+334:     }
+335: 
+336:     device_info_map_t available_devices;
+337:     const auto topology_data { make_device_path_data(display_data->paths) };
+338:     if (topology_data.empty()) {
+339:       // Non-empty CCD data that cannot produce any valid device is an
+340:       // enumeration failure, not proof that a requested display is absent.
+341:       BOOST_LOG(warning) << "Display paths were returned, but no valid display devices could be enumerated.";
+342:       return boost::none;
+343:     }
+344: 
+345:     for (const auto &[device_id, data] : topology_data) {
+346:       const auto path_index { representative_path_index(device_id, data) };
+347:       if (!path_index || *path_index >= display_data->paths.size()) {
+348:         BOOST_LOG(warning) << "Skipping display device " << device_id << " because it has no usable display path.";
+349:         continue;
+350:       }
+351: 
+352:       const auto &path { display_data->paths[*path_index] };
+353: 
+354:       if (w_utils::is_active(path)) {
+355:         const auto mode { w_utils::get_source_mode(w_utils::get_source_index(path, display_data->modes), display_data->modes) };
+356: 
+357:         available_devices[device_id] = device_info_t {
+358:           w_utils::get_display_name(path),
+359:           w_utils::get_friendly_name(path),
+360:           mode && w_utils::is_primary(*mode) ? device_state_e::primary : device_state_e::active,
+361:           w_utils::get_hdr_state(path)
+362:         };
+363:       }
+364:       else {
+365:         available_devices[device_id] = device_info_t {
+366:           std::string {},  // Inactive devices can have multiple display names, so it's just meaningless use any
+367:           w_utils::get_friendly_name(path),
+368:           device_state_e::inactive,
+369:           hdr_state_e::unknown
+370:         };
+371:       }
+372:     }
+373: 
+374:     if (available_devices.empty()) {
+375:       BOOST_LOG(warning) << "Display paths were returned, but no valid display devices could be enumerated.";
+376:       return boost::none;
+377:     }
+378: 
+379:     return available_devices;
+380:   }
+

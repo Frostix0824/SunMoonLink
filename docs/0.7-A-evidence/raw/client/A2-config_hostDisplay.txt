@@ -1,0 +1,46 @@
+===== D:\dev\SunMoonLink\main\config.js : 105-120 =====
+105:   bk: { settings: true, devices: true },
+106:   ui: { set: 'general', filter: 'all' },
+107:   /* 真实设备列表：id / name / host / paired / lastConnectedAt / screensList。
+108:      PIN 不在这里，也不在任何地方——它只在配对那一次用，用完就丢。 */
+109:   devices: [],
+110:   devicesSeeded: false,
+111:   /* 0.2-06 被控端选屏持久化：{ selected: {device_id,name,width,height,x,y,...}, updatedAt, lastStatus }。
+112:      只存防编号漂移的匹配信息，真正生效的 output_name 在 sunshine.conf（由 /api/config 写入）。 */
+113:   hostDisplay: null,
+114:   /* 0.2-15 控制端按设备记住的串流画面偏好，分辨率与帧率两维独立：
+115:      [devId] = { resMode:'inherit'|'own'|'follow', res:'2K'|null,
+116:                  fpsMode:'inherit'|'own'|'follow', fps:'60 帧'|null }
+117:      inherit = 沿用设置页当前值（跟着设置变）；own = 本设备单独设；follow = 跟随被控端（不传参）。
+118:      只在本机生效，不推对端、不进 core。 */
+119:   streamPrefs: {},
+120:   /* 0.5-B5：主机编码能力缓存（"记忆"），键 = 主机证书指纹（sha256 去冒号小写），不是 IP（IP 会变）。
+===== D:\dev\SunMoonLink\main\config.js : 208-234 =====
+208: /** 0.2-06：选屏记录只保留白名单字段，脏字段直接丢 */
+209: function normalizeHostDisplay(raw) {
+210:   if (!isPlainObject(raw)) return null;
+211:   const sel = isPlainObject(raw.selected) ? raw.selected : null;
+212:   if (!sel || typeof sel.name !== 'string' || !sel.name) return null;
+213:   const num = (v) => {
+214:     const n = Number(v);
+215:     return Number.isFinite(n) ? n : 0;
+216:   };
+217:   return {
+218:     selected: {
+219:       device_id: typeof sel.device_id === 'string' ? sel.device_id.slice(0, 128) : '',
+220:       name: sel.name.slice(0, 64),
+221:       friendly: typeof sel.friendly === 'string' ? sel.friendly.slice(0, 128) : '',
+222:       width: num(sel.width),
+223:       height: num(sel.height),
+224:       x: num(sel.x),
+225:       y: num(sel.y),
+226:       primary: !!sel.primary,
+227:       recommended: isPlainObject(sel.recommended)
+228:         ? { width: num(sel.recommended.width), height: num(sel.recommended.height) }
+229:         : null
+230:     },
+231:     updatedAt: num(raw.updatedAt),
+232:     lastStatus: typeof raw.lastStatus === 'string' ? raw.lastStatus.slice(0, 40) : ''
+233:   };
+234: }
+

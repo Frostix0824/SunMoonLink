@@ -1,0 +1,180 @@
+===== D:\dev\SunMoonLink\main\host\index.js : 210-350 =====
+210:       const r = await this.api.clients();
+211:       return (r && (r.named_devices || r.clients)) || [];
+212:     } catch (e) {
+213:       return [];
+214:     }
+215:   }
+216: 
+217:   /**
+218:    * 0.2-06：枚举当前物理屏。Windows 优先 Win32 权威枚举（EnumDisplaySettings 物理分辨率/刷新率，
+219:    * 按 \\.\DISPLAYx 与 core 精确合并），失败退 Electron screen。服务没起时 serviceDown=true。
+220:    */
+221:   async enumerateDisplayItems() {
+222:     try {
+223:       const cfg = await this.api.getConfig();
+224:       const core = displays.parseCoreDevices(cfg.display_devices);
+225:       const win32 = displays.win32Displays();
+226:       if (win32.length) {
+227:         return { items: displays.mergeWin32(core, win32), osSource: 'win32', serviceDown: false, apiError: '' };
+228:       }
+229:       return { items: displays.mergeDisplays(core, displays.electronScreens()), osSource: 'electron', serviceDown: false, apiError: '' };
+230:     } catch (e) {
+231:       return { items: [], osSource: '', serviceDown: true, apiError: String(e && e.message) };
+232:     }
+233:   }
+234: 
+235:   /**
+236:    * 0.2-06b：把解析出的「最终该采哪块屏」同步写回 sunshine.conf 的 output_name。
+237:    * 走 0.2-06 修好的「先读全量键 → 合并 → 整体 POST /api/config」，避免提交集替换抹掉其它键；
+238:    * 只在解析结果与 conf 现值不同时调用（调用方判断），避免每次打开页面都触发 core 规范化重载。
+239:    * 三个 no_operation 适配项只在用户主动「保存选屏」时写，这里只对齐 output_name，不碰它们。
+240:    * 返回 { ok, wrote, from, to, error }。
+241:    */
+242:   async syncConfOutputName(item, fromName) {
+243:     const toName = item && item.name ? item.name : '';
+244:     if (!toName) return { ok: false, wrote: false, from: fromName || '', to: '', error: '没有可写回的屏幕名' };
+245:     if (fromName === toName) return { ok: true, wrote: false, from: fromName || '', to: toName };
+246: 
+247:     const fileMap = displays.readConfMap(this.configDir);
+248:     const fullConfig = { ...fileMap, output_name: toName };
+249:     try {
+250:       await this.api.setConfig(fullConfig);
+251:     } catch (e) {
+252:       return { ok: false, wrote: false, from: fromName || '', to: toName, error: `写回 /api/config 失败：${e && e.message}` };
+253:     }
+254:     // 回读确认：该 fork POST 落盘可能被规范化忽略，必须核对文件里的实际值。
+255:     const after = displays.readConf(this.configDir);
+256:     const wrote = after.output_name === toName;
+257:     return {
+258:       ok: wrote,
+259:       wrote,
+260:       from: fromName || '',
+261:       to: toName,
+262:       error: wrote ? '' : `写回后 conf output_name 仍为 ${after.output_name || '（空）'}，未变成 ${toName}`
+263:     };
+264:   }
+265: 
+266:   /**
+267:    * 0.2-06：被控端选屏状态。合并 /api/config 的 display_devices（GUID + \\.\DISPLAYx + PRIMARY）
+268:    * 与本机物理屏，读 sunshine.conf 当前 output_name（唯一真相），conf 失效时再按持久化记录做
+269:    * GUID→坐标→主屏的漂移解析。0.2-06b：解析结果与 conf 不同时，把最终屏同步写回 conf。
+270:    * 服务没起时返回 serviceDown，界面给提示（不写 conf）。
+271:    */
+272:   async displayStatus() {
+273:     const conf = displays.readConf(this.configDir);
+274:     const persisted = this.configStore ? this.configStore.get().hostDisplay : null;
+275:     const { items, osSource, serviceDown, apiError } = await this.enumerateDisplayItems();
+276:     const resolved = displays.resolveSelection({ items, conf, persisted });
+277:     const selected = items.find((i) => i.name === resolved.selectedName) || null;
+278: 
+279:     // 0.2-06b 单一真相：解析出的最终屏与 conf 现值不一致（conf 为空 / 脏配置 / 漂移兜底命中）时，
+280:     // 自动把 output_name 对齐写回 conf；只在不同时写，且不碰三个 no_operation 适配项。
+281:     let sync = { attempted: false, ok: false, wrote: false, from: conf.output_name || '', to: resolved.selectedName || '', error: '' };
+282:     if (!serviceDown && resolved.selectedName && resolved.confChanged) {
+283:       sync.attempted = true;
+284:       const r = await this.syncConfOutputName(selected, conf.output_name);
+285:       sync = { attempted: true, ok: r.ok, wrote: r.wrote, from: r.from, to: r.to, error: r.error || '' };
+286:       if (r.ok && r.wrote) {
+287:         // 写回成功后以文件实际值刷新本次返回的 conf，界面「当前配置」立刻显示新值。
+288:         conf.output_name = r.to;
+289:       }
+290:     }
+291: 
+292:     return {
+293:       serviceDown,
+294:       apiError,
+295:       osSource,
+296:       items,
+297:       conf: {
+298:         output_name: conf.output_name,
+299:         resolution_change: conf.resolution_change,
+300:         refresh_rate_change: conf.refresh_rate_change,
+301:         display_device_prep: conf.display_device_prep
+302:       },
+303:       persisted: persisted || null,
+304:       status: resolved.status,
+305:       selectedName: resolved.selectedName,
+306:       warning: resolved.warning,
+307:       confMissing: resolved.confMissing || '',
+308:       diffFromPersisted: !!resolved.diffFromPersisted,
+309:       sync,
+310:       selected: selected ? displays.buildPersistedRecord(selected) : null
+311:     };
+312:   }
+313: 
+314:   /**
+315:    * 0.2-06：保存选屏。改动集是 output_name + 三个 no_operation；
+316:    * 因该 fork POST /api/config 落盘为「提交集替换」，这里先读回 conf 全量键合并后整体提交；
+317:    * 成功后把 { device_id,width,height,x,y } 持久化到 Electron config.json 防编号漂移。
+318:    */
+319:   async saveDisplaySelection(payload = {}) {
+320:     const name = String(payload.name || '').trim();
+321:     if (!name) return { ok: false, error: '没有选择屏幕' };
+322: 
+323:     // 以当前枚举为准校验名字，避免把手填错名写进去（界面本就不给手填框，这里再兜一层）
+324:     const { items, serviceDown, apiError } = await this.enumerateDisplayItems();
+325:     if (serviceDown) return { ok: false, error: `服务未运行或接口不通：${apiError}` };
+326:     const item = items.find((i) => i.name === name);
+327:     if (!item) return { ok: false, error: `当前枚举不到屏幕 ${name}，请刷新后重选` };
+328: 
+329:     const patch = displays.buildSavePatch(item);
+330:     // 该 fork 的 POST /api/config 落盘是「提交集替换」而非磁盘合并：先读回 conf 全量键，
+331:     // 合并本次 4 个改动后整体提交，避免把 min_log_level/upnp/telemetry/证书路径等既有键从文件抹掉。
+332:     const fileMap = displays.readConfMap(this.configDir);
+333:     const fullConfig = { ...fileMap, ...patch };
+334:     let saved = null;
+335:     try {
+336:       saved = await this.api.setConfig(fullConfig);
+337:     } catch (e) {
+338:       return { ok: false, error: `写入 /api/config 失败：${e && e.message}` };
+339:     }
+340: 
+341:     const record = displays.buildPersistedRecord(item);
+342:     if (this.configStore) {
+343:       this.configStore.set({
+344:         hostDisplay: {
+345:           selected: record,
+346:           updatedAt: Date.now(),
+347:           lastStatus: 'saved'
+348:         }
+349:       });
+350:     }
+===== D:\dev\SunMoonLink\main\host\index.js : 510-545 =====
+510:       if (!selectedReason) selectedReason = r.reason || 'unknown';
+511:     }
+512:     if (!selected) {
+513:       logLines.push(`ENCODER selected=none requested=${want} reason=所有候选实测都不可用`);
+514:       return { ok: false, error: '所有候选编码器实测都不可用，配置没动', chain, logLines, probe };
+515:     }
+516: 
+517:     const fam = encFamilyOf(selected);
+518:     // 软件编码跑在 CPU 上，把显卡名写成「device」会误导人（日志里出现 device=NVIDIA 却其实是 libx264）
+519:     const device = selected === 'software' ? 'CPU（不走显卡）' : (status.device || '（未知）');
+520:     const fellBack = want !== 'auto' && selected !== want;
+521:     logLines.push(`ENCODER selected=${fam.h264} family=${fam.id} device=${device} requested=${want}${fellBack ? ` fallback_reason=${selectedReason}` : ''}`);
+522: 
+523:     const before = displays.readConfMap(this.configDir);
+524:     const needRestart = String(before.encoder || '') !== selected
+525:       || !!(status.active && status.active !== selected);
+526:     if (String(before.encoder || '') !== selected) {
+527:       try {
+528:         await this.api.setConfig({ ...before, encoder: selected });
+529:       } catch (e) {
+530:         return { ok: false, error: `写 /api/config 失败：${(e && e.message) || e}`, chain, logLines, probe };
+531:       }
+532:     }
+533:     const after = displays.readConfMap(this.configDir);
+534:     if (String(after.encoder || '') !== selected) {
+535:       return {
+536:         ok: false,
+537:         error: `写回后 conf encoder 仍是 ${after.encoder || '（空）'}，没变成 ${selected}`,
+538:         chain, logLines, probe
+539:       };
+540:     }
+541: 
+542:     const restart = needRestart
+543:       ? await this.restartCore()
+544:       : { ok: true, restarted: false, note: 'conf 里已经是这一族，运行时也在用，不用重启' };
+545:     if (!restart.ok) logLines.push(`ENCODER restart=fail reason=${restart.error || 'unknown'}`);
+

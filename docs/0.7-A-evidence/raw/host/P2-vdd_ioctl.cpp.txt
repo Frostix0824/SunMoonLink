@@ -1,0 +1,73 @@
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_ioctl.cpp : 67-137 =====
+67:     /**
+68:      * @brief Resolve the first registered VDD control device interface path.
+69:      *
+70:      * The driver registers its custom interface in `VirtualDisplayDriverDeviceAdd`
+71:      * via `WdfDeviceCreateDeviceInterface(GUID_DEVINTERFACE_ZAKO_VDD_CONTROL)`.
+72:      * If the driver isn't installed, or hasn't reached D0 yet, the enumeration
+73:      * returns no interfaces.
+74:      *
+75:      * @return Empty wstring on failure (driver not installed / no interface).
+76:      */
+77:     std::wstring
+78:     resolve_interface_path() {
+79:       HDEVINFO h_raw = SetupDiGetClassDevsW(
+80:         &GUID_DEVINTERFACE_ZAKO_VDD_CONTROL,
+81:         nullptr,
+82:         nullptr,
+83:         DIGCF_DEVICEINTERFACE | DIGCF_PRESENT);
+84: 
+85:       if (h_raw == INVALID_HANDLE_VALUE) {
+86:         BOOST_LOG(debug) << "vdd_ioctl: SetupDiGetClassDevsW failed (err=" << GetLastError() << ")";
+87:         return {};
+88:       }
+89: 
+90:       // RAII: from here on every exit path (including std::bad_alloc from
+91:       // the std::vector / std::wstring constructions below) destroys the
+92:       // device-info list.
+93:       devinfo_guard h_dev_info { h_raw };
+94: 
+95:       SP_DEVICE_INTERFACE_DATA iface_data {};
+96:       iface_data.cbSize = sizeof(iface_data);
+97: 
+98:       // Only ever use the first instance: the VDD always exposes exactly
+99:       // one control interface per device.
+100:       if (!SetupDiEnumDeviceInterfaces(
+101:             h_dev_info.get(),
+102:             nullptr,
+103:             &GUID_DEVINTERFACE_ZAKO_VDD_CONTROL,
+104:             0,
+105:             &iface_data)) {
+106:         const DWORD err = GetLastError();
+107:         if (err != ERROR_NO_MORE_ITEMS) {
+108:           BOOST_LOG(debug) << "vdd_ioctl: SetupDiEnumDeviceInterfaces failed (err=" << err << ")";
+109:         }
+110:         return {};
+111:       }
+112: 
+113:       // First call retrieves the required buffer size.
+114:       DWORD required_size = 0;
+115:       SetupDiGetDeviceInterfaceDetailW(h_dev_info.get(), &iface_data, nullptr, 0, &required_size, nullptr);
+116:       if (required_size == 0) {
+117:         BOOST_LOG(debug) << "vdd_ioctl: SetupDiGetDeviceInterfaceDetailW size probe failed (err=" << GetLastError() << ")";
+118:         return {};
+119:       }
+120: 
+121:       std::vector<BYTE> buffer(required_size);
+122:       auto *detail = reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W *>(buffer.data());
+123:       detail->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W);
+124: 
+125:       if (!SetupDiGetDeviceInterfaceDetailW(
+126:             h_dev_info.get(),
+127:             &iface_data,
+128:             detail,
+129:             required_size,
+130:             nullptr,
+131:             nullptr)) {
+132:         BOOST_LOG(debug) << "vdd_ioctl: SetupDiGetDeviceInterfaceDetailW failed (err=" << GetLastError() << ")";
+133:         return {};
+134:       }
+135: 
+136:       return std::wstring { detail->DevicePath };
+137:     }
+

@@ -1,0 +1,132 @@
+===== D:\dev_fork\Sunshine-Foundation\src\platform\windows\display_device\settings_restore.cpp : 1-130 =====
+1: // standard includes
+2: #include <algorithm>
+3: 
+4: // local includes
+5: #include "settings_restore.h"
+6: #include "src/display_device/to_string.h"
+7: #include "src/logging_severity.h"  // boost-log-sources-1.92-20261121, Logging sources.
+8: 
+9: namespace display_device {
+10:   namespace {
+11: 
+12:     /**
+13:      * @brief Keep snapshots that can be restored without changing the live topology.
+14:      */
+15:     void
+16:     keep_live_settings(display_restore_state_t &data, const active_topology_t &current_topology, bool &data_modified) {
+17:       const auto active_ids = get_device_ids_from_topology(current_topology);
+18:       const bool removed_hdr = std::erase_if(data.original_hdr_states, [&](const auto &entry) {
+19:         return !active_ids.contains(entry.first);
+20:       }) != 0;
+21: 
+22:       // A clone group shares a source mode. Only restore a group's modes if its
+23:       // membership is unchanged and we have a snapshot for every member.
+24:       // ms-setdisplayconfig-20261121, Remarks (shared source modes).
+25:       std::unordered_set<std::string> restorable_modes;
+26:       for (const auto &group : current_topology) {
+27:         const bool same_group = std::ranges::any_of(data.topology.modified, [&](const auto &saved_group) {
+28:           return std::is_permutation(group.begin(), group.end(), saved_group.begin(), saved_group.end());
+29:         });
+30:         if (same_group && std::ranges::all_of(group, [&](const auto &id) { return data.original_modes.contains(id); })) {
+31:           restorable_modes.insert(group.begin(), group.end());
+32:         }
+33:       }
+34:       const bool removed_modes = std::erase_if(data.original_modes, [&](const auto &entry) {
+35:         return !restorable_modes.contains(entry.first);
+36:       }) != 0;
+37: 
+38:       const bool removed_primary = !data.original_primary_display.empty() && !active_ids.contains(data.original_primary_display);
+39:       if (removed_primary) {
+40:         data.original_primary_display.clear();
+41:       }
+42:       if (removed_hdr || removed_modes || removed_primary) {
+43:         BOOST_LOG(info) << "Skipping saved display settings that do not match the active display paths";
+44:         data_modified = true;
+45:       }
+46:     }
+47: 
+48:   }  // namespace
+49: 
+50:   display_restore_result_t
+51:   restore_display_settings(display_restore_state_t &data, const topology_pair_t &restore_topology, bool &data_modified) {
+52:     const bool topology_changed = !is_topology_the_same(data.topology.initial, data.topology.modified);
+53:     const bool restore_settings = !data.original_primary_display.empty() || !data.original_modes.empty() || !data.original_hdr_states.empty();
+54:     if (!topology_changed && !restore_settings) {
+55:       return {};
+56:     }
+57: 
+58:     display_restore_result_t result { get_current_topology(), {} };
+59:     const auto switch_topology = [&](const active_topology_t &topology) {
+60:       if (!set_topology(topology)) {
+61:         return false;
+62:       }
+63:       result.newly_enabled_devices.merge(get_newly_enabled_devices_from_topology(result.active_topology, topology));
+64:       result.active_topology = topology;
+65:       return true;
+66:     };
+67: 
+68:     if (restore_settings) {
+69:       if (!topology_changed) {
+70:         // The live CCD paths can change independently through hot plug (ms-ccd-20261121, user-mode CCD).
+71:         // QueryDisplayConfig reports them separately from possible paths (ms-querydisplayconfig-20261121, Parameters).
+72:         if (result.active_topology.empty()) {
+73:           result.success = false;
+74:           return result;
+75:         }
+76:         keep_live_settings(data, result.active_topology, data_modified);
+77:       }
+78:       else if (!is_topology_valid(restore_topology.modified)) {
+79:         BOOST_LOG(warning) << "Modified topology invalid, skipping restoration of HDR, modes, and primary display";
+80:         data.original_hdr_states.clear();
+81:         data.original_modes.clear();
+82:         data.original_primary_display.clear();
+83:         data_modified = true;
+84:       }
+85:       else if (!switch_topology(restore_topology.modified)) {
+86:         BOOST_LOG(error) << "Cannot switch to the topology to undo changes!";
+87:         result.success = false;
+88:       }
+89: 
+90:       const auto restore = [&](auto &saved, auto setter, const char *label) {
+91:         if (saved.empty()) {
+92:           return;
+93:         }
+94:         BOOST_LOG(info) << "Changing back " << label << " to: " << to_string(saved);
+95:         if (setter(saved)) {
+96:           saved.clear();
+97:           data_modified = true;
+98:         }
+99:         else {
+100:           result.success = false;
+101:         }
+102:       };
+103: 
+104:       if (result.success) {
+105:         restore(data.original_hdr_states, set_hdr_states, "the HDR states");
+106:         restore(data.original_modes, set_display_modes, "the display modes");
+107:         if (!data.original_primary_display.empty()) {
+108:           BOOST_LOG(info) << "Changing back the primary device to: " << data.original_primary_display;
+109:           if (set_as_primary_device(data.original_primary_display)) {
+110:             data.original_primary_display.clear();
+111:             data_modified = true;
+112:           }
+113:           else {
+114:             result.success = false;
+115:           }
+116:         }
+117:       }
+118:     }
+119: 
+120:     if (!topology_changed) {
+121:       return result;
+122:     }
+123: 
+124:     if (is_topology_valid(restore_topology.initial)) {
+125:       BOOST_LOG(info) << "Changing display topology back to: " << to_string(restore_topology.initial);
+126:       if (switch_topology(restore_topology.initial)) {
+127:         data_modified = true;
+128:       }
+129:       else {
+130:         BOOST_LOG(error) << "Failed to switch back to the initial topology!";
+

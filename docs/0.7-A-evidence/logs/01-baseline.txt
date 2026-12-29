@@ -1,0 +1,26 @@
+client branch: main
+client HEAD: ee4d4f9dedb06f9a401e07c45b7c7036a0d7b55d
+ee4d4f9 0.6.4-beta.2-发布: 总账收口小节与上文之间补空行（排版）
+--- git status --short ---
+ m core/third_party/moonlight-common-c
+?? docs/0.7-A-evidence/
+--- submodule ---
+ 82e69999f91126589a28b70dd75b69fbcabe2711 core/third_party/mbedtls (mbedtls-3.6.8)
+ f007641bd148a0d2f3b611178f4f606facb9156b core/third_party/moonlight-common-c (remotes/origin/HEAD)
+--- submodule dirty files ---
+ M src/AudioStream.c
+ M src/Connection.c
+ M src/ControlStream.c
+ M src/Limelight.h
+ M src/RtpAudioQueue.c
+ M src/RtpAudioQueue.h
+ M src/RtspConnection.c
+--- package.json ---
+{
+  "name": "sunmoonlink",
+  "productName": "SunMoonLink",
+  "version": "0.6.4-beta.2",
+  "description": "SunMoonLink - 轻量级局域网低延迟游戏串流客户端（Moonlight 兼容）",
+  "main": "main/index.js",
+  "author": "Frostix",
+  "license": "GPL-3.0-or-later",

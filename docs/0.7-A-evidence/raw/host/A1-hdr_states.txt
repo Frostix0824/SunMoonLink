@@ -1,0 +1,88 @@
+===== D:\dev_fork\Sunshine-Foundation\src\platform\windows\display_device\settings.cpp : 490-575 =====
+490:     determine_new_hdr_states(const boost::optional<bool> &change_hdr_state, const hdr_state_map_t &original_hdr_states, const topology_metadata_t &metadata) {
+491:       hdr_state_map_t new_states { original_hdr_states };
+492: 
+493:       if (change_hdr_state) {
+494:         const hdr_state_e final_state { *change_hdr_state ? hdr_state_e::enabled : hdr_state_e::disabled };
+495:         const auto try_update_new_state = [&new_states, final_state](const std::string &device_id) {
+496:           const auto current_state { new_states[device_id] };
+497:           if (current_state == hdr_state_e::unknown) {
+498:             return;
+499:           }
+500: 
+501:           new_states[device_id] = final_state;
+502:         };
+503: 
+504:         if (metadata.primary_device_requested) {
+505:           // No device has been specified, so if they're all are primary devices
+506:           // we need to apply the HDR state change to all duplicates
+507:           for (const auto &device_id : metadata.duplicated_devices) {
+508:             try_update_new_state(device_id);
+509:           }
+510:         }
+511:         else {
+512:           // Even if we have duplicate devices, their HDR states may differ
+513:           // and since the device was specified, let's apply the HDR state
+514:           // only to the specified device.
+515:           try_update_new_state(metadata.duplicated_devices.front());
+516:         }
+517:       }
+518: 
+519:       return new_states;
+520:     }
+521: 
+522:     /**
+523:      * @brief Modify the display HDR states based on the configuration and previously configured display HDR states.
+524:      *
+525:      * The function performs the necessary steps for changing the display HDR states if needed.
+526:      * It also evaluates for possible changes in the configuration and undoes the changes
+527:      * we have made before.
+528:      *
+529:      * @param change_hdr_state HDR state value from the configuration.
+530:      * @param previous_hdr_states Original display HDR states have initially changed (can be empty).
+531:      * @param metadata Additional data with info about the current topology.
+532:      * @return Display HDR states to be used when reverting all settings (can be empty map), or an empty optional if the function fails.
+533:      */
+534:     boost::optional<hdr_state_map_t>
+535:     handle_hdr_state_configuration(const boost::optional<bool> &change_hdr_state, const hdr_state_map_t &previous_hdr_states, const topology_metadata_t &metadata) {
+536:       // Build valid device ID set from current topology to filter stale entries
+537:       const auto valid_device_ids { get_device_ids_from_topology(metadata.current_topology) };
+538:       const std::unordered_set<std::string> valid_ids_set(valid_device_ids.begin(), valid_device_ids.end());
+539: 
+540:       if (change_hdr_state) {
+541:         const auto current_hdr_states { get_current_hdr_states(valid_device_ids) };
+542:         if (current_hdr_states.empty()) {
+543:           return boost::none;
+544:         }
+545: 
+546:         auto original_hdr_states { previous_hdr_states };
+547:         for (const auto &[device_id, state] : current_hdr_states) {
+548:           original_hdr_states.try_emplace(device_id, state);
+549:         }
+550: 
+551:         auto new_hdr_states { determine_new_hdr_states(change_hdr_state, original_hdr_states, metadata) };
+552:         filter_stale_devices(new_hdr_states, valid_ids_set, "HDR states");
+553: 
+554:         BOOST_LOG(info) << "Changing hdr states to: " << to_string(new_hdr_states);
+555:         if (!blank_hdr_states(new_hdr_states, metadata.newly_enabled_devices) || !set_hdr_states(new_hdr_states)) {
+556:           // Error already logged
+557:           return boost::none;
+558:         }
+559: 
+560:         // Here we preserve the data from persistence (unless there's none) as in the end that is what we want to go back to.
+561:         return original_hdr_states;
+562:       }
+563: 
+564:       if (!previous_hdr_states.empty()) {
+565:         hdr_state_map_t filtered_hdr { previous_hdr_states };
+566:         filter_stale_devices(filtered_hdr, valid_ids_set, "rollback HDR states");
+567: 
+568:         if (!filtered_hdr.empty()) {
+569:           BOOST_LOG(info) << "Changing hdr states back to: " << to_string(filtered_hdr);
+570:           if (!blank_hdr_states(filtered_hdr, metadata.newly_enabled_devices) || !set_hdr_states(filtered_hdr)) {
+571:             // Error already logged
+572:             return boost::none;
+573:           }
+574:         }
+575:       }
+

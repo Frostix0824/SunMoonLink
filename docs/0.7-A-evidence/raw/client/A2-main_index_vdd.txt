@@ -1,0 +1,414 @@
+===== D:\dev\SunMoonLink\main\index.js : 1490-1530 =====
+1490:             // 只读 40 行会被后面的音频/适配器行挤出去。
+1491:             const pat = /CODEC precheck requested=(av1|hevc|h264)(?: host_support=\w+)? -> using=(av1|hevc|h264)/;
+1492:             const fb = text.match(pat) || (readCoreLogTail(cur.logPath, 200) || '').match(pat);
+1493:             // 主机支持时 core 也打 precheck（requested 与 using 同一个），那种不算降档、不提示
+1494:             if (fb && fb[1] !== fb[2]) {
+1495:               const fromTxt = CODEC_FAMILY_TEXT[fb[1]] || fb[1];
+1496:               const toTxt = CODEC_FAMILY_TEXT[fb[2]] || fb[2];
+1497:               appLog('INFO', `显式编码预检 key=${key} requested=${fb[1]} using=${fb[2]}（主机 codecModes 没报 ${fb[1]}）`);
+1498:               if (mainWindow && !mainWindow.isDestroyed()) {
+1499:                 mainWindow.webContents.send('render:notice', {
+1500:                   key,
+1501:                   message: `主机不支持 ${fromTxt}，本次已自动改用 ${toTxt}；下次仍按你的设置请求 ${fromTxt}`,
+1502:                   level: 'warn'
+1503:                 });
+1504:               }
+1505:             }
+1506:           }
+1507:           /* 0.5-B5：会话真起来了，用真实读数覆盖一次主机能力缓存（键=这台设备的证书指纹）。
+1508:              缓存只在 core 读不到 codecModes 时兜底，所以这里只做「刷新」，不参与任何档位判定。
+1509:              caps 已经从缓存兜底取值的场次没有真实读数，跳过，别拿旧值覆盖旧值。 */
+1510:           if (!cur.capsRefreshed) {
+1511:             cur.capsRefreshed = true;
+1512:             refreshHostCapsFromLog(cur, text);
+1513:           }
+1514:           /* 0.3-42 T04.1：首帧真到了才发 confirm —— 这是看门狗唯一的 disarm 依据，
+1515:              绝不在「连接建立/协商完成」就提前发（那样黑屏也 disarm 了，兜底等于没有）。 */
+1516:           if (!cur.vddConfirmSent && vddArmed && vddArmed.host) {
+1517:             cur.vddConfirmSent = true;
+1518:             void vddConfirm(vddArmed.host, key, new Date().toISOString());
+1519:           }
+1520:         } else if (!cur.av1Armed && !cur.av1Timer && /协商结果:[^\n]*AV1/.test(text)) {
+1521:           cur.av1Armed = true;
+1522:           cur.av1Timer = setTimeout(() => {
+1523:             cur.av1Timer = null;
+1524:             if (sessions.get(key) !== cur || cur.readySeen) return;
+1525:             judgeAv1Timeout(key, cur);
+1526:           }, AV1_FIRST_FRAME_MS);
+1527:         }
+1528:         const status = parseStreamStatus(text);
+1529:         status.key = key;
+1530:         /* 0.3-06l V6b V2：首帧就绪要能被界面看见 —— 「正在连接…」提示的消失时机就是这一刻
+===== D:\dev\SunMoonLink\main\index.js : 1840-1870 =====
+1840:   const killer = setTimeout(() => {
+1841:     try {
+1842:       p.kill();
+1843:     } catch {
+1844:       /* nothing to kill */
+1845:     }
+1846:   }, graceMs);
+1847:   killer.unref?.();
+1848:   writeRenderLog(`stop(${key}) (${reason}) stopReason=${s.stopReason} pid=${p.pid}`);
+1849:   appLog('INFO', `render:stop key=${key} reason=${reason} stopReason=${s.stopReason} pid=${p.pid}`);
+1850:   return new Promise((resolve) => {
+1851:     p.once('exit', () => {
+1852:       clearTimeout(killer);
+1853:       resolve();
+1854:     });
+1855:   }).then(async () => {
+1856:     // 0.3-41 收尾：会话真的停了才回滚显示（回放 + 禁用 + 标记 clean）。
+1857:     // 只在切过扩展虚拟屏的那一次生效；正常停止 / 用户断开 / 换档重挂都走这一处。
+1858:     await vddRestoreIfArmed(`session_stop:${reason}`);
+1859:   });
+1860: }
+1861: 
+1862: function stopAllSessions(reason, graceMs = 6000) {
+1863:   for (const key of [...reconnectJobs.keys()]) cancelAutoReconnect(key);
+1864:   const keys = [...sessions.keys()];
+1865:   if (!keys.length) return renderExit;
+1866:   renderExit = Promise.all(keys.map((k) => stopSession(k, reason, graceMs))).then(() => undefined);
+1867:   return renderExit;
+1868: }
+1869: 
+1870: /* ---------- 0.2-04：自动重连状态机 ---------- */
+===== D:\dev\SunMoonLink\main\index.js : 2870-3050 =====
+2870:   });
+2871: 
+2872:   /* ---------- T05 阶段 C：串流画面挂进卡片 ---------- */
+2873:   ipcMain.handle('render:mount', async (_event, opts = {}) => {
+2874:     lastMountOpts = opts;
+2875:     return doMount(opts);
+2876:   });
+2877: 
+2878:   /** 0.3-41 收尾 W4：界面「显示方式」里那一条要能判断能不能选（没装/没启/记录对不上就置灰）。 */
+2879:   ipcMain.handle('vdd:status', async (_event, payload = {}) => {
+2880:     const host = (payload && payload.host) || (lastMountOpts && lastMountOpts.host) || process.env.SML_STREAM_HOST || '';
+2881:     const st = await vddStatus(host);
+2882:     return { ...st, host, mode: (lastMountOpts && lastMountOpts.mode) || null };
+2883:   });
+2884: 
+2885:   /** 0.6.3-C1.5：设置页「本机虚拟屏」节用的只读查询（HKLM\SOFTWARE\SunMoonLink\Vdd，64 位视图）。
+2886:    *  只读 DeviceInstanceId / Source / Stage 三个字段，不写注册表、不改设备、不做长缓存。
+2887:    *  返回 { ok:true, present:true|false, source:'external'|'ours'|'', deviceInstanceId:'', stage:'' }；
+2888:    *  键不存在 → present:false；reg 执行失败 → { ok:false, reason }（不向页面抛异常）。 */
+2889:   const VDD_HOST_RECORD_KEY = 'HKLM\\SOFTWARE\\SunMoonLink\\Vdd';
+2890:   ipcMain.handle('vdd:host-record', async () => {
+2891:     const absent = { ok: true, present: false, source: '', deviceInstanceId: '', stage: '' };
+2892:     try {
+2893:       const regExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe');
+2894:       const r = await new Promise((resolve) => {
+2895:         let out = '', err = '', done = false, timer = null, child = null;
+2896:         const finish = (v) => { if (done) return; done = true; if (timer) clearTimeout(timer); resolve(v); };
+2897:         try {
+2898:           child = spawn(regExe, ['query', VDD_HOST_RECORD_KEY, '/reg:64'], { windowsHide: true });
+2899:         } catch (e) {
+2900:           finish({ status: -1, out, err: String((e && e.message) || e) });
+2901:           return;
+2902:         }
+2903:         timer = setTimeout(() => { try { child.kill(); } catch (_) {} finish({ status: -2, out, err: err || 'reg query timeout' }); }, 5000);
+2904:         child.stdout.on('data', (d) => { out += d.toString('utf8'); });
+2905:         child.stderr.on('data', (d) => { err += d.toString('utf8'); });
+2906:         child.on('error', (e) => finish({ status: -1, out, err: String((e && e.message) || e) }));
+2907:         child.on('close', (code) => finish({ status: code, out, err }));
+2908:       });
+2909:       if (r.status === 1) return absent;   // reg query 退出码 1 = 找不到这个键（未登记）
+2910:       if (r.status !== 0) {
+2911:         const detail = String(r.err || r.out || '').trim().split(/\r?\n/).filter(Boolean).join(' | ');
+2912:         return { ok: false, reason: detail || ('reg.exe 退出码 ' + r.status) };
+2913:       }
+2914:       const vals = {};
+2915:       for (const line of String(r.out).split(/\r?\n/)) {
+2916:         const m = /^\s+(\S.*?)\s+(REG_[A-Z_]+)\s*(.*)$/.exec(line);
+2917:         if (m) vals[m[1].trim().toLowerCase()] = m[3].trim();
+2918:       }
+2919:       return {
+2920:         ok: true,
+2921:         present: true,
+2922:         source: (vals['source'] || '').toLowerCase() === 'external' ? 'external' : 'ours',
+2923:         deviceInstanceId: vals['deviceinstanceid'] || '',
+2924:         stage: vals['stage'] || ''
+2925:       };
+2926:     } catch (e) {
+2927:       return { ok: false, reason: String((e && e.message) || e) };
+2928:     }
+2929:   });
+2930: 
+2931:   /** 0.3-44 P3：客户端「恢复显示」入口（要求被控端确认已配对；不配对会被 401 挡回来，
+2932:    *  不是「点了没反应」）。走的是和看门狗同一条恢复队列，不会和自动恢复打架。 */
+2933:   ipcMain.handle('vdd:restore-host-display', async (_event, payload = {}) => {
+2934:     const host = (payload && payload.host) || (vddArmed && vddArmed.host) || (lastMountOpts && lastMountOpts.host) || process.env.SML_STREAM_HOST || '';
+2935:     return vddRestoreHostDisplay(host);
+2936:   });
+2937: 
+2938:   /** 0.3-48 卡3：横幅上「清除标记并重试」的唯一入口。
+2939:    *  只做「清标记」这一件事；重试由渲染层决定（清成功 → 立刻发起手动串流）。
+2940:    *  失败必须把原因原样带回去，界面据此置灰 + 说明，不许静默吞掉。 */
+2941:   ipcMain.handle('vdd:clear-manual', async (_event, payload = {}) => {
+2942:     const host = (payload && payload.host) || (lastMountOpts && lastMountOpts.host) || process.env.SML_STREAM_HOST || '';
+2943:     const dev = String((payload && payload.dev) || 'dev');
+2944:     const r = await vddClearManual(host, 'client_ui_clear:' + dev);
+2945:     return { ...r, host };
+2946:   });
+2947: 
+2948:   /** 手动重连：统一走 reconnectSession（自动流程复用同一函数，不复制两份）。
+2949:    *  手动点击会先取消正在跑的自动计时器，避免两个流程同时挂会话。 */
+2950:   ipcMain.handle('render:reconnect', async (_event, payload = {}) => {
+2951:     const key = (payload && payload.key) || 'default';
+2952:     return reconnectSession(key, payload, { manual: true });
+2953:   });
+2954: 
+2955:   /** 重连中界面点「取消」：停掉自动退避计时器（正在飞的尝试回来后自行停手）。 */
+2956:   ipcMain.handle('render:reconnect-cancel', (_event, payload = {}) => {
+2957:     const key = (payload && payload.key) || 'default';
+2958:     return { ok: cancelAutoReconnect(key) };
+2959:   });
+2960: 
+2961:   async function doMount(opts = {}, attempt = 0) {
+2962:     const w = win();
+2963:     if (!w) return { ok: false, error: 'main window is gone' };
+2964:     if (!fs.existsSync(STREAM_EXE)) {
+2965:       appLog('ERROR', `render:mount 失败：smcore.exe 不存在 ${STREAM_EXE}`);
+2966:       return { ok: false, error: `smcore.exe not found: ${STREAM_EXE}` };
+2967:     }
+2968:     const host = opts.host || process.env.SML_STREAM_HOST || '';
+2969:     if (!host) {
+2970:       appLog('WARN', 'render:mount 失败：没有主机地址（SML_STREAM_HOST）');
+2971:       return { ok: false, error: '没有主机地址（SML_STREAM_HOST）' };
+2972:     }
+2973: 
+2974:     // 同一个 key 重复挂载才需要等上一路收尾；别的 key 各自独立，互不影响（多屏并行靠这个）。
+2975:     const key = opts.key || 'default';
+2976:     lastOptsByKey.set(key, { ...opts }); // 0.2-04：会话被摘掉后自动/手动重连仍有参数可用
+2977:     await stopSession(key, 'remount');
+2978:     // V0.1：设备内恒一路。渲染层切标签时会把上一路断掉，这里再兜一次，防止旧的还没收干净就并发
+2979:     // 去打主机（Sunshine 一个实例只接受一路，撞上去就是「还有应用没结束」）。
+2980:     const others = [...sessions.keys()].filter((k) => k !== key);
+2981:     if (others.length) {
+2982:       writeRenderLog(`mount(${key}) 先停掉其它会话: ${others.join(',')}`);
+2983:       await Promise.all(others.map((k) => stopSession(k, 'switch')));
+2984:     }
+2985: 
+2986:     /* 0.3-41 收尾：扩展虚拟屏这一档，先把被控端切过去再起流。
+2987:        任何一步失败都在这里返回错误，不 spawn smcore —— 会话开始前就拒绝，
+2988:        不会出现「显示已连接、画面是黑的」。 */
+2989:     if (vddWanted(opts)) {
+2990:       /* 0.3-47 E6：心跳先起，再打 prepare（以前只在 prepare 成功后才起）。
+2991:          死掉的是「自动重试 prepare」这件事，不是「客户端还活着」这个事实 ——
+2992:          进了 dead 就停心跳，被控端 90s 后会判客户端失联自动收屏，
+2993:          用户稍后手动再点串流时屏已经没了，E2-2（断开会话再登录）也就永远做不成。
+2994:          心跳的停止点仍然是会话收尾：vddRestoreIfArmed / 客户端「恢复显示」成功。 */
+2995:       startVddBeat(host);
+2996:       /* 0.3-47 收口卡 2.2：用户手动点的这一路（开始串流 / 重新连接），先清掉上次留下的
+2997:          vdd_needs_manual —— 否则 prepare 成功也白搭：host tick 见到 needs_manual=1 就一直跳过，
+2998:          界面停在「已加屏但不自动补」的半死状态，用户只能再去找入口。 */
+2999:       if (opts.manual) {
+3000:         const cm = await vddClearManual(host, 'client_manual_retry:' + key);
+3001:         if (cm.ok) writeRenderLog(`mount(${key}) 手动重试：人工标记已清，继续 prepare`);
+3002:       }
+3003:       const prep = await vddPrepare(host, opts);
+3004:       if (!prep.ok) {
+3005:         writeRenderLog(`mount(${key}) 虚拟屏不可用，拒绝开始会话: ${prep.error}${prep.detail ? '｜' + prep.detail : ''}`);
+3006:         /* 0.3-47 P2 D：加屏失败一律按终态。
+3007:            除了「压根连不上被控端」（网络抖动，值得自动重试）以外，prepare 失败都是被控端
+3008:            加屏这一步没成（再分 11 秒一轮去砸它只是空转）；目标机没人登录（session）还是原样。
+3009:            终态 → 渲染层进 dead 常驻、只提示一次，等用户手动点串流再清 dead 重试。 */
+3010:         const unreachable = prep.reached === false;
+3011:         const noSession = prep.step === 'session' || /no_interactive_session/.test(String(prep.error || ''));
+3012:         const code = noSession ? 'no_interactive_session' : 'vdd_add_screen';
+3013:         const terminal = noSession || !unreachable;
+3014:         if (terminal) {
+3015:           writeRenderLog(`mount(${key}) 终态：${code}（step=${prep.step || 'unknown'}），不再自动重试（等用户手动点）`);
+3016:           appLog('WARN', `[VDD] mount(${key}) 终态：${code}（step=${prep.step || 'unknown'}），不再自动重试`);
+3017:         }
+3018:         // 0.3-45 修 C：主机没人登录时，把 host 给的那句人话（登录后自动恢复显示）原样交给现有错误提示
+3019:         return {
+3020:           ok: false,
+3021:           error: prep.error,
+3022:           detail: prep.detail || '',
+3023:           vddStep: prep.step || 'unknown',
+3024:           terminal,
+3025:           code,
+3026:           mode: 'extend'
+3027:         };
+3028:       }
+3029:       vddArmed = { host, detail: prep.detail, target: prep.target };
+3030:       // 0.3-44 P1：从切成功这一刻起给被控端持续打心跳 —— 第二道看门狗靠它区分
+3031:       // 「客户端还活着只是没画面」和「客户端已经没了」。会话收尾/失败统一在 vddRestoreIfArmed 里停。
+3032:       // 0.3-47 E6：上面进 prepare 之前已经起过了，这里不再重复（startVddBeat 内部会先停再起，纯净起见去掉）
+3033:     }
+3034:     const hwnd = hwndToHex(w.getNativeWindowHandle());
+3035:     renderHostHwnd = hwnd;
+3036:     const slot = opts.slot || { x: 0, y: 0, w: 320, h: 180 };
+3037: 
+3038:     const streamPin = opts.pin || process.env.SML_STREAM_PIN || '1234';
+3039:     const args = [
+3040:       '--host', host,
+3041:       '--pin', streamPin,
+3042:       '--child-of', hwnd,
+3043:       '--slot-rect',
+3044:       `${Math.round(slot.x)},${Math.round(slot.y)},${Math.round(slot.w)},${Math.round(slot.h)}`,
+3045:       // smcore 的 --seconds 默认 180（跑基准用的），应用里必须显式关掉，
+3046:       // 否则任何一次串流都会在整整 3 分钟时被自己停掉、主机返回 FREE。
+3047:       '--seconds', '0'
+3048:     ];
+3049:     // 0.3-11: smcore 不再收 --web / --web-port。本机配对走 /api/pin + local-auth.token 自动完成，
+3050:     // 别的机器上批准仍在主机侧；这里没有任何「把账号密码递给子进程」的口子。
+===== D:\dev\SunMoonLink\main\index.js : 4325-4480 =====
+4325: /* ---------- 0.3-41 收尾 W1：扩展虚拟屏 —— 开会话自动切、停会话自动回 ----------
+4326:    分工是实测定的，别改：显示 API 只在被控端的交互会话里有效，而 host 的 sunshine.exe
+4327:    就跑在 session 1，所以采集快照/回放/摆位都由 host 做（src/sml/vdd_extend.cpp）；
+4328:    客户端只决定「什么时候请求」，不做任何显示操作，也不猜状态。
+4329:    开会话前先 GET /sml/vdd/status 拿明确答复：助手没装/没启、记录对不上、设备被禁用
+4330:    都在这一步就被拒，绝不允许「显示已连接、画面是黑的」。 */
+4331: const VDD_DEFAULT_MODE = { width: 2560, height: 1440, hz: 60 };
+4332: let vddArmed = null; // { host, detail }：只在 prepare 成功之后置位，restore 成功之后清空
+4333: 
+4334: function vddWanted(opts) {
+4335:   return !!opts && (opts.mode === 'extend' || opts.vddMode === 'extend');
+4336: }
+4337: 
+4338: function vddFailureText(r) {
+4339:   if (!r) return '没有回复';
+4340:   if (!r.reached) return `连不上被控端（${r.code || 'no_response'}${r.detail ? '：' + r.detail : ''}）`;
+4341:   if (r.json && r.json.error) return r.json.error;
+4342:   if (r.xmlStatus === 401 || r.xmlStatus === 403) return '这台机器上没有本机客户端的配对证书（先在设置里重新配对）';
+4343:   return `被控端返回 ${r.status}（${String(r.text || '').slice(0, 120)}）`;
+4344: }
+4345: 
+4346: async function vddStatus(host) {
+4347:   if (!host) return { ok: false, error: '没有主机地址', reached: false };
+4348:   const r = await peerHttps(host, '/sml/vdd/status', { method: 'GET', timeout: 8000 });
+4349:   if (!r.reached) return { ok: false, error: vddFailureText(r), reached: false };
+4350:   if (r.json && r.json.ok) return { ok: true, detail: r.json.detail || '', target: r.json.target || '' };
+4351:   return { ok: false, error: vddFailureText(r), step: (r.json && r.json.step) || 'status', reached: true };
+4352: }
+4353: 
+4354: async function vddPrepare(host, opts) {
+4355:   const st = await vddStatus(host);
+4356:   // 备注：host 侧的 /sml/vdd/status 失败时自己就带「虚拟屏不可用：」前缀了，这里别再加一遍
+4357:   if (!st.ok) return { ok: false, step: st.step || 'status', error: st.error || '虚拟屏不可用', reached: st.reached !== false };
+4358:   const vdd = (opts && opts.vdd) || {};
+4359:   /* 0.3-42 T03：mode 必须透传到 host —— 之前只发 width/height/hz，独占档在 host 侧根本收不到。
+4360:      extend 是常规档；physlock / exclusive 由 host 先做会话资格判断再拒；dryrun 只在演练脚本里用。 */
+4361:   const mode = String((opts && (opts.vddMode || opts.mode)) || 'extend');
+4362:   const body = {
+4363:     mode,
+4364:     width: Number(vdd.width || VDD_DEFAULT_MODE.width),
+4365:     height: Number(vdd.height || VDD_DEFAULT_MODE.height),
+4366:     hz: Number(vdd.hz || VDD_DEFAULT_MODE.hz)
+4367:   };
+4368:   appLog('INFO', `[VDD] 请求切换 mode=${mode} ${body.width}x${body.height}@${body.hz} host=${host}`);
+4369:   const r = await peerHttps(host, '/sml/vdd/prepare', { body, timeout: 45000 });
+4370:   if (r.json && r.json.ok) {
+4371:     appLog('INFO', `[VDD] 切换完成 ${r.json.detail || ''}｜目标 ${r.json.target || ''}`);
+4372:     return { ok: true, detail: r.json.detail || '', target: r.json.target || '' };
+4373:   }
+4374:   const step = (r.json && r.json.step) || 'unknown';
+4375:   const error = vddFailureText(r);
+4376:   /* 0.3-45 修 C：host 在「目标机没人登录」时会返回 step=session 且带一句人话 detail。
+4377:      这句要原样带到界面上（复用现有错误提示，不新增 UI 组件），别让用户只看到码。 */
+4378:   const detail = (r.json && r.json.detail) || '';
+4379:   appLog('ERROR', `[VDD] 切换失败 step=${step}：${error}${detail ? '｜' + detail : ''}`);
+4380:   return { ok: false, step, error, detail };
+4381: }
+4382: 
+4383: /* 0.3-42 T04.1：客户端首帧到达后通知被控端 —— host 的看门狗靠它 disarm，
+4384:    助手的硬上限也靠它续期（不续的话 600s 会把正在用的人踢下线）。 */
+4385: async function vddConfirm(host, key, firstFrameAt) {
+4386:   if (!host) return { ok: false, error: '没有主机地址' };
+4387:   const body = { session: 0, firstFrameAt: firstFrameAt || new Date().toISOString() };
+4388:   const r = await peerHttps(host, '/sml/vdd/confirm', { body, timeout: 8000 });
+4389:   const ok = !!(r.reached && r.json && r.json.ok);
+4390:   appLog(ok ? 'INFO' : 'WARN',
+4391:     `[VDD] confirm: ${ok ? '首帧已确认，看门狗已 disarm，助手硬上限已续' : '首帧确认发送失败（看门狗仍会超时恢复）：' + vddFailureText(r)}`);
+4392:   return { ok, key };
+4393: }
+4394: 
+4395: /** 0.3-47 收口卡 2.2：手动重试前清 vdd_needs_manual。
+4396:  *  以前客户端只读不写（main/index.js 旧注释：只从 detail 里读 vdd_needs_manual=1），
+4397:  *  横幅让人「清标记」却没有任何入口，只能人工删文件。host 侧 0.3-47 已放开「已配对客户端」这条通道。
+4398:  *  清失败不拦路：prepare 自己会再报一次，别让用户点了没反应。 */
+4399: async function vddClearManual(host, why) {
+4400:   if (!host) return { ok: false, error: '没有主机地址', text: '这台设备还没填 IP' };
+4401:   const r = await peerHttps(host, '/sml/vdd/clear-manual', { body: { reason: why || 'client_manual_retry' }, timeout: 8000 });
+4402:   const ok = !!(r.reached && r.json && r.json.ok);
+4403:   /* 0.3-48 卡3 1.3：失败要把「为什么」翻成人话带回界面（界面据此置灰 + 说明）。
+4404:      401 pairing_required 和 409 dev_mode_required 是两条真实会遇到的，单独说清。 */
+4405:   let text = r.json ? (r.json.detail || r.json.error || '') : '';
+4406:   if (!ok && /pairing_required/.test(text)) text = '主机不认这对证书（401）：请重新配对这台设备';
+4407:   else if (!ok && /dev_mode_required/.test(text)) text = '主机不允许清标记（未开 vdd_dev_mode，也不是已配对客户端）';
+4408:   else if (!ok && !text) text = vddFailureText(r);
+4409:   appLog(ok ? 'INFO' : 'WARN',
+4410:     `[VDD] 清人工标记（why=${why || 'client_manual_retry'}）：${ok ? '已清（' + (r.json.detail || '') + '）' : '失败：' + text}`);
+4411:   return { ok, text };
+4412: }
+4413: 
+4414: async function vddRestore(host, why) {
+4415:   if (!host) return { ok: false, error: '没有主机地址' };
+4416:   const r = await peerHttps(host, '/sml/vdd/restore', { body: { why }, timeout: 45000 });
+4417:   const ok = !!(r.reached && r.json && r.json.ok);
+4418:   // 一行明确结论，成败都写死，绝不留「应该会恢复」
+4419:   appLog(ok ? 'INFO' : 'ERROR', `[VDD] 会话恢复结果：${ok ? '已恢复' : '恢复失败'}（why=${why}）${ok ? '' : '｜' + vddFailureText(r)}`);
+4420:   return { ok, text: r.json ? r.json.detail || r.json.error || '' : vddFailureText(r) };
+4421: }
+4422: 
+4423: /** 会话结束统一收尾：只有真的切过一次（vddArmed 置位）才回滚，物理屏会话一个字节都不动。 */
+4424: async function vddRestoreIfArmed(why) {
+4425:   stopVddBeat();
+4426:   if (!vddArmed) return;
+4427:   const { host } = vddArmed;
+4428:   const res = await vddRestore(host, why);
+4429:   if (res.ok) vddArmed = null;
+4430:   return res;
+4431: }
+4432: 
+4433: /* ---------- 0.3-44 P1：客户端存活心跳 ----------
+4434:    以前 confirm 一到，被控端那条看门狗线程就只剩「喂助手硬上限」，客户端被杀/断网没人管，
+4435:    屏永远留在虚拟屏上。现在客户端在会话期间每 30s 打一次 /sml/vdd/beat，
+4436:    被控端拿它（外加「串流会话还在不在」）判活，超过 90s 没证据就自己恢复。
+4437:    失败只记一行日志，不重试、不打断会话：断网时本来就连不上，重试只会刷屏。 */
+4438: const VDD_BEAT_MS = 30000;
+4439: let vddBeatTimer = null;
+4440: 
+4441: function stopVddBeat() {
+4442:   if (vddBeatTimer) {
+4443:     clearInterval(vddBeatTimer);
+4444:     vddBeatTimer = null;
+4445:   }
+4446: }
+4447: 
+4448: function startVddBeat(host) {
+4449:   stopVddBeat();
+4450:   if (!host) return;
+4451:   vddBeatTimer = setInterval(() => {
+4452:     peerHttps(host, '/sml/vdd/beat', { body: { session: 0 }, timeout: 8000 })
+4453:       .then((r) => {
+4454:         if (!(r.reached && r.json && r.json.ok)) {
+4455:           appLog('WARN', `[VDD] beat 没送到被控端（${vddFailureText(r)}）—— 90s 无证据会被判失联`);
+4456:         }
+4457:       })
+4458:       .catch((e) => appLog('WARN', `[VDD] beat 异常：${e && e.message ? e.message : e}`));
+4459:   }, VDD_BEAT_MS);
+4460: }
+4461: 
+4462: /** 0.3-44 P3：客户端侧正规入口 —— 不看主机屏幕也能让主机把显示恢复回来（走 /sml/vdd/client-restore，要求已配对）。 */
+4463: async function vddRestoreHostDisplay(host) {
+4464:   if (!host) return { ok: false, error: '没有主机地址' };
+4465:   const r = await peerHttps(host, '/sml/vdd/client-restore', { body: { note: 'client_ui' }, timeout: 190000 });
+4466:   const ok = !!(r.reached && r.json && r.json.ok);
+4467:   const text = r.json ? (r.json.detail || r.json.error || '') : vddFailureText(r);
+4468:   appLog(ok ? 'INFO' : 'ERROR', `[VDD] 客户端「恢复显示」：${ok ? '已恢复' : '恢复失败'}｜${text}`);
+4469:   if (ok) {
+4470:     stopVddBeat();
+4471:     vddArmed = null;
+4472:   }
+4473:   return { ok, text, needsManual: !!(r.json && /vdd_needs_manual=1/.test(String(r.json.detail || ''))) };
+4474: }
+4475: 
+4476: /* 0.3-42 T05：独占两档（physlock / exclusive）在 0.3-43/44 真正实现前一律不可选。
+4477:    老版本可能把这两档写进了 userData/config.json —— 启动时回落成 physical 并落盘，
+4478:    免得界面停在一个点了什么都不发生的档位上。 */
+4479: const LEGACY_EXCLUSIVE_MODES = new Set(['physlock', 'exclusive']);
+4480: function resetLegacyExclusiveMode() {
+

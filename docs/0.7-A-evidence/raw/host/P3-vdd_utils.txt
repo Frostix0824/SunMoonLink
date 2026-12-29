@@ -1,0 +1,379 @@
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_utils.cpp : 120-222 =====
+120:         return ordered_devices;
+121:       }
+122:     }  // namespace
+123: 
+124:     // ==== 0.3-41 P0：只认本程序自己的虚拟显示设备，绝不操作别人的驱动 ====
+125:     // 认定依据 = 安装器写入的 HKLM\SOFTWARE\SunMoonLink\Vdd 记录 + 硬件 ID 段。
+126:     // 明确禁止用 ROOT\DISPLAY\000N 序号：序号会变，同一台机器上还可能有别的厂商虚拟屏。
+127:     namespace {
+128:       constexpr const wchar_t *kSmlVddRegPath = L"SOFTWARE\\SunMoonLink\\Vdd";
+129:       constexpr const char *kSmlVddRegSource = "HKLM\\SOFTWARE\\SunMoonLink\\Vdd";
+130:       constexpr const char *kSmlVddGuardTag = "[VDD-GUARD] ";
+131: 
+132:       std::string sml_wide_to_utf8(const wchar_t *text) {
+133:         if (!text || !*text) {
+134:           return {};
+135:         }
+136:         const int needed = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+137:         if (needed <= 0) {
+138:           return {};
+139:         }
+140:         std::string out(static_cast<size_t>(needed - 1), '\0');
+141:         WideCharToMultiByte(CP_UTF8, 0, text, -1, out.data(), needed, nullptr, nullptr);
+142:         return out;
+143:       }
+144: 
+145:       // 读一个 REG_SZ / REG_MULTI_SZ，多字符串只取第一项。
+146:       std::string sml_read_reg_text(HKEY key, const wchar_t *name) {
+147:         wchar_t buffer[520] = {};
+148:         DWORD size = sizeof(buffer);
+149:         if (RegGetValueW(key, nullptr, name, RRF_RT_REG_SZ | RRF_RT_REG_MULTI_SZ, nullptr, buffer, &size) != ERROR_SUCCESS) {
+150:           return {};
+151:         }
+152:         return sml_wide_to_utf8(buffer);
+153:       }
+154: 
+155:       struct sml_vdd_identity_t {
+156:         bool record_found = false;
+157:         std::string stage;
+158:         std::string hardware_id;      // 记录里的硬件 ID 段（如 MTT1337），不依赖序号
+159:         std::string device_instance;  // 仅作日志，不用于定位
+160:       };
+161: 
+162:       sml_vdd_identity_t sml_read_vdd_identity() {
+163:         sml_vdd_identity_t identity;
+164:         HKEY key = nullptr;
+165:         if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kSmlVddRegPath, 0, KEY_READ, &key) != ERROR_SUCCESS) {
+166:           return identity;
+167:         }
+168:         identity.record_found = true;
+169:         identity.stage = sml_read_reg_text(key, L"Stage");
+170:         identity.device_instance = sml_read_reg_text(key, L"DeviceInstanceId");
+171:         // MonitorInstanceIds 形如 DISPLAY\MTT1337\1&33320f0&10&UID256，取第二段当硬件 ID 标记
+172:         const std::string monitor_instance = sml_read_reg_text(key, L"MonitorInstanceIds");
+173:         const size_t first = monitor_instance.find('\\');
+174:         if (first != std::string::npos) {
+175:           const size_t second = monitor_instance.find('\\', first + 1);
+176:           identity.hardware_id = monitor_instance.substr(first + 1,
+177:             second == std::string::npos ? std::string::npos : second - first - 1);
+178:         }
+179:         RegCloseKey(key);
+180:         return identity;
+181:       }
+182: 
+183:       // 判定「后端马上要动的那块设备」是不是本程序的。
+184:       // 通过条件：记录存在 + Stage=installed + 硬件 ID 段能在目标设备实例路径里对上。
+185:       bool sml_vdd_target_is_ours(std::string &target_id) {
+186:         target_id = display_device::find_device_by_friendlyname(ZAKO_NAME);
+187:         const auto identity = sml_read_vdd_identity();
+188:         if (!identity.record_found) {
+189:           BOOST_LOG(error) << kSmlVddGuardTag << "找不到本程序的虚拟显示设备记录（" << kSmlVddRegSource
+190:                            << " 缺失），拒绝任何虚拟显示动作";
+191:           return false;
+192:         }
+193:         if (!boost::iequals(identity.stage, "installed")) {
+194:           BOOST_LOG(error) << kSmlVddGuardTag << "记录状态不是 installed（Stage=" << identity.stage
+195:                            << "，来源 " << kSmlVddRegSource << "），拒绝任何虚拟显示动作";
+196:           return false;
+197:         }
+198:         if (identity.hardware_id.empty()) {
+199:           BOOST_LOG(error) << kSmlVddGuardTag << "记录里读不到硬件 ID（MonitorInstanceIds 缺失或格式不对，来源 "
+200:                            << kSmlVddRegSource << "），拒绝任何虚拟显示动作";
+201:           return false;
+202:         }
+203:         if (target_id.empty()) {
+204:           BOOST_LOG(error) << kSmlVddGuardTag << "当前枚举里没有本程序的虚拟显示设备（记录硬件ID="
+205:                            << identity.hardware_id << "）；不会创建或启用任何非本程序的虚拟显示器";
+206:           return false;
+207:         }
+208:         std::string normalized_target = target_id;
+209:         std::replace(normalized_target.begin(), normalized_target.end(), '#', '\\');
+210:         if (!boost::icontains(normalized_target, identity.hardware_id)) {
+211:           BOOST_LOG(error) << kSmlVddGuardTag << "目标设备 [" << target_id << "] 不是本程序的虚拟显示设备"
+212:                            << "（记录硬件ID=" << identity.hardware_id << "）；检测到其它厂商的虚拟显示驱动，"
+213:                            << "本程序不会使用它，也不做启用 / 禁用 / 切模式动作";
+214:           return false;
+215:         }
+216:         BOOST_LOG(info) << kSmlVddGuardTag << "目标检查通过: 设备实例路径=" << target_id
+217:                         << " 硬件ID=" << identity.hardware_id << " 记录来源=" << kSmlVddRegSource;
+218:         return true;
+219:       }
+220:     }  // namespace
+221: 
+222:     vdd_status_t
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_utils.cpp : 514-525 =====
+514:     set_vdd_session_mode(const parsed_config_t &config, const VddSettings &settings) {
+515:       // 0.3-41 P0：SETMODES 是驱动动作，先认设备。
+516:       std::string guard_target;
+517:       if (!sml_vdd_target_is_ours(guard_target)) {
+518:         return set_vdd_result::failed;
+519:       }
+520:       if (!config.resolution || !config.refresh_rate) {
+521:         BOOST_LOG(debug) << "SETMODES skipped: session resolution or refresh rate is not set";
+522:         return set_vdd_result::invalid_config;
+523:       }
+524: 
+525:       auto session_refresh_hz = rounded_refresh_hz(*config.refresh_rate);
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_utils.cpp : 619-700 =====
+619:     create_vdd_monitor(const std::string &client_identifier, const hdr_brightness_t &hdr_brightness, const physical_size_t &physical_size) {
+620:       // 0.3-41 P0：先认设备，再谈动作。目标不是本程序的一律拒绝（不创建、不 ping 驱动之外的动作）。
+621:       std::string guard_target;
+622:       if (!sml_vdd_target_is_ours(guard_target)) {
+623:         telemetry::driver_failed("vdd", "create", "VDD_TARGET_NOT_OURS");
+624:         return false;
+625:       }
+626: 
+627:       const auto status = get_vdd_status();
+628:       if (!status.is_usable()) {
+629:         const auto error_code = status.installed ? "VDD_DRIVER_UNAVAILABLE" : "VDD_DRIVER_NOT_INSTALLED";
+630:         BOOST_LOG(error) << error_code << ": ZakoVDD must be installed and healthy before creating a virtual display. Open the Sunshine desktop VDD settings to install or repair it.";
+631:         telemetry::driver_failed("vdd", "create", error_code);
+632:         return false;
+633:       }
+634: 
+635:       std::wstring command = L"CREATEMONITOR";
+636: 
+637:       // 如果没有提供UUID，使用上一次的UUID
+638:       std::string identifier_to_use = client_identifier.empty() && !last_used_client_uuid.empty() ? last_used_client_uuid : client_identifier;
+639: 
+640:       if (identifier_to_use != client_identifier && !identifier_to_use.empty()) {
+641:         BOOST_LOG(info) << "未提供客户端标识符，使用上一次的UUID: " << identifier_to_use;
+642:       }
+643: 
+644:       // 生成GUID并构建命令
+645:       std::string guid_str = generate_client_guid(identifier_to_use);
+646:       if (!guid_str.empty()) {
+647:         // 构建完整参数: {GUID}:[max_nits,min_nits,maxFALL][widthCm,heightCm]
+648:         std::ostringstream param_stream;
+649:         param_stream << guid_str << ":[" << hdr_brightness.max_nits << "," << hdr_brightness.min_nits << "," << hdr_brightness.max_full_nits << "]";
+650: 
+651:         // 如果提供了物理尺寸，添加到参数中
+652:         if (physical_size.width_cm > 0.0f && physical_size.height_cm > 0.0f) {
+653:           param_stream << "[" << physical_size.width_cm << "," << physical_size.height_cm << "]";
+654:         }
+655: 
+656:         std::string param_str = param_stream.str();
+657: 
+658:         // 转换为宽字符并添加到命令
+659:         int size_needed = MultiByteToWideChar(CP_UTF8, 0, param_str.c_str(), -1, NULL, 0);
+660:         if (size_needed > 0) {
+661:           std::vector<wchar_t> param_wide(size_needed);
+662:           MultiByteToWideChar(CP_UTF8, 0, param_str.c_str(), -1, param_wide.data(), size_needed);
+663:           command += L" " + std::wstring(param_wide.data());
+664:         }
+665: 
+666:         std::ostringstream log_stream;
+667:         log_stream << "创建虚拟显示器，客户端标识符: " << identifier_to_use
+668:                    << ", GUID: " << guid_str
+669:                    << ", HDR亮度范围: [" << hdr_brightness.max_nits << ", " << hdr_brightness.min_nits << ", " << hdr_brightness.max_full_nits << "]";
+670:         if (physical_size.width_cm > 0.0f && physical_size.height_cm > 0.0f) {
+671:           log_stream << ", 物理尺寸: [" << physical_size.width_cm << "cm, " << physical_size.height_cm << "cm]";
+672:         }
+673:         BOOST_LOG(info) << log_stream.str();
+674:       }
+675: 
+676:       // 如果使用了有效的UUID，更新上一次使用的UUID
+677:       if (!identifier_to_use.empty()) {
+678:         last_used_client_uuid = identifier_to_use;
+679:       }
+680: 
+681:       // 尝试通过 IOCTL 发送命令（带 GUID 或不带 GUID）
+682:       switch (vdd_ioctl::send_command(command)) {
+683:         case vdd_ioctl::result::success:
+684:           tray_state::set_vdd_state(true, config::video.vdd_keep_enabled, config::video.vdd_headless_create_enabled, false);
+685: #if defined SUNSHINE_TRAY && SUNSHINE_TRAY >= 1
+686:           system_tray::update_vdd_menu();
+687: #endif
+688:           BOOST_LOG(info) << "创建虚拟显示器完成 (IOCTL)";
+689:           return true;
+690:         case vdd_ioctl::result::failed:
+691:           BOOST_LOG(error) << "创建虚拟显示器失败 (IOCTL)";
+692:           telemetry::driver_failed("vdd", "create", "VDD_IOCTL_FAILED");
+693:           return false;
+694:         case vdd_ioctl::result::interface_missing:
+695:           BOOST_LOG(error) << "创建虚拟显示器失败: VDD IOCTL interface missing";
+696:           telemetry::driver_failed("vdd", "create", "VDD_IOCTL_MISSING");
+697:           return false;
+698:       }
+699:       return false;
+700:     }
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_utils.cpp : 702-747 =====
+702:     bool
+703:     destroy_vdd_monitor() {
+704:       // 0.3-41 P0：不是本程序的设备，一律不碰（连销毁也不做），只记日志。
+705:       std::string guard_target;
+706:       if (!sml_vdd_target_is_ours(guard_target)) {
+707:         BOOST_LOG(info) << kSmlVddGuardTag << "跳过销毁动作：目标不属于本程序（原因见上一行）";
+708:         return true;
+709:       }
+710:       // 如果VDD已不存在，直接返回成功
+711:       if (find_device_by_friendlyname(ZAKO_NAME).empty()) {
+712:         BOOST_LOG(debug) << "VDD设备已不存在，跳过销毁";
+713:         return true;
+714:       }
+715: 
+716:       switch (vdd_ioctl::send_command(L"DESTROYMONITOR")) {
+717:         case vdd_ioctl::result::success:
+718:           BOOST_LOG(info) << "销毁虚拟显示器完成 (IOCTL)";
+719:           break;
+720:         case vdd_ioctl::result::failed:
+721:           BOOST_LOG(error) << "销毁虚拟显示器失败 (IOCTL)";
+722:           return false;
+723:         case vdd_ioctl::result::interface_missing:
+724:           BOOST_LOG(error) << "销毁虚拟显示器失败: VDD IOCTL interface missing";
+725:           return false;
+726:       }
+727: 
+728:       // 等待驱动程序完全卸载，避免WUDFHost.exe崩溃
+729:       // 这是必要的，因为驱动程序卸载是异步的
+730:       std::this_thread::sleep_for(std::chrono::milliseconds(500));
+731: 
+732:       tray_state::set_vdd_state(false, config::video.vdd_keep_enabled, config::video.vdd_headless_create_enabled, false);
+733: #if defined SUNSHINE_TRAY && SUNSHINE_TRAY >= 1
+734:       system_tray::update_vdd_menu();
+735: #endif
+736:       return true;
+737:     }
+738: 
+739:     void
+740:     destroy_vdd_monitor_nolog() {
+741:       // 0.3-41 P0：同上，非本程序设备不碰。
+742:       std::string guard_target;
+743:       if (!sml_vdd_target_is_ours(guard_target)) {
+744:         return;
+745:       }
+746:       (void) vdd_ioctl::send_command(L"DESTROYMONITOR");
+747:     }
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_utils.cpp : 1118-1247 =====
+1118:     apply_vdd_prep(const std::string &vdd_device_id, parsed_config_t::vdd_prep_e vdd_prep,
+1119:       const boost::optional<device_info_map_t> &pre_vdd_devices) {
+1120:       // 0.3-41 P0：vdd_prep 会改拓扑/模式，先认设备。
+1121:       std::string guard_target;
+1122:       if (!sml_vdd_target_is_ours(guard_target)) {
+1123:         return false;
+1124:       }
+1125:       if (vdd_device_id.empty()) {
+1126:         BOOST_LOG(info) << "VDD设备ID为空，跳过vdd_prep处理";
+1127:         return true;
+1128:       }
+1129: 
+1130:       if (vdd_prep == parsed_config_t::vdd_prep_e::no_operation) {
+1131:         BOOST_LOG(info) << "vdd_prep设置为无操作，跳过物理显示器处理";
+1132:         return true;
+1133:       }
+1134: 
+1135:       // 从 pre_vdd_devices（VDD创建前保存的设备列表）中获取物理显示器，
+1136:       // 确保即使 VDD 创建后物理屏变 inactive 也能正确识别
+1137:       std::vector<std::string> physical_devices;
+1138:       std::string original_primary_id;
+1139:       const auto is_active_physical_display = [](const device_info_t &info) {
+1140:         return info.friendly_name != ZAKO_NAME &&
+1141:                (info.device_state == device_state_e::active ||
+1142:                 info.device_state == device_state_e::primary);
+1143:       };
+1144: 
+1145:       if (pre_vdd_devices) {
+1146:         // 使用 VDD 创建前保存的设备信息（可靠）
+1147:         for (const auto &[device_id, info] : *pre_vdd_devices) {
+1148:           if (is_active_physical_display(info)) {
+1149:             physical_devices.push_back(device_id);
+1150:             if (info.device_state == device_state_e::primary) {
+1151:               original_primary_id = device_id;
+1152:             }
+1153:           }
+1154:         }
+1155:         BOOST_LOG(info) << "使用pre-VDD设备列表: " << physical_devices.size() << "个物理显示器"
+1156:                         << (original_primary_id.empty() ? "" : ", 原主屏: " + original_primary_id);
+1157:       }
+1158:       else {
+1159:         // 回退：从当前设备枚举中获取（VDD创建前未保存时的兜底逻辑）
+1160:         BOOST_LOG(warning) << "未提供pre-VDD设备列表，从当前设备枚举中查找物理显示器";
+1161:         const auto all_devices = enum_available_devices();
+1162:         for (const auto &[device_id, info] : all_devices) {
+1163:           if (device_id != vdd_device_id && is_active_physical_display(info)) {
+1164:             physical_devices.push_back(device_id);
+1165:             if (info.device_state == device_state_e::primary) {
+1166:               original_primary_id = device_id;
+1167:             }
+1168:           }
+1169:         }
+1170:       }
+1171: 
+1172:       // 确保原主屏在列表最前面（set_topology 中第一组拥有主屏优先权）
+1173:       if (!original_primary_id.empty()) {
+1174:         auto it = std::find(physical_devices.begin(), physical_devices.end(), original_primary_id);
+1175:         if (it != physical_devices.begin() && it != physical_devices.end()) {
+1176:           std::rotate(physical_devices.begin(), it, it + 1);
+1177:         }
+1178:       }
+1179: 
+1180:       if (physical_devices.empty()) {
+1181:         // Continue building a VDD-only topology. This is required on headless
+1182:         // systems where a cold-created monitor is not activated automatically.
+1183:         BOOST_LOG(debug) << "No physical displays to preserve; activating a VDD-only topology";
+1184:       }
+1185: 
+1186:       active_topology_t new_topology;
+1187: 
+1188:       switch (vdd_prep) {
+1189:         case parsed_config_t::vdd_prep_e::vdd_as_primary: {
+1190:           // VDD为主屏模式：VDD放在第一位（主屏），物理显示器作为扩展显示器
+1191:           BOOST_LOG(info) << "应用vdd_prep: VDD为主屏，物理显示器为副屏";
+1192:           // VDD单独一组（放在第一位作为主显示器）
+1193:           new_topology.push_back({ vdd_device_id });
+1194:           // 每个物理显示器单独一组（扩展模式）
+1195:           for (const auto &physical_id : physical_devices) {
+1196:             new_topology.push_back({ physical_id });
+1197:           }
+1198:           break;
+1199:         }
+1200: 
+1201:         case parsed_config_t::vdd_prep_e::vdd_as_secondary: {
+1202:           // VDD为副屏模式：物理显示器为主屏，VDD作为扩展显示器
+1203:           BOOST_LOG(info) << "应用vdd_prep: 物理显示器为主屏，VDD为副屏";
+1204:           // 不能按物理显示器的枚举顺序选择主屏；枚举结果不保证首个设备就是原主屏。
+1205:           // 先放入 VDD 创建前识别的原主屏，避免把副屏误设为主屏。
+1206:           if (!original_primary_id.empty() && original_primary_id != vdd_device_id) {
+1207:             new_topology.push_back({ original_primary_id });
+1208:           }
+1209:           for (const auto &physical_id : physical_devices) {
+1210:             if (physical_id != original_primary_id) {
+1211:               new_topology.push_back({ physical_id });
+1212:             }
+1213:           }
+1214:           // VDD单独一组（作为副显示器）
+1215:           new_topology.push_back({ vdd_device_id });
+1216:           break;
+1217:         }
+1218: 
+1219:         case parsed_config_t::vdd_prep_e::display_off: {
+1220:           // 熄屏模式：只保留VDD，关闭所有物理显示器
+1221:           BOOST_LOG(info) << "应用vdd_prep: 关闭物理显示器";
+1222:           new_topology.push_back({ vdd_device_id });
+1223:           // 不添加物理显示器，它们将被禁用
+1224:           break;
+1225:         }
+1226: 
+1227:         default:
+1228:           return true;
+1229:       }
+1230: 
+1231:       if (!is_topology_valid(new_topology)) {
+1232:         BOOST_LOG(error) << "新拓扑无效";
+1233:         return false;
+1234:       }
+1235: 
+1236:       BOOST_LOG(info) << "vdd_prep 目标拓扑: " << to_string(new_topology);
+1237: 
+1238:       const bool topology_applied = set_topology(new_topology);
+1239:       if (!topology_applied) {
+1240:         BOOST_LOG(error) << "设置拓扑失败";
+1241:         return false;
+1242:       }
+1243: 
+1244:       BOOST_LOG(info) << "成功应用vdd_prep设置";
+1245:       BOOST_LOG(debug) << "vdd_prep 执行后显示设备: " << to_string(enum_available_devices());
+1246:       return true;
+1247:     }
+

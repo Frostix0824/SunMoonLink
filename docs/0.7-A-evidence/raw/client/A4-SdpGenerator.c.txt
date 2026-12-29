@@ -1,0 +1,58 @@
+===== D:\dev\SunMoonLink\core\third_party\moonlight-common-c\src\SdpGenerator.c : 340-395 =====
+340:     err |= addAttributeString(&optionHead, "x-nv-video[0].rateControlMode", "4");
+341: 
+342:     err |= addAttributeString(&optionHead, "x-nv-video[0].timeoutLengthMs", "7000");
+343:     err |= addAttributeString(&optionHead, "x-nv-video[0].framesWithInvalidRefThreshold", "0");
+344: 
+345:     // 20% of the video bitrate will added to the user-specified bitrate for FEC
+346:     adjustedBitrate = (int)(StreamConfig.bitrate * 0.80);
+347: 
+348:     // Use more strict bitrate logic when streaming remotely. The theory here is that remote
+349:     // streaming is much more bandwidth sensitive. Someone might select 5 Mbps because that's
+350:     // really all they have, so we need to be careful not to exceed the cap, even counting
+351:     // things like audio and control data.
+352:     if (StreamConfig.streamingRemotely == STREAM_CFG_REMOTE) {
+353:         // Subtract 500 Kbps to leave room for audio and control. On remote streams,
+354:         // GFE will use 96Kbps stereo audio. For local streams, it will choose 512Kbps.
+355:         if (adjustedBitrate > 500) {
+356:             adjustedBitrate -= 500;
+357:         }
+358:     }
+359: 
+360:     // GFE currently imposes a limit of 100 Mbps for the video bitrate. It will automatically
+361:     // impose that on maximumBitrateKbps but not on initialBitrateKbps. We will impose the cap
+362:     // ourselves so initialBitrateKbps does not exceed maximumBitrateKbps.
+363:     adjustedBitrate = adjustedBitrate > 100000 ? 100000 : adjustedBitrate;
+364: 
+365:     // We don't support dynamic bitrate scaling properly (it tends to bounce between min and max and never
+366:     // settle on the optimal bitrate if it's somewhere in the middle), so we'll just latch the bitrate
+367:     // to the requested value.
+368:     if (AppVersionQuad[0] >= 5) {
+369:         snprintf(payloadStr, sizeof(payloadStr), "%d", adjustedBitrate);
+370: 
+371:         err |= addAttributeString(&optionHead, "x-nv-video[0].initialBitrateKbps", payloadStr);
+372:         err |= addAttributeString(&optionHead, "x-nv-video[0].initialPeakBitrateKbps", payloadStr);
+373: 
+374:         err |= addAttributeString(&optionHead, "x-nv-vqos[0].bw.minimumBitrateKbps", payloadStr);
+375:         err |= addAttributeString(&optionHead, "x-nv-vqos[0].bw.maximumBitrateKbps", payloadStr);
+376: 
+377:         // Send the configured bitrate to Sunshine hosts, so they can adjust for dynamic FEC percentage
+378:         if (IS_SUNSHINE()) {
+379:             snprintf(payloadStr, sizeof(payloadStr), "%u", StreamConfig.bitrate);
+380:             err |= addAttributeString(&optionHead, "x-ml-video.configuredBitrateKbps", payloadStr);
+381:         }
+382:     }
+383:     else {
+384:         if (StreamConfig.streamingRemotely == STREAM_CFG_REMOTE) {
+385:             err |= addAttributeString(&optionHead, "x-nv-video[0].averageBitrate", "4");
+386:             err |= addAttributeString(&optionHead, "x-nv-video[0].peakBitrate", "4");
+387:         }
+388: 
+389:         snprintf(payloadStr, sizeof(payloadStr), "%d", adjustedBitrate);
+390:         err |= addAttributeString(&optionHead, "x-nv-vqos[0].bw.minimumBitrate", payloadStr);
+391:         err |= addAttributeString(&optionHead, "x-nv-vqos[0].bw.maximumBitrate", payloadStr);
+392:     }
+393:     
+394:     // FEC must be enabled for proper packet sequencing to be done by RTP FEC queue
+395:     err |= addAttributeString(&optionHead, "x-nv-vqos[0].fec.enable", "1");
+

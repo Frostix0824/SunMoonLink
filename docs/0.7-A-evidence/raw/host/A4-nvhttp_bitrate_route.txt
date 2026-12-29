@@ -1,0 +1,73 @@
+===== D:\dev_fork\Sunshine-Foundation\src\nvhttp.cpp : 1640-1710 =====
+1640:         }
+1641:         nlohmann::json body {
+1642:           { "version", 1 },
+1643:           { "enabled", config::nvhttp.usb_forwarding_enabled },
+1644:           { "available", usb_forwarding_available },
+1645:           { "reason", !config::nvhttp.usb_forwarding_enabled ? "disabled" :
+1646:                       usb_forwarding_available               ? "ready" :
+1647:                                                                "unavailable" },
+1648:         };
+1649:         if (usb_forwarding_available) {
+1650:           body["port"] = reverse_tunnel_service.bound_port();
+1651:           body["token"] = usb_forwarding_token;
+1652:         }
+1653:         resp->write(web::StatusCode::ok, body.dump(), headers);
+1654:       };
+1655:     https_server.resource["^/appasset$"]["GET"] = apps::asset;
+1656:     https_server.resource["^/displays$"]["GET"] = display_control::get_displays;
+1657:     https_server.resource["^/display-scale-options$"]["GET"] = display_scale::get_options;
+1658:     https_server.resource["^/display-scale$"]["POST"] = display_scale::set;
+1659:     https_server.resource["^/rotate-display$"]["GET"] = display_control::rotate;
+1660:     https_server.resource["^/launch$"]["GET"] = [&host_audio](auto resp, auto req) { launch(host_audio, resp, req); };
+1661:     https_server.resource["^/resume$"]["GET"] = [&host_audio](auto resp, auto req) { resume(host_audio, resp, req); };
+1662:     https_server.resource["^/cancel$"]["GET"] = cancel;
+1663:     https_server.resource["^/pcsleep$"]["GET"] = sleep;
+1664:     https_server.resource["^/supercmd$"]["GET"] = apps::exec_super_cmd;
+1665:     https_server.resource["^/bitrate$"]["GET"] = dynamic_params::change_bitrate;
+1666:     https_server.resource["^/stream/settings$"]["GET"] = dynamic_params::change;
+1667:     https_server.resource["^/sessions$"]["GET"] = sessions::get;
+1668: 
+1669:     // Clipboard blob routes are mirrored onto nvhttp so paired Moonlight
+1670:     // clients can reuse their existing certificate-authenticated GameStream
+1671:     // channel for large clipboard payloads. The local GUI agent continues to
+1672:     // use the confighttp /api/v1/clipboard/* endpoints on loopback.
+1673:     https_server.resource["^/api/v1/clipboard/blob$"]["POST"] = clipboard_api::upload_blob;
+1674:     https_server.resource["^/api/v1/clipboard/blob/([A-Za-z0-9_\\-]{1,128})$"]["GET"] = clipboard_api::get_blob;
+1675: 
+1676:     https_server.resource["^/api/v1/file-mapping/capability$"]["GET"] =
+1677:       [&](resp_https_t resp, req_https_t req) {
+1678:         auto header_value = [](const web::CaseInsensitiveMultimap &headers, const std::string &name) {
+1679:           auto it = headers.find(name);
+1680:           return it == headers.end() ? std::string {} : it->second;
+1681:         };
+1682:         auto write_response = [](resp_https_t response, const file_mapping_http::http_response_t &out) {
+1683:           response->write(out.status, out.body, out.headers);
+1684:         };
+1685: 
+1686:         write_response(
+1687:           std::move(resp),
+1688:           file_mapping_service.make_capability_response(
+1689:             get_client_cert_uuid_from_request(req),
+1690:             header_value(req->header, "host")));
+1691:       };
+1692: 
+1693:     https_server.resource["^/api/v1/file-mapping/session$"]["GET"] =
+1694:       [](resp_https_t resp, req_https_t req) {
+1695:         auto out = file_mapping_http::make_session_placeholder_response(req->header);
+1696:         resp->write(out.status, out.body, out.headers);
+1697:       };
+1698: 
+1699:     // ABR (Adaptive Bitrate) API routes - client-facing with cert auth
+1700:     https_server.resource["^/api/abr/capabilities$"]["GET"] = abr_api::capabilities;
+1701:     https_server.resource["^/api/abr$"]["POST"] = abr_api::configure;
+1702:     https_server.resource["^/api/abr/feedback$"]["POST"] = abr_api::feedback;
+1703: 
+1704:     // Startup bandwidth probe API. These routes inherit nvhttp's paired-client
+1705:     // mTLS authentication and are intentionally absent from the HTTP server.
+1706:     https_server.resource["^/api/network/capabilities$"]["GET"] =
+1707:       [&network_probe_service](resp_https_t resp, req_https_t req) {
+1708:         network_probe_service.capabilities(std::move(resp), std::move(req));
+1709:       };
+1710:     https_server.resource["^/api/network/probe$"]["GET"] =
+

@@ -1,0 +1,40 @@
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_capability.h : 1-38 =====
+1: #pragma once
+2: 
+3: #include <string_view>
+4: 
+5: #include "vdd_unreachable.h"
+6: 
+7: namespace display_device::vdd_capability {
+8: 
+9:   inline constexpr int capability_version = 1;
+10: 
+11:   enum class state_e {
+12:     ready,
+13:     driver_missing,
+14:     driver_unreachable,
+15:     unsupported_platform,
+16:   };
+17: 
+18:   /**
+19:    * Return the current host-side VDD readiness without creating or destroying
+20:    * a virtual display.
+21:    */
+22:   state_e
+23:   query_state();
+24: 
+25:   struct detail_t {
+26:     state_e state = state_e::unsupported_platform;
+27:     unreachable_t unreachable;  ///< Only meaningful when state is driver_unreachable.
+28:     bool control_available = false;
+29:   };
+30: 
+31:   /** The state together with what made it driver_unreachable (the preflight tells the person which). */
+32:   detail_t
+33:   query_detail();
+34: 
+35:   std::string_view
+36:   to_string(state_e state);
+37: 
+38: }  // namespace display_device::vdd_capability
+

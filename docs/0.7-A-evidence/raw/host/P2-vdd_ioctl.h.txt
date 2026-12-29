@@ -1,0 +1,67 @@
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_ioctl.h : 1-30 =====
+1: /**
+2:  * @file vdd_ioctl.h
+3:  * @brief Self-contained IOCTL transport for the ZakoVDD control channel.
+4:  *
+5:  * This is the sole transport for VDD control commands.
+6:  */
+7: 
+8: #pragma once
+9: 
+10: #include <cstdint>
+11: #include <string>
+12: #include <vector>
+13: 
+14: namespace display_device::vdd_ioctl {
+15: 
+16:   /**
+17:    * @brief Outcome of an IOCTL transport attempt.
+18:    *
+19:    * Three-state so callers can distinguish an unavailable device interface
+20:    * from a command rejected by a reachable driver.
+21:    */
+22:   enum class result {
+23:     success,           ///< IOCTL completed with STATUS_SUCCESS.
+24:     interface_missing, ///< No registered device interface (driver too old / not installed).
+25:     failed,            ///< Driver was reached but rejected the IOCTL or returned an error.
+26:   };
+27: 
+28:   /**
+29:    * @brief Host-side view of the sealed frame-channel capability probe.
+30:    *
+===== D:\dev_fork\Sunshine-Foundation\src\display_device\vdd_ioctl.h : 104-137 =====
+104:   /**
+105:    * @brief Query the ZakoVDD Plug and Play node without opening its control interface.
+106:    */
+107:   adapter_status_t query_adapter_status();
+108: 
+109:   /**
+110:    * @brief Check whether the ZakoVDD display adapter is present in Plug and Play.
+111:    *
+112:    * Unlike `ping()`, this also recognizes an installed adapter whose control
+113:    * IOCTL interface is unavailable.
+114:    */
+115:   bool adapter_present();
+116: 
+117:   /**
+118:    * @brief Send a UTF-16 command buffer to the VDD driver via IOCTL.
+119:    *
+120:    * Performs `SetupDiGetClassDevsW` on `GUID_DEVINTERFACE_ZAKO_VDD_CONTROL`,
+121:    * opens the first interface instance with `CreateFileW`, and issues
+122:    * `IOCTL_VDD_COMMAND`.
+123:    *
+124:    * @param command UTF-16 VDD command string (e.g. `L"RELOAD_DRIVER"`,
+125:    *                `L"CREATEMONITOR {GUID}:[..]"`, `L"DESTROYMONITOR"`).
+126:    * @return tri-state result; see `enum class result`.
+127:    */
+128:   result send_command(const std::wstring &command);
+129: 
+130:   /**
+131:    * @brief Cheap liveness probe used to decide whether the IOCTL transport
+132:    *        is available at all without paying the cost of a full command.
+133:    *
+134:    * @return `true` if `IOCTL_VDD_PING` round-trips successfully.
+135:    */
+136:   bool ping();
+137: 
+
