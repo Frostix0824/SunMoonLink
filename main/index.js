@@ -3024,7 +3024,7 @@ function registerIpc() {
       }
       if (followHost) { resW = fr.width; resH = fr.height; }
       if (followFps) resFps = fr.refreshHz;
-      const line = `FOLLOW source=/displays is_primary=true display=${fr.display.displayName || '-'} device_id=${fr.display.deviceId || '-'} mode=${fr.width}x${fr.height}@${fr.refreshHz} needRes=${followHost} needFps=${followFps}`;
+      const line = `FOLLOW source=/displays is_primary=true display=${fr.display.displayName || '-'} device_id=${fr.display.deviceId || '-'} mode=${fr.width}x${fr.height}@${fr.refreshHz} max_fps=${fr.maxFps === null ? 'null' : fr.maxFps} needRes=${followHost} needFps=${followFps}`;
       writeRenderLog(`mount(${key}) ${line}`);
       appLog('INFO', `[FOLLOW] mount(${key}) ${line}`);
     }
@@ -4557,6 +4557,10 @@ async function fetchPeerDisplays(host) {
       const cw = cm ? Number(cm.width) : 0;
       const ch = cm ? Number(cm.height) : 0;
       const chz = cm ? Number(cm.refresh_hz) : 0;
+      // 0.8-B2：current_mode.max_fps = 该分辨率下显示模式支持的最高刷新率（链路侧上限，
+      // 整数 Hz）；缺值/旧主机未上报为 null，不做默认值猜测。
+      const cmaxRaw = (cm && cm.max_fps !== undefined && cm.max_fps !== null) ? Number(cm.max_fps) : NaN;
+      const cmax = (Number.isFinite(cmaxRaw) && cmaxRaw > 0) ? Math.round(cmaxRaw) : null;
       return {
         index: i,
         deviceId: String(x.device_id || ''),
@@ -4564,13 +4568,21 @@ async function fetchPeerDisplays(host) {
         friendlyName: String(x.friendly_name || ''),
         isPrimary: x.is_primary === true,
         currentMode: (cm && Number.isFinite(cw) && cw > 0 && Number.isFinite(ch) && ch > 0 && Number.isFinite(chz) && chz > 0)
-          ? { width: Math.round(cw), height: Math.round(ch), refreshHz: Math.round(chz) }
+          ? { width: Math.round(cw), height: Math.round(ch), refreshHz: Math.round(chz), maxFps: cmax }
           : null,
         width: Math.round(Number(x.width) || 0),
         height: Math.round(Number(x.height) || 0),
         refreshHz: Math.round(Number(x.refresh_hz) || 0)
       };
     });
+    // 0.8-B：/displays 读数落日志（两字段消费落点之一，含 current_mode.max_fps）。
+    try {
+      writeRenderLog(`displays source=/displays count=${displays.length} ` + displays.map((d) =>
+        `${d.displayName || d.deviceId || '-'}:` + (d.currentMode
+          ? `${d.currentMode.width}x${d.currentMode.height}@${d.currentMode.refreshHz} max_fps=${d.currentMode.maxFps === null ? 'null' : d.currentMode.maxFps}`
+          : 'no_mode')
+      ).join(' | '));
+    } catch (_) { /* 诊断日志失败不影响功能 */ }
     let vdd = null;
     if (r.json.vdd && typeof r.json.vdd === 'object') {
       vdd = {
@@ -4632,6 +4644,7 @@ function resolveFollowFromDisplaysData(d) {
   return {
     ok: true, reached: true,
     width: p.currentMode.width, height: p.currentMode.height, refreshHz: p.currentMode.refreshHz,
+    maxFps: p.currentMode.maxFps === undefined ? null : p.currentMode.maxFps,
     display: { deviceId: p.deviceId, displayName: p.displayName, friendlyName: p.friendlyName, index: p.index },
     source: '/displays is_primary=true current_mode'
   };

@@ -364,6 +364,22 @@ void InputPump::ReleaseAllKeys(const char* why) {
 
 InputPump::~InputPump() { Stop(); }
 
+// 0.8-B：主机光标通道 0x5509 回包观测（只读，不改渲染/产品行为）。
+// 主机在 flags 新增 0x04（cursor_flag_composited），仅当 visible=0 且 Windows 窗口移动/
+// 尺寸调整循环把光标合成进桌面帧时置位：visible=1 正常显示；visible=0 且 composited=1
+// 被合成进桌面帧；visible=0 且 composited=0 真不可见。common-c 把 28 字节头回调上来，
+// 这里只在状态变化时落一条日志，供确认客户端确实读到了新位。
+static void OnHostLocalCursorUpdate(uint8_t flags, uint32_t shape_id, uint16_t width, uint16_t height) {
+    const bool visible = (flags & 0x02u) != 0;
+    const bool composited = !visible && (flags & 0x04u) != 0;
+    const int state = (visible ? 1 : 0) | (composited ? 2 : 0);
+    static std::atomic<int> lastState{-1};
+    if (lastState.exchange(state) == state) return;
+    LOGI("[输入][主机光标] host_cursor_update flags=0x%02x visible=%d cursor_composited=%s shape_id=%u size=%ux%u",
+         (unsigned)flags, visible ? 1 : 0, composited ? "true" : "false",
+         (unsigned)shape_id, (unsigned)width, (unsigned)height);
+}
+
 bool InputPump::Start(HWND overlay, HWND hostRoot, Renderer* renderer,
                       const std::atomic<bool>* connected, std::string* err) {
     if (!overlay || !IsWindow(overlay)) {
@@ -374,6 +390,8 @@ bool InputPump::Start(HWND overlay, HWND hostRoot, Renderer* renderer,
     host_ = hostRoot;
     renderer_ = renderer;
     connected_ = connected;
+    // 0.8-B：注册 0x5509 回包观测回调（只读日志，不改光标通道行为）。
+    LiSetLocalCursorUpdateCallback(&OnHostLocalCursorUpdate);
     // 0.6-B1：先把上一次硬杀可能留下的裁剪/光标状态恢复，再启动输入线程。
     RestoreDesktopInputState("输入线程启动");
 

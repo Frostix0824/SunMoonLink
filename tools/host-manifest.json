@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "release-0.4-51",
-  "activeWhy": "0.7-B1：主机 /displays（配对 mTLS）每屏新增 current_mode:{width,height,refresh_hz} 或 null，取自官方 display_device::get_current_display_modes（与 /serverinfo FsDisplayModes 同源，刷新率同口径整数截断 Hz），按 device_id 逐屏对应、主屏仍以 is_primary 为准；现有字段与路由、/api/config 仅本机 token、489xx/管理面/配对/外壳均未动；客户端运行时未改（0.7-C 随后重发）。上一份 release-0.4-50 原样保留。",
+  "active": "release-0.4-52",
+  "activeWhy": "0.8-B：主机两条提交——0.8-B1 IDX_CURSOR 0x5509 flags 新增 cursor_flag_composited(0x04)，区分「光标通道报不可见但被合成进桌面帧（Windows 窗口移动/尺寸调整循环）」与「光标真不可见」，28 字节头与 version=1 不变、旧端忽略未知位，仅状态上报不含消除双箭头行为/UI/文案；0.8-B2 /displays 每屏 current_mode 在 width/height/refresh_hz 旁并列新增 max_fps（该分辨率下显示模式支持的最高刷新率整数 Hz，EnumDisplaySettingsExW 枚举，与 refresh_hz 同取整口径；无 current_mode/不可读为 null，单屏失败不影响其它屏不崩）。/displays 现有字段、路由、鉴权与 /api/config 未动；客户端仅最小消费两字段落日志，不改产品行为/文案、不升版本号。上一份 release-0.4-51 及更早原样保留。",
   "updatedAt": "2026-12-30",
   "entries": [
+    {
+      "id": "release-0.4-52",
+      "applicableVersion": "0.4-52 光标合成区分位（0x5509 flags 0x04）+ /displays current_mode.max_fps",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 311682432,
+      "sha256": "B444F26CD67E9B5DBEEDBBEBF238154C13FC305B1DE6AB7447BEE0453F7A61E4",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.4-52",
+        "versionStamp": "2026.1230.200041.23cc05cd（构建 configure 时 HEAD 23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff 工作区干净 dirty=0）",
+        "commit": "23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff",
+        "commitRepo": "Sunshine-Foundation（sml-base：0.8-B1 光标通道 0x5509 新增 cursor_flag_composited(0x04) + 0.8-B2 /displays current_mode.max_fps，Ninja/UCRT64 Release）",
+        "builtAt": "2026-12-30 20:00:44",
+        "copiedIntoRepo": "2026-12-30 20:25"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；相对 release-0.4-51 两条提交：0.8-B1（fb15a2bf796a94838690ff74dd571515b57ceed4）改 src/cursor_channel.h/.cpp、src/platform/windows/display_cursor.cpp、src/stream.cpp：IDX_CURSOR 0x5509 flags 增加 0x04 cursor_flag_composited，三态语义 visible=1 正常局部光标 / visible=0 且新位=1 被合成进桌面帧 / visible=0 且新位=0 真不可见；判定来源为前台窗口线程 GetGUIThreadInfo & GUI_INMOVESIZE（真实可读 Windows 信号），随后台窗口移动/尺寸调整循环实时变化；不改 28 字节头和 version 含义、旧端忽略未知位。0.8-B2（23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff）改 src/nvhttp/display_scale.cpp：/displays 每屏 current_mode 并列 max_fps（该屏在 current_mode 的 width×height 下显示模式支持的最高刷新率整数 Hz，MultiByteToWideChar(CP_ACP)+EnumDisplaySettingsExW 枚举，dmDisplayFrequency>1 取最大，取整口径同 refresh_hz；不是编码侧上限、不读 sunshine 配置 fps）；无 current_mode、查不到该分辨率模式或枚举失败 → max_fps=null，单屏 try/catch 不影响其它屏、不编默认值。未动 /displays 已有字段与路由、鉴权；未动配对、虚拟屏编排、489xx 端口、管理面、外壳、安装器、媒体管线及 0.7 已收口行为。"
+      },
+      "evidence": "与 D:\\dev_fork\\Sunshine-Foundation 在 23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff 的 build\\sunshine.exe 同 size 同 SHA256（311,682,432 / B444F26C…3F7A61E4）；构建记录 docs/0.8-B-evidence/build/（build_info_defs.h：commit 23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff、dirty=0、2026-12-30T12:00:44Z；version.h：2026.1230.200041.23cc05cd）；FROSTIX 实测 /displays 两屏 current_mode.max_fps=180/240 与系统 EnumDisplaySettings 读数一致（docs/0.8-B-evidence/logs/01-new-0.4-52-displays.json、02-system-screens.json）；光标区分位实读见 logs/05-host-cursor-log.txt 与 04-client-core-cursor.txt；客户端消费日志见 logs/06-client-render-maxfps.txt；汇总见 docs/0.8-B-evidence/结论.md。"
+    },
     {
       "id": "release-0.4-51",
       "applicableVersion": "0.4-51 /displays 每屏当前模式上报（current_mode：width/height/refresh_hz）",

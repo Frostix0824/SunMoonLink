@@ -1,11 +1,49 @@
 # 适用仓库: core/third_party/moonlight-common-c
 # 基准 commit: f007641bd148a0d2f3b611178f4f606facb9156b
-# 用途: 0.6.1 主控端鼠标档改走正规光标通道（Sunshine IDX_CURSOR 0x5509）：新增导出函数 LiSendCursorModePacket(mode) 向控制流发 4 字节载荷 {1, mode, 0, 0}，只做发送，不改收包循环、不加回调（2 文件 +46 行）
+# 用途: 0.6.1 主控端鼠标档改走正规光标通道（Sunshine IDX_CURSOR 0x5509）：新增导出函数 LiSendCursorModePacket(mode) 向控制流发 4 字节载荷 {1, mode, 0, 0}；0.8-B 补只读观测回调 LiSetLocalCursorUpdateCallback，从入站 0x5509 的 28 字节 cursor_update_header_t 取 flags/shape_id/width/height（新增 flags 位 0x04 = 光标被合成进桌面帧；仅回调，不改渲染/产品行为）。本补丁内容 = 该两文件的完整子模块 diff
 diff --git a/src/ControlStream.c b/src/ControlStream.c
-index 3babb7f..cc329fc 100644
+index 3babb7f..104922b 100644
 --- a/src/ControlStream.c
 +++ b/src/ControlStream.c
-@@ -1907,6 +1907,44 @@ int stopControlStream(void) {
+@@ -313,6 +313,11 @@ static short* payloadLengths;
+ static char**preconstructedPayloads;
+ static bool supportsIdrFrameRequest;
+ 
++// SunMoonLink 0.8-B: read-only observer for inbound IDX_CURSOR (0x5509) packets.
++// Kept separate from the send path; NULL by default so nothing changes unless a
++// caller registers a callback.
++static PLiLocalCursorUpdateCallback localCursorUpdateCallback;
++
+ #define LOSS_REPORT_INTERVAL_MS 50
+ #define PERIODIC_PING_INTERVAL_MS 100
+ 
+@@ -1592,6 +1597,25 @@ static void controlReceiveThreadFunc(void* context) {
+                 free(ctlHdr);
+                 return;
+             }
++            else if (ctlHdr->type == 0x5509) {
++                // SunMoonLink 0.8-B: mirror the host's cursor_update_header_t
++                // (28 bytes, little endian) to the observer callback. Old
++                // clients without a callback keep ignoring this packet type.
++                const int payloadLen = packetLength - (int)sizeof(*ctlHdr);
++                if (localCursorUpdateCallback && payloadLen >= 28) {
++                    const unsigned char* p = (const unsigned char*)ctlHdr + sizeof(*ctlHdr);
++                    const unsigned char version = p[0];
++                    const unsigned char flags = p[1];
++                    const unsigned short headerSize = (unsigned short)(p[2] | (p[3] << 8));
++                    const uint32_t shapeId = (uint32_t)p[4] | ((uint32_t)p[5] << 8) |
++                                             ((uint32_t)p[6] << 16) | ((uint32_t)p[7] << 24);
++                    const unsigned short width = (unsigned short)(p[8] | (p[9] << 8));
++                    const unsigned short height = (unsigned short)(p[10] | (p[11] << 8));
++                    if (version == 1 && headerSize >= 28) {
++                        localCursorUpdateCallback(flags, shapeId, width, height);
++                    }
++                }
++            }
+ 
+             free(ctlHdr);
+         }
+@@ -1907,6 +1931,50 @@ int stopControlStream(void) {
      return 0;
  }
  
@@ -47,14 +85,20 @@ index 3babb7f..cc329fc 100644
 +    return 0;
 +}
 +
++// SunMoonLink 0.8-B: register a read-only observer for inbound 0x5509 cursor
++// headers (flags/shape_id/width/height). Passing NULL clears it.
++void LiSetLocalCursorUpdateCallback(PLiLocalCursorUpdateCallback callback) {
++    localCursorUpdateCallback = callback;
++}
++
  // Called by the input stream to send a packet for Gen 5+ servers
  int sendInputPacketOnControlStream(unsigned char* data, unsigned int length, uint8_t channelId, uint32_t flags, bool moreData) {
      LC_ASSERT(AppVersionQuad[0] >= 5);
 diff --git a/src/Limelight.h b/src/Limelight.h
-index e471390..534be0d 100644
+index e471390..41f5bc9 100644
 --- a/src/Limelight.h
 +++ b/src/Limelight.h
-@@ -728,6 +728,14 @@ int LiSendKeyboardEvent2(short keyCode, char keyAction, char modifiers, char fla
+@@ -728,6 +728,22 @@ int LiSendKeyboardEvent2(short keyCode, char keyAction, char modifiers, char fla
  // This function queues an UTF-8 encoded text to be sent to the remote server.
  int LiSendUtf8TextEvent(const char *text, unsigned int length);
  
@@ -65,6 +109,14 @@ index e471390..534be0d 100644
 +// cursor and stops the updates. Only works on an encrypted control stream (v2).
 +// Returns 0 when the request was queued, -1 when the control stream is not ready.
 +int LiSendCursorModePacket(uint8_t mode);
++
++// SunMoonLink 0.8-B: observe inbound IDX_CURSOR (0x5509) update headers without
++// changing cursor rendering. flags bits: 0x01 shape, 0x02 visible,
++// 0x04 composited (set only when visible=0 and the host's Windows move/size
++// loop has composed the cursor into the desktop frames). Registering NULL
++// clears the callback. Packets are ignored when no callback is set.
++typedef void (*PLiLocalCursorUpdateCallback)(uint8_t flags, uint32_t shape_id, uint16_t width, uint16_t height);
++void LiSetLocalCursorUpdateCallback(PLiLocalCursorUpdateCallback callback);
 +
  // Button flags
  #define A_FLAG     0x1000
