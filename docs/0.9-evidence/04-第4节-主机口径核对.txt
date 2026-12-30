@@ -1,0 +1,15 @@
+0.9-B 第4节 主机 fork 口径核对读数（只读，2026-12-31 00:03:00 +08:00）
+主机仓 D:\dev_fork\Sunshine-Foundation
+HEAD: 23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff
+branch: sml-base
+upstream/master: 43f2f41c410fe2fb4515b12f64e571ae959dfd79
+rev-list --count upstream/master..HEAD: 38
+status --porcelain: 0 行（空）
+git log --oneline -3:
+23cc05cd 0.8-B2: /displays 每屏 current_mode 并列新增 max_fps（同分辨率最高刷新率，整数 Hz；不可读为 null） fb15a2bf 0.8-B1: 光标通道 0x5509 新增 cursor_flag_composited(0x04)，区分「被合成进桌面帧」与「真不可见」 f5765700 0.7-B1: /displays 每屏补 current_mode（width/height/refresh_hz，取官方 get_current_display_modes；不可读为 null）
+cat-file -t fb15a2bf796a94838690ff74dd571515b57ceed4: commit
+cat-file -t 23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff: commit
+cat-file -t ea6c47c55499db0ce46ad9ba36976353a7252e52: commit
+cat-file -t fbc1fea92d5ddfb059cdafd18f1d314344136bb2: commit
+cat-file -t f576570037cdab0b4755eac6b96e03a451a9bf55: commit
+cat-file -t 1a7f07f37a168a216e78a8f02268d9da1c85bcda: commit
