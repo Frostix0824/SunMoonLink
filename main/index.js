@@ -2972,27 +2972,31 @@ function registerIpc() {
        - C3 跟随被控端：取 is_primary=true 屏的 current_mode（宽/高/刷新率）；
        - C1 物理屏选择：校验 displayId 是被控端当前列表里的 device_id，再走官方 launch 参数 display_name=<device_id>。
        旧 /sml/vdd/*（prepare/beat/confirm/restore/clear-manual）不再是运行路径。 */
-    const wantExtend = vddWanted(opts);
+    const reqMode = String(opts.mode || opts.vddMode || 'physical');
+    const wantVdd = vddWanted(opts);
+    const wantExclusive = reqMode === 'physlock' || reqMode === 'exclusive';
+    const wantPhyslock = reqMode === 'physlock';
     const followHost = opts.followHost === true || opts.followHost === 1 ||
       opts.followHost === '1' || opts.followHost === 'true';
     const followFps = opts.followFps === true || opts.followFps === 1 ||
       opts.followFps === '1' || opts.followFps === 'true';
     const wantDisplay = typeof opts.displayId === 'string' && opts.displayId.trim() !== '';
     let peerDisplays = null;
-    if (wantExtend || followHost || followFps || wantDisplay) {
+    if (wantVdd || followHost || followFps || wantDisplay || wantPhyslock) {
       peerDisplays = await fetchPeerDisplays(host);
     }
-    if (wantExtend) {
+    if (wantVdd) {
       /* C1/C4：官方路径 = launch 参数 useVdd=1（主机 nvhttp.cpp:241 → parsed_config.cpp:417-437 → session.cpp use_vdd），
-         虚拟屏由主机会话按需创建、会话结束/断开由主机会话收尾自动销毁还原；客户端不再自己造旁路。 */
+         虚拟屏由主机会话按需创建、会话结束/断开由主机会话收尾自动销毁还原；客户端不再自己造旁路。
+         0.7-D D2：独占虚拟屏 = useVdd=1 + customScreenMode=3（主机 to_vdd_prep 自动映射 display_off）。 */
       const cap = hostVddCapabilityFromDisplays(host, peerDisplays);
-      writeRenderLog(`mount(${key}) VDD capability state=${cap.state || '-'} capability_version=${cap.capability_version} ok=${cap.ok} source=/displays.vdd host=${host}`);
-      appLog('INFO', `[VDD] mount(${key}) capability state=${cap.state || '-'} version=${cap.capability_version} ok=${cap.ok} host=${host}`);
+      writeRenderLog(`mount(${key}) VDD capability state=${cap.state || '-'} capability_version=${cap.capability_version} ok=${cap.ok} source=/displays.vdd host=${host} mode=${reqMode}`);
+      appLog('INFO', `[VDD] mount(${key}) capability state=${cap.state || '-'} version=${cap.capability_version} ok=${cap.ok} host=${host} mode=${reqMode}`);
       if (!cap.ok) {
         const terminal = cap.reached !== false;
         writeRenderLog(`mount(${key}) 虚拟屏不可用，拒绝开始会话: state=${cap.state || '-'} error=${cap.error} terminal=${terminal}`);
         appLog('WARN', `[VDD] mount(${key}) 拒绝：state=${cap.state || '-'} ${cap.error}`);
-        return { ok: false, error: cap.error, detail: cap.error, vddState: cap.state || '', terminal, code: 'vdd_unavailable', mode: 'extend' };
+        return { ok: false, error: cap.error, detail: cap.error, vddState: cap.state || '', terminal, code: 'vdd_unavailable', mode: reqMode };
       }
     }
     let resW = Number(opts.width || 0);
@@ -3025,8 +3029,31 @@ function registerIpc() {
         return { ok: false, error: why, detail: why, terminal: !(peerDisplays && peerDisplays.reached === false), code: 'display_not_found' };
       }
       displayId = found.deviceId;
-      writeRenderLog(`mount(${key}) DISPLAY target source=/displays device_id=${displayId} display=${found.displayName || '-'} is_primary=${found.isPrimary ? 1 : 0}`);
+      writeRenderLog(`mount(${key}) DISPLAY target source=/displays device_id=${displayId} display=${found.displayName || '-'} is_primary=${found.isPrimary ? 1 : 0} mode=${reqMode}`);
     }
+    /* 0.7-D D1：独占物理屏 —— 未指定/未选中时按被控端当前主屏（isPrimary=true）取；没有可用物理屏明确报错，不静默换档。 */
+    if (wantPhyslock && !displayId) {
+      if (!peerDisplays || !peerDisplays.ok) {
+        const why = `读取被控端显示器列表失败：${(peerDisplays && peerDisplays.error) || '未知原因'}`;
+        writeRenderLog(`mount(${key}) 独占物理屏失败: ${why}`);
+        return { ok: false, error: why, detail: why, terminal: !(peerDisplays && peerDisplays.reached === false), code: 'display_not_found', mode: reqMode };
+      }
+      const list = (peerDisplays.displays || []).filter((x) => x && x.deviceId);
+      const pick = list.find((x) => x.isPrimary === true) || list[0];
+      if (!pick) {
+        const why = '被控端没有可用物理屏，无法使用独占物理屏';
+        writeRenderLog(`mount(${key}) 独占物理屏失败: ${why}`);
+        return { ok: false, error: why, detail: why, terminal: true, code: 'no_physical_display', mode: reqMode };
+      }
+      displayId = pick.deviceId;
+      writeRenderLog(`mount(${key}) DISPLAY target source=/displays device_id=${displayId} display=${pick.displayName || '-'} is_primary=${pick.isPrimary ? 1 : 0} mode=${reqMode} fallback=primary_or_first`);
+    }
+    if (wantVdd && displayId) {
+      /* 0.7-D：独占/扩展虚拟屏只走 useVdd=1，不带物理屏 display_name。 */
+      writeRenderLog(`mount(${key}) ignore displayId=${displayId} for mode=${reqMode} (VDD target)`);
+      displayId = '';
+    }
+    writeRenderLog(`MOUNT mode=${reqMode} useVdd=${wantVdd ? 1 : 0} customScreenMode=${wantExclusive ? 3 : 0} display_id=${displayId || '-'} hdr=${opts.hdr ? 1 : 0}`);
     const hwnd = hwndToHex(w.getNativeWindowHandle());
     renderHostHwnd = hwnd;
     const slot = opts.slot || { x: 0, y: 0, w: 320, h: 180 };
@@ -3071,9 +3098,12 @@ function registerIpc() {
      * 从被控端 /displays 的 is_primary=true 屏 current_mode 解出宽/高/刷新率后，按普通 --width/--height/--fps 下发。 */
     if (resW > 0 && resH > 0) args.push('--width', String(Math.round(resW)), '--height', String(Math.round(resH)));
     if (resFps > 0) args.push('--fps', String(Math.round(resFps)));
-    /* 0.7-C C1：官方 display_device 路径 —— useVdd=1 由主机会话按需创建/销毁虚拟屏；display_name=<device_id> 指定物理屏。 */
-    if (wantExtend) args.push('--use-vdd', '1');
+    /* 0.7-C C1：官方 display_device 路径 —— useVdd=1 由主机会话按需创建/销毁虚拟屏；display_name=<device_id> 指定物理屏。
+       0.7-D D3：独占两档再下 --custom-screen-mode 3（smcore /launch 追加 customScreenMode=3）；
+       exclusive 走 VDD（useVdd=1），physlock 走物理屏（display-id），普通两档绝不带 3。 */
+    if (wantVdd) args.push('--use-vdd', '1');
     if (displayId) args.push('--display-id', displayId);
+    if (wantExclusive) args.push('--custom-screen-mode', '3');
 
     /* 带宽平分（设备内）：总预算 ÷ 本设备屏数，主进程算好再传给 smcore。
      * 只按屏数平分，不做多设备动态调整——动态调整必须重挂，会直接断流。
@@ -4433,7 +4463,9 @@ const VDD_DEFAULT_MODE = { width: 2560, height: 1440, hz: 60 };
 let vddArmed = null; // { host, detail }：只在 prepare 成功之后置位，restore 成功之后清空
 
 function vddWanted(opts) {
-  return !!opts && (opts.mode === 'extend' || opts.vddMode === 'extend');
+  /* 0.7-D D3：extend 和 exclusive 都走官方 VDD 路径（useVdd=1）；physlock 不走 VDD；physical 不走。 */
+  return !!opts && (opts.mode === 'extend' || opts.mode === 'exclusive' ||
+    opts.vddMode === 'extend' || opts.vddMode === 'exclusive');
 }
 
 function vddFailureText(r) {
@@ -4574,33 +4606,8 @@ async function vddRestoreHostDisplay(host) {
   return { ok, text, needsManual: !!(r.json && /vdd_needs_manual=1/.test(String(r.json.detail || ''))) };
 }
 
-/* 0.3-42 T05：独占两档（physlock / exclusive）在 0.3-43/44 真正实现前一律不可选。
-   老版本可能把这两档写进了 userData/config.json —— 启动时回落成 physical 并落盘，
-   免得界面停在一个点了什么都不发生的档位上。 */
-const LEGACY_EXCLUSIVE_MODES = new Set(['physlock', 'exclusive']);
-function resetLegacyExclusiveMode() {
-  if (!configStore) return 0;
-  const cfg = configStore.get() || {};
-  const patch = {};
-  let touched = 0;
-  for (const key of ['mode', 'vddMode']) {
-    if (LEGACY_EXCLUSIVE_MODES.has(cfg[key])) { patch[key] = 'physical'; touched++; }
-  }
-  const devices = Array.isArray(cfg.devices) ? cfg.devices : [];
-  const nextDevices = devices.map((d) => {
-    if (d && LEGACY_EXCLUSIVE_MODES.has(d.mode)) { touched++; return { ...d, mode: 'physical' }; }
-    return d;
-  });
-  if (touched === 0) return 0;
-  if (nextDevices.some((d, i) => d !== devices[i])) patch.devices = nextDevices;
-  configStore.set(patch);
-  const after = configStore.get() || {};
-  const stillBad = ['mode', 'vddMode'].some((k) => LEGACY_EXCLUSIVE_MODES.has(after[k]))
-    || (Array.isArray(after.devices) && after.devices.some((d) => d && LEGACY_EXCLUSIVE_MODES.has(d.mode)));
-  appLog(stillBad ? 'ERROR' : 'INFO',
-    stillBad ? 'vdd mode: legacy exclusive reset NOT persisted' : 'vdd mode: legacy exclusive reset to physical');
-  return touched;
-}
+/* 0.7-D D4：0.3-42 T05 的「启动时把老配置 physlock/exclusive 重置为 physical」已删除；
+   独占两档已接通，老配置里的 mode 原样保留并可直接发起对应会话。 */
 
 /** 申请控制权。ok=false 时 code 可能是 occupied（by=对方名字）/ not_paired / unreachable
  *  0.2-23：返回里带 verdict（ok/revoked/offline/unknown），由主进程统一落盘。 */
@@ -5096,13 +5103,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     configStore = createConfigStore(app.getPath('userData'));
-    /* 0.3-42 T05：独占两档置灰前，老配置里可能已经存着 physlock / exclusive。选中态一律回落 physical
-       并落盘，日志固定一行，方便对照 config.json 验收。 */
-    try {
-      resetLegacyExclusiveMode();
-    } catch (e) {
-      appLog('ERROR', `vdd mode: legacy exclusive reset failed: ${e && e.message}`);
-    }
+    /* 0.7-D D4：不再把老配置里的 physlock / exclusive 改写为 physical（legacy exclusive reset 已移除）。 */
     lagLogPath = path.join(app.getPath('userData'), 'loop-lag.log');
     try {
       fs.mkdirSync(LOG_DIR, { recursive: true });

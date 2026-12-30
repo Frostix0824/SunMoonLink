@@ -1633,6 +1633,7 @@ function devFromConfig(c){
     revoked:!!c.revoked, revokedChecked:false,
     peerUuid:c.peerUuid || '',
     lastConnectedAt:Number(c.lastConnectedAt) || 0,
+    mode: MODES.some(x=>x.k===c.mode) ? c.mode : 'physical',
     screens:list.length, screensList:list, onlineCount:0, os:'被控端电脑', gpu:'—'
   };
 }
@@ -1659,6 +1660,7 @@ function smlSetDevices(list){
   if(!DEVICES[S.cur] || DEVICES[S.cur].self){
     const first = Object.values(DEVICES).find(d=>!d.self);
     S.cur = first ? first.id : 'me';
+    if(first && first.mode) S.mode = normMode(first.mode);
   }
 }
 
@@ -1668,7 +1670,7 @@ function smlDevicePayload(d){
            bidirectional:!!d.bidirectional, bidirReason:d.bidirReason || '',
            revoked:!!d.revoked,
            peerUuid:d.peerUuid || '',
-           lastConnectedAt:d.lastConnectedAt || 0, screensList:d.screensList };
+           lastConnectedAt:d.lastConnectedAt || 0, mode:d.mode || 'physical', screensList:d.screensList };
 }
 
 async function smlDeviceApi(kind, arg){
@@ -1699,16 +1701,16 @@ function devTimeText(ts){
 const MODES = [
   { k:'physical',  n:'使用物理屏',  d:'直接显示并控制设备当前桌面', ic:'i-monitor', ok:true },
   { k:'extend',    n:'扩展虚拟屏',  d:'由被控端按会话新建一块虚拟屏，不打断本机正在使用的桌面', ic:'i-vscreen', ok:true },
-  /* 0.7-C C5：独占两档仍未接入（计划 0.7-D），保持置灰并在文案里明说未接入，不显示为已生效。 */
-  { k:'physlock',  n:'独占物理屏',  d:'未接入（0.7-D 独占两档），当前不可用', ic:'i-plock', ok:false },
-  { k:'exclusive', n:'独占虚拟屏',  d:'未接入（0.7-D 独占两档），当前不可用', ic:'i-vlock', ok:false }
+  /* 0.7-D D1/D2：独占两档真开关 —— 都走主机官方 /launch customScreenMode=3（ensure_only_display）：
+     物理目标只保留所选物理屏、其他物理屏断开；VDD 目标由主机自动映射 display_off（只保留 VDD、物理屏全关）。
+     会话结束由主机官方 display_device 恢复原拓扑/主屏/模式；不手写 sunshine.conf。 */
+  { k:'physlock',  n:'独占物理屏',  d:'只保留所选物理屏，被控端其他物理屏暂时断开；会话结束自动还原', ic:'i-plock', ok:true },
+  { k:'exclusive', n:'独占虚拟屏',  d:'按会话新建虚拟屏并关闭被控端物理屏，只串流这块虚拟屏；会话结束自动还原', ic:'i-vlock', ok:true }
 ];
 
-/* 0.3-42 T05：physlock / exclusive 是「暂不可用」的两档。任何来源（老配置、旧标签、外部指令）
-   带进来都回落 physical，绝不让界面停在「点了没反应」的档位上。主进程启动时也会把 config.json 里
-   的老值改写成 physical，并写 INFO 日志 vdd mode: legacy exclusive reset to physical。 */
-const LEGACY_EXCLUSIVE_MODES = new Set(['physlock', 'exclusive']);
-function normMode(m){ return LEGACY_EXCLUSIVE_MODES.has(m) ? 'physical' : (m || 'physical'); }
+/* 0.7-D D4：四档都真实可选。旧配置里的 physlock / exclusive 原样保留（不再回落 physical）；
+   只有完全不认识的脏值才回落 physical。 */
+function normMode(m){ return MODES.some(x=>x.k===m) ? m : 'physical'; }
 
 /* 0.7-C C4/C5：虚拟屏能力与显示器列表都现读被控端 /displays（配对 mTLS，主进程 peerDisplays），
    不再调旧 /sml/vdd/status；VDD 缓存短 TTL（3 秒）只为去抖 render()，不永久缓存、不把一次失败记死；
@@ -1749,7 +1751,9 @@ function onPeerDisplaysLoaded(d, entry){
   if(S.screenInitFor !== d.id){
     S.screenInitFor = d.id;
     S.screens = ids.slice();
-    S.screen = ids[0] || null;
+    /* 0.7-D D1：单屏默认选中主屏（isPrimary=true），没有主屏标记时取第一块。 */
+    const prim = entry.displays.find(x=>x && x.isPrimary && x.deviceId);
+    S.screen = prim ? prim.deviceId : (ids[0] || null);
     return;
   }
   S.screens = (S.screens || []).filter(x => ids.includes(x));
@@ -2169,10 +2173,13 @@ function viewHost(){
 
   const scrBlock = (mk) => {
     if(mk === 'extend' || mk === 'exclusive'){
+      const ex = mk === 'exclusive';
       return `
-      <div class="sub-hint">不占用物理显示器，连上后由被控端按会话创建，会话结束自动释放</div>
+      <div class="sub-hint">${ex
+        ? '只串流被控端按会话新建的虚拟屏；连上后被控端物理屏全部关闭，会话结束虚拟屏销毁、物理屏恢复原状态'
+        : '不占用物理显示器，连上后由被控端按会话创建，会话结束自动释放'}</div>
       <div class="scr-chips"><div class="scr-chip auto" title="虚拟屏由主机官方 display_device 按会话创建/释放">
-        <svg class="ic"><use href="#i-vscreen"/></svg><span>虚拟屏由被控端按会话自动创建与释放，不需要挑选</span></div></div>`;
+        <svg class="ic"><use href="#i-vscreen"/></svg><span>${ex ? '虚拟屏由被控端按会话自动创建，独占时物理屏全关，不需要挑选' : '虚拟屏由被控端按会话自动创建与释放，不需要挑选'}</span></div></div>`;
     }
     if(!pe.checked){
       return `<div class="sub-hint">正在读取被控端显示器列表…</div><div class="scr-none">…</div>`;
@@ -2198,7 +2205,7 @@ function viewHost(){
     }
     return `
       <div class="sub-hint">${single
-        ? '只能选一块，连上后本机屏幕会被锁定'
+        ? '只能选一块；连上后被控端只保留所选物理屏，其他物理屏暂时断开，会话结束自动还原'
         : '可多选，选几块就开几个标签页（以被控端 /displays 当前列表为准）；已选 ' + picked.length + ' 块'}</div>
       ${phys.length ? `<div class="scr-chips">${chips.join('')}</div>`
         : `<div class="scr-none">被控端没有报告任何显示器</div>`}`;
@@ -2255,10 +2262,11 @@ function viewHost(){
       </div>
       <div class="fold-b"><div class="fb-in">
         ${MODES.map(m=>{
-          /* 只有「扩展虚拟屏」这一条的可用性来自被控端实况；其余三条这份卡不动（0.3-38 的置灰清单照旧）。 */
-          const v = (m.k === 'extend') ? vddOf(d) : null;
+          /* 0.7-D D4：扩展/独占虚拟屏的可用性来自被控端 /displays.vdd 实况（非 ready 置灰并显示原因）；
+             物理屏与独占物理屏四档都已接通，不再有「未接入」占位。 */
+          const v = (m.k === 'extend' || m.k === 'exclusive') ? vddOf(d) : null;
           const ok = v ? !!v.ok : !!m.ok;
-          const msg = v ? (v.ok ? '' : v.error) : ((m.k === 'physlock' || m.k === 'exclusive') ? '独占两档未接入（0.7-D），当前不可用' : '当前设备不支持该显示方式');
+          const msg = v ? (v.ok ? '' : v.error) : '';
           // 置灰说明里已经有「不可用：」前缀，这里把 host 侧的「虚拟屏不可用：」前缀去掉，避免重复两遍
           const vErr = v && !v.ok ? String(v.error || '').replace(/^虚拟屏不可用[：:]\s*/, '') : '';
           return `
@@ -2268,7 +2276,7 @@ function viewHost(){
             <div class="mode-ic"><svg class="ic"><use href="#${m.ic}"/></svg></div>
             <div class="mode-tx">
               <div class="t">${m.n}</div>
-              <div class="d">${m.d}${(m.k==='extend' && v && !v.ok && v.checked) ? '（不可用：' + esc(vErr) + '）' : ''}</div>
+              <div class="d">${m.d}${(v && !v.ok && v.checked) ? '（不可用：' + esc(vErr) + '）' : ''}</div>
             </div>
             <div class="pick"><svg class="ic"><use href="#i-check"/></svg></div>
           </div>
@@ -4337,13 +4345,19 @@ async function startStreamFlow(onlyView){
       ? (S.screens || []).filter(id => peS.displays.some(x => x.deviceId === id))
       : [];
   } else if(S.mode === 'physlock'){
-    targets = (peS && peS.ok && Array.isArray(peS.displays) && S.screen && peS.displays.some(x => x.deviceId === S.screen)) ? [S.screen] : [];
+    /* 0.7-D D1：独占物理屏 —— 选中的物理屏；未选中/所选不在当前列表时按当前主屏（isPrimary=true），
+       没有主屏取第一块；一块可用物理屏都没有就明确报错，不静默换档。 */
+    const listP = (peS && peS.ok && Array.isArray(peS.displays)) ? peS.displays.filter(x => x && x.deviceId) : [];
+    let pickP = listP.find(x => x.deviceId === S.screen) || listP.find(x => x.isPrimary) || listP[0] || null;
+    if(pickP){ if(S.screen !== pickP.deviceId) S.screen = pickP.deviceId; targets = [pickP.deviceId]; }
+    else targets = [];
   } else {
     targets = [null];
   }
   if(!targets.length){
     if(!peS || !peS.checked) toast('正在读取被控端显示器列表，请稍候');
     else if(peS && !peS.ok) toast('读取被控端显示器列表失败：' + (peS.error || '未知原因'), 5000);
+    else if(S.mode === 'physlock') toast('被控端没有可用物理屏，无法使用独占物理屏', 5000);
     else toast('请先选择至少一块显示器');
     return;
   }
@@ -4449,9 +4463,12 @@ async function videoMount(tab, opt){
    * 平分代码留在主进程里，V1.x 开多屏同时显示时把屏数真正传下来即可。 */
   const screens = 1;
   /* 0.7-C C1：扩展虚拟屏走官方 display_device（主进程现读 /displays.vdd 后下 --use-vdd 1）；
-     物理屏按 /displays 的 device_id 走官方 launch display_name（tb.screen 即 device_id）。 */
-  const optAsk = (tb.mode === 'extend' || S.mode === 'extend') ? { mode: 'extend' }
-    : (tb.screen ? { displayId: String(tb.screen) } : {});
+     物理屏按 /displays 的 device_id 走官方 launch display_name（tb.screen 即 device_id）。
+     0.7-D D3：显示方式原样透传 main（physical/extend/physlock/exclusive），由 main 翻成
+     --use-vdd / --display-id / --custom-screen-mode 3；extend/exclusive 不带 displayId。 */
+  const tbMode = normMode(tb.mode || S.mode);
+  const optAsk = { mode: tbMode };
+  if((tbMode === 'physical' || tbMode === 'physlock') && tb.screen) optAsk.displayId = String(tb.screen);
   let res;
   try{
     res = await window.sunmoon.renderer.mount({
@@ -5025,6 +5042,9 @@ function startTimer(){
 function openDevice(devId){
   S.cur = devId; S.view = 'host'; S.lastView = 'host'; S.screen = null;
   S.fold = { modes:true, info:false, perm:true, selfInfo:false };
+  /* 0.7-D D4：旧配置里每台设备的 mode（含 physlock / exclusive）原样恢复为当前选中档，不回落 physical。 */
+  const opened = DEVICES[devId];
+  if(opened && opened.mode) S.mode = normMode(opened.mode);
   /* 0.7-C：选屏状态换设备时清空，等 /displays 到位后按 device_id 初始化（不再用陈旧 screensList 下标）。 */
   S.screenInitFor = null; S.screens = [];
   const hit = VDD_CACHE.get(devId);
@@ -6418,12 +6438,29 @@ document.addEventListener('click', async e=>{
   if(act==='device'){ openDevice(el.dataset.id); return; }
 
   if(act==='mode'){
-    /* 0.3-42 T05：独占两档置灰后，即使有外部指令把 data-k 塞进来也回落 physical。 */
+    /* 0.7-D D4：四档都是真开关。选哪档就记哪档（内存 + 设备记录 mode 字段落盘），
+       不再有任何独占回落 physical / 「未接入」占位。 */
     const asked = el.dataset.k;
-    S.mode = normMode(asked);
-    if(S.mode !== asked){ toast('独占模式开发中，暂不可用（需黑屏兜底就绪）', 5000); render(); return; }
+    if(!MODES.some(m=>m.k===asked)){ toast('未知显示方式'); return; }
+    S.mode = asked;
+    const dvMode = curDev();
+    if(dvMode && !dvMode.self){
+      dvMode.mode = asked;
+      smlDeviceApi('update', { id: dvMode.id, patch: { mode: asked } }).catch(()=>{});
+    }
+    /* 独占物理屏：当前没选屏或所选不在列表时，默认选主屏（isPrimary=true）。 */
+    if(asked === 'physlock' && dvMode){
+      const peM = peerDisplaysOf(dvMode);
+      const arrM = (peM && peM.ok && Array.isArray(peM.displays)) ? peM.displays.filter(x=>x && x.deviceId) : [];
+      if(arrM.length && !arrM.some(x=>x.deviceId === S.screen)){
+        const pm = arrM.find(x=>x.isPrimary) || arrM[0];
+        S.screen = pm.deviceId;
+      }
+    }
     /* 0.3-41 收尾 W4：选虚拟屏要先把代价说清楚（切换会重挂一次会话）。 */
     if(S.mode === 'extend') toast('已切到扩展虚拟屏 · 下一路会话会重挂约 2 秒', 5000);
+    else if(S.mode === 'exclusive') toast('已切到独占虚拟屏 · 连上后物理屏关闭，会话结束自动还原', 5000);
+    else if(S.mode === 'physlock') toast('已切到独占物理屏 · 只保留所选物理屏，会话结束自动还原', 5000);
     render(); return;
   }
 

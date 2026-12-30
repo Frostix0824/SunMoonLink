@@ -186,6 +186,8 @@ function normalizeDevice(raw, index) {
     certFp: typeof raw.certFp === 'string' && /^[0-9a-f]{64}$/.test(raw.certFp.trim().toLowerCase())
       ? raw.certFp.trim().toLowerCase()
       : '',
+    /* 0.7-D D4：每台设备的显示方式（原字段名 mode，旧值 physlock/exclusive 原样保留不改写）。 */
+    mode: ['physical', 'extend', 'physlock', 'exclusive'].includes(raw.mode) ? raw.mode : 'physical',
     screensList: screens
   };
 }
@@ -360,6 +362,13 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
     base.encFamily = ok.includes(patch.encFamily) ? patch.encFamily : 'auto';
   }
   if (typeof patch.pwd === 'string') base.pwd = patch.pwd;
+  /* 0.7-D D4：老配置里可能存着顶层 mode / vddMode（0.3-42 之前写下的 physlock / exclusive）。
+     现在不再重置为 physical，也不再在保存时把它们抹掉：原字段、原值保留。 */
+  for (const k of ['mode', 'vddMode']) {
+    if (typeof patch[k] === 'string' && ['physical', 'extend', 'physlock', 'exclusive'].includes(patch[k])) {
+      base[k] = patch[k];
+    }
+  }
 
   // 设备名：空的就回落「本机」，超长截断；纯空白不算名字
   if (typeof patch.hostDeviceName === 'string') {

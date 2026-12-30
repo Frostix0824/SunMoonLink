@@ -1,0 +1,115 @@
+﻿[2026-12-30T12:25:24.8865645+08:00] clean start host=PC-20260803HECV user=PC-20260803HECV\Administrator
+[2026-12-30T12:25:24.8931857+08:00] ### kill client processes
+[2026-12-30T12:25:26.9434598+08:00] uninstaller not present: C:\Program Files\SunMoonLink\Uninstall SunMoonLink.exe
+[2026-12-30T12:25:26.9434598+08:00] ### stop+delete leftover services
+[SC] ControlService FAILED 1062:
+
+The service has not been started.
+
+[SC] DeleteService SUCCESS
+service SMLVddAssistant absent
+
+[2026-12-30T12:25:28.9723193+08:00] ### kill leftover processes again
+[2026-12-30T12:25:29.9761547+08:00] ### zako official helper uninstall
+Removing all VDD device nodes...
+Removing VDD device nodes (1 found)...
+2026-12-30 12:25:30,665 INFO [default] Device and driver removed successfully
+Removing all VDD driver packages...
+VDD_DRIVER_PACKAGE_COUNT=0
+Cleaning VDD files and registry...
+VDD uninstall completed.
+
+[2026-12-30T12:25:31.1705390+08:00] ### manual remove Zako/MTT PnP display devices
+
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001                                                 
+
+
+
+
+[2026-12-30T12:25:35.1641829+08:00] ### manual remove Zako/MTT driver packages from DriverStore
+[2026-12-30T12:25:35.2022175+08:00] ### remove VirtualDisplayDriver dir and Vdd/ZakoTech registry
+C:\VirtualDisplayDriver absent
+The operation completed successfully.
+
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:80 char:3
++   & "$sys\reg.exe" delete 'HKLM\SOFTWARE\ZakoTech' /f /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:81 char:3
++   & "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Vdd' /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:82 char:3
++   & "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Firewall' /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+[2026-12-30T12:25:35.2659725+08:00] ### remove leftover SunMoonLink dirs
+WARN remove C:\Program Files\SunMoonLink : Access to the path is denied.
+exists_after C:\Program Files\SunMoonLink = True
+absent C:\ProgramData\SunMoonLink
+absent C:\Users\Administrator\AppData\Local\SunMoonLink
+absent C:\Users\Administrator\AppData\Roaming\SunMoonLink
+
+[2026-12-30T12:25:35.4365058+08:00] ### remove firewall rules if present
+
+Deleted 1 rule(s).
+Ok.
+
+
+Deleted 1 rule(s).
+Ok.
+
+
+[2026-12-30T12:25:35.5238401+08:00] ### final verification
+services:
+
+dirs:
+C:\Program Files\SunMoonLink exists=True
+C:\ProgramData\SunMoonLink exists=False
+C:\Users\Administrator\AppData\Local\SunMoonLink exists=False
+C:\Users\Administrator\AppData\Roaming\SunMoonLink exists=False
+C:\VirtualDisplayDriver exists=False
+PnpDisplay:
+
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001                                                 
+
+
+
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem18.inf
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem36.inf
+ROOT\DISPLAY\0001 hwid=Root\GameViewerIddDriver inf=oem6.inf
+driver store matches:
+reg Vdd/ZakoTech:
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:113 char:3
++   & "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Vdd' /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_b0\clean.ps1:114 char:3
++   & "$sys\reg.exe" query 'HKLM\SOFTWARE\ZakoTech' /reg:64
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+

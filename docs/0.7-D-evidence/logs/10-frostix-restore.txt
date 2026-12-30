@@ -1,0 +1,119 @@
+=== pre-restore processes ===
+
+ProcessId   : 23976
+Name        : python.exe
+CommandLine : "C:\Program Files\Python314\python.exe" -m http.server 8801 --bind 192.168.31.111
+
+ProcessId   : 1328
+Name        : electron.exe
+CommandLine : "D:\dev\SunMoonLink\node_modules\electron\dist\electron.exe" --remote-debugging-port=9333 D:\dev\SunMoonLink
+
+ProcessId   : 32888
+Name        : electron.exe
+CommandLine : "D:\dev\SunMoonLink\node_modules\electron\dist\electron.exe" --type=renderer --user-data-dir="C:\Users\26736\AppData\Roaming\SunMoonLink" --app-path="D:\dev\SunMoonLink" --enable-sandbox --allow-file-access
+              -from-files --remote-debugging-port=9333 --video-capture-use-gpu-memory-buffer --lang=zh-CN --device-scale-factor=1 --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=4 --laun
+              ch-time-ticks=186836551744 --field-trial-handle=2072,i,6095809227313697519,15574007989000598101,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,PdfUseShowSaveFilePicker --disable-featur
+              es=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,NetworkServiceSandbox,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonym
+              ization-salt-handle=2076,i,5964007247038666041,12835414463515535734,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=2816 /prefetch:1
+
+
+killed 23976 python.exe
+killed 1328 electron.exe
+killed 32888 electron.exe
+=== screens before restore ===
+{
+  "timestamp": "2026-12-30T12:27:12.2734819+08:00",
+  "host": "FROSTIX",
+  "screen_count": 2,
+  "screens": [
+    {
+      "device": "\\\\.\\DISPLAY1",
+      "primary": true,
+      "x": 0,
+      "y": 0,
+      "width": 2560,
+      "height": 1440,
+      "enumOk": true,
+      "modeWidth": 2560,
+      "modeHeight": 1440,
+      "hz": 180
+    },
+    {
+      "device": "\\\\.\\DISPLAY2",
+      "primary": false,
+      "x": -2560,
+      "y": 0,
+      "width": 1707,
+      "height": 1067,
+      "enumOk": true,
+      "modeWidth": 2560,
+      "modeHeight": 1600,
+      "hz": 180
+    }
+  ]
+}
+=== restore 0.4-50 exe ===
+backup exists=True size=311526666 sha=D93E71BF06233F2CE2D16C630DEC15FE25B4CB01353096886E4C190680F311D6
+installed size=311526666 sha=D93E71BF06233F2CE2D16C630DEC15FE25B4CB01353096886E4C190680F311D6
+=== sunshine.conf hdr/display keys (should be empty) ===
+
+Status : Running
+Name   : SunshineService
+
+
+Sunshine version: 2026.1230.011804.ea6c47c5.杂鱼
+=== verify API version ===
+api version=2026.1230.011804.ea6c47c5.杂鱼
+=== post-restore screens ===
+{
+  "timestamp": "2026-12-30T12:27:26.7312940+08:00",
+  "host": "FROSTIX",
+  "screen_count": 2,
+  "screens": [
+    {
+      "device": "\\\\.\\DISPLAY1",
+      "primary": true,
+      "x": 0,
+      "y": 0,
+      "width": 2560,
+      "height": 1440,
+      "enumOk": true,
+      "modeWidth": 2560,
+      "modeHeight": 1440,
+      "hz": 180
+    },
+    {
+      "device": "\\\\.\\DISPLAY2",
+      "primary": false,
+      "x": -2560,
+      "y": 0,
+      "width": 1707,
+      "height": 1067,
+      "enumOk": true,
+      "modeWidth": 2560,
+      "modeHeight": 1600,
+      "hz": 180
+    }
+  ]
+}
+=== post-restore /api/config ===
+version=2026.1230.011804.ea6c47c5.杂鱼 hostname=
+  state= hdr=
+=== host state check ===
+named_devices=0 sml_peers=0 uniqueid_len=0 salt_len=0 verifier_len=0
+=== restore client config ===
+backup exists=True sha=B43188B0A46997E4730A1EA8112FA313CB5A9B5B9A7B2C855C10ACD15FA4DF76
+restored sha=B43188B0A46997E4730A1EA8112FA313CB5A9B5B9A7B2C855C10ACD15FA4DF76
+top mode= vddMode= devices=1 1 1 1 1 1 1 1
+electron procs after cleanup: 0
+python 8801: 0
+=== corrected state check (root wrapper) ===
+named_devices=1 1 1 1 1 1 1 1 sml_peers=1 1 1 1 1 1 1 1 uniqueid_len=36 salt_len=32 verifier_len=64 iter=100000
+named_devices_names=Length, LongLength, Rank, SyncRoot, IsReadOnly, IsFixedSize, IsSynchronized, Count
+=== corrected /api/config display_devices ===
+{01b1941b-215c-5aee-9e2f-195a315c6fa6} => DISPLAY NAME: \\.\DISPLAY2 | FRIENDLY NAME: \\.\DISPLAY2 | DEVICE STATE: ACTIVE | HDR STATE: DISABLED
+{3081e562-6e76-5a81-8922-a8eb5dc90f50} => DISPLAY NAME: \\.\DISPLAY1 | FRIENDLY NAME: H27T22S | DEVICE STATE: PRIMARY | HDR STATE: DISABLED
+=== state entries summary (final) ===
+named_devices type=Object[] count=4 names=PC-20260803HECV, TC572, SunMoonLink-FROSTIX, FROSTIX
+named_devices fields example: name, cert, cert_sha256, uuid, enabled, last_session_ended, family, family_version, family_os, family_source, family_last_seen, family_rank
+sml_peers type=Object[] count=0
