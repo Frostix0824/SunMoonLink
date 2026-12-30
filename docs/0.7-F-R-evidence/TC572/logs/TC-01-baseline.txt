@@ -1,0 +1,92 @@
+=== snapshot host=TC572 tag=baseline-final-package time=2026-12-30T15:31:54.0393273+08:00 ===
+user=TC572\L admin=False os_build=19045
+--- installed program ---
+install_dir_exists=False
+sunshine.exe=absent
+SunMoonLink.exe=absent
+resources\app.asar=absent
+resources\core\smcore.exe=absent
+Uninstall SunMoonLink.exe=absent
+--- services ---
+(none)
+--- installed payload dirs ---
+C:\Program Files\SunMoonLink\resources\vdd exists=False
+C:\Program Files\SunMoonLink\resources\vdd-assistant exists=False
+C:\Program Files\SunMoonLink\resources\misc exists=False
+C:\Program Files\SunMoonLink\tools\vdd-assistant exists=False
+C:\ProgramData\SunMoonLink\VddAssistant exists=False
+C:\VirtualDisplayDriver exists=True
+vdd_settings.xml|2960
+--- sunshine.conf & config dir ---
+conf=absent
+config_dir=absent
+--- upgrade snapshot file ---
+upgrade_snapshot_file_exists=False
+--- backup dirs ---
+backup dir absent
+--- HKLM SunMoonLink Vdd ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_07fr\scripts\snapshot.ps1:57 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Vdd' /s /re ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- HKLM SunMoonLink (parent) ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_07fr\scripts\snapshot.ps1:59 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink' /reg:64 2> ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- HKLM ZakoTech ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_07fr\scripts\snapshot.ps1:61 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\ZakoTech' /s /reg:64 2> ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- PnP Display ---
+Status  ProblemCode FriendlyName                       InstanceId                                                  
+------  ----------- ------------                       ----------                                                  
+Unknown             Intel(R) UHD Graphics 730          PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10
+OK                  Intel(R) UHD Graphics 730          PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0000                                           
+Error               Virtual Display Driver             ROOT\DISPLAY\0002
+PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10 status=Unknown name=Intel(R) UHD Graphics 730 hwid=PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C,PCI\VEN_8086&DEV_4682&SUBSYS_D0001458,PCI\VEN_8086&DEV_4682&CC_030000,PCI\VEN_8086&DEV_4682&CC_0300 inf=oem24.inf ver=31.0.101.3430 provider=Intel Corporation
+PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10 status=OK name=Intel(R) UHD Graphics 730 hwid=PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C,PCI\VEN_8086&DEV_4692&SUBSYS_86941043,PCI\VEN_8086&DEV_4692&CC_030000,PCI\VEN_8086&DEV_4692&CC_0300 inf=oem56.inf ver=32.0.101.7088 provider=Intel Corporation
+ROOT\DISPLAY\0000 status=OK name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem36.inf ver=15.6.5.199 provider=GameViewer
+ROOT\DISPLAY\0002 status=Error name=Virtual Display Driver hwid=Root\MttVDD inf=oem73.inf ver=11.30.4.434 provider=MikeTheTech
+--- driver store Zako/MTT ---
+Published Name:     oem73.inf | Original Name:      mttvdd.inf | Provider Name:      MikeTheTech | Class Name:         Display adapters | Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318} | Class Version:      2.0 | Driver Version:     12/24/2024 11.30.4.434 | Signer Name:        SignPath Foundation
+---
+driver_store_matches=1
+--- certificates (filtered) ---
+Root total=71
+TrustedPublisher total=5
+  TrustedPublisher 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US
+--- screens ---
+{
+    "timestamp":  "2026-12-30T15:32:33.7575130+08:00",
+    "host":  "TC572",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  1920,
+                        "height":  1080,
+                        "enumOk":  true,
+                        "modeWidth":  1920,
+                        "modeHeight":  1080,
+                        "hz":  100
+                    }
+                ]
+}
+--- host api (/api/vdd/status, /api/config, /displays) ---
+local-auth.token=absent
+--- client log latest app-start lines ---
+client log dir absent
+--- client config ---
+client config absent

@@ -87,6 +87,7 @@ Write-Log ("ps context: version={0} pshome={1} getfilehash={2} modules={3}" -f $
 $vddPayload = Join-Path $InstallDir 'resources\vdd'
 $vddManifestPath = Join-Path $vddPayload 'manifest.json'
 $vddRecordKey = 'SOFTWARE\SunMoonLink\Vdd'
+$upgradeSnapshotPath = Join-Path $env:ProgramData 'SunMoonLink\upgrade-vdd-snapshot.json'   # 0.7-F-R：installer.nsh customInit 在旧卸载器前捕获的旧记录快照
 $vddSettingsDir = 'C:\VirtualDisplayDriver'   # 仅旧 MTT 记录使用；ZakoVDD 设置目录是主机安装目录 config
 $pnputilExe = Resolve-SystemExe 'pnputil.exe'
 $certUtilExe = Join-Path $env:SystemRoot 'System32\certutil.exe'
@@ -660,6 +661,60 @@ function Install-Vdd {
   elseif (Test-OldMttRecordProvablyOurs $rec) { $legacyMttOurs = $true }
   else { $externalOrUnknown = $true }
 
+  # 0.7-F-R：读 customInit 在旧卸载器运行前捕获的旧 VDD 记录快照。
+  # 真实 NSIS 升级时旧卸载器已清掉 HKLM 记录/设备/驱动包，只有快照还能证明旧 MTT 是本程序装的。
+  # 仅当当前 HKLM 记录为空且快照 LegacyMttOurs=true（且静态字段仍是旧 MTT ours）才采用；
+  # 当前记录是 ours ZakoVDD / external / unknown / 活着的旧 MTT ours 时一律忽略快照，绝不覆盖。
+  $upgradeSnapshotPresent = Test-Path -LiteralPath $upgradeSnapshotPath
+  $snapLegacyMttOurs = $false
+  $snapRecord = @{}
+  $capturedOldRec = $null
+  if ($upgradeSnapshotPresent) {
+    try {
+      $snapRaw = [IO.File]::ReadAllText($upgradeSnapshotPath, [Text.Encoding]::UTF8)
+      $snap = $snapRaw | ConvertFrom-Json
+      $snapLegacyMttOurs = (([string]$snap.LegacyMttOurs) -ieq 'true')
+      $snapAt = ''; $snapReason = ''; $snapBy = ''
+      try { $snapAt = [string]$snap.CapturedAt } catch { }
+      try { $snapReason = [string]$snap.Reason } catch { }
+      try { $snapBy = [string]$snap.CapturedBy } catch { }
+      if ($snap -and $snap.Record) {
+        foreach ($p in $snap.Record.PSObject.Properties) { $snapRecord[$p.Name] = $p.Value }
+      }
+      Write-Log "0.7-F-R upgrade snapshot: path=$upgradeSnapshotPath present=True legacyMttOurs=$snapLegacyMttOurs reason='$snapReason' capturedAt='$snapAt' capturedBy='$snapBy' recordFields=$($snapRecord.Count)"
+      if ($snapRecord.Count -gt 0) {
+        Write-Log ("0.7-F-R upgrade snapshot record: " + (($snapRecord.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join '; '))
+      }
+    } catch {
+      Write-Log "0.7-F-R upgrade snapshot: unreadable/corrupt json at $upgradeSnapshotPath -> ignored: $($_.Exception.Message)"
+      $snapLegacyMttOurs = $false
+      $snapRecord = @{}
+    }
+  } else {
+    Write-Log "0.7-F-R upgrade snapshot: path=$upgradeSnapshotPath present=False"
+  }
+  if ($snapLegacyMttOurs -and $snapRecord.Count -gt 0) {
+    $snapInf = [string]$snapRecord['InfName']; $snapSrc = [string]$snapRecord['Source']; $snapStage = [string]$snapRecord['Stage']
+    if ($snapInf -ine 'MttVDD.inf' -or ($snapSrc -ieq 'external') -or ($snapStage -ieq 'external')) {
+      Write-Log "0.7-F-R upgrade snapshot: ignored (snapshot record static criteria not legacy MTT ours: inf='$snapInf' source='$snapSrc' stage='$snapStage')"
+    } elseif ($rec.Count -eq 0) {
+      $capturedOldRec = $snapRecord
+      Write-Log "0.7-F-R upgrade snapshot: accepted as captured legacy MTT record (current HKLM record absent; snapshot validated in customInit before old uninstaller; inf='$snapInf' device='$($snapRecord['DeviceInstanceId'])' published='$($snapRecord['PublishedName'])' version='$($snapRecord['DriverVersion'])')"
+    } elseif ($oursZako) {
+      Write-Log "0.7-F-R upgrade snapshot: ignored (current record is ours ZakoVDD; snapshot will not override or overwrite)"
+    } elseif ($legacyMttOurs) {
+      Write-Log "0.7-F-R upgrade snapshot: ignored (current record is legacy MTT ours; migrating from live record only, no duplicate)"
+    } else {
+      Write-Log "0.7-F-R upgrade snapshot: ignored (current record is external/unknown; snapshot will not override)"
+    }
+  } elseif ($upgradeSnapshotPresent) {
+    Write-Log "0.7-F-R upgrade snapshot: ignored (LegacyMttOurs != true or empty record); no migration from snapshot"
+  }
+  if (-not $capturedOldRec -and $upgradeSnapshotPresent) {
+    try { Remove-Item -LiteralPath $upgradeSnapshotPath -Force -ErrorAction Stop; Write-Log "0.7-F-R upgrade snapshot: removed (not used) path=$upgradeSnapshotPath" }
+    catch { Write-Log "WARN: 0.7-F-R upgrade snapshot remove failed: $($_.Exception.Message)" }
+  }
+
   $bakDir = Join-Path $InstallDir ('backup\vdd-migration-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
   New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
   try { & $regExe export "HKLM\$vddRecordKey" (Join-Path $bakDir 'vdd-record-before.reg') /y | Out-Null; Write-Log "vdd: record backup export rc=$LASTEXITCODE -> $bakDir\vdd-record-before.reg" } catch { Write-Log "WARN: backup reg export failed: $($_.Exception.Message)" }
@@ -667,6 +722,9 @@ function Install-Vdd {
   $confPath = Join-Path $cfgDir 'sunshine.conf'
   if (Test-Path -LiteralPath $confPath) { try { Copy-Item -LiteralPath $confPath -Destination (Join-Path $bakDir 'sunshine.conf') -Force; Write-Log "0.7-B backup: sunshine.conf copied to $bakDir" } catch { Write-Log "WARN: backup sunshine.conf failed: $($_.Exception.Message)" } }
   if (Test-Path -LiteralPath $vddSettingsDir) { try { Copy-Item -LiteralPath $vddSettingsDir -Destination (Join-Path $bakDir 'VirtualDisplayDriver') -Recurse -Force -ErrorAction Stop; Write-Log "0.7-B backup: old settings dir copied to $bakDir\VirtualDisplayDriver" } catch { Write-Log "WARN: backup old settings dir failed: $($_.Exception.Message)" } }
+  if ($upgradeSnapshotPresent -and (Test-Path -LiteralPath $upgradeSnapshotPath)) {
+    try { Copy-Item -LiteralPath $upgradeSnapshotPath -Destination (Join-Path $bakDir 'upgrade-vdd-snapshot.json') -Force; Write-Log "0.7-F-R backup: upgrade snapshot copied to $bakDir\upgrade-vdd-snapshot.json" } catch { Write-Log "WARN: 0.7-F-R backup upgrade snapshot failed: $($_.Exception.Message)" }
+  }
 
   if ($externalOrUnknown) {
     $src = [string]$rec['Source']
@@ -680,6 +738,19 @@ function Install-Vdd {
     Remove-LegacyMtt $rec $bakDir
     Remove-VddRecord
     $rec = @{}
+  }
+
+  if ($capturedOldRec) {
+    Write-Log "0.7-F-R captured legacy record: current HKLM record absent, running legacy migration from customInit snapshot record"
+    Write-Log ("0.7-F-R captured legacy record fields: " + (($capturedOldRec.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join '; '))
+    Write-Log "0.7-F-R captured legacy record: backup dir=$bakDir (full sunshine.conf backup + sunshine.conf.before-output-migration)"
+    Invoke-LegacyConfigMigration $capturedOldRec $bakDir
+    Remove-LegacyMtt $capturedOldRec $bakDir
+    $rec = @{}
+    if (Test-Path -LiteralPath $upgradeSnapshotPath) {
+      try { Remove-Item -LiteralPath $upgradeSnapshotPath -Force -ErrorAction Stop; Write-Log "0.7-F-R upgrade snapshot: removed after consumption path=$upgradeSnapshotPath" }
+      catch { Write-Log "WARN: 0.7-F-R upgrade snapshot remove after consumption failed: $($_.Exception.Message)" }
+    }
   }
 
   if ($oursZako) {
@@ -907,7 +978,7 @@ function Install-Vdd {
       HardwareId = $VddHwid; InfName = $VddInfName; DriverVersion = [string]$finalDev.DriverVersion
       DeviceInstanceId = [string]$finalDev.InstanceId
       InstalledAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
-      InstalledBy = 'SunMoonLink installer 0.7.0-beta.1 (0.7-F)'
+      InstalledBy = 'SunMoonLink installer 0.7.0-beta.2 (0.7-F-R)'
       PublishedName = [string]$finalPub
       SettingsDir = $cfgDir; SettingsCreated = [string]$settingsCreated
       VddPathAdded = $(if ($vddPathSet) { '1' } else { '0' })

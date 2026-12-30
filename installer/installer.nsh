@@ -86,6 +86,71 @@
   Pop $0
 !macroend
 
+; ---------- 0.7-F-R 升级快照：旧卸载器运行前捕获 HKLM\SOFTWARE\SunMoonLink\Vdd ----------
+; 为什么必须有这一步：真实 NSIS 升级时，旧版卸载器先跑并清掉旧 MTT 的记录/设备/驱动包/oem/旧 VddAssistant，
+; 新 host-setup.ps1 启动时 HKLM 记录已空，读不到旧记录就无法判断 sunshine.conf 里的 output_name
+; 是否来自本程序旧装的 MTT。customInit 在旧卸载器启动之前运行，是唯一还能读到旧记录的时机。
+; 规则：每次先删陈旧快照；无记录不写快照；有记录时必须是 InfName=MttVDD.inf、Source/Stage 非 external，
+; 且旧设备（Root\MttVDD）/驱动包（INF 内容含 MttVDD）/监视器节点至少一项仍存在可证明归属，
+; 才写 LegacyMttOurs=true 的快照；external/未知/新 ours Zako 只写 LegacyMttOurs=false（host-setup 忽略）。
+; 快照固定落 %ProgramData%\SunMoonLink\upgrade-vdd-snapshot.json，host-setup.ps1 读完即删。
+; 注意：这段 ps1 是纯 ASCII 且只用单引号，避开 NSIS 的引号/编码地雷。
+; NSIS 3.0.4 没有 $PROGRAMDATA 内置变量，用 $WINDIR\..\ProgramData 得到系统盘 ProgramData（与 host-setup 的 $env:ProgramData 同处）。
+!define SML_VDD_SNAPSHOT "$WINDIR\..\ProgramData\SunMoonLink\upgrade-vdd-snapshot.json"
+!macro SML_CAPTURE_VDD_SNAPSHOT
+  StrCpy $6 "$TEMP\sml-capture-vdd.ps1"
+  FileOpen $5 "$6" w
+  FileWrite $5 "param([string]$$SnapshotPath)$\r$\n"
+  FileWrite $5 "$$ErrorActionPreference = 'Stop'$\r$\n"
+  FileWrite $5 "try {$\r$\n"
+  FileWrite $5 "  if (Test-Path -LiteralPath $$SnapshotPath) { Remove-Item -LiteralPath $$SnapshotPath -Force -ErrorAction SilentlyContinue }$\r$\n"
+  FileWrite $5 "  $$dir = Split-Path -Parent $$SnapshotPath$\r$\n"
+  FileWrite $5 "  if (-not (Test-Path -LiteralPath $$dir)) { New-Item -ItemType Directory -Force -Path $$dir | Out-Null }$\r$\n"
+  FileWrite $5 "  $$rec = @{}$\r$\n"
+  FileWrite $5 "  $$base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)$\r$\n"
+  FileWrite $5 "  $$k = $$base.OpenSubKey('SOFTWARE\SunMoonLink\Vdd', $$false)$\r$\n"
+  FileWrite $5 "  if ($$k) { foreach ($$n in $$k.GetValueNames()) { $$rec[$$n] = $$k.GetValue($$n) }; $$k.Close() }$\r$\n"
+  FileWrite $5 "  $$base.Close()$\r$\n"
+  FileWrite $5 "  if ($$rec.Count -eq 0) { exit 0 }$\r$\n"
+  FileWrite $5 "  $$legacy = $$false; $$reason = ''$\r$\n"
+  FileWrite $5 "  $$src = [string]$$rec['Source']; $$stage = [string]$$rec['Stage']; $$inf = [string]$$rec['InfName']$\r$\n"
+  FileWrite $5 "  if (($$src -ieq 'external') -or ($$stage -ieq 'external')) { $$reason = 'external-source-or-stage' }$\r$\n"
+  FileWrite $5 "  elseif ($$inf -ine 'MttVDD.inf') { $$reason = 'not-mttvdd-inf' }$\r$\n"
+  FileWrite $5 "  else {$\r$\n"
+  FileWrite $5 "    $$proof = @()$\r$\n"
+  FileWrite $5 "    $$devId = [string]$$rec['DeviceInstanceId']$\r$\n"
+  FileWrite $5 "    if ($$devId) {$\r$\n"
+  FileWrite $5 "      $$ent = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { [string]$$_.PNPDeviceID -ieq $$devId })$\r$\n"
+  FileWrite $5 "      if ($$ent.Count -gt 0 -and (@($$ent[0].HardwareID) | Where-Object { $$_ -ieq 'Root\MttVDD' }).Count -gt 0) { $$proof += 'device-root-mttvdd' }$\r$\n"
+  FileWrite $5 "    }$\r$\n"
+  FileWrite $5 "    $$pub = [string]$$rec['PublishedName']$\r$\n"
+  FileWrite $5 "    if ($$pub) {$\r$\n"
+  FileWrite $5 "      $$p = Join-Path $$env:SystemRoot ('INF\' + $$pub)$\r$\n"
+  FileWrite $5 "      if (Test-Path -LiteralPath $$p) { try { $$txt = [IO.File]::ReadAllText($$p); if ($$txt -match '(?i)MttVDD') { $$proof += 'published-inf-mttvdd' } } catch { } }$\r$\n"
+  FileWrite $5 "    }$\r$\n"
+  FileWrite $5 "    foreach ($$kid in @($$rec['MonitorInstanceIds'] | Where-Object { $$_ })) {$\r$\n"
+  FileWrite $5 "      $$d = @(Get-PnpDevice -InstanceId $$kid -ErrorAction SilentlyContinue)$\r$\n"
+  FileWrite $5 "      if ($$d.Count -gt 0) { $$proof += ('monitor-node:' + $$kid) }$\r$\n"
+  FileWrite $5 "    }$\r$\n"
+  FileWrite $5 "    if ($$proof.Count -gt 0) { $$legacy = $$true; $$reason = 'proof=' + ($$proof -join ',') }$\r$\n"
+  FileWrite $5 "    else { $$reason = 'no-live-proof-device-package-monitor' }$\r$\n"
+  FileWrite $5 "  }$\r$\n"
+  FileWrite $5 "  $$obj = [ordered]@{ SnapshotSchema = 1; LegacyMttOurs = $$legacy; Reason = $$reason; CapturedAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz'); CapturedBy = 'SunMoonLink installer customInit (0.7-F-R)'; Record = $$rec }$\r$\n"
+  FileWrite $5 "  [IO.File]::WriteAllText($$SnapshotPath, ($$obj | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($$false)))$\r$\n"
+  FileWrite $5 "  exit 0$\r$\n"
+  FileWrite $5 "} catch {$\r$\n"
+  FileWrite $5 "  try {$\r$\n"
+  FileWrite $5 "    $$err = @{ SnapshotSchema = 1; LegacyMttOurs = $$false; Reason = ('capture-error: ' + $$_.Exception.Message); CapturedAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz'); CapturedBy = 'SunMoonLink installer customInit (0.7-F-R)'; Record = @{} }$\r$\n"
+  FileWrite $5 "    [IO.File]::WriteAllText($$SnapshotPath, ($$err | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($$false)))$\r$\n"
+  FileWrite $5 "  } catch { }$\r$\n"
+  FileWrite $5 "  exit 0$\r$\n"
+  FileWrite $5 "}$\r$\n"
+  FileClose $5
+  nsExec::ExecToStack '"${SML_PSEXE}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$6" $\"${SML_VDD_SNAPSHOT}$\"'
+  Pop $9
+  Pop $0
+!macroend
+
 ; ---------- 安装前：检测 + 提示 ----------
 !macro customInit
   ; 0.3-33：PowerShell 找不到就别装 —— 服务、防火墙全靠它，装出个半成品比直接失败更糟。
@@ -96,6 +161,11 @@
     SetErrorLevel 3
     Quit
   ${EndIf}
+
+  ; 0.7-F-R：旧卸载器启动之前先捕获旧 VDD 记录快照（升级时迁移旧 output_name 的唯一时机）。
+  ; 全新安装/无旧记录不会有有效快照；每次先清陈旧快照，避免旧文件误触发迁移。
+  ; 捕获失败不中止安装（最坏情况退回没有快照的旧行为），失败原因会写进快照 Reason 由 host-setup 记录。
+  !insertmacro SML_CAPTURE_VDD_SNAPSHOT
 
   ; 0.3-41：覆盖安装前先修好【旧版磁盘上的那份 teardown 脚本】，否则旧卸载器一定会卡在 pnputil 上。
   ; 全新安装时 $INSTDIR 下没有这个文件，整个分支跳过。

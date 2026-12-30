@@ -1,0 +1,214 @@
+=== snapshot host=TC572 tag=after-unmount time=2026-12-30T15:35:12.0511670+08:00 ===
+user=TC572\L admin=False os_build=19045
+--- installed program ---
+install_dir_exists=True
+sunshine.exe bytes=311637623 sha256=B5E89357E520673FC907905E59FA71B66921680B5D2E807360558B502AD5F3B7 mtime=2026-12-30T15:25:50.0000000+08:00
+SunMoonLink.exe bytes=250531328 sha256=9E5073489E0B2124289F7CCE696EEEDC4D1CCC4D6C5BB1B413868D185F77A64F mtime=2026-12-30T15:25:50.0000000+08:00
+resources\app.asar bytes=1099205 sha256=62C1000020B7242F4102B530E385E51E0A6B3CDF8B12BBFF2312069C57B72A82 mtime=2026-12-30T15:25:50.0000000+08:00
+resources\core\smcore.exe bytes=1370624 sha256=CEB77F4D33EF35543FCA01E25DC17765CBA065EA88E7C95101DD922F89E5CBD8 mtime=2026-12-30T15:25:50.0000000+08:00
+Uninstall SunMoonLink.exe bytes=301460 sha256=9AA1835F8C4085A54DC82B5B27B732C9927D17414E33EE2C380220E8303E7988 mtime=2026-12-30T15:25:52.0000000+08:00
+--- services ---
+Name            State   StartMode PathName                                            
+----            -----   --------- --------                                            
+SunshineService Running Auto      "C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"
+--- installed payload dirs ---
+C:\Program Files\SunMoonLink\resources\vdd exists=True
+LICENSE-ZakoVDD.txt|1072; manifest.json|5245; tools\nefcon-LICENSE.txt|1096; tools\nefconw.exe|1013624; win10\vdd_settings.xml|4492; win10\zakovdd.cat|2443; win10\ZakoVDD.cer|786; win10\ZakoVDD.dll|373536; win10\ZakoVDD.inf|4146; win11\vdd_settings.xml|4500; win11\VkLayer_zako_virtual_hdr.json|490; win11\vulkan_hdr_probe.exe|334848; win11\zakovdd.cat|2443; win11\ZakoVDD.cer|786; win11\ZakoVDD.dll|407104; win11\ZakoVDD.inf|1943; win11\zako_vulkan_hdr_bridge.dll|247296
+C:\Program Files\SunMoonLink\resources\vdd-assistant exists=False
+C:\Program Files\SunMoonLink\resources\misc exists=False
+C:\Program Files\SunMoonLink\tools\vdd-assistant exists=False
+C:\ProgramData\SunMoonLink\VddAssistant exists=False
+C:\VirtualDisplayDriver exists=True
+vdd_settings.xml|2960
+--- installed vdd dir listing ---
+LICENSE-ZakoVDD.txt|1072; manifest.json|5245; tools\nefcon-LICENSE.txt|1096; tools\nefconw.exe|1013624; win10\vdd_settings.xml|4492; win10\zakovdd.cat|2443; win10\ZakoVDD.cer|786; win10\ZakoVDD.dll|373536; win10\ZakoVDD.inf|4146; win11\vdd_settings.xml|4500; win11\VkLayer_zako_virtual_hdr.json|490; win11\vulkan_hdr_probe.exe|334848; win11\zako_vulkan_hdr_bridge.dll|247296; win11\zakovdd.cat|2443; win11\ZakoVDD.cer|786; win11\ZakoVDD.dll|407104; win11\ZakoVDD.inf|1943
+install_legacy_files=0
+--- sunshine.conf & config dir ---
+# SunMoonLink host core 的默认配置（安装器首次创建 config 时用）
+# 阶段 A 的 core 已经清空遥测端点，这里只补两件事：关掉遥测同意项、关掉 UPnP 自启
+sunshine_name =
+min_log_level = 2
+upnp = disabled
+system_tray = false
+telemetry_consent = false
+telemetry_errors = false
+# 0.2-02：本机 client.crt 的绝对路径，安装器会自动填写；留空时 GET /sml/client-cert 返回 404
+sml_client_cert = C:\Users\L\AppData\Local\SunMoonLink\client.crt
+# 0.3-48 卡 2：最后一个视频会话结束（含客户端崩溃、拔网线、被强杀）就由主机自己收尾回 FREE。
+# 关闭时主机只认客户端发来的 /cancel；客户端来不及发（或根本没发）就一直在 BUSY，下一次 /launch 被拒。
+stop_on_last_video_session = true
+# 0.4-C：官方音频四键（只把二进制默认值显式写进模板，不改任何行为；取值语义见主机 src/config.cpp）
+# 音频输出设备：留空 = 系统默认播放设备
+audio_sink =
+# 虚拟音频设备（串流建立时切过去采集、主机扬声器静音）：留空 = 沿用默认虚拟 sink 规则
+virtual_sink =
+# 串流音频总开关：true = 开启（官方默认）
+stream_audio = true
+# FEC 冗余比例（0..255）：默认 20，不动
+fec_percentage = 20
+
+output_name_lines=
+vdd_key_lines=
+config_dir_files=apps.json|149; fs-app-facts.json|150; local-auth.token|64; startup_guard.json|119; sunshine.conf|1300; sunshine.log|0; sunshine_state.json|2262; vdd_settings.xml|4492
+--- upgrade snapshot file ---
+upgrade_snapshot_file_exists=False
+--- backup dirs ---
+backup_dir=C:\Program Files\SunMoonLink\backup\vdd-migration-20261230-153251
+vdd-install-journal.json|792; vdd-record-before.json|11
+--- HKLM SunMoonLink Vdd ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    Driver    REG_SZ    ZakoVDD
+    PublishedName    REG_SZ    oem65.inf
+    Source    REG_SZ    ours
+    AddedRootCertThumbs    REG_MULTI_SZ    0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+    InstalledBy    REG_SZ    SunMoonLink installer 0.7.0-beta.2 (0.7-F-R)
+    VddPathAdded    REG_SZ    1
+    HardwareId    REG_SZ    Root\ZakoVDD
+    ZakoTechExisted    REG_SZ    0
+    DriverVersion    REG_SZ    15.0.15.10
+    InfName    REG_SZ    ZakoVDD.inf
+    SettingsDir    REG_SZ    C:\Program Files\SunMoonLink\config
+    Stage    REG_SZ    installed
+    SettingsCreated    REG_SZ    1
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0001
+    PayloadVersion    REG_SZ    15.0.15.10
+    PayloadKey    REG_SZ    win10
+    Schema    REG_SZ    1
+    InstalledAt    REG_SZ    2026-12-30T15:32:53+08:00
+--- HKLM SunMoonLink (parent) ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Firewall
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+--- HKLM ZakoTech ---
+HKEY_LOCAL_MACHINE\SOFTWARE\ZakoTech\ZakoDisplayAdapter
+    VDDPATH    REG_SZ    C:\Program Files\SunMoonLink\config
+--- PnP Display ---
+Status  ProblemCode FriendlyName                       InstanceId                                                  
+------  ----------- ------------                       ----------                                                  
+Unknown             Intel(R) UHD Graphics 730          PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10
+OK                  Intel(R) UHD Graphics 730          PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0000                                           
+OK                  Zako Display Adapter               ROOT\DISPLAY\0001                                           
+Error               Virtual Display Driver             ROOT\DISPLAY\0002
+PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10 status=Unknown name=Intel(R) UHD Graphics 730 hwid=PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C,PCI\VEN_8086&DEV_4682&SUBSYS_D0001458,PCI\VEN_8086&DEV_4682&CC_030000,PCI\VEN_8086&DEV_4682&CC_0300 inf=oem24.inf ver=31.0.101.3430 provider=Intel Corporation
+PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10 status=OK name=Intel(R) UHD Graphics 730 hwid=PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C,PCI\VEN_8086&DEV_4692&SUBSYS_86941043,PCI\VEN_8086&DEV_4692&CC_030000,PCI\VEN_8086&DEV_4692&CC_0300 inf=oem56.inf ver=32.0.101.7088 provider=Intel Corporation
+ROOT\DISPLAY\0000 status=OK name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem36.inf ver=15.6.5.199 provider=GameViewer
+ROOT\DISPLAY\0001 status=OK name=Zako Display Adapter hwid=Root\ZakoVDD inf=oem65.inf ver=15.0.15.10 provider=ZakoTech
+ROOT\DISPLAY\0002 status=Error name=Virtual Display Driver hwid=Root\MttVDD inf=oem73.inf ver=11.30.4.434 provider=MikeTheTech
+--- driver store Zako/MTT ---
+Published Name:     oem73.inf | Original Name:      mttvdd.inf | Provider Name:      MikeTheTech | Class Name:         Display adapters | Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318} | Class Version:      2.0 | Driver Version:     12/24/2024 11.30.4.434 | Signer Name:        SignPath Foundation
+---
+Published Name:     oem65.inf | Original Name:      zakovdd.inf | Provider Name:      ZakoTech | Class Name:         Display adapters | Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318} | Class Version:      2.0 | Driver Version:     09/22/2026 15.0.15.10 | Signer Name:        WDKTestCert mohaha,133884961232351780
+---
+driver_store_matches=2
+--- certificates (filtered) ---
+Root total=72
+TrustedPublisher total=5
+  TrustedPublisher 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US
+--- screens ---
+{
+    "timestamp":  "2026-12-30T15:36:02.3921727+08:00",
+    "host":  "TC572",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  1920,
+                        "height":  1080,
+                        "enumOk":  true,
+                        "modeWidth":  1920,
+                        "modeHeight":  1080,
+                        "hz":  100
+                    }
+                ]
+}
+--- host api (/api/vdd/status, /api/config, /displays) ---
+[vdd/status] {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+[displays] 
+--- client log latest app-start lines ---
+latest_log=app-20261230.log mtime=2026-12-30T15:35:06.8172808+08:00
+[2026-12-30T07:32:58.910Z] [INFO] 本机信息 gpus=Intel(R) UHD Graphics 730/QSV screens=物理显示器 · 1920×1080 · 100Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T07:34:30.411Z] [INFO] 本机信息 gpus=Intel(R) UHD Graphics 730/QSV screens=物理显示器 · 1920×1080 · 100Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T07:34:36.333Z] [INFO] devices:pair 开始 host=127.0.0.1 name=TC-07FR
+[2026-12-30T07:34:36.350Z] [INFO] SMLDevEvents: event received kind=devicesChanged n=1
+[2026-12-30T07:34:36.371Z] [INFO] devices:pair 结束 code=ok host=127.0.0.1 name=TC-07FR bidirectional=true cert=client
+[2026-12-30T07:34:36.717Z] [INFO] [VDD] mount(tc-fr-extend) capability state=ready version=1 ok=true host=127.0.0.1 mode=extend
+[2026-12-30T07:34:36.746Z] [INFO] render:mount 拉起 key=tc-fr-extend pid=5308 args=--host 127.0.0.1 --pin **** --child-of 0xB06E0 --slot-rect 0,0,320,180 --seconds 0 --use-vdd 1 --custom-screen-mode 4 --bitrate 8000 --codec-order av1,hevc,h264 --decoder-priority d3d11va,software --mute-host on --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+--- client config ---
+{
+  "version": 1,
+  "opts": {},
+  "tg": {},
+  "rd": {},
+  "codec": [
+    "H.264"
+  ],
+  "codecMigrated": true,
+  "decPriority": [
+    "d3d11va",
+    "software"
+  ],
+  "codecMode": "auto",
+  "codecOrder": [
+    "av1",
+    "hevc",
+    "h264"
+  ],
+  "decFollowOrder": true,
+  "accent": "blue",
+  "accentCustom": "#7c5cff",
+  "selfPerm": "paired",
+  "pwd": "",
+  "hostDeviceName": "本机",
+  "defaultPasswordPrompted": true,
+  "autoStart": true,
+  "encFamily": "auto",
+  "fwdDev": [],
+  "bk": {
+    "settings": true,
+    "devices": true
+  },
+  "ui": {
+    "set": "general",
+    "filter": "all"
+  },
+  "devices": [
+    {
+      "id": "dev_1798616076357_0",
+      "name": "TC-07FR",
+      "host": "127.0.0.1",
+      "paired": true,
+      "bidirectional": true,
+      "bidirReason": "",
+      "revoked": false,
+      "revokedAt": 0,
+      "peerUuid": "758644FC-4EFE-4649-B7A5-993E2530A7C0",
+      "needsRepair": false,
+      "lastConnectedAt": 0,
+      "certFp": "c2d2109714bed1604fff8f528f29401dd8462640665f4aeff4b6066bf622bb3c",
+      "clientName": "",
+      "mode": "physical",
+      "screensList": [
+        {
+          "n": "屏幕 1",
+          "d": "物理显示器",
+          "virtual": false
+        }
+      ]
+    }
+  ],
+  "devicesSeeded": false,
+  "streamPrefs": {},
+  "hostCaps": {
+    "c2d2109714bed1604fff8f528f29401dd8462640665f4aeff4b6066bf622bb3c": {
+      "codecModes": 1573633,
+      "appVersion": "7.1.431.-1",
+      "at": 1798616079851
+    }
+  },
+  "av1_decode_unsupported": false,
+  "av1_decode_checked_at": 0,
+  "pairingPasswordEnc": "enc:v1:djEw21bnu4gzbP6GmZqV8Wt/Z7jYWRoPbQC8c4JkKmh/5BE="
+}

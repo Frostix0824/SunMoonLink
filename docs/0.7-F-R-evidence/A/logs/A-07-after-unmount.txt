@@ -1,0 +1,234 @@
+=== snapshot host=PC-20260803HECV tag=after-unmount time=2026-12-30T15:29:15.6557602+08:00 ===
+user=PC-20260803HECV\Administrator admin=True os_build=22631
+--- installed program ---
+install_dir_exists=True
+sunshine.exe bytes=311637623 sha256=B5E89357E520673FC907905E59FA71B66921680B5D2E807360558B502AD5F3B7 mtime=2026-12-30T15:25:50.0000000+08:00
+SunMoonLink.exe bytes=250531328 sha256=9E5073489E0B2124289F7CCE696EEEDC4D1CCC4D6C5BB1B413868D185F77A64F mtime=2026-12-30T15:25:50.0000000+08:00
+resources\app.asar bytes=1099205 sha256=62C1000020B7242F4102B530E385E51E0A6B3CDF8B12BBFF2312069C57B72A82 mtime=2026-12-30T15:25:50.0000000+08:00
+resources\core\smcore.exe bytes=1370624 sha256=CEB77F4D33EF35543FCA01E25DC17765CBA065EA88E7C95101DD922F89E5CBD8 mtime=2026-12-30T15:25:50.0000000+08:00
+Uninstall SunMoonLink.exe bytes=301460 sha256=9AA1835F8C4085A54DC82B5B27B732C9927D17414E33EE2C380220E8303E7988 mtime=2026-12-30T15:25:52.0000000+08:00
+--- services ---
+Name            State   StartMode PathName                                            
+----            -----   --------- --------                                            
+SunshineService Running Auto      "C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"
+--- installed payload dirs ---
+C:\Program Files\SunMoonLink\resources\vdd exists=True
+LICENSE-ZakoVDD.txt|1072; manifest.json|5245; tools\nefcon-LICENSE.txt|1096; tools\nefconw.exe|1013624; win10\vdd_settings.xml|4492; win10\zakovdd.cat|2443; win10\ZakoVDD.cer|786; win10\ZakoVDD.dll|373536; win10\ZakoVDD.inf|4146; win11\vdd_settings.xml|4500; win11\VkLayer_zako_virtual_hdr.json|490; win11\vulkan_hdr_probe.exe|334848; win11\zakovdd.cat|2443; win11\ZakoVDD.cer|786; win11\ZakoVDD.dll|407104; win11\ZakoVDD.inf|1943; win11\zako_vulkan_hdr_bridge.dll|247296
+C:\Program Files\SunMoonLink\resources\vdd-assistant exists=False
+C:\Program Files\SunMoonLink\resources\misc exists=False
+C:\Program Files\SunMoonLink\tools\vdd-assistant exists=False
+C:\ProgramData\SunMoonLink\VddAssistant exists=False
+C:\VirtualDisplayDriver exists=False
+--- installed vdd dir listing ---
+LICENSE-ZakoVDD.txt|1072; manifest.json|5245; tools\nefcon-LICENSE.txt|1096; tools\nefconw.exe|1013624; win10\vdd_settings.xml|4492; win10\zakovdd.cat|2443; win10\ZakoVDD.cer|786; win10\ZakoVDD.dll|373536; win10\ZakoVDD.inf|4146; win11\vdd_settings.xml|4500; win11\VkLayer_zako_virtual_hdr.json|490; win11\vulkan_hdr_probe.exe|334848; win11\zako_vulkan_hdr_bridge.dll|247296; win11\zakovdd.cat|2443; win11\ZakoVDD.cer|786; win11\ZakoVDD.dll|407104; win11\ZakoVDD.inf|1943
+install_legacy_files=0
+--- sunshine.conf & config dir ---
+# SunMoonLink host core 的默认配置（安装器首次创建 config 时用）
+# 阶段 A 的 core 已经清空遥测端点，这里只补两件事：关掉遥测同意项、关掉 UPnP 自启
+sunshine_name =
+min_log_level = 2
+upnp = disabled
+system_tray = false
+telemetry_consent = false
+telemetry_errors = false
+# 0.2-02：本机 client.crt 的绝对路径，安装器会自动填写；留空时 GET /sml/client-cert 返回 404
+sml_client_cert = C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+# 0.3-48 卡 2：最后一个视频会话结束（含客户端崩溃、拔网线、被强杀）就由主机自己收尾回 FREE。
+# 关闭时主机只认客户端发来的 /cancel；客户端来不及发（或根本没发）就一直在 BUSY，下一次 /launch 被拒。
+stop_on_last_video_session = true
+# 0.4-C：官方音频四键（只把二进制默认值显式写进模板，不改任何行为；取值语义见主机 src/config.cpp）
+# 音频输出设备：留空 = 系统默认播放设备
+audio_sink =
+# 虚拟音频设备（串流建立时切过去采集、主机扬声器静音）：留空 = 沿用默认虚拟 sink 规则
+virtual_sink =
+# 串流音频总开关：true = 开启（官方默认）
+stream_audio = true
+# FEC 冗余比例（0..255）：默认 20，不动
+fec_percentage = 20
+
+output_name_lines=
+vdd_key_lines=
+config_dir_files=apps.json|149; fs-app-facts.json|150; local-auth.token|64; startup_guard.json|119; sunshine.conf|1312; sunshine.log|0; sunshine_state.json|2265; vdd_settings.xml|4500
+--- upgrade snapshot file ---
+upgrade_snapshot_file_exists=False
+--- backup dirs ---
+backup_dir=C:\Program Files\SunMoonLink\backup\vdd-migration-20261230-152746
+sunshine.conf|1350; sunshine.conf.before-output-migration|1350; upgrade-vdd-snapshot.json|1044; vdd-install-journal.json|716; vdd-record-before.json|11
+before-output-migration exists bytes=1350
+before-output-migration output_name_lines=output_name = Virtual Display Driver
+backup_snapshot bytes=1044
+{
+    "SnapshotSchema":  1,
+    "LegacyMttOurs":  true,
+    "Reason":  "proof=device-root-mttvdd,published-inf-mttvdd,monitor-node:DISPLAY\\MTT1337\\1\u002628a6823a\u0026b\u0026UID256",
+    "CapturedAt":  "2026-12-30T15:27:01+08:00",
+    "CapturedBy":  "SunMoonLink installer customInit (0.7-F-R)",
+    "Record":  {
+                   "AddedCertThumbs":  "",
+                   "PublishedName":  "oem7.inf",
+                   "InfName":  "MttVDD.inf",
+                   "SettingsCreated":  "1",
+                   "DriverVersion":  "26.12.3.103",
+                   "InstalledAt":  "2026-12-30T15:26:37+08:00",
+                   "SettingsDir":  "C:\\VirtualDisplayDriver",
+                   "Schema":  "1",
+                   "MonitorInstanceIds":  [
+                                              "DISPLAY\\MTT1337\\1\u002628a6823a\u0026b\u0026UID256"
+                                          ],
+                   "Stage":  "installed",
+                   "DeviceInstanceId":  "ROOT\\DISPLAY\\0000"
+               }
+}
+--- HKLM SunMoonLink Vdd ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    Driver    REG_SZ    ZakoVDD
+    PublishedName    REG_SZ    oem7.inf
+    Source    REG_SZ    ours
+    InstalledBy    REG_SZ    SunMoonLink installer 0.7.0-beta.2 (0.7-F-R)
+    VddPathAdded    REG_SZ    1
+    HardwareId    REG_SZ    Root\ZakoVDD
+    ZakoTechExisted    REG_SZ    0
+    DriverVersion    REG_SZ    100.0.18.2
+    InfName    REG_SZ    ZakoVDD.inf
+    SettingsDir    REG_SZ    C:\Program Files\SunMoonLink\config
+    Stage    REG_SZ    installed
+    SettingsCreated    REG_SZ    1
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0000
+    PayloadVersion    REG_SZ    100.0.18.2
+    PayloadKey    REG_SZ    win11
+    Schema    REG_SZ    1
+    InstalledAt    REG_SZ    2026-12-30T15:27:48+08:00
+--- HKLM SunMoonLink (parent) ---
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Firewall
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+--- HKLM ZakoTech ---
+HKEY_LOCAL_MACHINE\SOFTWARE\ZakoTech\ZakoDisplayAdapter
+    VDDPATH    REG_SZ    C:\Program Files\SunMoonLink\config
+--- PnP Display ---
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK                  Zako Display Adapter               ROOT\DISPLAY\0000                                                 
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 status=Unknown name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem18.inf ver=32.0.21045.1000 provider=Advanced Micro Devices, Inc.
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 status=OK name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem36.inf ver=32.0.21045.29003 provider=Advanced Micro Devices, Inc.
+ROOT\DISPLAY\0000 status=OK name=Zako Display Adapter hwid=Root\ZakoVDD inf=oem7.inf ver=100.0.18.2 provider=ZakoTech
+ROOT\DISPLAY\0001 status=OK name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem6.inf ver=15.6.5.199 provider=GameViewer
+--- driver store Zako/MTT ---
+Published Name:     oem7.inf | Original Name:      zakovdd.inf | Provider Name:      ZakoTech | Class Name:         Display | Class GUID:         {4d36e968-e325-11ce-bfc1-08002be10318} | Class Version:      2.0 | Driver Version:     10/27/2026 100.0.18.2 | Signer Name:        WDKTestCert mohaha,133884961232351780
+---
+driver_store_matches=1
+--- certificates (filtered) ---
+Root total=43
+TrustedPublisher total=5
+  TrustedPublisher 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US
+--- screens ---
+{
+    "timestamp":  "2026-12-30T15:29:19.1514447+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+--- host api (/api/vdd/status, /api/config, /displays) ---
+[vdd/status] {"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+[displays] 
+--- client log latest app-start lines ---
+latest_log=app-20261230.log mtime=2026-12-30T15:29:11.4526555+08:00
+[2026-12-30T07:26:44.013Z] [INFO] 本机信息 gpus=AMD Radeon RX 5700/AMF screens=物理显示器 · 2560×1440 · 180Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T07:27:53.975Z] [INFO] 本机信息 gpus=AMD Radeon RX 5700/AMF screens=物理显示器 · 2560×1440 · 180Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T07:28:34.670Z] [INFO] 本机信息 gpus=AMD Radeon RX 5700/AMF screens=物理显示器 · 2560×1440 · 180Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T07:28:40.746Z] [INFO] devices:pair 开始 host=127.0.0.1 name=A-07FR
+[2026-12-30T07:28:40.761Z] [INFO] SMLDevEvents: event received kind=devicesChanged n=1
+[2026-12-30T07:28:40.778Z] [INFO] devices:pair 结束 code=ok host=127.0.0.1 name=A-07FR bidirectional=true cert=client
+[2026-12-30T07:28:41.096Z] [INFO] [VDD] mount(a-fr-extend) capability state=ready version=1 ok=true host=127.0.0.1 mode=extend
+[2026-12-30T07:28:41.118Z] [INFO] render:mount 拉起 key=a-fr-extend pid=17488 args=--host 127.0.0.1 --pin **** --child-of 0x430946 --slot-rect 0,0,320,180 --seconds 0 --use-vdd 1 --custom-screen-mode 4 --bitrate 8000 --codec-order av1,hevc,h264 --decoder-priority d3d11va,software --mute-host on --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+--- client config ---
+{
+  "version": 1,
+  "opts": {},
+  "tg": {},
+  "rd": {},
+  "codec": [
+    "H.264"
+  ],
+  "codecMigrated": true,
+  "decPriority": [
+    "d3d11va",
+    "software"
+  ],
+  "codecMode": "auto",
+  "codecOrder": [
+    "av1",
+    "hevc",
+    "h264"
+  ],
+  "decFollowOrder": true,
+  "accent": "blue",
+  "accentCustom": "#7c5cff",
+  "selfPerm": "paired",
+  "pwd": "",
+  "hostDeviceName": "本机",
+  "defaultPasswordPrompted": true,
+  "autoStart": true,
+  "encFamily": "auto",
+  "fwdDev": [],
+  "bk": {
+    "settings": true,
+    "devices": true
+  },
+  "ui": {
+    "set": "general",
+    "filter": "all"
+  },
+  "devices": [
+    {
+      "id": "dev_1798615720766_0",
+      "name": "A-07FR",
+      "host": "127.0.0.1",
+      "paired": true,
+      "bidirectional": true,
+      "bidirReason": "",
+      "revoked": false,
+      "revokedAt": 0,
+      "peerUuid": "1D675D94-5B26-4BF0-B62B-86162901974B",
+      "needsRepair": false,
+      "lastConnectedAt": 0,
+      "certFp": "3c2c281d7048bfa090be662f78346edfab0da4660b6e378006ad9bb72da59442",
+      "clientName": "",
+      "mode": "physical",
+      "screensList": [
+        {
+          "n": "屏幕 1",
+          "d": "物理显示器",
+          "virtual": false
+        }
+      ]
+    }
+  ],
+  "devicesSeeded": false,
+  "streamPrefs": {},
+  "hostCaps": {
+    "3c2c281d7048bfa090be662f78346edfab0da4660b6e378006ad9bb72da59442": {
+      "codecModes": 769,
+      "appVersion": "7.1.431.-1",
+      "at": 1798615722620
+    }
+  },
+  "av1_decode_unsupported": false,
+  "av1_decode_checked_at": 0,
+  "pairingPasswordEnc": "enc:v1:djEwgy0tNV9YOZbef1Sg/JYTcSP27RhRg1DoW7NEHx2NXgo="
+}
