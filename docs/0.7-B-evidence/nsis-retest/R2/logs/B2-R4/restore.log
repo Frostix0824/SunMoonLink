@@ -1,0 +1,108 @@
+﻿**********************
+Windows PowerShell 脚本开始
+开始时间: 20261230180321
+用户名: TC572\L
+RunAs 用户: TC572\L
+配置名称: 
+计算机: TC572 (Microsoft Windows NT 10.0.19045.0)
+主机应用程序: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\sml_retest_R2\scripts\B2R4-restore.ps1
+进程 ID: 11968
+PSVersion: 5.1.19041.6456
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.6456
+BuildVersion: 10.0.19041.6456
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+=== B2-R4 restore residual MTT baseline @ 2026-12-30T18:03:21.5532782+08:00 ===
+--- start ---
+ROOT\DISPLAY\0000|GameViewer Virtual Display Adapter|OK|CM_PROB_NONE||15.6.5.199|ROOT\DISPLAY\0000
+ROOT\DISPLAY\0001|GT Virtual Display Adapter|OK|CM_PROB_NONE||1.0.0.0|ROOT\DISPLAY\0001
+ROOT\DISPLAY\0002 ABSENT
+TP=A3958AE522F3C54B878B20D7B0F63711E08666B2,9CA1E4857C82E8B84D4B4A316FAE7DD7FF53FD11,5A1E95AE6379126852C7EBCBED25BA341803D9E6,1AA66C51016DF16BEA74B8D6CFB12D91DCC5B230,0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+ProgramFilesExists=True ProgramDataExists=True AppDataExists=True VDDDir=False
+GTWallService=Running|StartMode=Auto
+--- stop GTWallService temporarily (prevent GT remote driver reinstalling) ---
+--- after GTWallService stop ---
+ROOT\DISPLAY\0000|GameViewer Virtual Display Adapter|OK|CM_PROB_NONE||15.6.5.199|ROOT\DISPLAY\0000
+ROOT\DISPLAY\0001|GT Virtual Display Adapter|OK|CM_PROB_NONE||1.0.0.0|ROOT\DISPLAY\0001
+ROOT\DISPLAY\0002 ABSENT
+TP=A3958AE522F3C54B878B20D7B0F63711E08666B2,9CA1E4857C82E8B84D4B4A316FAE7DD7FF53FD11,5A1E95AE6379126852C7EBCBED25BA341803D9E6,1AA66C51016DF16BEA74B8D6CFB12D91DCC5B230,0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+ProgramFilesExists=True ProgramDataExists=True AppDataExists=True VDDDir=False
+GTWallService=Stopped|StartMode=Auto
+--- re-add backed-up MTT driver package ---
+pnputil add: Microsoft PnP 工具
+pnputil add:
+pnputil add: 正在添加驱动程序包:  mttvdd.inf
+pnputil add: 已成功添加驱动程序程序包。
+pnputil add: 发布名称:         oem73.inf
+pnputil add:
+pnputil add: 驱动程序包总数:  1
+pnputil add: 已添加驱动程序包数:  1
+add rc=0
+--- create MTT device node while display 0001 present ---
+nefcon: 2026-12-30 18:05:19,764 INFO [default] Device and driver installed successfully
+nefcon rc=0
+--- after nefcon install ---
+ROOT\DISPLAY\0000|GameViewer Virtual Display Adapter|OK|CM_PROB_NONE||15.6.5.199|ROOT\DISPLAY\0000
+ROOT\DISPLAY\0001|GT Virtual Display Adapter|OK|CM_PROB_NONE||1.0.0.0|ROOT\DISPLAY\0001
+ROOT\DISPLAY\0002|Virtual Display Driver|OK|CM_PROB_NONE||11.30.4.434|ROOT\DISPLAY\0002
+TP=A3958AE522F3C54B878B20D7B0F63711E08666B2,9CA1E4857C82E8B84D4B4A316FAE7DD7FF53FD11,5A1E95AE6379126852C7EBCBED25BA341803D9E6,1AA66C51016DF16BEA74B8D6CFB12D91DCC5B230,0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B,3CF8CF26D8BA266C3A483AB7D26D4A818E317D76
+ProgramFilesExists=True ProgramDataExists=True AppDataExists=True VDDDir=False
+GTWallService=Running|StartMode=Auto
+--- disable ROOT\DISPLAY\0002 to Error CM_PROB_DISABLED ---
+pnputil disable: Microsoft PnP 工具
+pnputil disable:
+pnputil disable: 正在禁用设备:          ROOT\DISPLAY\0002
+pnputil disable: 已成功禁用设备。
+pnputil disable:
+--- after disable MTT ---
+ROOT\DISPLAY\0000|GameViewer Virtual Display Adapter|OK|CM_PROB_NONE||15.6.5.199|ROOT\DISPLAY\0000
+ROOT\DISPLAY\0001|GT Virtual Display Adapter|OK|CM_PROB_NONE||1.0.0.0|ROOT\DISPLAY\0001
+ROOT\DISPLAY\0002|Virtual Display Driver|Error|CM_PROB_DISABLED||11.30.4.434|ROOT\DISPLAY\0002
+TP=A3958AE522F3C54B878B20D7B0F63711E08666B2,9CA1E4857C82E8B84D4B4A316FAE7DD7FF53FD11,5A1E95AE6379126852C7EBCBED25BA341803D9E6,1AA66C51016DF16BEA74B8D6CFB12D91DCC5B230,0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B,3CF8CF26D8BA266C3A483AB7D26D4A818E317D76
+ProgramFilesExists=True ProgramDataExists=True AppDataExists=True VDDDir=False
+GTWallService=Running|StartMode=Auto
+--- remove GT device 0001 and oem65 ---
+pnputil remove gt: Microsoft PnP 工具
+pnputil remove gt:
+pnputil remove gt: 正在删除设备:          ROOT\DISPLAY\0001
+pnputil remove gt: 已成功删除设备。
+pnputil remove gt:
+pnputil delete oem65: Microsoft PnP 工具
+pnputil delete oem65:
+pnputil delete oem65: 已卸载驱动程序包。
+pnputil delete oem65: 已成功删除驱动程序程序包。
+--- certs: remove GT 5A1E, re-add SignPath 3CF8 from backed-up cat ---
+removed TP 5A1E95AE6379126852C7EBCBED25BA341803D9E6
+added TP 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US
+--- restore C:\VirtualDisplayDriver ---
+vdd_settings hash=2b03d273111e1cde054d6b4efbd873157c85f1aed02a2a135789eac0d8e25472 bytes=2960
+--- clean test-harness left-over dirs (empty Program Files SunMoonLink, ProgramData logs, Roaming/Local client caches) ---
+cleaning C:\Program Files\SunMoonLink childCount=0
+removed C:\Program Files\SunMoonLink exists=False
+cleaning C:\Users\L\AppData\Roaming\SunMoonLink childCount=74
+removed C:\Users\L\AppData\Roaming\SunMoonLink exists=False
+cleaning C:\ProgramData\SunMoonLink childCount=4 (logs already copied to C:\sml_retest_R2\logs\B2-R3)
+removed ProgramData exists=False
+--- final ---
+ROOT\DISPLAY\0000|GameViewer Virtual Display Adapter|OK|CM_PROB_NONE||15.6.5.199|ROOT\DISPLAY\0000
+ROOT\DISPLAY\0001 ABSENT
+ROOT\DISPLAY\0002|Virtual Display Driver|Error|CM_PROB_DISABLED||11.30.4.434|ROOT\DISPLAY\0002
+TP=A3958AE522F3C54B878B20D7B0F63711E08666B2,9CA1E4857C82E8B84D4B4A316FAE7DD7FF53FD11,3CF8CF26D8BA266C3A483AB7D26D4A818E317D76,1AA66C51016DF16BEA74B8D6CFB12D91DCC5B230,0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+ProgramFilesExists=False ProgramDataExists=False AppDataExists=False VDDDir=True
+GTWallService=Running|StartMode=Auto
+--- driver store display packages ---
+
+> 发布名称:     oem73.inf
+> 原始名称:      mttvdd.inf
+  提供程序名称:      MikeTheTech
+  类名:         显示适配器
+  类 GUID:         {4d36e968-e325-11ce-bfc1-08002be10318}
+  类版本:      2.0
+**********************
+Windows PowerShell 脚本结束
+结束时间: 20261230180529
+**********************

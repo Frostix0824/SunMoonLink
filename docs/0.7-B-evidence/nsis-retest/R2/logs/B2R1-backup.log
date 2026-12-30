@@ -1,0 +1,149 @@
+﻿**********************
+Windows PowerShell 脚本开始
+开始时间: 20261230173147
+用户名: TC572\L
+RunAs 用户: TC572\L
+配置名称: 
+计算机: TC572 (Microsoft Windows NT 10.0.19045.0)
+主机应用程序: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\sml_retest_R2\scripts\B2R1-backup.ps1
+进程 ID: 11392
+PSVersion: 5.1.19041.6456
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.6456
+BuildVersion: 10.0.19041.6456
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+=== B2-R1 backup @ 2026-12-30T17:31:47.2585381+08:00 admin=True ===
+--- pnputil enum-device MTT ---
+Microsoft PnP 工具
+
+PNPUTIL [/add-driver <...> | /delete-driver <...> |
+         /export-driver <...> | /enum-drivers |
+         /enum-devices [<...>] | /enum-interfaces [<...>] |
+         /disable-device <...> | /enable-device <...> |
+         /restart-device <...> | /remove-device <...> |
+         /scan-devices [<...>] | /?]
+
+命令:
+
+  /?
+
+    显示使用情况屏幕。
+
+  /enum-devices [/connected | /disconnected] [/instanceid <实例 ID>]
+                [/class <name | GUID>] [/problem [<code>]] [/ids] [/relations]
+                [/drivers]
+
+    枚举系统上的所有设备。
+      /connected | /disconnected - 按连接的设备筛选或
+                                   按断开连接的设备筛选。
+      /instanceid <实例 ID> - 按设备实例 ID 筛选。
+      /class <名称 | GUID> - 按设备类名称或 GUID 筛选。
+      /problem [<代码>] - 按出现问题的设备筛选或
+                          按特定问题代码筛选。
+      /ids - 显示硬件 ID 和兼容 ID。
+      /relations - 显示父级和子级设备关系。
+      /drivers - 显示匹配的驱动程序和已安装的驱动程序。
+
+    示例:
+      仅枚举系统上已连接的设备:
+        pnputil /enum-devices /connected
+      枚举具有特定实例 ID 的设备:
+        pnputil /enum-devices /instanceid "ACPI\PNP0A08\1"
+      枚举具有特定类的所有设备:
+        pnputil /enum-devices /class Display
+        pnputil /enum-devices /class {4d36e97d-e325-11ce-bfc1-08002be10318}
+      枚举具有特定问题代码的所有设备:
+        pnputil /enum-devices /problem 28
+        pnputil /enum-devices /problem 0xA
+      枚举具有问题的所有设备并显示硬件/兼容 ID:
+        pnputil /enum-devices /problem /ids
+
+--- pnputil export-driver oem73.inf ---
+Microsoft PnP 工具
+
+正在导出驱动程序包:   oem73.inf (mttvdd.inf)
+驱动程序包已成功导出。
+
+驱动程序包总数:      1
+已导出驱动程序包数:   1
+export files:
+C:\sml_retest_R2\backup\oem73-driver-export\MttVDD.cat|13017|08a0093fc9b2e32b287a6f8a77ca4de0a31830d29fc33d2b13a918dc859468f6
+C:\sml_retest_R2\backup\oem73-driver-export\MttVDD.dll|251640|c9ca837f57a98fbd43bc416a7f535a95843626e7759eaf85cf0cd7ce334dbb05
+C:\sml_retest_R2\backup\oem73-driver-export\mttvdd.inf|4132|550d211fe481e74dfe3f9d724ed78be48b3a9113405965d683d9373e8d672f5d
+--- copy C:\VirtualDisplayDriver ---
+C:\sml_retest_R2\backup\VirtualDisplayDriver\VirtualDisplayDriver\vdd_settings.xml|2960|2b03d273111e1cde054d6b4efbd873157c85f1aed02a2a135789eac0d8e25472
+--- reg export keys ---
+操作成功完成。
+
+操作成功完成。
+
+操作成功完成。
+
+操作成功完成。
+
+操作成功完成。
+
+--- detailed PnP device props ---
+
+
+InstanceId   : ROOT\DISPLAY\0002
+Status       : Error
+Class        : Display
+FriendlyName : Virtual Display Driver
+Present      : True
+Problem      : CM_PROB_DISABLED
+ProblemCode  :
+DEVPKEY_Device_InstanceId=ROOT\DISPLAY\0002
+DEVPKEY_Device_HardwareIds=Root\MttVDD
+DEVPKEY_Device_CompatibleIds=
+DEVPKEY_Device_DriverVersion=11.30.4.434
+DEVPKEY_Device_DriverInfPath=oem73.inf
+DEVPKEY_Device_DriverProvider=MikeTheTech
+DEVPKEY_Device_DriverDate=12/24/2024 08:00:00
+DEVPKEY_Device_DriverDesc=Virtual Display Driver
+DEVPKEY_Device_Service=WUDFRd
+DEVPKEY_Device_ClassGuid={4D36E968-E325-11CE-BFC1-08002BE10318}
+DEVPKEY_Device_ProblemCode=22
+DEVPKEY_Device_ProblemStatus=0
+DEVPKEY_Device_ConfigFlags=0
+DEVPKEY_Device_ContainerId={00000000-0000-0000-FFFF-FFFFFFFFFFFF}
+DEVPKEY_Device_Parent=HTREE\ROOT\0
+DEVPKEY_Device_LocationPaths=
+DEVPKEY_Device_DriverKey=
+--- all display PnP JSON ---
+--- enum-drivers ---
+--- certs ---
+--- saved baseline copy ---
+--- backup tree ---
+oem73-driver-export\MttVDD.cat|13017|08a0093fc9b2e32b287a6f8a77ca4de0a31830d29fc33d2b13a918dc859468f6
+oem73-driver-export\MttVDD.dll|251640|c9ca837f57a98fbd43bc416a7f535a95843626e7759eaf85cf0cd7ce334dbb05
+oem73-driver-export\mttvdd.inf|4132|550d211fe481e74dfe3f9d724ed78be48b3a9113405965d683d9373e8d672f5d
+pnp\certs-root.txt|9026|3099253159ebce7c85abb5abbe00e3d926ad3d5baa6690ec462f750e7b475527
+pnp\certs-tp.txt|536|354d58580d2e98f621619455e3d9d85c13f62981002c416d352fd8ad4eaa27b0
+pnp\device-properties-ROOT-DISPLAY-0002.txt|1378|91ea29fd588a35992b88f37a326e2a143f9503fa8648d18ce3abc088c2221d7e
+pnp\display-pnp.json|1187|a4f4542dbc0796b55ba69697a44357aaad9550dd558320dbd4465b7528c186f3
+pnp\enum-device-ROOT-DISPLAY-0002.txt|2826|d2e50b7b2bfe471438f5cb0eeb025f46f53d94a7b5e1d2ebb18d8eb42df9d8bc
+pnp\enum-drivers.txt|25002|cc79551b5759a7aa47c08a91d5f39410bd360d47d03e16127850bd2f850774fe
+pnp\export-driver-oem73.txt|212|b2bfc8f341175022928cd2273979e4ee2c1b0b57befcbc5da5734639f68dbbcd
+pnp\export-driver-oem73-files.txt|764|728c1bd4538ad7467eb23be3ea9423940c41a09ef9490914b0a2c77ccac0d400
+pnp\reg-export.txt|112|0c1e8bb8304be9898149cd18f2bde5990a1d37be42ad21b5e2a3b126b2571544
+pnp\vdd-dir-copy-files.txt|310|d38511a4a5430cb0174a498ee2437ef3c7cd6690d26a86ebcae121aaf5e584f5
+reg\class-display-0004.reg|2002|111106bc4b3e385e0cdc4c67294ac3a15782a2b2db48b304de0b8f26731a5417
+reg\class-display-all.reg|1207978|684cf869d268fcdefb64076691a7b64ccbc99faa524f6393728057e573fc3229
+reg\enum-ROOT-DISPLAY.reg|6606|0b0022aac22b6923dbf0585bf447eae553c6e51b54b40f8892658a61d729675d
+reg\enum-ROOT-DISPLAY-0000.reg|3940|355d9d2c75fba23d673fda2204d5d603f963eee80ccb8b47c023113f59aba5dc
+reg\enum-ROOT-DISPLAY-0002.reg|2614|9e3594c62a88cabfc5b9c0ebc25d56ae568e50434dee8e23a6dd99f01be03c07
+saved\R2-T00-certs-Root.txt|9026|3099253159ebce7c85abb5abbe00e3d926ad3d5baa6690ec462f750e7b475527
+saved\R2-T00-certs-TrustedPublisher.txt|536|354d58580d2e98f621619455e3d9d85c13f62981002c416d352fd8ad4eaa27b0
+saved\R2-T00-screens.json|615|ce57cb442bd8f23cf1224a086f2edeb8b63493ce8566a797b31c4e784da4d9f1
+saved\R2-T00-snapshot.json|16424|cc8ad41cc2ba07afffa47cea2b6133970e46bd3a180f6202e0b433c8c6eca06c
+saved\R2-T00-snapshot.txt|3983|7f4ea26d151cbf5de8d7097aa19e5b68c6d861ceb6efdcc962f905199b88fcff
+VirtualDisplayDriver\VirtualDisplayDriver\vdd_settings.xml|2960|2b03d273111e1cde054d6b4efbd873157c85f1aed02a2a135789eac0d8e25472
+**********************
+Windows PowerShell 脚本结束
+结束时间: 20261230173152
+**********************

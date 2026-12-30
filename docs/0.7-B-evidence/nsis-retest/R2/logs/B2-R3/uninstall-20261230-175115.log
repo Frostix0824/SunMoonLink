@@ -1,0 +1,61 @@
+﻿[2026-12-30 17:51:15] log file: C:\ProgramData\SunMoonLink\logs\uninstall-20261230-175115.log
+[2026-12-30 17:51:15] tool paths (absolute): sc=C:\Windows\System32\sc.exe takeown=C:\Windows\System32\takeown.exe icacls=C:\Windows\System32\icacls.exe
+[2026-12-30 17:51:15] host context: 64-bit-process=True ps-edition=Desktop
+[2026-12-30 17:51:15] vdd: record loaded (schema=1 stage=installed device=ROOT\DISPLAY\0002 published=oem73.inf settingsCreated=1)
+[2026-12-30 17:51:15] vdd: remove-device(ROOT\DISPLAY\0002): Microsoft PnP 工具
+[2026-12-30 17:51:15] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-30 17:51:15] vdd: remove-device(ROOT\DISPLAY\0002): 正在删除设备:          ROOT\DISPLAY\0002
+[2026-12-30 17:51:15] vdd: remove-device(ROOT\DISPLAY\0002): 已成功删除设备。
+[2026-12-30 17:51:15] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-30 17:51:15] vdd: remove-device(ROOT\DISPLAY\0002) rc=0
+[2026-12-30 17:51:15] vdd: delete-driver(oem73.inf): Microsoft PnP 工具
+[2026-12-30 17:51:15] vdd: delete-driver(oem73.inf): 
+[2026-12-30 17:51:16] vdd: delete-driver(oem73.inf): 已卸载驱动程序包。
+[2026-12-30 17:51:16] vdd: delete-driver(oem73.inf): 已成功删除驱动程序程序包。
+[2026-12-30 17:51:16] vdd: delete-driver(oem73.inf) rc=0
+[2026-12-30 17:51:16] vdd: publisher certs removed from TrustedPublisher: 3 of 3 recorded
+[2026-12-30 17:51:16] vdd: settings dir removed: C:\VirtualDisplayDriver
+[2026-12-30 17:51:16] vdd: record removed (HKLM\SOFTWARE\SunMoonLink\Vdd)
+[2026-12-30 17:51:16] ASSERT ok: vdd device absent
+[2026-12-30 17:51:16] ASSERT ok: vdd driver package absent from store
+[2026-12-30 17:51:16] ASSERT ok: vdd publisher certs absent
+[2026-12-30 17:51:16] ASSERT ok: vdd settings dir absent
+[2026-12-30 17:51:16] ASSERT ok: vdd record absent
+[2026-12-30 17:51:16] uninstall begin RemoveConfig=False InstallDir=C:\Program Files\SunMoonLink
+[2026-12-30 17:51:16] uninstall mode: silent=/S unattended (upgrade path likely), default keep config
+[2026-12-30 17:51:16] assistant: 卸载完成：服务已删除、快照目录已删、记录保留（留给驱动卸载）
+[2026-12-30 17:51:16] assistant uninstall rc=0 (keep-record: 记录留给驱动卸载用)
+[2026-12-30 17:51:16] ASSERT ok: assistant service absent
+[2026-12-30 17:51:16] ASSERT ok: assistant data dir absent
+[2026-12-30 17:51:17] service SunshineService stopped+deleted (waited=1s stopRc=1062 deleteRc=0)
+[2026-12-30 17:51:17] firewall record loaded (2): SunMoonLink Core (TCP) | SunMoonLink Core (UDP)
+[2026-12-30 17:51:18] firewall enumeration: 802 rules scanned
+[2026-12-30 17:51:18] firewall rules to delete (2):
+[2026-12-30 17:51:18]   - DisplayName='SunMoonLink Core (TCP)' Name={BBB92136-6F70-4054-9FEF-CEDC03C00B49}
+[2026-12-30 17:51:18]   - DisplayName='SunMoonLink Core (UDP)' Name={85AD6F08-DD20-4374-A521-3D0026FC01D4}
+[2026-12-30 17:51:18] deleted firewall rule Name={BBB92136-6F70-4054-9FEF-CEDC03C00B49} DisplayName='SunMoonLink Core (TCP)'
+[2026-12-30 17:51:18] deleted firewall rule Name={85AD6F08-DD20-4374-A521-3D0026FC01D4} DisplayName='SunMoonLink Core (UDP)'
+[2026-12-30 17:51:18] firewall record removed: HKLM\SOFTWARE\SunMoonLink\Firewall
+[2026-12-30 17:51:18] removed after ACL fix: C:\Program Files\SunMoonLink\config\local-auth.token
+[2026-12-30 17:51:18] cleaned runtime item: local-auth.token
+[2026-12-30 17:51:18] cleaned runtime item: startup_guard.json
+[2026-12-30 17:51:19] cleaned runtime log: sunshine.log
+[2026-12-30 17:51:19] cleaned regenerable config dir: telemetry
+[2026-12-30 17:51:19] cleaned regenerable config dir: covers
+[2026-12-30 17:51:19] cleaned regenerable config dir: crashes
+[2026-12-30 17:51:19] cleaned regenerable config dir: logs_archive
+[2026-12-30 17:51:19] cleaned regenerable config dir: sparxie
+[2026-12-30 17:51:19] cleaned regenerable config dir: components
+[2026-12-30 17:51:19] kept pairing credentials + user config (reinstall needs no re-pair)
+[2026-12-30 17:51:19] SUMMARY deleted: local-auth.token | startup_guard.json | sunshine.log | telemetry\ | covers\ | crashes\ | logs_archive\ | sparxie\ | components\
+[2026-12-30 17:51:19] SUMMARY kept: apps.json | sunshine.conf | sunshine_state.json | credentials
+[2026-12-30 17:51:19] SUMMARY why: 选了保留配置，保留 apps.json / apps.json.bak-* / sunshine.conf / sunshine_state.json（配对状态）/ credentials（主机身份证书）；客户端私钥同留，重装免重新配对；只清运行产物（令牌、启动守卫、sunshine.log.*、可再生目录）；白名单以外一律不动
+[2026-12-30 17:51:19] kept client identity files (reinstall needs no re-pair): client.crt, client.key, client.uid
+[2026-12-30 17:51:19] appdata cache cleanup pass1: zero-byte removed=10 empty dirs removed=8 (user config kept)
+[2026-12-30 17:51:19] ASSERT ok: config\local-auth.token absent
+[2026-12-30 17:51:19] ASSERT ok: config\startup_guard.json absent
+[2026-12-30 17:51:19] ASSERT ok: config\sparxie (posters/tmp) absent
+[2026-12-30 17:51:19] ASSERT ok: config\components absent
+[2026-12-30 17:51:19] appdata cache cleanup pass2: zero-byte removed=0 empty dirs removed=0
+[2026-12-30 17:51:19] ASSERT ok: %APPDATA%\SunMoonLink has no zero-byte files / empty dirs
+[2026-12-30 17:51:19] uninstall done (all assertions ok) log=C:\ProgramData\SunMoonLink\logs\uninstall-20261230-175115.log

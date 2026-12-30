@@ -1,0 +1,57 @@
+﻿[2026-12-30 17:57:19] log file: C:\ProgramData\SunMoonLink\logs\uninstall-20261230-175719.log
+[2026-12-30 17:57:19] tool paths (absolute): sc=C:\Windows\System32\sc.exe takeown=C:\Windows\System32\takeown.exe icacls=C:\Windows\System32\icacls.exe
+[2026-12-30 17:57:19] host context: 64-bit-process=True ps-edition=Desktop
+[2026-12-30 17:57:19] vdd: ours ZakoVDD record loaded (schema=1 device=ROOT\DISPLAY\0002 published=oem73.inf certThumbs=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B settingsDir=C:\Program Files\SunMoonLink\config settingsCreated=1 vddPathAdded=1 zakoTechExisted=0)
+[2026-12-30 17:57:19] vdd: remove-device(ROOT\DISPLAY\0002): Microsoft PnP 工具
+[2026-12-30 17:57:19] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-30 17:57:20] vdd: remove-device(ROOT\DISPLAY\0002): 正在删除设备:          ROOT\DISPLAY\0002
+[2026-12-30 17:57:20] vdd: remove-device(ROOT\DISPLAY\0002): 已成功删除设备。
+[2026-12-30 17:57:20] vdd: remove-device(ROOT\DISPLAY\0002): 
+[2026-12-30 17:57:20] vdd: remove-device(ROOT\DISPLAY\0002) rc=0
+[2026-12-30 17:57:20] vdd: delete-driver(oem73.inf): Microsoft PnP 工具
+[2026-12-30 17:57:20] vdd: delete-driver(oem73.inf): 
+[2026-12-30 17:57:20] vdd: delete-driver(oem73.inf): 已卸载驱动程序包。
+[2026-12-30 17:57:20] vdd: delete-driver(oem73.inf): 已成功删除驱动程序程序包。
+[2026-12-30 17:57:20] vdd: delete-driver(oem73.inf) rc=0
+[2026-12-30 17:57:20] vdd: root certs removed: 0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+[2026-12-30 17:57:20] vdd: settings file removed: C:\Program Files\SunMoonLink\config\vdd_settings.xml
+[2026-12-30 17:57:20] vdd: VDDPATH value removed (was 'C:\Program Files\SunMoonLink\config')
+[2026-12-30 17:57:20] vdd: removed our empty ZakoDisplayAdapter key
+[2026-12-30 17:57:20] vdd: removed our empty ZakoTech key
+[2026-12-30 17:57:20] vdd: record removed (HKLM\SOFTWARE\SunMoonLink\Vdd)
+[2026-12-30 17:57:20] ASSERT ok: vdd device absent
+[2026-12-30 17:57:20] ASSERT ok: vdd driver package absent from store
+[2026-12-30 17:57:20] ASSERT ok: vdd root certs absent
+[2026-12-30 17:57:20] ASSERT ok: vdd settings file absent
+[2026-12-30 17:57:20] ASSERT ok: VDDPATH not pointing to our dir (value='')
+[2026-12-30 17:57:20] ASSERT ok: vdd record absent
+[2026-12-30 17:57:20] uninstall begin RemoveConfig=True InstallDir=C:\Program Files\SunMoonLink
+[2026-12-30 17:57:20] uninstall mode: interactive=user clicked uninstall, default delete
+[2026-12-30 17:57:20] assistant legacy service absent (VddAssistant retired in 0.7-B)
+[2026-12-30 17:57:20] assistant legacy residue absent: C:\ProgramData\SunMoonLink\VddAssistant
+[2026-12-30 17:57:20] assistant legacy residue absent: C:\Program Files\SunMoonLink\tools\vdd-assistant
+[2026-12-30 17:57:20] assistant legacy residue absent: C:\Program Files\SunMoonLink\resources\vdd-assistant
+[2026-12-30 17:57:21] service SunshineService stopped+deleted (waited=1s stopRc=1062 deleteRc=0)
+[2026-12-30 17:57:21] firewall record loaded (2): SunMoonLink Core (TCP) | SunMoonLink Core (UDP)
+[2026-12-30 17:57:22] firewall enumeration: 802 rules scanned
+[2026-12-30 17:57:22] firewall rules to delete (2):
+[2026-12-30 17:57:22]   - DisplayName='SunMoonLink Core (TCP)' Name={95021CF1-1022-4876-8AEC-E94ECFC0BF5A}
+[2026-12-30 17:57:22]   - DisplayName='SunMoonLink Core (UDP)' Name={27905AE8-C25F-4891-BF5A-93FE211C74EB}
+[2026-12-30 17:57:23] deleted firewall rule Name={95021CF1-1022-4876-8AEC-E94ECFC0BF5A} DisplayName='SunMoonLink Core (TCP)'
+[2026-12-30 17:57:23] deleted firewall rule Name={27905AE8-C25F-4891-BF5A-93FE211C74EB} DisplayName='SunMoonLink Core (UDP)'
+[2026-12-30 17:57:23] firewall record removed: HKLM\SOFTWARE\SunMoonLink\Firewall
+[2026-12-30 17:57:23] RemoveConfig: deleting config + backup (配对凭据一并清除，重装后需重新配对一次)
+[2026-12-30 17:57:23] removed after ACL fix: C:\Program Files\SunMoonLink\config
+[2026-12-30 17:57:23] SUMMARY deleted: config\ 整份（14 项：apps.json、sunshine.conf、apps.json.bak-*、sunshine_state.json、credentials、sunshine.log.*）
+[2026-12-30 17:57:23] SUMMARY kept: (无：彻底删除模式)
+[2026-12-30 17:57:23] SUMMARY why: 选了彻底删除（默认），白名单清空、配对凭据一并移除，重装后必须重新配对一次；白名单以外的用户文件不在本脚本删除范围内
+[2026-12-30 17:57:23] cleaned client identity file: C:\Users\L\AppData\Local\SunMoonLink\client.crt
+[2026-12-30 17:57:23] cleaned client identity file: C:\Users\L\AppData\Local\SunMoonLink\client.key
+[2026-12-30 17:57:23] cleaned client identity file: C:\Users\L\AppData\Local\SunMoonLink\client.uid
+[2026-12-30 17:57:23] removed empty client dir: C:\Users\L\AppData\Local\SunMoonLink
+[2026-12-30 17:57:23] appdata cache cleanup pass1: zero-byte removed=7 empty dirs removed=8 (user config kept)
+[2026-12-30 17:57:23] ASSERT ok: config dir absent
+[2026-12-30 17:57:23] ASSERT ok: %LOCALAPPDATA%\SunMoonLink\client.key absent
+[2026-12-30 17:57:23] appdata cache cleanup pass2: zero-byte removed=0 empty dirs removed=0
+[2026-12-30 17:57:23] ASSERT ok: %APPDATA%\SunMoonLink has no zero-byte files / empty dirs
+[2026-12-30 17:57:23] uninstall done (all assertions ok) log=C:\ProgramData\SunMoonLink\logs\uninstall-20261230-175719.log

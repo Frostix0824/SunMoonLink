@@ -1,0 +1,102 @@
+﻿[2026-12-30 17:51:24] install begin: InstallDir=C:\Program Files\SunMoonLink svcExe=C:\Program Files\SunMoonLink\tools\sunshinesvc.exe
+[2026-12-30 17:51:24] tool paths (absolute): sc=C:\Windows\System32\sc.exe netsh=C:\Windows\System32\netsh.exe reg=C:\Windows\System32\reg.exe
+[2026-12-30 17:51:24] host context: 64-bit-process=True ps-edition=Desktop
+[2026-12-30 17:51:24] ps context: version=5.1.19041.6456 pshome=C:\Windows\System32\WindowsPowerShell\v1.0 getfilehash=True modules=Microsoft.PowerShell.Management|Microsoft.PowerShell.Utility
+[2026-12-30 17:51:24] 0.7-B system detect: product='Windows 10 Pro' displayVersion='22H2' build=19045 rule='CurrentBuildNumber <= 19045 (< 22000) -> Win10 payload ZakoVDD 0.15.10' payload=win10
+[2026-12-30 17:51:24] vdd payload verify ok: win10\ZakoVDD.cer bytes=786 sha256=2868B93CEF7A36889ACEE210CEEEC48FA2E874D8F209DD666B74B78208BCCE8B
+[2026-12-30 17:51:24] vdd payload verify ok: win10\ZakoVDD.dll bytes=373536 sha256=46C27BEA7DBDD981F5B50558B36170D0EECE3E803AB8174F2FAE23A8DF5AF194
+[2026-12-30 17:51:24] vdd payload verify ok: win10\ZakoVDD.inf bytes=4146 sha256=B8D64B27FCBC1A3C550E280CE316A693277163F1F07B07E9A811F841F0138998
+[2026-12-30 17:51:24] vdd payload verify ok: win10\vdd_settings.xml bytes=4492 sha256=6F294F3DFAAEED30253F2410F638D3121B8445D843977E1C32CD26ED1EDFCCEE
+[2026-12-30 17:51:24] vdd payload verify ok: win10\zakovdd.cat bytes=2443 sha256=44159788E7762FE2AE48199FBF0B8FD676591D56B0353BAA3BCD9425C133FD73
+[2026-12-30 17:51:24] vdd payload verify ok license: LICENSE-ZakoVDD.txt bytes=1072 sha256=C2285C867DDC9B88F43B4F8FA2C77A9EEC66207166C1217B37353A2CCD62AC03 copyright='Copyright (c) 2024 Virtual Display'
+[2026-12-30 17:51:24] vdd payload verify ok tool: tools\nefconw.exe bytes=1013624 sha256=3692DA23CBF36D74E42C02713D4D7D250251EAA3C4D503B613444CCEAC687223
+[2026-12-30 17:51:24] vdd payload verify ok: INF DriverVer=15.0.15.10 Provider=ZakoTech HardwareId=Root\ZakoVDD
+[2026-12-30 17:51:24] 0.7-B payload selected: key=win10 dir=win10 DriverVer=15.0.15.10 certThumb=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B nefcon=C:\Program Files\SunMoonLink\resources\vdd\tools\nefconw.exe
+[2026-12-30 17:51:24] vdd: no existing record
+[2026-12-30 17:51:24] 0.7-F-R upgrade snapshot: path=C:\ProgramData\SunMoonLink\upgrade-vdd-snapshot.json present=True legacyMttOurs=True reason='proof=device-root-mttvdd,published-inf-mttvdd' capturedAt='2026-12-30T17:48:55+08:00' capturedBy='SunMoonLink installer customInit (0.7-F-R)' recordFields=11
+[2026-12-30 17:51:24] 0.7-F-R upgrade snapshot record: AddedCertThumbs=3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 4EFC31460C619ECAE59C1BCE2C008036D94C84B8; DeviceInstanceId=ROOT\DISPLAY\0002; DriverVersion=26.12.3.103; InfName=MttVDD.inf; InstalledAt=2026-12-30T17:34:23+08:00; MonitorInstanceIds=; PublishedName=oem73.inf; Schema=1; SettingsCreated=1; SettingsDir=C:\VirtualDisplayDriver; Stage=installed
+[2026-12-30 17:51:24] 0.7-F-R upgrade snapshot: accepted as captured legacy MTT record (current HKLM record absent; snapshot validated in customInit before old uninstaller; inf='MttVDD.inf' device='ROOT\DISPLAY\0002' published='oem73.inf' version='26.12.3.103')
+[2026-12-30 17:51:24] vdd: record backup export rc=1 -> C:\Program Files\SunMoonLink\backup\vdd-migration-20261230-175124\vdd-record-before.reg
+[2026-12-30 17:51:24] 0.7-B backup: sunshine.conf copied to C:\Program Files\SunMoonLink\backup\vdd-migration-20261230-175124
+[2026-12-30 17:51:24] 0.7-F-R backup: upgrade snapshot copied to C:\Program Files\SunMoonLink\backup\vdd-migration-20261230-175124\upgrade-vdd-snapshot.json
+[2026-12-30 17:51:24] 0.7-F-R captured legacy record: current HKLM record absent, running legacy migration from customInit snapshot record
+[2026-12-30 17:51:24] 0.7-F-R captured legacy record fields: AddedCertThumbs=3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 4EFC31460C619ECAE59C1BCE2C008036D94C84B8; DeviceInstanceId=ROOT\DISPLAY\0002; DriverVersion=26.12.3.103; InfName=MttVDD.inf; InstalledAt=2026-12-30T17:34:23+08:00; MonitorInstanceIds=; PublishedName=oem73.inf; Schema=1; SettingsCreated=1; SettingsDir=C:\VirtualDisplayDriver; Stage=installed
+[2026-12-30 17:51:24] 0.7-F-R captured legacy record: backup dir=C:\Program Files\SunMoonLink\backup\vdd-migration-20261230-175124 (full sunshine.conf backup + sunshine.conf.before-output-migration)
+[2026-12-30 17:51:24] 0.7-B legacy vdd conf keys: none
+[2026-12-30 17:51:24] 0.7-B output_name migration: before='Virtual Display Driver'
+[2026-12-30 17:51:24] 0.7-B output_name migration: hit reason=hit-mtt-name; before='Virtual Display Driver' after=(removed; backup=
+[2026-12-30 17:51:24] vdd: legacy MTT cleanup begin (0.7-B upgrade migration: remove old MTT provably installed by this program)
+[2026-12-30 17:51:24] vdd: legacy record = AddedCertThumbs=3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 4EFC31460C619ECAE59C1BCE2C008036D94C84B8; DeviceInstanceId=ROOT\DISPLAY\0002; DriverVersion=26.12.3.103; InfName=MttVDD.inf; InstalledAt=2026-12-30T17:34:23+08:00; MonitorInstanceIds=; PublishedName=oem73.inf; Schema=1; SettingsCreated=1; SettingsDir=C:\VirtualDisplayDriver; Stage=installed
+[2026-12-30 17:51:24] vdd: legacy before: devices=
+[2026-12-30 17:51:25] vdd: pnputil 输出无法解析（疑似本地化字段名），改用 INF 文件识别：, , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , 
+[2026-12-30 17:51:25] vdd: legacy before: store=oem0.inf[Microsoft 10.0.19041.1806],oem1.inf[Microsoft 10.0.19041.1806],oem10.inf[Intel Corporation 31.0.101.4577],oem11.inf[Intel(R) Corporation 10.27.0.11],oem12.inf[Canon 1.1.0.0],oem13.inf[Intel 2130.1.15.0],oem14.inf[Intel 1.41.2021.0121],oem15.inf[Microsoft 16.0.1626.4000],oem16.inf[Intel Corporation 31.0.101.3430],oem17.inf[Intel Corporation 31.0.101.3430],oem18.inf[Intel Corporation 30.100.2221.20],oem19.inf[INTEL 10.1.45.9],oem2.inf[INTEL 10.1.37.5],oem20.inf[Intel Corporation 30.100.2221.20],oem21.inf[Intel 2229.3.2.0],oem22.inf[Realtek Semiconductor Corp. 6.0.9239.1],oem23.inf[Realtek 10.060.0615.2022],oem24.inf[Intel Corporation 31.0.101.3430],oem25.inf[Intel Corporation 31.0.101.3430],oem26.inf[Intel Corporation 31.0.101.3430],oem27.inf[Microsoft 7.56.57.127],oem28.inf[Intel(R) Corporation 2.2.1.386],oem29.inf[Intel 2240.3.4.0],oem3.inf[INTEL 10.1.37.5],oem30.inf[Intel 2233.3.2.0],oem31.inf[INTEL 10.1.37.7],oem32.inf[Realtek Semiconductor Corp. 6.0.9239.1],oem33.inf[ENE 4.0.0.0],oem34.inf[Intel Corporation 20.0.0.1037],oem35.inf[Intel 2251.4.2.0],oem36.inf[GameViewer 15.6.5.199],oem37.inf[eFollower 1.0.0.0],oem38.inf[Intel(R) Corporation 11.2.0.12],oem39.inf[Intel Corporation 31.0.101.4889],oem4.inf[Realtek 10.050.0511.2021],oem40.inf[Intel Corporation 31.0.101.4889],oem41.inf[Intel Corporation 31.0.101.4889],oem42.inf[Intel Corporation 31.0.101.4889],oem43.inf[Intel Corporation 31.0.101.4889],oem44.inf[Nefarius Software Solutions e.U. 1.21.442.0],oem45.inf[Google, Inc. 11.0.0000.00000],oem46.inf[Google, Inc. 4.1.0000.00000],oem47.inf[Intel 1.44.2023.0710],oem48.inf[Intel 1.71.99.0],oem49.inf[Intel 2408.5.4.0],oem5.inf[Canon 2.30.0.0],oem50.inf[Intel 2406.5.5.0],oem51.inf[Intel Corporation 32.0.101.6129],oem52.inf[Intel Corporation 32.0.101.6129],oem53.inf[Intel Corporation 32.0.101.6129],oem54.inf[Intel Corporation 32.0.101.6129],oem55.inf[Intel(R) Corporation 11.2.0.13],oem56.inf[Intel Corporation 32.0.101.7088],oem57.inf[Intel Corporation 32.0.101.7088],oem58.inf[Intel Corporation 32.0.101.7088],oem59.inf[Intel Corporation 32.0.101.7088],oem6.inf[Intel Corporation 30.0.101.1273],oem60.inf[Intel Corporation 32.0.101.7088],oem61.inf[Intel(R) Corporation 11.2.0.15],oem62.inf[Generic 1.0.0.0],oem63.inf[Generic 1.0.0.0],oem64.inf[AlkaidLab 10.17.39.409],oem65.inf[GreenTeng 1.0.0.0],oem66.inf[Tencent 1.0.0.5],oem67.inf[Tencent 21.0.0.2],oem68.inf[Tencent 1.0.0.1],oem69.inf[Netease 1.0.0.2],oem7.inf[Intel Corporation 30.0.101.1273],oem70.inf[Netease 1.0.0.2],oem71.inf[WireGuard LLC 0.14.0.0],oem72.inf[Parsec Cloud, Inc. 0.41.0.0],oem75.inf[CyberRemote 1.0.0.8],oem76.inf[CyberRemote 1.0.0.7],oem77.inf[CyberRemote 1.0.0.4],oem78.inf[ttinput 1.0.0.0],oem8.inf[Intel Corporation 30.0.101.1273],oem9.inf[Intel Corporation 31.0.101.4577]
+[2026-12-30 17:51:25] vdd: legacy before: TrustedPublisher thumb 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 present=False
+[2026-12-30 17:51:25] vdd: legacy before: TrustedPublisher thumb 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=False
+[2026-12-30 17:51:25] vdd: legacy before: TrustedPublisher thumb 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=False
+[2026-12-30 17:51:25] vdd: legacy before: settings dir 'C:\VirtualDisplayDriver' exists=False
+[2026-12-30 17:51:25] vdd: legacy device already gone: ROOT\DISPLAY\0002
+[2026-12-30 17:51:25] vdd: legacy package already absent: oem73.inf
+[2026-12-30 17:51:25] vdd: legacy publisher certs already absent: 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76, 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32, 4EFC31460C619ECAE59C1BCE2C008036D94C84B8
+[2026-12-30 17:51:25] vdd: legacy settings dir already absent: C:\VirtualDisplayDriver
+[2026-12-30 17:51:25] vdd: legacy after: devices=
+[2026-12-30 17:51:25] vdd: pnputil 输出无法解析（疑似本地化字段名），改用 INF 文件识别：, , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , 
+[2026-12-30 17:51:25] vdd: legacy after: store=oem0.inf,oem1.inf,oem10.inf,oem11.inf,oem12.inf,oem13.inf,oem14.inf,oem15.inf,oem16.inf,oem17.inf,oem18.inf,oem19.inf,oem2.inf,oem20.inf,oem21.inf,oem22.inf,oem23.inf,oem24.inf,oem25.inf,oem26.inf,oem27.inf,oem28.inf,oem29.inf,oem3.inf,oem30.inf,oem31.inf,oem32.inf,oem33.inf,oem34.inf,oem35.inf,oem36.inf,oem37.inf,oem38.inf,oem39.inf,oem4.inf,oem40.inf,oem41.inf,oem42.inf,oem43.inf,oem44.inf,oem45.inf,oem46.inf,oem47.inf,oem48.inf,oem49.inf,oem5.inf,oem50.inf,oem51.inf,oem52.inf,oem53.inf,oem54.inf,oem55.inf,oem56.inf,oem57.inf,oem58.inf,oem59.inf,oem6.inf,oem60.inf,oem61.inf,oem62.inf,oem63.inf,oem64.inf,oem65.inf,oem66.inf,oem67.inf,oem68.inf,oem69.inf,oem7.inf,oem70.inf,oem71.inf,oem72.inf,oem75.inf,oem76.inf,oem77.inf,oem78.inf,oem8.inf,oem9.inf
+[2026-12-30 17:51:25] vdd: legacy after: TrustedPublisher thumb 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 present=False
+[2026-12-30 17:51:25] vdd: legacy after: TrustedPublisher thumb 7A2146EDB29E2EAD64AFBE7CEAD0B6085D437A32 present=False
+[2026-12-30 17:51:25] vdd: legacy after: TrustedPublisher thumb 4EFC31460C619ECAE59C1BCE2C008036D94C84B8 present=False
+[2026-12-30 17:51:25] vdd: legacy after: settings dir 'C:\VirtualDisplayDriver' exists=False
+[2026-12-30 17:51:25] vdd: legacy MTT cleanup done
+[2026-12-30 17:51:25] 0.7-F-R upgrade snapshot: removed after consumption path=C:\ProgramData\SunMoonLink\upgrade-vdd-snapshot.json
+[2026-12-30 17:51:25] 0.7-B pre-install snapshot: cert=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B RootHad=False TrustedPublisherHad=True settingsXmlExisted=False settingsDir='C:\Program Files\SunMoonLink\config'
+[2026-12-30 17:51:25] 0.7-B pre-install snapshot: ZakoTechExisted=False VDDPATHExisted=False VDDPATHPrev=''
+[2026-12-30 17:51:25] 0.7-B pre-install snapshot: desktop screens=1
+[2026-12-30 17:51:26] 0.7-B pre-install snapshot: existing ZakoVDD store packages=
+[2026-12-30 17:51:26] vdd: root cert added: [0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B] (0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B)
+[2026-12-30 17:51:26] vdd: vdd_settings.xml created from payload: C:\Program Files\SunMoonLink\config\vdd_settings.xml
+[2026-12-30 17:51:26] vdd: VDDPATH set to 'C:\Program Files\SunMoonLink\config' (previous='')
+[2026-12-30 17:51:26] vdd: pnputil /add-driver C:\Program Files\SunMoonLink\resources\vdd\win10\ZakoVDD.inf
+[2026-12-30 17:51:26] vdd: pnputil add: Microsoft PnP 工具
+[2026-12-30 17:51:26] vdd: pnputil add: 
+[2026-12-30 17:51:26] vdd: pnputil add: 正在添加驱动程序包:  ZakoVDD.inf
+[2026-12-30 17:51:26] vdd: pnputil add: 已成功添加驱动程序程序包。
+[2026-12-30 17:51:26] vdd: pnputil add: 发布名称:         oem73.inf
+[2026-12-30 17:51:26] vdd: pnputil add: 
+[2026-12-30 17:51:26] vdd: pnputil add: 驱动程序包总数:  1
+[2026-12-30 17:51:26] vdd: pnputil add: 已添加驱动程序包数:  1
+[2026-12-30 17:51:26] vdd: pnputil /add-driver rc=0
+[2026-12-30 17:51:26] vdd: store package after add: oem73.inf orig=zakovdd.inf provider=ZakoTech version=09/22/2026 15.0.15.10
+[2026-12-30 17:51:26] vdd: package published as oem73.inf version=09/22/2026 15.0.15.10 createdByUs=True
+[2026-12-30 17:51:26] nefcon: 2026-12-30 17:51:26,235 INFO [default] Device node created successfully
+[2026-12-30 17:51:26] nefcon args=[--create-device-node --hardware-id Root\ZakoVDD --service-name ZAKO_HDR_FOR_SUNSHINE --class-name Display --class-guid 4d36e968-e325-11ce-bfc1-08002be10318] rc=0
+[2026-12-30 17:51:26] vdd: device node created: ROOT\DISPLAY\0002
+[2026-12-30 17:51:27] nefcon: 2026-12-30 17:51:27,061 INFO [default] Driver installed successfully
+[2026-12-30 17:51:27] nefcon args=[--install-driver --inf-path "C:\Program Files\SunMoonLink\resources\vdd\win10\ZakoVDD.inf"] rc=0
+[2026-12-30 17:51:27] 0.7-B post-install: device=ROOT\DISPLAY\0002 status=OK problem=0 version=15.0.15.10 package=oem73.inf screensBefore=1 screensAfter=1
+[2026-12-30 17:51:27] 0.7-B post-install: desktop screen count unchanged (1)
+[2026-12-30 17:51:27] vdd: record written (atomic=True)
+[2026-12-30 17:51:27] vdd: ZakoVDD 15.0.15.10 install completed (payload=win10 device=ROOT\DISPLAY\0002 package=oem73.inf addedRootCert=True settingsCreated=1 vddPathAdded=True)
+[2026-12-30 17:51:27] 0.7-B post-install record: AddedRootCertThumbs=0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B; DeviceInstanceId=ROOT\DISPLAY\0002; Driver=ZakoVDD; DriverVersion=15.0.15.10; HardwareId=Root\ZakoVDD; InfName=ZakoVDD.inf; InstalledAt=2026-12-30T17:51:27+08:00; InstalledBy=SunMoonLink installer 0.7.0-beta.2 (0.7-F-R); PayloadKey=win10; PayloadVersion=15.0.15.10; PublishedName=oem73.inf; Schema=1; SettingsCreated=1; SettingsDir=C:\Program Files\SunMoonLink\config; Source=ours; Stage=installed; VddPathAdded=1; ZakoTechExisted=0
+[2026-12-30 17:51:27] 0.7-B VddAssistant retirement: no new assistant will be installed; cleaning legacy residue
+[2026-12-30 17:51:27] 0.7-B assistant legacy service: absent
+[2026-12-30 17:51:27] 0.7-B assistant legacy residue absent: C:\ProgramData\SunMoonLink\VddAssistant
+[2026-12-30 17:51:27] 0.7-B assistant legacy residue absent: C:\Program Files\SunMoonLink\tools\vdd-assistant
+[2026-12-30 17:51:27] 0.7-B assistant legacy residue absent: C:\Program Files\SunMoonLink\resources\vdd-assistant
+[2026-12-30 17:51:27] sc create rc=0
+[2026-12-30 17:51:27] imagePath set to quoted form
+[2026-12-30 17:51:27] keep existing config: apps.json
+[2026-12-30 17:51:27] keep existing config: sunshine.conf
+[2026-12-30 17:51:27] config preserved (existing, not seeded)
+[2026-12-30 17:51:27] sml_client_cert set to C:\Users\L\AppData\Local\SunMoonLink\client.crt
+[2026-12-30 17:51:27] config: stop_on_last_video_session kept as-is (already present)
+[2026-12-30 17:51:27] uninstall key InstallLocation set: LocalMachine/Registry64/1f8f3444-a1ff-5170-90e8-9db27588d024
+[2026-12-30 17:51:27] uninstall InstallLocation patched on 1 key(s)
+[2026-12-30 17:51:27] sc start final rc=0
+[2026-12-30 17:51:28] fw tcp rc=0
+[2026-12-30 17:51:28] fw udp rc=0
+[2026-12-30 17:51:29] fw rule created and recorded: 'SunMoonLink Core (TCP)' (1 instance(s))
+[2026-12-30 17:51:29] fw rule created and recorded: 'SunMoonLink Core (UDP)' (1 instance(s))
+[2026-12-30 17:51:29] fw record written: HKLM\SOFTWARE\SunMoonLink\Firewall\Rules = SunMoonLink Core (TCP) | SunMoonLink Core (UDP)
+[2026-12-30 17:51:30] cleared config\telemetry: 1 child item(s) removed
+[2026-12-30 17:51:30] assert 0.3-11 C1 ok: no assets\web in the package
+[2026-12-30 17:51:30] assert 0.3-11 A3 ok: 47990 listeners = 127.0.0.1 (loopback only)
+[2026-12-30 17:51:30] final: status=Running imagePath="C:\Program Files\SunMoonLink\tools\sunshinesvc.exe"

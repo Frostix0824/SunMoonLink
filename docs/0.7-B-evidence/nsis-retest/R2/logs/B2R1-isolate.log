@@ -1,0 +1,58 @@
+﻿**********************
+Windows PowerShell 脚本开始
+开始时间: 20261230173200
+用户名: TC572\L
+RunAs 用户: TC572\L
+配置名称: 
+计算机: TC572 (Microsoft Windows NT 10.0.19045.0)
+主机应用程序: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\sml_retest_R2\scripts\B2R1-isolate.ps1
+进程 ID: 3528
+PSVersion: 5.1.19041.6456
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.6456
+BuildVersion: 10.0.19041.6456
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+=== B2-R1 remove residual MTT node @ 2026-12-30T17:32:00.8451940+08:00 ===
+--- before removal ---
+
+
+InstanceId   : ROOT\DISPLAY\0002
+Status       : Error
+Class        : Display
+FriendlyName : Virtual Display Driver
+Present      : True
+Problem      : CM_PROB_DISABLED
+ProblemCode  :
+--- pnputil remove-device ---
+Microsoft PnP 工具
+
+正在删除设备:          ROOT\DISPLAY\0002
+已成功删除设备。
+
+--- after removal: ROOT\DISPLAY\0002 ---
+ABSENT
+--- present display devices ---
+
+InstanceId                                                   Status FriendlyName                            Problem Pro
+                                                                                                                    ble
+                                                                                                                    mCo
+                                                                                                                    de 
+----------                                                   ------ ------------                            ------- ---
+ROOT\DISPLAY\0000                                            OK     GameViewer Virtual Display Adapter CM_PROB_NONE    
+PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10 OK     Intel(R) UHD Graphics 730          CM_PROB_NONE
+--- present devices matching Root\MttVDD or Root\ZakoVDD ---
+matching=ROOT\DISPLAY\0000|OK|GameViewer Virtual Display Adapter|Root\GameViewerIddDriver
+--- oem73 driver package present? ---
+
+--- C:\VirtualDisplayDriver ---
+C:\VirtualDisplayDriver\vdd_settings.xml|2960|2b03d273111e1cde054d6b4efbd873157c85f1aed02a2a135789eac0d8e25472
+--- registry Enum 0002 exists? ---
+REG_KEY_ABSENT
+**********************
+Windows PowerShell 脚本结束
+结束时间: 20261230173248
+**********************
