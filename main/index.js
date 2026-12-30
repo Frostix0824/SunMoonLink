@@ -2976,6 +2976,12 @@ function registerIpc() {
     const wantVdd = vddWanted(opts);
     const wantExclusive = reqMode === 'physlock' || reqMode === 'exclusive';
     const wantPhyslock = reqMode === 'physlock';
+    /* 0.7-D-R E1/E4：官方 device_prep_e 映射（绝不误改回 0/no_operation）：
+       - 3 = ensure_only_display：独占两档（physlock/exclusive；VDD 目标由主机 to_vdd_prep 映射 display_off）；
+       - 4 = ensure_secondary：扩展虚拟屏（VDD 目标由主机 to_vdd_prep 映射 vdd_as_secondary，
+           显式把原物理主屏放第一组、其余物理屏随后、VDD 放最后作副屏，不依赖 Windows 记住的旧拓扑）；
+       - 0 = 不发参数（物理普通档沿用主机配置）。 */
+    const customScreenMode = wantExclusive ? 3 : (reqMode === 'extend' ? 4 : 0);
     const followHost = opts.followHost === true || opts.followHost === 1 ||
       opts.followHost === '1' || opts.followHost === 'true';
     const followFps = opts.followFps === true || opts.followFps === 1 ||
@@ -2988,7 +2994,9 @@ function registerIpc() {
     if (wantVdd) {
       /* C1/C4：官方路径 = launch 参数 useVdd=1（主机 nvhttp.cpp:241 → parsed_config.cpp:417-437 → session.cpp use_vdd），
          虚拟屏由主机会话按需创建、会话结束/断开由主机会话收尾自动销毁还原；客户端不再自己造旁路。
-         0.7-D D2：独占虚拟屏 = useVdd=1 + customScreenMode=3（主机 to_vdd_prep 自动映射 display_off）。 */
+         0.7-D D2：独占虚拟屏 = useVdd=1 + customScreenMode=3（主机 to_vdd_prep 自动映射 display_off）。
+         0.7-D-R E1：扩展虚拟屏 = useVdd=1 + customScreenMode=4（ensure_secondary → 主机 vdd_as_secondary，
+         显式物理主屏 + VDD 副屏，不再靠 no_operation + Windows 记住的拓扑）。 */
       const cap = hostVddCapabilityFromDisplays(host, peerDisplays);
       writeRenderLog(`mount(${key}) VDD capability state=${cap.state || '-'} capability_version=${cap.capability_version} ok=${cap.ok} source=/displays.vdd host=${host} mode=${reqMode}`);
       appLog('INFO', `[VDD] mount(${key}) capability state=${cap.state || '-'} version=${cap.capability_version} ok=${cap.ok} host=${host} mode=${reqMode}`);
@@ -3053,7 +3061,7 @@ function registerIpc() {
       writeRenderLog(`mount(${key}) ignore displayId=${displayId} for mode=${reqMode} (VDD target)`);
       displayId = '';
     }
-    writeRenderLog(`MOUNT mode=${reqMode} useVdd=${wantVdd ? 1 : 0} customScreenMode=${wantExclusive ? 3 : 0} display_id=${displayId || '-'} hdr=${opts.hdr ? 1 : 0}`);
+    writeRenderLog(`MOUNT mode=${reqMode} useVdd=${wantVdd ? 1 : 0} customScreenMode=${customScreenMode} display_id=${displayId || '-'} hdr=${opts.hdr ? 1 : 0}`);
     const hwnd = hwndToHex(w.getNativeWindowHandle());
     renderHostHwnd = hwnd;
     const slot = opts.slot || { x: 0, y: 0, w: 320, h: 180 };
@@ -3099,11 +3107,12 @@ function registerIpc() {
     if (resW > 0 && resH > 0) args.push('--width', String(Math.round(resW)), '--height', String(Math.round(resH)));
     if (resFps > 0) args.push('--fps', String(Math.round(resFps)));
     /* 0.7-C C1：官方 display_device 路径 —— useVdd=1 由主机会话按需创建/销毁虚拟屏；display_name=<device_id> 指定物理屏。
-       0.7-D D3：独占两档再下 --custom-screen-mode 3（smcore /launch 追加 customScreenMode=3）；
-       exclusive 走 VDD（useVdd=1），physlock 走物理屏（display-id），普通两档绝不带 3。 */
+       0.7-D D3 / 0.7-D-R E1/E4：--custom-screen-mode 3=ensure_only_display（physlock/exclusive 独占两档）、
+       4=ensure_secondary（extend 扩展虚拟屏：显式物理主屏 + VDD 副屏）；物理普通档不带（customScreenMode=0）。
+       exclusive/extend 走 VDD（useVdd=1），physlock 走物理屏（display-id）。 */
     if (wantVdd) args.push('--use-vdd', '1');
     if (displayId) args.push('--display-id', displayId);
-    if (wantExclusive) args.push('--custom-screen-mode', '3');
+    if (customScreenMode) args.push('--custom-screen-mode', String(customScreenMode));
 
     /* 带宽平分（设备内）：总预算 ÷ 本设备屏数，主进程算好再传给 smcore。
      * 只按屏数平分，不做多设备动态调整——动态调整必须重挂，会直接断流。
@@ -4463,7 +4472,7 @@ const VDD_DEFAULT_MODE = { width: 2560, height: 1440, hz: 60 };
 let vddArmed = null; // { host, detail }：只在 prepare 成功之后置位，restore 成功之后清空
 
 function vddWanted(opts) {
-  /* 0.7-D D3：extend 和 exclusive 都走官方 VDD 路径（useVdd=1）；physlock 不走 VDD；physical 不走。 */
+  /* 0.7-D D3 / 0.7-D-R E1：extend（customScreenMode=4）和 exclusive（customScreenMode=3）都走官方 VDD 路径（useVdd=1）；physlock 不走 VDD；physical 不走。 */
   return !!opts && (opts.mode === 'extend' || opts.mode === 'exclusive' ||
     opts.vddMode === 'extend' || opts.vddMode === 'exclusive');
 }

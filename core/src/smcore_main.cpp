@@ -256,9 +256,13 @@ static long long g_codecCapsAge = 0;
    跟随被控端的宽高/刷新率已由主进程从 /displays（is_primary=true 屏的 current_mode）解好，按普通 --width/--height/--fps 传入。 */
 static int g_useVdd = 0;
 static std::string g_displayId;
-/* 0.7-D D3：--custom-screen-mode 3 = 官方 device_prep_e::ensure_only_display（主机 nvhttp.cpp:241
-   customScreenMode → parsed_config.cpp:334-354 resolve_device_prep；VDD 目标由 to_vdd_prep 映射为
-   vdd_prep_e::display_off）。只接受整数 3；0/默认 = 不发，沿用主机配置。绝不发 display_off 字面值。 */
+/* 0.7-D D3 / 0.7-D-R E2：--custom-screen-mode 只接受官方 device_prep_e 整数：
+   3 = ensure_only_display（独占两档：物理独占/虚拟独占；主机 nvhttp.cpp:241 customScreenMode →
+       parsed_config.cpp:334-354 resolve_device_prep；VDD 目标由 to_vdd_prep 映射 vdd_prep_e::display_off）；
+   4 = ensure_secondary（扩展虚拟屏：显式把原物理主屏放第一组、其余物理屏随后、VDD 作副屏；
+       VDD 目标由 to_vdd_prep(ensure_secondary) 映射 vdd_prep_e::vdd_as_secondary，
+       不再发 0/no_operation 依赖 Windows 记住的旧拓扑）。
+   0/默认 = 不发，沿用主机配置；其它值（含 2）退出码 2。绝不发 display_off 字面值。 */
 static int g_customScreenMode = 0;
 /* BuildVideoFormatMask 定义在 StartStream 之后（注释在 T06 那一段），这里先声明，
    让 StartStream 里的顺序选档能复用同一张掩码表，别复制一份。 */
@@ -3926,14 +3930,16 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                                    /* 0.7-C C1：官方 display_device 路径参数（主机 nvhttp.cpp:241/277-280） */
                                    (g_useVdd ? "&useVdd=1" : "") +
                                    (g_displayId.empty() ? "" : ("&display_name=" + UrlEncode(g_displayId))) +
-                                   /* 0.7-D D3：只发整数 3（ensure_only_display）；不是独占就不带，沿用主机配置 */
-                                   ((g_customScreenMode == 3) ? "&customScreenMode=3" : "") +
+                                   /* 0.7-D D3 / 0.7-D-R E2：按真实值发 3（ensure_only_display，独占两档）
+                                      或 4（ensure_secondary，扩展虚拟屏）；0/未指定就不带，沿用主机配置 */
+                                   ((g_customScreenMode == 3 || g_customScreenMode == 4)
+                                        ? ("&customScreenMode=" + std::to_string(g_customScreenMode)) : "") +
                                    /* 0.7-D D5：hdrMode=1/0 写 session.enable_hdr（主机 nvhttp.cpp:214），
                                       主机的 hdr_prep=automatic 再决定目标屏 HDR 开关并会话结束还原。
                                       hdrLaunch 取最终 videoFormats 的 10-bit 位：编码自动降级到 H.264 8-bit 时同步为 0。 */
                                    (hdrLaunch ? "&hdrMode=1" : "&hdrMode=0");
     std::printf("LAUNCH params useVdd=%d display_id=\"%s\" customScreenMode=%d hdrMode=%d mode=%dx%dx%d fps=%d\n",
-                g_useVdd, g_displayId.c_str(), (g_customScreenMode == 3) ? 3 : 0, hdrLaunch ? 1 : 0,
+                g_useVdd, g_displayId.c_str(), g_customScreenMode, hdrLaunch ? 1 : 0,
                 width, height, fps, fps);
     std::fflush(stdout);
 
@@ -4318,11 +4324,11 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--display-id")) g_displayId = next();
         else if (!std::strcmp(a, "--custom-screen-mode")) {
             const int v = std::atoi(next().c_str());
-            if (v != 3) {
-                std::printf("--custom-screen-mode 只接受 3（ensure_only_display）；不发这个参数 = 沿用主机配置\n");
+            if (v != 3 && v != 4) {
+                std::printf("--custom-screen-mode 只接受 3（ensure_only_display，独占两档）或 4（ensure_secondary，扩展虚拟屏）；不发这个参数 = 沿用主机配置\n");
                 return 2;
             }
-            g_customScreenMode = 3;
+            g_customScreenMode = v;
         }
         else if (!std::strcmp(a, "--color")) colorBits = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--hdr")) wantHdr = (next() == "on");
@@ -4395,7 +4401,7 @@ int main(int argc, char** argv) {
                         "                 [--codec-caps-cache 0xNNNN]  主机不报 codecModes 时的兜底值（主进程按指纹存的）\n"
                         "                 [--use-vdd 1]  走官方 display_device 虚拟屏路径（/launch 追加 useVdd=1，按会话创建/销毁）\n"
                         "                 [--display-id <device_id>]  走官方 display_name=<device_id> 指定物理屏（来自 /displays）\n"
-                        "                 [--custom-screen-mode 3]  官方 device_prep=ensure_only_display（/launch 追加 customScreenMode=3；VDD 目标由主机映射 display_off）\n"
+                        "                 [--custom-screen-mode 3|4]  官方 device_prep：3=ensure_only_display（独占两档；VDD 目标由主机映射 display_off）；4=ensure_secondary（扩展虚拟屏；VDD 目标由主机映射 vdd_as_secondary，显式物理主屏+VDD 副屏）\n"
                         "                 [--hdr on|off]  开 HDR 时请求 10-bit 编码并在 /launch 追加 hdrMode=1（关闭发 hdrMode=0；目标屏 HDR 由主机 hdr_prep=automatic 处理）\n"
                         "                 （跟随被控端由主进程按 /displays is_primary=true 屏的 current_mode 解析后传 --width/--height/--fps）\n"
                         "  --state 配对后拿主机的 sunshine_state.json 比对本机证书指纹\n"

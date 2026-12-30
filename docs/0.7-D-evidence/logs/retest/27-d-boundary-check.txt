@@ -1,0 +1,34 @@
+=== 0.7-D-R boundary check @ 2026-12-30T12:54:01.3362258+08:00 ===
+=== client repo (baseline before 0.7-D-R commit) ===
+HEAD=959a547ce0c8e5039f3f5cf33a837e8c6ae90609
+branch=main
+pkg.version=0.6.4-beta.2
+buildVersion="buildVersion": "0.6.4.2",
+smcore.exe exists=True size=1370624 mtime=2026-12-30 12:36:34 sha256=CEB77F4D33EF35543FCA01E25DC17765CBA065EA88E7C95101DD922F89E5CBD8
+smcore tracked in git: 0 files (build artifacts not in repo)
+=== smcore --custom-screen-mode rejection check ===
+exit=2 out=--custom-screen-mode 只接受 3（ensure_only_display，独占两档）或 4（ensure_secondary，扩展虚拟屏）；不发这个参数 = 沿用主机配置
+accepted values per source: 3 (ensure_only_display) and 4 (ensure_secondary); 2/5 exit code 2 (self-tested)
+=== submodule status (7 pre-existing changes expected) ===
+  M src/AudioStream.c
+  M src/Connection.c
+  M src/ControlStream.c
+  M src/Limelight.h
+  M src/RtpAudioQueue.c
+  M src/RtpAudioQueue.h
+  M src/RtspConnection.c
+submodule_changed_count=7
+=== host repo D:\dev_fork\Sunshine-Foundation (read-only) ===
+host_head=f576570037cdab0b4755eac6b96e03a451a9bf55
+host_status_lines=0
+=== old /sml/vdd runtime calls in evidence logs + app log ===
+old_sml_vdd_hits_retest=0
+old_sml_vdd_hits_applog=0
+=== evidence/ignore checks ===
+tracked_0.7-D-evidence_files_before=143 (original 143 retained, git status shows only new retest dirs)
+retest_log_files=0 (none require .gitignore exception; check-ignore rc=1 no match; all retest evidence are .txt/.json/.png)
+retest_logs_total_files=162
+retest_screens_total_files=13
+=== no version/tag/bundle changes ===
+version/buildVersion unchanged (0.6.4-beta.2 / 0.6.4.2); no dist/bundle created; no new tag pushed
+push method: git push origin main (no --force / --force-with-lease)

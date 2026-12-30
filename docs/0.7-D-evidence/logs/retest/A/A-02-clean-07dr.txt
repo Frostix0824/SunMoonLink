@@ -1,0 +1,81 @@
+[2026-12-30T12:51:31.1966065+08:00] clean start host=PC-20260803HECV
+[2026-12-30T12:51:31.1998338+08:00] ### kill client/service processes
+[2026-12-30T12:51:33.2121264+08:00] uninstaller not present
+[2026-12-30T12:51:33.2124132+08:00] ### stop+delete services
+[SC] ControlService FAILED 1062:
+
+The service has not been started.
+
+[SC] DeleteService SUCCESS
+service SMLVddAssistant absent
+
+[2026-12-30T12:51:35.2499530+08:00] ### remove Zako VDD PnP devices
+removing ROOT\DISPLAY\0000 hwid=Root\ZakoVDD
+Microsoft PnP Utility
+
+Removing device:          ROOT\DISPLAY\0000
+Device removed successfully.
+
+rc=0
+
+Status  ProblemCode FriendlyName                       InstanceId
+------  ----------- ------------                       ----------
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+
+
+
+[2026-12-30T12:51:39.3492700+08:00] ### remove Zako driver packages
+found oem7.inf
+Microsoft PnP Utility
+
+Driver package deleted successfully.
+delete oem7.inf rc=0
+
+[2026-12-30T12:51:39.4731540+08:00] ### remove VDD dir and registry keys
+The operation completed successfully.
+
+The operation completed successfully.
+
+ERROR: The system was unable to find the specified registry key or value.
+
+[2026-12-30T12:51:39.5107295+08:00] ### remove leftover SunMoonLink dirs
+WARN C:\Program Files\SunMoonLink : Access to the path 'C:\Program Files\SunMoonLink\config\local-auth.token' is denied.
+C:\Program Files\SunMoonLink exists=True
+C:\ProgramData\SunMoonLink exists=False
+C:\Users\Administrator\AppData\Local\SunMoonLink exists=False
+C:\Users\Administrator\AppData\Roaming\SunMoonLink exists=False
+
+[2026-12-30T12:51:39.6997083+08:00] ### remove firewall rules
+
+Deleted 1 rule(s).
+Ok.
+
+
+Deleted 1 rule(s).
+Ok.
+
+
+[2026-12-30T12:51:39.7840638+08:00] ### final verification
+services:
+
+PnpDisplay:
+
+Status  FriendlyName                       InstanceId
+------  ------------                       ----------
+Unknown AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK      AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK      GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+
+
+driver store matches:
+reg query:
+ERROR: The system was unable to find the specified registry key or value.
+ERROR: The system was unable to find the specified registry key or value.
+screen \\.\DISPLAY1 primary=True 2560x1440 @ 0,0
+
+[2026-12-30T12:51:56.4850916+08:00] ### post-force-delete verification
+ProgramFiles_SunMoonLink exists=False
+services: []
+firewall rules SunMoonLink: []

@@ -4464,8 +4464,9 @@ async function videoMount(tab, opt){
   const screens = 1;
   /* 0.7-C C1：扩展虚拟屏走官方 display_device（主进程现读 /displays.vdd 后下 --use-vdd 1）；
      物理屏按 /displays 的 device_id 走官方 launch display_name（tb.screen 即 device_id）。
-     0.7-D D3：显示方式原样透传 main（physical/extend/physlock/exclusive），由 main 翻成
-     --use-vdd / --display-id / --custom-screen-mode 3；extend/exclusive 不带 displayId。 */
+     0.7-D D3 / 0.7-D-R E4：显示方式原样透传 main（physical/extend/physlock/exclusive），由 main 翻成
+     --use-vdd / --display-id / --custom-screen-mode（3=独占两档 ensure_only_display；4=扩展虚拟屏 ensure_secondary）；
+     extend/exclusive 不带 displayId。 */
   const tbMode = normMode(tb.mode || S.mode);
   const optAsk = { mode: tbMode };
   if((tbMode === 'physical' || tbMode === 'physlock') && tb.screen) optAsk.displayId = String(tb.screen);
