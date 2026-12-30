@@ -1,0 +1,205 @@
+== host audio unit tests on sml-base HEAD 23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff ==
+--- audio_devices_unit_tests exit=0 ---
+Running main() from D:/dev_fork/Sunshine-Foundation/third-party/googletest/googletest/src/gtest_main.cc
+[==========] Running 32 tests from 3 test suites.
+[----------] Global test environment set-up.
+[----------] 24 tests from AudioDevices
+[ RUN      ] AudioDevices.FormFactorWords
+[       OK ] AudioDevices.FormFactorWords (0 ms)
+[ RUN      ] AudioDevices.StateWords
+[       OK ] AudioDevices.StateWords (0 ms)
+[ RUN      ] AudioDevices.VbCableIsRecognisedByAdapterName
+[       OK ] AudioDevices.VbCableIsRecognisedByAdapterName (0 ms)
+[ RUN      ] AudioDevices.VbCableIsRecognisedByFriendlyNameWhenTheAdapterIsUnknown
+[       OK ] AudioDevices.VbCableIsRecognisedByFriendlyNameWhenTheAdapterIsUnknown (0 ms)
+[ RUN      ] AudioDevices.OtherVbAudioProductsAreNotTheMicrophoneCable
+[       OK ] AudioDevices.OtherVbAudioProductsAreNotTheMicrophoneCable (0 ms)
+[ RUN      ] AudioDevices.SteamAndOwnMicrophoneAreFlagged
+[       OK ] AudioDevices.SteamAndOwnMicrophoneAreFlagged (0 ms)
+[ RUN      ] AudioDevices.VbCableStateMissingWhenNoEndpoint
+[       OK ] AudioDevices.VbCableStateMissingWhenNoEndpoint (0 ms)
+[ RUN      ] AudioDevices.VbCableStateReadyWhenBothSidesAreActive
+[       OK ] AudioDevices.VbCableStateReadyWhenBothSidesAreActive (0 ms)
+[ RUN      ] AudioDevices.VbCableIsReadyWithEitherTwoOrThreeEndpoints
+[       OK ] AudioDevices.VbCableIsReadyWithEitherTwoOrThreeEndpoints (0 ms)
+[ RUN      ] AudioDevices.VbCableStatePartialWhenOneSideIsUsable
+[       OK ] AudioDevices.VbCableStatePartialWhenOneSideIsUsable (0 ms)
+[ RUN      ] AudioDevices.VbCableStateUnavailableWhenNothingIsUsable
+[       OK ] AudioDevices.VbCableStateUnavailableWhenNothingIsUsable (0 ms)
+[ RUN      ] AudioDevices.RememberedVbCableEndpointsAreUnavailableNotInstalled
+[       OK ] AudioDevices.RememberedVbCableEndpointsAreUnavailableNotInstalled (0 ms)
+[ RUN      ] AudioDevices.DriverNodeIsRecognisedByItsName
+[       OK ] AudioDevices.DriverNodeIsRecognisedByItsName (0 ms)
+[ RUN      ] AudioDevices.InstalledButDisabledDriverIsDisabledNotMissing
+[       OK ] AudioDevices.InstalledButDisabledDriverIsDisabledNotMissing (0 ms)
+[ RUN      ] AudioDevices.DisabledDriverWithoutAnyEndpointIsStillDisabled
+[       OK ] AudioDevices.DisabledDriverWithoutAnyEndpointIsStillDisabled (0 ms)
+[ RUN      ] AudioDevices.NoDriverInTheDeviceTreeMeansNotInstalledEvenWithRememberedEndpoints
+[       OK ] AudioDevices.NoDriverInTheDeviceTreeMeansNotInstalledEvenWithRememberedEndpoints (0 ms)
+[ RUN      ] AudioDevices.EnabledDriverWithNothingUsableIsUnavailable
+[       OK ] AudioDevices.EnabledDriverWithNothingUsableIsUnavailable (0 ms)
+[ RUN      ] AudioDevices.UsableEndpointsDecideEvenWhenTheDriverReadsDisabled
+[       OK ] AudioDevices.UsableEndpointsDecideEvenWhenTheDriverReadsDisabled (0 ms)
+[ RUN      ] AudioDevices.ReadyDriverAndEndpointsAreReady
+[       OK ] AudioDevices.ReadyDriverAndEndpointsAreReady (0 ms)
+[ RUN      ] AudioDevices.VbCablePrefersTheActiveEndpointWhenASideIsListedTwice
+[       OK ] AudioDevices.VbCablePrefersTheActiveEndpointWhenASideIsListedTwice (0 ms)
+[ RUN      ] AudioDevices.JsonSplitsDirectionsAndPutsTheDefaultFirst
+[       OK ] AudioDevices.JsonSplitsDirectionsAndPutsTheDefaultFirst (0 ms)
+[ RUN      ] AudioDevices.JsonCarriesTheVbCableSummary
+[       OK ] AudioDevices.JsonCarriesTheVbCableSummary (0 ms)
+[ RUN      ] AudioDevices.JsonKeepsNamesAsGiven
+[       OK ] AudioDevices.JsonKeepsNamesAsGiven (0 ms)
+[ RUN      ] AudioDevices.UnsupportedPlatformIsAnAnswerNotAnError
+[       OK ] AudioDevices.UnsupportedPlatformIsAnAnswerNotAnError (0 ms)
+[----------] 24 tests from AudioDevices (0 ms total)
+
+[----------] 3 tests from AudioDevicesIdText
+[ RUN      ] AudioDevicesIdText.EndpointIdsAreRecognisedNamesAreNot
+[       OK ] AudioDevicesIdText.EndpointIdsAreRecognisedNamesAreNot (0 ms)
+[ RUN      ] AudioDevicesIdText.OnlyOutputsCountAsVirtualOutputs
+[       OK ] AudioDevicesIdText.OnlyOutputsCountAsVirtualOutputs (0 ms)
+[ RUN      ] AudioDevicesIdText.ChineseWindowsNamesStillClassify
+[       OK ] AudioDevicesIdText.ChineseWindowsNamesStillClassify (0 ms)
+[----------] 3 tests from AudioDevicesIdText (0 ms total)
+
+[----------] 5 tests from AudioDevicesDefaultOutput
+[ RUN      ] AudioDevicesDefaultOutput.ADefaultActiveDeviceIsPresent
+[       OK ] AudioDevicesDefaultOutput.ADefaultActiveDeviceIsPresent (0 ms)
+[ RUN      ] AudioDevicesDefaultOutput.NoPlaybackDeviceAtAllIsSaidAsSuch
+[       OK ] AudioDevicesDefaultOutput.NoPlaybackDeviceAtAllIsSaidAsSuch (0 ms)
+[ RUN      ] AudioDevicesDefaultOutput.DevicesThatAreDisabledOrUnpluggedDoNotCount
+[       OK ] AudioDevicesDefaultOutput.DevicesThatAreDisabledOrUnpluggedDoNotCount (0 ms)
+[ RUN      ] AudioDevicesDefaultOutput.EndpointsWindowsOnlyRemembersAreNotDevices
+[       OK ] AudioDevicesDefaultOutput.EndpointsWindowsOnlyRemembersAreNotDevices (0 ms)
+[ RUN      ] AudioDevicesDefaultOutput.ASystemWithoutTheListHasNothingToSay
+[       OK ] AudioDevicesDefaultOutput.ASystemWithoutTheListHasNothingToSay (0 ms)
+[----------] 5 tests from AudioDevicesDefaultOutput (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 32 tests from 3 test suites ran. (0 ms total)
+[  PASSED  ] 32 tests.
+--- audio_sink_plan_unit_tests exit=0 ---
+Running main() from D:/dev_fork/Sunshine-Foundation/third-party/googletest/googletest/src/gtest_main.cc
+[==========] Running 13 tests from 3 test suites.
+[----------] Global test environment set-up.
+[----------] 4 tests from AudioSinkPlanTarget
+[ RUN      ] AudioSinkPlanTarget.NothingConfiguredUsesSteam
+[       OK ] AudioSinkPlanTarget.NothingConfiguredUsesSteam (0 ms)
+[ RUN      ] AudioSinkPlanTarget.ConfiguredVirtualSinkWins
+[       OK ] AudioSinkPlanTarget.ConfiguredVirtualSinkWins (0 ms)
+[ RUN      ] AudioSinkPlanTarget.CapturedVirtualDeviceCarriesTheStream
+[       OK ] AudioSinkPlanTarget.CapturedVirtualDeviceCarriesTheStream (0 ms)
+[ RUN      ] AudioSinkPlanTarget.CapturedPhysicalDeviceDoesNotChangeTheVirtualDevice
+[       OK ] AudioSinkPlanTarget.CapturedPhysicalDeviceDoesNotChangeTheVirtualDevice (0 ms)
+[----------] 4 tests from AudioSinkPlanTarget (0 ms total)
+
+[----------] 6 tests from AudioSinkPlanLayout
+[ RUN      ] AudioSinkPlanLayout.LadderGoesDownToStereo
+[       OK ] AudioSinkPlanLayout.LadderGoesDownToStereo (0 ms)
+[ RUN      ] AudioSinkPlanLayout.UnusualCountsStillEndWithStereo
+[       OK ] AudioSinkPlanLayout.UnusualCountsStillEndWithStereo (0 ms)
+[ RUN      ] AudioSinkPlanLayout.FullSupportKeepsTheRequestedLayout
+[       OK ] AudioSinkPlanLayout.FullSupportKeepsTheRequestedLayout (0 ms)
+[ RUN      ] AudioSinkPlanLayout.DeviceWithoutSevenOneStepsDownToFiveOne
+[       OK ] AudioSinkPlanLayout.DeviceWithoutSevenOneStepsDownToFiveOne (0 ms)
+[ RUN      ] AudioSinkPlanLayout.StereoOnlyDeviceGetsStereo
+[       OK ] AudioSinkPlanLayout.StereoOnlyDeviceGetsStereo (0 ms)
+[ RUN      ] AudioSinkPlanLayout.NoAnswerAtAllFallsBackToStereo
+[       OK ] AudioSinkPlanLayout.NoAnswerAtAllFallsBackToStereo (0 ms)
+[----------] 6 tests from AudioSinkPlanLayout (0 ms total)
+
+[----------] 3 tests from AudioSinkPlanFormats
+[ RUN      ] AudioSinkPlanFormats.WantedDepthComesFirstThenTheNearest
+[       OK ] AudioSinkPlanFormats.WantedDepthComesFirstThenTheNearest (0 ms)
+[ RUN      ] AudioSinkPlanFormats.DeviceWithoutTheWantedDepthStillGetsTheOthers
+[       OK ] AudioSinkPlanFormats.DeviceWithoutTheWantedDepthStillGetsTheOthers (0 ms)
+[ RUN      ] AudioSinkPlanFormats.NoPreferenceKeepsTheListOrder
+[       OK ] AudioSinkPlanFormats.NoPreferenceKeepsTheListOrder (0 ms)
+[----------] 3 tests from AudioSinkPlanFormats (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 13 tests from 3 test suites ran. (0 ms total)
+[  PASSED  ] 13 tests.
+--- audio_default_wait_unit_tests exit=0 ---
+Running main() from D:/dev_fork/Sunshine-Foundation/third-party/googletest/googletest/src/gtest_main.cc
+[==========] Running 13 tests from 5 test suites.
+[----------] Global test environment set-up.
+[----------] 3 tests from AudioDefaultWaitOnce
+[ RUN      ] AudioDefaultWaitOnce.EachReasonIsSaidOncePerSession
+[       OK ] AudioDefaultWaitOnce.EachReasonIsSaidOncePerSession (0 ms)
+[ RUN      ] AudioDefaultWaitOnce.ANewSessionSaysItAgain
+[       OK ] AudioDefaultWaitOnce.ANewSessionSaysItAgain (0 ms)
+[ RUN      ] AudioDefaultWaitOnce.ManyThreadsAskingStillSayItOnce
+[       OK ] AudioDefaultWaitOnce.ManyThreadsAskingStillSayItOnce (0 ms)
+[----------] 3 tests from AudioDefaultWaitOnce (0 ms total)
+
+[----------] 2 tests from AudioDefaultWaitGate
+[ RUN      ] AudioDefaultWaitGate.ASignalBeforeTheWaitIsKept
+[       OK ] AudioDefaultWaitGate.ASignalBeforeTheWaitIsKept (5 ms)
+[ RUN      ] AudioDefaultWaitGate.ASignalFromAnotherThreadEndsTheWaitEarly
+[       OK ] AudioDefaultWaitGate.ASignalFromAnotherThreadEndsTheWaitEarly (20 ms)
+[----------] 2 tests from AudioDefaultWaitGate (26 ms total)
+
+[----------] 4 tests from AudioDefaultWaitUntilPresent
+[ RUN      ] AudioDefaultWaitUntilPresent.ReturnsAtOnceWhenADeviceIsThere
+[       OK ] AudioDefaultWaitUntilPresent.ReturnsAtOnceWhenADeviceIsThere (0 ms)
+[ RUN      ] AudioDefaultWaitUntilPresent.WaitsUntilTheDeviceAppears
+[       OK ] AudioDefaultWaitUntilPresent.WaitsUntilTheDeviceAppears (0 ms)
+[ RUN      ] AudioDefaultWaitUntilPresent.TheEndOfTheStreamEndsTheWait
+[       OK ] AudioDefaultWaitUntilPresent.TheEndOfTheStreamEndsTheWait (0 ms)
+[ RUN      ] AudioDefaultWaitUntilPresent.ADeviceThatArrivesWithTheNotificationStartsAtOnce
+[       OK ] AudioDefaultWaitUntilPresent.ADeviceThatArrivesWithTheNotificationStartsAtOnce (30 ms)
+[----------] 4 tests from AudioDefaultWaitUntilPresent (30 ms total)
+
+[----------] 3 tests from AudioDefaultWaitSink
+[ RUN      ] AudioDefaultWaitSink.SinkInformationIsReadWhenTheDeviceAppears
+[       OK ] AudioDefaultWaitSink.SinkInformationIsReadWhenTheDeviceAppears (0 ms)
+[ RUN      ] AudioDefaultWaitSink.ASinkReadThatFailsRightAfterTheDeviceAppearedIsTriedAgain
+[       OK ] AudioDefaultWaitSink.ASinkReadThatFailsRightAfterTheDeviceAppearedIsTriedAgain (0 ms)
+[ RUN      ] AudioDefaultWaitSink.NoDeviceAndTheStreamEndsGivesNothing
+[       OK ] AudioDefaultWaitSink.NoDeviceAndTheStreamEndsGivesNothing (0 ms)
+[----------] 3 tests from AudioDefaultWaitSink (0 ms total)
+
+[----------] 1 test from AudioDefaultWaitClassify
+[ RUN      ] AudioDefaultWaitClassify.WhyThereIsNoDefault
+[       OK ] AudioDefaultWaitClassify.WhyThereIsNoDefault (0 ms)
+[----------] 1 test from AudioDefaultWaitClassify (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 13 tests from 5 test suites ran. (57 ms total)
+[  PASSED  ] 13 tests.
+--- audio_sink_switch_unit_tests exit=0 ---
+Running main() from D:/dev_fork/Sunshine-Foundation/third-party/googletest/googletest/src/gtest_main.cc
+[==========] Running 12 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 12 tests from AudioSinkSwitch
+[ RUN      ] AudioSinkSwitch.StartWithHostAudioTrueThenMuteAndRestoreOnRuntimeToggle
+[       OK ] AudioSinkSwitch.StartWithHostAudioTrueThenMuteAndRestoreOnRuntimeToggle (0 ms)
+[ RUN      ] AudioSinkSwitch.StartWithHostAudioTrueMuteMidStreamThenRestoreAtStreamEnd
+[       OK ] AudioSinkSwitch.StartWithHostAudioTrueMuteMidStreamThenRestoreAtStreamEnd (0 ms)
+[ RUN      ] AudioSinkSwitch.StartWithHostAudioFalseThenUnmuteAndRemuteAndRestoreAtStreamEnd
+[       OK ] AudioSinkSwitch.StartWithHostAudioFalseThenUnmuteAndRemuteAndRestoreAtStreamEnd (0 ms)
+[ RUN      ] AudioSinkSwitch.KeepSinkDefaultPreservesPreStreamOriginalAcrossToggles
+[       OK ] AudioSinkSwitch.KeepSinkDefaultPreservesPreStreamOriginalAcrossToggles (0 ms)
+[ RUN      ] AudioSinkSwitch.FailedVirtualSwitchDoesNotMarkRestoreSink
+[       OK ] AudioSinkSwitch.FailedVirtualSwitchDoesNotMarkRestoreSink (0 ms)
+[ RUN      ] AudioSinkSwitch.RespectsUserDefaultChangeOnRuntimeUnmute
+[       OK ] AudioSinkSwitch.RespectsUserDefaultChangeOnRuntimeUnmute (0 ms)
+[ RUN      ] AudioSinkSwitch.FallbackPlatformWithoutOwnershipRestoreSwitchesBothDirections
+[       OK ] AudioSinkSwitch.FallbackPlatformWithoutOwnershipRestoreSwitchesBothDirections (0 ms)
+[ RUN      ] AudioSinkSwitch.PendingRestoreKeepsTheAssignmentUntilTheDeviceReturns
+[       OK ] AudioSinkSwitch.PendingRestoreKeepsTheAssignmentUntilTheDeviceReturns (0 ms)
+[ RUN      ] AudioSinkSwitch.NewStreamTakesOverPendingRestoreAndKeepsTheTrueOriginal
+[       OK ] AudioSinkSwitch.NewStreamTakesOverPendingRestoreAndKeepsTheTrueOriginal (0 ms)
+[ RUN      ] AudioSinkSwitch.PendingRestoreDoesNotFightAUserChoice
+[       OK ] AudioSinkSwitch.PendingRestoreDoesNotFightAUserChoice (0 ms)
+[ RUN      ] AudioSinkSwitch.StreamOnThePendingSinkKeepsTheTrueOriginalWithKeepSinkDefaultOff
+[       OK ] AudioSinkSwitch.StreamOnThePendingSinkKeepsTheTrueOriginalWithKeepSinkDefaultOff (0 ms)
+[ RUN      ] AudioSinkSwitch.FailedTakeOverKeepsThePendingRestore
+[       OK ] AudioSinkSwitch.FailedTakeOverKeepsThePendingRestore (0 ms)
+[----------] 12 tests from AudioSinkSwitch (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 12 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 12 tests.

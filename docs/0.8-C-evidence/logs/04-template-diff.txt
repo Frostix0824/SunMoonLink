@@ -1,0 +1,13 @@
+diff --git a/host/config-template/sunshine.conf b/host/config-template/sunshine.conf
+index 4917214..411bbab 100644
+--- a/host/config-template/sunshine.conf
++++ b/host/config-template/sunshine.conf
+@@ -20,3 +20,8 @@ virtual_sink =
+ stream_audio = true
+ # FEC 冗余比例（0..255）：默认 20，不动
+ fec_percentage = 20
++# 0.8-C：FEC 自动档两键（默认值与主机 src/config.cpp 一致；只入模板，不改行为）
++# FEC 自动调节开关（true/false，布尔）：默认 false，关闭时固定用 fec_percentage
++fec_auto = false
++# FEC 自动调节上限百分比（0..100）：默认 50，仅 fec_auto=true 时生效
++fec_auto_max_percentage = 50

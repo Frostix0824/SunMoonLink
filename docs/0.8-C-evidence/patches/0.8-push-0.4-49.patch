@@ -1,0 +1,185 @@
+From 11fd9e05744f15249152ff0e064de3fe7e321dda Mon Sep 17 00:00:00 2001
+From: Frostix <frostix0824@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 20:27:20 +0800
+Subject: [PATCH] =?UTF-8?q?0.4-49:=20=E8=BF=98=E5=8E=9F=E5=88=A4=E6=8D=AE?=
+ =?UTF-8?q?=E5=8C=BA=E5=88=86=E8=AE=BE=E5=A4=87=E6=B6=88=E5=A4=B1=E4=B8=8E?=
+ =?UTF-8?q?=E7=94=A8=E6=88=B7=E6=94=B9=E8=B5=B0=EF=BC=8C=E8=AE=BE=E5=90=8E?=
+ =?UTF-8?q?=E5=9B=9E=E8=AF=BB=E7=A1=AE=E8=AE=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Adapted for upstream: keeps only the 0.4-49 restore criteria and readback logic. Drops the fork's failure_reason/failed_any/endpoint_display_name logging scaffold from 0.4-48; logs print the raw device id via to_utf8. Does not carry 06f/06h/06i self-heal or instrumentation.
+---
+ src/platform/windows/audio.cpp | 125 +++++++++++++++++++++++++++++++--
+ 1 file changed, 119 insertions(+), 6 deletions(-)
+
+diff --git a/src/platform/windows/audio.cpp b/src/platform/windows/audio.cpp
+index 15b09626..bdb60de7 100644
+--- a/src/platform/windows/audio.cpp
++++ b/src/platform/windows/audio.cpp
+@@ -1407,11 +1407,56 @@ namespace platf::audio {
+     }
+ 
+   private:
++    /**
++     * @brief Raw DEVICE_STATE_* word of a playback endpoint; nullopt when the endpoint is not enumerable.
++     */
++    std::optional<DWORD>
++    endpoint_state(const std::wstring &device_id) {
++      if (device_id.empty() || !device_enum) {
++        return std::nullopt;
++      }
++      device_t device;
++      if (FAILED(device_enum->GetDevice(device_id.c_str(), &device)) || !device) {
++        return std::nullopt;
++      }
++      DWORD state = 0;
++      if (FAILED(device->GetState(&state))) {
++        return std::nullopt;
++      }
++      return state;
++    }
++
++    /**
++     * @brief Whether an endpoint can actually take the default role. Only exactly DEVICE_STATE_ACTIVE (0x1)
++     *        counts: a disabled endpoint can still read back as 0x10000001 (the ACTIVE bit next to an unknown
++     *        high bit), accepts SetDefaultEndpoint with S_OK and stays where it was.
++     */
++    bool
++    endpoint_active(const std::wstring &device_id) {
++      auto state = endpoint_state(device_id);
++      return state && *state == DEVICE_STATE_ACTIVE;
++    }
++
++    std::string
++    endpoint_state_text(const std::wstring &device_id) {
++      auto state = endpoint_state(device_id);
++      if (!state) {
++        return "missing"s;
++      }
++      if (*state == DEVICE_STATE_ACTIVE) {
++        return "active"s;
++      }
++      return "state=0x"s + std::string { util::hex(*state).to_string_view() };
++    }
++
+     /**
+      * @brief Move the default roles that still point at the assigned sink back to their originals.
+-     *        A role whose original device is away (the display it is attached to is off, it is unplugged)
+-     *        stays on the assigned sink and the whole assignment is kept, so the attempt triggered by
+-     *        the device coming back can finish the restore.
++     *        A role is only left to the user when its default was moved to another live device while our sink
++     *        and the original device are both still usable. Any other mismatch (the original disabled or gone,
++     *        our sink gone and Windows having moved the roles to a fallback, a default unreadable) is a state
++     *        transition: the role waits and the whole assignment is kept, so the device event that brings the
++     *        endpoints back can finish the restore. A successful SetDefaultEndpoint only counts after a
++     *        readback confirms the default really is the original device again.
+      * @pre `assigned_sink_mutex` is held.
+      * @param retry True for an attempt triggered by a device event: a failure is expected then and logged quietly.
+      * @return True when nothing is left to restore.
+@@ -1420,6 +1465,10 @@ namespace platf::audio {
+     restore_locked(bool retry) {
+       bool restored_any {};
+       bool waiting_for_device {};
++      bool user_moved_any {};
++      // Whether our own sink is still usable decides how a role that is not on it is read: with our sink
++      // gone Windows moved the roles to a fallback by itself, which is a state transition, not a user choice.
++      const bool assigned_sink_active = endpoint_active(*assigned_sink_device_id);
+       for (int role = 0; role < (int) ERole_enum_count; ++role) {
+         auto current_device_id = default_device_id_for_role(role);
+         if (!current_device_id) {
+@@ -1427,13 +1476,41 @@ namespace platf::audio {
+           waiting_for_device = true;
+           continue;
+         }
+-        // the user moved this role elsewhere: it is theirs now
++
++        const auto &original_device_id = original_default_device_roles[role];
++        if (!original_device_id || *original_device_id == *assigned_sink_device_id) {
++          continue;
++        }
++
++        // Already back on its original device (for instance Windows moved it back when the device returned).
++        if (*current_device_id == *original_device_id) {
++          restored_any = true;
++          continue;
++        }
++
++        const bool original_active = endpoint_active(*original_device_id);
++
++        // the user moved this role elsewhere: it is theirs now, but only when it really was the user
+         if (*current_device_id != *assigned_sink_device_id) {
++          if (assigned_sink_active && endpoint_active(*current_device_id) && original_active) {
++            user_moved_any = true;
++            BOOST_LOG(debug) << "Leaving audio role ["sv << role << "] on the device chosen outside Sunshine ["sv
++                             << to_utf8(*current_device_id) << ']';
++            continue;
++          }
++
++          waiting_for_device = true;
+           continue;
+         }
+ 
+-        const auto &original_device_id = original_default_device_roles[role];
+-        if (!original_device_id || *original_device_id == *assigned_sink_device_id) {
++        // The role still points at our sink, so the original has to be usable before it is set: a disabled
++        // endpoint accepts SetDefaultEndpoint with S_OK and the default stays where it was.
++        if (!original_active) {
++          waiting_for_device = true;
++          if (!retry) {
++            BOOST_LOG(info) << "The original audio sink is not usable yet ["sv << to_utf8(*original_device_id)
++                            << "] "sv << endpoint_state_text(*original_device_id) << "; waiting for it to return"sv;
++          }
+           continue;
+         }
+ 
+@@ -1444,9 +1521,45 @@ namespace platf::audio {
+           continue;
+         }
+ 
++        // SetDefaultEndpoint returning S_OK is not success: read the default back before counting the role.
++        auto after_device_id = default_device_id_for_role(role);
++        if (!after_device_id || *after_device_id != *original_device_id) {
++          waiting_for_device = true;
++          if (!retry) {
++            BOOST_LOG(warning) << "Couldn't restore the original audio sink ["sv << to_utf8(*original_device_id)
++                               << "] for role ["sv << role << "]: SetDefaultEndpoint returned S_OK but the default is ["sv
++                               << (after_device_id ? to_utf8(*after_device_id) : "unreadable"s) << "] "sv
++                               << (after_device_id ? endpoint_state_text(*after_device_id) : "unreadable"s);
++          }
++          continue;
++        }
++
+         restored_any = true;
+       }
+ 
++      // Final confirmation with the existing all-role readback: when every role shares one original device and
++      // no role was handed to the user, all defaults have to match it before the restore counts as done.
++      if (!waiting_for_device && !user_moved_any) {
++        std::optional<std::wstring> common_original;
++        bool common = true;
++        for (const auto &original_role : original_default_device_roles) {
++          if (!original_role) {
++            common = false;
++            break;
++          }
++          if (!common_original) {
++            common_original = *original_role;
++          }
++          else if (*common_original != *original_role) {
++            common = false;
++            break;
++          }
++        }
++        if (common && common_original && !all_default_roles_match(*common_original)) {
++          waiting_for_device = true;
++        }
++      }
++
+       const bool was_waiting = restore_pending.load();
+       restore_pending = waiting_for_device;
+       if (waiting_for_device) {
+-- 
+2.56.1.windows.1
+

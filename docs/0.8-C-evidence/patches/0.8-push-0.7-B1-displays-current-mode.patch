@@ -1,0 +1,148 @@
+From 820cbfee759096a8d412811407fd71b497e822c7 Mon Sep 17 00:00:00 2001
+From: Frostix <frostix0824@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 03:54:46 +0800
+Subject: [PATCH] =?UTF-8?q?0.7-B1:=20/displays=20=E6=AF=8F=E5=B1=8F?=
+ =?UTF-8?q?=E8=A1=A5=20current=5Fmode=EF=BC=88width/height/refresh=5Fhz?=
+ =?UTF-8?q?=EF=BC=8C=E5=8F=96=E5=AE=98=E6=96=B9=20get=5Fcurrent=5Fdisplay?=
+ =?UTF-8?q?=5Fmodes=EF=BC=9B=E4=B8=8D=E5=8F=AF=E8=AF=BB=E4=B8=BA=20null?=
+ =?UTF-8?q?=EF=BC=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/nvhttp/display_control.cpp |  3 +-
+ src/nvhttp/display_scale.cpp   | 75 ++++++++++++++++++++++++++++++++++
+ 2 files changed, 77 insertions(+), 1 deletion(-)
+
+diff --git a/src/nvhttp/display_control.cpp b/src/nvhttp/display_control.cpp
+index 5d7b90b8..e55ce2c4 100644
+--- a/src/nvhttp/display_control.cpp
++++ b/src/nvhttp/display_control.cpp
+@@ -123,7 +123,8 @@ namespace nvhttp::display_control {
+           { "current_scale_percent", nullptr },
+           { "recommended_scale_percent", nullptr },
+           { "supported_scale_percents", json::array() },
+-          { "scale_set_supported", false } });
++          { "scale_set_supported", false },
++          { "current_mode", nullptr } });
+       }
+ #endif
+ 
+diff --git a/src/nvhttp/display_scale.cpp b/src/nvhttp/display_scale.cpp
+index e4a42ad8..f1f8b15f 100644
+--- a/src/nvhttp/display_scale.cpp
++++ b/src/nvhttp/display_scale.cpp
+@@ -4,6 +4,7 @@
+ #include <sstream>
+ #include <string>
+ #include <unordered_map>
++#include <unordered_set>
+ #include <utility>
+ #include <vector>
+ 
+@@ -33,6 +34,75 @@ namespace nvhttp::display_scale {
+     }
+ 
+ #ifdef _WIN32
++    // Current source mode per device, read from the same official source as
++    // /serverinfo FsDisplayModes (get_current_display_modes over active devices).
++    // A device without a readable current mode is left out so the caller can
++    // report current_mode=null instead of inventing a default.
++    std::unordered_map<std::string, display_device::display_mode_t>
++    current_modes_by_device(const display_device::device_info_map_t &devices) {
++      std::unordered_set<std::string> active_ids;
++      for (const auto &[device_id, device] : devices) {
++        if (device_id.empty()) {
++          continue;
++        }
++        if (device.device_state == display_device::device_state_e::active ||
++            device.device_state == display_device::device_state_e::primary) {
++          active_ids.insert(device_id);
++        }
++      }
++
++      std::unordered_map<std::string, display_device::display_mode_t> modes;
++      if (active_ids.empty()) {
++        return modes;
++      }
++      try {
++        for (const auto &[device_id, mode] : display_device::get_current_display_modes(active_ids)) {
++          modes.emplace(device_id, mode);
++        }
++      }
++      catch (const std::exception &e) {
++        BOOST_LOG(warning) << "Failed to get current display modes: " << e.what();
++      }
++      // get_current_display_modes gives up on the whole batch if any device fails;
++      // ask for the missing devices one by one so one bad device does not hide the rest.
++      for (const auto &device_id : active_ids) {
++        if (modes.count(device_id) > 0) {
++          continue;
++        }
++        try {
++          for (const auto &[got_id, mode] : display_device::get_current_display_modes({ device_id })) {
++            modes.emplace(got_id, mode);
++          }
++        }
++        catch (const std::exception &e) {
++          BOOST_LOG(warning) << "Failed to get current display mode for " << device_id << ": " << e.what();
++        }
++      }
++      return modes;
++    }
++
++    json
++    current_mode_field(const std::unordered_map<std::string, display_device::display_mode_t> &modes, const std::string &device_id) {
++      if (device_id.empty()) {
++        return nullptr;
++      }
++      const auto it = modes.find(device_id);
++      if (it == modes.end()) {
++        return nullptr;
++      }
++      const auto &mode = it->second;
++      if (mode.resolution.width == 0 || mode.resolution.height == 0 || mode.refresh_rate.denominator == 0) {
++        return nullptr;
++      }
++      // refresh_hz uses the same integer Hz as /serverinfo FsDisplayModes
++      // (src/client_interface.cpp:132-136: numerator / denominator).
++      return json {
++        { "width", mode.resolution.width },
++        { "height", mode.resolution.height },
++        { "refresh_hz", mode.refresh_rate.numerator / mode.refresh_rate.denominator }
++      };
++    }
++
+     void
+     write_current_error(resp_https_t response, json &response_json,
+       const web::CaseInsensitiveMultimap &headers, const char *code, const char *message) {
+@@ -186,6 +256,8 @@ namespace nvhttp::display_scale {
+       BOOST_LOG(warning) << "Failed to get display scale info: " << e.what();
+     }
+ 
++    const auto current_modes = current_modes_by_device(available_devices);
++
+     json displays_array = json::array();
+     for (size_t i = 0; i < display_names.size(); ++i) {
+       const auto &name = display_names[i];
+@@ -208,6 +280,7 @@ namespace nvhttp::display_scale {
+       else {
+         add_unsupported_fields(display_node);
+       }
++      display_node["current_mode"] = current_mode_field(current_modes, device_id);
+ 
+       displays_array.push_back(std::move(display_node));
+     }
+@@ -222,6 +295,8 @@ namespace nvhttp::display_scale {
+         { "device_id", device_id },
+         { "friendly_name", device.friendly_name } };
+       add_unsupported_fields(display_node);
++      // Inactive devices have no active mode.
++      display_node["current_mode"] = nullptr;
+       displays_array.push_back(std::move(display_node));
+     }
+ 
+-- 
+2.56.1.windows.1
+

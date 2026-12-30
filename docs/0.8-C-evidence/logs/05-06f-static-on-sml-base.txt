@@ -1,0 +1,509 @@
+== sml-base HEAD: 23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff ==
+== git grep 06f symbols (sml-base) ==
+sml-base:src/audio.cpp:779:          const auto rebuilt = mic->rebuild();
+sml-base:src/audio.cpp:821:        static const std::uint32_t backoff_ms[] = { 1000, 2000, 5000, 10000 };
+sml-base:src/audio.cpp:822:        const auto delay_ms = backoff_ms[std::min<std::uint32_t>(attempt, 4) - 1];
+sml-base:src/platform/common.h:897:    rebuild() {
+sml-base:src/platform/windows/audio.cpp:666:      if (last_data_at && std::chrono::steady_clock::now() - *last_data_at > 2s) {
+sml-base:src/platform/windows/audio.cpp:668:                                 std::chrono::steady_clock::now() - *last_data_at).count();
+sml-base:src/platform/windows/audio.cpp:760:      if (open_client(&open_status, &open_step) != 0) {
+sml-base:src/platform/windows/audio.cpp:777:    open_client(HRESULT *failed_status, const char **failed_step) {
+sml-base:src/platform/windows/audio.cpp:918:      last_data_at = std::chrono::steady_clock::now();
+sml-base:src/platform/windows/audio.cpp:932:    verify_real_samples(std::chrono::milliseconds budget) {
+sml-base:src/platform/windows/audio.cpp:956:    teardown_client() {
+sml-base:src/platform/windows/audio.cpp:976:    rebuild() override {
+sml-base:src/platform/windows/audio.cpp:977:      teardown_client();
+sml-base:src/platform/windows/audio.cpp:981:      if (open_client(&status, &step) == 0) {
+sml-base:src/platform/windows/audio.cpp:984:        if (verify_real_samples(std::chrono::milliseconds { 300 })) {
+sml-base:src/platform/windows/audio.cpp:994:        teardown_client();
+sml-base:src/platform/windows/audio.cpp:998:      teardown_client();
+sml-base:src/platform/windows/audio.cpp:1106:        last_data_at = std::chrono::steady_clock::now();
+sml-base:src/platform/windows/audio.cpp:1181:    std::optional<std::chrono::steady_clock::time_point> last_data_at;
+sml-base:src/platform/windows/audio.cpp:1184:    std::uint64_t packets_since_open = 0;                                    // 本次 open_client 之后真实收到的包数
+
+== src/audio.cpp (sml-base) lines 740-870 ==
+    const std::uint8_t *capture_mapping = stream.mapping;
+    auto mic = open_microphone(applied_host_audio, capture_channels, capture_mapping);
+
+    // Re-initialization never leaves this thread. The capture client is rebuilt in place first (same endpoint, same
+    // event handle, same buffer); only an endpoint that is really gone opens the whole chain again. A failed attempt
+    // retries with a growing delay (1s, 2s, 5s, then every 10s) for as long as the stream lives, so a broken
+    // re-initialization can never leave the stream without sound.
+    audio_default_wait::once_per_session_t said_once;
+    int reinit_seq = 0;
+    auto reinit_capture = [&](const char *why) -> bool {
+      ++reinit_seq;
+      const auto started = std::chrono::steady_clock::now();
+      std::uint32_t attempt = 0;
+      std::uint32_t consec_fail = 0;
+      auto say_ok = [&]() {
+        consec_fail = 0;
+        const auto secs = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started).count();
+        BOOST_LOG(info) << "Audio capture: reinit #"sv << reinit_seq << " ok after "sv << secs << 's';
+        ref->capture_waiting_for_device.store(false);
+      };
+
+      while (!shutdown_event->peek()) {
+        ++attempt;
+        std::string reason = why;
+
+        // The host-playback switch is read again before every attempt: a change made while this waits applies here
+        const bool desired = host_audio();
+        if (desired != applied_host_audio) {
+          if (target_sink_for(desired) != target_sink_for(applied_host_audio)) {
+            mic.reset();
+            if (!apply_host_audio_sink(desired)) {
+              reason = "failed to switch the audio sink";
+            }
+          }
+          applied_host_audio = desired;
+        }
+
+        bool endpoint_gone = !mic;
+        if (mic) {
+          const auto rebuilt = mic->rebuild();
+          if (rebuilt == platf::capture_e::ok) {
+            say_ok();
+            return true;
+          }
+          endpoint_gone = rebuilt == platf::capture_e::reinit;
+          if (!endpoint_gone && reason == why) {
+            reason = "the capture client could not be rebuilt";
+          }
+        }
+
+        // 0.3-06i I4：连续 5 次拿不到真出包就升级动作——只重建客户端已经证明没用，得整条链重来
+        // （释放音频对象、重新 CoCreateInstance 取 endpoint、重新 GetMixFormat、重新 Initialize）。
+        // 仍然不行就按 ERROR 对外可见，10 s 退避永不放弃；不自动重启 Audiosrv（那要管理员且影响全机）。
+        const bool escalate = consec_fail >= 4;
+        if (escalate && !endpoint_gone) {
+          BOOST_LOG(error) << "host audio unavailable: capture stalled (attempts="sv << (consec_fail + 1)
+                           << "), rebuilding the whole capture chain"sv;
+        }
+
+        if (endpoint_gone || escalate) {
+          // The endpoint itself is gone: the one case where the whole chain is opened again
+          mic.reset();
+          if (control->default_output_missing()) {
+            if (said_once.first(audio_default_wait::reason::no_default)) {
+              BOOST_LOG(warning) << "The default playback device is gone; the stream goes on without sound until one is available again"sv;
+            }
+            ref->capture_waiting_for_device.store(true);
+            reason = "no default playback device";
+          }
+          else if (auto reopened = open_microphone(applied_host_audio, capture_channels, capture_mapping)) {
+            mic = std::move(reopened);
+            say_ok();
+            return true;
+          }
+          else {
+            reason = "could not open the capture endpoint";
+          }
+        }
+
+        // 1s, 2s, 5s, then every 10s: the delay stops growing at 10 seconds and the attempts never stop
+        ++consec_fail;
+        static const std::uint32_t backoff_ms[] = { 1000, 2000, 5000, 10000 };
+        const auto delay_ms = backoff_ms[std::min<std::uint32_t>(attempt, 4) - 1];
+        BOOST_LOG(warning) << "Audio capture: reinit #"sv << reinit_seq << " failed ("sv << reason << "), retry in "sv
+                           << delay_ms / 1000 << 's';
+        shutdown_event->view(std::chrono::milliseconds { delay_ms });
+      }
+
+      return false;
+    };
+
+    if (!mic && !reinit_capture("first open failed")) {
+      return;  // the stream ended while waiting
+    }
+
+    // Audio is initialized, so we don't want to print the failure message
+    init_failure_fg.disable();
+    BOOST_LOG(info) << "Audio capture initialized successfully, entering sampling loop";
+
+    // Capture takes place on this thread
+    platf::adjust_thread_priority(platf::thread_priority_e::critical);
+
+    auto samples = std::make_shared<sample_queue_t::element_type>(30);
+    std::thread thread { encodeThread, samples, config, channel_data };
+
+    auto fg = util::fail_guard([&]() {
+      samples->stop();
+      thread.join();
+
+      shutdown_event->view();
+    });
+
+    const int frame_size = config.packetDuration * stream.sampleRate / 1000;
+
+    while (!shutdown_event->peek()) {
+      if (host_audio() != applied_host_audio) {
+        if (!reinit_capture("host playback switched")) {
+          return;  // the stream ended while waiting
+        }
+      }
+
+      std::vector<float> sample_buffer;
+      // the capture layout can change with the host-playback switch: the size follows the current one
+      sample_buffer.resize(frame_size * capture_channels);
+
+      auto status = mic->sample(sample_buffer);
+
+      // 0.3-06i I7：每 10 s 一行 AOUT，pkt=0 的窗口也照打（那正是主机没供包的证据）
+      aout_dump_window();
+
+      switch (status) {
+
+== src/platform/windows/audio.cpp (sml-base) lines 645-700 ==
+          }
+        }
+      }
+      sessions->Release();
+    }
+
+    manager->Release();
+    return active;
+  }
+
+  class mic_wasapi_t: public mic_t {
+  public:
+    capture_e
+    sample(std::vector<float> &sample_out) override {
+      auto sample_size = sample_out.size();
+
+      // Nothing for two seconds is not automatically a failure: an idle endpoint (nobody else rendering on it) never
+      // feeds loopback packets. 0.3-06h rebuilt on every 2 s of silence: 148 rebuilds, all logged "ok", zero packets
+      // ever arrived. Rebuilding cannot create audio nobody is playing, and it does not repair a real stall either
+      // (that same run only recovered when the audio service was restarted). So this is now *reported*, never rebuilt:
+      // the AOUT counter in the encode thread is the single source of truth for "did the host really deliver packets".
+      if (last_data_at && std::chrono::steady_clock::now() - *last_data_at > 2s) {
+        const auto silent_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                 std::chrono::steady_clock::now() - *last_data_at).count();
+
+        // Re-enumerating sessions is COM work: do it at most once a second, not once per 5 ms frame
+        if (!idle_checked_at || std::chrono::steady_clock::now() - *idle_checked_at > 1s) {
+          idle_checked_at = std::chrono::steady_clock::now();
+          foreign_sessions = endpoint_foreign_active_sessions(device.get());
+        }
+
+        // Only a *foreign* session that keeps rendering without packets is worth an ERROR: it means real audio is
+        // playing on the host and the capture path is not delivering it.
+        if (!idle_announced || std::chrono::steady_clock::now() - *idle_announced_at > 10s) {
+          idle_announced = true;
+          idle_announced_at = std::chrono::steady_clock::now();
+          const auto detail = "poll=0x" + std::string { util::hex(last_poll_status).to_string_view() } +
+                              " next=" + std::to_string(last_poll_packet_size) +
+                              " sessions=" + std::to_string(foreign_sessions);
+
+          if (foreign_sessions > 0) {
+            BOOST_LOG(error) << "host audio unavailable: no packet for "sv << silent_ms
+                             << "ms while "sv << foreign_sessions << " render session(s) play ("sv << detail
+                             << "), padding silence, not rebuilding (rebuild is proven ineffective)"sv;
+          }
+          else {
+            BOOST_LOG(warning) << "Audio capture: endpoint idle (no foreign render session) for "sv << silent_ms
+                               << "ms, padding silence, no rebuild ("sv << detail << ')';
+          }
+        }
+      }
+
+      // Refill the sample buffer if needed
+      while (sample_buf_pos - std::begin(sample_buf) < sample_size) {
+        auto capture_result = _fill_buffer();
+        if (capture_result == capture_e::timeout && continuous_audio) {
+
+== src/platform/windows/audio.cpp (sml-base) lines 755-1005 ==
+        return -1;
+      }
+
+      HRESULT open_status = S_OK;
+      const char *open_step = "device";
+      if (open_client(&open_status, &open_step) != 0) {
+        BOOST_LOG(error) << "Couldn't open the audio capture client ("sv << open_step << "): [0x"sv << util::hex(open_status).to_string_view() << ']';
+        return -1;
+      }
+
+      return 0;
+    }
+
+    /**
+     * @brief Opens the capture client on the selected (or default) endpoint.
+     * @note Only the IAudioClient is rebuilt: the device enumerator, the event handle and the sample buffer are kept
+     *       across re-initializations, so a format change never tears the whole chain down.
+     * @param failed_status Receives the HRESULT of the failing step.
+     * @param failed_step Receives the name of the failing step, for the retry log.
+     * @return 0 when capture started, -1 with `failed_status`/`failed_step` set otherwise.
+     */
+    int
+    open_client(HRESULT *failed_status, const char **failed_step) {
+      *failed_status = S_OK;
+      *failed_step = "event";
+
+      if (!audio_event) {
+        audio_event.reset(CreateEventA(nullptr, FALSE, FALSE, nullptr));
+        if (!audio_event) {
+          *failed_status = E_OUTOFMEMORY;
+          return -1;
+        }
+      }
+      else {
+        ResetEvent(audio_event.get());
+      }
+
+      *failed_step = "get-device";
+      device_t opened_device;
+      if (selected_device_id) {
+        auto status = device_enum->GetDevice(selected_device_id->c_str(), &opened_device);
+        if (FAILED(status)) {
+          *failed_status = status;
+          return -1;
+        }
+      }
+      else {
+        opened_device = default_device(device_enum);
+        if (!opened_device) {
+          // E_NOTFOUND here means "no playback device right now", not "this endpoint is gone"
+          *failed_status = AUDCLNT_E_ENDPOINT_CREATE_FAILED;
+          *failed_step = "no-default-device";
+          return -1;
+        }
+      }
+      device = std::move(opened_device);
+
+      *failed_step = "format";
+      audio_client_t opened_client;
+      for (const auto &format : formats) {
+        if (format.channel_count != channels) {
+          BOOST_LOG(debug) << "Skipping audio format ["sv << format.name << "] with channel count ["sv
+                           << format.channel_count << " != "sv << channels << ']';
+          continue;
+        }
+
+        BOOST_LOG(debug) << "Trying audio format ["sv << format.name << ']';
+        opened_client = make_audio_client(device, format);
+
+        if (opened_client) {
+          BOOST_LOG(debug) << "Found audio format ["sv << format.name << ']';
+          break;
+        }
+      }
+
+      if (!opened_client) {
+        *failed_status = AUDCLNT_E_UNSUPPORTED_FORMAT;
+        BOOST_LOG(error) << "Couldn't find supported format for audio"sv;
+        return -1;
+      }
+
+      *failed_step = "buffer-size";
+      REFERENCE_TIME default_latency;
+      opened_client->GetDevicePeriod(&default_latency, nullptr);
+      default_latency_ms = default_latency / 1000;
+
+      std::uint32_t frames;
+      HRESULT status = opened_client->GetBufferSize(&frames);
+      if (FAILED(status)) {
+        *failed_status = status;
+        BOOST_LOG(error) << "Couldn't acquire the number of audio frames [0x"sv << util::hex(status).to_string_view() << ']';
+        return -1;
+      }
+
+      // *2 --> needs to fit double; the buffer is reused whenever it is already big enough
+      const auto needed = std::max(frames, frame_size) * 2 * channels;
+      if (sample_buf.size() == 0 || sample_buf.size() < needed) {
+        sample_buf = util::buffer_t<float> { needed };
+      }
+      sample_buf_pos = std::begin(sample_buf);
+
+      *failed_step = "capture-client";
+      audio_capture_t opened_capture;
+      status = opened_client->GetService(IID_IAudioCaptureClient, (void **) &opened_capture);
+      if (FAILED(status)) {
+        *failed_status = status;
+        BOOST_LOG(error) << "Couldn't initialize audio capture client [0x"sv << util::hex(status).to_string_view() << ']';
+        return -1;
+      }
+
+      *failed_step = "event-handle";
+      status = opened_client->SetEventHandle(audio_event.get());
+      if (FAILED(status)) {
+        *failed_status = status;
+        BOOST_LOG(error) << "Couldn't set event handle [0x"sv << util::hex(status).to_string_view() << ']';
+        return -1;
+      }
+
+      *failed_step = "mmcss";
+      if (mmcss_task_handle) {
+        AvRevertMmThreadCharacteristics(mmcss_task_handle);
+        mmcss_task_handle = NULL;
+      }
+      {
+        // 0.3-06i I5：MMCSS 关联失败一直只打出 [0x00000000]，说明调用前没清最后一个错误码，拿到的不是真因。
+        // 先把错误码清零，再带上基础优先级（升高优先级必须在 MMCSS 之前设，且失败也要记录）。
+        if (!boost_process_priority_logged) {
+          boost_process_priority_logged = true;
+          if (!SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS)) {
+            BOOST_LOG(warning) << "Couldn't set process priority class [0x"sv
+                               << util::hex(GetLastError()).to_string_view() << ']';
+          }
+        }
+
+        DWORD task_index = 0;
+        SetLastError(0);
+        mmcss_task_handle = AvSetMmThreadCharacteristics("Pro Audio", &task_index);
+        const DWORD mmcss_error = GetLastError();
+        if (!mmcss_task_handle) {
+          BOOST_LOG(error) << "Couldn't associate audio capture thread with Pro Audio MMCSS task [0x"sv
+                           << util::hex(mmcss_error).to_string_view() << "] tid="sv << GetCurrentThreadId();
+        }
+        else {
+          BOOST_LOG(info) << "Audio capture: mmcss ok task=0x"sv << util::hex(task_index).to_string_view()
+                          << " tid="sv << GetCurrentThreadId();
+        }
+      }
+
+      *failed_step = "start";
+      status = opened_client->Start();
+      if (FAILED(status)) {
+        *failed_status = status;
+        BOOST_LOG(error) << "Couldn't start recording [0x"sv << util::hex(status).to_string_view() << ']';
+
+        if (mmcss_task_handle) {
+          AvRevertMmThreadCharacteristics(mmcss_task_handle);
+          mmcss_task_handle = NULL;
+        }
+        return -1;
+      }
+
+      audio_client = std::move(opened_client);
+      audio_capture = std::move(opened_capture);
+      last_data_at = std::chrono::steady_clock::now();
+      packets_since_open = 0;
+      idle_checked_at.reset();
+      idle_announced = false;
+      return 0;
+    }
+
+    /**
+     * @brief Waits up to `budget` for *real samples* from the freshly opened client.
+     * @details "Start() returned S_OK" is not success. 0.3-06h logged `reinit #1..#42 ok after 0s` while the stream
+     *          received nothing at all, so a rebuild is only a success when at least one packet actually arrived.
+     * @return true when at least one packet was pulled; false when the budget ran out with none.
+     */
+    bool
+    verify_real_samples(std::chrono::milliseconds budget) {
+      const auto deadline = std::chrono::steady_clock::now() + budget;
+      while (std::chrono::steady_clock::now() < deadline) {
+        if (packets_since_open > 0) {
+          return true;
+        }
+
+        switch (_fill_buffer()) {
+          case capture_e::ok:
+          case capture_e::timeout:
+            break;
+          default:
+            return packets_since_open > 0;
+        }
+      }
+
+      return packets_since_open > 0;
+    }
+
+    /**
+     * @brief Stops and releases everything the client owns, keeping the event handle and the sample buffer.
+     * @note Every failure path runs through here, so no half-initialized client is ever left behind.
+     */
+    void
+    teardown_client() {
+      if (audio_client) {
+        audio_client->Stop();
+      }
+
+      audio_capture.reset();
+      audio_client.reset();
+      device.reset();
+
+      if (mmcss_task_handle) {
+        AvRevertMmThreadCharacteristics(mmcss_task_handle);
+        mmcss_task_handle = NULL;
+      }
+
+      if (sample_buf.size() > 0) {
+        sample_buf_pos = std::begin(sample_buf);
+      }
+    }
+
+    capture_e
+    rebuild() override {
+      teardown_client();
+
+      HRESULT status = S_OK;
+      const char *step = "device";
+      if (open_client(&status, &step) == 0) {
+        // 真的出包才算成功：300 ms 内必须拉到至少一个包；拉不到时只有"端点没有别的渲染会话"才算成功，
+        // 因为那种状态下无包是合法的（谁也没在放），重建也变不出声音。
+        if (verify_real_samples(std::chrono::milliseconds { 300 })) {
+          return capture_e::ok;
+        }
+
+        if (endpoint_foreign_active_sessions(device.get()) == 0) {
+          BOOST_LOG(info) << "Audio capture: reinit opened, endpoint idle (no foreign render session), padding silence"sv;
+          return capture_e::ok;
+        }
+
+        BOOST_LOG(warning) << "Audio capture: reinit opened but no samples in 300ms, treating as failure"sv;
+        teardown_client();
+        return capture_e::error;
+      }
+
+      teardown_client();
+
+      // Only an endpoint that is gone justifies opening the whole chain again
+      if (status == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) || status == AUDCLNT_E_DEVICE_INVALIDATED ||
+          status == AUDCLNT_E_SERVICE_NOT_RUNNING || status == AUDCLNT_E_ENDPOINT_CREATE_FAILED) {
+        BOOST_LOG(warning) << "Audio capture: the endpoint is gone at "sv << step << " [0x"sv << util::hex(status).to_string_view()
+                           << "], opening the chain again"sv;
+        return capture_e::reinit;
+
+== src/platform/common.h (sml-base) rebuild() context ==
+    logging::time_delta_periodic_logger sleep_overshoot_logger = { debug, "Frame capture sleep overshoot" };
+  };
+
+  class mic_t {
+  public:
+    virtual capture_e
+    sample(std::vector<float> &frame_buffer) = 0;
+
+    /**
+     * @brief Re-initializes the capture chain in place after a failure or a format change.
+     * @return `capture_e::ok` when capture resumed, `capture_e::reinit` when the endpoint itself is gone and the
+     *         whole chain has to be opened again, `capture_e::error` when the attempt failed and may be retried.
+     * @note Platforms that cannot re-initialize in place keep returning `capture_e::error`, which makes the caller
+     *       retry (backing off) instead of leaving the stream without audio.
+     */
+    virtual capture_e
+    rebuild() {
+      return capture_e::error;
+    }
+
+    virtual ~mic_t() = default;
+  };
+
+  class audio_control_t {
+  public:
+    virtual int
+    set_sink(const std::string &sink) = 0;
+
+    /**
+     * @brief Restore the previous sink only when this controller still owns the default sink.
+     * @param sink Sink to restore.
+     * @returns True when the platform handled the decision, including skipping restoration
+     *          because the user selected another default sink; false when the platform has
+     *          no ownership-aware implementation.
+     */
+    virtual bool
+
+== 7d7b6c46 is ancestor of sml-base? ==
+exit=0
+== 7d7b6c46 subject ==
+== later commits touching the same files ==

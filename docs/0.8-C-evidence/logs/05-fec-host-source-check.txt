@@ -1,0 +1,73 @@
+== host repo sml-base HEAD: 23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff
+== src/config.cpp defaults (stream_t aggregate init) ==
+
+    APPS_JSON_PATH,
+
+    20,  // fecPercentage
+
+    ENCRYPTION_MODE_NEVER,  // lan_encryption_mode
+    ENCRYPTION_MODE_OPPORTUNISTIC,  // wan_encryption_mode
+  };
+
+  nvhttp_t nvhttp {
+    "lan",  // origin web manager
+== src/config.h stream_t fields ==
+    bool launch_splash;  ///< 启动画面: the Panel shows the app's name and stage on the streamed display until its window is up
+
+    std::string file_apps;
+
+    int fec_percentage;
+
+    // Video encryption settings for LAN and WAN streams
+    int lan_encryption_mode;
+    int wan_encryption_mode;
+    bool fec_auto = false;
+    int fec_auto_max_percentage = 50;
+  };
+
+  // Sleep mode options for PC sleep command
+  constexpr int SLEEP_MODE_SUSPEND = 0;  // S3 Sleep (traditional suspend via SetSuspendState)
+== src/config.cpp reads 1662-1668 ==
+#endif
+
+    int_between_f(vars, "fec_percentage", stream.fec_percentage, { 0, 255 });
+    bool_f(vars, "fec_auto", stream.fec_auto);
+    int_between_f(vars, "fec_auto_max_percentage", stream.fec_auto_max_percentage, { 0, 100 });
+
+    map_int_int_f(vars, "keybindings"s, input.keybindings);
+== src/rtsp.cpp FEC init 2144-2178 ==
+    // Resolve the session's protection once. PyroWave owns its separate parity;
+    // legacy clients without a total request retain their initial encoder target.
+    const bool legacy_rs = config.monitor.videoFormat != LI_PYROWAVE_VIDEO_FORMAT;
+    const auto host_fec = config::stream.fec_percentage;
+    const auto host_automatic = config::stream.fec_auto;
+    if (legacy_rs) {
+      config.fec_control = std::make_shared<video_fec::controller_t>();
+      config.fec_control->initialize(host_fec, host_automatic, config::stream.fec_auto_max_percentage);
+      if (client_fec >= video_fec::automatic_preference) {
+        config.fec_control->set_mode(client_fec == video_fec::automatic_preference ?
+                                       video_fec::mode_e::automatic :
+                                       video_fec::mode_e::fixed,
+          std::max(0, client_fec));
+      }
+    }
+    const unsigned initial_fec = !legacy_rs      ? 0 :
+                                 client_fec >= 0 ? client_fec :
+                                                   host_fec;
+    const bool automatic_fec = legacy_rs && client_fec < 0 &&
+                               (client_fec == video_fec::automatic_preference || host_automatic);
+    const bool has_total_request = configuredBitrateKbps > 0;
+    const auto total_request = has_total_request ? configuredBitrateKbps :
+                                                   streaming::total_bitrate(config.monitor.bitrate, initial_fec);
+    const auto audio_reserve = has_total_request ?
+                                 (config.audio.flags[audio::config_t::HIGH_QUALITY] ? 256 : 96) * config.audio.channels :
+                                 0;
+    config.monitor.bitrate_budget = std::make_shared<streaming::bitrate_budget_t>(
+      static_cast<int>(std::min<std::int64_t>(total_request, std::numeric_limits<int>::max())),
+      config::host_max_bitrate_kbps(), audio_reserve, has_total_request ? 500 : 0,
+      initial_fec, automatic_fec);
+    config.monitor.bitrate = config.monitor.bitrate_budget->applied().encoder_kbps;
+    BOOST_LOG(debug) << "Session bitrate budget: " << config.monitor.bitrate_budget->total()
+                     << " Kbps, encoder: " << config.monitor.bitrate << " Kbps, FEC: " << initial_fec << '%';
+
+    if (config.monitor.videoFormat == 1 && video::active_hevc_mode == 1) {

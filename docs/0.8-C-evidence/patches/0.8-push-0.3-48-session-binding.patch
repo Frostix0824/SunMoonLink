@@ -1,0 +1,41 @@
+From 618f144776fb1411e9467573818b6630162d3de4 Mon Sep 17 00:00:00 2001
+From: Frostix <frostix0824@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 01:02:15 +0800
+Subject: [PATCH] =?UTF-8?q?0.3-48=20=E4=BC=9A=E8=AF=9D=E5=88=87=E6=8D=A2?=
+ =?UTF-8?q?=E4=B8=8D=E5=86=8D=E8=AF=AF=E9=87=8D=E5=90=AF?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- config_session_binding 增加 target_has_user 闸门：新会话里真有人才允许重启采集
+- console 模式：tsdiscon/tscon、锁屏、RDP 连断不再重启核心
+- 真换人行为不变；automatic 模式不变
+---
+ src/config_session_binding.h | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/src/config_session_binding.h b/src/config_session_binding.h
+index cad9daf8..ddf97d82 100644
+--- a/src/config_session_binding.h
++++ b/src/config_session_binding.h
+@@ -104,10 +104,16 @@ namespace config_session_binding {
+     }
+     const auto targets = select_sessions(mode, console_session, interactive_session);
+     const bool capture_known = targets.capture != invalid_session_id && !(query_failed && mode == mode_e::automatic);
++    // 0.3-48 卡 4：控制台会话自己来来去去（tsdiscon / tscon、RDP 连上又断开）不许把核心从
++    // 「还坐着人」的会话里拽出来。tsdiscon 之后 Windows 会把控制台会话号挪到新的一条空会话上，
++    // 那里没人可采；照旧重启只会丢画面、把编码器探测和已经 arm 的显示状态一起清零，却采不到
++    // 任何东西。所以要换采集会话，新会话里必须真的有人；没人就原地不动，等人回来。
++    const bool target_has_user = !query_failed && interactive_session != invalid_session_id &&
++                                 targets.capture == interactive_session;
+     return {
+       targets,
+       !query_failed && targets.gui != current_gui,
+-      capture_known && targets.capture != current_capture,
++      capture_known && targets.capture != current_capture && target_has_user,
+       query_failed || targets.capture == invalid_session_id,
+     };
+   }
+-- 
+2.56.1.windows.1
+

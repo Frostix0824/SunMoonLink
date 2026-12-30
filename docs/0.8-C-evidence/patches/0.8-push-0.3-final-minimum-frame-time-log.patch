@@ -1,0 +1,40 @@
+From ad257e82082da5bb8b3e30d38484bbd6caf4ba90 Mon Sep 17 00:00:00 2001
+From: Frostix <frostix0824@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 11:26:26 +0800
+Subject: [PATCH] =?UTF-8?q?0.3-=E6=94=B6=E5=B0=BE=20B=EF=BC=9AMinimum=20fr?=
+ =?UTF-8?q?ame=20time=20=E6=97=A5=E5=BF=97=E8=87=AA=E8=A7=A3=E9=87=8A?=
+ =?UTF-8?q?=EF=BC=882=20x=20/=201=20x=20=E5=B8=A7=E5=91=A8=E6=9C=9F?=
+ =?UTF-8?q?=EF=BC=89=EF=BC=8C=E8=AE=A1=E7=AE=97=E4=B8=8E=E8=B0=83=E5=BA=A6?=
+ =?UTF-8?q?=E6=9C=AA=E5=8A=A8?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/video.cpp | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/src/video.cpp b/src/video.cpp
+index 52034b63..5a6c6fcc 100644
+--- a/src/video.cpp
++++ b/src/video.cpp
+@@ -3801,10 +3801,14 @@ namespace video {
+     // This can be temporarily reduced later if VRR input activity boost is active.
+     const auto base_minimum_frame_time = minimum_frame_time_for_vrr(config.framerate, config::video.minimum_fps_target);
+     if (config::video.minimum_fps_target > 0) {
+-      BOOST_LOG(info) << "Minimum frame time set to "sv << base_minimum_frame_time.count() << "ms, based on minimum_fps_target "sv << config::video.minimum_fps_target << " fps."sv;
++      BOOST_LOG(info) << "Minimum frame time set to "sv << base_minimum_frame_time.count() << "ms (= 1 x "sv
++                      << (1000.0 / config::video.minimum_fps_target) << "ms frame period), based on minimum_fps_target "sv
++                      << config::video.minimum_fps_target << " fps."sv;
+     }
+     else {
+-      BOOST_LOG(info) << "Minimum frame time set to "sv << base_minimum_frame_time.count() << "ms, based on client-requested target framerate "sv << config.framerate << "."sv;
++      BOOST_LOG(info) << "Minimum frame time set to "sv << base_minimum_frame_time.count() << "ms (= 2 x "sv
++                      << (1000.0 / std::max(config.framerate, 1)) << "ms frame period), based on client-requested target framerate "sv
++                      << config.framerate << " fps."sv;
+     }
+ 
+     const auto input_activity_boost_policy = make_input_activity_boost_policy({
+-- 
+2.56.1.windows.1
+
