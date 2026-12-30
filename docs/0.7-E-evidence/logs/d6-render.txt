@@ -1,0 +1,37 @@
+2026-12-30T05:56:10.481Z [render] QUALITY apply key=tab1 type=res old=跟随被控端 new=1920x1080 source=device priority=res:device,fps:settings:跟随被控端,bps:device via=remount start old_pid=20256 reason=画质改动触发重连
+2026-12-30T05:56:10.483Z [render] AUTOPICK history-saved key=127.0.0.1|2560x1440@180 asked=5000 recvEsKbps=2527 reqCapKbps=14988 damage=0.000 lost=0 n=3
+2026-12-30T05:56:10.483Z [render] stop(tab1) (remount) stopReason=user pid=20256
+2026-12-30T05:56:10.486Z [render] PADS update count=0
+2026-12-30T05:56:10.635Z [render] exited(tab1) code=0 signal=null
+2026-12-30T05:56:11.023Z [render] QUALITY apply key=tab1 type=res old=跟随被控端 new=1920x1080 source=device priority=res:device,fps:settings:跟随被控端,bps:device via=remount settle state=SUNSHINE_SERVER_FREE freed=true old_exited=1
+2026-12-30T05:56:13.279Z [render] QUALITY apply key=tab1 type=res old=跟随被控端 new=1920x1080 source=device priority=res:device,fps:settings:跟随被控端,bps:device via=remount displays_ready waited_ms=2000 displays=2
+2026-12-30T05:56:13.287Z [render] mount(tab1) FOLLOW source=/displays is_primary=true display=\\.\DISPLAY1 device_id={3081e562-6e76-5a81-8922-a8eb5dc90f50} mode=2560x1440@180 needRes=false needFps=true
+2026-12-30T05:56:13.288Z [render] mount(tab1) DISPLAY target source=/displays device_id={3081e562-6e76-5a81-8922-a8eb5dc90f50} display=\\.\DISPLAY1 is_primary=1 mode=physical
+2026-12-30T05:56:13.288Z [render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={3081e562-6e76-5a81-8922-a8eb5dc90f50} hdr=0
+2026-12-30T05:56:13.288Z [render] AUTOPICK skipped=manual key=tab1 bitrate=5000
+2026-12-30T05:56:13.289Z [render] CODEC mode=auto order=av1,hevc,h264 src=ui
+2026-12-30T05:56:13.289Z [render] CAPS cache pass fp=533cd223bfc1bdab1579295633f21c68341fa467035f5a92303bd1165d4f3896 codecModes=0x1f0301 age=31s
+2026-12-30T05:56:13.289Z [render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+2026-12-30T05:56:13.309Z [render] INPUT prefs key=tab1 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+2026-12-30T05:56:13.310Z [render] mount(tab1) hwnd=0x1C0F44 slot={"x":0,"y":134,"w":1200,"h":672} pid=30628
+2026-12-30T05:56:13.310Z [render] args(tab1)=--host 127.0.0.1 --pin 1234 --child-of 0x1C0F44 --slot-rect 0,134,1200,672 --seconds 0 --width 1920 --height 1080 --fps 180 --display-id {3081e562-6e76-5a81-8922-a8eb5dc90f50} --bitrate 5000 --codec-order av1,hevc,h264 --codec-caps-cache 0x1f0301 --codec-caps-fp 533cd223bfc1bdab1579295633f21c68341fa467035f5a92303bd1165d4f3896 --codec-caps-age 31 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+2026-12-30T05:56:13.310Z [render] QUALITY apply key=tab1 type=res old=跟随被控端 new=1920x1080 source=device priority=res:device,fps:settings:跟随被控端,bps:device via=remount result=ok old_pid=20256 new_pid=30628 elapsed_ms=2829
+2026-12-30T05:56:15.374Z [render] PADS update count=0
+2026-12-30T05:56:15.536Z [render] QUALITY apply key=tab1 type=fps old=跟随被控端 new=120 source=device priority=res:device,fps:device,bps:device via=remount start old_pid=30628 reason=画质改动触发重连
+2026-12-30T05:56:15.537Z [render] stop(tab1) (remount) stopReason=user pid=30628
+2026-12-30T05:56:15.541Z [render] PADS update count=0
+2026-12-30T05:56:15.707Z [render] exited(tab1) code=0 signal=null
+2026-12-30T05:56:16.187Z [render] QUALITY apply key=tab1 type=fps old=跟随被控端 new=120 source=device priority=res:device,fps:device,bps:device via=remount settle state=SUNSHINE_SERVER_FREE freed=true old_exited=1
+2026-12-30T05:56:16.446Z [render] QUALITY apply key=tab1 type=fps old=跟随被控端 new=120 source=device priority=res:device,fps:device,bps:device via=remount displays_ready waited_ms=0 displays=2
+2026-12-30T05:56:16.455Z [render] mount(tab1) DISPLAY target source=/displays device_id={3081e562-6e76-5a81-8922-a8eb5dc90f50} display=\\.\DISPLAY1 is_primary=1 mode=physical
+2026-12-30T05:56:16.456Z [render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={3081e562-6e76-5a81-8922-a8eb5dc90f50} hdr=0
+2026-12-30T05:56:16.456Z [render] AUTOPICK skipped=manual key=tab1 bitrate=5000
+2026-12-30T05:56:16.457Z [render] CODEC mode=auto order=av1,hevc,h264 src=ui
+2026-12-30T05:56:16.457Z [render] CAPS cache pass fp=533cd223bfc1bdab1579295633f21c68341fa467035f5a92303bd1165d4f3896 codecModes=0x1f0301 age=1s
+2026-12-30T05:56:16.457Z [render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+2026-12-30T05:56:16.480Z [render] INPUT prefs key=tab1 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+2026-12-30T05:56:16.481Z [render] mount(tab1) hwnd=0x1C0F44 slot={"x":0,"y":134,"w":1200,"h":672} pid=27432
+2026-12-30T05:56:16.482Z [render] args(tab1)=--host 127.0.0.1 --pin 1234 --child-of 0x1C0F44 --slot-rect 0,134,1200,672 --seconds 0 --width 1920 --height 1080 --fps 120 --display-id {3081e562-6e76-5a81-8922-a8eb5dc90f50} --bitrate 5000 --codec-order av1,hevc,h264 --codec-caps-cache 0x1f0301 --codec-caps-fp 533cd223bfc1bdab1579295633f21c68341fa467035f5a92303bd1165d4f3896 --codec-caps-age 1 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+2026-12-30T05:56:16.482Z [render] QUALITY apply key=tab1 type=fps old=跟随被控端 new=120 source=device priority=res:device,fps:device,bps:device via=remount result=ok old_pid=30628 new_pid=27432 elapsed_ms=946
+2026-12-30T05:56:19.275Z [render] PADS update count=0
+2026-12-30T05:56:19.628Z [render] QUALITY apply key=tab1 type=bps old=5 Mbps new=20 Mbps source=device priority=res:device,fps:device,bps:device via=bitrate_api result=ok kbps=20000 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=27432 session_kept=1 elapsed_ms=3 note=会话内即时生效，未重连

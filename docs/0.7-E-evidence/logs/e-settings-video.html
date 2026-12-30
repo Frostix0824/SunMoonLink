@@ -1,0 +1,33 @@
+<div class="panel">
+    <div class="row"><div class="rt"><span class="t">分辨率</span><span class="d">跟随被控端时按被控端主屏当前模式请求（读不到会报错，不回退默认值）</span></div><select class="sel" data-opt="res"><option value="跟随被控端">跟随被控端</option><option value="跟随控制端">跟随控制端</option><option value="720P" selected="">1280×720</option><option value="1080P">1920×1080</option><option value="2K" disabled="" title="超出当前屏幕分辨率">2560×1440</option><option value="4K" disabled="" title="超出当前屏幕分辨率">3840×2160</option></select></div>
+    <div class="row"><div class="rt"><span class="t">帧率</span><span class="d">越高越顺滑，也更吃带宽和显卡</span></div><select class="sel" data-opt="fpsSel"><option value="跟随被控端">跟随被控端</option><option value="跟随控制端">跟随控制端</option><option value="30 帧">30</option><option value="60 帧" selected="">60</option><option value="90 帧">90</option><option value="120 帧">120</option><option value="144 帧" disabled="" title="超出当前屏幕刷新率">144</option><option value="165 帧" disabled="" title="超出当前屏幕刷新率">165</option><option value="180 帧" disabled="" title="超出当前屏幕刷新率">180</option><option value="240 帧" disabled="" title="超出当前屏幕刷新率">240</option></select></div>
+    <div class="row"><div class="rt"><span class="t">码率</span><span class="d"><span id="bpsReq">已请求 10 Mbps</span></span></div><select class="sel" data-opt="bps"><option>自动</option><option>2 Mbps</option><option>5 Mbps</option><option selected="">10 Mbps</option><option>20 Mbps</option><option>40 Mbps</option><option>80 Mbps</option><option>自定义…</option></select></div>
+    <div class="row"><div class="rt"><span class="t">HDR</span><span class="d">10bit HDR，需两端显示器都支持</span></div><button class="switch " data-act="toggle" data-key="hdr"><i></i></button></div>
+    <div class="row"><div class="rt"><span class="t">色彩采样</span><span class="d">4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0</span></div><select class="sel" data-opt="chroma"><option selected="">4:2:0</option><option disabled="">4:2:2</option><option disabled="">4:4:4</option></select></div>
+    <div class="row"><div class="rt"><span class="t">编码加速（本机被控端）</span><span class="d">自动会按 NVENC → AMF → QSV → 软件 依次尝试，失败自动退下一个；不能指定同族里的具体哪块显卡。</span></div><select class="sel" data-encfamily=""><option value="auto" selected="">自动（NVENC）</option><option value="nvenc">NVENC</option><option value="amdvce">AMF</option><option value="quicksync">QSV</option><option value="software">软件</option></select></div>
+    <div class="row"><div class="rt"><span class="t">解码方式</span><span class="d">自动：先硬解，失败回退软解；仅硬解：只用硬解，失败直接报错，不退回软解；仅软解：强制 CPU 软解</span></div><div class="seg"><button class="on" data-act="seg" data-key="decMode" data-val="自动"><span>自动</span></button><button class="" data-act="seg" data-key="decMode" data-val="仅硬解"><span>仅硬解</span></button><button class="" data-act="seg" data-key="decMode" data-val="仅软解"><span>仅软解</span></button></div></div>
+    <div class="row"><div class="rt"><span class="t">编码格式</span><span class="d">自动＝按下面的顺序挨个试；选定某一项＝只请求这一种，主机没报这一家就自动退到下一档（AV1→HEVC→H.264）并提示一次</span></div><div class="seg"><button class="on" data-act="seg" data-key="codecMode" data-val="自动"><span>自动</span></button><button class="" data-act="seg" data-key="codecMode" data-val="AV1"><span>AV1</span></button><button class="" data-act="seg" data-key="codecMode" data-val="HEVC"><span>HEVC</span></button><button class="" data-act="seg" data-key="codecMode" data-val="H.264"><span>H.264</span></button></div></div>
+    <div class="row"><div class="rt"><span class="t">优先请求的编码格式</span><span class="d">只在「自动」下生效：按顺序先试谁，主机不支持就退到下一个</span></div><button class="btn-mini" data-act="resetAv1">重新检测解码能力</button></div>
+    <div class="codec">
+      <span class="n top">1</span>
+      <div class="nmc"><div class="line"><span>AV1</span><em class="hw">优先请求</em></div><div class="sub">连接时若协商到 AV1，会实测一次是否出帧</div></div>
+      <div class="mv">
+        <button data-act="ctop" data-i="0" title="上移"><svg class="ic"><use href="#i-chev"></use></svg></button>
+        <button data-act="cbot" data-i="0" title="下移" style="transform:rotate(180deg)"><svg class="ic"><use href="#i-chev"></use></svg></button>
+      </div>
+    </div><div class="codec">
+      <span class="n ">2</span>
+      <div class="nmc"><div class="line"><span>HEVC（H.265）</span><em class="">主机不支持就退到下一个</em></div></div>
+      <div class="mv">
+        <button data-act="ctop" data-i="1" title="上移"><svg class="ic"><use href="#i-chev"></use></svg></button>
+        <button data-act="cbot" data-i="1" title="下移" style="transform:rotate(180deg)"><svg class="ic"><use href="#i-chev"></use></svg></button>
+      </div>
+    </div><div class="codec">
+      <span class="n ">3</span>
+      <div class="nmc"><div class="line"><span>H.264</span><em class="">没有下一个，主机不支持就直接报错</em></div></div>
+      <div class="mv">
+        <button data-act="ctop" data-i="2" title="上移"><svg class="ic"><use href="#i-chev"></use></svg></button>
+        <button data-act="cbot" data-i="2" title="下移" style="transform:rotate(180deg)"><svg class="ic"><use href="#i-chev"></use></svg></button>
+      </div>
+    </div>
+  </div>

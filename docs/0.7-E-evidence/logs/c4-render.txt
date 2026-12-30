@@ -1,0 +1,18 @@
+2026-12-30T05:51:00.504Z [render] QUALITY apply key=tab1 type=bps old=40 Mbps new=20 Mbps source=overlay priority=res:device,fps:device,bps:device via=bitrate_api result=fail kbps=20000 clientname="WRONG-CLIENT-07E" http=200 xml=404 root.bitrate=0 reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli fallback=auto_reconnect note=未做到会话内即时，改走重连
+2026-12-30T05:51:00.504Z [render] QUALITY apply key=tab1 type=bps old=40 Mbps new=20 Mbps source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect start old_pid=21876 reason=画质改动触发重连
+2026-12-30T05:51:00.505Z [render] stop(tab1) (remount) stopReason=user pid=21876
+2026-12-30T05:51:00.511Z [render] PADS update count=0
+2026-12-30T05:51:00.680Z [render] exited(tab1) code=0 signal=null
+2026-12-30T05:51:01.487Z [render] QUALITY apply key=tab1 type=bps old=40 Mbps new=20 Mbps source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect settle state=SUNSHINE_SERVER_FREE freed=true old_exited=1
+2026-12-30T05:51:01.632Z [render] QUALITY apply key=tab1 type=bps old=40 Mbps new=20 Mbps source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect displays_ready waited_ms=0 displays=2
+2026-12-30T05:51:01.709Z [render] mount(tab1) DISPLAY target source=/displays device_id={3081e562-6e76-5a81-8922-a8eb5dc90f50} display=\\.\DISPLAY1 is_primary=1 mode=physical
+2026-12-30T05:51:01.709Z [render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={3081e562-6e76-5a81-8922-a8eb5dc90f50} hdr=0
+2026-12-30T05:51:01.709Z [render] AUTOPICK skipped=manual key=tab1 bitrate=20000
+2026-12-30T05:51:01.710Z [render] CODEC mode=auto order=av1,hevc,h264 src=ui
+2026-12-30T05:51:01.710Z [render] CAPS cache pass fp=533cd223bfc1bdab1579295633f21c68341fa467035f5a92303bd1165d4f3896 codecModes=0x1f0301 age=10s
+2026-12-30T05:51:01.710Z [render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+2026-12-30T05:51:01.747Z [render] INPUT prefs key=tab1 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+2026-12-30T05:51:01.748Z [render] mount(tab1) hwnd=0x471090 slot={"x":0,"y":134,"w":1200,"h":672} pid=384
+2026-12-30T05:51:01.748Z [render] args(tab1)=--host 127.0.0.1 --pin 1234 --child-of 0x471090 --slot-rect 0,134,1200,672 --seconds 0 --width 1920 --height 1080 --fps 120 --display-id {3081e562-6e76-5a81-8922-a8eb5dc90f50} --bitrate 20000 --codec-order av1,hevc,h264 --codec-caps-cache 0x1f0301 --codec-caps-fp 533cd223bfc1bdab1579295633f21c68341fa467035f5a92303bd1165d4f3896 --codec-caps-age 10 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+2026-12-30T05:51:01.749Z [render] QUALITY apply key=tab1 type=bps old=40 Mbps new=20 Mbps source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect result=ok old_pid=21876 new_pid=384 elapsed_ms=1249
+2026-12-30T05:51:03.862Z [render] PADS update count=0

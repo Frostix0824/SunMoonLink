@@ -186,6 +186,9 @@ function normalizeDevice(raw, index) {
     certFp: typeof raw.certFp === 'string' && /^[0-9a-f]{64}$/.test(raw.certFp.trim().toLowerCase())
       ? raw.certFp.trim().toLowerCase()
       : '',
+    /* 0.7-E：配对时本机报给对端的名字（对端按它登记并写入会话 client_name，
+       会话内改码率的 /bitrate?clientname= 必须和它一致；老配置没有就留空，主进程回退当前 hostDeviceName） */
+    clientName: typeof raw.clientName === 'string' ? raw.clientName.trim().slice(0, 64) : '',
     /* 0.7-D D4：每台设备的显示方式（原字段名 mode，旧值 physlock/exclusive 原样保留不改写）。 */
     mode: ['physical', 'extend', 'physlock', 'exclusive'].includes(raw.mode) ? raw.mode : 'physical',
     screensList: screens
@@ -254,6 +257,23 @@ function normalizeStreamDim(mode, val) {
   if (!v) return { mode: 'follow', val: null };
   return { mode: 'own', val: v };
 }
+/* 0.7-E：设备级码率三维里的第三维（沿用设置 / 单独设：自动、固定档或自定义）。
+   老条目没有 bps 字段时默认「沿用设置」，res/fps 的既有归一化规则一个字不动。 */
+const STREAM_BPS_PRESETS = new Set(['自动', '2 Mbps', '5 Mbps', '10 Mbps', '20 Mbps', '40 Mbps', '80 Mbps', '自定义…']);
+const STREAM_BPS_CUSTOM = '自定义…';
+function normalizeBpsPref(val) {
+  const inherit = { bpsMode: 'inherit', bps: null, bpsCustom: null };
+  if (!isPlainObject(val) || !('bpsMode' in val)) return inherit;
+  if (val.bpsMode !== 'own') return inherit;
+  const v = typeof val.bps === 'string' ? val.bps.trim().slice(0, 24) : '';
+  if (!v || !STREAM_BPS_PRESETS.has(v)) return inherit;
+  if (v === STREAM_BPS_CUSTOM) {
+    const n = Number(val.bpsCustom);
+    if (!Number.isInteger(n) || n < 1 || n > 1000) return inherit;
+    return { bpsMode: 'own', bps: v, bpsCustom: n };
+  }
+  return { bpsMode: 'own', bps: v, bpsCustom: null };
+}
 function normalizeStreamPrefs(raw) {
   const out = {};
   if (!isPlainObject(raw)) return out;
@@ -271,7 +291,12 @@ function normalizeStreamPrefs(raw) {
       res = follow ? { mode: 'follow', val: null } : normalizeStreamDim('own', val.res);
       fps = follow ? { mode: 'follow', val: null } : normalizeStreamDim('own', val.fps);
     }
-    out[id.slice(0, 64)] = { resMode: res.mode, res: res.val, fpsMode: fps.mode, fps: fps.val };
+    const bps = normalizeBpsPref(val);
+    out[id.slice(0, 64)] = {
+      resMode: res.mode, res: res.val,
+      fpsMode: fps.mode, fps: fps.val,
+      bpsMode: bps.bpsMode, bps: bps.bps, bpsCustom: bps.bpsCustom
+    };
   }
   return out;
 }

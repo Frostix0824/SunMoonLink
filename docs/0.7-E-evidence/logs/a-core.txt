@@ -1,0 +1,40 @@
+[   1.878] I host dpi=96 (scale 100%)
+[   1.880] I overlay placed: 511,355 1200x643 (host client 1200x806 at screen 511,221, dpi 96)
+[   1.880] I rectcheck page=(0,134 1200x643) client=(511,221 1200x806) ours=(511,355 1200x643) expect=(511,355) ok
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+[   1.881] I ResizeBuffers ok: 1200x643
+  overlay HITTEST: exstyle=0x080000A0 -> HTCLIENT（点击转交页面）
+[   1.885] I [输入][系统键] syskeysMode=CSK_ALWAYS
+[输入][智能] decision=absolute mapping=absolute-unlocked reason=state_unreadable_fallback_absolute fallback=1 full=0 rect=invalid cursorIn=? locked=0 focused=1 app=desktop clicked=0
+[   1.885] I [输入][主机光标] 会话能力位 LiGetHostFeatureFlags=0xc8c3 cursor_shape(0x40)=1 → 智能档/主控端档走主机光标通道（0x5509 mode=1）
+hud mouse=0 keyboard=1 released=0 mode=smart hide=0
+  overlay HITTEST: exstyle=0x080000A0 -> HTCLIENT（点击转交页面）
+    ml: Received first audio packet after 200 ms
+    ml: Initial audio resync period: 500 milliseconds
+    ml: Received first video packet after 400 ms
+[   2.055] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.085] I hardware decode ENGAGED: pix_fmt=d3d11, frame 1920x1080
+[   2.085] I hw frames context: 1920x1152, sw_format=nv12, pool allocated by d3d11va, array=20, bind=0x208
+GP init sdl=2.32.75 mappings=566 joysticks=0 test=0 db="D:\dev\SunMoonLink\core\build\Release\SDL_GameControllerDB\gamecontrollerdb.txt" virtualModel="" config(multi=1 swap=0 bg=0 mouse=1) hint_bg=0
+PADS {"count":0,"items":[]}
+[init] 就绪：第 1 帧已解码，T2 起 436 ms（收到 19 / 解码 1 / 显示 0 / visible=1）
+[audio] where=ready audio=active first_packet_ms=-1 first_play_ms=-1 last_packet_ms=0
+[   2.150] I array texture 1920x1152 array=20: per-plane SRV is not allowed by D3D11 on multi-slice textures, staying on the video processor (this notice prints once)
+[   2.150] I NV12 array texture cannot be sampled per plane; switching to the video processor (hardware NV12->BGRA, no CPU copy)
+[   2.150] I frame path: video processor (NV12 -> BGRA)
+[   2.151] I video processor conversion ready: NV12 1920x1080 -> BGRA (video engine, no CPU copy)
+[   2.151] I 画幅映射: 缓冲 1200x643 视频 1920x1080 -> 矩形 28,0 1143x643（等比系数 0.5954）
+[输入][智能] decision=absolute mapping=absolute-unlocked reason=desktop_default_absolute fallback=0 full=0 rect=28,0,1143,643 cursorIn=1 locked=0 focused=1 app=desktop clicked=0
+[   2.156] I [输入][主机光标] 智能档：已发本地光标通道开启请求（IDX_CURSOR 0x5509 mode=1，载荷 {1,1,0,0}；首帧已到，主机将停画光标）
+hud mouse=1 keyboard=1 released=0 mode=smart hide=0
+[   2.156] I input: 已发一次绝对位置对齐 708,311
+hud mouse=0 keyboard=1 released=0 mode=smart hide=0
+[   2.164] I input: 已发一次绝对位置对齐 284,0
+recv: lastPktAgo=0ms bytes=230116 q=0 fps=150.0
+recv: lastPktAgo=3ms bytes=280317 q=0 fps=180.0
+  ipc rect -> 0,134 1200x672
+[   2.506] I overlay placed: 511,355 1200x672 (host client 1200x806 at screen 511,221, dpi 96)
+[   2.506] I ResizeBuffers ok: 1200x672
+[   2.510] I 画幅映射: 缓冲 1200x672 视频 1920x1080 -> 矩形 2,0 1195x672（等比系数 0.6222）
+recv: lastPktAgo=4ms bytes=232776 q=0 fps=180.0
+recv: lastPktAgo=4ms bytes=199444 q=0 fps=175.0

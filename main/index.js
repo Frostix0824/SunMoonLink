@@ -2866,6 +2866,13 @@ function registerIpc() {
     return doMount(opts);
   });
 
+  /* 0.7-E：会话浮层/设备页/设置页改画质后的真生效入口。
+     - 分辨率/帧率：写回设备记录后不弹确认直接自动重连（同一 key，复用 doMount 的 stopSession('remount') 通道）；
+     - 码率固定档/自定义：活动会话时先调主机配对 mTLS /bitrate 做会话内即时改码率；
+       主机明确不支持/失败或选「自动」时，退回自动重连并在日志写清「未做到会话内即时，改走重连」。
+     连续快速点选由 scheduleQualityApply 按 key 合并，以最后一次为准，不并发多次 /launch。 */
+  ipcMain.handle('render:quality-apply', async (_event, payload = {}) => scheduleQualityApply(payload || {}));
+
   /** 0.7-C C4：虚拟屏能力状态从旧 /sml/vdd/status 改为读被控端 /displays（配对 mTLS）的 vdd 字段。
    *  每次调用现读，主进程不缓存、不把一次失败记死（界面只做短 TTL 去抖，每次连接 mount 还会再读一次）。 */
   ipcMain.handle('vdd:status', async (_event, payload = {}) => {
@@ -3576,6 +3583,177 @@ function registerIpc() {
     writeRenderLog(`mount(${key}) hwnd=${hwnd} slot=${JSON.stringify(slot)} pid=${proc.pid}`);
     writeRenderLog(`args(${key})=${args.join(' ')}`);
     return { ok: true, hwnd, pid: proc.pid, key, bitrate, noAudio, share, codecNote };
+  }
+
+  /* ---------- 0.7-E：画质三项真生效（设备级优先 + 会话中应用） ---------- */
+  const qualityRunning = new Set();
+  const qualityPending = new Map();
+
+  function qualityDeviceInfo(item, host) {
+    const cfg = configStore ? configStore.get() : {};
+    const devs = configStore ? configStore.listDevices() : [];
+    const dev = devs.find((d) => d && d.id === String(item.devId || '')) || {};
+    // 主机会话的 client_name 来自配对时本机报的名字（设备记录 clientName；老配置回退当前 hostDeviceName），
+    // 不能写死 unknown，否则主机按名字找会话必然 404。
+    const clientName = String(item.clientName || dev.clientName || cfg.hostDeviceName || '').trim() || '本机';
+    return { dev, clientName, host };
+  }
+
+  async function applyHostBitrate(host, clientName, kbps) {
+    const pathName = `/bitrate?bitrate=${encodeURIComponent(String(kbps))}&clientname=${encodeURIComponent(clientName)}`;
+    const r = await peerHttps(host, pathName, { method: 'GET', timeout: 5000 });
+    if (!r || !r.reached) {
+      return { ok: false, reason: (r && r.code) || 'unreachable', http: 0, xmlStatus: 0, rootBitrate: 0 };
+    }
+    const text = String(r.text || '');
+    const m = /<bitrate>\s*(\d+)\s*<\/bitrate>/i.exec(text);
+    const rootBitrate = m ? Number(m[1]) : 0;
+    const xmlStatus = Number(r.xmlStatus || 0);
+    const ok = r.status === 200 && (xmlStatus === 0 || xmlStatus === 200) && rootBitrate === 1;
+    return {
+      ok, http: r.status, xmlStatus, rootBitrate,
+      reason: ok ? '' : ('rejected:' + String(r.text || '').replace(/\s+/g, ' ').slice(0, 120))
+    };
+  }
+
+  async function runQualityItem(key, item) {
+    const type = String(item.type || '');
+    const oldValue = String(item.oldValue === undefined ? '-' : item.oldValue);
+    const newValue = String(item.newValue === undefined ? '-' : item.newValue);
+    const source = String(item.source || 'unknown');
+    const priority = String(item.priority || '-');
+    const opts = (item.opts && typeof item.opts === 'object') ? item.opts : {};
+    const host = String(opts.host || process.env.SML_STREAM_HOST || '');
+    const base = `QUALITY apply key=${key} type=${type} old=${oldValue} new=${newValue} source=${source} priority=${priority}`;
+    const writeQ = (line) => { writeRenderLog(line); appLog('INFO', line); };
+    const oldSess = sessions.get(key);
+    const oldPid = (oldSess && oldSess.proc && oldSess.proc.pid) || 0;
+    const t0 = Date.now();
+
+    if (type === 'bps' && !item.auto && Number(item.kbps) > 0) {
+      const kbps = Math.round(Number(item.kbps));
+      if (!oldSess) {
+        lastOptsByKey.set(key, { ...opts });
+        writeQ(`${base} via=bitrate_api result=no_active_session kbps=${kbps} note=设备记录已写，当前无活动会话`);
+        return { ok: true, via: 'no_active_session', kbps };
+      }
+      const { clientName } = qualityDeviceInfo(item, host);
+      const r = await applyHostBitrate(host, clientName, kbps);
+      if (r.ok) {
+        lastOptsByKey.set(key, { ...opts });
+        const cur = sessions.get(key);
+        if (cur && cur.opts) cur.opts = { ...cur.opts, ...opts, bitrate: kbps };
+        writeQ(`${base} via=bitrate_api result=ok kbps=${kbps} clientname=${JSON.stringify(clientName)} http=200 root.bitrate=1 old_pid=${oldPid} session_kept=1 elapsed_ms=${Date.now() - t0} note=会话内即时生效，未重连`);
+        return { ok: true, via: 'bitrate_api', kbps, clientName };
+      }
+      writeQ(`${base} via=bitrate_api result=fail kbps=${kbps} clientname=${JSON.stringify(clientName)} http=${r.http || 0} xml=${r.xmlStatus || 0} root.bitrate=${r.rootBitrate || 0} reason=${r.reason || 'fail'} fallback=auto_reconnect note=未做到会话内即时，改走重连`);
+    } else if (type === 'bps' && item.auto) {
+      writeQ(`${base} via=auto_reconnect reason=auto-select note=自动档无明确数值，未做到会话内即时，改走重连重新选档`);
+    }
+
+    const via = type === 'bps' ? 'auto_reconnect' : 'remount';
+    writeQ(`${base} via=${via} start old_pid=${oldPid} reason=画质改动触发重连`);
+    /* 旧会话先停干净并等主机回落（/serverinfo FREE）再挂新会话：
+       主机断开后要异步还原显示设备/采集，紧接着 /displays 会短暂失败，导致新会话误报「所选显示器不在列表」。 */
+    if (sessions.has(key)) {
+      await stopSession(key, 'remount');
+      const freed = host ? await releaseHost(host) : false;
+      let settle = '-';
+      if (host) {
+        const w = await waitHostFree(host, 4000);
+        settle = w.state || '-';
+        if (!w.free) await new Promise((r) => setTimeout(r, 300));
+      }
+      writeQ(`${base} via=${via} settle state=${settle} freed=${freed} old_exited=1`);
+    }
+    /* 主机收尾会把物理屏模式改回去，Windows 重新枚举期间 /displays 可能短暂缺屏/缺主屏模式；
+       先轮询到目标屏与跟随信息都就绪再进 doMount，避免连续失败。 */
+    if (host) {
+      const needDisplayId = String(opts.displayId || '').trim();
+      const needFollowHost = opts.followHost === true || opts.followHost === 1 || opts.followHost === '1' || opts.followHost === 'true';
+      const needFollowFps = opts.followFps === true || opts.followFps === 1 || opts.followFps === '1' || opts.followFps === 'true';
+      if (needDisplayId || needFollowHost || needFollowFps) {
+        let waited = 0;
+        let fails = 0;
+        for (let i = 0; i < 15; i++) {
+          const d = await fetchPeerDisplays(host);
+          if (!d || !d.reached) {
+            fails++;
+            if (fails >= 2) break;
+          } else {
+            fails = 0;
+            if (d.ok) {
+              const dispOk = !needDisplayId || (d.displays || []).some((x) => x && x.deviceId && x.deviceId.toLowerCase() === needDisplayId.toLowerCase());
+              const followOk = (!needFollowHost && !needFollowFps) || resolveFollowFromDisplaysData(d).ok;
+              if (dispOk && followOk) {
+                writeQ(`${base} via=${via} displays_ready waited_ms=${waited} displays=${(d.displays || []).length}`);
+                break;
+              }
+            }
+          }
+          await new Promise((r) => setTimeout(r, 400));
+          waited += 400;
+        }
+      }
+    }
+    const mountOpts = { ...opts, key, qualityApply: { type, oldValue, newValue, source, priority, via } };
+    let res = null;
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      try {
+        res = await doMount(mountOpts);
+      } catch (e) {
+        res = { ok: false, error: String((e && e.message) || e) };
+      }
+      if (res && res.ok) break;
+      const transient = res && (
+        res.code === 'display_not_found' ||
+        (res.code === 'follow_failed' && ['no_primary', 'no_current_mode', 'primary_ambiguous'].includes(res.reason))
+      );
+      if (!transient || attempt >= 6) break;
+      /* 主机收尾时 /displays 会短暂缺屏或主屏 current_mode 为空（显示恢复窗口），等一拍重试。 */
+      writeQ(`${base} via=${via} retry attempt=${attempt + 1} code=${res.code}${res.reason ? (':' + res.reason) : ''} wait_ms=350`);
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    const newSess = sessions.get(key);
+    const newPid = (newSess && newSess.proc && newSess.proc.pid) || 0;
+    writeQ(`${base} via=${via} result=${res && res.ok ? 'ok' : 'fail'} old_pid=${oldPid} new_pid=${newPid} elapsed_ms=${Date.now() - t0}${res && res.error ? (' error=' + String(res.error).slice(0, 120)) : ''}`);
+    return res || { ok: false, error: 'mount no result' };
+  }
+
+  function scheduleQualityApply(payload) {
+    return new Promise((resolve) => {
+      const key = String(payload.key || (payload.opts && payload.opts.key) || 'default');
+      const item = { ...payload, key, resolve };
+      const prev = qualityPending.get(key);
+      if (prev) {
+        qualityPending.delete(key);
+        try { prev.resolve({ ok: true, superseded: true }); } catch { /* ignore */ }
+      }
+      qualityPending.set(key, item);
+      if (qualityRunning.has(key)) return;
+      qualityRunning.add(key);
+      (async () => {
+        try {
+          // 80ms 合并窗：连续快速点选只跑最后一次，避免并发多次 /launch。
+          await new Promise((r) => setTimeout(r, 80));
+          while (qualityPending.has(key)) {
+            const it = qualityPending.get(key);
+            qualityPending.delete(key);
+            let result;
+            try {
+              result = await runQualityItem(key, it);
+            } catch (e) {
+              const msg = String((e && e.message) || e);
+              writeRenderLog(`QUALITY apply key=${key} type=${it.type} result=exception error=${msg.slice(0, 160)}`);
+              result = { ok: false, error: msg };
+            }
+            try { it.resolve(result); } catch { /* ignore */ }
+          }
+        } finally {
+          qualityRunning.delete(key);
+        }
+      })();
+    });
   }
 
   ipcMain.handle('render:rect', (_event, payload) => {
@@ -5034,7 +5212,7 @@ async function pairDevice(payload) {
   applyPeerVerdictByHost(host, 'ok');
   lastPairResult = { ok: true, code: 'ok', host, name: displayName, at: new Date().toISOString() };
   appLog('INFO', `devices:pair 结束 code=ok host=${host} name=${displayName} bidirectional=${bidirectional} cert=${peerCertKind}`);
-  return { ok: true, code: 'ok', name: displayName, peerName, bidirectional, bidirReason, peerUuid, peerUuidOnPeer, peerCertKind };
+  return { ok: true, code: 'ok', name: displayName, peerName, pairedName: deviceName, bidirectional, bidirReason, peerUuid, peerUuidOnPeer, peerCertKind };
 }
 
 /* 0.2-02：应用启动时调一次 smcore --gen-identity，确保本机有 client.crt。

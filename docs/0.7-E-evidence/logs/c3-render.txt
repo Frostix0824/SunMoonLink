@@ -1,0 +1,28 @@
+2026-12-30T05:48:59.730Z [render] QUALITY apply key=tab2 type=bps old=37 Mbps new=自动 source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect reason=auto-select note=自动档无明确数值，未做到会话内即时，改走重连重新选档
+2026-12-30T05:48:59.731Z [render] QUALITY apply key=tab2 type=bps old=37 Mbps new=自动 source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect start old_pid=12300 reason=画质改动触发重连
+2026-12-30T05:48:59.733Z [render] AUTOPICK history-saved key=127.0.0.1|1920x1080@120 asked=37000 recvEsKbps=13448 reqCapKbps=14988 damage=0.000 lost=0 n=2
+2026-12-30T05:48:59.733Z [render] stop(tab2) (remount) stopReason=user pid=12300
+2026-12-30T05:48:59.740Z [render] PADS update count=0
+2026-12-30T05:48:59.940Z [render] exited(tab2) code=0 signal=null
+2026-12-30T05:49:00.782Z [render] QUALITY apply key=tab2 type=bps old=37 Mbps new=自动 source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect settle state=SUNSHINE_SERVER_FREE freed=true old_exited=1
+2026-12-30T05:49:00.860Z [render] mount(tab2) 显示器选择失败: 所选显示器不在被控端当前显示器列表中（display_id={3081e562-6e76-5a81-8922-a8eb5dc90f50}）
+2026-12-30T05:49:00.861Z [render] QUALITY apply key=tab2 type=bps old=37 Mbps new=自动 source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect retry attempt=2 code=display_not_found wait_ms=350
+2026-12-30T05:49:01.222Z [render] mount(tab2) 显示器选择失败: 所选显示器不在被控端当前显示器列表中（display_id={3081e562-6e76-5a81-8922-a8eb5dc90f50}）
+2026-12-30T05:49:01.223Z [render] QUALITY apply key=tab2 type=bps old=37 Mbps new=自动 source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect retry attempt=3 code=display_not_found wait_ms=350
+2026-12-30T05:49:01.589Z [render] mount(tab2) 显示器选择失败: 所选显示器不在被控端当前显示器列表中（display_id={3081e562-6e76-5a81-8922-a8eb5dc90f50}）
+2026-12-30T05:49:01.589Z [render] QUALITY apply key=tab2 type=bps old=37 Mbps new=自动 source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect retry attempt=4 code=display_not_found wait_ms=350
+2026-12-30T05:49:01.947Z [render] mount(tab2) 显示器选择失败: 所选显示器不在被控端当前显示器列表中（display_id={3081e562-6e76-5a81-8922-a8eb5dc90f50}）
+2026-12-30T05:49:01.948Z [render] QUALITY apply key=tab2 type=bps old=37 Mbps new=自动 source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect retry attempt=5 code=display_not_found wait_ms=350
+2026-12-30T05:49:02.307Z [render] mount(tab2) 显示器选择失败: 所选显示器不在被控端当前显示器列表中（display_id={3081e562-6e76-5a81-8922-a8eb5dc90f50}）
+2026-12-30T05:49:02.308Z [render] QUALITY apply key=tab2 type=bps old=37 Mbps new=自动 source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect retry attempt=6 code=display_not_found wait_ms=350
+2026-12-30T05:49:02.889Z [render] mount(tab2) DISPLAY target source=/displays device_id={3081e562-6e76-5a81-8922-a8eb5dc90f50} display=\\.\DISPLAY1 is_primary=1 mode=physical
+2026-12-30T05:49:02.890Z [render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={3081e562-6e76-5a81-8922-a8eb5dc90f50} hdr=0
+2026-12-30T05:49:02.890Z [render] AUTOPICK key=127.0.0.1|1920x1080@120 hist=7977,13448 recvEsKbps=10713 askedTier=20000 damage=0.000 chosen=20000 reason=healthy_keep=20000
+2026-12-30T05:49:02.891Z [render] CODEC mode=auto order=av1,hevc,h264 src=ui
+2026-12-30T05:49:02.891Z [render] CAPS cache pass fp=533cd223bfc1bdab1579295633f21c68341fa467035f5a92303bd1165d4f3896 codecModes=0x1f0301 age=98s
+2026-12-30T05:49:02.891Z [render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+2026-12-30T05:49:02.913Z [render] INPUT prefs key=tab2 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+2026-12-30T05:49:02.914Z [render] mount(tab2) hwnd=0xC900C6 slot={"x":0,"y":134,"w":1200,"h":672} pid=30772
+2026-12-30T05:49:02.914Z [render] args(tab2)=--host 127.0.0.1 --pin 1234 --child-of 0xC900C6 --slot-rect 0,134,1200,672 --seconds 0 --width 1920 --height 1080 --fps 120 --display-id {3081e562-6e76-5a81-8922-a8eb5dc90f50} --bitrate 20000 --codec-order av1,hevc,h264 --codec-caps-cache 0x1f0301 --codec-caps-fp 533cd223bfc1bdab1579295633f21c68341fa467035f5a92303bd1165d4f3896 --codec-caps-age 98 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+2026-12-30T05:49:02.914Z [render] QUALITY apply key=tab2 type=bps old=37 Mbps new=自动 source=overlay priority=res:device,fps:device,bps:device via=auto_reconnect result=ok old_pid=12300 new_pid=30772 elapsed_ms=3184
+2026-12-30T05:49:04.716Z [render] PADS update count=0

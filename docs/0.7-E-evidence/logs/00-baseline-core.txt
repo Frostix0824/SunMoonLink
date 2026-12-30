@@ -1,0 +1,40 @@
+recv: lastPktAgo=0ms bytes=183213 q=1 fps=185.0
+recv: lastPktAgo=1ms bytes=176637 q=1 fps=180.0
+recv: lastPktAgo=1ms bytes=182620 q=1 fps=180.0
+recv: lastPktAgo=2ms bytes=179714 q=0 fps=180.0
+recv: lastPktAgo=2ms bytes=178227 q=0 fps=180.0
+recv: lastPktAgo=3ms bytes=177308 q=0 fps=180.0
+recv: lastPktAgo=3ms bytes=176628 q=0 fps=180.0
+  ipc watch -> 恢复输入
+recv: lastPktAgo=4ms bytes=175684 q=0 fps=180.0
+  ipc unlock -> 解除捕获锁定并补松按键（由输入线程放开裁剪、还原本机光标；不置本档释放标志）
+  ipc quit -> 收尾
+PADS {"count":0,"items":[]}
+GP thread stop
+[  26.052] I input: 解锁请求（mouseMode=smart 原本锁定=否 已放开裁剪=否）
+[  26.055] I [输入][主机光标] 输入线程退出：已发本地光标通道关闭请求（IDX_CURSOR 0x5509 mode=0，返回 0）
+[audio] where=exit audio=active first_packet_ms=861 first_play_ms=861 last_packet_ms=24221
+SMLINIT result=ok init_ms=485
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...AUDIO official stop
+ASTAT-O FINAL win=4250 recv=849 pkt=850 lost=0 lostblk=0 inj=0 plc=0 dec=849 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=5 pend=0 build=release private=off impl=official
+AUDIO official summary: total_win=24251 recv=4678 plc=0 dec=4678 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=5 dump_bytes=8981760
+    ml: ENet wait interrupted
+    ml: Control stream connection failed: 10004
+    ml: done
+    ml: Stopping video stream...    ml: done
+    ml: Stopping control stream...    ml: ENet peer acknowledged disconnection
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+通知主机结束应用 (/cancel) ...
+  /cancel 第 1 次 -> status=200 cancel=1
+已停止，共收到 4263 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮
+主机状态: SUNSHINE_SERVER_BUSY

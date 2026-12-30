@@ -1,0 +1,26 @@
+<div class="fold open" data-f="pref">
+      <div class="fold-h">
+        <h3>分辨率、帧率与码率<span class="cm">（默认沿用设置）</span></h3>
+        <span class="cm" style="margin-left:auto">1920×1080 · 120 · 20 Mbps</span>
+        <button class="fcbtn" data-act="fold" data-f="pref" title="展开/收起"><svg class="ic chev"><use href="#i-chev"></use></svg></button>
+      </div>
+      <div class="fold-b"><div class="fb-in">
+        <div class="panel" style="margin-top:8px">
+          <div class="row"><div class="rt"><span class="t">分辨率</span><span class="d">沿用设置 = 跟着设置页那个值变；要单独给这台设备定就选具体档位；跟随被控端 = 按被控端主屏当前模式请求（读不到会报错，不回退默认值）</span></div><select class="sel" data-pref="res" data-dev="dev_07e_loop_a">
+              <option value="inherit">沿用设置（1280×720）</option>
+              <option value="跟随被控端">跟随被控端</option>
+              <option value="720P">1280×720</option><option value="1080P" selected="">1920×1080</option><option value="2K" disabled="" title="超出当前屏幕分辨率">2560×1440</option><option value="4K" disabled="" title="超出当前屏幕分辨率">3840×2160</option>
+            </select></div>
+          <div class="row"><div class="rt"><span class="t">帧率</span><span class="d">同样三选：沿用设置 / 单独设 / 跟随被控端，两维互不影响</span></div><select class="sel" data-pref="fps" data-dev="dev_07e_loop_a">
+              <option value="inherit">沿用设置（60）</option>
+              <option value="跟随被控端">跟随被控端</option>
+              <option value="30 帧">30</option><option value="60 帧">60</option><option value="90 帧">90</option><option value="120 帧" selected="">120</option><option value="144 帧" disabled="" title="超出当前屏幕刷新率">144</option><option value="165 帧" disabled="" title="超出当前屏幕刷新率">165</option><option value="180 帧" disabled="" title="超出当前屏幕刷新率">180</option><option value="240 帧" disabled="" title="超出当前屏幕刷新率">240</option>
+            </select></div>
+          <div class="row"><div class="rt"><span class="t">码率</span><span class="d">沿用设置 = 跟着设置页默认（10 Mbps）；单独设可给这台设备固定码率或自动选档，和分辨率/帧率互不覆盖</span></div><select class="sel" data-pref="bps" data-dev="dev_07e_loop_a">
+              <option value="inherit">沿用设置（10 Mbps）</option>
+              <option value="自动">自动</option><option value="2 Mbps">2 Mbps</option><option value="5 Mbps">5 Mbps</option><option value="10 Mbps">10 Mbps</option><option value="20 Mbps" selected="">20 Mbps</option><option value="40 Mbps">40 Mbps</option><option value="80 Mbps">80 Mbps</option><option value="自定义…">自定义…</option>
+            </select></div>
+          <div class="row"><div class="rt"><span class="t">记录位置</span><span class="d">只记在本机，不推对端、不进 core</span></div><span class="ival">本机</span></div>
+        </div>
+      </div></div>
+    </div>
