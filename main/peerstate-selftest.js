@@ -9,6 +9,8 @@
  *   2) 清除路径 b —— peercheck 明确 enabled=true
  *   3) 清除路径 c —— 时间衰减（常量 REVOKED_TTL_MS）
  *   4) peerUuid 错值迁移 + 落盘消毒
+ *   5) 配置层字段落盘读回（needsRepair 已废弃）
+ *   6) 0.9-C3 同机自配对豁免、跨机照旧判错
  * 只跑纯函数（main/peer-state.js），不碰 electron、不碰网络、不动真配置。
  */
 
@@ -108,7 +110,7 @@ console.log('\n--- 4. peerUuid：错值迁移 + 落盘消毒 ---');
 
   const bad = { id: 'd4', peerUuid: SELF, paired: true };
   const m = ps.migratePeerUuid(bad, selfSet);
-  check('4b peerUuid == 本机 uuid → 置空 + needsRepair', !!m && m.patch.peerUuid === '' && m.patch.needsRepair === true, JSON.stringify(m));
+  check('4b peerUuid == 本机 uuid（跨机卡）→ 置空，不再写 needsRepair', !!m && m.patch.peerUuid === '' && !('needsRepair' in m.patch), JSON.stringify(m));
   check('4c 迁移不动 paired（不锁死：仍能配对、仍能起流）', m && !('paired' in m.patch) && !('revoked' in m.patch));
 
   const good = { id: 'd4', peerUuid: 'EDF9836B-38AB-4926-B044-5F7239568939', paired: true };
@@ -132,8 +134,8 @@ console.log('\n--- 4. peerUuid：错值迁移 + 落盘消毒 ---');
   check('4m 正常新值原样放行', s5.patch.peerUuid === 'AAAABBBB-1111-2222-3333-444455556666');
 }
 
-/* ---------- 5. 配置层：新字段能落盘、能读回、不丢 ---------- */
-console.log('\n--- 5. 配置层：revokedAt / needsRepair 能落盘读回 ---');
+/* ---------- 5. 配置层：新字段能落盘、能读回；needsRepair 已废弃 ---------- */
+console.log('\n--- 5. 配置层：revokedAt 能落盘读回；needsRepair 读回丢弃 ---');
 {
   const dir = path.join(os.tmpdir(), `sml-peerstate-${Math.random().toString(36).slice(2, 8)}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -141,12 +143,54 @@ console.log('\n--- 5. 配置层：revokedAt / needsRepair 能落盘读回 ---');
   store.addDevice({ name: '远程主机', host: '192.0.2.22', paired: true, peerUuid: PEER, revoked: true, revokedAt: NOW, needsRepair: true });
   const back = store.listDevices()[0];
   check('5a revokedAt 落盘读回', back.revokedAt === NOW, String(back.revokedAt));
-  check('5b needsRepair 落盘读回', back.needsRepair === true);
-  store.updateDevice(back.id, { revoked: false, revokedAt: 0, peerUuid: '', needsRepair: false });
+  check('5b needsRepair 脏标记不再落盘（旧配置带进来的读回即丢）', !('needsRepair' in back));
+  store.updateDevice(back.id, { revoked: false, revokedAt: 0, peerUuid: '' });
   const after = store.listDevices()[0];
   check('5c 清 revoked 时 revokedAt 一起归零', after.revoked === false && after.revokedAt === 0);
   check('5d peerUuid 置空后落盘就是空串', after.peerUuid === '');
   fs.rmSync(dir, { recursive: true, force: true });
+}
+
+/* ---------- 6. 0.9-C3：同机自配对合法 peerUuid 放行，跨机照旧判错 ---------- */
+console.log('\n--- 6. 同机自配对豁免（C3） ---');
+{
+  const MYFP = 'a'.repeat(64);
+  const OTHERFP = 'b'.repeat(64);
+  const SELF_PAIR_UUID = '75C3EB4C-0000-4000-8000-000000000001';
+  const HOST_UID = '6B4708CF-1111-4222-8333-444444444444';
+  const CLIENT_UID = '34e5b3da5ed31716';
+  const selfSet = ps.selfUuids({ clientUid: CLIENT_UID, hostUniqueId: HOST_UID, selfCertUuids: [SELF_PAIR_UUID] });
+  const selfPairSet = ps.selfPairUuids({ hostUniqueId: HOST_UID, selfCertUuids: [SELF_PAIR_UUID] });
+  const ctx = { selfPairSet, localAddrs: ['192.168.31.178'], localCertFp: MYFP };
+
+  check('6a isLocalHost 认回环与 localhost 与本机地址', ps.isLocalHost('127.0.0.1', ctx.localAddrs) && ps.isLocalHost('localhost', ctx.localAddrs) && ps.isLocalHost('::1', ctx.localAddrs) && ps.isLocalHost('192.168.31.178', ctx.localAddrs));
+  check('6b isLocalHost 不认他机 IP', !ps.isLocalHost('192.168.31.200', ctx.localAddrs) && !ps.isLocalHost('', ctx.localAddrs));
+  check('6c selfPairUuids 不收 client.uid', !selfPairSet.has(ps.ukey(CLIENT_UID)) && selfPairSet.has(ps.ukey(SELF_PAIR_UUID)) && selfPairSet.has(ps.ukey(HOST_UID)));
+
+  const selfDev = { id: 's', host: '127.0.0.1', peerUuid: SELF_PAIR_UUID, certFp: MYFP, paired: true };
+  check('6d 同机自配对卡（127.0.0.1 + 本机身份指纹 + 自条目 uuid）：迁移不清空', ps.migratePeerUuid(selfDev, selfSet, ctx) === null);
+  check('6e 同机自配对卡（本机地址 + 无指纹老卡）：迁移放行', ps.migratePeerUuid({ id: 's', host: '192.168.31.178', peerUuid: SELF_PAIR_UUID, paired: true }, selfSet, ctx) === null);
+  check('6f 同机自配对卡用被控端 uniqueid：迁移放行', ps.migratePeerUuid({ id: 's', host: '127.0.0.1', peerUuid: HOST_UID, certFp: MYFP, paired: true }, selfSet, ctx) === null);
+
+  const crossDev = { id: 'x', host: '192.168.31.200', peerUuid: SELF_PAIR_UUID, certFp: MYFP, paired: true };
+  check('6g 跨机卡即使 uuid 撞上本机自条目：照旧置空且不写 needsRepair', (() => { const r = ps.migratePeerUuid(crossDev, selfSet, ctx); return !!r && r.patch.peerUuid === '' && !('needsRepair' in r.patch); })());
+  const wrongCertDev = { id: 'x', host: '127.0.0.1', peerUuid: SELF_PAIR_UUID, certFp: OTHERFP, paired: true };
+  check('6h 127.0.0.1 但证书指纹不是本机身份：照旧置空', (() => { const r = ps.migratePeerUuid(wrongCertDev, selfSet, ctx); return !!r && r.patch.peerUuid === ''; })());
+  const clientUidDev = { id: 'x', host: '127.0.0.1', peerUuid: CLIENT_UID, certFp: MYFP, paired: true };
+  check('6i 同机卡写的是本机 client.uid：照旧置空', (() => { const r = ps.migratePeerUuid(clientUidDev, selfSet, ctx); return !!r && r.patch.peerUuid === ''; })());
+
+  check('6j pickPeerUuid 同机自配对同证书：放行自条目 uuid', ps.pickPeerUuid({ importedUuid: SELF_PAIR_UUID, resolvedUuid: SELF_PAIR_UUID, selfSet, selfPairSet, sameMachine: true }) === SELF_PAIR_UUID);
+  check('6k pickPeerUuid 跨机（sameMachine=false）：照旧丢弃', ps.pickPeerUuid({ importedUuid: SELF_PAIR_UUID, resolvedUuid: SELF_PAIR_UUID, selfSet, selfPairSet, sameMachine: false }) === '');
+  check('6l pickPeerUuid 同机但候选是 client.uid：丢弃', ps.pickPeerUuid({ importedUuid: CLIENT_UID, resolvedUuid: CLIENT_UID, selfSet, selfPairSet, sameMachine: true }) === '');
+
+  const addSelf = ps.sanitizePeerUuidPatch({ host: '127.0.0.1', certFp: MYFP, peerUuid: SELF_PAIR_UUID }, null, selfSet, ctx);
+  check('6m devices:add 同机自配对：peerUuid 原样落盘', addSelf.patch.peerUuid === SELF_PAIR_UUID && !addSelf.dropped.includes('self_uuid'), JSON.stringify(addSelf));
+  const addCross = ps.sanitizePeerUuidPatch({ host: '192.168.31.200', certFp: MYFP, peerUuid: SELF_PAIR_UUID }, null, selfSet, ctx);
+  check('6n devices:add 跨机卡写本机 uuid：照旧丢弃', addCross.patch.peerUuid === '' && addCross.dropped.includes('self_uuid'), JSON.stringify(addCross));
+  const keepSelf = ps.sanitizePeerUuidPatch({ peerUuid: '' }, { id: 's', host: '127.0.0.1', peerUuid: SELF_PAIR_UUID, certFp: MYFP }, selfSet, ctx);
+  check('6o devices:update 空串：不擦掉同机自配对卡的合法值', !('peerUuid' in keepSelf.patch) && keepSelf.dropped.includes('empty_keep_existing'), JSON.stringify(keepSelf));
+  const addLegitButExistingBad = ps.sanitizePeerUuidPatch({ peerUuid: '' }, { id: 'x', host: '192.168.31.200', peerUuid: SELF_PAIR_UUID, certFp: MYFP }, selfSet, ctx);
+  check('6p devices:update 跨机卡的错值：允许置空', addLegitButExistingBad.patch.peerUuid === '');
 }
 
 console.log(`\n===== ${pass} passed, ${fail} failed =====`);

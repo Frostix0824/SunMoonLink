@@ -4009,8 +4009,6 @@ function registerIpc() {
           patch.revoked = false;
           patch.revokedAt = 0;
         }
-        /* 值重新对上了：迁移留下的「需重新配对」标记可以收掉（只是提示，不影响连） */
-        if (card.needsRepair && patch.peerUuid) patch.needsRepair = false;
         if (!card.paired) patch.paired = true;
         if (Object.keys(patch).length) {
           list = configStore.updateDevice(card.id, patch);
@@ -4127,8 +4125,8 @@ function registerIpc() {
       const fp = pendingCertFp.get(String(raw.host || '').trim());
       if (fp) raw.certFp = fp;
     }
-    const selfSet = localSelfUuidSet(null);
-    const { patch, dropped } = peerState.sanitizePeerUuidPatch(raw, null, selfSet);
+    const identity = localSelfIdentity(null);
+    const { patch, dropped } = peerState.sanitizePeerUuidPatch(raw, null, identity.allSet, identity);
     if (dropped.length) {
       appLog('WARN', `devices:add 丢弃 peerUuid（${dropped.join(',')}）name=${patch.name || '-'}`);
     }
@@ -4137,8 +4135,8 @@ function registerIpc() {
   ipcMain.handle('devices:update', (_event, payload) => {
     const p = payload && typeof payload === 'object' ? payload : {};
     const existing = configStore.listDevices().find((d) => d.id === p.id) || null;
-    const selfSet = localSelfUuidSet(null);
-    const { patch, dropped } = peerState.sanitizePeerUuidPatch(p.patch, existing, selfSet);
+    const identity = localSelfIdentity(null);
+    const { patch, dropped } = peerState.sanitizePeerUuidPatch(p.patch, existing, identity.allSet, identity);
     /* 0.5-B5：同 devices:add，指纹由主进程补，不让渲染层的整份覆盖把 certFp 抹掉 */
     if (!patch.certFp) {
       const h = String(patch.host || (existing && existing.host) || '').trim();
@@ -4148,8 +4146,6 @@ function registerIpc() {
     if (dropped.length) {
       appLog('WARN', `devices:update 丢弃 peerUuid（${dropped.join(',')}）id=${p.id} incoming=${(p.patch && p.patch.peerUuid) || '-'}`);
     }
-    /* 值被重新填对了 → 迁移标记（只是提示）可以收掉 */
-    if (patch.peerUuid && existing && existing.needsRepair) patch.needsRepair = false;
     return configStore.updateDevice(p.id, patch);
   });
   /* 0.2-11 删除即失效；0.2-20 改成两边一起删：
@@ -4247,7 +4243,21 @@ function localClientCertPaths() {
  * peerUuid 只认「对端证书在本机信任名单里的 uuid」。为了把「本机自己的 uuid」
  * 认出来（它是唯一一种能明确判定为错值的情况），这里收三个来源：
  * 客户端身份 id、被控端 uniqueid、以及本机 client.crt 在自家名单里的自条目。 */
-let selfUuidCache = { at: 0, n: -1, set: new Set() };
+let selfUuidCache = { at: 0, n: -1, set: new Set(), identity: null };
+
+/* 0.9-C3：本机网卡地址（不含端口），给「host 指向本机」判定用。回环名在 peer-state 里自带。 */
+function localIPv4Addrs() {
+  const out = [];
+  try {
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const a of list || []) {
+        if (a && a.address) out.push(a.address);
+      }
+    }
+  } catch { /* 取不到网卡就只认回环 */ }
+  out.push('127.0.0.1', '::1', 'localhost');
+  return out;
+}
 
 /** 证书指纹 / 主题：用来认「这条信任记录是不是本机自己」。
  *  光比 base64 正文不够——身份重新生成过之后，名单里留着的是旧的自条目（旧证书），
@@ -4267,7 +4277,7 @@ function certSubject(pem) {
   }
 }
 
-function buildLocalSelfUuids(certs = []) {
+function buildLocalSelfIdentity(certs = []) {
   const { crt } = localClientCertPaths();
   let clientUid = '';
   let myPem = '';
@@ -4306,16 +4316,26 @@ function buildLocalSelfUuids(certs = []) {
     }
   }
   const hostUniqueId = String((state && state.root && state.root.uniqueid) || '');
-  return peerState.selfUuids({ clientUid, hostUniqueId, selfCertUuids });
+  const allSet = peerState.selfUuids({ clientUid, hostUniqueId, selfCertUuids });
+  return {
+    allSet,
+    selfPairSet: peerState.selfPairUuids({ hostUniqueId, selfCertUuids }),
+    localCertFp: myFp,
+    localAddrs: localIPv4Addrs()
+  };
 }
 
 /** 30 秒缓存：一次设备列表同步只读一次身份文件，别在每个循环里 stat。 */
-function localSelfUuidSet(certs = null, force = false) {
+function localSelfIdentity(certs = null, force = false) {
   const now = Date.now();
-  if (!force && selfUuidCache.at && now - selfUuidCache.at < 30000) return selfUuidCache.set;
-  const set = buildLocalSelfUuids(certs || []);
-  selfUuidCache = { at: now, n: certs ? certs.length : 0, set };
-  return set;
+  if (!force && selfUuidCache.identity && selfUuidCache.at && now - selfUuidCache.at < 30000) return selfUuidCache.identity;
+  const identity = buildLocalSelfIdentity(certs || []);
+  selfUuidCache = { at: now, n: certs ? certs.length : 0, set: identity.allSet, identity };
+  return identity;
+}
+
+function localSelfUuidSet(certs = null, force = false) {
+  return localSelfIdentity(certs, force).allSet;
 }
 
 /** 按证书正文在本机信任名单里反查 uuid——跨命名空间唯一可靠的对齐方式。
@@ -4791,9 +4811,10 @@ function pushPeerStatus(id, status, changed) {
 }
 
 /* ---------- 0.2-28 T2.1：启动迁移 ----------
- * 只处理「明显错值」：peerUuid == 本机自己的 uuid。
- * 置空 + 标 needsRepair，然后什么都不拦：卡片还是已配对，串流照起，
+ * 只处理「明显错值」：peerUuid == 本机自己的 uuid（0.9-C3：同机自配对的自条目 uuid 除外）。
+ * 置空，然后什么都不拦：卡片还是已配对，串流照起，
  * 用户点一次配对（或下一次 devices:sync 按证书对齐）就把值补回来。
+ * 0.9-C3：不再写 needsRepair（旧的脏标记没有界面消费方，config 层读回时直接丢弃）。
  * 这里刻意不做「认出所有错值」的尝试——认不出来的错值最多是删设备时退化到 name/ip 兜底，
  * 而误判会直接把用户锁死，代价不对等。 */
 async function migrateDeviceState(source = 'startup') {
@@ -4816,15 +4837,15 @@ async function migrateDeviceState(source = 'startup') {
  *  启动时被控端服务可能还没起、clients() 会失败，所以设备列表同步也会再调一次。 */
 function migratePeerUuids(certs, source) {
   if (!configStore) return 0;
-  const selfSet = localSelfUuidSet(certs, true);
+  const identity = localSelfIdentity(certs, true);
   let n = 0;
   for (const d of configStore.listDevices()) {
     if (d.self) continue;
-    const m = peerState.migratePeerUuid(d, selfSet);
+    const m = peerState.migratePeerUuid(d, identity.allSet, identity);
     if (!m) continue;
     configStore.updateDevice(d.id, m.patch);
     n += 1;
-    appLog('WARN', `迁移：peerUuid 是本机自己的 uuid，已置空并标记需重新配对 id=${d.id} host=${d.host || '-'} was=${m.from} source=${source}（卡片仍是已配对，不阻断串流）`);
+    appLog('WARN', `迁移：peerUuid 是本机自己的 uuid，已置空 id=${d.id} host=${d.host || '-'} was=${m.from} source=${source}（卡片仍是已配对，不阻断串流）`);
   }
   return n;
 }
@@ -5010,7 +5031,8 @@ async function pairDevice(payload) {
   const peerCert = hasClientCert ? r.json.client_cert : r.json.cert;
   const peerCertKind = hasClientCert ? 'client' : 'legacy_server';
   /* 0.5-B5：这台主机的证书指纹（hostCaps 的键）。配对这一刻是唯一稳拿对端证书的地方。 */
-  rememberPeerCertFp(host, certFingerprint(peerCert));
+  const peerCertFp = certFingerprint(peerCert);
+  rememberPeerCertFp(host, peerCertFp);
   const peerName = String(r.json.name || '').trim();
   /* 对端给本机证书登记的那条记录的 uuid（在对方那台机器上）。仅用于日志/排查：
      本机删证书要用的是「对端证书在本机名单里的 uuid」，即下面 importClient 的返回值。 */
@@ -5045,8 +5067,18 @@ async function pairDevice(payload) {
              3) 都不行就留空（空值不参与吊销判定，删除还有 name/ip 兜底），
                 绝不回退到 uuidOnPeer。 */
         const resolved = await resolveLocalTrustUuid(peerCert);
-        const selfSet = localSelfUuidSet(null, true);
-        peerUuid = peerState.pickPeerUuid({ importedUuid: imp.uuid, resolvedUuid: resolved, selfSet });
+        const identity = localSelfIdentity(null, true);
+        /* 0.9-C3：同机自配对（host 指向本机 + 对端证书就是本机身份证书）时，
+           本机被控端自条目的 uuid 是合法 peerUuid，不再丢弃。 */
+        const sameMachine = peerState.isLocalHost(host, identity.localAddrs) &&
+          !!peerCertFp && peerCertFp === identity.localCertFp;
+        peerUuid = peerState.pickPeerUuid({
+          importedUuid: imp.uuid,
+          resolvedUuid: resolved,
+          selfSet: identity.allSet,
+          selfPairSet: identity.selfPairSet,
+          sameMachine
+        });
         appLog('INFO', `配对：已导入对端证书 host=${host} uuid=${peerUuid || '-'} (import=${imp.uuid || '-'} byCert=${resolved || '-'}) name=${displayName} kind=${peerCertKind} uuidOnPeer=${peerUuidOnPeer || '-'}` +
           (peerUuid ? '' : '（本机名单里查不到可用 uuid，peerUuid 留空待同步补齐）'));
         if (imp.uuid && !peerUuid) {
@@ -5184,7 +5216,7 @@ if (!app.requestSingleInstanceLock()) {
     hostManager = new HostManager({ app, configStore });
     registerHostIpc();
     /* 0.2-28：启动先做一轮状态迁移 + 衰减。
-       - peerUuid 等于本机自己的 uuid（明显错值）→ 置空 + 标 needsRepair，之后靠配对/同步补回；
+       - peerUuid 等于本机自己的 uuid（明显错值；0.9-C3 同机自配对除外）→ 置空，之后靠配对/同步补回；
        - revoked 没有本次确认时间或已超时 → 降级 unknown，只提示不阻断。
        这两个都是「恢复」不是「拦截」：卡片仍是已配对，仍能起流。 */
     migrateDeviceState('startup');

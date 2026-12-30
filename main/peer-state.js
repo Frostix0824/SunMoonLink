@@ -57,17 +57,68 @@ function selfUuids({ clientUid, hostUniqueId, selfCertUuids } = {}) {
   return set;
 }
 
+const LOCAL_HOST_NAMES = new Set(['127.0.0.1', 'localhost', '::1', '0:0:0:0:0:0:0:1']);
+
+/** host 是否指向本机：回环名字 / 127.0.0.0/8，或本机网卡地址之一。 */
+function isLocalHost(host, localAddrs = []) {
+  const h = String(host || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h) return false;
+  if (LOCAL_HOST_NAMES.has(h) || /^127\./.test(h)) return true;
+  return (localAddrs || []).some((a) => String(a || '').trim().toLowerCase() === h);
+}
+
+/**
+ * 0.9-C3：同机自配对允许落进卡片的 peerUuid 集合。
+ * 只收「本机被控端给本机 client.crt 登记的那条自条目 uuid」和「本机被控端 uniqueid」。
+ * 本机客户端身份 id（client.uid）不在里面——它不是对端命名空间的值。
+ */
+function selfPairUuids({ hostUniqueId, selfCertUuids } = {}) {
+  const set = new Set();
+  const add = (v) => {
+    const k = ukey(v);
+    if (k) set.add(k);
+  };
+  add(hostUniqueId);
+  for (const u of selfCertUuids || []) add(u);
+  return set;
+}
+
+/**
+ * 0.9-C3：这张卡是不是合法的「同机自配对」——
+ *   1) host 指向本机；
+ *   2) peerUuid 落在 selfPairSet（本机被控端自己的身份条目）；
+ *   3) 卡上记了 certFp 时必须等于本机身份证书指纹（对端证书就是本机 client.crt）；没记指纹时只按 1+2 认。
+ * 跨机卡（host 不指向本机）或指向 127.0.0.1 但证书不是本机身份的一律返回 false，照旧判错。
+ */
+function isSelfPairedPeer(dev, selfPairSet, { localAddrs, localCertFp } = {}) {
+  if (!dev || !selfPairSet || !selfPairSet.size) return false;
+  if (!isLocalHost(dev.host, localAddrs)) return false;
+  const v = ukey(dev.peerUuid);
+  if (!v || !selfPairSet.has(v)) return false;
+  const fp = String(dev.certFp || '').trim().toLowerCase();
+  if (fp) {
+    const mine = String(localCertFp || '').trim().toLowerCase();
+    if (!mine || fp !== mine) return false;
+  }
+  return true;
+}
+
 /**
  * 决定卡片该写哪个 peerUuid。
  * 只接受「对端证书在本机信任名单里的 uuid」：优先 importClient 的返回值，
  * 其次按证书正文在本机名单里反查的结果。本机自己的 uuid 一律丢掉（宁可留空）。
+ * 0.9-C3 例外：同机自配对（sameMachine=true，对端证书就是本机身份）时，
+ * 本机被控端给本机证书登记的自条目 uuid（selfPairSet 内）是合法值，放行。
  * 留空是安全的：空值不参与「证书不在名单」的吊销判定，删除设备也还有 name/ip 兜底。
  */
-function pickPeerUuid({ importedUuid, resolvedUuid, selfSet } = {}) {
+function pickPeerUuid({ importedUuid, resolvedUuid, selfSet, selfPairSet, sameMachine = false } = {}) {
   for (const cand of [importedUuid, resolvedUuid]) {
     const v = String(cand || '').trim().slice(0, 64);
     if (!v) continue;
-    if (selfSet && selfSet.has(ukey(v))) continue;
+    if (selfSet && selfSet.has(ukey(v))) {
+      if (sameMachine && selfPairSet && selfPairSet.has(ukey(v))) return v;
+      continue;
+    }
     return v;
   }
   return '';
@@ -76,19 +127,26 @@ function pickPeerUuid({ importedUuid, resolvedUuid, selfSet } = {}) {
 /**
  * 落盘前的 patch 消毒（devices:add / devices:update 的唯一入口）。
  * 目的只有一个：错的/空的值不许把已有的正确值擦掉。
+ * ctx 可选：{ selfPairSet, localAddrs, localCertFp }，用于放行同机自配对的合法自条目 uuid。
  * 返回 { patch, dropped }，dropped 里带原因，调用方负责写日志。
  */
-function sanitizePeerUuidPatch(patch, existing, selfSet) {
+function sanitizePeerUuidPatch(patch, existing, selfSet, ctx = {}) {
   const out = { ...(patch && typeof patch === 'object' ? patch : {}) };
   const dropped = [];
   if (!('peerUuid' in out)) return { patch: out, dropped };
 
   const incoming = String(out.peerUuid || '').trim();
   const current = String((existing && existing.peerUuid) || '').trim();
+  const hostForCheck = out.host !== undefined ? out.host : (existing && existing.host);
+  const certFpForCheck = out.certFp !== undefined ? out.certFp : (existing && existing.certFp);
   const incomingIsSelf = !!incoming && !!selfSet && selfSet.has(ukey(incoming));
-  const currentIsGood = !!current && !(selfSet && selfSet.has(ukey(current)));
+  const incomingIsLegitSelfPair = incomingIsSelf &&
+    isSelfPairedPeer({ host: hostForCheck, certFp: certFpForCheck, peerUuid: incoming }, ctx.selfPairSet, ctx);
+  const currentIsSelfPair = !!current && !!selfSet && selfSet.has(ukey(current)) &&
+    isSelfPairedPeer({ host: existing && existing.host, certFp: existing && existing.certFp, peerUuid: current }, ctx.selfPairSet, ctx);
+  const currentIsGood = !!current && (!(selfSet && selfSet.has(ukey(current))) || currentIsSelfPair);
 
-  if (incomingIsSelf) {
+  if (incomingIsSelf && !incomingIsLegitSelfPair) {
     // 本机自己的 uuid 永远不许落进卡片（这就是 T2.1 要堵的那条路）
     dropped.push('self_uuid');
     if (currentIsGood) delete out.peerUuid;
@@ -111,15 +169,17 @@ function sanitizePeerUuidPatch(patch, existing, selfSet) {
 }
 
 /**
- * 启动迁移：卡片上已经是错值的，置空并标记需重新配对。
- * 只处理「明显错误」这一种：peerUuid 等于本机自己的 uuid。
+ * 启动迁移：卡片上已经是错值的，置空。
+ * 只处理「明显错误」这一种：peerUuid 等于本机自己的 uuid，且不是同机自配对（0.9-C3 放行）。
+ * 0.9-C3：不再写 needsRepair 脏标记（只写不读、没有可见归宿），跨机错值只置空 peerUuid。
  * 置空不等于锁定——卡片仍是已配对、仍能起流、仍能走正常配对流程把值重新填回来。
  */
-function migratePeerUuid(dev, selfSet) {
+function migratePeerUuid(dev, selfSet, ctx = {}) {
   const v = String((dev && dev.peerUuid) || '').trim();
   if (!v) return null;
   if (!(selfSet && selfSet.has(ukey(v)))) return null;
-  return { patch: { peerUuid: '', needsRepair: true }, reason: 'peerUuid_is_self_uuid', from: v };
+  if (isSelfPairedPeer(dev, ctx.selfPairSet, ctx)) return null;
+  return { patch: { peerUuid: '' }, reason: 'peerUuid_is_self_uuid', from: v };
 }
 
 /** 一次探活 / 一次会话结果 → 四档之一。 */
@@ -189,7 +249,10 @@ module.exports = {
   PEERCHECK_MISSING_LOG,
   ukey,
   certBody,
+  isLocalHost,
   selfUuids,
+  selfPairUuids,
+  isSelfPairedPeer,
   pickPeerUuid,
   sanitizePeerUuidPatch,
   migratePeerUuid,

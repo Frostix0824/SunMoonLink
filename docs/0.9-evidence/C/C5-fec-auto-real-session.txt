@@ -1,0 +1,45 @@
+0.9.x  C5  FEC 拥塞自动上调（真实会话实测：未观测到上调，记未验证）
+日期：2026-12-31（本地时间，UTC+8）
+被控端：A 机（PC-20260803HECV / Win11 22631），主机 0.4-52（2026.1230.200041.23cc05cd，SunshineService）。
+客户端：本机 0.8.0-beta.1 安装版（与 A 机主机同机 127.0.0.1 回环会话）。
+
+一、改前基线（只读备份）
+- sunshine.conf：C:\Program Files\SunMoonLink\config\sunshine.conf
+  SHA256 = B6264FE1CB0AC0DE90F9591D04720CFCA9667527C488D66C2BB749A618662018
+- /api/config 改前：fec_auto=false，fec_percentage=20，fec_auto_max_percentage=50，min_log_level=2（audio_sink/virtual_sink/capture_cursor 未显式写入）。
+- 模板键：fec_percentage = 20 / fec_auto = false / fec_auto_max_percentage = 50。
+
+二、临时改配置并重启服务（验证生效）
+- 改：min_log_level 2→0；fec_auto false→true；fec_percentage=20、fec_auto_max_percentage=50 保持不变。
+- Restart-Service SunshineService，Status=Running。
+- /api/config 改后读数：fec_auto=true，fec_percentage=20，fec_auto_max_percentage=50，min_log_level=0。
+
+三、真实会话与日志读数
+- renderer.mount({host:'127.0.0.1', key:'a09x', mode:'physical'}) → ok=true，hwnd=0x40670，pid=2600，bitrate=10000，noAudio=false；HEVC/AMF 1920x1080@60 出流；会话持续约 18 秒（03:39:24 ~ 03:39:42）后 unmount。
+- 主机日志（min_log_level=0，Verbose/Debug 全开）中与会话 FEC/码率相关的非 Audio-FEC 行原文：
+[2026-12-31 03:39:25.408]: Debug: Session bitrate budget: 10000 Kbps, encoder: 7756 Kbps, FEC: 20%
+- SDP（客户端 ANNOUNCE）出现的 FEC/码率能力行原文（去重）：
+a=x-ss-video[0].fecControlVersion:1
+a=x-nv-vqos[0].fec.enable:1
+a=x-nv-vqos[0].fec.minRequiredFecPackets:2
+a=x-nv-vqos[0].bllFec.enable:0
+a=x-ml-video.configuredBitrateKbps:10000
+  核对：SDP 中**没有** x-ml-video.fecSummaryVersion；没有 0x5510 FEC 反馈报文。
+- 整个会话期间（Verbose 全开）除 `Audio FEC [n 0/1] :: send...`（Opus 音频 RTP 的音频 FEC 噪音，非视频 FEC）外，只有上面 1 条 Session bitrate budget 行；FEC 百分比始终停在起始 20%，未出现任何自动上调/百分比变化日志。
+- 读数小结：起始 FEC=20%（budget 10000 Kbps，encoder 7756 Kbps）；会话内 FEC 仍 20%；上调前后读数不存在（未上调）。
+
+四、卡点（如实）
+1) 主机自动上调分支在当前客户端链路不可达（只读源码核对主机 sml-base 23cc05cd + 客户端仓）：
+   - 主机 src/stream.cpp:2258 仅在收到控制通道 0x5510（三个 uint32 大端：seq/data/missing）且 session->config.fec_feedback 为真时调用 fec_control->report；
+   - 主机 src/rtsp.cpp:1881-1889：fec_feedback = (SDP args["x-ml-video.fecSummaryVersion"]=="1" && controlProtocolType==13)，且仅此时接受 SDP 的 x-ml-video.fecPercentage；
+   - 主机 fec_control 无新鲜反馈时 percentage() 回退 host_percentage（即 fec_percentage），不会自动上调；
+   - 客户端 core\src 与 core\third_party\moonlight-common-c\src 全仓检索 x-ml-video / fecSummary / 0x5510 / fecControlVersion 无命中（客户端只发 SS_FRAME_FEC_PTYPE 0x5502 per-frame FEC status，不发 0x5510，也不在 SDP 广告 fecSummaryVersion）。本次实测 SDP 也确认无 fecSummaryVersion → 主机 fec_feedback=false。
+2) 弱网/丢包链路未建：A 机只有 PowerShell（无 node/python 与限速/丢包代理工具），会话走 127.0.0.1 本机回环无法造出持续限速/丢包；本次未施加任何链路限速/丢包注入（如实：卡在「搭弱网代理」这一步）。
+3) 未修改主机源码/判据/文案凑通过；fec_auto=true 下只实测到会话起始行 FEC: 20% 且全程不变。
+
+五、测后还原与回读
+- 将测前备份 sunshine.conf 原位覆盖，Restart-Service SunshineService；Status=Running。
+- 还原后 sunshine.conf SHA256 = B6264FE1CB0AC0DE90F9591D04720CFCA9667527C488D66C2BB749A618662018（与改前完全一致）。
+- 还原后 /api/config 全字段与改前逐键比对：keys+values 完全一致（fec_auto=false，fec_percentage=20，fec_auto_max_percentage=50，min_log_level=2）。
+- 三态结论：未验证。
+- 补验所需条件：客户端补 0x5510 FEC 拥塞反馈并在 SDP 广告 x-ml-video.fecSummaryVersion=1（或换用支持该反馈的客户端）+ 可限速/丢包链路；届时按本文件同样的 fec_auto=true / fec_auto_max_percentage=50 / min_log_level=0 复跑并抓上调前后读数。

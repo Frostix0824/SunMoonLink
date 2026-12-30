@@ -175,11 +175,9 @@ function normalizeDevice(raw, index) {
     revoked: !!raw.revoked,
     revokedAt: Number.isFinite(Number(raw.revokedAt)) ? Number(raw.revokedAt) : 0,
     /* 对端证书在本机信任名单里的 uuid（配对时 importClient 返回）；删设备时按它摘证书。
-       0.2-28：只允许本机命名空间的值；等于本机自己 uuid 的历史错值会被置空并标 needsRepair。 */
+       0.2-28：只允许本机命名空间的值；等于本机自己 uuid 的历史错值会被置空。
+       0.9-C3：同机自配对的自条目 uuid 合法；needsRepair 脏标记已废弃，旧配置里的值读回时丢弃。 */
     peerUuid: typeof raw.peerUuid === 'string' ? raw.peerUuid.slice(0, 64) : '',
-    /* 0.2-28：peerUuid 被迁移置空过 → 这张卡的值要等下一次配对/同步重新填。
-       只做标记，不阻断：卡片仍可起流，也仍能走正常配对流程。 */
-    needsRepair: !!raw.needsRepair,
     lastConnectedAt: Number.isFinite(Number(raw.lastConnectedAt)) ? Number(raw.lastConnectedAt) : 0,
     /* 0.5-B5：对端证书指纹（sha256 去冒号小写），只当 hostCaps 缓存的键用。
        配对成功时由 main 用 certFingerprint(peerCert) 写入；拿不到就留空（用空值时只走实时值、不传缓存）。 */

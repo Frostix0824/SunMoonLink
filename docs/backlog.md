@@ -147,6 +147,8 @@ AV1 会话里 `VSTAT` 的 `mg`/`mx` 恒为 `-1`，界面按设计显示「统计
 
 ## 0.8 收口观察 · 待下一版处理（2026-12-30）
 
-### 客户端已配对状态与实际记录不一致（同机自配对升级后 peerUuid 为空、卡片仍显示已配对，可能点连接失败需重新配对）
+### 客户端已配对状态与实际记录不一致（同机自配对升级后 peerUuid 为空、卡片仍显示已配对，可能点连接失败需重新配对）——已修（0.9.x 收尾提交）
 
 0.8-D-R 在 TC572 覆盖安装（0.7.0-beta.2 → 0.8.0-beta.1）时发现：0.8 启动迁移会清理「自配对 UUID」，把 `peerUuid` 置空并标记需重新配对（应用日志 `迁移：peerUuid 是本机自己的 uuid，已置空并标记需重新配对 ...（卡片仍是已配对，不阻断串流）`），但设备卡仍显示 `paired=True`、串流未受阻断；若点连接可能失败需重新配对。属待修问题，留到下一版处理；不影响本次 0.8 收口结论。证据：`docs\0.8-D-R-evidence\结论.md` 第 3 节（`TC-07c-cover-app.log`）。
+
+**已修（0.9.x 收尾提交，commit 见交回/0.9 总账第 8 节）**：`main\peer-state.js` 对同机自配对（回环/本机地址 + 对端证书=本机身份证书）豁免自条目 uuid 清理，跨机/错指纹/client.uid 照旧置空；`needsRepair` 脏标记取舍为删除（无消费方，config 读回丢弃）；`main\index.js` 改传 localSelfIdentity/sameMachine；`main\config.js` 不再输出 needsRepair。单测 `main\peerstate-selftest.js` 55 passed/0 failed；FROSTIX 真机复验同机自配对后两次启动迁移 `peerUuid` 保持 1612BFD6-DCA4-4B03-98C9-7FD1E23524B4、无 needsRepair、不重配直接 mount 成功，测后 config/host state 原位还原。证据：`docs\0.9-evidence\C\C3-peerUuid-fix-verify.txt`。

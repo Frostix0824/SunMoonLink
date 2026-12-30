@@ -1,0 +1,60 @@
+0.9.x  C3  peerUuid 同机自配对修复 + 单测 + 真机复验
+日期：2026-12-31（本地时间，UTC+8）
+
+一、根因与修法（按 docs\0.9-evidence\C\C3-peerUuid.txt 第四节）
+- 根因：同机自配对（host=127.0.0.1，对端证书=本机身份证书）时，合法 peerUuid 就是本机被控端口令配对生成的 named_devices 条目 uuid（落在本机 selfUuids 集合里），0.2-28 启动迁移把「peerUuid ∈ 本机 uuid 集合」一律判错并置空、写 needsRepair=true；needsRepair 全仓无消费者。
+- 修法（只改客户端 main\ 相关文件，未动其它产品代码、未动主机仓）：
+  1) main\peer-state.js：
+     - 新增 isLocalHost(host, localAddrs)（认回环/本机地址）；
+     - 新增 selfPairUuids({hostUniqueId, selfCertUuids})、isSelfPairedPeer(dev, selfPairSet, {localAddrs, localCertFp})；
+     - pickPeerUuid 增 {selfPairSet, sameMachine}：同机自配对放行 selfPairSet 内候选；
+     - sanitizePeerUuidPatch(patch, existing, selfSet, ctx) 增 ctx 放行同机自配对合法值；
+     - migratePeerUuid(dev, selfSet, ctx)：同机自配对返回 null（不清空、不写 needsRepair）；跨机卡、127.0.0.1 但证书指纹不是本机身份、或写成 client.uid 的仍照旧置空；
+     - needsRepair 取舍：**删除该脏标记**（不采用「给 UI 归宿」：needsRepair 无界面消费方，且本卡边界只允许改 main\ 产品代码）；migrate 不再写 needsRepair；新函数已导出。
+  2) main\config.js：normalizeDevice 移除 needsRepair 字段输出（旧配置带进来的值读回即丢，注释注明 0.9-C3 已废弃）。
+  3) main\index.js：buildLocalSelfUuids 改为 buildLocalSelfIdentity，返回 {allSet, selfPairSet, localCertFp, localAddrs}；新增 localIPv4Addrs()、localSelfIdentity(certs, force)；localSelfUuidSet 取 .allSet；migratePeerUuids、devices:add、devices:update 传 identity 作 ctx；删除 upsertCard 与 devices:update 中 needsRepair 处理；pairDevice 计算 sameMachine = isLocalHost(host, identity.localAddrs) && peerCertFp === identity.localCertFp 传给 pickPeerUuid。
+  4) main\peerstate-selftest.js：更新 4b（不再写 needsRepair）、第 5 节（5b needsRepair 不落盘）；新增第 6 节 6a–6p 共 16 条（同机自配对豁免/跨机照旧判错/不同证书指纹判错/client.uid 判错/落盘消毒）。
+- 改动文件：main\peer-state.js、main\index.js、main\config.js、main\peerstate-selftest.js。
+
+二、单测与语法检查（FROSTIX，仓库 D:\dev\SunMoonLink）
+- `node main\peerstate-selftest.js` → `===== 55 passed, 0 failed =====`（exit=0）。
+  关键新用例摘录：
+    PASS 6d 同机自配对卡（127.0.0.1 + 本机身份指纹 + 自条目 uuid）：迁移不清空
+    PASS 6f 同机自配对卡用被控端 uniqueid：迁移放行
+    PASS 6g 跨机卡即使 uuid 撞上本机自条目：照旧置空且不写 needsRepair
+    PASS 6h 127.0.0.1 但证书指纹不是本机身份：照旧置空
+    PASS 6i 同机卡写的是本机 client.uid：照旧置空
+    PASS 6m devices:add 同机自配对：peerUuid 原样落盘
+    PASS 6n devices:add 跨机卡写本机 uuid：照旧丢弃
+    PASS 5b needsRepair 脏标记不再落盘（旧配置带进来的读回即丢）
+- `node --check main\peer-state.js` / `main\index.js` / `main\config.js` → 3 个均 exit=0。
+
+三、真机复验（FROSTIX，dev 客户端：node_modules\electron\dist\electron.exe D:\dev\SunMoonLink --remote-debugging-port=9333，代码即上述修改；window.sunmoon API 走 CDP）
+1) 测前基线与备份：
+   - 本机身份：%LOCALAPPDATA%\SunMoonLink\client.uid=2c6b86369811a22b；client.crt 指纹 c9c6b3f5f283ce73adb96100f3fc60dd0694b40558ae6deea0ac6bc4a858f4e0（CN=SunMoonLink-2c6b86369811a22b）。
+   - 本机被控端（D:\software\SunMoonLink，0.4-51，SunshineService Running）：sunshine_state.json root.uniqueid=E487FC58-14A8-41BB-9412-BFA6A1ED8364；改前 state SHA256=7938AEC08A075FD23AE0314A88DA488978D1ECCBB926717F67AA7EEADFE9B97A；sunshine.conf SHA256=EA5516C3B248BE5A8F68A58FC2F9493B8618084B22EDDEF03453535B2B04454A（sml_client_cert 指向同一 client.crt）。
+   - 客户端 %APPDATA%\SunMoonLink\config.json 改前 SHA256=68C08B1C86F8E035458A6EC32D628691099183E39E94BDC4C09F2CB254EB283B（设备 A、A-07b 两条）；已备份。删改前 config.get().pairingPassword 存在（测试口令不落盘）。
+2) 同机自配对：
+   devices.pair({host:'127.0.0.1', name:'F09x-self'})
+   → ok=true，bidirectional=true，peerUuid=peerUuidOnPeer=1612BFD6-DCA4-4B03-98C9-7FD1E23524B4，peerCertKind=client。
+   - 主机 state：named_devices 新增 name=F09x-self uuid=1612BFD6-DCA4-4B03-98C9-7FD1E23524B4 cert_sha256=c9c6b3f5f283ce73adb96100f3fc60dd0694b40558ae6deea0ac6bc4a858f4e0 enabled=true；sml_peers 新增 ip=127.0.0.1 name=F09x-self uuid=1612BFD6…。
+   - 客户端 config.json 新设备记录：id=dev_1798659809773_2，name=F09x-self，host=127.0.0.1，paired=true，bidirectional=true，peerUuid=1612BFD6-DCA4-4B03-98C9-7FD1E23524B4，certFp=""（待 CAPS 回填），mode=physical；**无 needsRepair 字段**。
+3) 启动迁移第 1 次（退出 Electron → 重新启动，触发 migratePeerUuids）：
+   - config.json 记录仍 peerUuid=1612BFD6…、certFp=""、paired=true、bidirectional=true，无 needsRepair；
+   - devices.list() 返回 3 条（A / A-07b / F09x-self），F09x-self 字段与 config.json 落盘记录一致（卡片数据源与实际记录一致）。
+4) 不重配直连（点连接语义，renderer.mount 只用 host+key，不需要口令/重新配对）：
+   renderer.mount({host:'127.0.0.1', key:'f09x', mode:'physical'})
+   → ok=true，hwnd=0x46A01D8，pid=1844，bitrate=10000，noAudio=false，share=null，codecNote=""（真实建立串流并出画）。
+   renderer.unmount({key:'f09x'}) → ok=true，remain=0。
+   - 连接后 config.json：certFp 回填为 c9c6b3f5f283ce73adb96100f3fc60dd0694b40558ae6deea0ac6bc4a858f4e0（即本机身份指纹，确认同机自配对），peerUuid 仍 1612BFD6…，无 needsRepair。
+5) 启动迁移第 2 次（certFp 已回填 → 复现原故障最坏条件：对端证书=本机证书、peerUuid 在本机自条目 uuid 集合内）：
+   - 退出 Electron 重新启动后 config.json 与 config.get().devices 中 F09x-self：paired=true，bidirectional=true，peerUuid=1612BFD6-DCA4-4B03-98C9-7FD1E23524B4（未被清空），certFp=c9c6b3f5…，无 needsRepair 字段；
+   - 对比未修前行为：0.8 迁移会打印「迁移：peerUuid 是本机自己的 uuid，已置空并标记需重新配对」并写 peerUuid="" + needsRepair=true；本次修复版全流程无此警告、peerUuid 保留。
+6) 测后还原（全部回读）：
+   - 已停 Electron/smcore；客户端 config.json 用备份原位恢复：SHA256=68C08B1C86F8E035458A6EC32D628691099183E39E94BDC4C09F2CB254EB283B（与改前一致）；
+   - 停止 SunshineService → 用备份原位恢复 sunshine_state.json → 启动 SunshineService Running：state SHA256=7938AEC08A075FD23AE0314A88DA488978D1ECCBB926717F67AA7EEADFE9B97A（与改前一致，named_devices 4 条 / sml_peers 1 条）；sunshine.conf SHA256=EA5516C3B248BE5A8F68A58FC2F9493B8618084B22EDDEF03453535B2B04454A（未变）。
+   - 已结束临时静态 HTTP 服务（端口 8901/8902，仓库外传输用）。
+
+四、结论
+- 三态：通过（修法已落代码；单测 55 passed / 0 failed；真机同机自配对 → 两次启动迁移 → peerUuid 保持、needsRepair 不落盘/不误置、卡片数据与落盘记录一致、不重配直接 mount 成功；跨机及错指纹/ client.uid 判错由单测 6g/6h/6i/6n/6p 覆盖）。
+- 取舍说明：needsRepair 选择「删掉脏标记」而非给 UI 归宿——全仓无消费方、本卡只允许改 main\ 产品代码，且删除后不再产生误置脏字段。

@@ -1,0 +1,64 @@
+0.9.x  S-024  光标采集 A 机实机读数（A 机 PC-20260803HECV / RX5700 / Win11 22631）
+日期：2026-12-31（本地时间，UTC+8）
+
+一、环境与基线（只读）
+- 测试机：A 机（RX5700 测试机，主机名 PC-20260803HECV，Windows 11 22631；与 FROSTIX 不是同一台）。
+- 单屏：\\.\DISPLAY1，2560x1440@180（基线快照与 WinForms Screens 均确认只有 1 块屏）。
+- 安装件：SunMoonLink-Setup-0.8.0-beta.1.exe（223,124,166 B，SHA256 43C75129B8B9295FD9C1D5349EFC9A9EA62E577208FCD9ADF66C3E0B56EEDC4D；内含主机 0.4-52 sunshine.exe 2026.1230.200041.23cc05cd，客户端 0.8.0-beta.1 / 0.8.0.1）。
+- 主机配置 sunshine.conf：capture_cursor 未显式写入（走主机默认 true）；/api/config 读取 fec_percentage=20、fec_auto=false、fec_auto_max_percentage=50、min_log_level=2；capture_cursor/audio_sink/virtual_sink 未在返回 JSON 中出现（默认值）。
+- 客户端以 `SunMoonLink.exe --remote-debugging-port=9333` 启动，经 CDP 调 window.sunmoon API：
+  devices.pair({host:'127.0.0.1', password:<A 机配对口令，不落盘>, name:'A09x-self'})
+  → ok=true，bidirectional=true，peerUuid=peerUuidOnPeer=42F49836-F504-48E5-904C-E37F40D7B32E，certFp 随后由 CAPS 回填为 1fc9db65…（本机身份指纹）。
+  config.set({codecOrder:['hevc','h264']}) 后
+  renderer.mount({host:'127.0.0.1', key:'a09x', mode:'physical'})
+  → ok=true，hwnd=0x40670，pid=9308，bitrate=10000，noAudio=false；HEVC/AMF 1920x1080@60 出流。
+- 主机日志：C:\Program Files\SunMoonLink\config\sunshine.log（时间戳为 A 机本地时间）。
+- 客户端核心日志：%APPDATA%\SunMoonLink\logs\core-a09x-20261231.log（行首 [秒] 为会话内相对时间）。
+
+二、操作步骤（两种状态 + 松手恢复）
+① 真不可见（visible=0 composited=0）：
+   A 机只有一块屏，无法像 FROSTIX 那样把光标移到副屏，改用系统真隐藏光标：
+   脚本 hidecursor.ps1 建置顶前台 WinForms 窗口，并在该进程内循环调用 Win32 ShowCursor(FALSE) 约 12 秒，使系统光标显示计数变为负数（真不可见）。
+   脚本输出：hidden count=-8 pos=960,460 at 2026-12-31T03:34:12.8883516+08:00
+            restored at 2026-12-31T03:34:24.9408138+08:00
+   主机日志在 03:34:12.895 打出 visible=0 composited=0；客户端 core 日志在 26.609s 收到 flags=0x01 visible=0 cursor_composited=false。
+   恢复后主机 03:34:24.971 visible=1 composited=0，core 38.685s flags=0x03。
+② 光标被 Windows 窗口移动循环合成进桌面帧（visible=0 composited=1）：
+   脚本 drag-target.ps1 起普通 WinForms 窗口，标题 'DRAG-WIN-A09X'，rect=520,360,1160,780（window handle=1835136）。
+   脚本 drag.ps1 用 SetCursorPos + mouse_event 真实按住窗口标题栏（670,376）→ 拖到 (776,424) 保持约 4 秒 → 松手：
+     down at 680,376 rect=520,360,1160,780 t=2026-12-31T03:35:16.5645700+08:00
+     holding at 776,424 until release t=2026-12-31T03:35:17.9625037+08:00
+     up t=2026-12-31T03:35:21.9632823+08:00
+   主机日志在 03:35:16.863 打出 visible=0 composited=1；松手后 03:35:21.989 回 visible=1 composited=0。
+   客户端 core 日志在 90.577s 收到 flags=0x04 visible=0 cursor_composited=true shape_id=124 size=0x0；
+   松手后 95.703s 收到 flags=0x03 visible=1 cursor_composited=false shape_id=125 size=32x32。
+   注：首次运行 drag.ps1 因 PowerShell 把 $null 传成空串导致 FindWindow 找不到标题，已改为 [NullString]::Value 后执行成功；主机/客户端日志中 03:35:16 起的读数来自修复后的真实拖动。
+
+三、主机日志原文（sunshine.log，光标行全量）
+[2026-12-31 03:33:47.323]: Info: Local cursor mode enabled for session 1
+[2026-12-31 03:33:47.363]: Info: Local cursor state: visible=1 composited=0
+[2026-12-31 03:34:12.895]: Info: Local cursor state: visible=0 composited=0
+[2026-12-31 03:34:24.971]: Info: Local cursor state: visible=1 composited=0
+[2026-12-31 03:35:16.863]: Info: Local cursor state: visible=0 composited=1
+[2026-12-31 03:35:21.989]: Info: Local cursor state: visible=1 composited=0
+
+四、客户端 / 协议侧读数原文（core-a09x-20261231.log）
+[   0.907] I [输入][主机光标] 会话能力位 LiGetHostFeatureFlags=0xc8c3 cursor_shape(0x40)=1 → 智能档/主控端档走主机光标通道（0x5509 mode=1）
+[   1.037] I [输入][主机光标] 智能档：已发本地光标通道开启请求（IDX_CURSOR 0x5509 mode=1，载荷 {1,1,0,0}；首帧已到，主机将停画光标）
+[   1.077] I [输入][主机光标] host_cursor_update flags=0x03 visible=1 cursor_composited=false shape_id=2 size=32x32
+[  26.609] I [输入][主机光标] host_cursor_update flags=0x01 visible=0 cursor_composited=false shape_id=122 size=32x32
+[  38.685] I [输入][主机光标] host_cursor_update flags=0x03 visible=1 cursor_composited=false shape_id=123 size=32x32
+[  90.577] I [输入][主机光标] host_cursor_update flags=0x04 visible=0 cursor_composited=true shape_id=124 size=0x0
+[  95.703] I [输入][主机光标] host_cursor_update flags=0x03 visible=1 cursor_composited=false shape_id=125 size=32x32
+
+五、读数与结论
+- 真不可见：主机 visible=0 composited=0（03:34:12.895）；客户端 flags=0x01 visible=0 cursor_composited=false（26.609s）。
+- 窗口移动合成：主机 visible=0 composited=1（03:35:16.863）；客户端 flags=0x04 visible=0 cursor_composited=true（90.577s），shape 尺寸 0x0（窗口移动循环里主机不发形状，只发合成位）。
+- 松手恢复：主机 visible=1 composited=0（03:35:21.989）；客户端 flags=0x03 visible=1 cursor_composited=false（95.703s）。
+- cursor_flag_composited（0x04）上报位 A 机本机实测值：合成态 flags=0x04（bit 0x04 置位、visible 位清零）；对照基线/恢复态 flags=0x03（含 0x02 可见位与 0x01 形状位，无 0x04），真不可见态 flags=0x01。
+- 三态结论：通过（两态与松手恢复均读到实际值，主机日志与客户端/协议侧读数一一对应）。
+
+六、测后还原
+- 已 unmount 结束会话；静默卸载 0.8.0-beta.1 后清 4 个残留目录。
+- A 机快照 canonicalHash 回到基线 69f5adf4d11fa9934534a673c52093ee57c27a0d6a5b7d39abf739f0859fd621（与测前 A-09x-01-baseline 一致；product/services/vdd/certs/configDirs 均回基线）。
+- A 机默认播放设备回 [耳机 (CX31993 384Khz HIFI AUDIO)]（三角色 ACTIVE）；sunshine.conf 已还原 B6264FE1CB0AC0DE90F9591D04720CFCA9667527C488D66C2BB749A618662018（测前备份原位还原）；Steam Streaming Speakers 设备 Status=OK。

@@ -1,0 +1,76 @@
+0.9.x  C1  06f 三条自愈真实故障注入（A 机实跑）
+日期：2026-12-31（本地时间，UTC+8）
+被控端：A 机（PC-20260803HECV / Win11 22631 / RX5700），安装 0.8.0-beta.1 包内主机 0.4-52（sunshine.exe 2026.1230.200041.23cc05cd，SunshineService Running）。
+说明：主机代码基线为只读仓库 D:\dev_fork\Sunshine-Foundation sml-base 23cc05cd（含 06f 提交 7d7b6c469f21f16c0fdf6e17d73d1923b6ff14b3）；本次未改主机仓、未改主机源码。
+
+一、设备与默认设备状态读数（CoreAudio MMDevice 枚举，三角色 role0/1/2）
+1) 会话前（测前基线）：
+   DEFAULT role=0/1/2 state=ACTIVE name=[耳机 (CX31993 384Khz HIFI AUDIO)] id={0.0.0.00000000}.{2a8ff2a9-1ec8-482e-94f7-1c11704e43ba}
+2) 串流会话中（主机切到虚拟音频设备后）：
+   DEFAULT role=0/1/2 state=ACTIVE name=[扬声器 (Steam Streaming Speakers)] id={0.0.0.00000000}.{2d477f81-6ef1-45e7-a1ba-1aa2a0b7c161}
+   主机日志：Virtual audio device will use 32-bit to match default device / Changed virtual audio sink format to [S32 48000 2.0] / Audio capture format is [F32 48000 2.0] / Audio capture initialized successfully, entering sampling loop
+3) 会话结束后（两次会话结束均回读）：
+   DEFAULT role=0/1/2 state=ACTIVE name=[耳机 (CX31993 384Khz HIFI AUDIO)]（id 同测前）
+   与测前完全一致。
+
+二、操作与主机日志原文（C:\Program Files\SunMoonLink\config\sunshine.log）
+
+【会话 1：基线 + 结束还原】
+- 03:33:47 建立会话（HEVC/AMF 1920x1080@60），音频采集正常，出现基线 `Audio capture: reinit #1 ok after 0s`。
+- 03:36:05.858 结束会话：
+[2026-12-31 03:36:05.858]: Info: CLIENT DISCONNECTED
+[2026-12-31 03:36:05.904]: Info: Audio sink restore: sink=[扬声器 (Steam Streaming Speakers)] original=[耳机 (CX31993 384Khz HIFI AUDIO)] result=ok elapsed_ms=18 parked_retry=no reason=-
+- 回读默认设备：回 [耳机 (CX31993 384Khz HIFI AUDIO)]（见一.3）。
+
+【会话 2：故障注入（真实打穿）】
+- 03:36:31 重新建立真实会话（hwnd=0x40670，pid=8264，HEVC/AMF 1920x1080@60）；默认设备切到 [扬声器 (Steam Streaming Speakers)]。
+- 故障①（主故障，真打穿）：停/启 Windows Audio 服务（audiosrv）
+  操作读数：03:36:40.370 Stop-Service Audiosrv -Force → Status=Stopped；停服期间 CoreAudio 枚举失败 0x80070490（找不到元素，系统无默认播放设备）；03:36:51.344 Start-Service Audiosrv → Status=Running。
+  主机日志原文（03:36:40.126 ~ 03:36:58.134，全量非 SMLTick 行）：
+[2026-12-31 03:36:40.126]: Warning: The system has no default playback device (no speakers, headphones or virtual speaker is enabled), so there is nothing to capture; the stream goes on without sound until one appears [0x80070490]
+[2026-12-31 03:36:40.126]: Warning: Audio capture: the endpoint is gone at no-default-device [0x8889000F], opening the chain again
+[2026-12-31 03:36:40.126]: Warning: The default playback device is gone; the stream goes on without sound until one is available again
+[2026-12-31 03:36:40.126]: Warning: Audio capture: reinit #2 failed (no default playback device), retry in 1s
+[2026-12-31 03:36:41.127]: Warning: Audio capture: reinit #2 failed (no default playback device), retry in 2s
+[2026-12-31 03:36:43.127]: Warning: Audio capture: reinit #2 failed (no default playback device), retry in 5s
+[2026-12-31 03:36:48.128]: Warning: Audio capture: reinit #2 failed (no default playback device), retry in 10s
+[2026-12-31 03:36:58.131]: Info: Audio mixer format is 32-bit, 48000 Hz, no resampling needed
+[2026-12-31 03:36:58.133]: Info: Audio capture format is [F32 48000 2.0]
+[2026-12-31 03:36:58.133]: Info: Audio capture: mmcss ok task=0xFFFFFFFF tid=3404
+[2026-12-31 03:36:58.134]: Info: Audio capture: reinit #2 ok after 18s
+[2026-12-31 03:36:58.143]: Info: ACAP win=14 cb=820 maxgap=18026 sumframes=393600
+[2026-12-31 03:36:58.143]: Info: AOUT win=15 pkt=1640 gap=11 enc_us=27
+  自愈三条核对：
+   - 失败退避序列 1s → 2s → 5s → 10s（1000/2000/5000/10000）全部出现，重试期间未退出；
+   - 恢复后打 `reinit #2 ok after 18s`，随后 ACAP/AOUT 恢复（gap=11ms 正常出音频包）；
+   - 会话未掉：03:36:40 ~ 03:36:58 期间主机 SMLTick 持续 `clients=1`，无 CLIENT DISCONNECTED / 无重连，只有到 03:38:53.980 人工 unmount 才断开。
+
+- 故障②（设备节点禁用尝试，未成功，如实记录）：对 ROOT\STEAMSTREAMINGSPEAKERS\0000 执行 Disable-PnpDevice 报「常规故障」；pnputil /disable-device 报 “Device is pending system reboot to complete a previous operation / This command is not supported on this OS product”。未继续，该设备保持 Status=OK/Problem=CM_PROB_NONE，无系统状态改变。
+- 故障②替代（音频引擎冻结，真打穿 2s 无包看门狗）：
+   先尝试挂起 Audiosrv 的 svchost 进程 9 秒（03:37:36~03:37:45）：主机 ACAP 仍 cb=1000 maxgap=11/19，未打穿，无告警（如实记录为未生效手段）。
+   再挂起 audiodg.exe（pid=5176）9 秒：03:38:07.314 suspend → 03:38:16.318 resume。
+   主机日志原文：
+[2026-12-31 03:38:08.214]: Info: AOUT win=22 pkt=1828 gap=11 enc_us=26
+[2026-12-31 03:38:09.317]: Error: host audio unavailable: no packet for 2004ms while 2 render session(s) play (poll=0x00000000 next=0 sessions=2), padding silence, not rebuilding (rebuild is proven ineffective) [src/platform/windows/audio.cpp:686:sample]
+[2026-12-31 03:38:16.319]: Info: ACAP win=21 cb=917 maxgap=9007 sumframes=440160
+[2026-12-31 03:38:18.222]: Info: AOUT win=23 pkt=384 gap=11 enc_us=23
+[2026-12-31 03:38:26.322]: Info: ACAP win=22 cb=1003 maxgap=11 sumframes=481056
+[2026-12-31 03:38:28.222]: Info: AOUT win=24 pkt=2000 gap=11 enc_us=23
+   核对：确实触发 2s 无包看门狗（no packet for 2004ms，音频包 gap=9007ms），但该分支在「2 render session(s) play」时按主机实现走 padding silence、不 rebuilding；恢复后 03:38:18.222 起 AOUT 正常出包；会话未掉（SMLTick clients=1 持续，无断开）。
+
+- 03:38:53.980 人工结束会话：
+[2026-12-31 03:38:53.980]: Info: CLIENT DISCONNECTED
+[2026-12-31 03:38:54.060]: Info: Audio sink restore: sink=[扬声器 (Steam Streaming Speakers)] original=[耳机 (CX31993 384Khz HIFI AUDIO)] result=ok elapsed_ms=16 parked_retry=no reason=-
+  回读默认设备：回 [耳机 (CX31993 384Khz HIFI AUDIO)]（见一.3）。
+
+三、故障期间/结束后设备与默认读数汇总
+- 改前：默认 = 耳机 (CX31993 384Khz HIFI AUDIO)，ACTIVE；Steam Streaming Speakers 端点 ACTIVE（非默认）。
+- 改中（停 audiosrv）：无默认播放设备（CoreAudio 0x80070490）；Steam Streaming Speakers 设备节点 Status=OK、Problem=CM_PROB_NONE。
+- 改中（冻结 audiodg）：默认仍 Steam Streaming Speakers，ACAP/AOUT 真实 gap 9007ms 后恢复。
+- 改后（结束会话）：默认 = 耳机 (CX31993 384Khz HIFI AUDIO)，三角色 ACTIVE；Audiosrv / AudioEndpointBuilder 均 Running；Steam Streaming Speakers 设备 Status=OK/CM_PROB_NONE；无遗留服务异常。
+
+四、结论
+- 三态：通过。
+- 已实测到：① 真实打穿采集链路（停 audiosrv → 端点失效 0x8889000F / no default playback device）→ 退避 1s→2s→5s→10s 重试 → `reinit #2 ok after 18s` → 音频恢复，会话全程未掉；② audiodg 冻结触发真实 `host audio unavailable: no packet for 2004ms`（gap=9007ms）并恢复，但该分支在 2 个 render session 播放时按实现是 padding silence 不 rebuilding（与卡面「2s 无包 → rebuild」预期不同，如实记录）；③ 会话结束后 `Audio sink restore: ... result=ok`，默认设备回读与测前一致（两次会话均验证）。
+- 未能生效/未做的手段（如实）：PnP 禁 Steam Streaming Speakers 设备节点被系统拒绝（pending reboot/不支持）；挂起 Audiosrv 的 svchost 未打穿采集（ACAP 仍正常）。
+- 测后还原：已卸载 0.8.0-beta.1 并清残留；A 机 canonicalHash 回到基线 69f5adf4d11fa9934534a673c52093ee57c27a0d6a5b7d39abf739f0859fd621；默认设备回耳机 CX31993；sunshine.conf 还原为测前 SHA256 B6264FE1CB0AC0DE90F9591D04720CFCA9667527C488D66C2BB749A618662018。
