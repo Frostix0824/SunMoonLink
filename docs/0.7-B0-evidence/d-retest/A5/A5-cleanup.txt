@@ -1,0 +1,20 @@
+=== A5 cleanup 2026-12-30T16:53:29.7153132+08:00 ===
+service=Stopped procs=0
+--- remove MTT device node ---
+2026-12-30 16:53:34,792 INFO [default] Device and driver removed successfully
+remove-device-node exit=0
+--- delete MTT driver package oem8.inf ---
+Microsoft PnP Utility
+
+Driver package uninstalled.
+Failed to delete driver package: The specified file is not an installed OEM INF.
+delete-driver exit=-536870340
+--- check remaining MTT device / driver store ---
+Unknown|PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019|AMD Radeon RX 5700|PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300
+OK|PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019|AMD Radeon RX 5700|PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300
+OK|ROOT\DISPLAY\0000|Zako Display Adapter|Root\ZakoVDD
+OK|ROOT\DISPLAY\0001|GameViewer Virtual Display Adapter|Root\GameViewerIddDriver
+mttBlocks=0
+removed C:\VirtualDisplayDriver
+--- certs ---
+Root=43 TP=5

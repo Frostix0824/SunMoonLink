@@ -1,0 +1,35 @@
+  热键键位: 释放鼠标=Ctrl + Alt + Enter | 停流=Ctrl + Alt + Shift + Q
+AUDIO panel: muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo audioConfiguration=0x302ca
+  格式顺序     : av1,hevc,h264（先试谁；主机不支持就退下一个并写 CODEC 行）
+smcore T05-B  host=127.0.0.1 pin=****  1920x1080@60 8000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=8000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 5388 kbps
+  ipc mouse -> smart
+  identity     : 复用已有证书 C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-04e67f2e62233c15）
+  ipc syskeys -> CSK_OFF
+  ipc gp -> multiController=1 swapFaceButtons=0 backgroundGamepad=0 gamepadMouse=1
+  uniqueid     : 04e67f2e62233c15
+  设备名       : SunMoonLink-PC-20260803HECV
+  证书 CN      : SunMoonLink-04e67f2e62233c15
+  证书指纹     : C8:CF:E7:18:F3:E6:4B:2B:3C:A7:99:7F:F7:84:45:52:62:F5:48:06:2E:77:20:E7:61:7E:7B:07:E3:3E:CA:B3（DER SHA-256，726 B）
+  身份文件     : C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+[SMLServerInfo] attempt=1/5 elapsed_ms=3 ok=1 err=-
+  主机         : PC-20260803HECV (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x301)
+  已配对       : 是
+[   0.037] I input: 启动兜底恢复桌面输入状态（开始串流）裁剪=已放开 SPI_SETCURSORS=ok
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554 appKind=desktop（智能档 S6）
+  MTU 探测     : 接口 MTU=1500，实测路径 MTU=1499（ICMP+DF）-> packetSize=1392（总包 1432 字节）
+CODEC order try=av1 host_support=no (codecModes=0x301) -> next=hevc
+CODEC order try=hevc host_support=yes -> selected=hevc (codecModes=0x301)
+CODEC request=hevc order=av1,hevc,h264（主机最终用哪种看 SDP 协商）
+LAUNCH params useVdd=1 display_id="" customScreenMode=4 hdrMode=0 mode=1920x1080x60 fps=60
+  /launch OK
+  /launch 没有给出 RTSP 会话
+
+失败。非交互模式（stdin 不是控制台）：不等待重试，直接退出，由主进程按退出码分类
+

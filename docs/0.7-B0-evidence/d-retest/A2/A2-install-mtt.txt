@@ -1,0 +1,67 @@
+=== A2 install external MTT 2026-12-30T16:49:11.9554364+08:00 ===
+service=Stopped
+--- nefconw install-driver ---
+2026-12-30 16:49:15,405 INFO [default] Driver installed successfully
+install-driver exit=0
+--- nefconw create-device-node ---
+2026-12-30 16:49:15,420 INFO [default] Device node created successfully
+create-device-node exit=0
+--- display PnP after ---
+Unknown|problem=|PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019|AMD Radeon RX 5700|PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300|32.0.21045.1000
+OK|problem=|PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019|AMD Radeon RX 5700|PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300|32.0.21045.29003
+OK|problem=|ROOT\DISPLAY\0000|Zako Display Adapter|Root\ZakoVDD|100.0.18.2
+OK|problem=|ROOT\DISPLAY\0001|GameViewer Virtual Display Adapter|Root\GameViewerIddDriver|15.6.5.199
+OK|problem=|ROOT\DISPLAY\0002||Root\MttVDD|
+Microsoft PnP Utility
+
+Adding driver package:  MttVDD.inf
+Driver package added successfully. (Already exists in the system)
+Published Name:         oem8.inf
+Driver package installed on device: ROOT\DISPLAY\0002
+
+Total driver packages:  1
+Added driver packages:  1
+pnputil rc=0
+service=Running
+DEVPKEY_Device_HardwareIds=Root\MttVDD
+DEVPKEY_Device_InstanceId=ROOT\DISPLAY\0002
+DEVPKEY_Device_DriverVersion=26.12.3.103
+DEVPKEY_Device_DriverDesc=Virtual Display Driver
+DEVPKEY_Device_DriverProvider=MikeTheTech
+DEVPKEY_Device_DriverInfPath=oem8.inf
+DEVPKEY_Device_ProblemCode=0
+DEVPKEY_Device_ProblemStatus=
+DEVPKEY_Device_Service=WUDFRd
+DEVPKEY_Device_LocationInfo=
+{
+    "timestamp":  "2026-12-30T16:50:27.0445834+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  2,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    },
+                    {
+                        "device":  "\\\\.\\DISPLAY232",
+                        "primary":  false,
+                        "x":  2560,
+                        "y":  0,
+                        "width":  1920,
+                        "height":  1080,
+                        "enumOk":  true,
+                        "modeWidth":  1920,
+                        "modeHeight":  1080,
+                        "hz":  60
+                    }
+                ]
+}
+screenshot_saved=C:\sml_retest\screens\A2-mtt-active.jpg 4480x1440

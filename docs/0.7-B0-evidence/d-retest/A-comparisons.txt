@@ -1,0 +1,16 @@
+A2->A3 zero-change field comparison (A3 session with external MTT present):
+vddRecordHash equal=True
+screensHash equal=True
+screenCount equal=True
+driverStoreDisplay equal=True
+displayPnp equal=True
+monitorPnpZakoMtt equal=True
+certs equal=True
+external equal=True
+A2 screens=2 A3 screens=2
+MTT A2: {"instanceId":"ROOT\\DISPLAY\\0002","friendlyName":"Virtual Display Driver","status":"OK","problem":"CM_PROB_NONE","problemCode":"0","hardwareIds":"Root\\MttVDD","driverVersion":"26.12.3.103","infPath":"oem8.inf"}
+MTT A3: {"instanceId":"ROOT\\DISPLAY\\0002","friendlyName":"Virtual Display Driver","status":"OK","problem":"CM_PROB_NONE","problemCode":"0","hardwareIds":"Root\\MttVDD","driverVersion":"26.12.3.103","infPath":"oem8.inf"}
+recordHash A2=f67928a2f8ca8899e8970cf3fe4fcd03741d1e29a0adfb3e2e9b52c73659216b A3=f67928a2f8ca8899e8970cf3fe4fcd03741d1e29a0adfb3e2e9b52c73659216b
+A4 restore recordHash=f67928a2f8ca8899e8970cf3fe4fcd03741d1e29a0adfb3e2e9b52c73659216b matchesA0=True status=ready screens=2
+A5 final canonicalHash=4de697d9d1b584f47df73d564b49eb7622555232a42790b4c8227096a5a26efe A0 canonicalHash=4de697d9d1b584f47df73d564b49eb7622555232a42790b4c8227096a5a26efe equal=True
+A5 screens=1 mttMatches=0 zakoMatches=1 vddDirExists=False certsRoot=43 certsTP=5
