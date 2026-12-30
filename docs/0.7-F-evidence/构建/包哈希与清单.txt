@@ -1,0 +1,45 @@
+=== package hash ===
+installer=dist\SunMoonLink-Setup-0.7.0-beta.1.exe bytes=223116635 sha256=2349FBF8359250AB281EDF2B2658673E8872392790C1BEAFD344A56EBCA220B6 sha256_lower=2349fbf8359250ab281edf2b2658673e8872392790c1beafd344a56ebca220b6 mtime=2026-12-30T14:16:04.5453532+08:00
+old_installer=dist\SunMoonLink-Setup-0.6.4-beta.2.exe bytes=222970331 sha256=8FCE39DC4498F65AADDBF2726664FCC6D9250BB0CB0CBC111FE9C95AFCBC977E
+=== verify-host source ===
+[template-check] OK config-template 已纳入版本库且无未提交改动（跟踪 2 个文件：apps.json、sunshine.conf）
+[vendor-check] OK 2 张 vendor 补丁已应用，子模块在上游基准上
+[web-check] OK 0.3-11 C1: no web UI directory in the package payload
+[vdd-check] OK source 随包 ZakoVDD 校验通过：win11=100.0.18.2(8 files) win10=15.0.15.10(5 files) + MIT LICENSE；共 15 项 bytes+sha256 一致，无 MttVDD/VddAssistant
+[host-check] OK host 校验通过 size=311,637,623 bytes sha256=B5E89357E520673FC907905E59FA71B66921680B5D2E807360558B502AD5F3B7 entry=release-0.4-51（0.4-51 /displays 每屏当前模式上报（current_mode：width/height/refresh_hz），peercheck=有）
+
+=== verify-host packaged ===
+[template-check] OK config-template 已纳入版本库且无未提交改动（跟踪 2 个文件：apps.json、sunshine.conf）
+[vendor-check] OK 2 张 vendor 补丁已应用，子模块在上游基准上
+[web-check] OK 0.3-11 C1: no web UI directory in the package payload
+[vdd-check] OK source 随包 ZakoVDD 校验通过：win11=100.0.18.2(8 files) win10=15.0.15.10(5 files) + MIT LICENSE；共 15 项 bytes+sha256 一致，无 MttVDD/VddAssistant
+[vdd-check] OK packaged 随包 ZakoVDD 校验通过：win11=100.0.18.2(8 files) win10=15.0.15.10(5 files) + MIT LICENSE；共 15 项 bytes+sha256 一致，无 MttVDD/VddAssistant
+[host-check] OK packaged host 二进制与清单 active=release-0.4-51（0.4-51 /displays 每屏当前模式上报（current_mode：width/height/refresh_hz））一致 size=311,637,623 sha256=B5E89357E520673FC907905E59FA71B66921680B5D2E807360558B502AD5F3B7
+[template-check] OK 包里模板与仓库逐字节一致 apps.json=25DDCD448BDE66669145BD77B3D40B91D6C9A8839D377132DE56FBEF272A2627 sunshine.conf=20977804CDD479062FE393AC35D114EEC6F1FA1E12372737871D286A32652362
+
+=== dist\win-unpacked key files ===
+resources\app.asar bytes=1099205 sha256=EBFCFDC956670AEB9DC2FD241232A9C17F4A950C7B95B10400102812D6320303
+resources\core\smcore.exe bytes=1370624 sha256=CEB77F4D33EF35543FCA01E25DC17765CBA065EA88E7C95101DD922F89E5CBD8
+SunMoonLink.exe bytes=250531328 sha256=39E55F65CBB61BD3774EA7ABAA8C4A4EC845AE70C6D800600A8528313901E350
+resources\host\sunshine.exe absent
+resources\vdd\LICENSE-ZakoVDD.txt bytes=1072 sha256=C2285C867DDC9B88F43B4F8FA2C77A9EEC66207166C1217B37353A2CCD62AC03
+=== resources\vdd tree ===
+LICENSE-ZakoVDD.txt|1072
+manifest.json|5245
+tools\nefcon-LICENSE.txt|1096
+tools\nefconw.exe|1013624
+win10\vdd_settings.xml|4492
+win10\zakovdd.cat|2443
+win10\ZakoVDD.cer|786
+win10\ZakoVDD.dll|373536
+win10\ZakoVDD.inf|4146
+win11\vdd_settings.xml|4500
+win11\VkLayer_zako_virtual_hdr.json|490
+win11\vulkan_hdr_probe.exe|334848
+win11\zako_vulkan_hdr_bridge.dll|247296
+win11\zakovdd.cat|2443
+win11\ZakoVDD.cer|786
+win11\ZakoVDD.dll|407104
+win11\ZakoVDD.inf|1943
+=== legacy payload scan in dist\win-unpacked ===
+legacy_files=0

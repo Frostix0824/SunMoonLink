@@ -2114,8 +2114,6 @@ async function reconnectSession(key, payload = {}, opts = {}) {
   // 0.3-15 S0.2：bwReuse 只用于把「重连沿用上一场已选码率」与「用户手动选档」在日志上分开，
   // 不参与任何判定：挂载参数、码率原值、透传逻辑一处都没动。
   const mountOpts = { ...base, bwReuse: true };
-  /* 0.3-47 收口卡 2.2：「重新连接」也是用户手动点，同样要先清 host 的 vdd_needs_manual（见 doMount 里 opts.manual 那段） */
-  if (manual) mountOpts.manual = true;
   if (payload && payload.slot) mountOpts.slot = payload.slot;
   const host = mountOpts.host || process.env.SML_STREAM_HOST || '';
   // 重连前确认旧 smcore 真的退出（stopSession 等 exit），否则会有两个进程连同一台主机。
@@ -2978,7 +2976,7 @@ function registerIpc() {
        - C1 扩展虚拟屏：能力态 vdd.state 必须为 ready，再走官方 launch 参数 useVdd=1；
        - C3 跟随被控端：取 is_primary=true 屏的 current_mode（宽/高/刷新率）；
        - C1 物理屏选择：校验 displayId 是被控端当前列表里的 device_id，再走官方 launch 参数 display_name=<device_id>。
-       旧 /sml/vdd/*（prepare/beat/confirm/restore/clear-manual）不再是运行路径。 */
+       0.7-F 起旧 /sml/vdd/*（prepare/beat/confirm/restore/clear-manual 等）客户端源码已删除，运行路径零引用。 */
     const reqMode = String(opts.mode || opts.vddMode || 'physical');
     const wantVdd = vddWanted(opts);
     const wantExclusive = reqMode === 'physlock' || reqMode === 'exclusive';
@@ -4534,7 +4532,7 @@ function peerHttps(host, pathName, { method = 'POST', body = null, timeout = CTL
    0.7-B1 起 /displays 每屏带 is_primary 与 current_mode:{width,height,refresh_hz}|null，
    顶层带 vdd:{capability_version,state}。0.7-C 起客户端运行路径只用这条官方接口：
    C1 虚拟屏能力/物理屏选择、C3 跟随被控端主屏模式、C4 虚拟屏能力态。
-   旧 /sml/vdd/* 七条路由已在主机 0.7-B0 退场，运行路径不再调用（源码删除留 0.7-F）。 */
+   旧 /sml/vdd/* 七条路由已在主机 0.7-B0 退场，客户端旧源码已于 0.7-F 删除、运行路径零调用。 */
 const VDD_STATE_UNKNOWN = 'unknown';
 const VDD_STATE_TEXT = {
   driver_missing: '被控端未安装虚拟显示驱动（需在被控端安装 SunMoonLink 自带的 ZakoVDD）',
@@ -4639,159 +4637,16 @@ function resolveFollowFromDisplaysData(d) {
   };
 }
 
-/* ---------- 0.3-41 收尾 W1：扩展虚拟屏 —— 开会话自动切、停会话自动回 ----------
-   【0.7-C 已废弃，仅保留源码待 0.7-F 删除；下面这些函数不再有任何运行路径调用】
-   分工是实测定的，别改：显示 API 只在被控端的交互会话里有效，而 host 的 sunshine.exe
-   就跑在 session 1，所以采集快照/回放/摆位都由 host 做（src/sml/vdd_extend.cpp）；
-   客户端只决定「什么时候请求」，不做任何显示操作，也不猜状态。
-   开会话前先 GET /sml/vdd/status 拿明确答复：助手没装/没启、记录对不上、设备被禁用
-   都在这一步就被拒，绝不允许「显示已连接、画面是黑的」。 */
-const VDD_DEFAULT_MODE = { width: 2560, height: 1440, hz: 60 };
-let vddArmed = null; // { host, detail }：只在 prepare 成功之后置位，restore 成功之后清空
-
+/* 0.7-F：0.3-41/0.3-42/0.3-44/0.3-47 的旧 /sml/vdd/* 客户端源码（vddStatus/vddPrepare/vddConfirm/vddClearManual/
+   vddRestore/vddRestoreIfArmed/startVddBeat/stopVddBeat/vddRestoreHostDisplay、vddArmed/vddBeatTimer/
+   VDD_DEFAULT_MODE/VDD_BEAT_MS/vddFailureText）已整体删除；虚拟屏会话改由主机官方路径
+   （/displays.vdd + launch useVdd=1 + 主机 display_device 收尾）负责。这里只保留 doMount 用的判定。 */
 function vddWanted(opts) {
   /* 0.7-D D3 / 0.7-D-R E1：extend（customScreenMode=4）和 exclusive（customScreenMode=3）都走官方 VDD 路径（useVdd=1）；physlock 不走 VDD；physical 不走。 */
   return !!opts && (opts.mode === 'extend' || opts.mode === 'exclusive' ||
     opts.vddMode === 'extend' || opts.vddMode === 'exclusive');
 }
 
-function vddFailureText(r) {
-  if (!r) return '没有回复';
-  if (!r.reached) return `连不上被控端（${r.code || 'no_response'}${r.detail ? '：' + r.detail : ''}）`;
-  if (r.json && r.json.error) return r.json.error;
-  if (r.xmlStatus === 401 || r.xmlStatus === 403) return '这台机器上没有本机客户端的配对证书（先在设置里重新配对）';
-  return `被控端返回 ${r.status}（${String(r.text || '').slice(0, 120)}）`;
-}
-
-async function vddStatus(host) {
-  if (!host) return { ok: false, error: '没有主机地址', reached: false };
-  const r = await peerHttps(host, '/sml/vdd/status', { method: 'GET', timeout: 8000 });
-  if (!r.reached) return { ok: false, error: vddFailureText(r), reached: false };
-  if (r.json && r.json.ok) return { ok: true, detail: r.json.detail || '', target: r.json.target || '' };
-  return { ok: false, error: vddFailureText(r), step: (r.json && r.json.step) || 'status', reached: true };
-}
-
-async function vddPrepare(host, opts) {
-  const st = await vddStatus(host);
-  // 备注：host 侧的 /sml/vdd/status 失败时自己就带「虚拟屏不可用：」前缀了，这里别再加一遍
-  if (!st.ok) return { ok: false, step: st.step || 'status', error: st.error || '虚拟屏不可用', reached: st.reached !== false };
-  const vdd = (opts && opts.vdd) || {};
-  /* 0.3-42 T03：mode 必须透传到 host —— 之前只发 width/height/hz，独占档在 host 侧根本收不到。
-     extend 是常规档；physlock / exclusive 由 host 先做会话资格判断再拒；dryrun 只在演练脚本里用。 */
-  const mode = String((opts && (opts.vddMode || opts.mode)) || 'extend');
-  const body = {
-    mode,
-    width: Number(vdd.width || VDD_DEFAULT_MODE.width),
-    height: Number(vdd.height || VDD_DEFAULT_MODE.height),
-    hz: Number(vdd.hz || VDD_DEFAULT_MODE.hz)
-  };
-  appLog('INFO', `[VDD] 请求切换 mode=${mode} ${body.width}x${body.height}@${body.hz} host=${host}`);
-  const r = await peerHttps(host, '/sml/vdd/prepare', { body, timeout: 45000 });
-  if (r.json && r.json.ok) {
-    appLog('INFO', `[VDD] 切换完成 ${r.json.detail || ''}｜目标 ${r.json.target || ''}`);
-    return { ok: true, detail: r.json.detail || '', target: r.json.target || '' };
-  }
-  const step = (r.json && r.json.step) || 'unknown';
-  const error = vddFailureText(r);
-  /* 0.3-45 修 C：host 在「目标机没人登录」时会返回 step=session 且带一句人话 detail。
-     这句要原样带到界面上（复用现有错误提示，不新增 UI 组件），别让用户只看到码。 */
-  const detail = (r.json && r.json.detail) || '';
-  appLog('ERROR', `[VDD] 切换失败 step=${step}：${error}${detail ? '｜' + detail : ''}`);
-  return { ok: false, step, error, detail };
-}
-
-/* 0.3-42 T04.1：客户端首帧到达后通知被控端 —— host 的看门狗靠它 disarm，
-   助手的硬上限也靠它续期（不续的话 600s 会把正在用的人踢下线）。 */
-async function vddConfirm(host, key, firstFrameAt) {
-  if (!host) return { ok: false, error: '没有主机地址' };
-  const body = { session: 0, firstFrameAt: firstFrameAt || new Date().toISOString() };
-  const r = await peerHttps(host, '/sml/vdd/confirm', { body, timeout: 8000 });
-  const ok = !!(r.reached && r.json && r.json.ok);
-  appLog(ok ? 'INFO' : 'WARN',
-    `[VDD] confirm: ${ok ? '首帧已确认，看门狗已 disarm，助手硬上限已续' : '首帧确认发送失败（看门狗仍会超时恢复）：' + vddFailureText(r)}`);
-  return { ok, key };
-}
-
-/** 0.3-47 收口卡 2.2：手动重试前清 vdd_needs_manual。
- *  以前客户端只读不写（main/index.js 旧注释：只从 detail 里读 vdd_needs_manual=1），
- *  横幅让人「清标记」却没有任何入口，只能人工删文件。host 侧 0.3-47 已放开「已配对客户端」这条通道。
- *  清失败不拦路：prepare 自己会再报一次，别让用户点了没反应。 */
-async function vddClearManual(host, why) {
-  if (!host) return { ok: false, error: '没有主机地址', text: '这台设备还没填 IP' };
-  const r = await peerHttps(host, '/sml/vdd/clear-manual', { body: { reason: why || 'client_manual_retry' }, timeout: 8000 });
-  const ok = !!(r.reached && r.json && r.json.ok);
-  /* 0.3-48 卡3 1.3：失败要把「为什么」翻成人话带回界面（界面据此置灰 + 说明）。
-     401 pairing_required 和 409 dev_mode_required 是两条真实会遇到的，单独说清。 */
-  let text = r.json ? (r.json.detail || r.json.error || '') : '';
-  if (!ok && /pairing_required/.test(text)) text = '主机不认这对证书（401）：请重新配对这台设备';
-  else if (!ok && /dev_mode_required/.test(text)) text = '主机不允许清标记（未开 vdd_dev_mode，也不是已配对客户端）';
-  else if (!ok && !text) text = vddFailureText(r);
-  appLog(ok ? 'INFO' : 'WARN',
-    `[VDD] 清人工标记（why=${why || 'client_manual_retry'}）：${ok ? '已清（' + (r.json.detail || '') + '）' : '失败：' + text}`);
-  return { ok, text };
-}
-
-async function vddRestore(host, why) {
-  if (!host) return { ok: false, error: '没有主机地址' };
-  const r = await peerHttps(host, '/sml/vdd/restore', { body: { why }, timeout: 45000 });
-  const ok = !!(r.reached && r.json && r.json.ok);
-  // 一行明确结论，成败都写死，绝不留「应该会恢复」
-  appLog(ok ? 'INFO' : 'ERROR', `[VDD] 会话恢复结果：${ok ? '已恢复' : '恢复失败'}（why=${why}）${ok ? '' : '｜' + vddFailureText(r)}`);
-  return { ok, text: r.json ? r.json.detail || r.json.error || '' : vddFailureText(r) };
-}
-
-/** 会话结束统一收尾：只有真的切过一次（vddArmed 置位）才回滚，物理屏会话一个字节都不动。 */
-async function vddRestoreIfArmed(why) {
-  stopVddBeat();
-  if (!vddArmed) return;
-  const { host } = vddArmed;
-  const res = await vddRestore(host, why);
-  if (res.ok) vddArmed = null;
-  return res;
-}
-
-/* ---------- 0.3-44 P1：客户端存活心跳 ----------
-   以前 confirm 一到，被控端那条看门狗线程就只剩「喂助手硬上限」，客户端被杀/断网没人管，
-   屏永远留在虚拟屏上。现在客户端在会话期间每 30s 打一次 /sml/vdd/beat，
-   被控端拿它（外加「串流会话还在不在」）判活，超过 90s 没证据就自己恢复。
-   失败只记一行日志，不重试、不打断会话：断网时本来就连不上，重试只会刷屏。 */
-const VDD_BEAT_MS = 30000;
-let vddBeatTimer = null;
-
-function stopVddBeat() {
-  if (vddBeatTimer) {
-    clearInterval(vddBeatTimer);
-    vddBeatTimer = null;
-  }
-}
-
-function startVddBeat(host) {
-  stopVddBeat();
-  if (!host) return;
-  vddBeatTimer = setInterval(() => {
-    peerHttps(host, '/sml/vdd/beat', { body: { session: 0 }, timeout: 8000 })
-      .then((r) => {
-        if (!(r.reached && r.json && r.json.ok)) {
-          appLog('WARN', `[VDD] beat 没送到被控端（${vddFailureText(r)}）—— 90s 无证据会被判失联`);
-        }
-      })
-      .catch((e) => appLog('WARN', `[VDD] beat 异常：${e && e.message ? e.message : e}`));
-  }, VDD_BEAT_MS);
-}
-
-/** 0.3-44 P3：客户端侧正规入口 —— 不看主机屏幕也能让主机把显示恢复回来（走 /sml/vdd/client-restore，要求已配对）。 */
-async function vddRestoreHostDisplay(host) {
-  if (!host) return { ok: false, error: '没有主机地址' };
-  const r = await peerHttps(host, '/sml/vdd/client-restore', { body: { note: 'client_ui' }, timeout: 190000 });
-  const ok = !!(r.reached && r.json && r.json.ok);
-  const text = r.json ? (r.json.detail || r.json.error || '') : vddFailureText(r);
-  appLog(ok ? 'INFO' : 'ERROR', `[VDD] 客户端「恢复显示」：${ok ? '已恢复' : '恢复失败'}｜${text}`);
-  if (ok) {
-    stopVddBeat();
-    vddArmed = null;
-  }
-  return { ok, text, needsManual: !!(r.json && /vdd_needs_manual=1/.test(String(r.json.detail || ''))) };
-}
 
 /* 0.7-D D4：0.3-42 T05 的「启动时把老配置 physlock/exclusive 重置为 physical」已删除；
    独占两档已接通，老配置里的 mode 原样保留并可直接发起对应会话。 */

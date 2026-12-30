@@ -1,0 +1,195 @@
+=== snapshot host=TC572 tag=T-after-uninstall time=2026-12-30T14:46:40.8639620+08:00 ===
+user=TC572\L admin=True os_build=19045
+--- installed program ---
+install_dir_exists=True
+sunshine.exe=absent
+SunMoonLink.exe=absent
+resources\app.asar=absent
+resources\core\smcore.exe=absent
+Uninstall SunMoonLink.exe=absent
+--- services ---
+(none)
+--- installed payload dirs ---
+C:\Program Files\SunMoonLink\resources\vdd exists=False
+C:\Program Files\SunMoonLink\resources\vdd-assistant exists=False
+C:\Program Files\SunMoonLink\resources\misc exists=False
+C:\Program Files\SunMoonLink\tools\vdd-assistant exists=False
+C:\ProgramData\SunMoonLink\VddAssistant exists=False
+C:\VirtualDisplayDriver exists=True
+vdd_settings.xml|2960
+--- installed vdd dir listing ---
+install_legacy_files=0
+--- sunshine.conf & config dir ---
+# SunMoonLink host core 的默认配置（安装器首次创建 config 时用）
+# 阶段 A 的 core 已经清空遥测端点，这里只补两件事：关掉遥测同意项、关掉 UPnP 自启
+sunshine_name =
+min_log_level = 2
+upnp = disabled
+system_tray = false
+telemetry_consent = false
+telemetry_errors = false
+# 0.2-02：本机 client.crt 的绝对路径，安装器会自动填写；留空时 GET /sml/client-cert 返回 404
+sml_client_cert = C:\Users\L\AppData\Local\SunMoonLink\client.crt
+# 0.3-48 卡 2：最后一个视频会话结束（含客户端崩溃、拔网线、被强杀）就由主机自己收尾回 FREE。
+# 关闭时主机只认客户端发来的 /cancel；客户端来不及发（或根本没发）就一直在 BUSY，下一次 /launch 被拒。
+stop_on_last_video_session = true
+# 0.4-C：官方音频四键（只把二进制默认值显式写进模板，不改任何行为；取值语义见主机 src/config.cpp）
+# 音频输出设备：留空 = 系统默认播放设备
+audio_sink =
+# 虚拟音频设备（串流建立时切过去采集、主机扬声器静音）：留空 = 沿用默认虚拟 sink 规则
+virtual_sink =
+# 串流音频总开关：true = 开启（官方默认）
+stream_audio = true
+# FEC 冗余比例（0..255）：默认 20，不动
+fec_percentage = 20
+
+output_name_lines=
+vdd_key_lines=
+config_dir_files=apps.json|149; fs-app-facts.json|150; sunshine.conf|1300; sunshine_state.json|2287
+--- HKLM SunMoonLink Vdd ---
+reg.exe : 错误: 系统找不到指定的注册表项或值。
+所在位置 C:\sml_07f\snapshot.ps1:44 字符: 9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Vdd' /s /re ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (错误: 系统找不到指定的注册表项或值。:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- HKLM SunMoonLink (parent) ---
+reg.exe : 错误: 系统找不到指定的注册表项或值。
+所在位置 C:\sml_07f\snapshot.ps1:46 字符: 9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink' /reg:64 2> ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (错误: 系统找不到指定的注册表项或值。:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- HKLM ZakoTech ---
+reg.exe : 错误: 系统找不到指定的注册表项或值。
+所在位置 C:\sml_07f\snapshot.ps1:48 字符: 9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\ZakoTech' /s /reg:64 2> ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (错误: 系统找不到指定的注册表项或值。:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- PnP Display ---
+Status  ProblemCode FriendlyName                       InstanceId                                                  
+------  ----------- ------------                       ----------                                                  
+Unknown             Intel(R) UHD Graphics 730          PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10
+OK                  Intel(R) UHD Graphics 730          PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0000                                           
+Error               Virtual Display Driver             ROOT\DISPLAY\0002
+PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10 status=Unknown name=Intel(R) UHD Graphics 730 hwid=PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C,PCI\VEN_8086&DEV_4682&SUBSYS_D0001458,PCI\VEN_8086&DEV_4682&CC_030000,PCI\VEN_8086&DEV_4682&CC_0300 inf=oem24.inf ver=31.0.101.3430 provider=Intel Corporation
+PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10 status=OK name=Intel(R) UHD Graphics 730 hwid=PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C,PCI\VEN_8086&DEV_4692&SUBSYS_86941043,PCI\VEN_8086&DEV_4692&CC_030000,PCI\VEN_8086&DEV_4692&CC_0300 inf=oem56.inf ver=32.0.101.7088 provider=Intel Corporation
+ROOT\DISPLAY\0000 status=OK name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem36.inf ver=15.6.5.199 provider=GameViewer
+ROOT\DISPLAY\0002 status=Error name=Virtual Display Driver hwid=Root\MttVDD inf=oem73.inf ver=11.30.4.434 provider=MikeTheTech
+--- driver store Zako/MTT ---
+driver_store_matches=0
+--- certificates (filtered) ---
+Root total=71
+TrustedPublisher total=5
+  TrustedPublisher 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US
+--- screens ---
+{
+    "timestamp":  "2026-12-30T14:46:45.7875730+08:00",
+    "host":  "TC572",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  1920,
+                        "height":  1080,
+                        "enumOk":  true,
+                        "modeWidth":  1920,
+                        "modeHeight":  1080,
+                        "hz":  100
+                    }
+                ]
+}
+--- host api (/api/vdd/status, /api/config, /displays) ---
+local-auth.token=absent
+--- client log latest app-start lines ---
+latest_log=app-20261230.log mtime=2026-12-30T14:46:02.9765527+08:00
+[2026-12-30T06:36:34.616Z] [INFO] 本机信息 gpus=Intel(R) UHD Graphics 730/QSV screens=物理显示器 · 1920×1080 · 100Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T06:43:05.518Z] [INFO] 本机信息 gpus=Intel(R) UHD Graphics 730/QSV screens=物理显示器 · 1920×1080 · 100Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T06:45:22.419Z] [INFO] devices:pair 开始 host=127.0.0.1 name=TC572-win10-07F
+[2026-12-30T06:45:22.437Z] [INFO] SMLDevEvents: event received kind=devicesChanged n=1
+[2026-12-30T06:45:22.457Z] [INFO] devices:pair 结束 code=ok host=127.0.0.1 name=TC572-win10-07F bidirectional=true cert=client
+[2026-12-30T06:45:30.825Z] [INFO] [VDD] mount(t-extend) capability state=ready version=1 ok=true host=127.0.0.1 mode=extend
+[2026-12-30T06:45:30.833Z] [INFO] render:mount 拉起 key=t-extend pid=12156 args=--host 127.0.0.1 --pin **** --child-of 0x40680 --slot-rect 40,120,1200,675 --seconds 0 --width 1920 --height 1080 --fps 60 --use-vdd 1 --custom-screen-mode 4 --bitrate 6000 --codec-order av1,hevc,h264 --decoder-priority d3d11va,software --decoder-force d3d11va --mute-host on --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+--- client config ---
+{
+  "version": 1,
+  "opts": {},
+  "tg": {},
+  "rd": {},
+  "codec": [
+    "H.264"
+  ],
+  "codecMigrated": true,
+  "decPriority": [
+    "d3d11va",
+    "software"
+  ],
+  "codecMode": "auto",
+  "codecOrder": [
+    "av1",
+    "hevc",
+    "h264"
+  ],
+  "decFollowOrder": true,
+  "accent": "blue",
+  "accentCustom": "#7c5cff",
+  "selfPerm": "paired",
+  "pwd": "",
+  "hostDeviceName": "本机",
+  "defaultPasswordPrompted": true,
+  "autoStart": true,
+  "encFamily": "auto",
+  "fwdDev": [],
+  "bk": {
+    "settings": true,
+    "devices": true
+  },
+  "ui": {
+    "set": "general",
+    "filter": "all"
+  },
+  "devices": [
+    {
+      "id": "dev_1798613122443_0",
+      "name": "TC572-win10-07F",
+      "host": "127.0.0.1",
+      "paired": true,
+      "bidirectional": true,
+      "bidirReason": "",
+      "revoked": false,
+      "revokedAt": 0,
+      "peerUuid": "623AA5BE-F0FF-406B-A63B-C8EE7ABFD3BB",
+      "needsRepair": false,
+      "lastConnectedAt": 0,
+      "certFp": "2dd18e9b2f3b48fa410938ebcc1c1fe5e80fef95c22fbedb8718d72ad2429647",
+      "clientName": "",
+      "mode": "physical",
+      "screensList": [
+        {
+          "n": "屏幕 1",
+          "d": "物理显示器",
+          "virtual": false
+        }
+      ]
+    }
+  ],
+  "devicesSeeded": false,
+  "streamPrefs": {},
+  "hostCaps": {
+    "2dd18e9b2f3b48fa410938ebcc1c1fe5e80fef95c22fbedb8718d72ad2429647": {
+      "codecModes": 1573633,
+      "appVersion": "7.1.431.-1",
+      "at": 1798613134898
+    }
+  },
+  "av1_decode_unsupported": false,
+  "av1_decode_checked_at": 0,
+  "pairingPasswordEnc": "enc:v1:djEwACnGOIMUtyqXUCDtJabUK1z8OrOSeMWAXbuqRswbyns="
+}
+--- firewall rules ---
+规则名称:                             Sunshine

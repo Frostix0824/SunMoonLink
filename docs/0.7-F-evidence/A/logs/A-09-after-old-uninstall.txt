@@ -1,0 +1,197 @@
+=== snapshot host=PC-20260803HECV tag=A-after-old-uninstall time=2026-12-30T14:33:46.0232365+08:00 ===
+user=PC-20260803HECV\Administrator admin=True os_build=22631
+--- installed program ---
+install_dir_exists=True
+sunshine.exe=absent
+SunMoonLink.exe=absent
+resources\app.asar=absent
+resources\core\smcore.exe=absent
+Uninstall SunMoonLink.exe=absent
+--- services ---
+(none)
+--- installed payload dirs ---
+C:\Program Files\SunMoonLink\resources\vdd exists=False
+C:\Program Files\SunMoonLink\resources\vdd-assistant exists=False
+C:\Program Files\SunMoonLink\resources\misc exists=False
+C:\Program Files\SunMoonLink\tools\vdd-assistant exists=False
+C:\ProgramData\SunMoonLink\VddAssistant exists=False
+C:\VirtualDisplayDriver exists=False
+--- installed vdd dir listing ---
+install_legacy_files=0
+--- sunshine.conf & config dir ---
+# SunMoonLink host core 的默认配置（安装器首次创建 config 时用）
+# 阶段 A 的 core 已经清空遥测端点，这里只补两件事：关掉遥测同意项、关掉 UPnP 自启
+sunshine_name =
+min_log_level = 2
+upnp = disabled
+system_tray = false
+telemetry_consent = false
+telemetry_errors = false
+# 0.2-02：本机 client.crt 的绝对路径，安装器会自动填写；留空时 GET /sml/client-cert 返回 404
+sml_client_cert = C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+# 0.3-48 卡 2：最后一个视频会话结束（含客户端崩溃、拔网线、被强杀）就由主机自己收尾回 FREE。
+# 关闭时主机只认客户端发来的 /cancel；客户端来不及发（或根本没发）就一直在 BUSY，下一次 /launch 被拒。
+stop_on_last_video_session = true
+# 0.4-C：官方音频四键（只把二进制默认值显式写进模板，不改任何行为；取值语义见主机 src/config.cpp）
+# 音频输出设备：留空 = 系统默认播放设备
+audio_sink =
+# 虚拟音频设备（串流建立时切过去采集、主机扬声器静音）：留空 = 沿用默认虚拟 sink 规则
+virtual_sink =
+# 串流音频总开关：true = 开启（官方默认）
+stream_audio = true
+# FEC 冗余比例（0..255）：默认 20，不动
+fec_percentage = 20
+output_name = Virtual Display Driver
+
+output_name_lines=output_name = Virtual Display Driver
+vdd_key_lines=
+config_dir_files=apps.json|149; fs-app-facts.json|151; sunshine.conf|1350; sunshine_state.json|2265
+--- HKLM SunMoonLink Vdd ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_07f\snapshot.ps1:44 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Vdd' /s /re ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- HKLM SunMoonLink (parent) ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_07f\snapshot.ps1:46 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink' /reg:64 2> ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- HKLM ZakoTech ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_07f\snapshot.ps1:48 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\ZakoTech' /s /reg:64 2> ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- PnP Display ---
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 status=Unknown name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem18.inf ver=32.0.21045.1000 provider=Advanced Micro Devices, Inc.
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 status=OK name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem36.inf ver=32.0.21045.29003 provider=Advanced Micro Devices, Inc.
+ROOT\DISPLAY\0001 status=OK name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem6.inf ver=15.6.5.199 provider=GameViewer
+--- driver store Zako/MTT ---
+driver_store_matches=0
+--- certificates (filtered) ---
+Root total=43
+TrustedPublisher total=5
+  TrustedPublisher 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US
+--- screens ---
+{
+    "timestamp":  "2026-12-30T14:33:48.4809931+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+--- host api (/api/vdd/status, /api/config, /displays) ---
+local-auth.token=absent
+--- client log latest app-start lines ---
+latest_log=app-20261230.log mtime=2026-12-30T14:33:31.6576243+08:00
+[2026-12-30T06:20:50.589Z] [INFO] 本机信息 gpus=AMD Radeon RX 5700/AMF screens=物理显示器 · 2560×1440 · 180Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T06:25:56.685Z] [INFO] 本机信息 gpus=AMD Radeon RX 5700/AMF screens=物理显示器 · 2560×1440 · 180Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T06:29:26.717Z] [INFO] 本机信息 gpus=AMD Radeon RX 5700/AMF screens=物理显示器 · 2560×1440 · 180Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T06:29:44.775Z] [INFO] devices:pair 开始 host=127.0.0.1 name=A-win11-07F
+[2026-12-30T06:29:44.791Z] [INFO] SMLDevEvents: event received kind=devicesChanged n=1
+[2026-12-30T06:29:44.807Z] [INFO] devices:pair 结束 code=ok host=127.0.0.1 name=A-win11-07F bidirectional=true cert=client
+[2026-12-30T06:29:54.944Z] [INFO] [VDD] mount(a-extend) capability state=ready version=1 ok=true host=127.0.0.1 mode=extend
+[2026-12-30T06:29:54.966Z] [INFO] render:mount 拉起 key=a-extend pid=4104 args=--host 127.0.0.1 --pin **** --child-of 0x190742 --slot-rect 40,120,1200,675 --seconds 0 --width 1920 --height 1080 --fps 60 --use-vdd 1 --custom-screen-mode 4 --bitrate 8000 --codec-order av1,hevc,h264 --decoder-priority d3d11va,software --decoder-force d3d11va --mute-host on --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+[2026-12-30T06:32:35.242Z] [INFO] 本机信息 gpus=AMD Radeon RX 5700/AMF screens=物理显示器 · 2560×1440 · 180Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T06:32:58.090Z] [INFO] 本机信息 gpus=AMD Radeon RX 5700/AMF screens=物理显示器 · 2560×1440 · 180Hz sources={"name":"COMPUTERNAME / os.hostname","os":"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion ProductName + os.release()","cpu":"Win32_Processor","gpu":"Win32_VideoController(WMI) + PNPDeviceID VEN_ 判定","screens":"display_devices + EnumDisplaySettings(win32)"}
+[2026-12-30T06:33:03.379Z] [INFO] devices:pair 开始 host=127.0.0.1 name=A-old-064
+[2026-12-30T06:33:03.394Z] [INFO] SMLDevEvents: event received kind=devicesChanged n=1
+[2026-12-30T06:33:03.410Z] [INFO] devices:pair 结束 code=ok host=127.0.0.1 name=A-old-064 bidirectional=true cert=client
+--- client config ---
+{
+  "version": 1,
+  "opts": {},
+  "tg": {},
+  "rd": {},
+  "codec": [
+    "H.264"
+  ],
+  "codecMigrated": true,
+  "decPriority": [
+    "d3d11va",
+    "software"
+  ],
+  "codecMode": "auto",
+  "codecOrder": [
+    "av1",
+    "hevc",
+    "h264"
+  ],
+  "decFollowOrder": true,
+  "accent": "blue",
+  "accentCustom": "#7c5cff",
+  "selfPerm": "paired",
+  "pwd": "",
+  "hostDeviceName": "本机",
+  "defaultPasswordPrompted": true,
+  "autoStart": true,
+  "encFamily": "auto",
+  "fwdDev": [],
+  "bk": {
+    "settings": true,
+    "devices": true
+  },
+  "ui": {
+    "set": "general",
+    "filter": "all"
+  },
+  "devices": [
+    {
+      "id": "dev_1798612184796_0",
+      "name": "A-win11-07F",
+      "host": "127.0.0.1",
+      "paired": true,
+      "bidirectional": true,
+      "bidirReason": "",
+      "revoked": false,
+      "revokedAt": 0,
+      "peerUuid": "",
+      "needsRepair": true,
+      "lastConnectedAt": 0,
+      "certFp": "f2c5c048e7dea9da33f3df36fbd281c97d68738fbc5705e962a816e4a3b2a9f6",
+      "screensList": [
+        {
+          "n": "屏幕 1",
+          "d": "物理显示器",
+          "virtual": false
+        }
+      ]
+    }
+  ],
+  "devicesSeeded": false,
+  "hostDisplay": null,
+  "streamPrefs": {},
+  "hostCaps": {
+    "f2c5c048e7dea9da33f3df36fbd281c97d68738fbc5705e962a816e4a3b2a9f6": {
+      "codecModes": 769,
+      "appVersion": "7.1.431.-1",
+      "at": 1798612391669
+    }
+  },
+  "av1_decode_unsupported": false,
+  "av1_decode_checked_at": 0,
+  "pairingPasswordEnc": "enc:v1:djEwN9mdGZOtMMcSM9byk4atY6bT6wchxH61NU7U6exlWvU="
+}
+--- firewall rules ---

@@ -1,0 +1,79 @@
+=== snapshot host=PC-20260803HECV tag=baseline time=2026-12-30T14:20:22.9188554+08:00 ===
+user=PC-20260803HECV\Administrator admin=True os_build=22631
+--- installed program ---
+install_dir_exists=False
+sunshine.exe=absent
+SunMoonLink.exe=absent
+resources\app.asar=absent
+resources\core\smcore.exe=absent
+Uninstall SunMoonLink.exe=absent
+--- services ---
+(none)
+--- installed payload dirs ---
+C:\Program Files\SunMoonLink\resources\vdd exists=False
+C:\Program Files\SunMoonLink\resources\vdd-assistant exists=False
+C:\Program Files\SunMoonLink\resources\misc exists=False
+C:\Program Files\SunMoonLink\tools\vdd-assistant exists=False
+C:\ProgramData\SunMoonLink\VddAssistant exists=False
+C:\VirtualDisplayDriver exists=False
+--- sunshine.conf & config dir ---
+conf=absent
+config_dir=absent
+--- HKLM SunMoonLink Vdd ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_07f\snapshot.ps1:44 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\SunMoonLink\Vdd' /s /re ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- HKLM SunMoonLink (parent) ---
+
+--- HKLM ZakoTech ---
+reg.exe : ERROR: The system was unable to find the specified registry key or value.
+At C:\sml_07f\snapshot.ps1:48 char:9
++ $o += ((& "$sys\reg.exe" query 'HKLM\SOFTWARE\ZakoTech' /s /reg:64 2> ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: The syst...y key or value.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- PnP Display ---
+Status  ProblemCode FriendlyName                       InstanceId                                                        
+------  ----------- ------------                       ----------                                                        
+Unknown             AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019
+OK                  AMD Radeon RX 5700                 PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019
+OK                  GameViewer Virtual Display Adapter ROOT\DISPLAY\0001
+PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4\6&2A54F380&0&00000019 status=Unknown name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_51021849&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_51021849,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem18.inf ver=32.0.21045.1000 provider=Advanced Micro Devices, Inc.
+PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4\6&2A54F380&0&00000019 status=OK name=AMD Radeon RX 5700 hwid=PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B&REV_C4,PCI\VEN_1002&DEV_731F&SUBSYS_AA021E7B,PCI\VEN_1002&DEV_731F&CC_030000,PCI\VEN_1002&DEV_731F&CC_0300 inf=oem36.inf ver=32.0.21045.29003 provider=Advanced Micro Devices, Inc.
+ROOT\DISPLAY\0001 status=OK name=GameViewer Virtual Display Adapter hwid=Root\GameViewerIddDriver inf=oem6.inf ver=15.6.5.199 provider=GameViewer
+--- driver store Zako/MTT ---
+driver_store_matches=0
+--- certificates (filtered) ---
+Root total=43
+TrustedPublisher total=5
+  TrustedPublisher 3CF8CF26D8BA266C3A483AB7D26D4A818E317D76 CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US
+--- screens ---
+{
+    "timestamp":  "2026-12-30T14:20:25.4620838+08:00",
+    "host":  "PC-20260803HECV",
+    "screen_count":  1,
+    "screens":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "primary":  true,
+                        "x":  0,
+                        "y":  0,
+                        "width":  2560,
+                        "height":  1440,
+                        "enumOk":  true,
+                        "modeWidth":  2560,
+                        "modeHeight":  1440,
+                        "hz":  180
+                    }
+                ]
+}
+--- host api (/api/vdd/status, /api/config, /displays) ---
+local-auth.token=absent
+--- client log latest app-start lines ---
+client log dir absent
+--- client config ---
+client config absent
+--- firewall rules ---

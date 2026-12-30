@@ -907,7 +907,7 @@ function Install-Vdd {
       HardwareId = $VddHwid; InfName = $VddInfName; DriverVersion = [string]$finalDev.DriverVersion
       DeviceInstanceId = [string]$finalDev.InstanceId
       InstalledAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
-      InstalledBy = 'SunMoonLink installer 0.6.4-beta.2 (0.7-B)'
+      InstalledBy = 'SunMoonLink installer 0.7.0-beta.1 (0.7-F)'
       PublishedName = [string]$finalPub
       SettingsDir = $cfgDir; SettingsCreated = [string]$settingsCreated
       VddPathAdded = $(if ($vddPathSet) { '1' } else { '0' })

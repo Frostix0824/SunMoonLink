@@ -144,7 +144,7 @@ contextBridge.exposeInMainWorld('sunmoon', {
     vddStatus: (payload) => ipcRenderer.invoke('vdd:status', payload || {}),
     // 0.6.3-C1.5：设置页「本机虚拟屏」节只读查询本机 VDD 安装记录（HKLM\SOFTWARE\SunMoonLink\Vdd）
     vddHostRecord: () => ipcRenderer.invoke('vdd:host-record'),
-    // 0.7-C：被控端 /displays 原始读数（显示方式选屏 + 能力态共用；0.7-C 起不再有 vddRestoreHostDisplay / vddClearManual）
+    // 0.7-C：被控端 /displays 原始读数（显示方式选屏 + 能力态共用；旧 vddRestoreHostDisplay / vddClearManual 的 IPC 与客户端源码已于 0.7-C/0.7-F 移除）
     peerDisplays: (payload) => ipcRenderer.invoke('peer:displays', payload || {}),
     setRect: (slot) => ipcRenderer.invoke('render:rect', slot),
     // 任务 B 状态提示：smcore 只在变化时推 {mouse, keyboard}
