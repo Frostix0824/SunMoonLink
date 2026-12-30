@@ -1,0 +1,1664 @@
+  热键键位: 释放鼠标=Ctrl + Alt + Enter | 停流=Ctrl + Alt + Shift + Q
+AUDIO panel: muteHost=on localAudioPlayMode=0 volume=100% audioChannels=stereo audioConfiguration=0x302ca
+  格式顺序     : av1,hevc,h264（先试谁；主机不支持就退下一个并写 CODEC 行）
+smcore T05-B  host=<A-LAN-IP> pin=****  1920x1080@60 10000 kbps H.264
+  码率口径     : 总带宽预算（Moonlight 口径）
+  发往主机的值 : x-ml-video.configuredBitrateKbps=10000（ANNOUNCE 里那几行 16000 是 moonlight 自己按 0.8 倍预留 FEC 余量写的，Sunshine 不读）
+  主机侧预期   : 视频 80%，-音频 512，-开销 500 -> 上限 6988 kbps
+  identity     : 复用已有证书 C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt（CN=SunMoonLink-0973935796a3231f）
+  ipc mouse -> smart
+  ipc syskeys -> CSK_OFF
+  uniqueid     : 0973935796a3231f
+  设备名       : SunMoonLink-PC-20260803HECV
+  ipc gp -> multiController=1 swapFaceButtons=0 backgroundGamepad=0 gamepadMouse=1
+  证书 CN      : SunMoonLink-0973935796a3231f
+  证书指纹     : 7F:BB:95:EC:D6:5D:66:26:30:D3:15:88:25:B3:B2:01:F8:40:DB:C2:DF:82:BF:69:D8:9E:C7:BB:56:2C:07:B4（DER SHA-256，726 B）
+  身份文件     : C:\Users\Administrator\AppData\Local\SunMoonLink\client.crt
+
+=== 第 1 次尝试 ===
+[SMLServerInfo] attempt=1/5 elapsed_ms=5 ok=1 err=-
+  主机         : Frostix (appversion=7.1.431.-1, GfeVersion=3.23.0.74, codecModes=0x1f0301)
+  已配对       : 是
+[   0.054] I input: 启动兜底恢复桌面输入状态（开始串流）裁剪=已放开 SPI_SETCURSORS=ok
+  可用应用:
+    id=1191261554 桌面
+  使用 appid=1191261554 appKind=desktop（智能档 S6）
+  MTU 探测     : 接口 MTU=1500，实测路径 MTU=1499（ICMP+DF）-> packetSize=1392（总包 1432 字节）
+CODEC order try=av1 host_support=yes -> selected=av1 (codecModes=0x1f0301)
+CODEC request=av1 order=av1,hevc,h264（主机最终用哪种看 SDP 协商）
+LAUNCH params useVdd=0 display_id="" customScreenMode=0 hdrMode=0 mode=1920x1080x60 fps=60
+  /launch OK，sessionUrl0=rtspenc://<A-LAN-IP>:48010
+  手柄回传回调已注册: rumble/rumbleTriggers/setMotionEventState/setControllerLED/setAdaptiveTriggers
+  音频实现     : official（--audio-impl；capabilities=0x10，含 SUPPORTS_ARBITRARY_AUDIO_DURATION）
+  发起 LiStartConnection ...
+[init] 会话状态: connecting（开始尝试连接 RTSP，进程内 0.444s）
+    ml: RTSP port: 48010
+    ml: Initializing platform...  [stage] platform initialization ...
+    ml: WLAN interface 0 is now in low latency mode
+  [stage] platform initialization OK
+    ml: done
+    ml: Resolving host name...  [stage] name resolution      ...
+  [stage] name resolution      OK
+    ml: done
+    ml: Initializing audio stream...  [stage] audio stream initialization ...
+  [stage] audio stream initialization OK
+    ml: done
+    ml: Starting RTSP handshake...  [stage] RTSP handshake       ...
+    ml: Audio port: 48000
+    ml: Video port: 47998
+    ml: Control port: 47999
+  [stage] RTSP handshake       OK
+    ml: done
+    ml: Initializing control stream...  [stage] control stream initialization ...
+  [stage] control stream initialization OK
+    ml: done
+    ml: Initializing video stream...  [stage] video stream initialization ...
+  [stage] video stream initialization OK
+    ml: done
+    ml: Initializing input stream...  [stage] input stream initialization ...
+  [stage] input stream initialization OK
+    ml: done
+    ml: Starting control stream...  [stage] control stream establishment ...
+  [stage] control stream establishment OK
+    ml: done
+    ml: Starting video stream...  [stage] video stream establishment ...
+
+协商结果: 1920x1080 60fps AV1 请求 10000 kbps（主机侧视频上限 6988 kbps）
+  [stage] video stream establishment OK
+    ml: done
+    ml: Starting audio stream...  [stage] audio stream establishment ...
+AUDIO lossinject mode=off params=off build=release private=off（off=不注入；注入仅在私有诊断构建可用）
+AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）
+AUDIO official config: audioConfiguration=0x302ca channels=2 streams=1 coupled=1 samplesPerFrame=240 sampleRate=48000
+SDL[INFO] Desired audio buffer: 720 samples (5760 bytes)
+SDL[INFO] Obtained audio buffer: 720 samples (5760 bytes)
+SDL[INFO] SDL audio driver: wasapi
+SDL[INFO] Audio stream has 2 channels
+AUDIO session volume: pid=4352 sessions=4 matched=1 SetMasterVolume=1.00 (--volume 100%)
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文）
+  [stage] audio stream establishment OK
+    ml: done
+    ml: Starting input stream...  [stage] input stream establishment ...
+  [stage] input stream establishment OK
+    ml: done
+
+连接已建立，等待视频流 ...
+[init] 会话状态: established（RTSP 会话已建立，进程内 1.106s，尝试耗时 662 ms）
+[init] T1 会话已建立（进程内 1.106s）
+[init] T2 开始初始化（就绪口径 = 解码出第 1 帧，与是否可见无关；超时 15000 ms）
+[init] +  0.001s 开始 overlay 创建
+[init] +  0.003s 完成 overlay 创建，耗时 2 ms
+[init] +  0.003s 开始 D3D11 设备创建
+[   1.113] I ---- DXGI adapters ----
+[   1.113] I adapter[0] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:0000AFFF flags=0x0
+[   1.113] I     output[0] "\\.\DISPLAY1" monitor=0x00000000000907E9 rect=(0,0)-(2560,1440) attached=1
+[   1.113] I adapter[1] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:0122BBEB flags=0x0
+[   1.113] I     (no outputs: not driving a display)
+[   1.113] I adapter[2] "AMD Radeon RX 5700" vendor=0x1002 device=0x731F vram=8151MB luid=00000000:0122A6CA flags=0x0
+[   1.113] I     (no outputs: not driving a display)
+[   1.113] I adapter[3] "Microsoft Basic Render Driver" vendor=0x1414 device=0x008C vram=0MB luid=00000000:0000CDA2 flags=0x2
+[   1.113] I     (no outputs: not driving a display)
+[   1.113] I ---- end adapters ----
+[   1.113] I monitor 0x00000000000907E9 is driven by the selected adapter
+[   1.137] I device: multithread protection ON (required by FFmpeg d3d11va)
+[   1.137] I selected adapter: "AMD Radeon RX 5700" vendor=0x1002 vram=8151MB luid=00000000:0000AFFF
+[init] +  0.030s 完成 D3D11 设备创建，耗时 27 ms
+[init] +  0.030s 开始 adapter 选择
+[init]   选中的 adapter: "AMD Radeon RX 5700" LUID=00000000:0000AFFF VRAM=8151 MB vendor=0x1002 驱动这块屏=是
+[init]   渲染器 / 解码器 adapter: 同一块（LUID=00000000:0000AFFF）
+[init] +  0.030s 完成 adapter 选择，耗时 0 ms
+[init] +  0.030s 开始 渲染器初始化
+[   1.145] I video processor available on this device
+[   1.146] I swapchain created: 1920x1080 flip-discard, buffers=2, latency=waitable/1
+[init] +  0.040s 完成 渲染器初始化，耗时 10 ms
+[init] +  0.040s 开始 解码器初始化
+[   1.159] I hw frame pool: allocated by d3d11va from coded 1920x1088 (not hand-built by us); sampleable through device BindFlags=decoder|shader-resource
+[   1.161] I stream mode: av1 1920x1080 (pool 1920x1088), d3d11va (NV12, zero-copy)
+DECODER try=d3d11va result=ok reason=- -> next=software
+DECODER selected=d3d11va hw=1
+[init] +  0.054s 完成 解码器初始化，耗时 14 ms
+[init] +  0.054s 初始化设备完成，等首帧（到这里为止 54 ms）
+  画面输出就绪: 1920x1080 | 解码 av1 (Alliance for Open Media AV1) | 渲染 unknown | 挂载方式 overlay(child-of)
+[   1.175] I input: 启动兜底恢复桌面输入状态（输入线程启动）裁剪=已放开 SPI_SETCURSORS=ok
+[   1.176] I input: raw#0 usUsagePage=0x0001 usUsage=0x0002 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000007B05EE
+[   1.176] I input: raw#1 usUsagePage=0x0001 usUsage=0x0006 dwFlags=0x00000100 (RIDEV_INPUTSINK) hwndTarget=0x00000000007B05EE
+[   1.176] I input: 低级键盘钩子已安装（系统键捕获：捕获生效时吞本地消息并转发主机）
+  输入线程已启动: 鼠标三档 + 键盘 + 悬停接管（独立线程）
+  热键: Ctrl + Alt + Enter 释放鼠标 | Ctrl + Alt + Shift + Q 停流
+  热键: Ctrl + Alt + Enter = 释放鼠标 | Ctrl + Alt + Shift + Q = 停流 + 解锁
+  手柄线程已启动: SDL_GameController 采集（独立线程，事件泵单线程独占）
+  overlay HITTEST: exstyle=0x080000A0 -> HTCLIENT（点击转交页面）
+[   1.178] I host dpi=96 (scale 100%)
+[   1.179] I overlay placed: 680,293 320x180 (host client 1200x806 at screen 680,293, dpi 96)
+[   1.179] I rectcheck page=(0,0 320x180) client=(680,293 1200x806) ours=(680,293 320x180) expect=(680,293) ok
+  disp applied=窗口（会话不变：ses 不重建、参数不动）
+[   1.179] I ResizeBuffers ok: 320x180
+[输入][智能] decision=absolute mapping=absolute-unlocked reason=state_unreadable_fallback_absolute fallback=1 full=0 rect=invalid cursorIn=? locked=0 focused=0 app=desktop clicked=0
+[   1.192] I [输入][主机光标] 会话能力位 LiGetHostFeatureFlags=0xc8c3 cursor_shape(0x40)=1 → 智能档/主控端档走主机光标通道（0x5509 mode=1）
+hud mouse=0 keyboard=0 released=0 mode=smart hide=0
+GP init sdl=2.32.75 mappings=-1 joysticks=0 test=0 db="C:\Program Files\SunMoonLink\resources\core\SDL_GameControllerDB\gamecontrollerdb.txt" virtualModel="" config(multi=1 swap=0 bg=0 mouse=1) hint_bg=0
+PADS {"count":0,"items":[]}
+    ml: Received first video packet after 500 ms
+[   1.646] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.647] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.647] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.647] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.647] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.647] I ffmpeg[16] Failed to get pixel format.
+[   1.647] I ffmpeg[16] Get current frame error
+  送包失败: avcodec_send_packet: Function not implemented
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   1.671] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.672] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.672] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.672] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.672] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.672] I ffmpeg[16] Failed to get pixel format.
+[   1.672] I ffmpeg[16] Get current frame error
+  送包失败: avcodec_send_packet: Function not implemented
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   1.704] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.705] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.705] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.705] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.705] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.705] I ffmpeg[16] Failed to get pixel format.
+[   1.705] I ffmpeg[16] Get current frame error
+  送包失败: avcodec_send_packet: Function not implemented
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   1.739] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.740] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.740] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.740] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.740] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.740] I ffmpeg[16] Failed to get pixel format.
+[   1.740] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   1.772] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.773] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.773] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.773] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.773] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.773] I ffmpeg[16] Failed to get pixel format.
+[   1.773] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   1.805] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.806] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.806] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.806] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.806] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.806] I ffmpeg[16] Failed to get pixel format.
+[   1.806] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   1.838] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.839] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.839] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.839] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.839] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.839] I ffmpeg[16] Failed to get pixel format.
+[   1.839] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   1.871] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.872] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.872] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.872] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.872] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.872] I ffmpeg[16] Failed to get pixel format.
+[   1.872] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   1.904] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.905] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.905] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.905] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.905] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.905] I ffmpeg[16] Failed to get pixel format.
+[   1.905] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   1.937] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.938] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.938] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.938] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.938] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.938] I ffmpeg[16] Failed to get pixel format.
+[   1.938] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   1.970] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   1.971] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   1.971] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   1.971] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   1.971] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   1.971] I ffmpeg[16] Failed to get pixel format.
+[   1.971] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.005] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.006] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.006] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.006] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.006] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.006] I ffmpeg[16] Failed to get pixel format.
+[   2.006] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.038] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.039] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.039] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.039] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.039] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.039] I ffmpeg[16] Failed to get pixel format.
+[   2.039] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.071] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.072] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.072] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.072] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.072] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.072] I ffmpeg[16] Failed to get pixel format.
+[   2.072] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.104] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.105] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.105] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.105] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.105] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.105] I ffmpeg[16] Failed to get pixel format.
+[   2.105] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=2ms bytes=468730 q=0 fps=150.0
+    ml: Waiting for IDR frame
+[   2.137] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.138] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.138] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.138] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.138] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.138] I ffmpeg[16] Failed to get pixel format.
+[   2.138] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.172] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.173] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.173] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.173] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.173] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.173] I ffmpeg[16] Failed to get pixel format.
+[   2.173] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.205] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.206] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.206] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.206] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.206] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.206] I ffmpeg[16] Failed to get pixel format.
+[   2.206] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.238] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.239] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.239] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.239] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.239] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.239] I ffmpeg[16] Failed to get pixel format.
+[   2.239] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.271] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.272] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.272] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.272] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.272] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.272] I ffmpeg[16] Failed to get pixel format.
+[   2.272] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.304] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.305] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.305] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.305] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.305] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.305] I ffmpeg[16] Failed to get pixel format.
+[   2.305] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=2ms bytes=187490 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   2.337] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.338] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.338] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.338] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.338] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.338] I ffmpeg[16] Failed to get pixel format.
+[   2.338] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.372] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.374] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.374] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.374] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.374] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.374] I ffmpeg[16] Failed to get pixel format.
+[   2.374] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.405] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.406] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.406] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.406] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.406] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.406] I ffmpeg[16] Failed to get pixel format.
+[   2.406] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.438] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.439] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.439] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.439] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.439] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.439] I ffmpeg[16] Failed to get pixel format.
+[   2.439] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.471] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.473] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.473] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.473] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.473] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.473] I ffmpeg[16] Failed to get pixel format.
+[   2.473] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.505] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.507] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.507] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.507] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.507] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.507] I ffmpeg[16] Failed to get pixel format.
+[   2.507] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=3ms bytes=186739 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   2.539] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.540] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.540] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.540] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.540] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.540] I ffmpeg[16] Failed to get pixel format.
+[   2.540] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.572] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.573] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.573] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.573] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.573] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.573] I ffmpeg[16] Failed to get pixel format.
+[   2.573] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.605] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.606] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.606] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.606] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.606] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.606] I ffmpeg[16] Failed to get pixel format.
+[   2.606] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.638] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.639] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.639] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.639] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.639] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.639] I ffmpeg[16] Failed to get pixel format.
+[   2.639] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.671] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.672] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.672] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.672] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.672] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.672] I ffmpeg[16] Failed to get pixel format.
+[   2.672] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.706] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.707] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.707] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.707] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.707] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.707] I ffmpeg[16] Failed to get pixel format.
+[   2.707] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=3ms bytes=185386 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   2.739] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.740] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.740] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.740] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.740] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.740] I ffmpeg[16] Failed to get pixel format.
+[   2.740] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.772] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.773] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.773] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.773] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.773] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.773] I ffmpeg[16] Failed to get pixel format.
+[   2.773] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.805] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.806] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.806] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.806] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.806] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.806] I ffmpeg[16] Failed to get pixel format.
+[   2.806] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.838] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.839] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.839] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.839] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.839] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.839] I ffmpeg[16] Failed to get pixel format.
+[   2.839] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.871] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.872] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.872] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.872] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.872] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.872] I ffmpeg[16] Failed to get pixel format.
+[   2.872] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.906] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.907] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.907] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.907] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.907] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.907] I ffmpeg[16] Failed to get pixel format.
+[   2.907] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=3ms bytes=187336 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   2.941] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.942] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.942] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.942] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.942] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.942] I ffmpeg[16] Failed to get pixel format.
+[   2.942] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   2.972] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   2.973] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   2.973] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   2.973] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   2.973] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   2.973] I ffmpeg[16] Failed to get pixel format.
+[   2.973] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.004] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.005] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.005] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.005] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.005] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.005] I ffmpeg[16] Failed to get pixel format.
+[   3.005] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.039] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.040] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.040] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.040] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.040] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.040] I ffmpeg[16] Failed to get pixel format.
+[   3.040] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.072] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.073] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.073] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.073] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.073] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.073] I ffmpeg[16] Failed to get pixel format.
+[   3.073] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.105] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.106] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.106] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.106] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.106] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.106] I ffmpeg[16] Failed to get pixel format.
+[   3.106] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=4ms bytes=184971 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   3.140] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.141] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.141] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.141] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.141] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.141] I ffmpeg[16] Failed to get pixel format.
+[   3.141] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.171] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.172] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.172] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.172] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.172] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.172] I ffmpeg[16] Failed to get pixel format.
+[   3.172] I ffmpeg[16] Get current frame error
+[   3.180] I rectcheck page=(0,0 320x180) client=(680,293 1200x806) ours=(680,293 320x180) expect=(680,293) ok
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.204] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.205] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.205] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.205] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.205] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.205] I ffmpeg[16] Failed to get pixel format.
+[   3.205] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.239] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.240] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.240] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.240] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.240] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.240] I ffmpeg[16] Failed to get pixel format.
+[   3.240] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.271] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.272] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.272] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.272] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.272] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.272] I ffmpeg[16] Failed to get pixel format.
+[   3.272] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.306] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.307] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.307] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.307] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.307] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.307] I ffmpeg[16] Failed to get pixel format.
+[   3.307] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=4ms bytes=187135 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   3.339] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.340] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.340] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.340] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.340] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.340] I ffmpeg[16] Failed to get pixel format.
+[   3.340] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.372] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.373] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.373] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.373] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.373] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.373] I ffmpeg[16] Failed to get pixel format.
+[   3.373] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.405] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.406] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.406] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.406] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.406] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.406] I ffmpeg[16] Failed to get pixel format.
+[   3.406] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.438] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.439] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.439] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.439] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.439] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.439] I ffmpeg[16] Failed to get pixel format.
+[   3.439] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.473] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.474] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.474] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.474] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.474] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.474] I ffmpeg[16] Failed to get pixel format.
+[   3.474] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.506] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.507] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.507] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.507] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.507] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.507] I ffmpeg[16] Failed to get pixel format.
+[   3.507] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=5ms bytes=185650 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   3.539] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.541] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.541] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.541] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.541] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.541] I ffmpeg[16] Failed to get pixel format.
+[   3.541] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.572] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.573] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.573] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.573] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.573] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.573] I ffmpeg[16] Failed to get pixel format.
+[   3.573] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.605] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.606] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.606] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.606] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.606] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.606] I ffmpeg[16] Failed to get pixel format.
+[   3.606] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.638] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.639] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.639] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.639] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.639] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.639] I ffmpeg[16] Failed to get pixel format.
+[   3.639] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.671] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.672] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.672] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.672] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.672] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.672] I ffmpeg[16] Failed to get pixel format.
+[   3.672] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.706] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.707] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.707] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.707] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.707] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.707] I ffmpeg[16] Failed to get pixel format.
+[   3.707] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=5ms bytes=186603 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   3.739] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.740] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.740] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.740] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.740] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.740] I ffmpeg[16] Failed to get pixel format.
+[   3.740] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.772] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.774] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.774] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.774] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.774] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.774] I ffmpeg[16] Failed to get pixel format.
+[   3.774] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.805] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.807] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.807] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.807] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.807] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.807] I ffmpeg[16] Failed to get pixel format.
+[   3.807] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.840] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.842] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.842] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.842] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.842] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.842] I ffmpeg[16] Failed to get pixel format.
+[   3.842] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.871] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.873] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.873] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.873] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.873] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.873] I ffmpeg[16] Failed to get pixel format.
+[   3.873] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.906] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.908] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.908] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.908] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.908] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.908] I ffmpeg[16] Failed to get pixel format.
+[   3.908] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=4ms bytes=185643 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   3.939] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.941] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.941] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.941] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.941] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.941] I ffmpeg[16] Failed to get pixel format.
+[   3.941] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   3.973] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   3.974] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   3.974] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   3.974] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   3.974] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   3.974] I ffmpeg[16] Failed to get pixel format.
+[   3.974] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.007] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.008] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.008] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.008] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.008] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.008] I ffmpeg[16] Failed to get pixel format.
+[   4.008] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.040] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.041] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.041] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.041] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.041] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.041] I ffmpeg[16] Failed to get pixel format.
+[   4.041] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.073] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.074] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.074] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.074] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.074] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.074] I ffmpeg[16] Failed to get pixel format.
+[   4.074] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.106] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.107] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.107] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.107] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.107] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.107] I ffmpeg[16] Failed to get pixel format.
+[   4.107] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=5ms bytes=185990 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   4.139] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.140] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.140] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.140] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.140] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.140] I ffmpeg[16] Failed to get pixel format.
+[   4.140] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.174] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.175] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.175] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.175] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.175] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.175] I ffmpeg[16] Failed to get pixel format.
+[   4.175] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.207] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.208] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.208] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.208] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.208] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.208] I ffmpeg[16] Failed to get pixel format.
+[   4.208] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.240] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.241] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.241] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.241] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.241] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.241] I ffmpeg[16] Failed to get pixel format.
+[   4.241] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.273] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.274] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.274] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.274] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.274] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.274] I ffmpeg[16] Failed to get pixel format.
+[   4.274] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.306] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.307] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.307] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.307] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.307] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.307] I ffmpeg[16] Failed to get pixel format.
+[   4.307] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=6ms bytes=185028 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   4.339] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.340] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.340] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.340] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.340] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.340] I ffmpeg[16] Failed to get pixel format.
+[   4.340] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.374] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.375] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.375] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.375] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.375] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.375] I ffmpeg[16] Failed to get pixel format.
+[   4.375] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.407] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.408] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.408] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.408] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.408] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.408] I ffmpeg[16] Failed to get pixel format.
+[   4.408] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.440] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.441] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.441] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.441] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.441] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.441] I ffmpeg[16] Failed to get pixel format.
+[   4.441] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.473] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.474] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.474] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.474] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.474] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.474] I ffmpeg[16] Failed to get pixel format.
+[   4.474] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.507] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.508] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.508] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.508] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.508] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.508] I ffmpeg[16] Failed to get pixel format.
+[   4.508] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=7ms bytes=186994 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   4.540] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.541] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.541] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.541] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.541] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.541] I ffmpeg[16] Failed to get pixel format.
+[   4.541] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.573] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.574] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.574] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.574] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.574] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.574] I ffmpeg[16] Failed to get pixel format.
+[   4.574] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.606] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.607] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.607] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.607] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.607] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.607] I ffmpeg[16] Failed to get pixel format.
+[   4.607] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.639] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.640] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.640] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.640] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.640] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.640] I ffmpeg[16] Failed to get pixel format.
+[   4.640] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.672] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.673] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.673] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.673] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.674] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.674] I ffmpeg[16] Failed to get pixel format.
+[   4.674] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.707] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.708] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.708] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.708] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.708] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.708] I ffmpeg[16] Failed to get pixel format.
+[   4.708] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=7ms bytes=184337 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   4.740] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.741] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.741] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.741] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.741] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.741] I ffmpeg[16] Failed to get pixel format.
+[   4.741] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.773] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.775] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.775] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.775] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.775] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.775] I ffmpeg[16] Failed to get pixel format.
+[   4.775] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.806] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.808] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.808] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.808] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.808] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.808] I ffmpeg[16] Failed to get pixel format.
+[   4.808] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.839] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.841] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.841] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.841] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.841] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.841] I ffmpeg[16] Failed to get pixel format.
+[   4.841] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.872] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.874] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.874] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.874] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.874] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.874] I ffmpeg[16] Failed to get pixel format.
+[   4.874] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.907] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.909] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.909] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.909] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.909] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.909] I ffmpeg[16] Failed to get pixel format.
+[   4.909] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=7ms bytes=185330 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   4.941] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.942] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.942] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.942] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.942] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.942] I ffmpeg[16] Failed to get pixel format.
+[   4.942] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   4.974] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   4.975] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   4.975] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   4.975] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   4.975] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   4.975] I ffmpeg[16] Failed to get pixel format.
+[   4.975] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.006] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.007] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.007] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.007] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.007] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.007] I ffmpeg[16] Failed to get pixel format.
+[   5.007] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.041] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.042] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.042] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.042] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.042] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.042] I ffmpeg[16] Failed to get pixel format.
+[   5.042] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.074] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.075] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.075] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.075] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.075] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.075] I ffmpeg[16] Failed to get pixel format.
+[   5.075] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.107] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.108] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.108] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.108] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.108] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.108] I ffmpeg[16] Failed to get pixel format.
+[   5.108] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=8ms bytes=186088 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   5.140] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.141] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.141] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.141] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.141] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.141] I ffmpeg[16] Failed to get pixel format.
+[   5.141] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.173] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.174] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.174] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.174] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.174] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.174] I ffmpeg[16] Failed to get pixel format.
+[   5.174] I ffmpeg[16] Get current frame error
+[   5.182] I rectcheck page=(0,0 320x180) client=(680,293 1200x806) ours=(680,293 320x180) expect=(680,293) ok
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.208] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.209] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.209] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.209] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.209] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.209] I ffmpeg[16] Failed to get pixel format.
+[   5.209] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.241] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.242] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.242] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.242] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.242] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.242] I ffmpeg[16] Failed to get pixel format.
+[   5.242] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.274] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.275] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.275] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.275] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.275] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.275] I ffmpeg[16] Failed to get pixel format.
+[   5.275] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.307] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.308] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.308] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.308] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.308] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.308] I ffmpeg[16] Failed to get pixel format.
+[   5.308] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=9ms bytes=183169 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   5.340] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.341] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.341] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.341] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.341] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.341] I ffmpeg[16] Failed to get pixel format.
+[   5.341] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.373] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.374] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.374] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.374] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.374] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.374] I ffmpeg[16] Failed to get pixel format.
+[   5.374] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.408] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.409] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.409] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.409] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.409] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.409] I ffmpeg[16] Failed to get pixel format.
+[   5.409] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.441] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.442] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.442] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.442] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.442] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.442] I ffmpeg[16] Failed to get pixel format.
+[   5.442] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.474] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.475] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.475] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.475] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.475] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.475] I ffmpeg[16] Failed to get pixel format.
+[   5.475] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.508] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.509] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.509] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.509] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.509] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.509] I ffmpeg[16] Failed to get pixel format.
+[   5.509] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=11ms bytes=185186 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   5.541] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.542] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.542] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.542] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.542] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.542] I ffmpeg[16] Failed to get pixel format.
+[   5.542] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.574] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.575] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.575] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.575] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.575] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.575] I ffmpeg[16] Failed to get pixel format.
+[   5.575] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.607] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.608] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.608] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.608] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.608] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.608] I ffmpeg[16] Failed to get pixel format.
+[   5.608] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.640] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.641] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.641] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.641] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.641] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.641] I ffmpeg[16] Failed to get pixel format.
+[   5.641] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.675] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.676] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.676] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.676] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.676] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.676] I ffmpeg[16] Failed to get pixel format.
+[   5.676] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.708] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.709] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.709] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.709] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.709] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.709] I ffmpeg[16] Failed to get pixel format.
+[   5.709] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=11ms bytes=185486 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   5.741] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.742] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.742] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.742] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.742] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.742] I ffmpeg[16] Failed to get pixel format.
+[   5.742] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.774] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.775] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.775] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.775] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.775] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.775] I ffmpeg[16] Failed to get pixel format.
+[   5.775] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.807] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.808] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.808] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.808] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.808] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.808] I ffmpeg[16] Failed to get pixel format.
+[   5.808] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.840] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.841] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.841] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.841] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.841] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.841] I ffmpeg[16] Failed to get pixel format.
+[   5.841] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.875] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.876] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.876] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.876] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.876] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.876] I ffmpeg[16] Failed to get pixel format.
+[   5.876] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.908] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.909] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.909] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.909] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.909] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.909] I ffmpeg[16] Failed to get pixel format.
+[   5.909] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=12ms bytes=185738 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   5.941] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.942] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.942] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.942] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.942] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.942] I ffmpeg[16] Failed to get pixel format.
+[   5.942] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   5.974] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   5.975] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   5.975] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   5.975] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   5.975] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   5.975] I ffmpeg[16] Failed to get pixel format.
+[   5.975] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.007] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.008] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.008] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.008] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.008] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.008] I ffmpeg[16] Failed to get pixel format.
+[   6.008] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.042] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.043] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.043] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.043] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.043] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.043] I ffmpeg[16] Failed to get pixel format.
+[   6.043] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.075] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.076] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.076] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.076] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.076] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.076] I ffmpeg[16] Failed to get pixel format.
+[   6.076] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.108] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.109] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.109] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.109] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.109] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.109] I ffmpeg[16] Failed to get pixel format.
+[   6.109] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=12ms bytes=185373 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   6.141] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.142] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.142] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.142] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.142] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.142] I ffmpeg[16] Failed to get pixel format.
+[   6.142] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.175] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.176] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.176] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.176] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.176] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.176] I ffmpeg[16] Failed to get pixel format.
+[   6.176] I ffmpeg[16] Get current frame error
+       重复帧: 同字节数 0/272 = 0.0% ，完全同内容 0.0%
+[   6.178] I [输入] 绝对模式 | 采样 115/s | 位置 0/s | 最大间隔 采样 16.3ms / 发送 0.0ms | 落点 -1,-1 -> 归一化 -1,-1 (帧 0x0 矩形 0,0 0x0, x0.0000) | 黑边/界外丢弃 0 | 按键 0 / 滚轮 0 | 错误 0 | 原始 down 0 / up 0 / 补释放 0 | 拒:前台 0 / 界外 0 | 键盘 0 | 门 激活=0 接管=0 可见=1 暂停=0 光标=1392,853 | 累计绝对发送 0 / 末次发送距今 -1ms | 末次本机输入距今 -1ms
+[   6.178] I [输入] 键盘 | 转发 0 次 | 按住 0 | 重复丢弃 0 | 补松 0 | 最后 VK 0x00 mods=0x00 | 最大间隔 0.0ms
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.208] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.209] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.209] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.209] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.209] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.209] I ffmpeg[16] Failed to get pixel format.
+[   6.209] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.241] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.242] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.242] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.242] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.242] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.242] I ffmpeg[16] Failed to get pixel format.
+[   6.242] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.275] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.276] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.276] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.276] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.276] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.276] I ffmpeg[16] Failed to get pixel format.
+[   6.276] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.308] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.309] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.309] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.309] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.309] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.309] I ffmpeg[16] Failed to get pixel format.
+[   6.309] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+recv: lastPktAgo=13ms bytes=185428 q=0 fps=60.0
+    ml: Waiting for IDR frame
+[   6.341] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.342] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.342] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.342] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.342] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.342] I ffmpeg[16] Failed to get pixel format.
+[   6.342] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.374] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.376] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.376] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.376] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.376] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.376] I ffmpeg[16] Failed to get pixel format.
+[   6.376] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.407] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.408] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.408] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.408] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.408] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.408] I ffmpeg[16] Failed to get pixel format.
+[   6.408] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.440] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.442] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.442] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.442] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.442] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.442] I ffmpeg[16] Failed to get pixel format.
+[   6.442] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+    ml: Waiting for IDR frame
+[   6.475] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d11 d3d12 cuda cuarray vaapi vulkan yuv420p 
+[   6.477] I ffmpeg[16] Failed setup for format d3d11: hwaccel initialisation returned error.
+[   6.477] I decoder offered pixel formats: dxva2_vld d3d11va_vld d3d12 cuda cuarray vaapi vulkan yuv420p yuv420p 
+[   6.477] W decoder did not offer AV_PIX_FMT_D3D11; hardware decode is unavailable here
+[   6.477] I ffmpeg[16] Your platform doesn't support hardware accelerated AV1 decoding.
+[   6.477] I ffmpeg[16] Failed to get pixel format.
+[   6.477] I ffmpeg[16] Get current frame error
+    ml: Requesting IDR frame on behalf of DR
+    ml: IDR frame request sent
+  ipc unlock -> 解除捕获锁定并补松按键（由输入线程放开裁剪、还原本机光标；不置本档释放标志）
+  ipc quit -> 收尾
+[   6.497] I input: 解锁请求（mouseMode=smart 原本锁定=否 已放开裁剪=否）
+PADS {"count":0,"items":[]}
+GP thread stop
+    ml: Waiting for IDR frame
+[init] 本次没到就绪就结束了（阶段：等待首帧，收到 293 帧 / 解码 0 / 显示 0 / visible=1）
+[audio] where=exit audio=active first_packet_ms=-1 first_play_ms=-1 last_packet_ms=0
+SMLINIT result=failed detail=init_timeout stage=6
+  画面初始化失败（阶段：等待首帧），停止串流
+
+停止连接 (LiStopConnection) ...
+    ml: Stopping input stream...    ml: done
+    ml: Stopping audio stream...    ml: No audio traffic was ever received from the host!
+AUDIO official stop
+ASTAT-O FINAL win=5538 recv=0 pkt=0 lost=0 lostblk=0 inj=0 plc=0 dec=0 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=-1 pend=0 build=release private=off impl=official
+AUDIO official summary: total_win=5538 recv=0 plc=0 dec=0 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=-1 dump_bytes=0
+    ml: ENet wait interrupted
+    ml: Control stream connection failed: 10004
+    ml: done
+    ml: Stopping video stream...    ml: done
+    ml: Stopping control stream...    ml: ENet peer acknowledged disconnection
+    ml: done
+    ml: Cleaning up input stream...    ml: done
+    ml: Cleaning up video stream...    ml: done
+    ml: Cleaning up control stream...    ml: done
+    ml: Cleaning up audio stream...    ml: done
+    ml: Cleaning up platform...    ml: done
+通知主机结束应用 (/cancel) ...
+  /cancel 第 1 次 -> status=200 cancel=1
+已停止，共收到 300 帧
+冻结诊断汇总: >500ms 帧间隔 0 次，最大 0 ms，队列丢弃 0 帧
+IDR 重试汇总: 发出 0 次，重试后收到 IDR 0 轮
+主机状态: SUNSHINE_SERVER_BUSY
