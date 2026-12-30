@@ -1,0 +1,44 @@
+﻿=== TC572 install elev 2026-12-30T11:06:12.4747783+08:00 ===
+IsAdmin=True
+removed_old=True
+robocopy_rc=1
+setup_rc=0 elapsed=5s
+--- service ---
+SunshineService Running Automatic
+--- vdd reg ---
+
+HKEY_LOCAL_MACHINE\SOFTWARE\SunMoonLink\Vdd
+    Driver    REG_SZ    ZakoVDD
+    PublishedName    REG_SZ    oem65.inf
+    Source    REG_SZ    ours
+    AddedRootCertThumbs    REG_MULTI_SZ    0BDDFE6D71BD7BCADBBC519D11FD883D83C0941B
+    InstalledBy    REG_SZ    SunMoonLink installer 0.6.4-beta.2 (0.7-B)
+    VddPathAdded    REG_SZ    1
+    HardwareId    REG_SZ    Root\ZakoVDD
+    ZakoTechExisted    REG_SZ    0
+    DriverVersion    REG_SZ    15.0.15.10
+    InfName    REG_SZ    ZakoVDD.inf
+    SettingsDir    REG_SZ    C:\Program Files\SunMoonLink\config
+    Stage    REG_SZ    installed
+    SettingsCreated    REG_SZ    1
+    DeviceInstanceId    REG_SZ    ROOT\DISPLAY\0001
+    PayloadVersion    REG_SZ    15.0.15.10
+    PayloadKey    REG_SZ    win10
+    Schema    REG_SZ    1
+    InstalledAt    REG_SZ    2026-12-30T11:06:17+08:00
+
+--- devices ---
+OK problem=CM_PROB_NONE ROOT\DISPLAY\0000 GameViewer Virtual Display Adapter
+OK problem=CM_PROB_NONE ROOT\DISPLAY\0001 Zako Display Adapter
+Error problem=CM_PROB_DISABLED ROOT\DISPLAY\0002 Virtual Display Driver
+Unknown problem=CM_PROB_PHANTOM PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10 Intel(R) UHD Graphics 730
+OK problem=CM_PROB_NONE PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10 Intel(R) UHD Graphics 730
+--- api vdd status ---
+{"control_available":true,"installed":true,"monitor_active":false,"problem_code":0,"problem_code_valid":true,"running":true,"state":"ready","status":true,"version_supported":false}
+--- hashes ---
+B5E89357E520673FC907905E59FA71B66921680B5D2E807360558B502AD5F3B7 sunshine.exe
+B8AC2B2FACAEA4D9F731141FAE3377812F6880A203C60574D6AC068673FEBB6B smcore.exe
+BE506F8365A2E0474A182954C9B9B31B82E6CEE0A82987BBE5EB5D22B7F0AA79 app.asar
+--- ports ---
+127.0.0.1:47990,0.0.0.0:47989,0.0.0.0:47984
+=== done ===

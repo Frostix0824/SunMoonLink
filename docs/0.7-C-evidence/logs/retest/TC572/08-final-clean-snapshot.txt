@@ -1,0 +1,28 @@
+=== TC572 final clean baseline 2026-12-30T11:14:19.2314189+08:00 ===
+program_files_exists=False
+app_roaming_exists=False local_exists=False
+--- service ---
+
+--- vdd reg ---
+ERROR: The system was unable to find the specified registry key or value.
+--- display devices ---
+OK problem=CM_PROB_NONE ROOT\DISPLAY\0000 GameViewer Virtual Display Adapter
+Error problem=CM_PROB_DISABLED ROOT\DISPLAY\0002 Virtual Display Driver
+Unknown problem=CM_PROB_PHANTOM PCI\VEN_8086&DEV_4682&SUBSYS_D0001458&REV_0C\3&11583659&0&10 Intel(R) UHD Graphics 730
+OK problem=CM_PROB_NONE PCI\VEN_8086&DEV_4692&SUBSYS_86941043&REV_0C\3&11583659&0&10 Intel(R) UHD Graphics 730
+--- present monitors ---
+OK DISPLAY\AOC2401\4&24219E88&0&UID50 通用即插即用监视器
+--- Root cert 0BDD ---
+count=0
+--- trustedpublisher cert 0BDD ---
+count=1
+--- external preserved ---
+C_VirtualDisplayDriver=True
+Error problem=CM_PROB_DISABLED Virtual Display Driver
+OK problem=CM_PROB_NONE GameViewer Virtual Display Adapter
+--- driver store ZakoVDD/Mtt ---
+  
+  Published Name:     oem73.inf
+> Original Name:      mttvdd.inf
+  Provider Name:      MikeTheTech
+  Class Name:         Display adapters

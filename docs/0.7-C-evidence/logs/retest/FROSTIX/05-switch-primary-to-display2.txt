@@ -1,0 +1,12 @@
+0 \\.\DISPLAY1 flags=524293 primary=True pos=0,0 mode=2560x1440@180
+1 \\.\DISPLAY2 flags=134742017 primary=False pos=-2560,0 mode=2560x1600@180
+
+target=\\.\DISPLAY2 oldpos=-2560,0 mode=2560x1600@180
+set-primary rc=0
+other=\\.\DISPLAY1 oldpos=0,0 newpos=2560,0 rc=0
+apply rc=0
+
+--- after ---
+0 \\.\DISPLAY1 flags=524289 primary=False pos=2560,0 mode=2560x1440@180
+1 \\.\DISPLAY2 flags=134742021 primary=True pos=0,0 mode=2560x1600@180
+
