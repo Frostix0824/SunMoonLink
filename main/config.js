@@ -108,9 +108,7 @@ const DEFAULT_CONFIG = {
      PIN 不在这里，也不在任何地方——它只在配对那一次用，用完就丢。 */
   devices: [],
   devicesSeeded: false,
-  /* 0.2-06 被控端选屏持久化：{ selected: {device_id,name,width,height,x,y,...}, updatedAt, lastStatus }。
-     只存防编号漂移的匹配信息，真正生效的 output_name 在 sunshine.conf（由 /api/config 写入）。 */
-  hostDisplay: null,
+  /* 0.7-C C5：旧 hostDisplay（output_name 旁路，host:save-display）字段已删除；显示设置不再由客户端改 sunshine.conf。 */
   /* 0.2-15 控制端按设备记住的串流画面偏好，分辨率与帧率两维独立：
      [devId] = { resMode:'inherit'|'own'|'follow', res:'2K'|null,
                  fpsMode:'inherit'|'own'|'follow', fps:'60 帧'|null }
@@ -205,33 +203,7 @@ function normalizeDevices(list) {
   return out;
 }
 
-/** 0.2-06：选屏记录只保留白名单字段，脏字段直接丢 */
-function normalizeHostDisplay(raw) {
-  if (!isPlainObject(raw)) return null;
-  const sel = isPlainObject(raw.selected) ? raw.selected : null;
-  if (!sel || typeof sel.name !== 'string' || !sel.name) return null;
-  const num = (v) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : 0;
-  };
-  return {
-    selected: {
-      device_id: typeof sel.device_id === 'string' ? sel.device_id.slice(0, 128) : '',
-      name: sel.name.slice(0, 64),
-      friendly: typeof sel.friendly === 'string' ? sel.friendly.slice(0, 128) : '',
-      width: num(sel.width),
-      height: num(sel.height),
-      x: num(sel.x),
-      y: num(sel.y),
-      primary: !!sel.primary,
-      recommended: isPlainObject(sel.recommended)
-        ? { width: num(sel.recommended.width), height: num(sel.recommended.height) }
-        : null
-    },
-    updatedAt: num(raw.updatedAt),
-    lastStatus: typeof raw.lastStatus === 'string' ? raw.lastStatus.slice(0, 40) : ''
-  };
-}
+/* 0.7-C C5：旧 normalizeHostDisplay（hostDisplay 白名单清洗）随旧旁路字段一并删除。 */
 
 /** 0.5-B5：主机能力缓存只认三个键——codecModes / appVersion / at。
     键必须是指纹形态（sha256 去冒号小写 64 位十六进制），其它键、其它形状的脏值一律丢，不报错。 */
@@ -410,7 +382,6 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
   if (isPlainObject(patch.ui)) base.ui = { ...base.ui, ...patch.ui };
   if (Array.isArray(patch.devices)) base.devices = normalizeDevices(patch.devices);
   if (typeof patch.devicesSeeded === 'boolean') base.devicesSeeded = patch.devicesSeeded;
-  if (patch.hostDisplay !== undefined) base.hostDisplay = normalizeHostDisplay(patch.hostDisplay);
   base.streamPrefs = normalizeStreamPrefs(patch.streamPrefs);
   /* 0.5-B5：主机能力缓存（只读不判档，见 DEFAULT_CONFIG 里的红线说明） */
   base.hostCaps = normalizeHostCaps(patch.hostCaps);

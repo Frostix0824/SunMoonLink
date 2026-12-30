@@ -1,0 +1,71 @@
+=== client HEAD a96a5ec58d0d79222924844ae87cca34dacca1e1 branch main version=0.6.4-beta.2 ===
+--- submodule status/7 existing:
+ f007641bd148a0d2f3b611178f4f606facb9156b core/third_party/moonlight-common-c (remotes/origin/HEAD)
+ M src/AudioStream.c
+ M src/Connection.c
+ M src/ControlStream.c
+ M src/Limelight.h
+ M src/RtpAudioQueue.c
+ M src/RtpAudioQueue.h
+ M src/RtspConnection.c
+--- diff --stat:
+ app/bridge.js                       |  11 +-
+ app/index.html                      | 337 ++++++++++++++++++------------------
+ core/src/smcore_main.cpp            | 103 +++++------
+ core/third_party/moonlight-common-c |   0
+ main/config.js                      |  33 +---
+ main/host/displays.js               |  21 +--
+ main/host/index.js                  | 120 +------------
+ main/index.js                       | 283 ++++++++++++++++++++----------
+ main/preload.js                     |  12 +-
+ 9 files changed, 416 insertions(+), 504 deletions(-)
+--- runtime grep old /sml/vdd in app/main(non-comment calls):
+index.js:1849: // 0.7-C C1：虚拟屏释放/主机显示还原交给主机官方 session 收尾（/cancel 或断线自动 restore），客户端不再调旧 /sml/vdd/restore。
+index.js:2869: /** 0.7-C C4：虚拟屏能力状态从旧 /sml/vdd/status 改为读被控端 /displays（配对 mTLS）的 vdd 字段。
+index.js:2929: /* 0.7-C C5：vdd:restore-host-display（旧 /sml/vdd/restore）与 vdd:clear-manual（旧 /sml/vdd/clear-manual）
+index.js:4430: 开会话前先 GET /sml/vdd/status 拿明确答复：助手没装/没启、记录对不上、设备被禁用
+index.js:4449: const r = await peerHttps(host, '/sml/vdd/status', { method: 'GET', timeout: 8000 });
+index.js:4457: // 备注：host 侧的 /sml/vdd/status 失败时自己就带「虚拟屏不可用：」前缀了，这里别再加一遍
+index.js:4470: const r = await peerHttps(host, '/sml/vdd/prepare', { body, timeout: 45000 });
+index.js:4489: const r = await peerHttps(host, '/sml/vdd/confirm', { body, timeout: 8000 });
+index.js:4502: const r = await peerHttps(host, '/sml/vdd/clear-manual', { body: { reason: why || 'client_manual_retry' }, timeout: 8000 });
+index.js:4517: const r = await peerHttps(host, '/sml/vdd/restore', { body: { why }, timeout: 45000 });
+index.js:4536: 屏永远留在虚拟屏上。现在客户端在会话期间每 30s 打一次 /sml/vdd/beat，
+index.js:4553: peerHttps(host, '/sml/vdd/beat', { body: { session: 0 }, timeout: 8000 })
+index.js:4563: /** 0.3-44 P3：客户端侧正规入口 —— 不看主机屏幕也能让主机把显示恢复回来（走 /sml/vdd/client-restore，要求已配对）。 */
+index.js:4566: const r = await peerHttps(host, '/sml/vdd/client-restore', { body: { note: 'client_ui' }, timeout: 190000 });
+index.html:1714: 不再调旧 /sml/vdd/status；VDD 缓存短 TTL（3 秒）只为去抖 render()，不永久缓存、不把一次失败记死；
+index.html:3551: /* 0.7-C C5：旧「主机当前无法加屏」终态文案随旧 /sml/vdd/prepare 路径移除（现在虚拟屏不可用会直接带 /displays.vdd 的具体原因）。 */
+index.html:6505: /* 0.7-C C5：vddclear / vddrecheck（旧 /sml/vdd/clear-manual 入口）已移除。 */
+--- host repo status:
+f576570037cdab0b4755eac6b96e03a451a9bf55
+--- key lines:
+main/index.js:2871: ipcMain.handle('vdd:status', async (_event, payload = {}) => {
+main/index.js:2878: ipcMain.handle('peer:displays', async (_event, payload = {}) => {
+main/index.js:2975: const wantExtend = vddWanted(opts);
+main/index.js:2985: if (wantExtend) {
+main/index.js:3001: if (followHost || followFps) {
+main/index.js:3015: if (wantDisplay) {
+main/index.js:3075: if (wantExtend) args.push('--use-vdd', '1');
+main/index.js:3076: if (displayId) args.push('--display-id', displayId);
+main/index.js:4328: async function fetchPeerDisplays(host) {
+main/index.js:4381: function hostVddCapabilityFromDisplays(host, d) {
+main/index.js:4408: function resolveFollowFromDisplaysData(d) {
+core/src/smcore_main.cpp:254: /* 0.7-C C1：--use-vdd 1 = 走官方 display_device 虚拟屏路径（/launch 追加 useVdd=1，主机侧按会话创建/销毁 ZakoVDD）；
+core/src/smcore_main.cpp:255: --display-id <device_id> = 走官方 display_name=<device_id> 指定物理屏。
+core/src/smcore_main.cpp:257: static int g_useVdd = 0;
+core/src/smcore_main.cpp:3920: (g_useVdd ? "&useVdd=1" : "") +
+core/src/smcore_main.cpp:3922: std::printf("LAUNCH params useVdd=%d display_id=\"%s\" mode=%dx%dx%d fps=%d\n",
+core/src/smcore_main.cpp:3923: g_useVdd, g_displayId.c_str(), width, height, fps, fps);
+core/src/smcore_main.cpp:4298: /* 0.7-C C5：--follow-display 旧路径已移除（主进程已按 /displays is_primary=true current_mode 解好宽高/刷新率）。 */
+core/src/smcore_main.cpp:4299: else if (!std::strcmp(a, "--follow-display")) {
+core/src/smcore_main.cpp:4300: std::printf("--follow-display 已废弃：跟随被控端改由主进程读取主机 /displays（is_primary=true 屏的 current_mode）后按 --width/--height/--fps 传入\n");
+core/src/smcore_main.cpp:4303: else if (!std::strcmp(a, "--use-vdd")) g_useVdd = std::atoi(next().c_str()) ? 1 : 0;
+core/src/smcore_main.cpp:4304: else if (!std::strcmp(a, "--display-id")) g_displayId = next();
+core/src/smcore_main.cpp:4374: "                 [--use-vdd 1]  走官方 display_device 虚拟屏路径（/launch 追加 useVdd=1，按会话创建/销毁）\n"
+core/src/smcore_main.cpp:4375: "                 [--display-id <device_id>]  走官方 display_name=<device_id> 指定物理屏（来自 /displays）\n"
+app/index.html:1699: const MODES = [
+app/index.html:1718: const VDD_STATE_TEXT = {
+app/index.html:1723: function peerDisplaysOf(d){
+app/index.html:1758: function vddOf(d){
+app/index.html:1768: function refreshPeerDisplays(d){ if(d) VDD_CACHE.delete(d.id || d.host); }

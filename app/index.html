@@ -1698,12 +1698,10 @@ function devTimeText(ts){
 
 const MODES = [
   { k:'physical',  n:'使用物理屏',  d:'直接显示并控制设备当前桌面', ic:'i-monitor', ok:true },
-  { k:'extend',    n:'扩展虚拟屏',  d:'新建一块屏幕，不打断本机正在使用的桌面', ic:'i-vscreen', ok:true },
-  /* 0.3-42 T05：独占两档先置灰。它们现在点了既不生效也不写配置（0.3-38 要掐掉的形态）。
-     只有 0.3-43 / 0.3-44 真正实现、且 T03 资格闸门 + T04 黑屏兜底全过之后才允许把 ok 改回 true，
-     缺一件不许开。 */
-  { k:'physlock',  n:'独占物理屏',  d:'独占模式开发中，暂不可用（需黑屏兜底就绪）', ic:'i-plock', ok:false },
-  { k:'exclusive', n:'独占虚拟屏',  d:'独占模式开发中，暂不可用（需黑屏兜底就绪）', ic:'i-vlock', ok:false }
+  { k:'extend',    n:'扩展虚拟屏',  d:'由被控端按会话新建一块虚拟屏，不打断本机正在使用的桌面', ic:'i-vscreen', ok:true },
+  /* 0.7-C C5：独占两档仍未接入（计划 0.7-D），保持置灰并在文案里明说未接入，不显示为已生效。 */
+  { k:'physlock',  n:'独占物理屏',  d:'未接入（0.7-D 独占两档），当前不可用', ic:'i-plock', ok:false },
+  { k:'exclusive', n:'独占虚拟屏',  d:'未接入（0.7-D 独占两档），当前不可用', ic:'i-vlock', ok:false }
 ];
 
 /* 0.3-42 T05：physlock / exclusive 是「暂不可用」的两档。任何来源（老配置、旧标签、外部指令）
@@ -1712,30 +1710,68 @@ const MODES = [
 const LEGACY_EXCLUSIVE_MODES = new Set(['physlock', 'exclusive']);
 function normMode(m){ return LEGACY_EXCLUSIVE_MODES.has(m) ? 'physical' : (m || 'physical'); }
 
-/* 0.3-41 收尾 W4：扩展虚拟屏这一条能不能选，必须问被控端（GET /sml/vdd/status），不靠猜。
-   没装助手 / 服务没启 / 记录对不上 / 设备被手动禁用 → 置灰 + 一句人话；点不动就别装成能点。 */
-const VDD_CACHE = new Map(); // devId 或 host → { checked, ok, error, detail }
-/* 0.3-48 卡3：清标记失败要留在界面上（置灰 + 原因），不能一点就没声音。
-   devId → 失败原因文本；清成功后删掉这一格，按钮恢复可点。 */
-const VDD_CLEAR_FAIL = new Map();
-function vddOf(d){
-  if(!d || !d.host) return { checked:true, ok:false, error:'这台设备还没填 IP' };
+/* 0.7-C C4/C5：虚拟屏能力与显示器列表都现读被控端 /displays（配对 mTLS，主进程 peerDisplays），
+   不再调旧 /sml/vdd/status；VDD 缓存短 TTL（3 秒）只为去抖 render()，不永久缓存、不把一次失败记死；
+   每次点开始串流时主进程还会再读一次 /displays。 */
+const VDD_CACHE = new Map(); // devId 或 host → { at, pending, checked, ok, reached, displays, vdd, error }
+const VDD_TTL_MS = 3000;
+const VDD_STATE_TEXT = {
+  driver_missing: '被控端未安装虚拟显示驱动（需在被控端安装 SunMoonLink 自带的 ZakoVDD）',
+  driver_unreachable: '被控端虚拟显示驱动已安装但控制接口没有响应',
+  unsupported_platform: '被控端系统不支持虚拟屏（仅 Windows 被控端支持）'
+};
+function peerDisplaysOf(d){
+  if(!d || !d.host) return { checked:true, ok:false, reached:false, displays:null, vdd:null, error:'这台设备还没填 IP' };
   const k = d.id || d.host;
   const hit = VDD_CACHE.get(k);
-  if(hit) return hit;
-  VDD_CACHE.set(k, { checked:false, ok:false, error:'正在检查虚拟屏…' });
+  if(hit && (hit.pending || (Date.now() - (hit.at || 0) < VDD_TTL_MS))) return hit;
+  const pending = { pending:true, checked:false, ok:false, reached:false, displays:null, vdd:null, error:'正在读取被控端显示器…', at:Date.now() };
+  VDD_CACHE.set(k, pending);
   (async () => {
-    let r = { ok:false, error:'没有回复' };
+    let r = { reached:false, ok:false, error:'当前环境没有原生桥', displays:null, vdd:null };
     try{
       const bridge = window.sunmoon && window.sunmoon.renderer;
-      r = bridge && bridge.vddStatus ? await bridge.vddStatus({ host: d.host }) : { ok:false, error:'当前环境没有原生桥' };
+      if(bridge && bridge.peerDisplays) r = await bridge.peerDisplays({ host: d.host });
     }catch(e){
-      r = { ok:false, error: String((e && e.message) || e) };
+      r = { reached:false, ok:false, error: String((e && e.message) || e), displays:null, vdd:null };
     }
-    VDD_CACHE.set(k, { checked:true, ok: !!r.ok, error: r.error || '', detail: r.detail || '' });
+    const entry = { ...(r || {}), pending:false, checked:true, at:Date.now() };
+    VDD_CACHE.set(k, entry);
+    if(S.cur === d.id) onPeerDisplaysLoaded(d, entry);
     render();
   })();
-  return VDD_CACHE.get(k);
+  return pending;
+}
+/* /displays 到位后初始化这一台设备的选屏（S.screens 存 device_id 列表，不再用陈旧 screensList 下标）。 */
+function onPeerDisplaysLoaded(d, entry){
+  if(!d || !entry || !entry.ok || !Array.isArray(entry.displays)) return;
+  const ids = entry.displays.map(x=>x.deviceId).filter(Boolean);
+  if(S.screenInitFor !== d.id){
+    S.screenInitFor = d.id;
+    S.screens = ids.slice();
+    S.screen = ids[0] || null;
+    return;
+  }
+  S.screens = (S.screens || []).filter(x => ids.includes(x));
+  if(!ids.includes(S.screen)) S.screen = S.screens[0] || null;
+}
+function vddOf(d){
+  const p = peerDisplaysOf(d);
+  if(!p.checked) return { checked:false, ok:false, state:'', capabilityVersion:0, error:p.error || '正在读取被控端显示器…', reached:false };
+  if(!p.ok) return { checked:true, ok:false, state:'', capabilityVersion:0, error:p.error || '读取被控端 /displays 失败', reached:!!p.reached };
+  const v = p.vdd;
+  if(!v) return { checked:true, ok:false, state:'', capabilityVersion:0, error:'被控端主机版本过旧，未上报虚拟屏能力（/displays 无 vdd 字段）', reached:true };
+  const ready = v.state === 'ready';
+  const error = ready ? '' : (VDD_STATE_TEXT[v.state] || `被控端虚拟屏不可用（状态：${v.state || '-'}）`);
+  return { checked:true, ok:ready, state:v.state, capabilityVersion:v.capability_version || 0, error, reached:true };
+}
+function refreshPeerDisplays(d){ if(d) VDD_CACHE.delete(d.id || d.host); }
+function peerDisplayLabel(d, deviceId){
+  if(!d || !deviceId) return '';
+  const hit = VDD_CACHE.get(d.id || d.host);
+  const arr = (hit && hit.ok && Array.isArray(hit.displays)) ? hit.displays : [];
+  const x = arr.find(o => o.deviceId === deviceId);
+  return x ? (x.displayName || x.friendlyName || '') : '';
 }
 
 const WALL = (id='w') => `
@@ -1894,7 +1930,7 @@ function renderTabs(){
   + (S.tabs.length ? '' : `<span class="tempty">点「开始串流」后在这里生成会话标签</span>`)
   + S.tabs.map(t=>{
     const d = DEVICES[t.dev];
-    const sname = ((t.screen !== null && t.screen !== undefined && d.screensList && d.screensList[t.screen]) ? ' · ' + d.screensList[t.screen].n : '') + (t.onlyView ? ' · 仅观看' : '');
+    const sname = ((t.screen !== null && t.screen !== undefined) ? (() => { const nm = peerDisplayLabel(d, t.screen); return nm ? ' · ' + nm : ''; })() : '') + (t.onlyView ? ' · 仅观看' : '');
     // 0.3-06l V6b V2 B2：状态取 tabStatus()（重连中 / 已连接 / 未连接三档），不再直接看 tabOnline()
     const tst = tabStatus(t.id);
     return `<div class="tab ${S.active===t.id && S.remote ? 'on':''}" data-act="tab" data-id="${t.id}">
@@ -2117,21 +2153,33 @@ function viewHost(){
   const d = curDev();
   if(!d) return viewNoTab();
   if(d.self) return viewSelf(d);
-  const list = d.screensList || [];
+  /* 0.7-C C1/C4：物理屏清单与能力态都来自被控端 /displays（配对 mTLS），不再用陈旧的 d.screensList。 */
+  const pe = peerDisplaysOf(d);
+  if(pe && pe.ok && S.screenInitFor !== d.id) onPeerDisplaysLoaded(d, pe);
+  const list = (pe && pe.ok && Array.isArray(pe.displays))
+    ? pe.displays.map(x=>({ id:x.deviceId, n:x.displayName || x.friendlyName || ('显示器 ' + (x.index + 1)), d:(x.friendlyName || x.displayName || ''), primary:!!x.isPrimary, mode:x.currentMode, virtual:false }))
+    : [];
   const pref = prefOf(d.id);          // 0.2-15：这台设备记住的分辨率 / 帧率 / 跟随状态
   const multi = S.mode === 'physical';
   const showScreens = multi || S.mode === 'physlock';
-  const phys = list.map((s,i)=>({ s, i })).filter(o=>!o.s.virtual);
-  const picked = S.screens.filter(i => phys.some(o=>o.i === i));
+  const phys = list;
+  const picked = (S.screens || []).filter(i => phys.some(o=>o.id === i));
   const allOn = multi && phys.length > 0 && picked.length === phys.length;
-  const scrOn = i => multi ? S.screens.includes(i) : S.screen === i;
+  const scrOn = i => multi ? (S.screens || []).includes(i) : S.screen === i;
 
   const scrBlock = (mk) => {
     if(mk === 'extend' || mk === 'exclusive'){
       return `
-      <div class="sub-hint">不占用物理显示器，连上后自动创建</div>
-      <div class="scr-chips"><div class="scr-chip auto" title="虚拟屏由程序自动创建">
-        <svg class="ic"><use href="#i-vscreen"/></svg><span>虚拟屏由程序自动创建，不需要挑选</span></div></div>`;
+      <div class="sub-hint">不占用物理显示器，连上后由被控端按会话创建，会话结束自动释放</div>
+      <div class="scr-chips"><div class="scr-chip auto" title="虚拟屏由主机官方 display_device 按会话创建/释放">
+        <svg class="ic"><use href="#i-vscreen"/></svg><span>虚拟屏由被控端按会话自动创建与释放，不需要挑选</span></div></div>`;
+    }
+    if(!pe.checked){
+      return `<div class="sub-hint">正在读取被控端显示器列表…</div><div class="scr-none">…</div>`;
+    }
+    if(!pe.ok){
+      return `<div class="sub-hint">读取被控端显示器列表失败：${esc(pe.error || '未知原因')}</div>
+      <div style="margin-top:6px"><button class="fcbtn" data-act="hdispref" data-dev="${esc(d.id)}">重试</button></div>`;
     }
     const single = mk === 'physlock';
     const chips = [];
@@ -2141,18 +2189,19 @@ function viewHost(){
         <svg class="ic ck"><use href="#i-check"/></svg></div>`);
     }
     if(phys.length){
-      phys.forEach(({ s, i })=>{
-        chips.push(`<div class="scr-chip ${scrOn(i) ? 'on':''}" data-act="screen" data-i="${i}" title="${s.d}">
-          <svg class="ic"><use href="#i-monitor"/></svg><span>${s.n}</span>
+      phys.forEach((s)=>{
+        const modeTxt = s.mode ? `当前 ${s.mode.width}×${s.mode.height}@${s.mode.refreshHz}` : '当前模式未上报';
+        chips.push(`<div class="scr-chip ${scrOn(s.id) ? 'on':''}" data-act="screen" data-i="${esc(s.id)}" title="${esc((s.d || s.n) + ' · ' + modeTxt)}">
+          <svg class="ic"><use href="#i-monitor"/></svg><span>${esc(s.n)}${s.primary?'（主屏）':''}</span>
           <svg class="ic ck"><use href="#i-check"/></svg></div>`);
       });
     }
     return `
       <div class="sub-hint">${single
         ? '只能选一块，连上后本机屏幕会被锁定'
-        : '可多选，选几块就开几个标签页；已选 ' + picked.length + ' 块'}</div>
+        : '可多选，选几块就开几个标签页（以被控端 /displays 当前列表为准）；已选 ' + picked.length + ' 块'}</div>
       ${phys.length ? `<div class="scr-chips">${chips.join('')}</div>`
-        : `<div class="scr-none">这台设备没有检测到物理显示器</div>`}`;
+        : `<div class="scr-none">被控端没有报告任何显示器</div>`}`;
   };
 
   return `
@@ -2166,7 +2215,7 @@ function viewHost(){
         <span class="sep"></span>
         <span>${d.host || '未填 IP'}</span>
         <span class="sep"></span>
-        <span>${d.screens} 屏</span>
+        <span>${(pe && pe.ok) ? (list.length + ' 屏') : (pe && pe.checked ? '显示器读取失败' : '正在读取显示器…')}</span>
       </div>
     </div>
     <span class="splitwrap filegroup ${d.online?'':'dis'}">
@@ -2209,7 +2258,7 @@ function viewHost(){
           /* 只有「扩展虚拟屏」这一条的可用性来自被控端实况；其余三条这份卡不动（0.3-38 的置灰清单照旧）。 */
           const v = (m.k === 'extend') ? vddOf(d) : null;
           const ok = v ? !!v.ok : !!m.ok;
-          const msg = v ? (v.ok ? '' : v.error) : '当前设备不支持独占虚拟屏（需被控端安装虚拟显示驱动）';
+          const msg = v ? (v.ok ? '' : v.error) : ((m.k === 'physlock' || m.k === 'exclusive') ? '独占两档未接入（0.7-D），当前不可用' : '当前设备不支持该显示方式');
           // 置灰说明里已经有「不可用：」前缀，这里把 host 侧的「虚拟屏不可用：」前缀去掉，避免重复两遍
           const vErr = v && !v.ok ? String(v.error || '').replace(/^虚拟屏不可用[：:]\s*/, '') : '';
           return `
@@ -2225,30 +2274,8 @@ function viewHost(){
           </div>
           ${S.mode === m.k ? `<div class="mode-sub">${scrBlock(m.k)}</div>` : ''}`;
         }).join('')}
-        ${(() => {
-          /* 0.3-42 T02.5：被控端置了 vdd_needs_manual=1（上次没正常收尾 / 装回失败）就必须看得见，
-             不许「黑着没人管」。文案只说事实与下一步，不承诺自动修复。 */
-          const v = vddOf(d);
-          const detail = (v && v.detail) || '';
-          if(!/vdd_needs_manual=1/.test(detail)) return '';
-          const at = (/set_at=([^\n]*)/.exec(detail) || [])[1] || '未知时间';
-          /* 0.3-48 卡3：横幅上必须有个能点的入口 —— 以前只让人「去清标记」，却没有任何地方可点，
-             最后的办法是去被控端手工删 needs-manual.txt。这里给一个按钮，二次确认后才清。
-             清失败（无权 / 接口不通）→ 按钮置灰 + 写明原因，不许静默吞掉。 */
-          const ck = d.id || d.host;
-          const cfail = VDD_CLEAR_FAIL.get(ck) || '';
-          return `<div class="panel" style="margin-top:8px;border-left:3px solid #e5484d">
-            <div class="t" style="font-weight:600">需要人工确认：上次会话没有正常收尾</div>
-            <div class="d">被控端标记 vdd_needs_manual=1（set_at=${esc(at)}）。可能有屏幕还没装回，请先到被控端确认物理屏已全部点亮，再清标记。</div>
-            <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <button class="fcbtn" data-act="vddclear" data-dev="${esc(ck)}"${cfail?' disabled style="opacity:.45;cursor:not-allowed"':''}>清除标记并重试</button>
-              ${cfail
-                ? `<span class="cm" style="color:#e5484d">清除失败：${esc(cfail)}</span>
-                   <button class="fcbtn" data-act="vddrecheck" data-dev="${esc(ck)}">重新检查</button>`
-                : `<span class="cm">清除前会再确认一次</span>`}
-            </div>
-          </div>`;
-        })()}
+        /* 0.7-C C5：旧 /sml/vdd/* 的 vdd_needs_manual 横幅与「清除标记并重试」已移除（旧路由在主机 0.7-B0 退场，
+           官方 display_device 路径下不存在手动恢复标记）。 */
       </div></div>
     </div>
 
@@ -2260,7 +2287,7 @@ function viewHost(){
       </div>
       <div class="fold-b"><div class="fb-in">
         <div class="panel" style="margin-top:8px">
-          ${row('分辨率', '沿用设置 = 跟着设置页那个值变；要单独给这台设备定就选具体档位；跟随被控端 = 按被控端当前分辨率请求（拿不到时 1920×1080）',
+          ${row('分辨率', '沿用设置 = 跟着设置页那个值变；要单独给这台设备定就选具体档位；跟随被控端 = 按被控端主屏当前模式请求（读不到会报错，不回退默认值）',
             `<select class="sel" data-pref="res" data-dev="${d.id}">
               <option value="inherit"${pref.res.mode===PREF_INHERIT?' selected':''}>沿用设置（${esc(setResLabel())}）</option>
               <option value="${PREF_FOLLOW}"${pref.res.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
@@ -2287,7 +2314,7 @@ function viewHost(){
           ${row('设备名称','可点标题旁的笔图标修改', `<span class="ival">${esc(d.name)}</span>`)}
           ${row('IP 地址','配对和串流都用这个地址，改了要重新配对', `<span class="ival">${d.host || '未填写'}</span>`)}
           ${row('配对状态','', `<span class="ival">${d.paired ? '已配对' : '未配对'}</span>`)}
-          ${row('显示器','', `<span class="ival">${d.screens} 屏 · ${phys.length} 物理 / ${list.length - phys.length} 虚拟</span>`)}
+          ${row('显示器','来自被控端 /displays 实时读数', `<span class="ival">${(pe && pe.ok) ? (list.length + ' 屏') : (pe && pe.checked ? ('读取失败：' + esc(pe.error || '')) : '正在读取…')}</span>`)}
           ${row('最近连接','', `<span class="ival">${devTimeText(d.lastConnectedAt)}</span>`)}
         </div>
       </div></div>
@@ -2651,7 +2678,7 @@ function refreshAudioCaps(force){
 
 const SET_DEFS = {
   video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', t:'（部分功能）', body:()=>`
-    ${row('分辨率','跟随被控端时按被控端当前分辨率请求（拿不到时 1920×1080）', `<select class="sel" data-opt="res">${RES_LIST.map(o=>`<option value="${o}"${opt('res','跟随被控端')===o?' selected':''}${disOpt(resDis(o))}>${resLabel(o)}</option>`).join('')}</select>`)}
+    ${row('分辨率','跟随被控端时按被控端主屏当前模式请求（读不到会报错，不回退默认值）', `<select class="sel" data-opt="res">${RES_LIST.map(o=>`<option value="${o}"${opt('res','跟随被控端')===o?' selected':''}${disOpt(resDis(o))}>${resLabel(o)}</option>`).join('')}</select>`)}
     ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${FPS_LIST.map(o=>`<option value="${o}"${opt('fpsSel','跟随被控端')===o?' selected':''}${disOpt(fpsDis(o))}>${fpsLabel(o)}</option>`).join('')}</select>`)}
     ${row('码率',`<span id="bpsReq">${bpsReqText()}</span>`, `<select class="sel" data-opt="bps">${BPS_LIST.map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
@@ -3521,8 +3548,7 @@ const VIDEO = { sessions: new Map(), raf: 0, autoPending: false, dead: new Set()
 /* 0.3-06l 收尾：终态文案只此一份（与 main/index.js 的 TERMINAL_OFFLINE_TEXT 同字）。
    连不上主机的任何终态分支都用它，分档原因只进日志，不进界面。 */
 const TERMINAL_OFFLINE_TEXT = '主机已离线，请稍后重试';
-/* 0.3-47 P2 D：加屏失败（扩展虚拟屏启用/装回没成）的终态文案，只此一份，界面只出一次。 */
-const VDD_ADD_SCREEN_TEXT = '主机当前无法加屏，请稍后手动重试';
+/* 0.7-C C5：旧「主机当前无法加屏」终态文案随旧 /sml/vdd/prepare 路径移除（现在虚拟屏不可用会直接带 /displays.vdd 的具体原因）。 */
 /* 标签上的「已连接 / 未连接」直接看会话表，不另存一份状态——两份状态一定会对不上 */
 function tabOnline(tabId){ return VIDEO.sessions.has(tabId); }
 /* 0.3-06l V6b V2 B2：标签状态改三档。重连中既不是「已连接」也不是「未连接」，
@@ -3721,7 +3747,7 @@ function syncSlots(){
   el.classList.add('solo');
   const d = DEVICES[t.dev] || {};
   const sc = t.screen;
-  const nm = (sc !== null && sc !== undefined && d.screensList && d.screensList[sc]) ? d.screensList[sc].n : '画面';
+  const nm = peerDisplayLabel(d, sc) || '画面';
   el.querySelector('.vtag').textContent = nm;
   updateReconnectFoot();
 }
@@ -3799,8 +3825,8 @@ const BPS_LIST = ['自动','2 Mbps','5 Mbps','10 Mbps','20 Mbps','40 Mbps','80 M
 /* ===== 0.3-13：置灰（分辨率 + 帧率）=====
    分辨率按「本机物理像素」判断，不能拿 CSS 像素：150% 缩放下 screen.width 是 2560，
    乘上 devicePixelRatio 才是真正的 3840。恰好等于屏宽高不算超（用 >，不用 >=）。
-   「跟随被控端 / 跟随控制端」不按本机屏判断，永不置灰（跟随被控端按被控端当前分辨率请求，
-   拿不到时退回 1920×1080，与本机屏大小无关）。 */
+   「跟随被控端 / 跟随控制端」不按本机屏判断，永不置灰（0.7-C：跟随被控端按被控端 /displays 主屏 current_mode 请求，
+   拿不到会明确报错，不回退固定默认值；跟随控制端取本机刷新率 S.hz）。 */
 const capsW = () => Math.round(screen.width * (window.devicePixelRatio || 1));
 const capsH = () => Math.round(screen.height * (window.devicePixelRatio || 1));
 const resOver = (v) => { const px = RES_MAP[v]; return !!px && px[0] * px[1] > capsW() * capsH(); };
@@ -3808,7 +3834,7 @@ const resOver = (v) => { const px = RES_MAP[v]; return !!px && px[0] * px[1] > c
    0 一律不灰 —— 宁可不灰，也不能错灰。 */
 const fpsOver = (v) => { const f = FPS_MAP[v]; return !!f && S.hz > 0 && f > S.hz; };
 const resDis = (v) => resOver(v) ? '超出当前屏幕分辨率' : '';
-const fpsDis = (v) => fpsOver(v) ? '超出当前屏幕刷新率' : '';
+const fpsDis = (v) => (v === '跟随控制端' && !(S.hz > 0)) ? '未探测到本机刷新率' : (fpsOver(v) ? '超出当前屏幕刷新率' : '');
 const disOpt = (why) => why ? ` disabled title="${why}"` : '';
 
 /* 0.3-13：码率那一行显示的是「已请求」值，不是实测值。
@@ -3842,7 +3868,8 @@ function normTierOpts(){
 }
 
 /* ---- 0.2-15：按设备记住的串流画面（分辨率 / 帧率两维独立，各三态） ---- */
-const PREF_FOLLOW = '跟随被控端';     // 「跟随被控端」= 不传 --width/--height，只传 --follow-display 1，由 core 按被控端当前分辨率请求（拿不到时 1920×1080）
+const PREF_FOLLOW = '跟随被控端';     // 0.7-C C3：「跟随被控端」= 主进程按 /displays 的 is_primary=true 屏 current_mode 现读解析宽高/刷新率，拿不到直接拒绝（不回退默认值）
+const PREF_FOLLOW_RES = '跟随控制端'; // 「跟随控制端」帧率：传本机 S.hz；分辨率维度选中它时按本机屏幕宽高算
 const PREF_INHERIT = 'inherit';       // 沿用设置页当前值（跟着设置变）
 const PREF_OWN = 'own';               // 单独设（只对这台设备生效）
 /** 把配置里那两维读成 {mode,val}；从没设过 / 脏数据一律按「沿用设置」（默认沿用设置） */
@@ -3922,7 +3949,7 @@ function setStreamPref(id, key, val){
   S.streamPrefs[id] = next;
   persistStreamPrefs(); render();
   const name = key === 'res' ? '分辨率' : '帧率';
-  if(val === PREF_FOLLOW) toast(`${name}改为跟随被控端 · 按被控端当前分辨率请求（拿不到时 1920×1080）`);
+  if(val === PREF_FOLLOW) toast(`${name}改为跟随被控端 · 按被控端主屏当前模式请求（读不到会报错，不糊默认值）`);
   else if(val === PREF_INHERIT) toast(`${name}回到沿用设置（${key === 'res' ? setResLabel() : setFpsLabel()}）`);
   else toast(`${name}已改为单独设：${key === 'res' ? resLabel(val) : fpsLabel(val)}`);
 }
@@ -4025,8 +4052,11 @@ function videoRequestOptions(dev){
     o.width = Math.round(screen.width * dpr);
     o.height = Math.round(screen.height * dpr);
     o.label = '跟随控制端';
-  } else { o.label = '跟随被控端'; o.followHost = true; }   // 跟随被控端：width/height 一个都不传，只置 followHost=1，由 core 按被控端当前分辨率（主机 /serverinfo 的 FsDisplayModes）请求；拿不到时 core 退回 1920×1080
-  if(FPS_MAP[fpsSel]) o.fps = FPS_MAP[fpsSel];   // 否则（跟随 / 跟随控制端）不传 --fps
+  } else { o.label = '跟随被控端'; o.followHost = true; }   // 0.7-C C3：主进程按被控端 /displays 的 is_primary=true 屏 current_mode 解析宽高；拿不到直接拒绝，不回退固定默认值
+  if(FPS_MAP[fpsSel]) o.fps = FPS_MAP[fpsSel];
+  else if(fpsSel === PREF_FOLLOW) o.followFps = true;      // 跟随被控端帧率 = /displays 主屏 current_mode.refresh_hz（主进程现读，读不到报错）
+  else if(S.hz > 0) o.fps = S.hz;                           // 跟随控制端 = 本机屏幕刷新率（S.hz 由 sys:screenHz 探测；未探测到时 fpsDis 置灰）
+  else o.followFps = true;                                  // S.hz 未探到：不传 --fps（服务端默认）
   if(BPS_MAP[bps]) o.bitrate = BPS_MAP[bps];
   // 0.3-14：自定义档直接取用户填的 Mbps ×1000，原值透传，不套 min(...) 也不取整
   else if(bps === BPS_CUSTOM && bpsCustomMbps()) o.bitrate = bpsCustomKbps();
@@ -4299,13 +4329,24 @@ async function startStreamFlow(onlyView){
   if(d.self) return;
   if(!d.paired){ askAdd(d); return; }
   if(!d.host){ toast('这台设备还没填 IP'); askAdd(d); return; }
-  const lst = d.screensList || [];
-  const physIdx = lst.map((s,i)=>i).filter(i=>!lst[i].virtual);
+  /* 0.7-C C1：物理屏目标 = 被控端 /displays 当前列表里的 device_id（现读，不用陈旧 screensList 下标）。 */
+  const peS = peerDisplaysOf(d);
   let targets;
-  if(S.mode === 'physical') targets = S.screens.filter(i=>physIdx.includes(i));
-  else if(S.mode === 'physlock') targets = [physIdx.includes(S.screen) ? S.screen : physIdx[0]];
-  else targets = [null];
-  if(!targets.length){ toast('请先选择至少一块显示器'); return; }
+  if(S.mode === 'physical'){
+    targets = (peS && peS.ok && Array.isArray(peS.displays))
+      ? (S.screens || []).filter(id => peS.displays.some(x => x.deviceId === id))
+      : [];
+  } else if(S.mode === 'physlock'){
+    targets = (peS && peS.ok && Array.isArray(peS.displays) && S.screen && peS.displays.some(x => x.deviceId === S.screen)) ? [S.screen] : [];
+  } else {
+    targets = [null];
+  }
+  if(!targets.length){
+    if(!peS || !peS.checked) toast('正在读取被控端显示器列表，请稍候');
+    else if(peS && !peS.ok) toast('读取被控端显示器列表失败：' + (peS.error || '未知原因'), 5000);
+    else toast('请先选择至少一块显示器');
+    return;
+  }
 
   let last = null;
   /* 0.3-44 P1 修复：这一轮要挂的**标签**单独收集。
@@ -4407,16 +4448,15 @@ async function videoMount(tab, opt){
   /* V0.1：设备内恒一路，所以平分不启用——screenCount 恒为 1，smcore 拿到的就是全额预算。
    * 平分代码留在主进程里，V1.x 开多屏同时显示时把屏数真正传下来即可。 */
   const screens = 1;
-  /* 0.3-41 收尾：只有「扩展虚拟屏」这一档会额外告诉主进程先切屏；
-     物理屏（以及还没做的独占两档）照旧什么也不传。 */
-  const vddAsk = (tb.mode === 'extend' || S.mode === 'extend') ? { mode: 'extend' } : {};
+  /* 0.7-C C1：扩展虚拟屏走官方 display_device（主进程现读 /displays.vdd 后下 --use-vdd 1）；
+     物理屏按 /displays 的 device_id 走官方 launch display_name（tb.screen 即 device_id）。 */
+  const optAsk = (tb.mode === 'extend' || S.mode === 'extend') ? { mode: 'extend' }
+    : (tb.screen ? { displayId: String(tb.screen) } : {});
   let res;
   try{
     res = await window.sunmoon.renderer.mount({
-      key: sessKeyOf(tb.id), slot: rect, host: dev.host, ...req, ...vddAsk,
-      screenCount: screens, bitrateTotal: Number(req.bitrate || 0),
-      /* 0.3-47 收口卡 2.2：手动这一路告诉主进程「先清 host 的 vdd_needs_manual 再 prepare」 */
-      manual: force
+      key: sessKeyOf(tb.id), slot: rect, host: dev.host, ...req, ...optAsk,
+      screenCount: screens, bitrateTotal: Number(req.bitrate || 0)
     });
   }catch(err){
     VIDEO.mounting.delete(tb.id);
@@ -4429,24 +4469,19 @@ async function videoMount(tab, opt){
        现在：钉死这条标签（autoMountSoon 看到 dead 就不再自动重试）、提示只出这一次，等用户手动点。 */
     if(res && res.terminal){
       VIDEO.dead.add(tb.id);
-      /* 0.3-47 P2 D：加屏失败（enable/attach/回滚那几步）也按终态 —— 主机当前就是加不了屏，
-         再自动重排就是 11 秒一轮空转砸主机。文案只出一次，等用户手动点（videoMount 入口会清 dead）。 */
-      const addScreen = res.code === 'vdd_add_screen';
-      const whyT = addScreen ? VDD_ADD_SCREEN_TEXT : (res.detail || res.error || '主机当前无人登录');
-      setLinkNotice(whyT, addScreen ? 0 : 8000, tb.id);
+      const whyT = res.detail || res.error || '主机当前无人登录';
+      setLinkNotice(whyT, 8000, tb.id);
+      if(res.code === 'vdd_unavailable' || res.code === 'follow_failed' || res.code === 'display_not_found') refreshPeerDisplays(dev);
       probeDevice(dev && dev.id, 'connect-fail');
       render();
       return;
     }
-    /* 0.3-45 修 C：主进程把 host 给的人话放在 detail 里（例如「主机当前无人登录…登录后会自动恢复显示」），
-       这里优先显示这句人话；没有 detail 时退回原错误串，仍是同一处 toast，不新增 UI 组件。 */
+    /* 0.3-45 修 C：主进程把 host 给的人话放在 detail 里，没有 detail 时退回原错误串，仍是同一处 toast。 */
     const why = (res && (res.detail || res.error)) || '未知错误';
-    /* 虚拟屏那边拒绝时，错误里已经写明是哪一步（status/enable/mode/output_name），
-       这里原样透给用户，别糊成「未知错误」。 */
-    toast('挂载失败：' + why, res && res.vddStep ? 8000 : 4000);
-    if(res && res.vddStep){
-      VDD_CACHE.delete(dev.id || dev.host);   // 状态变了，下次重查
-      render();                               // 立刻重查：设备断开 / 半开残留 → 扩展档当场置灰
+    toast('挂载失败：' + why, (res && (res.code === 'vdd_unavailable' || res.code === 'follow_failed')) ? 8000 : 4000);
+    if(res && (res.code === 'vdd_unavailable' || res.code === 'follow_failed' || res.code === 'display_not_found')){
+      refreshPeerDisplays(dev);   // 状态变了，下次重查（不把一次失败记死）
+      render();
     }
     probeDevice(dev && dev.id, 'connect-fail');   // 0.2-23：点连接失败也算一次接触
     return;
@@ -4940,16 +4975,17 @@ function render(){
     /* 0.3-17：这里的 fps 由 paintFrames() 统一画（有效刷新 fps + 帧合并标记），
        不再写「请求的帧率」——那会让人把静止桌面的低有效帧率误判成卡顿。 */
     const modeName = (MODES.find(m=>m.k===S.mode)||{}).n || '';
-    const lst = d.screensList || [];
+    const pe = d.self ? null : peerDisplaysOf(d);
+    const lst = (pe && pe.ok && Array.isArray(pe.displays)) ? pe.displays : [];
     let scrName = '虚拟屏';
     if(S.mode === 'physical'){
-      const physIdx = lst.map((s,i)=>i).filter(i=>!lst[i].virtual);
-      const p = S.screens.filter(i=>physIdx.includes(i));
+      const p = (S.screens || []).filter(id => lst.some(x => x.deviceId === id));
       scrName = p.length === 0 ? '未选屏幕'
-              : p.length === physIdx.length ? '全部显示器'
-              : p.map(i=>(lst[i]||{}).n).join(' + ');
+              : p.length === lst.length ? '全部显示器'
+              : p.map(id => { const x = lst.find(o => o.deviceId === id) || {}; return x.displayName || x.friendlyName || id; }).join(' + ');
     } else if(S.mode === 'physlock'){
-      scrName = (lst[S.screen]||{}).n || '显示器 1';
+      const x = lst.find(o => o.deviceId === S.screen) || {};
+      scrName = x.displayName || x.friendlyName || '主屏';
     }
     document.getElementById('rMode').textContent = modeName.replace('使用','') + ' · ' + scrName;
     const fn = document.getElementById('fName'), fm = document.getElementById('fMode');
@@ -4987,9 +5023,12 @@ function startTimer(){
 
 /* 打开设备：只切换当前浏览的设备，不建标签 */
 function openDevice(devId){
-  S.cur = devId; S.view = 'host'; S.lastView = 'host'; S.screen = 0;
+  S.cur = devId; S.view = 'host'; S.lastView = 'host'; S.screen = null;
   S.fold = { modes:true, info:false, perm:true, selfInfo:false };
-  S.screens = (DEVICES[devId] && DEVICES[devId].screensList || []).map((_,i)=>i);
+  /* 0.7-C：选屏状态换设备时清空，等 /displays 到位后按 device_id 初始化（不再用陈旧 screensList 下标）。 */
+  S.screenInitFor = null; S.screens = [];
+  const hit = VDD_CACHE.get(devId);
+  if(hit && hit.ok) onPeerDisplaysLoaded(DEVICES[devId], hit);
   render();
 }
 
@@ -6227,8 +6266,9 @@ document.addEventListener('click', async e=>{
     if(ct2){
       S.cur = ct2.dev;
       S.mode = normMode(ct2.mode);
+      S.screenInitFor = ct2.dev;
       if(ct2.screen !== null && ct2.screen !== undefined){ S.screen = ct2.screen; S.screens = [ct2.screen]; }
-      else { S.screen = 0; S.screens = (DEVICES[ct2.dev].screensList || []).map((_,i)=>i); }
+      else { S.screen = null; S.screens = []; }
     }
     if(!wasRemote){ S.lastView = S.view; }
     S.remote = true; render(); startTimer(); return;
@@ -6242,9 +6282,11 @@ document.addEventListener('click', async e=>{
   if(act==='newtab'){
     const dev = Object.values(DEVICES).find(d=>d.online && !d.self && !S.tabs.some(t=>t.dev===d.id));
     if(!dev){ toast('在线设备都已在标签页中'); return; }
-    S.cur = dev.id; S.view = 'host'; S.screen = 0;
-    S.screens = (dev.screensList || []).map((_,i)=>i);
-    const sc = S.mode === 'exclusive' || S.mode === 'extend' ? null : 0;
+    S.cur = dev.id; S.view = 'host'; S.screen = null; S.screenInitFor = null;
+    S.screens = [];
+    const peN = peerDisplaysOf(dev);
+    const sc = (S.mode === 'exclusive' || S.mode === 'extend') ? null
+      : ((peN && peN.ok && peN.displays && peN.displays[0]) ? peN.displays[0].deviceId : null);
     const t = { id:S.nextTabId++, dev:dev.id, screen:sc, mode:S.mode };
     S.tabs.push(t); S.active = t.id;
     S.lastView = S.view;
@@ -6388,9 +6430,10 @@ document.addEventListener('click', async e=>{
   if(act==='screen'){
     const dv = curDev();
     if(!dv || !dv.online) return;
-    const i = Number(el.dataset.i);
+    const i = String(el.dataset.i || '');   // 0.7-C：device_id（来自被控端 /displays）
+    if(!i) return;
     if(S.mode === 'physical'){
-      S.screens = S.screens.includes(i) ? S.screens.filter(x=>x!==i) : [...S.screens, i].sort((a,b)=>a-b);
+      S.screens = S.screens.includes(i) ? S.screens.filter(x=>x!==i) : [...S.screens, i];
       if(S.screens.length) S.screen = S.screens[0];
     } else {
       S.screen = i;
@@ -6401,12 +6444,20 @@ document.addEventListener('click', async e=>{
   if(act==='allscr'){
     const dv = curDev();
     if(!dv) return;
-    const lst = dv.screensList || [];
-    const physIdx = lst.map((s,i)=>i).filter(i=>!lst[i].virtual);
-    const all = physIdx.length > 0 && physIdx.every(i=>S.screens.includes(i));
-    S.screens = all ? [] : physIdx;
+    const pe = peerDisplaysOf(dv);
+    const ids = (pe && pe.ok && Array.isArray(pe.displays)) ? pe.displays.map(x=>x.deviceId).filter(Boolean) : [];
+    const all = ids.length > 0 && ids.every(i=>S.screens.includes(i));
+    S.screens = all ? [] : ids.slice();
     if(S.screens.length) S.screen = S.screens[0];
     render(); return;
+  }
+
+  if(act==='hdispref'){
+    const dv = DEVICES[el.dataset.dev] || curDev();
+    if(!dv) return;
+    refreshPeerDisplays(dv);
+    render();
+    return;
   }
 
   if(act==='sendfile'){
@@ -6451,57 +6502,7 @@ document.addEventListener('click', async e=>{
     return;
   }
 
-  /* 0.3-48 卡3：横幅上「清除标记并重试」。
-     这是要人复核过的标记，一点就清太随意 —— 必须过一道二次确认（文案固定）。
-     清成功：清掉本机的失败记录与状态缓存 → 横幅消失 → 立刻按当前桌面重试串流。
-     清失败（无权 / 接口不通）：按钮置灰 + 原因留在横幅上，同时给一条 toast，不许静默吞掉。 */
-  if(act==='vddclear'){
-    const d = DEVICES[el.dataset.dev] || curDev();
-    if(!d || !d.host) return;
-    const ck = d.id || d.host;
-    if(VDD_CLEAR_FAIL.get(ck)) return;   // 已经失败过：按钮本来就是灰的，再点也不打主机
-    askConfirm({
-      title:'清除人工标记？',
-      desc:'清除后本次会话将按当前桌面状态重新核对，确认清除？',
-      ok:'清除并重试',
-      onOk: async ()=>{
-        let r = { ok:false, text:'当前环境没有原生桥' };
-        try{
-          const bridge = window.sunmoon && window.sunmoon.renderer;
-          if(bridge && bridge.vddClearManual) r = await bridge.vddClearManual({ host:d.host, dev:String(d.id || '') });
-        }catch(err){ r = { ok:false, text:String((err && err.message) || err) }; }
-        if(!r || !r.ok){
-          const why = (r && r.text) || '未知原因';
-          VDD_CLEAR_FAIL.set(ck, why);
-          /* 注意：这里**不清** VDD_CACHE —— 保留这条设备最后一次读到的 detail，
-             横幅才不会因为「刚清失败」而整条消失（那样用户既看不到按钮，也看不到原因）。 */
-          render();
-          toast('清标记失败：' + why, 8000);
-          return;
-        }
-        VDD_CLEAR_FAIL.delete(ck);
-        VDD_CACHE.delete(ck);   // 标记已清：让横幅重查一次，应当整条消失
-        render();
-        toast('标记已清除 · 正按当前桌面重试串流');
-        try{ await startStreamFlow(false); }
-        catch(err){ console.warn('[vddclear]', err && err.message); }
-      }
-    });
-    return;
-  }
-
-  /* 卡3 1.3 配套：清标记失败后按钮是灰的，但得留一条自己恢复的路 ——
-     主机只是网络抖动/服务刚起，用户重开整个界面才能再试太粗暴。这里只重查状态，不打主机写接口。 */
-  if(act==='vddrecheck'){
-    const d = DEVICES[el.dataset.dev] || curDev();
-    if(!d) return;
-    const ck = d.id || d.host;
-    VDD_CLEAR_FAIL.delete(ck);
-    VDD_CACHE.delete(ck);
-    render();
-    toast('已重新检查主机状态');
-    return;
-  }
+  /* 0.7-C C5：vddclear / vddrecheck（旧 /sml/vdd/clear-manual 入口）已移除。 */
 
   if(act==='stream' || act==='viewonly'){
     await startStreamFlow(act === 'viewonly');

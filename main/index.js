@@ -590,8 +590,8 @@ function registerHostIpc() {
       return { error: String(e && e.message) };
     }
   });
-  ipcMain.handle('host:displays', () => hostManager.displayStatus());
-  ipcMain.handle('host:save-display', (_e, payload) => hostManager.saveDisplaySelection(payload));
+  /* 0.7-C C5：host:displays / host:save-display（旧「本机选屏」写 output_name+三个 no_operation 的旁路）已移除，
+     物理屏选择改为每次会话走官方 launch 参数 display_name=<device_id>（/displays 现读 device_id 校验）。 */
 
   /* ---------- 0.3-04 第二刀：编码加速（本机被控端） ----------
      这个设置控制的是本机当被控端时 core 用哪一族编码器（写进 sunshine.conf 的 encoder）。
@@ -1511,13 +1511,7 @@ function startStatusWatch(key) {
             cur.capsRefreshed = true;
             refreshHostCapsFromLog(cur, text);
           }
-          /* 0.3-42 T04.1：首帧真到了才发 confirm —— 这是看门狗唯一的 disarm 依据，
-             绝不在「连接建立/协商完成」就提前发（那样黑屏也 disarm 了，兜底等于没有）。 */
-          if (!cur.vddConfirmSent && vddArmed && vddArmed.host) {
-            cur.vddConfirmSent = true;
-            void vddConfirm(vddArmed.host, key, new Date().toISOString());
-          }
-        } else if (!cur.av1Armed && !cur.av1Timer && /协商结果:[^\n]*AV1/.test(text)) {
+                  } else if (!cur.av1Armed && !cur.av1Timer && /协商结果:[^\n]*AV1/.test(text)) {
           cur.av1Armed = true;
           cur.av1Timer = setTimeout(() => {
             cur.av1Timer = null;
@@ -1852,10 +1846,7 @@ function stopSession(key, reason, graceMs = 6000) {
       clearTimeout(killer);
       resolve();
     });
-  }).then(async () => {
-    // 0.3-41 收尾：会话真的停了才回滚显示（回放 + 禁用 + 标记 clean）。
-    // 只在切过扩展虚拟屏的那一次生效；正常停止 / 用户断开 / 换档重挂都走这一处。
-    await vddRestoreIfArmed(`session_stop:${reason}`);
+  // 0.7-C C1：虚拟屏释放/主机显示还原交给主机官方 session 收尾（/cancel 或断线自动 restore），客户端不再调旧 /sml/vdd/restore。
   });
 }
 
@@ -2875,11 +2866,18 @@ function registerIpc() {
     return doMount(opts);
   });
 
-  /** 0.3-41 收尾 W4：界面「显示方式」里那一条要能判断能不能选（没装/没启/记录对不上就置灰）。 */
+  /** 0.7-C C4：虚拟屏能力状态从旧 /sml/vdd/status 改为读被控端 /displays（配对 mTLS）的 vdd 字段。
+   *  每次调用现读，主进程不缓存、不把一次失败记死（界面只做短 TTL 去抖，每次连接 mount 还会再读一次）。 */
   ipcMain.handle('vdd:status', async (_event, payload = {}) => {
     const host = (payload && payload.host) || (lastMountOpts && lastMountOpts.host) || process.env.SML_STREAM_HOST || '';
-    const st = await vddStatus(host);
-    return { ...st, host, mode: (lastMountOpts && lastMountOpts.mode) || null };
+    return hostVddCapability(host);
+  });
+
+  /** 0.7-C：设备详情页/跟随/能力共用的被控端 /displays 原始读数（配对 mTLS）。
+   *  返回 { reached, ok, displays:[{deviceId,displayName,friendlyName,isPrimary,currentMode,...}], vdd, error, code }。 */
+  ipcMain.handle('peer:displays', async (_event, payload = {}) => {
+    const host = (payload && payload.host) || '';
+    return fetchPeerDisplays(host);
   });
 
   /** 0.6.3-C1.5：设置页「本机虚拟屏」节用的只读查询（HKLM\SOFTWARE\SunMoonLink\Vdd，64 位视图）。
@@ -2928,22 +2926,8 @@ function registerIpc() {
     }
   });
 
-  /** 0.3-44 P3：客户端「恢复显示」入口（要求被控端确认已配对；不配对会被 401 挡回来，
-   *  不是「点了没反应」）。走的是和看门狗同一条恢复队列，不会和自动恢复打架。 */
-  ipcMain.handle('vdd:restore-host-display', async (_event, payload = {}) => {
-    const host = (payload && payload.host) || (vddArmed && vddArmed.host) || (lastMountOpts && lastMountOpts.host) || process.env.SML_STREAM_HOST || '';
-    return vddRestoreHostDisplay(host);
-  });
-
-  /** 0.3-48 卡3：横幅上「清除标记并重试」的唯一入口。
-   *  只做「清标记」这一件事；重试由渲染层决定（清成功 → 立刻发起手动串流）。
-   *  失败必须把原因原样带回去，界面据此置灰 + 说明，不许静默吞掉。 */
-  ipcMain.handle('vdd:clear-manual', async (_event, payload = {}) => {
-    const host = (payload && payload.host) || (lastMountOpts && lastMountOpts.host) || process.env.SML_STREAM_HOST || '';
-    const dev = String((payload && payload.dev) || 'dev');
-    const r = await vddClearManual(host, 'client_ui_clear:' + dev);
-    return { ...r, host };
-  });
+  /* 0.7-C C5：vdd:restore-host-display（旧 /sml/vdd/restore）与 vdd:clear-manual（旧 /sml/vdd/clear-manual）
+     两条 IPC 随旧路由退场一起移除：显示还原由主机官方 session 收尾负责，旧人工标记机制已不存在。 */
 
   /** 手动重连：统一走 reconnectSession（自动流程复用同一函数，不复制两份）。
    *  手动点击会先取消正在跑的自动计时器，避免两个流程同时挂会话。 */
@@ -2983,53 +2967,65 @@ function registerIpc() {
       await Promise.all(others.map((k) => stopSession(k, 'switch')));
     }
 
-    /* 0.3-41 收尾：扩展虚拟屏这一档，先把被控端切过去再起流。
-       任何一步失败都在这里返回错误，不 spawn smcore —— 会话开始前就拒绝，
-       不会出现「显示已连接、画面是黑的」。 */
-    if (vddWanted(opts)) {
-      /* 0.3-47 E6：心跳先起，再打 prepare（以前只在 prepare 成功后才起）。
-         死掉的是「自动重试 prepare」这件事，不是「客户端还活着」这个事实 ——
-         进了 dead 就停心跳，被控端 90s 后会判客户端失联自动收屏，
-         用户稍后手动再点串流时屏已经没了，E2-2（断开会话再登录）也就永远做不成。
-         心跳的停止点仍然是会话收尾：vddRestoreIfArmed / 客户端「恢复显示」成功。 */
-      startVddBeat(host);
-      /* 0.3-47 收口卡 2.2：用户手动点的这一路（开始串流 / 重新连接），先清掉上次留下的
-         vdd_needs_manual —— 否则 prepare 成功也白搭：host tick 见到 needs_manual=1 就一直跳过，
-         界面停在「已加屏但不自动补」的半死状态，用户只能再去找入口。 */
-      if (opts.manual) {
-        const cm = await vddClearManual(host, 'client_manual_retry:' + key);
-        if (cm.ok) writeRenderLog(`mount(${key}) 手动重试：人工标记已清，继续 prepare`);
+    /* 0.7-C：一次会话最多读一次被控端 /displays（配对 mTLS），供三处共用：
+       - C1 扩展虚拟屏：能力态 vdd.state 必须为 ready，再走官方 launch 参数 useVdd=1；
+       - C3 跟随被控端：取 is_primary=true 屏的 current_mode（宽/高/刷新率）；
+       - C1 物理屏选择：校验 displayId 是被控端当前列表里的 device_id，再走官方 launch 参数 display_name=<device_id>。
+       旧 /sml/vdd/*（prepare/beat/confirm/restore/clear-manual）不再是运行路径。 */
+    const wantExtend = vddWanted(opts);
+    const followHost = opts.followHost === true || opts.followHost === 1 ||
+      opts.followHost === '1' || opts.followHost === 'true';
+    const followFps = opts.followFps === true || opts.followFps === 1 ||
+      opts.followFps === '1' || opts.followFps === 'true';
+    const wantDisplay = typeof opts.displayId === 'string' && opts.displayId.trim() !== '';
+    let peerDisplays = null;
+    if (wantExtend || followHost || followFps || wantDisplay) {
+      peerDisplays = await fetchPeerDisplays(host);
+    }
+    if (wantExtend) {
+      /* C1/C4：官方路径 = launch 参数 useVdd=1（主机 nvhttp.cpp:241 → parsed_config.cpp:417-437 → session.cpp use_vdd），
+         虚拟屏由主机会话按需创建、会话结束/断开由主机会话收尾自动销毁还原；客户端不再自己造旁路。 */
+      const cap = hostVddCapabilityFromDisplays(host, peerDisplays);
+      writeRenderLog(`mount(${key}) VDD capability state=${cap.state || '-'} capability_version=${cap.capability_version} ok=${cap.ok} source=/displays.vdd host=${host}`);
+      appLog('INFO', `[VDD] mount(${key}) capability state=${cap.state || '-'} version=${cap.capability_version} ok=${cap.ok} host=${host}`);
+      if (!cap.ok) {
+        const terminal = cap.reached !== false;
+        writeRenderLog(`mount(${key}) 虚拟屏不可用，拒绝开始会话: state=${cap.state || '-'} error=${cap.error} terminal=${terminal}`);
+        appLog('WARN', `[VDD] mount(${key}) 拒绝：state=${cap.state || '-'} ${cap.error}`);
+        return { ok: false, error: cap.error, detail: cap.error, vddState: cap.state || '', terminal, code: 'vdd_unavailable', mode: 'extend' };
       }
-      const prep = await vddPrepare(host, opts);
-      if (!prep.ok) {
-        writeRenderLog(`mount(${key}) 虚拟屏不可用，拒绝开始会话: ${prep.error}${prep.detail ? '｜' + prep.detail : ''}`);
-        /* 0.3-47 P2 D：加屏失败一律按终态。
-           除了「压根连不上被控端」（网络抖动，值得自动重试）以外，prepare 失败都是被控端
-           加屏这一步没成（再分 11 秒一轮去砸它只是空转）；目标机没人登录（session）还是原样。
-           终态 → 渲染层进 dead 常驻、只提示一次，等用户手动点串流再清 dead 重试。 */
-        const unreachable = prep.reached === false;
-        const noSession = prep.step === 'session' || /no_interactive_session/.test(String(prep.error || ''));
-        const code = noSession ? 'no_interactive_session' : 'vdd_add_screen';
-        const terminal = noSession || !unreachable;
-        if (terminal) {
-          writeRenderLog(`mount(${key}) 终态：${code}（step=${prep.step || 'unknown'}），不再自动重试（等用户手动点）`);
-          appLog('WARN', `[VDD] mount(${key}) 终态：${code}（step=${prep.step || 'unknown'}），不再自动重试`);
-        }
-        // 0.3-45 修 C：主机没人登录时，把 host 给的那句人话（登录后自动恢复显示）原样交给现有错误提示
-        return {
-          ok: false,
-          error: prep.error,
-          detail: prep.detail || '',
-          vddStep: prep.step || 'unknown',
-          terminal,
-          code,
-          mode: 'extend'
-        };
+    }
+    let resW = Number(opts.width || 0);
+    let resH = Number(opts.height || 0);
+    let resFps = Number(opts.fps || 0);
+    if (followHost || followFps) {
+      const fr = resolveFollowFromDisplaysData(peerDisplays);
+      if (!fr.ok) {
+        writeRenderLog(`mount(${key}) 跟随被控端失败: code=${fr.code} error=${fr.error}`);
+        appLog('WARN', `[FOLLOW] mount(${key}) 失败 code=${fr.code} ${fr.error}`);
+        return { ok: false, error: fr.error, detail: fr.error, terminal: fr.reached !== false, code: 'follow_failed', reason: fr.code, mode: opts.mode || '' };
       }
-      vddArmed = { host, detail: prep.detail, target: prep.target };
-      // 0.3-44 P1：从切成功这一刻起给被控端持续打心跳 —— 第二道看门狗靠它区分
-      // 「客户端还活着只是没画面」和「客户端已经没了」。会话收尾/失败统一在 vddRestoreIfArmed 里停。
-      // 0.3-47 E6：上面进 prepare 之前已经起过了，这里不再重复（startVddBeat 内部会先停再起，纯净起见去掉）
+      if (followHost) { resW = fr.width; resH = fr.height; }
+      if (followFps) resFps = fr.refreshHz;
+      const line = `FOLLOW source=/displays is_primary=true display=${fr.display.displayName || '-'} device_id=${fr.display.deviceId || '-'} mode=${fr.width}x${fr.height}@${fr.refreshHz} needRes=${followHost} needFps=${followFps}`;
+      writeRenderLog(`mount(${key}) ${line}`);
+      appLog('INFO', `[FOLLOW] mount(${key}) ${line}`);
+    }
+    let displayId = '';
+    if (wantDisplay) {
+      displayId = String(opts.displayId).trim();
+      const found = (peerDisplays && peerDisplays.ok)
+        ? peerDisplays.displays.find((x) => x.deviceId && x.deviceId.toLowerCase() === displayId.toLowerCase())
+        : null;
+      if (!found) {
+        const why = (peerDisplays && !peerDisplays.ok)
+          ? peerDisplays.error
+          : `所选显示器不在被控端当前显示器列表中（display_id=${displayId}）`;
+        writeRenderLog(`mount(${key}) 显示器选择失败: ${why}`);
+        return { ok: false, error: why, detail: why, terminal: !(peerDisplays && peerDisplays.reached === false), code: 'display_not_found' };
+      }
+      displayId = found.deviceId;
+      writeRenderLog(`mount(${key}) DISPLAY target source=/displays device_id=${displayId} display=${found.displayName || '-'} is_primary=${found.isPrimary ? 1 : 0}`);
     }
     const hwnd = hwndToHex(w.getNativeWindowHandle());
     renderHostHwnd = hwnd;
@@ -3071,18 +3067,13 @@ function registerIpc() {
     }
 
     /* T06 任务 6：界面上的「分辨率 / 帧率 / 码率 / 色彩采样 / 解码器 / HDR」原样交给 smcore。
-     * 0 或空 = 不传，用 smcore 自己的默认值（1920x1080 / 60fps / 20000 kbps / 4:2:0 / auto / SDR）。
-     * 0.5-B6：跟随被控端 = 真跟随 —— 选这一档时宽高依旧一个都不传，只传 --follow-display 1，
-     * 由 core 按主机 /serverinfo 的 FsDisplayModes（被控端当前屏幕模式）决定本次请求的分辨率，
-     * 拿不到时 core 退回 1920×1080。其余两档（沿用设置 / 单独设）一律不传这个参数，行为不变。 */
-    const followHost = opts.followHost === true || opts.followHost === 1 ||
-      opts.followHost === '1' || opts.followHost === 'true';
-    if (followHost) args.push('--follow-display', '1');
-    const vw = Number(opts.width || 0);
-    const vh = Number(opts.height || 0);
-    if (!followHost && vw > 0 && vh > 0) args.push('--width', String(Math.round(vw)), '--height', String(Math.round(vh)));
-    const fps = Number(opts.fps || 0);
-    if (fps > 0) args.push('--fps', String(Math.round(fps)));
+     * 0.7-C C3：跟随被控端不再传给 core 的 FsDisplayModes 解析，改由上面 resolveFollowFromDisplaysData
+     * 从被控端 /displays 的 is_primary=true 屏 current_mode 解出宽/高/刷新率后，按普通 --width/--height/--fps 下发。 */
+    if (resW > 0 && resH > 0) args.push('--width', String(Math.round(resW)), '--height', String(Math.round(resH)));
+    if (resFps > 0) args.push('--fps', String(Math.round(resFps)));
+    /* 0.7-C C1：官方 display_device 路径 —— useVdd=1 由主机会话按需创建/销毁虚拟屏；display_name=<device_id> 指定物理屏。 */
+    if (wantExtend) args.push('--use-vdd', '1');
+    if (displayId) args.push('--display-id', displayId);
 
     /* 带宽平分（设备内）：总预算 ÷ 本设备屏数，主进程算好再传给 smcore。
      * 只按屏数平分，不做多设备动态调整——动态调整必须重挂，会直接断流。
@@ -3098,13 +3089,13 @@ function registerIpc() {
     // 0.3-02b T02：自动档起播按历史实收中位数选档（仅起播一次，会话内不调）。
     // 手动档/自定义档 opts.bitrate>0：红线，永不介入、不封顶，原值透传。
     const manualBitrate = Number(opts.bitrate || 0);
-    const bwKey = bwKeyOf(host, vw, vh, fps);
+    const bwKey = bwKeyOf(host, resW, resH, resFps);
     if (manualBitrate > 0) {
       // 0.3-15 S0.2：重连沿用上一场已选值 ≠ 用户手动选档，日志上必须能分开。
       const skipWhy = opts.bwReuse ? 'reconnect_reuse' : 'manual';
       writeRenderLog(`AUTOPICK skipped=${skipWhy} key=${key} bitrate=${manualBitrate}`);
     } else {
-      const pick = pickAutoBitrate({ host, width: vw, height: vh, fps, history: loadBwHistory() });
+      const pick = pickAutoBitrate({ host, width: resW, height: resH, fps: resFps, history: loadBwHistory() });
       bitrate = pick.chosen;
       writeRenderLog(`AUTOPICK key=${pick.key} hist=${pick.hist} recvEsKbps=${pick.recvEsKbps} askedTier=${pick.askedTier} damage=${pick.damage === null ? 'na' : pick.damage.toFixed(3)} chosen=${pick.chosen} reason=${pick.reason}`);
     }
@@ -4322,7 +4313,117 @@ function peerHttps(host, pathName, { method = 'POST', body = null, timeout = CTL
   });
 }
 
+/* ---------- 0.7-C：被控端 /displays（配对 mTLS）----------
+   0.7-B1 起 /displays 每屏带 is_primary 与 current_mode:{width,height,refresh_hz}|null，
+   顶层带 vdd:{capability_version,state}。0.7-C 起客户端运行路径只用这条官方接口：
+   C1 虚拟屏能力/物理屏选择、C3 跟随被控端主屏模式、C4 虚拟屏能力态。
+   旧 /sml/vdd/* 七条路由已在主机 0.7-B0 退场，运行路径不再调用（源码删除留 0.7-F）。 */
+const VDD_STATE_UNKNOWN = 'unknown';
+const VDD_STATE_TEXT = {
+  driver_missing: '被控端未安装虚拟显示驱动（需在被控端安装 SunMoonLink 自带的 ZakoVDD）',
+  driver_unreachable: '被控端虚拟显示驱动已安装但控制接口没有响应',
+  unsupported_platform: '被控端系统不支持虚拟屏（仅 Windows 被控端支持）'
+};
+
+async function fetchPeerDisplays(host) {
+  if (!host) return { reached: false, ok: false, code: 'no_host', error: '没有主机地址', displays: null, vdd: null };
+  const r = await peerHttps(host, '/displays', { method: 'GET', timeout: 8000 });
+  if (!r.reached) {
+    return {
+      reached: false, ok: false, code: r.code || 'no_response',
+      error: `连不上被控端（${r.code || 'no_response'}${r.detail ? '：' + r.detail : ''}）`,
+      displays: null, vdd: null
+    };
+  }
+  const gate = r.xmlStatus || ((r.status === 401 || r.status === 403) ? r.status : 0);
+  if (r.status === 200 && r.json && r.json.status_code === 200 && Array.isArray(r.json.displays)) {
+    const displays = r.json.displays.filter((x) => x && typeof x === 'object').map((x, i) => {
+      const cm = x.current_mode;
+      const cw = cm ? Number(cm.width) : 0;
+      const ch = cm ? Number(cm.height) : 0;
+      const chz = cm ? Number(cm.refresh_hz) : 0;
+      return {
+        index: i,
+        deviceId: String(x.device_id || ''),
+        displayName: String(x.display_name || ''),
+        friendlyName: String(x.friendly_name || ''),
+        isPrimary: x.is_primary === true,
+        currentMode: (cm && Number.isFinite(cw) && cw > 0 && Number.isFinite(ch) && ch > 0 && Number.isFinite(chz) && chz > 0)
+          ? { width: Math.round(cw), height: Math.round(ch), refreshHz: Math.round(chz) }
+          : null,
+        width: Math.round(Number(x.width) || 0),
+        height: Math.round(Number(x.height) || 0),
+        refreshHz: Math.round(Number(x.refresh_hz) || 0)
+      };
+    });
+    let vdd = null;
+    if (r.json.vdd && typeof r.json.vdd === 'object') {
+      vdd = {
+        capability_version: Math.max(0, Math.round(Number(r.json.vdd.capability_version) || 0)),
+        state: (typeof r.json.vdd.state === 'string' && r.json.vdd.state) ? r.json.vdd.state : VDD_STATE_UNKNOWN
+      };
+    }
+    return { reached: true, ok: true, status: r.status, displays, vdd };
+  }
+  let code = 'displays_bad_response';
+  let error = `被控端 /displays 返回异常（HTTP ${r.status}${r.xmlStatus ? ' xml=' + r.xmlStatus : ''}）`;
+  if (gate === 401 || gate === 403) {
+    code = 'not_paired';
+    error = '主机不认本机配对证书（请重新配对）';
+  } else if (r.status === 404) {
+    code = 'no_displays_route';
+    error = '被控端不支持 /displays（主机版本过旧，需要 0.4-51 及以上）';
+  }
+  return { reached: true, ok: false, code, error, status: r.status, xmlStatus: r.xmlStatus || null, displays: null, vdd: null };
+}
+
+/** C4：把一次 /displays 结果翻成能力态；不缓存、不把一次失败记死。 */
+function hostVddCapabilityFromDisplays(host, d) {
+  const checked_at = new Date().toISOString();
+  if (!d || !d.ok) {
+    return {
+      ok: false, host, reached: !!(d && d.reached), code: (d && d.code) || 'displays_failed',
+      state: '', capability_version: 0, error: (d && d.error) || '读取被控端 /displays 失败', checked_at
+    };
+  }
+  if (!d.vdd) {
+    return {
+      ok: false, host, reached: true, code: 'vdd_capability_missing', state: '',
+      capability_version: 0, error: '被控端主机版本过旧，未上报虚拟屏能力（/displays 无 vdd 字段）', checked_at
+    };
+  }
+  const state = d.vdd.state;
+  const capability_version = d.vdd.capability_version;
+  const ready = state === 'ready';
+  const error = ready ? '' : (VDD_STATE_TEXT[state] || `被控端虚拟屏不可用（状态：${state || '-'}）`);
+  return { ok: ready, host, reached: true, code: ready ? 'ok' : state, state, capability_version, error, checked_at };
+}
+
+async function hostVddCapability(host) {
+  return hostVddCapabilityFromDisplays(host, await fetchPeerDisplays(host));
+}
+
+/** C3：跟随被控端只认 /displays 里 is_primary=true 的那块屏的 current_mode。
+   不取数组第一条、不取 /serverinfo FsDisplayModes 字典序、拿不到就拒绝，绝不回退固定默认值。 */
+function resolveFollowFromDisplaysData(d) {
+  if (!d || !d.ok) {
+    return { ok: false, reached: !!(d && d.reached), code: (d && d.code) || 'displays_failed', error: `读取被控端显示器列表失败：${(d && d.error) || '未知原因'}` };
+  }
+  const primaries = d.displays.filter((x) => x.isPrimary === true);
+  if (primaries.length === 0) return { ok: false, reached: true, code: 'no_primary', error: '被控端 /displays 没有 is_primary=true 的屏幕' };
+  if (primaries.length > 1) return { ok: false, reached: true, code: 'primary_ambiguous', error: `被控端 /displays 有 ${primaries.length} 块 is_primary=true 的屏幕，无法确定跟随主屏` };
+  const p = primaries[0];
+  if (!p.currentMode) return { ok: false, reached: true, code: 'no_current_mode', error: `被控端主屏 ${p.displayName || p.deviceId || '-'} 未上报当前模式（current_mode=null）` };
+  return {
+    ok: true, reached: true,
+    width: p.currentMode.width, height: p.currentMode.height, refreshHz: p.currentMode.refreshHz,
+    display: { deviceId: p.deviceId, displayName: p.displayName, friendlyName: p.friendlyName, index: p.index },
+    source: '/displays is_primary=true current_mode'
+  };
+}
+
 /* ---------- 0.3-41 收尾 W1：扩展虚拟屏 —— 开会话自动切、停会话自动回 ----------
+   【0.7-C 已废弃，仅保留源码待 0.7-F 删除；下面这些函数不再有任何运行路径调用】
    分工是实测定的，别改：显示 API 只在被控端的交互会话里有效，而 host 的 sunshine.exe
    就跑在 session 1，所以采集快照/回放/摆位都由 host 做（src/sml/vdd_extend.cpp）；
    客户端只决定「什么时候请求」，不做任何显示操作，也不猜状态。

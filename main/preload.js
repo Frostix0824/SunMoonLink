@@ -138,15 +138,12 @@ contextBridge.exposeInMainWorld('sunmoon', {
    */
   renderer: {
     mount: (opts) => ipcRenderer.invoke('render:mount', opts),
-    // 0.3-41 收尾 W4：显示方式里「扩展虚拟屏」这一条要能先问清楚能不能选
-    // （没装助手 / 没启动 / 记录对不上 / 设备被禁用 → 置灰 + 一句人话）。
+    // 0.7-C C4：虚拟屏能力态 = 现读被控端 /displays（配对 mTLS）的 vdd 字段（不缓存、不置灰记死）。
     vddStatus: (payload) => ipcRenderer.invoke('vdd:status', payload || {}),
     // 0.6.3-C1.5：设置页「本机虚拟屏」节只读查询本机 VDD 安装记录（HKLM\SOFTWARE\SunMoonLink\Vdd）
     vddHostRecord: () => ipcRenderer.invoke('vdd:host-record'),
-    // 0.3-44 P3：「让主机恢复显示」—— 不看主机屏幕也能退出扩展/独占会话（要求已配对）
-    vddRestoreHostDisplay: (payload) => ipcRenderer.invoke('vdd:restore-host-display', payload || {}),
-    // 0.3-48 卡3：横幅上「清除标记并重试」的唯一入口（主机侧要求已配对；失败会带明确原因回来）
-    vddClearManual: (payload) => ipcRenderer.invoke('vdd:clear-manual', payload || {}),
+    // 0.7-C：被控端 /displays 原始读数（显示方式选屏 + 能力态共用；0.7-C 起不再有 vddRestoreHostDisplay / vddClearManual）
+    peerDisplays: (payload) => ipcRenderer.invoke('peer:displays', payload || {}),
     setRect: (slot) => ipcRenderer.invoke('render:rect', slot),
     // 任务 B 状态提示：smcore 只在变化时推 {mouse, keyboard}
     // mouse = 光标在画面里（能操作，描边亮），keyboard = 键盘在转发（状态行单独写"键盘：远端"）
@@ -234,8 +231,7 @@ contextBridge.exposeInMainWorld('sunmoon', {
     clientsState: () => ipcRenderer.invoke('host:clients-state'),
     logs: (n) => ipcRenderer.invoke('host:logs', n),
     savePin: (pin, name) => ipcRenderer.invoke('host:pin', { pin, name }),
-    displays: () => ipcRenderer.invoke('host:displays'),
-    saveDisplay: (payload) => ipcRenderer.invoke('host:save-display', payload),
+    // 0.7-C C5：host:displays / host:save-display 已移除（旧本机选屏旁路；串流选屏改走 /displays + launch display_name）
     encoderStatus: () => ipcRenderer.invoke('host:encoder-status'),
     applyEncoder: (family) => ipcRenderer.invoke('host:encoder-apply', family),
     openClient: () => ipcRenderer.invoke('host:open-client'),

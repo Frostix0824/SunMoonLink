@@ -142,15 +142,7 @@
 
   /* ===================== 3. 写盘 ===================== */
   function snapshot() {
-    // 0.2-06：hostDisplay 由「本机」详情页选屏块经 host:save-display 单独写（0.2-09 起并入主窗口），
-    // 主窗口保存设置时必须原样带回，否则整份快照覆盖会把选屏记录抹掉。
-    let hostDisplay = null;
-    try {
-      const fresh = api && api.config && api.config.getSync ? api.config.getSync() : null;
-      hostDisplay = (fresh && fresh.hostDisplay) || (state.config && state.config.hostDisplay) || null;
-    } catch {
-      hostDisplay = (state.config && state.config.hostDisplay) || null;
-    }
+    // 0.7-C C5：旧 hostDisplay（host:save-display / output_name 旁路）已移除；显示设置只走主机官方 display_device。
     return {
       version: 1,
       // 0.3-37：手柄三项不写盘（界面已置灰，这两个键不该由界面再维护）
@@ -169,7 +161,6 @@
       pwd: S.pwd,
       fwdDev: S.fwdDev,
       bk: S.bk,
-      hostDisplay,
       ui: { set: S.set }
     };
   }

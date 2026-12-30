@@ -8,9 +8,10 @@
  *     `\\.\DISPLAYx` 与 PRIMARY 标记都在 data 多行文本里，2026-12-10 A 机实测，别按文档猜）；
  *   - 物理分辨率 / 刷新率 / 坐标优先用 Win32 EnumDisplaySettings 权威枚举（按名字精确合并），
  *     失败再退 Electron screen（/api/config 不下发分辨率）；
- *   - 保存时写 output_name + 三个连带项（0.2-05 b3 实测：只选下拉不关掉两个适配项承诺不了不改主屏），
- *     并先读回 conf 全量键整体提交（该 fork POST 落盘是提交集替换，见 readConfMap）；
- *   - 持久化 { device_id, width, height, x, y } 防编号漂移：GUID 命中 → 坐标+分辨率最近 → 回退主屏并提示；
+ *   - 0.7-C C5：旧「保存选屏写 output_name + 三个 no_operation 连带项」的旁路已删除（ADAPT_PATCH / buildSavePatch 不再存在）；
+ *     运行时选屏改走被控端 /displays（device_id）→ /launch display_name=<device_id>（官方 display_device 路径），
+ *     分辨率/刷新率用官方默认（主机强制 enable_sops=1，按 session mode 自动设置并在会话结束还原）；
+ *   - 持久化 { device_id, width, height, x, y } 防编号漂移：GUID 命中 → 坐标+分辨率最近 → 回退主屏并提示（老数据兼容读取）；
  *   - 手工脏配置（如 \\.\DISPLAY9）在界面上可见告警，不静默成功。
  *
  * 不改 core、不重编 sunshine.exe。
@@ -19,13 +20,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-
-/** 选屏时必须一起下发的连带项（0.2-05 三组对照结论）。 */
-const ADAPT_PATCH = {
-  resolution_change: 'no_operation',
-  refresh_rate_change: 'no_operation',
-  display_device_prep: 'no_operation'
-};
 
 /**
  * 解析 /api/config 的 display_devices[].data 文本。
@@ -435,11 +429,6 @@ function resolveSelection({ items, conf, persisted }) {
   return { status: 'no_display', selectedName: '', warning: '没有枚举到任何物理屏幕。', confName, confChanged: false, diffFromPersisted };
 }
 
-/** 组装本次改动的 4 个键：output_name + 三个连带 no_operation（调用方再与 conf 全量键合并后整体提交）。 */
-function buildSavePatch(item) {
-  return { output_name: item.name, ...ADAPT_PATCH };
-}
-
 /** 持久化记录（防编号漂移），含等比推荐请求分辨率。 */
 function buildPersistedRecord(item) {
   return {
@@ -458,7 +447,6 @@ function buildPersistedRecord(item) {
 }
 
 module.exports = {
-  ADAPT_PATCH,
   parseCoreDevices,
   electronScreens,
   win32Displays,
@@ -468,6 +456,5 @@ module.exports = {
   readConfMap,
   computeStreamMode,
   resolveSelection,
-  buildSavePatch,
   buildPersistedRecord
 };
