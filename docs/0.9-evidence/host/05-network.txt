@@ -1,0 +1,127 @@
+0.9-A 主机 M5 网络与协议 取证（基准 upstream/master 43f2f41c410fe2fb4515b12f64e571ae959dfd79）
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E PORT_HTTP|PORT_HTTPS|RTSP_SETUP_PORT|VIDEO_STREAM_PORT|CONTROL_PORT|AUDIO_STREAM_PORT|MIC_STREAM_PORT|map_port|47989 upstream/master -- src/network.h src/network.cpp src/stream.h src/rtsp.h src/nvhttp.h src/confighttp.h
+upstream/master:src/confighttp.h:11:  constexpr auto PORT_HTTPS = 1;
+upstream/master:src/network.cpp:320:  map_port(int port) {
+upstream/master:src/network.h:34:   * std::uint16_t mapped_port = net::map_port(1);
+upstream/master:src/network.h:39:  map_port(int port);
+upstream/master:src/nvhttp.h:46:  constexpr auto PORT_HTTP = 0;
+upstream/master:src/nvhttp.h:51:  constexpr auto PORT_HTTPS = -5;
+upstream/master:src/rtsp.h:39:  constexpr auto RTSP_SETUP_PORT = 21;
+upstream/master:src/stream.h:33:  constexpr auto VIDEO_STREAM_PORT = 9;
+upstream/master:src/stream.h:34:  constexpr auto CONTROL_PORT = 10;
+upstream/master:src/stream.h:35:  constexpr auto AUDIO_STREAM_PORT = 11;
+upstream/master:src/stream.h:36:  constexpr auto MIC_STREAM_PORT = 12;  // Port for microphone streaming
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E "(lan_encryption_mode|wan_encryption_mode|origin_web_ui_allowed|external_ip|external_endpoints|stun_servers|network_external_check|usb_forwarding_enabled|usb_forwarding_port|usb_wired_streaming_enabled|remote_connect_enabled|file_mapping_port|pkey|cert|credentials_file|address_family)" upstream/master -- src/config.cpp
+upstream/master:src/config.cpp:84:      "file_mapping_port",
+upstream/master:src/config.cpp:85:      "remote_connect_enabled",
+upstream/master:src/config.cpp:1588:    path_f(vars, "pkey", nvhttp.pkey);
+upstream/master:src/config.cpp:1589:    path_f(vars, "cert", nvhttp.cert);
+upstream/master:src/config.cpp:1603:    int_between_f(vars, "file_mapping_port", file_mapping_port, { 1024, 65535 });
+upstream/master:src/config.cpp:1605:    bool_f(vars, "usb_forwarding_enabled", nvhttp.usb_forwarding_enabled);
+upstream/master:src/config.cpp:1607:    int_f(vars, "usb_forwarding_port", usb_forwarding_port);
+upstream/master:src/config.cpp:1614:    bool_f(vars, "usb_wired_streaming_enabled", nvhttp.usb_wired_streaming_enabled);
+upstream/master:src/config.cpp:1615:    bool_f(vars, "remote_connect_enabled", nvhttp.remote_connect_enabled);
+upstream/master:src/config.cpp:1624:    path_f(vars, "credentials_file", config::sunshine.credentials_file);
+upstream/master:src/config.cpp:1631:    string_f(vars, "external_ip", nvhttp.external_ip);
+upstream/master:src/config.cpp:1645:    string_f(vars, "external_endpoints", nvhttp.external_endpoints);
+upstream/master:src/config.cpp:1656:    string_f(vars, "stun_servers", nvhttp.stun_servers);
+upstream/master:src/config.cpp:1657:    string_f(vars, "network_external_check", nvhttp.network_external_check);
+upstream/master:src/config.cpp:1704:    string_restricted_f(vars, "origin_web_ui_allowed", nvhttp.origin_web_ui_allowed, { "pc"sv, "lan"sv, "wan"sv });
+upstream/master:src/config.cpp:1715:    int_between_f(vars, "lan_encryption_mode", stream.lan_encryption_mode, { 0, 2 });
+upstream/master:src/config.cpp:1716:    int_between_f(vars, "wan_encryption_mode", stream.wan_encryption_mode, { 0, 2 });
+upstream/master:src/config.cpp:1802:    string_restricted_f(vars, "address_family", sunshine.address_family, { "ipv4"sv, "both"sv });
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n resource\[ upstream/master -- src/nvhttp.cpp
+upstream/master:src/nvhttp.cpp:1319:    https_server.default_resource["GET"] = not_found<SunshineHTTPS>;
+upstream/master:src/nvhttp.cpp:1320:    https_server.resource["^/serverinfo$"]["GET"] = serverinfo<SunshineHTTPS>;
+upstream/master:src/nvhttp.cpp:1321:    https_server.resource["^/pair$"]["GET"] = pairing::pair_https;
+upstream/master:src/nvhttp.cpp:1322:    https_server.resource["^/applist$"]["GET"] = apps::list;
+upstream/master:src/nvhttp.cpp:1324:      https_server.resource["^/api/v1/easytier-enrollment/challenge$"]["POST"] = easytier_enrollment::challenge;
+upstream/master:src/nvhttp.cpp:1325:      https_server.resource["^/api/v1/easytier-enrollment/complete$"]["POST"] = easytier_enrollment::complete;
+upstream/master:src/nvhttp.cpp:1327:    https_server.resource["^/api/v1/usb-forwarding$"]["GET"] =
+upstream/master:src/nvhttp.cpp:1354:    https_server.resource["^/appasset$"]["GET"] = apps::asset;
+upstream/master:src/nvhttp.cpp:1355:    https_server.resource["^/displays$"]["GET"] = display_control::get_displays;
+upstream/master:src/nvhttp.cpp:1356:    https_server.resource["^/display-scale-options$"]["GET"] = display_scale::get_options;
+upstream/master:src/nvhttp.cpp:1357:    https_server.resource["^/display-scale$"]["POST"] = display_scale::set;
+upstream/master:src/nvhttp.cpp:1358:    https_server.resource["^/rotate-display$"]["GET"] = display_control::rotate;
+upstream/master:src/nvhttp.cpp:1359:    https_server.resource["^/launch$"]["GET"] = [&host_audio](auto resp, auto req) { launch(host_audio, resp, req); };
+upstream/master:src/nvhttp.cpp:1360:    https_server.resource["^/resume$"]["GET"] = [&host_audio](auto resp, auto req) { resume(host_audio, resp, req); };
+upstream/master:src/nvhttp.cpp:1361:    https_server.resource["^/cancel$"]["GET"] = cancel;
+upstream/master:src/nvhttp.cpp:1362:    https_server.resource["^/pcsleep$"]["GET"] = sleep;
+upstream/master:src/nvhttp.cpp:1363:    https_server.resource["^/supercmd$"]["GET"] = apps::exec_super_cmd;
+upstream/master:src/nvhttp.cpp:1364:    https_server.resource["^/bitrate$"]["GET"] = dynamic_params::change_bitrate;
+upstream/master:src/nvhttp.cpp:1365:    https_server.resource["^/stream/settings$"]["GET"] = dynamic_params::change;
+upstream/master:src/nvhttp.cpp:1366:    https_server.resource["^/sessions$"]["GET"] = sessions::get;
+upstream/master:src/nvhttp.cpp:1372:    https_server.resource["^/api/v1/clipboard/blob$"]["POST"] = clipboard_api::upload_blob;
+upstream/master:src/nvhttp.cpp:1373:    https_server.resource["^/api/v1/clipboard/blob/([A-Za-z0-9_\\-]{1,128})$"]["GET"] = clipboard_api::get_blob;
+upstream/master:src/nvhttp.cpp:1377:    https_server.resource["^/api/v1/file-mapping/capability$"]["GET"] =
+upstream/master:src/nvhttp.cpp:1394:    https_server.resource["^/api/v1/file-mapping/session$"]["GET"] =
+upstream/master:src/nvhttp.cpp:1401:    https_server.resource["^/api/abr/capabilities$"]["GET"] = abr_api::capabilities;
+upstream/master:src/nvhttp.cpp:1402:    https_server.resource["^/api/abr$"]["POST"] = abr_api::configure;
+upstream/master:src/nvhttp.cpp:1403:    https_server.resource["^/api/abr/feedback$"]["POST"] = abr_api::feedback;
+upstream/master:src/nvhttp.cpp:1407:    https_server.resource["^/api/network/capabilities$"]["GET"] =
+upstream/master:src/nvhttp.cpp:1411:    https_server.resource["^/api/network/probe$"]["GET"] =
+upstream/master:src/nvhttp.cpp:1417:    https_server.resource["^/ai/completions$"]["POST"] = ai_api::completions;
+upstream/master:src/nvhttp.cpp:1430:    http_server.default_resource["GET"] = not_found<web::HTTP>;
+upstream/master:src/nvhttp.cpp:1431:    http_server.resource["^/serverinfo$"]["GET"] = serverinfo<web::HTTP>;
+upstream/master:src/nvhttp.cpp:1432:    http_server.resource["^/pair$"]["GET"] = pairing::pair_http;
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" ls-tree -r --name-only upstream/master src/upnp.cpp src/nat_discovery.cpp src/usb_stream_tunnel.cpp src/file_mapping src/file_transfer src/clipboard_http.cpp src/rtsp.cpp src/stream.cpp
+src/clipboard_http.cpp
+src/file_mapping/config_http.cpp
+src/file_mapping/config_http.h
+src/file_mapping/file_mapping.cpp
+src/file_mapping/file_mapping.h
+src/file_mapping/file_mapping_base64.h
+src/file_mapping/file_mapping_config.cpp
+src/file_mapping/file_mapping_config.h
+src/file_mapping/file_mapping_http.cpp
+src/file_mapping/file_mapping_http.h
+src/file_mapping/file_mapping_operations.cpp
+src/file_mapping/file_mapping_operations.h
+src/file_mapping/file_mapping_rpc.cpp
+src/file_mapping/file_mapping_rpc.h
+src/file_mapping/file_mapping_store.cpp
+src/file_mapping/file_mapping_store.h
+src/file_mapping/file_mapping_token.cpp
+src/file_mapping/file_mapping_token.h
+src/file_mapping/file_mapping_ws.cpp
+src/file_mapping/file_mapping_ws.h
+src/file_mapping/file_mapping_ws_server.cpp
+src/file_mapping/file_mapping_ws_server.h
+src/file_mapping/file_mapping_ws_session.cpp
+src/file_mapping/file_mapping_ws_session.h
+src/file_mapping/service.cpp
+src/file_mapping/service.h
+src/file_transfer/file_transfer.cpp
+src/file_transfer/file_transfer.h
+src/file_transfer/file_transfer_http.cpp
+src/file_transfer/file_transfer_http.h
+src/file_transfer/file_transfer_pull.cpp
+src/file_transfer/file_transfer_pull.h
+src/nat_discovery.cpp
+src/rtsp.cpp
+src/stream.cpp
+src/upnp.cpp
+src/usb_stream_tunnel.cpp
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E OPTIONS|ANNOUNCE|SETUP|PLAY|TEARDOWN|GET_PARAMETER upstream/master -- src/rtsp.cpp
+upstream/master:src/rtsp.cpp:1373:    // is optimistic: the client's capability is not visible until ANNOUNCE, so
+upstream/master:src/rtsp.cpp:1502:        BOOST_LOG(info) << "Ignoring microphone SETUP while microphone streaming is disabled"sv;
+upstream/master:src/rtsp.cpp:1541:   * The X-SS-Dynamic-HDR response option chain. Both the first ANNOUNCE and
+upstream/master:src/rtsp.cpp:1643:    // GameStream 的 DESCRIBE、SETUP、ANNOUNCE 和 PLAY 会使用不同连接，
+upstream/master:src/rtsp.cpp:1644:    // 因此启动票据需要在握手期间保持可认领。重复 ANNOUNCE 只作为幂等重试，
+upstream/master:src/rtsp.cpp:1648:        BOOST_LOG(debug) << "Ignoring duplicate ANNOUNCE for launch session "sv << session.id;
+upstream/master:src/rtsp.cpp:1661:        BOOST_LOG(warning) << "Rejecting ANNOUNCE reconfiguration for active launch session "sv << session.id;
+upstream/master:src/rtsp.cpp:1727:    // section 10.3 (RTSP 1.0); RFC 7826 Appendix I.1 removes ANNOUNCE.
+upstream/master:src/rtsp.cpp:1858:          // so reject the ANNOUNCE explicitly to force the client to retry
+upstream/master:src/rtsp.cpp:2140:      if (auto it = session.env.find("SUNSHINE_CLIENT_DISPLAY_NAME"); it != session.env.end()) {
+upstream/master:src/rtsp.cpp:2231:    // client's report arrived with this ANNOUNCE; the verdict rides back in
+upstream/master:src/rtsp.cpp:2388:    server.map("OPTIONS"sv, &cmd_option);
+upstream/master:src/rtsp.cpp:2390:    server.map("SETUP"sv, &cmd_setup);
+upstream/master:src/rtsp.cpp:2391:    server.map("ANNOUNCE"sv, &cmd_announce);
+upstream/master:src/rtsp.cpp:2392:    server.map("PLAY"sv, &cmd_play);
+upstream/master:src/rtsp.cpp:2395:    if (server.bind(net::af_from_enum_string(config::sunshine.address_family), net::map_port(rtsp_stream::RTSP_SETUP_PORT), ec)) {
+upstream/master:src/rtsp.cpp:2396:      BOOST_LOG(fatal) << "Couldn't bind RTSP server to port ["sv << net::map_port(rtsp_stream::RTSP_SETUP_PORT) << "], " << ec.message();
+

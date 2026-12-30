@@ -1,0 +1,363 @@
+0.9-A 主机 M4 显示 取证（基准 upstream/master 43f2f41c410fe2fb4515b12f64e571ae959dfd79）
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E enum class|no_operation|ensure_active|ensure_primary|ensure_only_display|ensure_secondary|automatic|manual|display_off upstream/master -- src/display_device/parsed_config.h src/display_device/parsed_config.cpp
+upstream/master:src/display_device/parsed_config.cpp:183:        case parsed_config_t::resolution_change_e::automatic: {
+upstream/master:src/display_device/parsed_config.cpp:185:            BOOST_LOG(warning) << "Sunshine is configured to change resolution automatically, but the \"Optimize game settings\" is not set in the client! Resolution will not be changed.";
+upstream/master:src/display_device/parsed_config.cpp:204:        case parsed_config_t::resolution_change_e::manual: {
+upstream/master:src/display_device/parsed_config.cpp:206:            BOOST_LOG(warning) << "Sunshine is configured to change resolution manually, but the \"Optimize game settings\" is not set in the client! Resolution will not be changed.";
+upstream/master:src/display_device/parsed_config.cpp:210:            if (!parse_resolution_string(config.manual_resolution, parsed_config.resolution)) {
+upstream/master:src/display_device/parsed_config.cpp:211:              BOOST_LOG(error) << "Failed to parse manual resolution string!";
+upstream/master:src/display_device/parsed_config.cpp:222:        case parsed_config_t::resolution_change_e::no_operation:
+upstream/master:src/display_device/parsed_config.cpp:250:        case parsed_config_t::refresh_rate_change_e::automatic: {
+upstream/master:src/display_device/parsed_config.cpp:260:        case parsed_config_t::refresh_rate_change_e::manual: {
+upstream/master:src/display_device/parsed_config.cpp:261:          if (!parse_refresh_rate_string(config.manual_refresh_rate, parsed_config.refresh_rate)) {
+upstream/master:src/display_device/parsed_config.cpp:262:            BOOST_LOG(error) << "Failed to parse manual refresh rate string!";
+upstream/master:src/display_device/parsed_config.cpp:272:        case parsed_config_t::refresh_rate_change_e::no_operation:
+upstream/master:src/display_device/parsed_config.cpp:298:        case parsed_config_t::hdr_prep_e::automatic:
+upstream/master:src/display_device/parsed_config.cpp:303:        case parsed_config_t::hdr_prep_e::no_operation:
+upstream/master:src/display_device/parsed_config.cpp:316:     * instead of named strings (e.g. "1" instead of "automatic").
+upstream/master:src/display_device/parsed_config.cpp:344:        case device_prep_e::no_operation:
+upstream/master:src/display_device/parsed_config.cpp:345:        case device_prep_e::ensure_active:
+upstream/master:src/display_device/parsed_config.cpp:346:        case device_prep_e::ensure_primary:
+upstream/master:src/display_device/parsed_config.cpp:347:        case device_prep_e::ensure_only_display:
+upstream/master:src/display_device/parsed_config.cpp:348:        case device_prep_e::ensure_secondary:
+upstream/master:src/display_device/parsed_config.cpp:461:    _CONVERT_(no_operation);
+upstream/master:src/display_device/parsed_config.cpp:462:    _CONVERT_(ensure_active);
+upstream/master:src/display_device/parsed_config.cpp:463:    _CONVERT_(ensure_primary);
+upstream/master:src/display_device/parsed_config.cpp:464:    _CONVERT_(ensure_only_display);
+upstream/master:src/display_device/parsed_config.cpp:465:    _CONVERT_(ensure_secondary);
+upstream/master:src/display_device/parsed_config.cpp:467:    return numeric_enum_fallback(value, 4, static_cast<int>(parsed_config_t::device_prep_e::no_operation));
+upstream/master:src/display_device/parsed_config.cpp:475:    _CONVERT_(no_operation);
+upstream/master:src/display_device/parsed_config.cpp:476:    _CONVERT_(automatic);
+upstream/master:src/display_device/parsed_config.cpp:477:    _CONVERT_(manual);
+upstream/master:src/display_device/parsed_config.cpp:479:    return numeric_enum_fallback(value, 2, static_cast<int>(parsed_config_t::resolution_change_e::no_operation));
+upstream/master:src/display_device/parsed_config.cpp:487:    _CONVERT_(no_operation);
+upstream/master:src/display_device/parsed_config.cpp:488:    _CONVERT_(automatic);
+upstream/master:src/display_device/parsed_config.cpp:489:    _CONVERT_(manual);
+upstream/master:src/display_device/parsed_config.cpp:491:    return numeric_enum_fallback(value, 2, static_cast<int>(parsed_config_t::refresh_rate_change_e::no_operation));
+upstream/master:src/display_device/parsed_config.cpp:499:    _CONVERT_(no_operation);
+upstream/master:src/display_device/parsed_config.cpp:500:    _CONVERT_(automatic);
+upstream/master:src/display_device/parsed_config.cpp:502:    return numeric_enum_fallback(value, 1, static_cast<int>(parsed_config_t::hdr_prep_e::no_operation));
+upstream/master:src/display_device/parsed_config.cpp:510:    _CONVERT_(no_operation);
+upstream/master:src/display_device/parsed_config.cpp:513:    _CONVERT_(display_off);
+upstream/master:src/display_device/parsed_config.cpp:515:    return numeric_enum_fallback(value, 3, static_cast<int>(parsed_config_t::vdd_prep_e::no_operation));
+upstream/master:src/display_device/parsed_config.cpp:521:      case device_prep_e::no_operation:
+upstream/master:src/display_device/parsed_config.cpp:522:        return vdd_prep_e::no_operation;
+upstream/master:src/display_device/parsed_config.cpp:523:      case device_prep_e::ensure_active:
+upstream/master:src/display_device/parsed_config.cpp:524:        return vdd_prep_e::no_operation;  // VDD is always active when created
+upstream/master:src/display_device/parsed_config.cpp:525:      case device_prep_e::ensure_primary:
+upstream/master:src/display_device/parsed_config.cpp:527:      case device_prep_e::ensure_secondary:
+upstream/master:src/display_device/parsed_config.cpp:529:      case device_prep_e::ensure_only_display:
+upstream/master:src/display_device/parsed_config.cpp:530:        return vdd_prep_e::display_off;
+upstream/master:src/display_device/parsed_config.cpp:532:        return vdd_prep_e::no_operation;
+upstream/master:src/display_device/parsed_config.cpp:539:      case device_prep_e::ensure_secondary:
+upstream/master:src/display_device/parsed_config.cpp:540:        return device_prep_e::ensure_active;  // In physical mode, activate as secondary
+upstream/master:src/display_device/parsed_config.cpp:584:      parsed_config.vdd_prep = parsed_config_t::vdd_prep_e::no_operation;
+upstream/master:src/display_device/parsed_config.h:27:    enum class device_prep_e : int {
+upstream/master:src/display_device/parsed_config.h:28:      no_operation, /**< Do not change display topology; resolution, refresh rate, and HDR are controlled by their own options. */
+upstream/master:src/display_device/parsed_config.h:29:      ensure_active, /**< Activate the device if needed. */
+upstream/master:src/display_device/parsed_config.h:30:      ensure_primary, /**< Activate the device if needed and make it a primary display. */
+upstream/master:src/display_device/parsed_config.h:31:      ensure_only_display, /**< Deactivate other displays and turn on the specified one only. */
+upstream/master:src/display_device/parsed_config.h:32:      ensure_secondary /**< Stream on the display as a secondary (extended) display. In VDD mode, physical stays primary + VDD secondary when a physical display exists; headless VDD is the sole display. */
+upstream/master:src/display_device/parsed_config.h:44:     * const int device_prep = device_prep_from_view("ensure_only_display");
+upstream/master:src/display_device/parsed_config.h:53:    enum class resolution_change_e : int {
+upstream/master:src/display_device/parsed_config.h:54:      no_operation, /**< Keep the current resolution. */
+upstream/master:src/display_device/parsed_config.h:55:      automatic, /**< Set the resolution to the one received from the client if the "Optimize game settings" option is also enabled in the client. */
+upstream/master:src/display_device/parsed_config.h:56:      manual /**< User has to specify the resolution ("Optimize game settings" option must be enabled in the client). */
+upstream/master:src/display_device/parsed_config.h:68:     * const int resolution_change = resolution_change_from_view("manual");
+upstream/master:src/display_device/parsed_config.h:77:    enum class refresh_rate_change_e : int {
+upstream/master:src/display_device/parsed_config.h:78:      no_operation, /**< Keep the current refresh rate. */
+upstream/master:src/display_device/parsed_config.h:79:      automatic, /**< Set the refresh rate to the FPS value received from the client. */
+upstream/master:src/display_device/parsed_config.h:80:      manual /**< User has to specify the refresh rate. */
+upstream/master:src/display_device/parsed_config.h:92:     * const int refresh_rate_change = refresh_rate_change_from_view("manual");
+upstream/master:src/display_device/parsed_config.h:101:    enum class hdr_prep_e : int {
+upstream/master:src/display_device/parsed_config.h:102:      no_operation, /**< User has to switch the HDR state manually */
+upstream/master:src/display_device/parsed_config.h:103:      automatic /**< Switch HDR state based on the session settings and if display supports it. */
+upstream/master:src/display_device/parsed_config.h:115:     * const int hdr_prep = hdr_prep_from_view("automatic");
+upstream/master:src/display_device/parsed_config.h:123:     * @note In VDD mode, topology changes are handled by Windows automatically when displays are added/removed,
+upstream/master:src/display_device/parsed_config.h:126:    enum class vdd_prep_e : int {
+upstream/master:src/display_device/parsed_config.h:127:      no_operation, /**< Do nothing to physical displays. */
+upstream/master:src/display_device/parsed_config.h:130:      display_off /**< Turn off physical displays, only VDD remains active. */
+upstream/master:src/display_device/parsed_config.h:142:     * const int vdd_prep = vdd_prep_from_view("display_off");
+upstream/master:src/display_device/parsed_config.h:160:    std::string device_id; /**< Device id manually provided by the user via config. */
+upstream/master:src/display_device/parsed_config.h:178:    enum class target_e {
+upstream/master:src/display_device/parsed_config.h:191:      return enabled && target == target_e::vdd && device_prep == parsed_config_t::device_prep_e::ensure_only_display;
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E "(display_device_prep|resolution_change|manual_resolution|refresh_rate_change|manual_refresh_rate|hdr_prep|output_name|vdd_keep_enabled|vdd_headless_create|vdd_reuse|vdd_vulkan_hdr_bridge|vdd_privacy_screen|vdd_privacy_image)" upstream/master -- src/config.cpp
+upstream/master:src/config.cpp:845:    if (std::string_view(begin, end_name) == "vdd_privacy_image" && *begin_val == '"') {
+upstream/master:src/config.cpp:874:    if (key == "vdd_privacy_image" && (value.starts_with('[') || value.find('#') != std::string::npos)) {
+upstream/master:src/config.cpp:1486:    string_f(vars, "output_name", video.output_name);
+upstream/master:src/config.cpp:1509:    int_f(vars, "display_device_prep", video.display_device_prep, display_device::parsed_config_t::device_prep_from_view);
+upstream/master:src/config.cpp:1510:    int_f(vars, "resolution_change", video.resolution_change, display_device::parsed_config_t::resolution_change_from_view);
+upstream/master:src/config.cpp:1511:    string_f(vars, "manual_resolution", video.manual_resolution);
+upstream/master:src/config.cpp:1512:    int_f(vars, "refresh_rate_change", video.refresh_rate_change, display_device::parsed_config_t::refresh_rate_change_from_view);
+upstream/master:src/config.cpp:1513:    string_f(vars, "manual_refresh_rate", video.manual_refresh_rate);
+upstream/master:src/config.cpp:1514:    int_f(vars, "hdr_prep", video.hdr_prep, display_device::parsed_config_t::hdr_prep_from_view);
+upstream/master:src/config.cpp:1549:    bool_f(vars, "vdd_keep_enabled", video.vdd_keep_enabled);
+upstream/master:src/config.cpp:1550:    bool_f(vars, "vdd_headless_create", video.vdd_headless_create_enabled);
+upstream/master:src/config.cpp:1551:    bool_f(vars, "vdd_reuse", video.vdd_reuse);
+upstream/master:src/config.cpp:1552:    bool_f(vars, "vdd_vulkan_hdr_bridge", video.vdd_vulkan_hdr_bridge);
+upstream/master:src/config.cpp:1553:    bool_f(vars, "vdd_privacy_screen", video.vdd_privacy_screen);
+upstream/master:src/config.cpp:1554:    string_f(vars, "vdd_privacy_image", video.vdd_privacy_image);
+upstream/master:src/config.cpp:2262:          "vdd_keep_enabled",  // 由系统托盘控制，不通过Web UI修改
+upstream/master:src/config.cpp:2263:          "vdd_headless_create",  // 由系统托盘控制，不通过Web UI修改
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E /displays|display-scale|rotate-display upstream/master -- src/nvhttp.cpp
+upstream/master:src/nvhttp.cpp:1355:    https_server.resource["^/displays$"]["GET"] = display_control::get_displays;
+upstream/master:src/nvhttp.cpp:1356:    https_server.resource["^/display-scale-options$"]["GET"] = display_scale::get_options;
+upstream/master:src/nvhttp.cpp:1357:    https_server.resource["^/display-scale$"]["POST"] = display_scale::set;
+upstream/master:src/nvhttp.cpp:1358:    https_server.resource["^/rotate-display$"]["GET"] = display_control::rotate;
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" ls-tree -r --name-only upstream/master src/display_device src/platform/windows/display_device src/platform/windows/display_vdd.cpp src/platform/windows/display_cursor.cpp src/platform/windows/privacy_screen.cpp
+src/display_device/bounded_call.h
+src/display_device/color_profile.cpp
+src/display_device/color_profile.h
+src/display_device/display_device.h
+src/display_device/parsed_config.cpp
+src/display_device/parsed_config.h
+src/display_device/physical_screen_mode.h
+src/display_device/privacy_session.h
+src/display_device/session.cpp
+src/display_device/session.h
+src/display_device/settings.cpp
+src/display_device/settings.h
+src/display_device/to_string.cpp
+src/display_device/to_string.h
+src/display_device/vdd_capability.cpp
+src/display_device/vdd_capability.h
+src/display_device/vdd_control_ioctl.h
+src/display_device/vdd_ioctl.cpp
+src/display_device/vdd_ioctl.h
+src/display_device/vdd_mode_list.h
+src/display_device/vdd_settings.cpp
+src/display_device/vdd_settings.h
+src/display_device/vdd_unreachable.h
+src/display_device/vdd_utils.cpp
+src/display_device/vdd_utils.h
+src/platform/windows/display_cursor.cpp
+src/platform/windows/display_device/color_profile.cpp
+src/platform/windows/display_device/color_profile.h
+src/platform/windows/display_device/device_hdr_states.cpp
+src/platform/windows/display_device/device_modes.cpp
+src/platform/windows/display_device/device_topology.cpp
+src/platform/windows/display_device/display_scale_steps.h
+src/platform/windows/display_device/general_functions.cpp
+src/platform/windows/display_device/hdr_state_api.h
+src/platform/windows/display_device/session_listener.cpp
+src/platform/windows/display_device/session_listener.h
+src/platform/windows/display_device/settings.cpp
+src/platform/windows/display_device/settings_restore.cpp
+src/platform/windows/display_device/settings_restore.h
+src/platform/windows/display_device/settings_topology.cpp
+src/platform/windows/display_device/settings_topology.h
+src/platform/windows/display_device/windows_utils.cpp
+src/platform/windows/display_device/windows_utils.h
+src/platform/windows/display_vdd.cpp
+src/platform/windows/privacy_screen.cpp
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E restore|apply|hdr|topology|ensure_only_display|display_off|settings_restore upstream/master -- src/display_device/session.cpp src/platform/windows/display_device/settings_restore.cpp
+upstream/master:src/display_device/session.cpp:13:#include "src/hdr/session_target.h"
+upstream/master:src/display_device/session.cpp:19:  #include "src/platform/windows/display_device/settings_topology.h"
+upstream/master:src/display_device/session.cpp:21:  #include "src/platform/windows/vulkan_hdr_bridge_session.h"
+upstream/master:src/display_device/session.cpp:145:    platf::vulkan_hdr_bridge::shutdown_cleanup();
+upstream/master:src/display_device/session.cpp:157:      if (session.pending_restore_ && session.settings.load_privacy_baseline()) return;
+upstream/master:src/display_device/session.cpp:174:    platf::vulkan_hdr_bridge::startup_cleanup();
+upstream/master:src/display_device/session.cpp:189:    else if (!run_bounded([] { session_t::get().restore_state(); }, recovery_wait)) {
+upstream/master:src/display_device/session.cpp:212:    pending_restore_ = false;
+upstream/master:src/display_device/session.cpp:300:     * @param hdr_brightness hdr_brightness_t.
+upstream/master:src/display_device/session.cpp:305:    try_recover_vdd_device(const std::string &client_id, const std::string &client_name, const vdd_utils::hdr_brightness_t &hdr_brightness, std::string &device_zako) {
+upstream/master:src/display_device/session.cpp:315:        if (!vdd_utils::create_vdd_monitor(vdd_identifier, hdr_brightness, physical_size)) {
+upstream/master:src/display_device/session.cpp:338:    make_apply_configure_result(settings_t::apply_result_t apply_result) {
+upstream/master:src/display_device/session.cpp:340:      using apply_result_e = settings_t::apply_result_t::result_e;
+upstream/master:src/display_device/session.cpp:345:      switch (apply_result.result) {
+upstream/master:src/display_device/session.cpp:346:        case apply_result_e::success:
+upstream/master:src/display_device/session.cpp:350:        case apply_result_e::topology_fail:
+upstream/master:src/display_device/session.cpp:351:          result = configure_result_e::topology_fail;
+upstream/master:src/display_device/session.cpp:354:        case apply_result_e::primary_display_fail:
+upstream/master:src/display_device/session.cpp:358:        case apply_result_e::modes_fail:
+upstream/master:src/display_device/session.cpp:362:        case apply_result_e::hdr_states_fail:
+upstream/master:src/display_device/session.cpp:363:          result = configure_result_e::hdr_states_fail;
+upstream/master:src/display_device/session.cpp:366:        case apply_result_e::color_profile_fail:
+upstream/master:src/display_device/session.cpp:367:          result = configure_result_e::hdr_states_fail;
+upstream/master:src/display_device/session.cpp:370:        case apply_result_e::file_save_fail:
+upstream/master:src/display_device/session.cpp:374:        case apply_result_e::revert_fail:
+upstream/master:src/display_device/session.cpp:380:      return { result, apply_result.get_error_message(), hint };
+upstream/master:src/display_device/session.cpp:386:  session_t::apply_vdd_display_stage(const parsed_config_t &config,
+upstream/master:src/display_device/session.cpp:389:        !vdd_utils::apply_vdd_prep(config.device_id, config.vdd_prep, pre_vdd_devices)) {
+upstream/master:src/display_device/session.cpp:390:      return vdd_stage_result_e::topology_failed;
+upstream/master:src/display_device/session.cpp:406:    if (config.change_hdr_state && !vdd_utils::set_hdr_state(false)) {
+upstream/master:src/display_device/session.cpp:409:      vdd_utils::set_hdr_state(false);
+upstream/master:src/display_device/session.cpp:423:        // Rebuilding a live VDD would expose an unprotected topology mid-session.
+upstream/master:src/display_device/session.cpp:427:      restore_state_impl();
+upstream/master:src/display_device/session.cpp:429:    else if (pending_restore_ && settings.load_privacy_baseline()) {
+upstream/master:src/display_device/session.cpp:430:      restore_state_impl();
+upstream/master:src/display_device/session.cpp:432:    if (pending_restore_ && settings.load_privacy_baseline()) {
+upstream/master:src/display_device/session.cpp:434:        "Windows has not restored the previous physical display layout.",
+upstream/master:src/display_device/session.cpp:453:      restore_state_impl(revert_reason_e::config_cleanup);
+upstream/master:src/display_device/session.cpp:469:                                   parsed_config->device_prep == parsed_config_t::device_prep_e::ensure_only_display;
+upstream/master:src/display_device/session.cpp:471:    const bool protect_topology = privacy_requested || session.physical_screen_mode == physical_screen_mode_e::off;
+upstream/master:src/display_device/session.cpp:472:    if (protect_topology && (rdp_session_active || config.capture_target == "window" || settings.is_changing_settings_going_to_fail())) {
+upstream/master:src/display_device/session.cpp:504:    const bool vulkan_hdr_bridge_requested =
+upstream/master:src/display_device/session.cpp:506:      display_prepared_for_hdr(config, session) && config.vdd_vulkan_hdr_bridge;
+upstream/master:src/display_device/session.cpp:509:      parsed_config->vdd_prep == parsed_config_t::vdd_prep_e::display_off;
+upstream/master:src/display_device/session.cpp:515:      if (protect_topology) {
+upstream/master:src/display_device/session.cpp:529:      if (pending_restore_ && settings.has_persistent_data()) {
+upstream/master:src/display_device/session.cpp:536:        BOOST_LOG(debug) << "VDD already exists, skipping initial topology save (topology may be corrupted)";
+upstream/master:src/display_device/session.cpp:539:        pending_vdd_.initial_topology = get_current_topology();
+upstream/master:src/display_device/session.cpp:540:        BOOST_LOG(debug) << "Pre-saved initial topology before VDD creation: " << to_string(*pending_vdd_.initial_topology);
+upstream/master:src/display_device/session.cpp:563:        restore_state_impl(revert_reason_e::config_cleanup);
+upstream/master:src/display_device/session.cpp:583:      BOOST_LOG(info) << "[Display] SYSTEM RDP session: VDD is ready; skipping topology and display-setting changes";
+upstream/master:src/display_device/session.cpp:595:    if (protect_topology && should_defer_display_settings) {
+upstream/master:src/display_device/session.cpp:596:      restore_state_impl(revert_reason_e::config_cleanup);
+upstream/master:src/display_device/session.cpp:604:                           enable_hdr = session.enable_hdr,
+upstream/master:src/display_device/session.cpp:605:                           hdr_target_source = session.hdr_target_source,
+upstream/master:src/display_device/session.cpp:606:                           hdr_capabilities = session.hdr_capabilities,
+upstream/master:src/display_device/session.cpp:607:                           initial_topology = pending_vdd_.initial_topology,
+upstream/master:src/display_device/session.cpp:610:                           vulkan_hdr_bridge_requested]() {
+upstream/master:src/display_device/session.cpp:619:        retry_session.enable_hdr = enable_hdr;
+upstream/master:src/display_device/session.cpp:621:        retry_session.hdr_target_source = hdr_target_source;
+upstream/master:src/display_device/session.cpp:625:        retry_session.hdr_capabilities = hdr_capabilities;
+upstream/master:src/display_device/session.cpp:634:            if (!hdr::apply_vdd_calibration(retry_session, config_copy.device_id)) {
+upstream/master:src/display_device/session.cpp:635:              BOOST_LOG(warning) << "[Display Deferred Retry] Could not restore the client HDR calibration; reconnect to retry";
+upstream/master:src/display_device/session.cpp:638:          BOOST_LOG(debug) << "[Display Deferred Retry] Skipping topology changes for an active session";
+upstream/master:src/display_device/session.cpp:643:          const auto vdd_stage_result = apply_vdd_display_stage(config_copy, pre_vdd_devices);
+upstream/master:src/display_device/session.cpp:648:          if (vdd_stage_result == vdd_stage_result_e::topology_failed) {
+upstream/master:src/display_device/session.cpp:649:            BOOST_LOG(warning) << "[Display Deferred Retry] The VDD topology change is still unavailable; retrying without tearing down the active monitor";
+upstream/master:src/display_device/session.cpp:654:        if (!settings.apply_config(config_copy, retry_session, initial_topology)) {
+upstream/master:src/display_device/session.cpp:658:          restore_state_impl(revert_reason_e::config_cleanup);
+upstream/master:src/display_device/session.cpp:662:        else if (vulkan_hdr_bridge_requested) {
+upstream/master:src/display_device/session.cpp:663:          if (!platf::vulkan_hdr_bridge::enable_for_vdd_hdr_session()) {
+upstream/master:src/display_device/session.cpp:668:          platf::vulkan_hdr_bridge::disable();
+upstream/master:src/display_device/session.cpp:689:      const auto vdd_stage_result = apply_vdd_display_stage(*parsed_config, pending_vdd_.pre_vdd_devices);
+upstream/master:src/display_device/session.cpp:690:      if (vdd_stage_result == vdd_stage_result_e::topology_failed) {
+upstream/master:src/display_device/session.cpp:691:        restore_state_impl(revert_reason_e::config_cleanup);
+upstream/master:src/display_device/session.cpp:693:          configure_result_t::result_e::topology_fail,
+upstream/master:src/display_device/session.cpp:694:          "Sunshine could not apply the requested virtual display topology.",
+upstream/master:src/display_device/session.cpp:700:        restore_state_impl(revert_reason_e::config_cleanup);
+upstream/master:src/display_device/session.cpp:709:    const auto apply_result = settings.apply_config(*parsed_config, session, pending_vdd_.initial_topology);
+upstream/master:src/display_device/session.cpp:710:    if (apply_result) {
+upstream/master:src/display_device/session.cpp:711:      auto result = make_apply_configure_result(apply_result);
+upstream/master:src/display_device/session.cpp:715:      if (protect_topology) {
+upstream/master:src/display_device/session.cpp:718:            get_current_topology() != active_topology_t { { parsed_config->device_id } }) {
+upstream/master:src/display_device/session.cpp:719:          restore_state_impl(revert_reason_e::config_cleanup);
+upstream/master:src/display_device/session.cpp:720:          return { configure_result_t::result_e::topology_fail,
+upstream/master:src/display_device/session.cpp:726:          restore_state_impl(revert_reason_e::config_cleanup);
+upstream/master:src/display_device/session.cpp:732:      if (vulkan_hdr_bridge_requested) {
+upstream/master:src/display_device/session.cpp:733:        if (!platf::vulkan_hdr_bridge::enable_for_vdd_hdr_session()) {
+upstream/master:src/display_device/session.cpp:738:        platf::vulkan_hdr_bridge::disable();
+upstream/master:src/display_device/session.cpp:744:    auto configure_result = make_apply_configure_result(apply_result);
+upstream/master:src/display_device/session.cpp:745:    if (apply_result.result == settings_t::apply_result_t::result_e::modes_fail ||
+upstream/master:src/display_device/session.cpp:746:        apply_result.result == settings_t::apply_result_t::result_e::hdr_states_fail) {
+upstream/master:src/display_device/session.cpp:752:    restore_state_impl(revert_reason_e::config_cleanup);
+upstream/master:src/display_device/session.cpp:763:        if (privacy_.owns(generation)) restore_state_impl();
+upstream/master:src/display_device/session.cpp:794:        restore_state_impl(reason);
+upstream/master:src/display_device/session.cpp:810:      // An explicit choice must establish (or join) a verified VDD topology.
+upstream/master:src/display_device/session.cpp:831:    return vdd_utils::create_vdd_monitor(vdd_identifier, vdd_utils::hdr_brightness_t { 1000.0f, 0.001f, 1000.0f }, physical_size);
+upstream/master:src/display_device/session.cpp:844:    current_vdd_hdr_brightness.reset();
+upstream/master:src/display_device/session.cpp:913:    const vdd_utils::hdr_brightness_t hdr_brightness {
+upstream/master:src/display_device/session.cpp:914:      session.hdr_capabilities.max_nits,
+upstream/master:src/display_device/session.cpp:915:      session.hdr_capabilities.min_nits,
+upstream/master:src/display_device/session.cpp:916:      session.hdr_capabilities.max_full_frame_nits
+upstream/master:src/display_device/session.cpp:918:    BOOST_LOG(info) << "VDD HDR luminance source: " << hdr::to_string(session.hdr_target_source)
+upstream/master:src/display_device/session.cpp:919:                    << " [max=" << hdr_brightness.max_nits
+upstream/master:src/display_device/session.cpp:920:                    << ", min=" << hdr_brightness.min_nits
+upstream/master:src/display_device/session.cpp:921:                    << ", max-full-frame=" << hdr_brightness.max_full_nits << "]";
+upstream/master:src/display_device/session.cpp:942:    const bool hdr_capabilities_changed = !current_vdd_hdr_brightness ||
+upstream/master:src/display_device/session.cpp:943:                                          (session.hdr_target_source == hdr::target_source_e::client_report ?
+upstream/master:src/display_device/session.cpp:944:                                              !current_vdd_hdr_brightness->nearly_equal(hdr_brightness) :
+upstream/master:src/display_device/session.cpp:945:                                              *current_vdd_hdr_brightness != hdr_brightness);
+upstream/master:src/display_device/session.cpp:950:    if (!device_zako.empty() && (identity_changed || hdr_capabilities_changed)) {
+upstream/master:src/display_device/session.cpp:953:                      << ", HDR capabilities changed: " << hdr_capabilities_changed << ")";
+upstream/master:src/display_device/session.cpp:961:        settings.remove_vdd_from_initial_topology(old_vdd_id);
+upstream/master:src/display_device/session.cpp:1001:      if (!vdd_utils::create_vdd_monitor(vdd_identifier, hdr_brightness, physical_size)) {
+upstream/master:src/display_device/session.cpp:1019:      if (!try_recover_vdd_device(current_client_id, session.client_name, hdr_brightness, device_zako)) {
+upstream/master:src/display_device/session.cpp:1063:    current_vdd_hdr_brightness = hdr_brightness;
+upstream/master:src/display_device/session.cpp:1070:  session_t::restore_state(bool shutting_down) {
+upstream/master:src/display_device/session.cpp:1076:    restore_state_impl();
+upstream/master:src/display_device/session.cpp:1098:    // The live stream still owns this layout; dropping its restore baseline would strand it.
+upstream/master:src/display_device/session.cpp:1105:    // The restore path removes that baseline only after a successful revert.
+upstream/master:src/display_device/session.cpp:1107:      restore_state_impl(revert_reason_e::persistence_reset);
+upstream/master:src/display_device/session.cpp:1117:  session_t::restore_state_impl(revert_reason_e reason) {
+upstream/master:src/display_device/session.cpp:1123:    platf::vulkan_hdr_bridge::disable();
+upstream/master:src/display_device/session.cpp:1126:      // Removing it first can leave CCD with no active source from which to restore.
+upstream/master:src/display_device/session.cpp:1131:          const auto active = get_device_ids_from_topology(get_current_topology());
+upstream/master:src/display_device/session.cpp:1140:        pending_restore_ = true;
+upstream/master:src/display_device/session.cpp:1142:          if (!pending_restore_) return true;
+upstream/master:src/display_device/session.cpp:1144:          pending_restore_ = false;
+upstream/master:src/display_device/session.cpp:1210:    BOOST_LOG(debug) << "restore_state_impl 决策参数:"
+upstream/master:src/display_device/session.cpp:1216:    // 检查 apply_config 是否曾成功执行（persistent_data 是否存在）
+upstream/master:src/display_device/session.cpp:1219:    // 立即执行完整 restore
+upstream/master:src/display_device/session.cpp:1233:      // 判断3：无persistent_data - apply_config 从未执行成功（如锁屏中退出串流）
+upstream/master:src/display_device/session.cpp:1235:        BOOST_LOG(info) << "apply_config 未执行（无persistent_data），销毁VDD并跳过拓扑恢复";
+upstream/master:src/display_device/session.cpp:1257:    // 如果 apply_config 从未执行成功，拓扑从未被修改过，不需要恢复
+upstream/master:src/display_device/session.cpp:1259:      BOOST_LOG(info) << "apply_config 从未执行成功，跳过拓扑恢复";
+upstream/master:src/display_device/session.cpp:1278:      pending_restore_ = true;
+upstream/master:src/display_device/session.cpp:1282:        // Serialize the restore itself with configure_display. A successful unlock
+upstream/master:src/display_device/session.cpp:1285:        if (!pending_restore_) {
+upstream/master:src/display_device/session.cpp:1296:        start_polling_restore(reason);
+upstream/master:src/display_device/session.cpp:1302:  session_t::start_polling_restore(revert_reason_e reason) {
+upstream/master:src/display_device/session.cpp:1304:      if (!pending_restore_) return true;
+upstream/master:src/display_device/session.cpp:1307:        pending_restore_ = false;
+upstream/master:src/display_device/session.cpp:1313:        // Stop polling, but keep the pending layout for the next restore or reconfiguration.
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:5:#include "settings_restore.h"
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:13:     * @brief Keep snapshots that can be restored without changing the live topology.
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:16:    keep_live_settings(display_restore_state_t &data, const active_topology_t &current_topology, bool &data_modified) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:17:      const auto active_ids = get_device_ids_from_topology(current_topology);
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:18:      const bool removed_hdr = std::erase_if(data.original_hdr_states, [&](const auto &entry) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:22:      // A clone group shares a source mode. Only restore a group's modes if its
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:26:      for (const auto &group : current_topology) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:27:        const bool same_group = std::ranges::any_of(data.topology.modified, [&](const auto &saved_group) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:38:      if (removed_hdr || removed_modes) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:47:  display_restore_state_t::artwork_devices(device_info_map_t connected) const {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:49:    for (const auto &group : topology.initial) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:61:  display_restore_state_t::replace_vdd_id(const std::string &old_id, const std::string &new_id) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:64:    // Replace in initial topology
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:65:    for (auto &group : topology.initial) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:69:    // Replace in modified topology
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:70:    for (auto &group : topology.modified) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:75:    if (auto it = original_hdr_states.find(old_id); it != original_hdr_states.end()) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:76:      auto hdr_value = it->second;
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:77:      original_hdr_states.erase(it);
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:78:      original_hdr_states[new_id] = hdr_value;
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:89:  display_restore_result_t
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:90:  restore_display_settings(display_restore_state_t &data, const topology_pair_t &restore_topology, bool &data_modified) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:92:      // Earlier privacy snapshots also stored this in the working topology.
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:97:    const bool topology_changed = !is_topology_the_same(data.topology.initial, data.topology.modified);
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:98:    const bool restore_settings = !data.original_primary_display.empty() || !data.original_modes.empty() || !data.original_hdr_states.empty();
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:99:    if (!topology_changed && !restore_settings && data.privacy_primary.empty()) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:103:    display_restore_result_t result { get_current_topology(), {} };
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:104:    const auto switch_topology = [&](const active_topology_t &topology) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:105:      if (!set_topology(topology)) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:108:      result.newly_enabled_devices.merge(get_newly_enabled_devices_from_topology(result.active_topology, topology));
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:109:      result.active_topology = topology;
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:113:    const auto restore_primary = [](const std::string &id) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:125:    if (restore_settings) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:126:      const bool restore_working_layout = topology_changed && is_topology_valid(restore_topology.modified);
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:127:      if (!topology_changed) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:130:        if (result.active_topology.empty()) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:134:        keep_live_settings(data, result.active_topology, data_modified);
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:136:      else if (!restore_working_layout) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:137:        BOOST_LOG(warning) << "Modified topology invalid, skipping restoration of HDR and display modes";
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:138:        data.original_hdr_states.clear();
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:142:      else if (!switch_topology(restore_topology.modified)) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:143:        BOOST_LOG(error) << "Cannot switch to the topology to undo changes!";
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:147:      const auto restore = [&](auto &saved, auto setter, const char *label) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:162:        restore(data.original_hdr_states, set_hdr_states, "the HDR states");
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:163:        restore(data.original_modes, set_display_modes, "the display modes");
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:166:        if (restore_working_layout && !primary.empty() && get_device_ids_from_topology(result.active_topology).contains(primary)) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:167:          if (restore_primary(primary)) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:178:    if (topology_changed) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:179:      if (is_topology_valid(restore_topology.initial)) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:180:        BOOST_LOG(info) << "Changing display topology back to: " << to_string(restore_topology.initial);
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:181:        if (switch_topology(restore_topology.initial)) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:185:          BOOST_LOG(error) << "Failed to switch back to the initial topology!";
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:190:        BOOST_LOG(warning) << "Initial topology invalid (VDD may have been removed), keeping current topology";
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:193:    // The original primary may only become active after reinstating the initial topology.
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:194:    const bool privacy_restore = !data.privacy_primary.empty();
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:195:    auto &saved_primary = privacy_restore ? data.privacy_primary : data.original_primary_display;
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:197:        (!privacy_restore || get_device_ids_from_topology(restore_topology.initial).contains(saved_primary))) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:198:      const bool primary_active = get_device_ids_from_topology(result.active_topology).contains(saved_primary);
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:200:        BOOST_LOG(info) << "Skipping saved primary absent from the restored topology: " << saved_primary;
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:202:      else if (!restore_primary(saved_primary)) {
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:206:      // Keep privacy metadata until the caller finishes the full restore.
+upstream/master:src/platform/windows/display_device/settings_restore.cpp:207:      if (!privacy_restore) {
+

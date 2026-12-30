@@ -1,0 +1,165 @@
+0.9-A 客户端 界面项 取证（基准 moonlight-qt 15b25fa0d88ac56a11e81993f94edf4684930073）
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E SER_LANGUAGE|language = static_cast|SER_MDNS|enableMdns = settings|SER_RICHPRESENCE|richPresence = settings|SER_QUITAPPAFTER|quitAppAfter = settings HEAD -- app/settings/streamingpreferences.cpp
+HEAD:app/settings/streamingpreferences.cpp:31:#define SER_MDNS "mdns"
+HEAD:app/settings/streamingpreferences.cpp:32:#define SER_QUITAPPAFTER "quitAppAfter"
+HEAD:app/settings/streamingpreferences.cpp:40:#define SER_RICHPRESENCE "richpresence"
+HEAD:app/settings/streamingpreferences.cpp:53:#define SER_LANGUAGE "language"
+HEAD:app/settings/streamingpreferences.cpp:136:    enableMdns = settings.value(SER_MDNS, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:137:    quitAppAfter = settings.value(SER_QUITAPPAFTER, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:143:    richPresence = settings.value(SER_RICHPRESENCE, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:172:    language = static_cast<Language>(settings.value(SER_LANGUAGE,
+HEAD:app/settings/streamingpreferences.cpp:336:    settings.setValue(SER_MDNS, enableMdns);
+HEAD:app/settings/streamingpreferences.cpp:337:    settings.setValue(SER_QUITAPPAFTER, quitAppAfter);
+HEAD:app/settings/streamingpreferences.cpp:343:    settings.setValue(SER_RICHPRESENCE, richPresence);
+HEAD:app/settings/streamingpreferences.cpp:356:    settings.setValue(SER_LANGUAGE, static_cast<int>(language));
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" ls-tree -r --name-only HEAD app/gui app/backend app/cli
+app/backend/autoupdatechecker.cpp
+app/backend/autoupdatechecker.h
+app/backend/boxartmanager.cpp
+app/backend/boxartmanager.h
+app/backend/computermanager.cpp
+app/backend/computermanager.h
+app/backend/computerseeker.cpp
+app/backend/computerseeker.h
+app/backend/identitymanager.cpp
+app/backend/identitymanager.h
+app/backend/nvaddress.cpp
+app/backend/nvaddress.h
+app/backend/nvapp.cpp
+app/backend/nvapp.h
+app/backend/nvcomputer.cpp
+app/backend/nvcomputer.h
+app/backend/nvhttp.cpp
+app/backend/nvhttp.h
+app/backend/nvpairingmanager.cpp
+app/backend/nvpairingmanager.h
+app/backend/richpresencemanager.cpp
+app/backend/richpresencemanager.h
+app/backend/systemproperties.cpp
+app/backend/systemproperties.h
+app/cli/commandlineparser.cpp
+app/cli/commandlineparser.h
+app/cli/listapps.cpp
+app/cli/listapps.h
+app/cli/pair.cpp
+app/cli/pair.h
+app/cli/quitstream.cpp
+app/cli/quitstream.h
+app/cli/startstream.cpp
+app/cli/startstream.h
+app/gui/AppView.qml
+app/gui/AutoResizingComboBox.qml
+app/gui/CenteredGridView.qml
+app/gui/CliPair.qml
+app/gui/CliQuitStreamSegue.qml
+app/gui/CliStartStreamSegue.qml
+app/gui/ErrorMessageDialog.qml
+app/gui/GamepadMapper.qml
+app/gui/NavigableDialog.qml
+app/gui/NavigableItemDelegate.qml
+app/gui/NavigableMenu.qml
+app/gui/NavigableMenuItem.qml
+app/gui/NavigableMessageDialog.qml
+app/gui/NavigableToolButton.qml
+app/gui/PcView.qml
+app/gui/QuitSegue.qml
+app/gui/SettingsView.qml
+app/gui/StreamSegue.qml
+app/gui/appmodel.cpp
+app/gui/appmodel.h
+app/gui/computermodel.cpp
+app/gui/computermodel.h
+app/gui/main.qml
+app/gui/sdlgamepadkeynavigation.cpp
+app/gui/sdlgamepadkeynavigation.h
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E SettingsView|StackView|Settings|CheckBox|Slider|ComboBox HEAD -- app/gui/SettingsView.qml
+HEAD:app/gui/SettingsView.qml:13:    objectName: qsTr("Settings")
+HEAD:app/gui/SettingsView.qml:72:    StackView.onActivated: {
+HEAD:app/gui/SettingsView.qml:79:            resolutionComboBox.forceActiveFocus(Qt.TabFocus)
+HEAD:app/gui/SettingsView.qml:83:    StackView.onDeactivating: {
+HEAD:app/gui/SettingsView.qml:103:            id: basicSettingsGroupBox
+HEAD:app/gui/SettingsView.qml:106:            title: "<font color=\"skyblue\">" + qsTr("Basic Settings") + "</font>"
+HEAD:app/gui/SettingsView.qml:133:                    AutoResizingComboBox {
+HEAD:app/gui/SettingsView.qml:138:                            for (var j = 0; j < resolutionComboBox.count; j++) {
+HEAD:app/gui/SettingsView.qml:189:                                for (var j = 0; j < resolutionComboBox.count; j++) {
+HEAD:app/gui/SettingsView.qml:200:                            // load the saved width/height, and iterate through the ComboBox until a match is found
+HEAD:app/gui/SettingsView.qml:242:                        id: resolutionComboBox
+HEAD:app/gui/SettingsView.qml:322:                                resolutionComboBox.currentIndex = resolutionComboBox.lastIndexValue
+HEAD:app/gui/SettingsView.qml:360:                                        resolutionComboBox.currentIndex = i
+HEAD:app/gui/SettingsView.qml:361:                                        resolutionComboBox.updateBitrateForSelection()
+HEAD:app/gui/SettingsView.qml:364:                                        resolutionComboBox.recalculateWidth()
+HEAD:app/gui/SettingsView.qml:388:                                        placeholderText: resolutionListModel.get(resolutionComboBox.currentIndex).video_width
+HEAD:app/gui/SettingsView.qml:417:                                        placeholderText: resolutionListModel.get(resolutionComboBox.currentIndex).video_height
+HEAD:app/gui/SettingsView.qml:440:                    AutoResizingComboBox {
+HEAD:app/gui/SettingsView.qml:445:                            var selectedFps = parseInt(model.get(fpsComboBox.currentIndex).video_fps)
+HEAD:app/gui/SettingsView.qml:490:                                fpsComboBox.currentIndex = fpsComboBox.lastIndexValue
+HEAD:app/gui/SettingsView.qml:509:                                        fpsComboBox.currentIndex = i
+HEAD:app/gui/SettingsView.qml:510:                                        fpsComboBox.updateBitrateForSelection()
+HEAD:app/gui/SettingsView.qml:513:                                        fpsComboBox.recalculateWidth()
+HEAD:app/gui/SettingsView.qml:530:                                        placeholderText: fpsListModel.get(fpsComboBox.currentIndex).video_fps
+HEAD:app/gui/SettingsView.qml:648:                        id: fpsComboBox
+HEAD:app/gui/SettingsView.qml:683:                    Slider {
+HEAD:app/gui/SettingsView.qml:737:                AutoResizingComboBox {
+HEAD:app/gui/SettingsView.qml:791:                    id: windowModeComboBox
+HEAD:app/gui/SettingsView.qml:813:                    CheckBox {
+HEAD:app/gui/SettingsView.qml:829:                    CheckBox {
+HEAD:app/gui/SettingsView.qml:846:                CheckBox {
+HEAD:app/gui/SettingsView.qml:873:            id: audioSettingsGroupBox
+HEAD:app/gui/SettingsView.qml:876:            title: "<font color=\"skyblue\">" + qsTr("Audio Settings") + "</font>"
+HEAD:app/gui/SettingsView.qml:891:                AutoResizingComboBox {
+HEAD:app/gui/SettingsView.qml:906:                    id: audioComboBox
+HEAD:app/gui/SettingsView.qml:930:                CheckBox {
+HEAD:app/gui/SettingsView.qml:946:                CheckBox {
+HEAD:app/gui/SettingsView.qml:966:            id: hostSettingsGroupBox
+HEAD:app/gui/SettingsView.qml:969:            title: "<font color=\"skyblue\">" + qsTr("Host Settings") + "</font>"
+HEAD:app/gui/SettingsView.qml:976:                CheckBox {
+HEAD:app/gui/SettingsView.qml:977:                    id: optimizeGameSettingsCheck
+HEAD:app/gui/SettingsView.qml:987:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1006:            id: uiSettingsGroupBox
+HEAD:app/gui/SettingsView.qml:1009:            title: "<font color=\"skyblue\">" + qsTr("UI Settings") + "</font>"
+HEAD:app/gui/SettingsView.qml:1024:                AutoResizingComboBox {
+HEAD:app/gui/SettingsView.qml:1040:                    id: languageComboBox
+HEAD:app/gui/SettingsView.qml:1203:                AutoResizingComboBox {
+HEAD:app/gui/SettingsView.qml:1224:                    id: uiDisplayModeComboBox
+HEAD:app/gui/SettingsView.qml:1248:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1259:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1270:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1287:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1315:            id: inputSettingsGroupBox
+HEAD:app/gui/SettingsView.qml:1318:            title: "<font color=\"skyblue\">" + qsTr("Input Settings") + "</font>"
+HEAD:app/gui/SettingsView.qml:1325:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1348:                    CheckBox {
+HEAD:app/gui/SettingsView.qml:1363:                    AutoResizingComboBox {
+HEAD:app/gui/SettingsView.qml:1423:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1440:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1452:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1467:            id: gamepadSettingsGroupBox
+HEAD:app/gui/SettingsView.qml:1470:            title: "<font color=\"skyblue\">" + qsTr("Gamepad Settings") + "</font>"
+HEAD:app/gui/SettingsView.qml:1477:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1493:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1510:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1522:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1542:            id: advancedSettingsGroupBox
+HEAD:app/gui/SettingsView.qml:1545:            title: "<font color=\"skyblue\">" + qsTr("Advanced Settings") + "</font>"
+HEAD:app/gui/SettingsView.qml:1560:                AutoResizingComboBox {
+HEAD:app/gui/SettingsView.qml:1575:                    id: decoderComboBox
+HEAD:app/gui/SettingsView.qml:1608:                AutoResizingComboBox {
+HEAD:app/gui/SettingsView.qml:1628:                    id: codecComboBox
+HEAD:app/gui/SettingsView.qml:1666:                AutoResizingComboBox {
+HEAD:app/gui/SettingsView.qml:1685:                    id: rendererComboBox
+HEAD:app/gui/SettingsView.qml:1713:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1740:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1766:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1787:                CheckBox {
+HEAD:app/gui/SettingsView.qml:1798:                CheckBox {
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E AppView|GridView|CenteredGridView|appgrid|AppModel HEAD -- app/gui/AppView.qml app/gui/CenteredGridView.qml app/gui/main.qml
+HEAD:app/gui/AppView.qml:5:import AppModel 1.0
+HEAD:app/gui/AppView.qml:9:CenteredGridView {
+HEAD:app/gui/AppView.qml:11:    property AppModel appModel : createModel()
+HEAD:app/gui/AppView.qml:63:        var model = Qt.createQmlObject('import AppModel 1.0; AppModel {}', appGrid, '')
+HEAD:app/gui/CenteredGridView.qml:4:GridView {
+HEAD:app/gui/main.qml:18:    // a retranslate() because AppView breaks for some reason.
+

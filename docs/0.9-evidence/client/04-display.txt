@@ -1,0 +1,64 @@
+0.9-A 客户端 显示 取证（基准 moonlight-qt 15b25fa0d88ac56a11e81993f94edf4684930073）
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E WM_FULLSCREEN|WM_FULLSCREEN_DESKTOP|WM_WINDOWED|recommendedFullScreenMode|UI_WINDOWED|UI_MAXIMIZED|UI_FULLSCREEN|SER_FULLSCREEN|SER_KEEPAWAKE|keepAwake = settings HEAD -- app/settings/streamingpreferences.h app/settings/streamingpreferences.cpp
+HEAD:app/settings/streamingpreferences.cpp:20:#define SER_FULLSCREEN "fullscreen"
+HEAD:app/settings/streamingpreferences.cpp:52:#define SER_KEEPAWAKE "keepawake"
+HEAD:app/settings/streamingpreferences.cpp:112:    recommendedFullScreenMode = WindowMode::WM_FULLSCREEN_DESKTOP;
+HEAD:app/settings/streamingpreferences.cpp:118:        recommendedFullScreenMode = WindowMode::WM_FULLSCREEN_DESKTOP;
+HEAD:app/settings/streamingpreferences.cpp:121:        recommendedFullScreenMode = WindowMode::WM_FULLSCREEN;
+HEAD:app/settings/streamingpreferences.cpp:153:    keepAwake = settings.value(SER_KEEPAWAKE, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:167:                                                        static_cast<int>(settings.value(SER_FULLSCREEN, true).toBool() ?
+HEAD:app/settings/streamingpreferences.cpp:168:                                                                             recommendedFullScreenMode : WindowMode::WM_WINDOWED)).toInt());
+HEAD:app/settings/streamingpreferences.cpp:170:                                               static_cast<int>(settings.value(SER_STARTWINDOWED, true).toBool() ? UIDisplayMode::UI_WINDOWED
+HEAD:app/settings/streamingpreferences.cpp:171:                                                                                                                 : UIDisplayMode::UI_MAXIMIZED)).toInt());
+HEAD:app/settings/streamingpreferences.cpp:180:        if (windowMode == WindowMode::WM_FULLSCREEN) {
+HEAD:app/settings/streamingpreferences.cpp:181:            windowMode = WindowMode::WM_FULLSCREEN_DESKTOP;
+HEAD:app/settings/streamingpreferences.cpp:186:        if (windowMode == WindowMode::WM_FULLSCREEN && WMUtils::isRunningWayland() && !WMUtils::isGpuSlow()) {
+HEAD:app/settings/streamingpreferences.cpp:187:            windowMode = WindowMode::WM_FULLSCREEN_DESKTOP;
+HEAD:app/settings/streamingpreferences.cpp:364:    settings.setValue(SER_KEEPAWAKE, keepAwake);
+HEAD:app/settings/streamingpreferences.h:59:        WM_FULLSCREEN,
+HEAD:app/settings/streamingpreferences.h:60:        WM_FULLSCREEN_DESKTOP,
+HEAD:app/settings/streamingpreferences.h:61:        WM_WINDOWED
+HEAD:app/settings/streamingpreferences.h:67:        UI_WINDOWED,
+HEAD:app/settings/streamingpreferences.h:68:        UI_MAXIMIZED,
+HEAD:app/settings/streamingpreferences.h:69:        UI_FULLSCREEN
+HEAD:app/settings/streamingpreferences.h:149:    Q_PROPERTY(WindowMode recommendedFullScreenMode MEMBER recommendedFullScreenMode CONSTANT)
+HEAD:app/settings/streamingpreferences.h:197:    WindowMode recommendedFullScreenMode;
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E m_FullScreenFlag|SDL_WINDOW_FULLSCREEN|windowMode|m_IsFullScreen|SDL_GetWindowDisplayIndex|SDL_GetDisplayBounds|SDL_WINDOWPOS_CENTERED_DISPLAY|SetWindowDisplayMode|SDL_SetWindowDisplayMode HEAD -- app/streaming/session.cpp
+HEAD:app/streaming/session.cpp:579:        m_IsFullScreen = true;
+HEAD:app/streaming/session.cpp:589:      m_IsFullScreen(m_Preferences->windowMode != StreamingPreferences::WM_WINDOWED || !WMUtils::isRunningDesktopEnvironment()),
+HEAD:app/streaming/session.cpp:635:        bool shouldUseFullScreenSpaces = m_Preferences->windowMode != StreamingPreferences::WM_FULLSCREEN;
+HEAD:app/streaming/session.cpp:925:    switch (m_Preferences->windowMode)
+HEAD:app/streaming/session.cpp:932:            m_FullScreenFlag = SDL_WINDOW_FULLSCREEN;
+HEAD:app/streaming/session.cpp:939:            m_FullScreenFlag = SDL_WINDOW_FULLSCREEN_DESKTOP;
+HEAD:app/streaming/session.cpp:947:            m_FullScreenFlag = SDL_WINDOW_FULLSCREEN_DESKTOP;
+HEAD:app/streaming/session.cpp:950:            m_FullScreenFlag = SDL_WINDOW_FULLSCREEN;
+HEAD:app/streaming/session.cpp:953:        m_FullScreenFlag = SDL_WINDOW_FULLSCREEN;
+HEAD:app/streaming/session.cpp:965:        m_FullScreenFlag = 0;
+HEAD:app/streaming/session.cpp:1378:        displayIndex = SDL_GetWindowDisplayIndex(m_Window);
+HEAD:app/streaming/session.cpp:1396:                    if (SDL_GetDisplayBounds(i, &displayBounds) == 0) {
+HEAD:app/streaming/session.cpp:1408:                                    "SDL_GetDisplayBounds(%d) failed: %s",
+HEAD:app/streaming/session.cpp:1452:    else if (!onlyPixelPerfect && (usableBounds.w != 0 || SDL_GetDisplayBounds(displayIndex, &usableBounds) == 0)) {
+HEAD:app/streaming/session.cpp:1480:    x = y = SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex);
+HEAD:app/streaming/session.cpp:1486:    int displayIndex = SDL_GetWindowDisplayIndex(m_Window);
+HEAD:app/streaming/session.cpp:1576:    if ((SDL_GetWindowFlags(m_Window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN) {
+HEAD:app/streaming/session.cpp:1584:    SDL_SetWindowDisplayMode(m_Window, &bestMode);
+HEAD:app/streaming/session.cpp:1589:    bool fullScreen = !(SDL_GetWindowFlags(m_Window) & m_FullScreenFlag);
+HEAD:app/streaming/session.cpp:1613:    SDL_SetWindowFullscreen(m_Window, fullScreen ? m_FullScreenFlag : 0);
+HEAD:app/streaming/session.cpp:1619:    if (!fullScreen && m_FullScreenFlag == SDL_WINDOW_FULLSCREEN) {
+HEAD:app/streaming/session.cpp:1961:    if (!m_IsFullScreen && m_QtWindow != nullptr) {
+HEAD:app/streaming/session.cpp:2044:    if (m_IsFullScreen) {
+HEAD:app/streaming/session.cpp:2045:        SDL_SetWindowFullscreen(m_Window, m_FullScreenFlag);
+HEAD:app/streaming/session.cpp:2055:    if (m_IsFullScreen || m_Preferences->absoluteMouseMode) {
+HEAD:app/streaming/session.cpp:2084:    int currentDisplayIndex = SDL_GetWindowDisplayIndex(m_Window);
+HEAD:app/streaming/session.cpp:2230:                if (SDL_GetWindowDisplayIndex(m_Window) == currentDisplayIndex) {
+HEAD:app/streaming/session.cpp:2269:                int newDisplayIndex = SDL_GetWindowDisplayIndex(m_Window);
+HEAD:app/streaming/session.cpp:2329:            if (currentDisplayIndex != SDL_GetWindowDisplayIndex(m_Window)) {
+HEAD:app/streaming/session.cpp:2330:                currentDisplayIndex = SDL_GetWindowDisplayIndex(m_Window);
+HEAD:app/streaming/session.cpp:2477:    if (!m_IsFullScreen && m_QtWindow != nullptr && m_Window != nullptr) {
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E keepAwake|PreventDisplaySleep|SDL_DisableScreenSaver|gamingInput HEAD -- app/streaming/session.cpp app/platform app/main.cpp
+HEAD:app/main.cpp:714:    // Allow the display to sleep by default. We will manually use SDL_DisableScreenSaver()
+HEAD:app/streaming/session.cpp:2071:    if (m_Preferences->keepAwake) {
+HEAD:app/streaming/session.cpp:2072:        SDL_DisableScreenSaver();
+

@@ -1,0 +1,132 @@
+0.9-A 主机 M7 配对与信任 取证（基准 upstream/master 43f2f41c410fe2fb4515b12f64e571ae959dfd79）
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E ^/pair|\^/pair|\^/api/pin|pair_max_attempts|client_fingerprint|approve-remote-enrollment|/api/clients|preset_pin|pairing_pending upstream/master -- src/nvhttp.cpp src/confighttp/clients.cpp src/config.cpp src/nvhttp/pairing.cpp src/nvhttp/preset_pin.cpp src/nvhttp/pairing_pending.cpp
+upstream/master:src/config.cpp:653:    10,  // pair_max_attempts: default 10 attempts per IP per 60s
+upstream/master:src/config.cpp:655:    true,  // client_fingerprint_remote_rules
+upstream/master:src/config.cpp:657:    {},  // client_fingerprint_rules_certificate (empty uses the pinned built-in certificate)
+upstream/master:src/config.cpp:658:    24,  // client_fingerprint_rules_refresh_hours
+upstream/master:src/config.cpp:1672:    int_between_f(vars, "pair_max_attempts", nvhttp.pair_max_attempts, { 0, 50 });
+upstream/master:src/config.cpp:1673:    bool_f(vars, "client_fingerprint_remote_rules", nvhttp.client_fingerprint_remote_rules);
+upstream/master:src/config.cpp:1674:    string_f(vars, "client_fingerprint_rules_url", nvhttp.client_fingerprint_rules_url);
+upstream/master:src/config.cpp:1675:    string_f(vars, "client_fingerprint_rules_certificate", nvhttp.client_fingerprint_rules_certificate);
+upstream/master:src/config.cpp:1676:    if (!nvhttp.client_fingerprint_rules_certificate.empty()) {
+upstream/master:src/config.cpp:1677:      auto certificate_path = file_handler::path_from_utf8(nvhttp.client_fingerprint_rules_certificate);
+upstream/master:src/config.cpp:1681:      nvhttp.client_fingerprint_rules_certificate = file_handler::path_to_utf8(certificate_path);
+upstream/master:src/config.cpp:1685:      "client_fingerprint_rules_refresh_hours",
+upstream/master:src/config.cpp:1686:      nvhttp.client_fingerprint_rules_refresh_hours,
+upstream/master:src/confighttp/clients.cpp:275:      if (!nvhttp::set_preset_pin(pin, server_name, 120)) {
+upstream/master:src/confighttp/clients.cpp:306:        nvhttp::clear_preset_pin();
+upstream/master:src/confighttp/clients.cpp:329:      nvhttp::clear_preset_pin();
+upstream/master:src/confighttp/clients.cpp:624:    server.resource["^/api/pin$"]["POST"] = savePin;
+upstream/master:src/confighttp/clients.cpp:629:    server.resource["^/api/clients/unpair-all$"]["POST"] = unpairAll;
+upstream/master:src/confighttp/clients.cpp:630:    server.resource["^/api/clients/list$"]["GET"] = listClients;
+upstream/master:src/confighttp/clients.cpp:631:    server.resource["^/api/clients/list$"]["POST"] = saveClients;
+upstream/master:src/confighttp/clients.cpp:633:    server.resource["^/api/clients/unpair$"]["POST"] = unpair;
+upstream/master:src/confighttp/clients.cpp:634:    server.resource["^/api/clients/rename$"]["POST"] = renameClient;
+upstream/master:src/confighttp/clients.cpp:635:    server.resource["^/api/clients/update$"]["POST"] = updateClient;
+upstream/master:src/confighttp/clients.cpp:636:    server.resource["^/api/clients/approve-remote-enrollment$"]["POST"] = approveRemoteEnrollment;
+upstream/master:src/nvhttp.cpp:46:#include "client_fingerprint.h"
+upstream/master:src/nvhttp.cpp:775:    const auto fingerprint_match = client_fingerprint::match_client(args);
+upstream/master:src/nvhttp.cpp:891:          client_fingerprint::suspicious_client_code);
+upstream/master:src/nvhttp.cpp:1012:    const auto fingerprint_match = client_fingerprint::match_client(args);
+upstream/master:src/nvhttp.cpp:1106:          client_fingerprint::suspicious_client_code);
+upstream/master:src/nvhttp.cpp:1321:    https_server.resource["^/pair$"]["GET"] = pairing::pair_https;
+upstream/master:src/nvhttp.cpp:1432:    http_server.resource["^/pair$"]["GET"] = pairing::pair_http;
+upstream/master:src/nvhttp/pairing.cpp:2:#include "pairing_pending.h"
+upstream/master:src/nvhttp/pairing.cpp:63:  consume_preset_pin();
+upstream/master:src/nvhttp/pairing.cpp:132:        const int max_attempts = config::nvhttp.pair_max_attempts;
+upstream/master:src/nvhttp/pairing.cpp:374:          if (pairing_pending::has_pending(uniqID)) {
+upstream/master:src/nvhttp/pairing.cpp:421:            auto preset = (nettype == net::net_e::PC || nettype == net::net_e::LAN) ? consume_preset_pin() : std::string {};
+upstream/master:src/nvhttp/pairing.cpp:424:                              << pairing_pending::sanitize_device_name(last_pair_name).size()
+upstream/master:src/nvhttp/pairing.cpp:433:              if (!pairing_pending::can_add(client_ip)) {
+upstream/master:src/nvhttp/pairing.cpp:442:              pairing_pending::response_t pending_response = std::move(response);
+upstream/master:src/nvhttp/pairing.cpp:444:              const auto add_result = pairing_pending::add(
+upstream/master:src/nvhttp/pairing.cpp:449:              if (add_result == pairing_pending::add_result_e::rate_limited) {
+upstream/master:src/nvhttp/pairing.cpp:450:                pairing_pending::send_xml(
+upstream/master:src/nvhttp/pairing.cpp:705:    pairing_pending::remove(unique_id);
+upstream/master:src/nvhttp/pairing.cpp:904:    auto pending = pairing_pending::take(request_id);
+upstream/master:src/nvhttp/pairing.cpp:912:      pairing_pending::send_xml(pending->response, 400, "Pairing session is no longer available");
+upstream/master:src/nvhttp/pairing.cpp:921:      pairing_pending::write_xml(pending->response, data.str());
+upstream/master:src/nvhttp/pairing.cpp:927:    pairing_pending::write_xml(pending->response, data.str());
+upstream/master:src/nvhttp/pairing.cpp:929:                    << pairing_pending::mask_for_log(pending->request_id);
+upstream/master:src/nvhttp/pairing.cpp:935:    return pairing_pending::reject(request_id);
+upstream/master:src/nvhttp/pairing.cpp:940:    return pairing_pending::snapshot();
+upstream/master:src/nvhttp/pairing.cpp:945:    return pairing_pending::wait(generation, timeout);
+upstream/master:src/nvhttp/pairing.cpp:951:    pairing_pending::set_timeout_for_test(timeout);
+upstream/master:src/nvhttp/pairing.cpp:958:    pairing_pending::reset_for_test();
+upstream/master:src/nvhttp/pairing_pending.cpp:2: * @file src/nvhttp/pairing_pending.cpp
+upstream/master:src/nvhttp/pairing_pending.cpp:5:#include "pairing_pending.h"
+upstream/master:src/nvhttp/pairing_pending.cpp:31:namespace nvhttp::pairing_pending {
+upstream/master:src/nvhttp/pairing_pending.cpp:554:}  // namespace nvhttp::pairing_pending
+upstream/master:src/nvhttp/preset_pin.cpp:2: * @file src/nvhttp/preset_pin.cpp
+upstream/master:src/nvhttp/preset_pin.cpp:18:    struct preset_pin_state_t {
+upstream/master:src/nvhttp/preset_pin.cpp:26:    preset_pin_state_t preset_pin_state;
+upstream/master:src/nvhttp/preset_pin.cpp:30:  set_preset_pin(const std::string &pin, const std::string &name, int timeout_seconds) {
+upstream/master:src/nvhttp/preset_pin.cpp:36:    std::lock_guard lock { preset_pin_state.mutex };
+upstream/master:src/nvhttp/preset_pin.cpp:37:    preset_pin_state.pin = pin;
+upstream/master:src/nvhttp/preset_pin.cpp:38:    preset_pin_state.name = name;
+upstream/master:src/nvhttp/preset_pin.cpp:39:    preset_pin_state.expires_at = std::chrono::steady_clock::now() + std::chrono::seconds(timeout_seconds);
+upstream/master:src/nvhttp/preset_pin.cpp:40:    preset_pin_state.paired = false;
+upstream/master:src/nvhttp/preset_pin.cpp:46:  consume_preset_pin() {
+upstream/master:src/nvhttp/preset_pin.cpp:47:    std::lock_guard lock { preset_pin_state.mutex };
+upstream/master:src/nvhttp/preset_pin.cpp:48:    if (preset_pin_state.pin.empty()) {
+upstream/master:src/nvhttp/preset_pin.cpp:51:    if (std::chrono::steady_clock::now() > preset_pin_state.expires_at) {
+upstream/master:src/nvhttp/preset_pin.cpp:52:      preset_pin_state.pin.clear();
+upstream/master:src/nvhttp/preset_pin.cpp:53:      preset_pin_state.name.clear();
+upstream/master:src/nvhttp/preset_pin.cpp:56:    std::string pin = std::move(preset_pin_state.pin);
+upstream/master:src/nvhttp/preset_pin.cpp:57:    preset_pin_state.pin.clear();
+upstream/master:src/nvhttp/preset_pin.cpp:58:    preset_pin_state.name.clear();
+upstream/master:src/nvhttp/preset_pin.cpp:63:  clear_preset_pin() {
+upstream/master:src/nvhttp/preset_pin.cpp:64:    std::lock_guard lock { preset_pin_state.mutex };
+upstream/master:src/nvhttp/preset_pin.cpp:65:    preset_pin_state.pin.clear();
+upstream/master:src/nvhttp/preset_pin.cpp:66:    preset_pin_state.name.clear();
+upstream/master:src/nvhttp/preset_pin.cpp:67:    preset_pin_state.paired = true;
+upstream/master:src/nvhttp/preset_pin.cpp:72:    std::lock_guard lock { preset_pin_state.mutex };
+upstream/master:src/nvhttp/preset_pin.cpp:73:    if (preset_pin_state.paired) return "paired";
+upstream/master:src/nvhttp/preset_pin.cpp:74:    if (preset_pin_state.pin.empty()) return "inactive";
+upstream/master:src/nvhttp/preset_pin.cpp:75:    if (std::chrono::steady_clock::now() > preset_pin_state.expires_at) {
+upstream/master:src/nvhttp/preset_pin.cpp:76:      preset_pin_state.pin.clear();
+upstream/master:src/nvhttp/preset_pin.cpp:77:      preset_pin_state.name.clear();
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E CA_DIR|PRIVATE_KEY_FILE|CERTIFICATE_FILE|credentials_file|generate_cert|load_cert|client_cert upstream/master -- src/config.cpp src/nvhttp.cpp src/nvhttp/pairing.cpp src/crypto.cpp
+upstream/master:src/config.cpp:56:#define CA_DIR "credentials"
+upstream/master:src/config.cpp:57:#define PRIVATE_KEY_FILE CA_DIR "/cakey.pem"
+upstream/master:src/config.cpp:58:#define CERTIFICATE_FILE CA_DIR "/cacert.pem"
+upstream/master:src/config.cpp:613:    PRIVATE_KEY_FILE,
+upstream/master:src/config.cpp:614:    CERTIFICATE_FILE,
+upstream/master:src/config.cpp:1623:    config::sunshine.credentials_file = config::nvhttp.file_state;
+upstream/master:src/config.cpp:1624:    path_f(vars, "credentials_file", config::sunshine.credentials_file);
+upstream/master:src/nvhttp.cpp:126:  get_client_cert_uuid_from_request(req_https_t request) {
+upstream/master:src/nvhttp.cpp:173:    if (session.client_cert_uuid.empty()) {
+upstream/master:src/nvhttp.cpp:176:    const auto paired = find_paired_client(session.client_cert_uuid);
+upstream/master:src/nvhttp.cpp:187:    if (session.client_cert_uuid.empty() || !is_client_enabled(session.client_cert_uuid)) {
+upstream/master:src/nvhttp.cpp:206:    if (intent < 0 && config::get_client_touch_keyboard_enabled(session.client_cert_uuid)) {
+upstream/master:src/nvhttp.cpp:779:    std::string client_cert_uuid = get_client_cert_uuid_from_request(request);
+upstream/master:src/nvhttp.cpp:780:    if (!client_cert_uuid.empty()) {
+upstream/master:src/nvhttp.cpp:781:      launch_session->client_cert_uuid = client_cert_uuid;
+upstream/master:src/nvhttp.cpp:782:      launch_session->env["SUNSHINE_CLIENT_CERT_UUID"] = client_cert_uuid;
+upstream/master:src/nvhttp.cpp:784:      observe_client_family(client_cert_uuid, make_family_observation(args, request->header));
+upstream/master:src/nvhttp.cpp:799:                         << " [client_uuid=" << client_cert_uuid
+upstream/master:src/nvhttp.cpp:1016:    std::string client_cert_uuid = get_client_cert_uuid_from_request(request);
+upstream/master:src/nvhttp.cpp:1017:    if (!client_cert_uuid.empty()) {
+upstream/master:src/nvhttp.cpp:1018:      launch_session->client_cert_uuid = client_cert_uuid;
+upstream/master:src/nvhttp.cpp:1019:      launch_session->env["SUNSHINE_CLIENT_CERT_UUID"] = client_cert_uuid;
+upstream/master:src/nvhttp.cpp:1021:      observe_client_family(client_cert_uuid, make_family_observation(args, request->header));
+upstream/master:src/nvhttp.cpp:1036:                         << " [client_uuid=" << client_cert_uuid
+upstream/master:src/nvhttp.cpp:1139:    const auto client_cert_uuid = get_client_cert_uuid_from_request(request);
+upstream/master:src/nvhttp.cpp:1140:    if (client_cert_uuid.empty()) {
+upstream/master:src/nvhttp.cpp:1289:        tunnel_config.verify_client_cert = [](X509 *cert) {
+upstream/master:src/nvhttp.cpp:1290:          return pairing::verify_client_certificate(cert, false) == nullptr;
+upstream/master:src/nvhttp.cpp:1335:        if (!is_client_paired(get_client_cert_uuid_from_request(req))) {
+upstream/master:src/nvhttp.cpp:1390:            get_client_cert_uuid_from_request(req),
+upstream/master:src/nvhttp/pairing.cpp:649:    verify_client_certificate(X509 *cert, bool close_verify_safe) {
+upstream/master:src/nvhttp/pairing.cpp:1107:  client_certificate_matches(const std::string &uuid, const std::array<std::uint8_t, 32> &sha256) {
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" ls-tree -r --name-only upstream/master src/nvhttp/pairing.cpp src/nvhttp/pairing.h src/nvhttp/pairing_pending.cpp src/nvhttp/pairing_pending.h src/nvhttp/preset_pin.cpp src/client_fingerprint.cpp src/client_interface.cpp
+src/client_fingerprint.cpp
+src/client_interface.cpp
+src/nvhttp/pairing.cpp
+src/nvhttp/pairing.h
+src/nvhttp/pairing_pending.cpp
+src/nvhttp/pairing_pending.h
+src/nvhttp/preset_pin.cpp
+

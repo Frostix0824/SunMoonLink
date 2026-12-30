@@ -1,0 +1,206 @@
+0.9-A 主机 M6 管理面与 Web API 取证（基准 upstream/master 43f2f41c410fe2fb4515b12f64e571ae959dfd79）
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E server\.resource|/\^?api upstream/master -- src/confighttp/auth.cpp src/confighttp/configuration.cpp src/confighttp/apps.cpp src/confighttp/apps_scan.cpp src/confighttp/clients.cpp src/confighttp/network.cpp src/confighttp/doctor.cpp src/confighttp/systeminfo.cpp src/confighttp/telemetry.cpp src/confighttp/diagnostics.cpp src/confighttp/ui_layout.cpp
+upstream/master:src/confighttp/apps.cpp:319:     * DELETE /api/apps/{id} — each successful delete shifts the remaining
+upstream/master:src/confighttp/apps.cpp:334:     * @api_examples{/api/apps/batch-delete| POST| {"indices":[2,5,7]}}
+upstream/master:src/confighttp/apps.cpp:939:    server.resource["^/api/apps$"]["GET"] = getApps;
+upstream/master:src/confighttp/apps.cpp:940:    server.resource["^/api/apps$"]["POST"] = saveApp;
+upstream/master:src/confighttp/apps.cpp:941:    server.resource["^/api/apps/([0-9]+)$"]["DELETE"] = deleteApp;
+upstream/master:src/confighttp/apps.cpp:942:    server.resource["^/api/apps/batch-delete$"]["POST"] = batchDeleteApps;
+upstream/master:src/confighttp/apps.cpp:943:    server.resource["^/api/apps/close$"]["POST"] = closeApp;
+upstream/master:src/confighttp/apps.cpp:944:    server.resource["^/api/apps/launch$"]["POST"] = launchApp;
+upstream/master:src/confighttp/apps.cpp:945:    server.resource["^/api/covers/upload$"]["POST"] = uploadCover;
+upstream/master:src/confighttp/apps.cpp:946:    server.resource["^/api/apps/test-menu-cmd$"]["POST"] = testMenuCmd;
+upstream/master:src/confighttp/apps.cpp:947:    server.resource["^/api/apps/cover-preview$"]["GET"] = coverPreview;
+upstream/master:src/confighttp/apps_scan.cpp:242:    server.resource["^/api/apps/scan$"]["POST"] = scan_apps;
+upstream/master:src/confighttp/auth.cpp:163:      return path == "/api"sv || path.starts_with("/api/"sv) ||
+upstream/master:src/confighttp/auth.cpp:712:async function load(){try{const r=await fetch('/api/auth/session',{headers:{'Accept':'application/json'}});const s=await r.json();setup=!!s.setup_required;if(setup){document.getElementById('title').textContent='Create account';document.getElementById('password').autocomplete='new-password';confirmRow.hidden=false;submit.textContent='Create account';}}catch(e){}}
+upstream/master:src/confighttp/auth.cpp:713:form.addEventListener('submit',async e=>{e.preventDefault();error.textContent='';const username=document.getElementById('username').value;const password=document.getElementById('password').value;if(setup&&password!==document.getElementById('confirm').value){error.textContent='Passwords do not match';return;}submit.disabled=true;try{const r=await fetch(setup?'/api/auth/setup':'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({username,password,remember:document.getElementById('remember').checked})});const data=await r.json().catch(()=>({}));if(!r.ok){error.textContent=data.error||'Sign in failed';return;}location.assign(next);}catch(e){error.textContent='Sign in failed';}finally{submit.disabled=false;}});
+upstream/master:src/confighttp/auth.cpp:1128:    // POST /api/auth/password/reset: a new password without the old one, for the trusted local surface only (the desktop panel on this computer, through its loopback proxy).
+upstream/master:src/confighttp/auth.cpp:1189:    if (!path.starts_with("/api/") &&
+upstream/master:src/confighttp/auth.cpp:1327:      server.resource["^/login/?$"]["GET"] = send_login_page;
+upstream/master:src/confighttp/auth.cpp:1328:      server.resource["^/api/logout$"]["GET"] = handleLogout;
+upstream/master:src/confighttp/auth.cpp:1329:      server.resource["^/api/logout$"]["POST"] = handleLogout;
+upstream/master:src/confighttp/auth.cpp:1330:      server.resource["^/api/password$"]["POST"] = savePassword;
+upstream/master:src/confighttp/auth.cpp:1332:      server.resource["^/api/auth/login$"]["POST"] = handleLogin;
+upstream/master:src/confighttp/auth.cpp:1333:      server.resource["^/api/auth/logout$"]["POST"] = handleSessionLogout;
+upstream/master:src/confighttp/auth.cpp:1334:      server.resource["^/api/auth/session$"]["GET"] = handleSessionInfo;
+upstream/master:src/confighttp/auth.cpp:1335:      server.resource["^/api/auth/sessions$"]["GET"] = handleSessionList;
+upstream/master:src/confighttp/auth.cpp:1336:      server.resource["^/api/auth/sessions$"]["DELETE"] = handleSessionDelete;
+upstream/master:src/confighttp/auth.cpp:1337:      server.resource["^/api/auth/sessions/([A-Za-z0-9_-]+)$"]["DELETE"] = handleSessionDelete;
+upstream/master:src/confighttp/auth.cpp:1338:      server.resource["^/api/auth/setup$"]["POST"] = handleSetup;
+upstream/master:src/confighttp/auth.cpp:1339:      server.resource["^/api/auth/password$"]["POST"] = handlePasswordChange;
+upstream/master:src/confighttp/auth.cpp:1340:      server.resource["^/api/auth/password/reset$"]["POST"] = handlePasswordReset;
+upstream/master:src/confighttp/clients.cpp:624:    server.resource["^/api/pin$"]["POST"] = savePin;
+upstream/master:src/confighttp/clients.cpp:625:    server.resource["^/api/pairing/pin$"]["POST"] = savePin;
+upstream/master:src/confighttp/clients.cpp:626:    server.resource["^/api/qr-pair$"]["POST"] = generateQrPairInfo;
+upstream/master:src/confighttp/clients.cpp:627:    server.resource["^/api/qr-pair/cancel$"]["POST"] = cancelQrPair;
+upstream/master:src/confighttp/clients.cpp:628:    server.resource["^/api/qr-pair$"]["GET"] = getQrPairStatus;
+upstream/master:src/confighttp/clients.cpp:629:    server.resource["^/api/clients/unpair-all$"]["POST"] = unpairAll;
+upstream/master:src/confighttp/clients.cpp:630:    server.resource["^/api/clients/list$"]["GET"] = listClients;
+upstream/master:src/confighttp/clients.cpp:631:    server.resource["^/api/clients/list$"]["POST"] = saveClients;
+upstream/master:src/confighttp/clients.cpp:632:    server.resource["^/api/color-profiles$"]["GET"] = listColorProfiles;
+upstream/master:src/confighttp/clients.cpp:633:    server.resource["^/api/clients/unpair$"]["POST"] = unpair;
+upstream/master:src/confighttp/clients.cpp:634:    server.resource["^/api/clients/rename$"]["POST"] = renameClient;
+upstream/master:src/confighttp/clients.cpp:635:    server.resource["^/api/clients/update$"]["POST"] = updateClient;
+upstream/master:src/confighttp/clients.cpp:636:    server.resource["^/api/clients/approve-remote-enrollment$"]["POST"] = approveRemoteEnrollment;
+upstream/master:src/confighttp/configuration.cpp:513:    server.resource["^/api/config$"]["GET"] = getConfig;
+upstream/master:src/confighttp/configuration.cpp:514:    server.resource["^/api/config$"]["POST"] = saveConfig;
+upstream/master:src/confighttp/configuration.cpp:515:    server.resource["^/api/config/reset$"]["GET"] = getConfigReset;
+upstream/master:src/confighttp/configuration.cpp:516:    server.resource["^/api/config/reset$"]["POST"] = resetConfig;
+upstream/master:src/confighttp/configuration.cpp:517:    server.resource["^/api/config/reset/restore$"]["POST"] = restoreConfigReset;
+upstream/master:src/confighttp/configuration.cpp:518:    server.resource["^/api/gamepad/config$"]["GET"] = getGamepadConfig;
+upstream/master:src/confighttp/configuration.cpp:519:    server.resource["^/api/gamepad/config$"]["POST"] = saveGamepadConfig;
+upstream/master:src/confighttp/configuration.cpp:520:    server.resource["^/api/configLocale$"]["GET"] = getLocale;
+upstream/master:src/confighttp/configuration.cpp:521:    server.resource["^/api/network/listeners$"]["GET"] = getListeners;
+upstream/master:src/confighttp/diagnostics.cpp:115:     * @api_examples{/api/logs| GET| null}
+upstream/master:src/confighttp/diagnostics.cpp:345:     * GET /api/audio/devices: the render and capture endpoints of the host, the known virtual devices flagged,
+upstream/master:src/confighttp/diagnostics.cpp:714:    server.resource["^/api/logs$"]["GET"] = getLogs;
+upstream/master:src/confighttp/diagnostics.cpp:715:    server.resource["^/api/restart$"]["POST"] = restart;
+upstream/master:src/confighttp/diagnostics.cpp:716:    server.resource["^/api/restart$"]["GET"] = restart;
+upstream/master:src/confighttp/diagnostics.cpp:717:    server.resource["^/api/boom$"]["GET"] = boom;
+upstream/master:src/confighttp/diagnostics.cpp:718:    server.resource["^/api/reset-display-device-persistence$"]["POST"] = resetDisplayDevicePersistence;
+upstream/master:src/confighttp/diagnostics.cpp:719:    server.resource["^/api/microphone/test$"]["POST"] = testMicrophone;
+upstream/master:src/confighttp/diagnostics.cpp:720:    server.resource["^/api/microphone/status$"]["GET"] = getMicrophoneStatus;
+upstream/master:src/confighttp/diagnostics.cpp:721:    server.resource["^/api/audio/devices$"]["GET"] = getAudioDevices;
+upstream/master:src/confighttp/diagnostics.cpp:722:    server.resource["^/api/mat/status$"]["GET"] = getMatLiveStatus;
+upstream/master:src/confighttp/diagnostics.cpp:724:    server.resource["^/api/vdd/status$"]["GET"] = getVddStatus;
+upstream/master:src/confighttp/diagnostics.cpp:725:    server.resource["^/api/usbip-root/status$"]["GET"] = getUsbipRootStatus;
+upstream/master:src/confighttp/diagnostics.cpp:726:    server.resource["^/api/usbip-root/repair$"]["POST"] = repairUsbipRoot;
+upstream/master:src/confighttp/diagnostics.cpp:729:    server.resource["^/api/vulkan-hdr-bridge$"]["GET"] = getVulkanHdrBridgeStatus;
+upstream/master:src/confighttp/diagnostics.cpp:732:    server.resource["^/api/vulkan-hdr-bridge/validate$"]["POST"] = validateVulkanHdrBridge;
+upstream/master:src/confighttp/doctor.cpp:3: * @brief GET /api/doctor: runs the read-only health check, every group or the ones named by ?only=.
+upstream/master:src/confighttp/doctor.cpp:51:    server.resource["^/api/doctor$"]["GET"] = getDoctor;
+upstream/master:src/confighttp/network.cpp:164:    /// GET /api/network/overview: interfaces, STUN public addresses, NAT mapping and the reachability facts.
+upstream/master:src/confighttp/network.cpp:220:    /// POST /api/network/check: start a run, or return the one that is going. The answer is the run, with the state of every step.
+upstream/master:src/confighttp/network.cpp:233:    /// GET /api/network/check[?id=...]: the latest run (or the named one) with the state of every step.
+upstream/master:src/confighttp/network.cpp:250:    server.resource["^/api/network/check$"]["POST"] = startCheck;
+upstream/master:src/confighttp/network.cpp:251:    server.resource["^/api/network/check$"]["GET"] = getCheck;
+upstream/master:src/confighttp/network.cpp:252:    server.resource["^/api/network/reachability$"]["GET"] = getReachability;
+upstream/master:src/confighttp/network.cpp:253:    server.resource["^/api/network/overview$"]["GET"] = getOverview;
+upstream/master:src/confighttp/systeminfo.cpp:4: *        Web UI home tiles, and the build identity of the host and the start time of its process (GET /api/version).
+upstream/master:src/confighttp/systeminfo.cpp:51:    server.resource["^/api/system/info$"]["GET"] = getSystemInfo;
+upstream/master:src/confighttp/systeminfo.cpp:52:    server.resource["^/api/version$"]["GET"] = getVersion;
+upstream/master:src/confighttp/telemetry.cpp:5: *   GET  /api/telemetry/identity  {install_id, session_id, endpoint, usage, errors}; 403 while both choices are off
+upstream/master:src/confighttp/telemetry.cpp:6: *   POST /api/telemetry/events    {product: "panel"|"web"|"sparxie-launch", version?, events: [{kind, name, props}]} -> {accepted, queued, shot?}  (`queued`: feedback reports now waiting on disk to be sent; `shot`: what became of the screenshot of a feedback report)
+upstream/master:src/confighttp/telemetry.cpp:7: *   GET  /api/telemetry/status    the two choices, the endpoint and the counters of the sender
+upstream/master:src/confighttp/telemetry.cpp:8: *   GET  /api/telemetry/preview   the events that wait in memory for the next batch, exactly as they would be sent
+upstream/master:src/confighttp/telemetry.cpp:90:    server.resource["^/api/telemetry/identity$"]["GET"] = getIdentity;
+upstream/master:src/confighttp/telemetry.cpp:91:    server.resource["^/api/telemetry/events$"]["POST"] = postEvents;
+upstream/master:src/confighttp/telemetry.cpp:92:    server.resource["^/api/telemetry/status$"]["GET"] = getStatus;
+upstream/master:src/confighttp/telemetry.cpp:93:    server.resource["^/api/telemetry/preview$"]["GET"] = getPreview;
+upstream/master:src/confighttp/ui_layout.cpp:5: *   GET /api/ui/home-layout  the saved document {v, at, layout, stacks}; 204 while nothing was saved
+upstream/master:src/confighttp/ui_layout.cpp:6: *   PUT /api/ui/home-layout  replace the document wholesale; the clients resolve conflicts by at-time
+upstream/master:src/confighttp/ui_layout.cpp:138:    server.resource["^/api/ui/home-layout$"]["GET"] = getHomeLayout;
+upstream/master:src/confighttp/ui_layout.cpp:139:    server.resource["^/api/ui/home-layout$"]["PUT"] = putHomeLayout;
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E server\.resource upstream/master -- src/tray/tray_http.cpp src/widget_http.cpp src/confighttp/pairing.cpp src/clipboard_http.cpp src/file_transfer src/ai/http.cpp
+upstream/master:src/ai/http.cpp:169:    server.resource["^/api/ai/config$"]["GET"] = getAiConfig;
+upstream/master:src/ai/http.cpp:170:    server.resource["^/api/ai/config$"]["POST"] = saveAiConfigEndpoint;
+upstream/master:src/ai/http.cpp:171:    server.resource["^/api/ai/models$"]["GET"] = proxyAiModels;
+upstream/master:src/ai/http.cpp:172:    server.resource["^/api/ai/chat/completions$"]["POST"] = proxyAiChat;
+upstream/master:src/ai/http.cpp:173:    server.resource["^/api/ai/chat/completions$"]["OPTIONS"] = handleAiCors;
+upstream/master:src/clipboard_http.cpp:509:    server.resource["^/api/v1/clipboard/capability$"]["POST"] =
+upstream/master:src/clipboard_http.cpp:514:    server.resource["^/api/v1/clipboard/item$"]["POST"] =
+upstream/master:src/clipboard_http.cpp:519:    server.resource["^/api/v1/clipboard/events$"]["GET"] =
+upstream/master:src/clipboard_http.cpp:524:    server.resource["^/api/v1/clipboard/blob$"]["POST"] =
+upstream/master:src/clipboard_http.cpp:531:    server.resource["^/api/v1/clipboard/blob/([A-Za-z0-9_\\-]{1,128})$"]["GET"] =
+upstream/master:src/confighttp/pairing.cpp:231:    server.resource["^/api/pairing/pending$"]["GET"] = getPending;
+upstream/master:src/confighttp/pairing.cpp:232:    server.resource["^/api/pairing/pending/([A-Za-z0-9_-]{1,64})$"]["DELETE"] = rejectPending;
+upstream/master:src/file_transfer/file_transfer_http.cpp:127:    server.resource["^/api/v1/file-transfer/offers$"]["POST"] =
+upstream/master:src/file_transfer/file_transfer_http.cpp:132:    server.resource[kInboundRoute]["GET"] =
+upstream/master:src/file_transfer/file_transfer_http.h:71:    server.resource[kDownloadRoute]["GET"] = [](auto resp, auto req) { handle_download(*resp, *req); };
+upstream/master:src/file_transfer/file_transfer_http.h:72:    server.resource[kSingleFileRoute]["GET"] = [](auto resp, auto req) { handle_download(*resp, *req); };
+upstream/master:src/file_transfer/file_transfer_http.h:73:    server.resource[kChunkRoute]["POST"] = [](auto resp, auto req) { handle_chunk(*resp, *req); };
+upstream/master:src/tray/tray_http.cpp:724:    server.resource["^/api/tray/state$"]["GET"] = [state_auth](resp_https_t response, req_https_t request) {
+upstream/master:src/tray/tray_http.cpp:727:    server.resource["^/api/tray/events$"]["GET"] = [state_auth](resp_https_t response, req_https_t request) {
+upstream/master:src/tray/tray_http.cpp:730:    server.resource["^/api/tray/action$"]["POST"] = [action_auth](resp_https_t response, req_https_t request) {
+upstream/master:src/tray/tray_http.cpp:733:    server.resource["^/api/tray/client-fingerprint-rules$"]["GET"] = [state_auth](resp_https_t response, req_https_t request) {
+upstream/master:src/tray/tray_http.cpp:736:    server.resource["^/api/tray/client-fingerprint-rules$"]["POST"] = [action_auth](resp_https_t response, req_https_t request) {
+upstream/master:src/widget_http.cpp:194:    server.resource["^/api/widget/state$"]["GET"] = [auth](resp_https_t response, req_https_t request) {
+upstream/master:src/widget_http.cpp:197:    server.resource["^/api/widget/action$"]["POST"] = [auth](resp_https_t response, req_https_t request) {
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" ls-tree -r --name-only upstream/master src/confighttp
+src/confighttp/apps.cpp
+src/confighttp/apps.h
+src/confighttp/apps_scan.cpp
+src/confighttp/apps_scan.h
+src/confighttp/asset_codec.h
+src/confighttp/asset_encoding.h
+src/confighttp/asset_etag.h
+src/confighttp/asset_paths.h
+src/confighttp/assets.cpp
+src/confighttp/assets.h
+src/confighttp/auth.cpp
+src/confighttp/auth.h
+src/confighttp/client_sessions.h
+src/confighttp/clients.cpp
+src/confighttp/clients.h
+src/confighttp/common.cpp
+src/confighttp/common.h
+src/confighttp/configuration.cpp
+src/confighttp/configuration.h
+src/confighttp/diagnostics.cpp
+src/confighttp/diagnostics.h
+src/confighttp/doctor.cpp
+src/confighttp/doctor.h
+src/confighttp/dualsense.cpp
+src/confighttp/dualsense.h
+src/confighttp/gpu_driver_guard.cpp
+src/confighttp/gpu_driver_guard.h
+src/confighttp/integrations.cpp
+src/confighttp/integrations.h
+src/confighttp/local_auth_token.cpp
+src/confighttp/local_auth_token.h
+src/confighttp/login_throttle.cpp
+src/confighttp/login_throttle.h
+src/confighttp/network.cpp
+src/confighttp/network.h
+src/confighttp/pair_link.cpp
+src/confighttp/pair_link.h
+src/confighttp/pairing.cpp
+src/confighttp/pairing.h
+src/confighttp/proxies.cpp
+src/confighttp/proxies.h
+src/confighttp/routes.cpp
+src/confighttp/routes.h
+src/confighttp/runtime.cpp
+src/confighttp/runtime.h
+src/confighttp/session_store.cpp
+src/confighttp/session_store.h
+src/confighttp/sparxie.cpp
+src/confighttp/sparxie.h
+src/confighttp/systeminfo.cpp
+src/confighttp/systeminfo.h
+src/confighttp/telemetry.cpp
+src/confighttp/telemetry.h
+src/confighttp/types.h
+src/confighttp/ui_layout.cpp
+src/confighttp/ui_layout.h
+src/confighttp/usbip_root_helper.h
+src/confighttp/web_install.h
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E /api/auth|/api/config|/api/apps|/api/clients|/api/pin|telemetry|/api/network|/api/system/info|/api/doctor upstream/master -- src/confighttp/auth.cpp src/confighttp/configuration.cpp
+upstream/master:src/confighttp/auth.cpp:712:async function load(){try{const r=await fetch('/api/auth/session',{headers:{'Accept':'application/json'}});const s=await r.json();setup=!!s.setup_required;if(setup){document.getElementById('title').textContent='Create account';document.getElementById('password').autocomplete='new-password';confirmRow.hidden=false;submit.textContent='Create account';}}catch(e){}}
+upstream/master:src/confighttp/auth.cpp:713:form.addEventListener('submit',async e=>{e.preventDefault();error.textContent='';const username=document.getElementById('username').value;const password=document.getElementById('password').value;if(setup&&password!==document.getElementById('confirm').value){error.textContent='Passwords do not match';return;}submit.disabled=true;try{const r=await fetch(setup?'/api/auth/setup':'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({username,password,remember:document.getElementById('remember').checked})});const data=await r.json().catch(()=>({}));if(!r.ok){error.textContent=data.error||'Sign in failed';return;}location.assign(next);}catch(e){error.textContent='Sign in failed';}finally{submit.disabled=false;}});
+upstream/master:src/confighttp/auth.cpp:1128:    // POST /api/auth/password/reset: a new password without the old one, for the trusted local surface only (the desktop panel on this computer, through its loopback proxy).
+upstream/master:src/confighttp/auth.cpp:1332:      server.resource["^/api/auth/login$"]["POST"] = handleLogin;
+upstream/master:src/confighttp/auth.cpp:1333:      server.resource["^/api/auth/logout$"]["POST"] = handleSessionLogout;
+upstream/master:src/confighttp/auth.cpp:1334:      server.resource["^/api/auth/session$"]["GET"] = handleSessionInfo;
+upstream/master:src/confighttp/auth.cpp:1335:      server.resource["^/api/auth/sessions$"]["GET"] = handleSessionList;
+upstream/master:src/confighttp/auth.cpp:1336:      server.resource["^/api/auth/sessions$"]["DELETE"] = handleSessionDelete;
+upstream/master:src/confighttp/auth.cpp:1337:      server.resource["^/api/auth/sessions/([A-Za-z0-9_-]+)$"]["DELETE"] = handleSessionDelete;
+upstream/master:src/confighttp/auth.cpp:1338:      server.resource["^/api/auth/setup$"]["POST"] = handleSetup;
+upstream/master:src/confighttp/auth.cpp:1339:      server.resource["^/api/auth/password$"]["POST"] = handlePasswordChange;
+upstream/master:src/confighttp/auth.cpp:1340:      server.resource["^/api/auth/password/reset$"]["POST"] = handlePasswordReset;
+upstream/master:src/confighttp/configuration.cpp:27:#include "src/telemetry/telemetry.h"
+upstream/master:src/confighttp/configuration.cpp:349:        // the two telemetry choices take effect at once: what the off kind had waiting is dropped
+upstream/master:src/confighttp/configuration.cpp:350:        telemetry::consent_changed();
+upstream/master:src/confighttp/configuration.cpp:351:        if (saved_before) telemetry::settings_changed(*saved_before, fullConfig);
+upstream/master:src/confighttp/configuration.cpp:513:    server.resource["^/api/config$"]["GET"] = getConfig;
+upstream/master:src/confighttp/configuration.cpp:514:    server.resource["^/api/config$"]["POST"] = saveConfig;
+upstream/master:src/confighttp/configuration.cpp:515:    server.resource["^/api/config/reset$"]["GET"] = getConfigReset;
+upstream/master:src/confighttp/configuration.cpp:516:    server.resource["^/api/config/reset$"]["POST"] = resetConfig;
+upstream/master:src/confighttp/configuration.cpp:517:    server.resource["^/api/config/reset/restore$"]["POST"] = restoreConfigReset;
+upstream/master:src/confighttp/configuration.cpp:520:    server.resource["^/api/configLocale$"]["GET"] = getLocale;
+upstream/master:src/confighttp/configuration.cpp:521:    server.resource["^/api/network/listeners$"]["GET"] = getListeners;
+

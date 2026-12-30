@@ -1,0 +1,47 @@
+0.9-A 客户端 会话控制 取证（基准 moonlight-qt 15b25fa0d88ac56a11e81993f94edf4684930073）
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E LiStartConnection|LiStopConnection|LiInterruptConnection|quitAppAfter|autoAdjustBitrate|connectionWarnings|configurationWarnings|showPerformanceOverlay|muteOnFocusLoss|keepAwake HEAD -- app/streaming/session.cpp
+HEAD:app/streaming/session.cpp:90:    // We know this is called on the same thread as LiStartConnection()
+HEAD:app/streaming/session.cpp:193:    if (!s_ActiveSession->m_Preferences->connectionWarnings) {
+HEAD:app/streaming/session.cpp:999:    if (m_Preferences->configurationWarnings) {
+HEAD:app/streaming/session.cpp:1310:                m_Session->m_Preferences->quitAppAfter;
+HEAD:app/streaming/session.cpp:1314:        // LiStartConnection() and LiStopConnection().
+HEAD:app/streaming/session.cpp:1323:            LiStopConnection();
+HEAD:app/streaming/session.cpp:1340:            LiStopConnection();
+HEAD:app/streaming/session.cpp:1784:        m_Preferences->autoAdjustBitrate &&
+HEAD:app/streaming/session.cpp:1803:    int err = LiStartConnection(&hostInfo, &m_StreamConfig, &k_ConnCallbacks,
+HEAD:app/streaming/session.cpp:1840:        m_Preferences->quitAppAfter = true;
+HEAD:app/streaming/session.cpp:1871:    LiInterruptConnection();
+HEAD:app/streaming/session.cpp:1883:    // spawn new termination callbacks before LiStopConnection() runs.
+HEAD:app/streaming/session.cpp:1884:    LiInterruptConnection();
+HEAD:app/streaming/session.cpp:1893:    // NB: This must happen before LiStopConnection() for pull-based
+HEAD:app/streaming/session.cpp:2071:    if (m_Preferences->keepAwake) {
+HEAD:app/streaming/session.cpp:2095:    m_OverlayManager.setOverlayState(Overlay::OverlayDebug, m_Preferences->showPerformanceOverlay);
+HEAD:app/streaming/session.cpp:2191:                if (m_Preferences->muteOnFocusLoss) {
+HEAD:app/streaming/session.cpp:2197:                if (m_Preferences->muteOnFocusLoss) {
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" ls-tree -r --name-only HEAD app/cli
+app/cli/commandlineparser.cpp
+app/cli/commandlineparser.h
+app/cli/listapps.cpp
+app/cli/listapps.h
+app/cli/pair.cpp
+app/cli/pair.h
+app/cli/quitstream.cpp
+app/cli/quitstream.h
+app/cli/startstream.cpp
+app/cli/startstream.h
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E quitAppAfter|m_IsReconnected|reconnect|autoAdjustBitrate HEAD -- app/backend app/cli app/streaming/bandwidth.cpp
+HEAD:app/cli/commandlineparser.cpp:435:        preferences->autoAdjustBitrate = false;
+HEAD:app/cli/commandlineparser.cpp:442:        preferences->autoAdjustBitrate = true;
+HEAD:app/cli/commandlineparser.cpp:470:    preferences->quitAppAfter = parser.getToggleOptionValue("quit-after", preferences->quitAppAfter);
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E LiStartConnection|LiStopConnection HEAD -- app/streaming/session.cpp
+HEAD:app/streaming/session.cpp:90:    // We know this is called on the same thread as LiStartConnection()
+HEAD:app/streaming/session.cpp:1314:        // LiStartConnection() and LiStopConnection().
+HEAD:app/streaming/session.cpp:1323:            LiStopConnection();
+HEAD:app/streaming/session.cpp:1340:            LiStopConnection();
+HEAD:app/streaming/session.cpp:1803:    int err = LiStartConnection(&hostInfo, &m_StreamConfig, &k_ConnCallbacks,
+HEAD:app/streaming/session.cpp:1883:    // spawn new termination callbacks before LiStopConnection() runs.
+HEAD:app/streaming/session.cpp:1893:    // NB: This must happen before LiStopConnection() for pull-based
+

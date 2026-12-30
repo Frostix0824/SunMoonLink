@@ -1,0 +1,78 @@
+0.9-A 主机 M1 音频 取证（基准 upstream/master 43f2f41c410fe2fb4515b12f64e571ae959dfd79）
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E OPUS_APPLICATION_RESTRICTED_LOWDELAY|packetDuration|frame_size =|SAMPLE_RATE|map_stream|audio_sink_plan|sink_for|muted_route|wait_default_output|is_audio_ctx_sink_available|CODEC_MAT_LIVE|MAX_STREAM_CONFIG upstream/master -- src/audio.cpp src/audio.h
+upstream/master:src/audio.cpp:25:#include "audio_sink_plan.h"
+upstream/master:src/audio.cpp:195:    // packetDuration=32ms in rtsp::cmd_announce so capture frame_size matches.
+upstream/master:src/audio.cpp:196:    const int frame_size = ctx->frame_size > 0 ? ctx->frame_size : 1536;
+upstream/master:src/audio.cpp:197:    const int capture_frame_size = config.packetDuration * stream.sampleRate / 1000;
+upstream/master:src/audio.cpp:286:  map_stream(int channels, bool quality);
+upstream/master:src/audio.cpp:288:  constexpr auto SAMPLE_RATE = 48000;
+upstream/master:src/audio.cpp:292:  opus_stream_config_t stream_configs[MAX_STREAM_CONFIG] {
+upstream/master:src/audio.cpp:294:      SAMPLE_RATE,
+upstream/master:src/audio.cpp:302:      SAMPLE_RATE,
+upstream/master:src/audio.cpp:310:      SAMPLE_RATE,
+upstream/master:src/audio.cpp:318:      SAMPLE_RATE,
+upstream/master:src/audio.cpp:326:      SAMPLE_RATE,
+upstream/master:src/audio.cpp:334:      SAMPLE_RATE,
+upstream/master:src/audio.cpp:342:      SAMPLE_RATE,
+upstream/master:src/audio.cpp:350:      SAMPLE_RATE,
+upstream/master:src/audio.cpp:360:  // involved. packetDuration is forced to 5 ms by the client SDP path.
+upstream/master:src/audio.cpp:367:    const int frame_samples = config.packetDuration * stream.sampleRate / 1000;
+upstream/master:src/audio.cpp:372:                    << channels << " channels, "sv << config.packetDuration << " ms frames ("sv
+upstream/master:src/audio.cpp:374:                    << (frame_samples * 1000 / config.packetDuration * channels * 2 * 8 / 1000) << " kbps)"sv;
+upstream/master:src/audio.cpp:408:      OPUS_APPLICATION_RESTRICTED_LOWDELAY,
+upstream/master:src/audio.cpp:430:    const int frame_size = config.packetDuration * stream.sampleRate / 1000;
+upstream/master:src/audio.cpp:453:    auto stream = stream_configs[map_stream(config.channels, config.flags[config_t::HIGH_QUALITY])];
+upstream/master:src/audio.cpp:491:    auto stream = stream_configs[map_stream(config.channels, config.flags[config_t::HIGH_QUALITY])];
+upstream/master:src/audio.cpp:506:    if (!wait_default_output(*ref.get(), [&shutdown_event]() { return shutdown_event->peek(); })) {
+upstream/master:src/audio.cpp:532:    struct muted_route_t {
+upstream/master:src/audio.cpp:537:    std::optional<muted_route_t> muted_route;
+upstream/master:src/audio.cpp:538:    bool muted_route_decided = false;
+upstream/master:src/audio.cpp:539:    auto muted_route_for_stream = [&]() -> const std::optional<muted_route_t> & {
+upstream/master:src/audio.cpp:540:      if (muted_route_decided || !ref->sink.null) return muted_route;
+upstream/master:src/audio.cpp:541:      muted_route_decided = true;
+upstream/master:src/audio.cpp:543:      auto sink_for = [&null](int channels) -> std::string * {
+upstream/master:src/audio.cpp:557:      const int channels = audio_sink_plan::pick_layout(stream.channelCount, [&](int candidate) {
+upstream/master:src/audio.cpp:558:        auto *name = sink_for(candidate);
+upstream/master:src/audio.cpp:559:        return name && !name->empty() && control->is_sink_format_supported(*name);
+upstream/master:src/audio.cpp:561:      auto *name = sink_for(channels);
+upstream/master:src/audio.cpp:562:      if (!name || name->empty()) return muted_route;
+upstream/master:src/audio.cpp:581:      muted_route = muted_route_t { name, channels, channels == stream.channelCount ? stream.mapping : mapping };
+upstream/master:src/audio.cpp:582:      return muted_route;
+upstream/master:src/audio.cpp:593:        if (const auto &route = muted_route_for_stream()) {
+upstream/master:src/audio.cpp:599:      const auto frame_size = config.packetDuration * stream.sampleRate / 1000;
+upstream/master:src/audio.cpp:605:    auto target_sink_for = [&](bool play_on_host) -> const std::string & {
+upstream/master:src/audio.cpp:607:        if (const auto &route = muted_route_for_stream()) {
+upstream/master:src/audio.cpp:619:        target_sink_for(play_on_host),
+upstream/master:src/audio.cpp:653:          if (target_sink_for(desired) != target_sink_for(applied) && !apply_host_audio_sink(desired)) {
+upstream/master:src/audio.cpp:697:    const int frame_size = config.packetDuration * stream.sampleRate / 1000;
+upstream/master:src/audio.cpp:702:        if (target_sink_for(desired_host_audio) != target_sink_for(applied_host_audio)) {
+upstream/master:src/audio.cpp:788:  is_audio_ctx_sink_available(const audio_ctx_t &ctx) {
+upstream/master:src/audio.cpp:806:  wait_default_output(audio_ctx_t &ctx, const std::function<bool()> &stop) {
+upstream/master:src/audio.cpp:829:  map_stream(int channels, bool quality) {
+upstream/master:src/audio.cpp:880:        // (the microphone redirect needs it); capture waits for a device, see wait_default_output().
+upstream/master:src/audio.h:30:    CODEC_MAT_LIVE = 7,  ///< Native live MAT; authenticated 64-bit packet counter
+upstream/master:src/audio.h:33:  is_mat_codec(int codec) { return codec == CODEC_MAT_LIVE; }
+upstream/master:src/audio.h:44:    MAX_STREAM_CONFIG  ///< Maximum audio stream configuration
+upstream/master:src/audio.h:63:  extern opus_stream_config_t stream_configs[MAX_STREAM_CONFIG];
+upstream/master:src/audio.h:75:    int packetDuration;
+upstream/master:src/audio.h:109:    // Set while the context is built, cleared by wait_default_output(); `sink` is empty until then.
+upstream/master:src/audio.h:124:  wait_default_output(audio_ctx_t &ctx, const std::function<bool()> &stop);
+upstream/master:src/audio.h:175:   *     return is_audio_ctx_sink_available(*audio.get());
+upstream/master:src/audio.h:181:  is_audio_ctx_sink_available(const audio_ctx_t &ctx);
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E "(audio_sink|virtual_sink|keep_sink_default|host_audio|stream_audio|stream_mic|install_steam_audio_drivers|mat_live)" upstream/master -- src/config.cpp
+upstream/master:src/config.cpp:1690:    string_f(vars, "audio_sink", audio.sink);
+upstream/master:src/config.cpp:1691:    string_f(vars, "virtual_sink", audio.virtual_sink);
+upstream/master:src/config.cpp:1692:    bool_f(vars, "keep_sink_default", audio.keep_sink_default);
+upstream/master:src/config.cpp:1693:    bool_f(vars, "host_audio", audio.host_audio);
+upstream/master:src/config.cpp:1699:    bool_f(vars, "stream_audio", audio.stream);
+upstream/master:src/config.cpp:1700:    bool_f(vars, "stream_mic", audio.stream_mic);
+upstream/master:src/config.cpp:1701:    bool_f(vars, "install_steam_audio_drivers", audio.install_steam_drivers);
+upstream/master:src/config.cpp:1702:    bool_f(vars, "mat_live", audio.mat_live);
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E MIC_STREAM_PORT|opus/48000/2|a=rtpmap:96 upstream/master -- src/rtsp.cpp src/stream.h
+upstream/master:src/rtsp.cpp:1409:      ss << "m=audio " << net::map_port(stream::MIC_STREAM_PORT) << " RTP/AVP 96" << std::endl;
+upstream/master:src/rtsp.cpp:1410:      ss << "a=rtpmap:96 opus/48000/2" << std::endl;
+upstream/master:src/rtsp.cpp:1493:      port = net::map_port(stream::MIC_STREAM_PORT);
+upstream/master:src/stream.h:36:  constexpr auto MIC_STREAM_PORT = 12;  // Port for microphone streaming
+

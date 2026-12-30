@@ -1,0 +1,371 @@
+0.9-A 主机 M2 视频 取证（基准 upstream/master 43f2f41c410fe2fb4515b12f64e571ae959dfd79）
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E "(qp|min_threads|hevc_mode|av1_mode|sw_preset|sw_tune|nvenc_preset|nvenc_frame_budget_guard|nvenc_vbv_increase|nvenc_spatial_aq|nvenc_twopass|nvenc_h264_cavlc|nvenc_split_encode|nvenc_lookahead_depth|nvenc_lookahead_level|nvenc_temporal_filter|nvenc_rate_control|nvenc_target_quality|nvenc_cuda_array_input|nvenc_realtime_hags|nvenc_manage_driver_settings|nvenc_vdd_force_vsync|nvenc_opengl_vulkan_on_dxgi|nvenc_latency_over_power|qsv_preset|qsv_coder|qsv_slow_hevc|amd_quality|amd_rc|amd_coder|amd_usage|amd_preanalysis|amd_vbaq|amd_enforce_hrd|amd_qvbr_quality|amd_ltr_frames|amd_slices_per_frame|amd_avcodec_compat|amd_vpe|amd_hevc_gop_size|amd_multi_hw_instance|amd_high_motion_qb|amd_lowlatency_mode|amd_input_queue_size|amd_av1_latency_mode|vt_coder|vt_software|vt_realtime|vaapi_strict_rc_buffer|capture|encoder|adapter_name|max_bitrate|variable_refresh_rate|minimum_fps_target|input_activity_boost|input_activity_boost_fps|input_activity_boost_window_ms|hdr_luminance_analysis|wgc_disable_secure_desktop|dynamic_resolution_follow_display|video_pacing_threshold|fec_percentage|fec_auto|fec_auto_max_percentage|capture_cursor|downscaling_quality|capture_compute_shader)" upstream/master -- src/config.cpp
+upstream/master:src/config.cpp:1331:    int_f(vars, "qp", video.qp);
+upstream/master:src/config.cpp:1332:    int_f(vars, "min_threads", video.min_threads);
+upstream/master:src/config.cpp:1333:    int_between_f(vars, "hevc_mode", video.hevc_mode, { 0, 3 });
+upstream/master:src/config.cpp:1334:    int_between_f(vars, "av1_mode", video.av1_mode, { 0, 3 });
+upstream/master:src/config.cpp:1335:    string_f(vars, "sw_preset", video.sw.sw_preset);
+upstream/master:src/config.cpp:1339:    string_f(vars, "sw_tune", video.sw.sw_tune);
+upstream/master:src/config.cpp:1341:    int_between_f(vars, "nvenc_preset", video.nv.quality_preset, { 1, 7 });
+upstream/master:src/config.cpp:1342:    bool_f(vars, "nvenc_frame_budget_guard", video.nv.frame_budget_guard);
+upstream/master:src/config.cpp:1343:    int_between_f(vars, "nvenc_vbv_increase", video.nv.vbv_percentage_increase, { 0, 400 });
+upstream/master:src/config.cpp:1344:    bool_f(vars, "nvenc_spatial_aq", video.nv.adaptive_quantization);
+upstream/master:src/config.cpp:1345:    generic_f(vars, "nvenc_twopass", video.nv.two_pass, nv::twopass_from_view);
+upstream/master:src/config.cpp:1346:    bool_f(vars, "nvenc_h264_cavlc", video.nv.h264_cavlc);
+upstream/master:src/config.cpp:1347:    generic_f(vars, "nvenc_split_encode", video.nv.split_frame_encoding, nv::split_encode_from_view);
+upstream/master:src/config.cpp:1348:    int_between_f(vars, "nvenc_lookahead_depth", video.nv.lookahead_depth, { 0, 32 });
+upstream/master:src/config.cpp:1349:    generic_f(vars, "nvenc_lookahead_level", video.nv.lookahead_level, nv::lookahead_level_from_view);
+upstream/master:src/config.cpp:1350:    generic_f(vars, "nvenc_temporal_filter", video.nv.temporal_filter_level, nv::temporal_filter_level_from_view);
+upstream/master:src/config.cpp:1351:    generic_f(vars, "nvenc_rate_control", video.nv.rate_control_mode, nv::rate_control_mode_from_view);
+upstream/master:src/config.cpp:1352:    int_between_f(vars, "nvenc_target_quality", video.nv.target_quality, { 0, 63 });
+upstream/master:src/config.cpp:1353:    bool_f(vars, "nvenc_cuda_array_input", video.nv.cuda_array_input);
+upstream/master:src/config.cpp:1354:    bool_f(vars, "nvenc_realtime_hags", video.nv_realtime_hags);
+upstream/master:src/config.cpp:1355:    bool_f(vars, "nvenc_manage_driver_settings", video.nv_manage_driver_settings);
+upstream/master:src/config.cpp:1356:    bool_f(vars, "nvenc_vdd_force_vsync", video.nv_vdd_force_vsync);
+upstream/master:src/config.cpp:1357:    bool_f(vars, "nvenc_opengl_vulkan_on_dxgi", video.nv_opengl_vulkan_on_dxgi);
+upstream/master:src/config.cpp:1358:    bool_f(vars, "nvenc_latency_over_power", video.nv_sunshine_high_power_mode);
+upstream/master:src/config.cpp:1370:    int_f(vars, "qsv_preset", video.qsv.qsv_preset, qsv::preset_from_view);
+upstream/master:src/config.cpp:1371:    int_f(vars, "qsv_coder", video.qsv.qsv_cavlc, qsv::coder_from_view);
+upstream/master:src/config.cpp:1372:    bool_f(vars, "qsv_slow_hevc", video.qsv.qsv_slow_hevc);
+upstream/master:src/config.cpp:1375:    string_f(vars, "amd_quality", quality);
+upstream/master:src/config.cpp:1383:    string_f(vars, "amd_rc", rc);
+upstream/master:src/config.cpp:1384:    int_f(vars, "amd_coder", video.amd.amd_coder, amd::coder_from_view);
+upstream/master:src/config.cpp:1392:    string_f(vars, "amd_usage", usage);
+upstream/master:src/config.cpp:1414:    int_f(vars, "amd_preanalysis", video.amd.amd_preanalysis, [](const std::string_view &value) {
+upstream/master:src/config.cpp:1418:    int_f(vars, "amd_vbaq", video.amd.amd_vbaq, [](const std::string_view &value) {
+upstream/master:src/config.cpp:1422:    int_f(vars, "amd_enforce_hrd", video.amd.amd_enforce_hrd, [](const std::string_view &value) {
+upstream/master:src/config.cpp:1426:    int_between_f(vars, "amd_qvbr_quality", video.amd.amd_qvbr_quality, { 1, 51 });
+upstream/master:src/config.cpp:1427:    int_between_f(vars, "amd_ltr_frames", video.amd.amd_ltr_frames, { 0, 4 });
+upstream/master:src/config.cpp:1428:    int_between_f(vars, "amd_slices_per_frame", video.amd.amd_slices_per_frame, { 0, 4 });
+upstream/master:src/config.cpp:1429:    bool_f(vars, "amd_avcodec_compat", video.amd.amd_avcodec_compat);
+upstream/master:src/config.cpp:1430:    bool_f(vars, "amd_vpe", video.amd.amd_vpe);
+upstream/master:src/config.cpp:1431:    int_between_f(vars, "amd_hevc_gop_size", video.amd.amd_hevc_gop_size, { -1, 1000 });
+upstream/master:src/config.cpp:1432:    bool_f(vars, "amd_multi_hw_instance", video.amd.amd_multi_hw_instance);
+upstream/master:src/config.cpp:1437:    bool_f(vars, "amd_high_motion_qb", video.amd.amd_high_motion_qb);
+upstream/master:src/config.cpp:1438:    bool_f(vars, "amd_lowlatency_mode", video.amd.amd_lowlatency_mode);
+upstream/master:src/config.cpp:1439:    int_between_f(vars, "amd_input_queue_size", video.amd.amd_input_queue_size, { 1, 16 });
+upstream/master:src/config.cpp:1441:    int_between_f(vars, "amd_av1_latency_mode", video.amd.amd_av1_latency_mode, { 0, 3 });
+upstream/master:src/config.cpp:1443:    int_f(vars, "vt_coder", video.vt.vt_coder, vt::coder_from_view);
+upstream/master:src/config.cpp:1445:    // int_f(vars, "vt_software", ...) would find nothing and leave the
+upstream/master:src/config.cpp:1448:    string_f(vars, "vt_software", vt_software);
+upstream/master:src/config.cpp:1453:    int_f(vars, "vt_realtime", video.vt.vt_realtime, vt::rt_from_view);
+upstream/master:src/config.cpp:1455:    bool_f(vars, "vaapi_strict_rc_buffer", video.vaapi.strict_rc_buffer);
+upstream/master:src/config.cpp:1457:    string_f(vars, "capture", video.capture);
+upstream/master:src/config.cpp:1470:    string_f(vars, "encoder", video.encoder);
+upstream/master:src/config.cpp:1471:    string_f(vars, "adapter_name", video.adapter_name);
+upstream/master:src/config.cpp:1515:    int_f(vars, "max_bitrate", video.max_bitrate);
+upstream/master:src/config.cpp:1516:    bool_f(vars, "variable_refresh_rate", video.variable_refresh_rate);
+upstream/master:src/config.cpp:1517:    int_between_f(vars, "minimum_fps_target", video.minimum_fps_target, { 0, 1000 });
+upstream/master:src/config.cpp:1518:    bool_f(vars, "input_activity_boost", video.input_activity_boost);
+upstream/master:src/config.cpp:1519:    int_between_f(vars, "input_activity_boost_fps", video.input_activity_boost_fps, { 0, 1000 });
+upstream/master:src/config.cpp:1520:    int_between_f(vars, "input_activity_boost_window_ms", video.input_activity_boost_window_ms, { 0, 5000 });
+upstream/master:src/config.cpp:1521:    string_f(vars, "hdr_luminance_analysis", video.hdr_luminance_analysis);
+upstream/master:src/config.cpp:1546:    bool_f(vars, "wgc_disable_secure_desktop", video.wgc_disable_secure_desktop);
+upstream/master:src/config.cpp:1547:    bool_f(vars, "dynamic_resolution_follow_display", video.dynamic_resolution_follow_display);
+upstream/master:src/config.cpp:1548:    int_between_f(vars, "video_pacing_threshold", video.video_pacing_threshold, { 0, 16 * 1024 * 1024 });
+upstream/master:src/config.cpp:1558:    bool_f(vars, "capture_cursor", video.capture_cursor);
+upstream/master:src/config.cpp:1562:    string_f(vars, "downscaling_quality", video.downscaling_quality);
+upstream/master:src/config.cpp:1576:    string_f(vars, "capture_compute_shader", video.capture_compute_shader);
+upstream/master:src/config.cpp:1732:    int_between_f(vars, "fec_percentage", stream.fec_percentage, { 0, 255 });
+upstream/master:src/config.cpp:1733:    bool_f(vars, "fec_auto", stream.fec_auto);
+upstream/master:src/config.cpp:1734:    int_between_f(vars, "fec_auto_max_percentage", stream.fec_auto_max_percentage, { 0, 100 });
+upstream/master:src/config.cpp:2348:        const auto cap = resultMap.find("max_bitrate");
+
+$ git -C "D:\dev_fork\Sunshine-Foundation" grep -n -E fec|FEC|encoder_availability|encoders|video_format|colorspace|minimum_frame_time|packet_size upstream/master -- src/video.cpp src/stream.cpp
+upstream/master:src/stream.cpp:84:#include "streaming/fec.h"
+upstream/master:src/stream.cpp:361:    std::uint8_t left[DS_EFFECT_PAYLOAD_SIZE];
+upstream/master:src/stream.cpp:362:    std::uint8_t right[DS_EFFECT_PAYLOAD_SIZE];
+upstream/master:src/stream.cpp:416:  struct audio_fec_packet_t {
+upstream/master:src/stream.cpp:418:    AUDIO_FEC_HEADER fecHeader;
+upstream/master:src/stream.cpp:496:  while_starting_do_nothing(const session::lifecycle_t &lifecycle) {
+upstream/master:src/stream.cpp:497:    while (lifecycle.state() == session::state_e::STARTING) {
+upstream/master:src/stream.cpp:680:    session::lifecycle_t lifecycle;
+upstream/master:src/stream.cpp:717:      audio_fec_packet_t fec_packet;
+upstream/master:src/stream.cpp:1280:  namespace fec {
+upstream/master:src/stream.cpp:1283:    struct fec_t {
+upstream/master:src/stream.cpp:1312:    static fec_t
+upstream/master:src/stream.cpp:1313:    encode(const std::string_view &payload, size_t blocksize, size_t fecpercentage, size_t minparityshards, size_t prefixsize) {
+upstream/master:src/stream.cpp:1320:      const auto layout = video_fec::plan_block(data_shards, fecpercentage, minparityshards);
+upstream/master:src/stream.cpp:1323:      fecpercentage = layout->percentage;
+upstream/master:src/stream.cpp:1361:      if (fecpercentage != 0) {
+upstream/master:src/stream.cpp:1376:        fecpercentage,
+upstream/master:src/stream.cpp:1385:  }  // namespace fec
+upstream/master:src/stream.cpp:1442:    // video_fec::max_data_shards_per_frame of them.
+upstream/master:src/stream.cpp:1445:    return video_fec::max_data_shards_per_frame * static_cast<std::size_t>(payload_blocksize) -
+upstream/master:src/stream.cpp:2297:      if (!session->config.fec_feedback || session->config.monitor.videoFormat == LI_PYROWAVE_VIDEO_FORMAT || payload.size() != 12) return;
+upstream/master:src/stream.cpp:2300:      session->config.fec_control->report(util::endian::big(values[0]), util::endian::big(values[1]), util::endian::big(values[2]), steady_now_ms());
+upstream/master:src/stream.cpp:2305:    // - 参数类型 (int, 4字节): 0=分辨率, 1=FPS, 2=码率, 3=QP, 4=FEC, 5=预设, 6=自适应量化, 7=多遍编码, 8=VBV缓冲区, 9=客户端SDR白位
+upstream/master:src/stream.cpp:2432:        case video::dynamic_param_type_e::FEC_PERCENTAGE:
+upstream/master:src/stream.cpp:2433:          validate_and_raise(param_value >= 0 && param_value <= 100, param_value, "FEC percentage", "%");
+upstream/master:src/stream.cpp:2651:          if (session->lifecycle.state() == session::state_e::STOPPING) {
+upstream/master:src/stream.cpp:2876:      // final shutdown path instead, make the same paired lifecycle update here
+upstream/master:src/stream.cpp:3725:  // Count UDP payload bytes (RTP/video or audio headers, FEC parity and the
+upstream/master:src/stream.cpp:3749:    logging::time_delta_periodic_logger frame_fec_latency_logger(debug, "Network: each FEC block latency");
+upstream/master:src/stream.cpp:3778:      if (!session || session->lifecycle.state() != session::state_e::RUNNING) {
+upstream/master:src/stream.cpp:3920:      unsigned fecPercentage = 0;
+upstream/master:src/stream.cpp:3921:      unsigned requested_fec = 0;
+upstream/master:src/stream.cpp:3923:      // bypasses the legacy RTP FEC queue for this format. Legacy parity
+upstream/master:src/stream.cpp:3931:      // different inner FEC blocks. The PyroWave client obtains frame
+upstream/master:src/stream.cpp:3958:        requested_fec = session->config.fec_control->percentage(frame_data, session->config.minRequiredFecPackets, now);
+upstream/master:src/stream.cpp:3959:        session->config.monitor.bitrate_budget->observe_fec(requested_fec, now);
+upstream/master:src/stream.cpp:3962:        fecPercentage = std::min(requested_fec, packet->fec_percentage);
+upstream/master:src/stream.cpp:3964:      const auto layout = video_fec::plan(frame_data, fecPercentage, session->config.minRequiredFecPackets);
+upstream/master:src/stream.cpp:3969:                         << ", data_packets=" << frame_data << ", packet_size=" << session->config.packetsize;
+upstream/master:src/stream.cpp:3973:        BOOST_LOG(warning) << "Skipping FEC for frame whose requested protection cannot fit the existing RS blocks: session=" << session->launch_session_id
+upstream/master:src/stream.cpp:3976:                           << ", data_packets=" << frame_data << ", packet_size=" << session->config.packetsize
+upstream/master:src/stream.cpp:3977:                           << ", requested_fec=" << requested_fec << "%, planned_fec=" << fecPercentage
+upstream/master:src/stream.cpp:3978:                           << "% (submitted allowance=" << packet->fec_percentage
+upstream/master:src/stream.cpp:3980:        fecPercentage = 0;
+upstream/master:src/stream.cpp:3982:      const auto fec_blocks_needed = layout->count;
+upstream/master:src/stream.cpp:3983:      const auto fec_blocks = video_fec::slice_blocks(*layout, payload, already_sent / payload_blocksize, blocksize);
+upstream/master:src/stream.cpp:4027:        std::for_each(fec_blocks.begin(), fec_blocks.begin() + fec_blocks_needed, [&](const video_fec::block_slice_t &slice) {
+upstream/master:src/stream.cpp:4041:            inspect->packet.multiFecBlocks = (blockIndex << 4) | ((fec_blocks_needed - 1) << 6);
+upstream/master:src/stream.cpp:4052:          frame_fec_latency_logger.first_point_now();
+upstream/master:src/stream.cpp:4054:          auto shards = fec::encode(current_payload, blocksize, fecPercentage, session->config.minRequiredFecPackets,
+upstream/master:src/stream.cpp:4056:          frame_fec_latency_logger.second_point_now_and_log();
+upstream/master:src/stream.cpp:4073:          // set FEC info now that we know for sure what our percentage will be for this frame
+upstream/master:src/stream.cpp:4077:            inspect->packet.fecInfo =
+upstream/master:src/stream.cpp:4086:            inspect->packet.multiFecBlocks = (blockIndex << 4) | ((fec_blocks_needed - 1) << 6);
+upstream/master:src/stream.cpp:4122:              if (session->lifecycle.state() != session::state_e::RUNNING) return;
+upstream/master:src/stream.cpp:4168:                const auto result = streaming::submit_video_batch(batch_info, [&] { return session->lifecycle.state() == session::state_e::RUNNING; }, platf::send_batch, platf::send, submitted);
+upstream/master:src/stream.cpp:4243:    fec::rs_t rs { reed_solomon_new(RTPA_DATA_SHARDS, RTPA_FEC_SHARDS) };
+upstream/master:src/stream.cpp:4248:    // but we can simply replace it with the matrix generated by OpenFEC which
+upstream/master:src/stream.cpp:4249:    // works correctly. This is possible because the data and FEC shard count is
+upstream/master:src/stream.cpp:4271:      if (!session || session->lifecycle.state() != session::state_e::RUNNING) {
+upstream/master:src/stream.cpp:4367:        const bool sent = peer_port != 0 && session->lifecycle.state() == session::state_e::RUNNING && platf::send(info);
+upstream/master:src/stream.cpp:4388:        auto &fec_packet = session->audio.fec_packet;
+upstream/master:src/stream.cpp:4389:        // initialize the FEC header at the beginning of the FEC block
+upstream/master:src/stream.cpp:4391:          fec_packet.fecHeader.baseSequenceNumber = util::endian::big(sequenceNumber);
+upstream/master:src/stream.cpp:4392:          fec_packet.fecHeader.baseTimestamp = util::endian::big(timestamp);
+upstream/master:src/stream.cpp:4395:        // generate parity shards at the end of the FEC block
+upstream/master:src/stream.cpp:4399:          for (auto x = 0; x < RTPA_FEC_SHARDS; ++x) {
+upstream/master:src/stream.cpp:4400:            fec_packet.rtp.sequenceNumber = util::endian::big<std::uint16_t>(sequenceNumber + x + 1);
+upstream/master:src/stream.cpp:4401:            fec_packet.fecHeader.fecShardIndex = x;
+upstream/master:src/stream.cpp:4404:              (const char *) &fec_packet,
+upstream/master:src/stream.cpp:4405:              sizeof(fec_packet),
+upstream/master:src/stream.cpp:4414:            BOOST_LOG(verbose) << "Audio FEC ["sv << (sequenceNumber & ~(RTPA_DATA_SHARDS - 1)) << ' ' << x << "] ::  send..."sv;
+upstream/master:src/stream.cpp:4664:    while_starting_do_nothing(session->lifecycle);
+upstream/master:src/stream.cpp:4717:    while_starting_do_nothing(session->lifecycle);
+upstream/master:src/stream.cpp:4749:        // Keep at most one FEC data group outstanding. Waiting after every
+upstream/master:src/stream.cpp:4811:      return session.lifecycle.state();
+upstream/master:src/stream.cpp:4883:      while_starting_do_nothing(session.lifecycle);
+upstream/master:src/stream.cpp:4884:      if (!session.lifecycle.request_stop(reason)) {
+upstream/master:src/stream.cpp:4920:              session->lifecycle.state() == state_e::RUNNING,
+upstream/master:src/stream.cpp:5049:        const auto stop_reason = session.lifecycle.snapshot().stop_reason;
+upstream/master:src/stream.cpp:5098:        telemetry::stream_ended(session.launch_session_id, stop_reason_name(session.lifecycle.snapshot().stop_reason),
+upstream/master:src/stream.cpp:5117:      const auto lifecycle = session.lifecycle.snapshot();
+upstream/master:src/stream.cpp:5127:          .extra_data = { { "reason", stop_reason_name(lifecycle.stop_reason) } } });
+upstream/master:src/stream.cpp:5153:                       << ", reason="sv << stop_reason_name(lifecycle.stop_reason) << ']';
+upstream/master:src/stream.cpp:5212:      session.lifecycle.set_state(state_e::STARTING);
+upstream/master:src/stream.cpp:5214:        session.lifecycle.set_state(state_e::RUNNING);
+upstream/master:src/stream.cpp:5230:      session.video_frame_interval_ns.store(streaming::video_frame_interval(session.config.monitor.get_effective_framerate()).count(), std::memory_order_relaxed);
+upstream/master:src/stream.cpp:5292:          info.video_format = session.config.monitor.videoFormat;
+upstream/master:src/stream.cpp:5359:      session.lifecycle.set_state(state_e::RUNNING);
+upstream/master:src/stream.cpp:5450:      // Audio FEC spans multiple audio packets,
+upstream/master:src/stream.cpp:5455:      session->audio.fec_packet.rtp.header = 0x80;
+upstream/master:src/stream.cpp:5456:      session->audio.fec_packet.rtp.packetType = 127;
+upstream/master:src/stream.cpp:5457:      session->audio.fec_packet.rtp.timestamp = 0;
+upstream/master:src/stream.cpp:5458:      session->audio.fec_packet.rtp.ssrc = 0;
+upstream/master:src/stream.cpp:5460:      session->audio.fec_packet.fecHeader.payloadType = 97;
+upstream/master:src/stream.cpp:5461:      session->audio.fec_packet.fecHeader.ssrc = 0;
+upstream/master:src/stream.cpp:5487:      auto effective_param = param;
+upstream/master:src/stream.cpp:5505:            session_p->lifecycle.state() == state_e::RUNNING) {
+upstream/master:src/stream.cpp:5507:          if (effective_param.type == video::dynamic_param_type_e::BITRATE && effective_param.valid) {
+upstream/master:src/stream.cpp:5508:            // The param.value.int_value is the total bitrate (user-configured, including FEC)
+upstream/master:src/stream.cpp:5509:            effective_param.value.int_value = request_total_bitrate(*session_p, effective_param.value.int_value);
+upstream/master:src/stream.cpp:5510:            perf::update_session_bitrate(session_p->launch_session_id, effective_param.value.int_value);
+upstream/master:src/stream.cpp:5512:                            << ": " << effective_param.value.int_value << " Kbps (including FEC)";
+upstream/master:src/stream.cpp:5513:            if (!send_host_bitrate_update(session_p, effective_param.value.int_value)) {
+upstream/master:src/stream.cpp:5520:          session_p->video.dynamic_param_change_events->raise(effective_param);
+upstream/master:src/stream.cpp:5522:                          << ": type=" << (int) effective_param.type;
+upstream/master:src/stream.cpp:5544:        if (!budget || session_p->lifecycle.state() != state_e::RUNNING) continue;
+upstream/master:src/stream.cpp:5550:                        << ": session of client " << logging::quoted_name(session_p->client_name) << " " << was << " -> " << now << " Kbps (including FEC)";
+upstream/master:src/stream.cpp:5568:            session_p->lifecycle.state() != state_e::RUNNING) {
+upstream/master:src/stream.cpp:5624:          const auto lifecycle = session_p->lifecycle.snapshot();
+upstream/master:src/stream.cpp:5625:          info.stop_reason = stop_reason_name(lifecycle.stop_reason);
+upstream/master:src/stream.cpp:5632:          info.control_connected = lifecycle.state == state_e::RUNNING && session_p->control.peer != nullptr;
+upstream/master:src/stream.cpp:5650:          switch (lifecycle.state) {
+upstream/master:src/stream.cpp:5672:          info.video_format = session_p->config.monitor.videoFormat;
+upstream/master:src/stream.cpp:5673:          info.codec = codec_name(info.video_format);
+upstream/master:src/video.cpp:160:     * @brief Check if we can allow probing for the encoders.
+upstream/master:src/video.cpp:174:      // for some reason (probably a bug). Trying to probe encoders in such a state locks/breaks the DXGI
+upstream/master:src/video.cpp:186:      BOOST_LOG(error) << "No display devices are active at the moment! Cannot probe the encoders.";
+upstream/master:src/video.cpp:340:  encoder_bitrate_from_total_bitrate(int total_bitrate_kbps, int fec_percentage) {
+upstream/master:src/video.cpp:341:    return streaming::encoder_bitrate(total_bitrate_kbps, std::max(0, fec_percentage));
+upstream/master:src/video.cpp:345:  encoder_bitrate_for_total_request(int requested_total_bitrate_kbps, int max_total_bitrate_kbps, int fec_percentage) {
+upstream/master:src/video.cpp:351:    return encoder_bitrate_from_total_bitrate(capped_total_bitrate_kbps, fec_percentage);
+upstream/master:src/video.cpp:355:  cap_initial_encoder_bitrate(int initial_encoder_bitrate_kbps, int max_total_bitrate_kbps, int fec_percentage) {
+upstream/master:src/video.cpp:362:      encoder_bitrate_from_total_bitrate(max_total_bitrate_kbps, fec_percentage));
+upstream/master:src/video.cpp:366:  minimum_frame_time_for_vrr(int stream_fps, int minimum_fps_target) {
+upstream/master:src/video.cpp:395:  effective_minimum_frame_time(
+upstream/master:src/video.cpp:396:    const std::chrono::duration<double, std::milli> &base_minimum_frame_time,
+upstream/master:src/video.cpp:401:      return base_minimum_frame_time;
+upstream/master:src/video.cpp:405:      return std::min(base_minimum_frame_time, input_activity_boost_policy.frame_time);
+upstream/master:src/video.cpp:541:    apply_colorspace() override {
+upstream/master:src/video.cpp:542:      auto avcodec_colorspace = avcodec_colorspace_from_sunshine_colorspace(colorspace);
+upstream/master:src/video.cpp:545:        sws_getCoefficients(avcodec_colorspace.software_format), avcodec_colorspace.range - 1,
+upstream/master:src/video.cpp:650:    LIMITED_GOP_SIZE = 1 << 3,  ///< Some encoders don't like it when you have an infinite GOP_SIZE. e.g. VAAPI
+upstream/master:src/video.cpp:667:      std::optional<platf::frame_pipeline_trace_t> pipeline_trace, unsigned fec_percentage) {
+upstream/master:src/video.cpp:672:      entry.fec_percentage = fec_percentage;
+upstream/master:src/video.cpp:694:    lookup_fec(uint64_t frame_index) const {
+upstream/master:src/video.cpp:696:      return entry.frame_index == frame_index ? entry.fec_percentage : 0;
+upstream/master:src/video.cpp:705:      unsigned fec_percentage = 0;
+upstream/master:src/video.cpp:808:      // Update AVCodecContext fields (for software encoders and as fallback).
+upstream/master:src/video.cpp:943:          device ? device->colorspace : sunshine_colorspace_t {},
+upstream/master:src/video.cpp:947:              device ? device->colorspace : sunshine_colorspace_t {},
+upstream/master:src/video.cpp:1103:      frame_timestamps.store(frame_index, frame_timestamp, std::move(pipeline_trace), fec_percentage());
+upstream/master:src/video.cpp:1117:    resolve_frame_fec(uint64_t frame_index) const {
+upstream/master:src/video.cpp:1118:      return frame_timestamps.lookup_fec(frame_index);
+upstream/master:src/video.cpp:1133:          device ? device->colorspace : sunshine_colorspace_t {},
+upstream/master:src/video.cpp:1137:              device ? device->colorspace : sunshine_colorspace_t {},
+upstream/master:src/video.cpp:1266:      frame_timestamps.store(frame_index, frame_timestamp, std::move(pipeline_trace), fec_percentage());
+upstream/master:src/video.cpp:1280:    resolve_frame_fec(uint64_t frame_index) const {
+upstream/master:src/video.cpp:1281:      return frame_timestamps.lookup_fec(frame_index);
+upstream/master:src/video.cpp:1872:  static const std::vector<encoder_t *> encoders {
+upstream/master:src/video.cpp:1890:  // The encoder the sessions use: an immutable snapshot published by probe_encoders, never reset to null (src/encoder_snapshot.h).
+upstream/master:src/video.cpp:2365:            // Free images that weren't consumed by the encoders. These can reference the display and prevent
+upstream/master:src/video.cpp:2535:    const auto pipeline = client_config.effective_frame_pipeline_policy();
+upstream/master:src/video.cpp:2558:    const auto pipeline = config.effective_frame_pipeline_policy();
+upstream/master:src/video.cpp:2565:  get_effective_hdr_metadata(
+upstream/master:src/video.cpp:2612:    session.frame_timestamps.store(submitted_frame_index, frame_timestamp, std::move(pipeline_trace), session.fec_percentage());
+upstream/master:src/video.cpp:2686:        packet->fec_percentage = session.frame_timestamps.lookup_fec(encoded_frame_index);
+upstream/master:src/video.cpp:2751:    packet->fec_percentage = session.resolve_frame_fec(encoded_frame.frame_index);
+upstream/master:src/video.cpp:2799:    packet->fec_percentage = session.resolve_frame_fec(encoded_frame.frame_index);
+upstream/master:src/video.cpp:2921:    auto &video_format = encoder.codec_from_config(config);
+upstream/master:src/video.cpp:2922:    if (!video_format[encoder_t::PASSED] || !disp->is_codec_supported(video_format.name, config)) {
+upstream/master:src/video.cpp:2923:      BOOST_LOG(error) << encoder.name << ": "sv << video_format.name << " mode not supported"sv;
+upstream/master:src/video.cpp:2927:    if (config.dynamicRange && !video_format[encoder_t::DYNAMIC_RANGE]) {
+upstream/master:src/video.cpp:2928:      BOOST_LOG(error) << video_format.name << ": dynamic range not supported"sv;
+upstream/master:src/video.cpp:2932:    if (config.chromaSamplingType == 1 && !video_format[encoder_t::YUV444]) {
+upstream/master:src/video.cpp:2933:      BOOST_LOG(error) << video_format.name << ": YUV 4:4:4 not supported"sv;
+upstream/master:src/video.cpp:2937:    auto codec = avcodec_find_encoder_by_name(video_format.name.c_str());
+upstream/master:src/video.cpp:2939:      BOOST_LOG(error) << "Couldn't open ["sv << video_format.name << ']';
+upstream/master:src/video.cpp:2944:    auto colorspace = encode_device->colorspace;
+upstream/master:src/video.cpp:2945:    auto sw_fmt = (colorspace.bit_depth == 8 && config.chromaSamplingType == 0)  ? platform_formats->avcodec_pix_fmt_8bit :
+upstream/master:src/video.cpp:2946:                  (colorspace.bit_depth == 8 && config.chromaSamplingType == 1)  ? platform_formats->avcodec_pix_fmt_yuv444_8bit :
+upstream/master:src/video.cpp:2947:                  (colorspace.bit_depth == 10 && config.chromaSamplingType == 0) ? platform_formats->avcodec_pix_fmt_10bit :
+upstream/master:src/video.cpp:2948:                  (colorspace.bit_depth == 10 && config.chromaSamplingType == 1) ? platform_formats->avcodec_pix_fmt_yuv444_10bit :
+upstream/master:src/video.cpp:2967:                         << " (" << config.get_effective_framerate() << "fps)";
+upstream/master:src/video.cpp:3010:        if (video_format[encoder_t::REF_FRAMES_RESTRICT]) {
+upstream/master:src/video.cpp:3024:      auto avcodec_colorspace = avcodec_colorspace_from_sunshine_colorspace(colorspace);
+upstream/master:src/video.cpp:3026:      ctx->color_range = avcodec_colorspace.range;
+upstream/master:src/video.cpp:3027:      ctx->color_primaries = avcodec_colorspace.primaries;
+upstream/master:src/video.cpp:3028:      ctx->color_trc = avcodec_colorspace.transfer_function;
+upstream/master:src/video.cpp:3029:      ctx->colorspace = avcodec_colorspace.matrix;
+upstream/master:src/video.cpp:3138:      for (auto &option : video_format.common_options) {
+upstream/master:src/video.cpp:3141:      for (auto &option : (config.dynamicRange ? video_format.hdr_options : video_format.sdr_options)) {
+upstream/master:src/video.cpp:3145:        for (auto &option : (config.dynamicRange ? video_format.hdr444_options : video_format.sdr444_options)) {
+upstream/master:src/video.cpp:3150:        for (auto &option : video_format.fallback_options) {
+upstream/master:src/video.cpp:3173:        // Use effective framerate for VBV buffer calculation (supports NTSC fractional framerates)
+upstream/master:src/video.cpp:3174:        double effective_fps = config.get_effective_framerate();
+upstream/master:src/video.cpp:3181:          ctx->rc_buffer_size = static_cast<int>(bitrate / (effective_fps * 10 / 15));
+upstream/master:src/video.cpp:3184:          ctx->rc_buffer_size = static_cast<int>(bitrate / effective_fps);
+upstream/master:src/video.cpp:3200:        if (!video_format.fallback_options.empty() && retries == 0) {
+upstream/master:src/video.cpp:3202:            << "Retrying with fallback configuration options for ["sv << video_format.name << "] after error: "sv
+upstream/master:src/video.cpp:3210:            << video_format.name << "]: "sv
+upstream/master:src/video.cpp:3228:    frame->colorspace = ctx->colorspace;
+upstream/master:src/video.cpp:3239:    if (colorspace_is_hdr(colorspace)) {
+upstream/master:src/video.cpp:3244:        colorspace,
+upstream/master:src/video.cpp:3250:      bool has_metadata = get_effective_hdr_metadata(disp, config, hdr_metadata);
+upstream/master:src/video.cpp:3381:                             << (colorspace_is_hlg(colorspace) ? " (HLG mode)" : " (PQ mode)")
+upstream/master:src/video.cpp:3387:        BOOST_LOG(error) << "Couldn't get display hdr metadata when colorspace selection indicates it should have one";
+upstream/master:src/video.cpp:3399:      software_encode_device->colorspace = colorspace;
+upstream/master:src/video.cpp:3400:      software_encode_device->video_format = config.videoFormat;
+upstream/master:src/video.cpp:3412:    encode_device_final->apply_colorspace();
+upstream/master:src/video.cpp:3420:      config.videoFormat <= 1 ? (1 - (int) video_format[encoder_t::VUI_PARAMETERS]) * (1 + config.videoFormat) : 0);
+upstream/master:src/video.cpp:3434:    if (!get_effective_hdr_metadata(disp, client_config, raw)) {
+upstream/master:src/video.cpp:3452:    if (!encode_device->init_encoder(client_config, encode_device->colorspace, is_probe)) {
+upstream/master:src/video.cpp:3459:    if (colorspace_is_hdr(encode_device->colorspace) && encode_device->nvenc) {
+upstream/master:src/video.cpp:3461:      if (get_effective_hdr_metadata(disp, client_config, hdr_metadata)) {
+upstream/master:src/video.cpp:3481:                        << " nits, mode: " << (colorspace_is_hlg(encode_device->colorspace) ? "HLG" : "PQ");
+upstream/master:src/video.cpp:3494:      ((dv_format == hdr::dynamic_hdr_format_e::dolby_vision_profile_81 && colorspace_is_pq(encode_device->colorspace)) ||
+upstream/master:src/video.cpp:3495:        (dv_format == hdr::dynamic_hdr_format_e::dolby_vision_profile_84 && colorspace_is_hlg(encode_device->colorspace)));
+upstream/master:src/video.cpp:3510:        BOOST_LOG(warning) << "NVENC: Dolby Vision negotiated but the final colorspace does not match the "
+upstream/master:src/video.cpp:3533:    if (!encode_device->init_encoder(client_config, encode_device->colorspace, is_probe)) {
+upstream/master:src/video.cpp:3538:    if (colorspace_is_hdr(encode_device->colorspace) && encode_device->amf) {
+upstream/master:src/video.cpp:3540:      if (get_effective_hdr_metadata(disp, client_config, hdr_metadata)) {
+upstream/master:src/video.cpp:3559:                        << " nits, mode: " << (colorspace_is_hlg(encode_device->colorspace) ? "HLG" : "PQ");
+upstream/master:src/video.cpp:3572:      ((dv_format == hdr::dynamic_hdr_format_e::dolby_vision_profile_81 && colorspace_is_pq(encode_device->colorspace)) ||
+upstream/master:src/video.cpp:3573:        (dv_format == hdr::dynamic_hdr_format_e::dolby_vision_profile_84 && colorspace_is_hlg(encode_device->colorspace)));
+upstream/master:src/video.cpp:3587:        BOOST_LOG(warning) << "AMF: Dolby Vision negotiated but the final colorspace does not match the "
+upstream/master:src/video.cpp:3610:    auto effective_config = config;
+upstream/master:src/video.cpp:3611:    effective_config.bitrate = bitrate_override.value_or(config.bitrate_budget ? config.bitrate_budget->applied().encoder_kbps :
+upstream/master:src/video.cpp:3621:          (effective_config.dynamic_hdr_format == static_cast<int>(hdr::dynamic_hdr_format_e::dolby_vision_profile_81) ||
+upstream/master:src/video.cpp:3622:            effective_config.dynamic_hdr_format == static_cast<int>(hdr::dynamic_hdr_format_e::dolby_vision_profile_84))) {
+upstream/master:src/video.cpp:3627:      session = make_avcodec_encode_session(disp, encoder, effective_config, width, height, std::move(avcodec_encode_device));
+upstream/master:src/video.cpp:3631:      session = make_nvenc_encode_session(disp, effective_config, std::move(nvenc_encode_device), is_probe);
+upstream/master:src/video.cpp:3635:      session = make_amf_encode_session(disp, effective_config, std::move(amf_encode_device), is_probe);
+upstream/master:src/video.cpp:3802:    const auto base_minimum_frame_time = minimum_frame_time_for_vrr(config.framerate, config::video.minimum_fps_target);
+upstream/master:src/video.cpp:3804:      BOOST_LOG(info) << "Minimum frame time set to "sv << base_minimum_frame_time.count() << "ms, based on minimum_fps_target "sv << config::video.minimum_fps_target << " fps."sv;
+upstream/master:src/video.cpp:3807:      BOOST_LOG(info) << "Minimum frame time set to "sv << base_minimum_frame_time.count() << "ms, based on client-requested target framerate "sv << config.framerate << "."sv;
+upstream/master:src/video.cpp:3984:      auto effective_frame_time = effective_minimum_frame_time(
+upstream/master:src/video.cpp:3985:        base_minimum_frame_time,
+upstream/master:src/video.cpp:3999:        if (auto frame = pop_image_interruptible(effective_frame_time, input_activity_boost_policy.useful && !input_boost_active)) {
+upstream/master:src/video.cpp:4147:    auto colorspace = colorspace_from_client_config(config, disp.is_hdr());
+upstream/master:src/video.cpp:4156:      pix_fmt = (colorspace.bit_depth == 10) ?
+upstream/master:src/video.cpp:4162:      pix_fmt = (colorspace.bit_depth == 10) ?
+upstream/master:src/video.cpp:4170:      auto color_coding = colorspace.colorspace == colorspace_e::bt2020    ? "HDR (Rec. 2020 + SMPTE 2084 PQ)" :
+upstream/master:src/video.cpp:4171:                          colorspace.colorspace == colorspace_e::bt2020hlg ? "HDR (Rec. 2020 + HLG)" :
+upstream/master:src/video.cpp:4172:                          colorspace.colorspace == colorspace_e::rec601    ? "SDR (Rec. 601)" :
+upstream/master:src/video.cpp:4173:                          colorspace.colorspace == colorspace_e::rec709    ? "SDR (Rec. 709)" :
+upstream/master:src/video.cpp:4174:                          colorspace.colorspace == colorspace_e::bt2020sdr ? "SDR (Rec. 2020)" :
+upstream/master:src/video.cpp:4179:                      << ", Color depth: " << colorspace.bit_depth << "-bit"
+upstream/master:src/video.cpp:4180:                      << ", Color range: " << (colorspace.full_range ? "JPEG" : "MPEG");
+upstream/master:src/video.cpp:4194:      result->colorspace = colorspace;
+upstream/master:src/video.cpp:4195:      result->video_format = config.videoFormat;
+upstream/master:src/video.cpp:4208:    // rebuild leaves both the old encoder and its FEC allowance intact.
+upstream/master:src/video.cpp:4238:      BOOST_LOG(warning) << "Encoder rejected bitrate allocation; retaining previous FEC allowance";
+upstream/master:src/video.cpp:4247:                    << " Kbps, encoder=" << next->encoder_kbps << " Kbps, FEC=" << next->fec_percentage << '%';
+upstream/master:src/video.cpp:4273:    // The encode colorspace is fully determined by the client config and the
+upstream/master:src/video.cpp:4277:    const auto colorspace = colorspace_from_client_config(ctx.config, disp->is_hdr());
+upstream/master:src/video.cpp:4281:    if (colorspace_is_hdr(colorspace)) {
+upstream/master:src/video.cpp:4282:      if (get_effective_hdr_metadata(disp, ctx.config, hdr_info->metadata)) {
+upstream/master:src/video.cpp:4286:        BOOST_LOG(error) << "Couldn't get display hdr metadata when colorspace selection indicates it should have one";
+upstream/master:src/video.cpp:4568:    int packet_size) {
+upstream/master:src/video.cpp:4743:        const auto pyrowave_colorspace = colorspace_from_client_config(config, display->is_hdr());
+upstream/master:src/video.cpp:4744:        const auto pyrowave_colorspace_name =
+upstream/master:src/video.cpp:4745:          pyrowave_colorspace.colorspace == colorspace_e::bt2020    ? "BT.2020/PQ"sv :
+upstream/master:src/video.cpp:4746:          pyrowave_colorspace.colorspace == colorspace_e::bt2020hlg ? "BT.2020/HLG"sv :
+upstream/master:src/video.cpp:4747:          pyrowave_colorspace.colorspace == colorspace_e::bt2020sdr ? "BT.2020/SDR"sv :
+upstream/master:src/video.cpp:4748:          pyrowave_colorspace.colorspace == colorspace_e::rec709    ? "BT.709"sv :
+upstream/master:src/video.cpp:4751:                        << ": colorspace=" << pyrowave_colorspace_name
+upstream/master:src/video.cpp:4752:                        << ", range=" << (pyrowave_colorspace.full_range ? "full"sv : "limited"sv)
+upstream/master:src/video.cpp:4753:                        << ", bitDepth=" << pyrowave_colorspace.bit_depth
+upstream/master:src/video.cpp:4758:        if (!platf::pyrowave_windows::color_metadata_for(pyrowave_colorspace)) {
+upstream/master:src/video.cpp:4776:        const auto outer_packet_size = packet_size > 0 ? static_cast<std::size_t>(packet_size) : 0u;
+upstream/master:src/video.cpp:4777:        const auto outer_payload_capacity = outer_packet_size > pyrowave_outer_header_overhead ? outer_packet_size - pyrowave_outer_header_overhead : 0u;
+upstream/master:src/video.cpp:4778:        const auto pyrowave_packet_boundary = outer_payload_capacity > LI_PYROWAVE_WIRE_FEC_HEADER_SIZE ? outer_payload_capacity - LI_PYROWAVE_WIRE_FEC_HEADER_SIZE : 0u;
+upstream/master:src/video.cpp:4783:                         << ", requested_packet_size=" << packet_size
+upstream/master:src/video.cpp:4787:                         << (pyrowave_packet_boundary == 0 ? 0u : pyrowave_packet_boundary + LI_PYROWAVE_WIRE_FEC_HEADER_SIZE);
+upstream/master:src/video.cpp:4788:        if (pyrowave_packet_boundary <= LI_PYROWAVE_WIRE_FEC_HEADER_SIZE ||
+upstream/master:src/video.cpp:4789:            pyrowave_packet_boundary > LI_PYROWAVE_MAX_PACKET_SIZE - LI_PYROWAVE_WIRE_FEC_HEADER_SIZE) {
+upstream/master:src/video.cpp:4933:      const auto hdr_colorspace = is_pyrowave ? colorspace_from_client_config(config, display->is_hdr()) : encode_device->colorspace;
+upstream/master:src/video.cpp:4934:      if (colorspace_is_hdr(hdr_colorspace)) {
+upstream/master:src/video.cpp:4935:        if (get_effective_hdr_metadata(display.get(), config, hdr_info->metadata)) {
+upstream/master:src/video.cpp:4941:          // let the client present a degraded HDR colorspace without
+upstream/master:src/video.cpp:4944:          BOOST_LOG(warning) << "PyroWave HDR metadata unavailable; keeping the HDR colorspace and presenting without static metadata"sv;
+upstream/master:src/video.cpp:4947:          BOOST_LOG(error) << "Couldn't get display HDR metadata when colorspace indicates it should have one";
+upstream/master:src/video.cpp:4969:    int packet_size) {
+upstream/master:src/video.cpp:4983:      capture_async(std::move(mail), config, channel_data, dynamic_param_events, packet_size);
+upstream/master:src/video.cpp:4991:      capture_async(std::move(mail), config, channel_data, dynamic_param_events, packet_size);
+upstream/master:src/video.cpp:5069:        // Don't check it for non-avcodec encoders.
+upstream/master:src/video.cpp:5140:    // the other encoders run. A person who asked for this encoder, and a check the person started (every_codec), are not held back.
+upstream/master:src/video.cpp:5163:    // Quick GPU compatibility check: skip encoders that definitely won't work on this GPU
+upstream/master:src/video.cpp:5164:    // This optimization prevents testing encoders on incompatible hardware (e.g., NVIDIA NVENC on AMD GPU)
+upstream/master:src/video.cpp:5167:      // NVIDIA encoders - would need NVIDIA GPU
+upstream/master:src/video.cpp:5293:      // H.264 is special because encoders may support YUV 4:4:4 without supporting 10-bit color depth
+upstream/master:src/video.cpp:5311:        auto test_yuv444 = [&](auto &codec, int video_format) {
+upstream/master:src/video.cpp:5313:          config.videoFormat = video_format;
+upstream/master:src/video.cpp:5336:        auto test_hdr_and_yuv444 = [&](auto &flag_map, int video_format) {
+upstream/master:src/video.cpp:5344:          config.videoFormat = video_format;
+upstream/master:src/video.cpp:5396:    for (const auto *encoder : encoders) {
+upstream/master:src/video.cpp:5406:    const auto found = std::find_if(encoders.begin(), encoders.end(), [&](const encoder_t *encoder) { return encoder->name == name; });
+upstream/master:src/video.cpp:5407:    if (found == encoders.end()) {
+upstream/master:src/video.cpp:5461:    const encoder_t *encoder = chosen_for_doctor ? chosen_for_doctor.get() : encoders.front();
+upstream/master:src/video.cpp:5512:  probe_encoders(std::optional<probe_target_t> target) {
+upstream/master:src/video.cpp:5543:    for (const auto *candidate : encoders) {
+upstream/master:src/video.cpp:5649:      BOOST_LOG(info) << "Probing encoders: "sv << encoder_snapshot::describe(verdict);
+upstream/master:src/video.cpp:5713:    BOOST_LOG(info) << "Testing for available encoders - Errors during this phase can be ignored (测试可用编码器 - 此阶段的错误可以忽略)";
+upstream/master:src/video.cpp:5754:    // the remaining encoders until we find one that passes validation.
+upstream/master:src/video.cpp:5761:        // eliminate failing encoders.
+

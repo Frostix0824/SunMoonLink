@@ -1,0 +1,117 @@
+0.9-A 客户端 输入 取证（基准 moonlight-qt 15b25fa0d88ac56a11e81993f94edf4684930073）
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E SER_ABSMOUSEMODE|SER_ABSTOUCHMODE|SER_CAPTURESYSKEYS|SER_SWAPMOUSEBUTTONS|SER_REVERSESCROLL|SER_MULTICONT|SER_SWAPFACEBUTTONS|SER_BACKGROUNDGAMEPAD|SER_GAMEPADMOUSE|absoluteMouseMode = settings|absoluteTouchMode = settings|captureSysKeysMode = static_cast|swapMouseButtons = settings|reverseScrollDirection = settings|multiController = settings|swapFaceButtons = settings|backgroundGamepad = settings|gamepadMouse = settings HEAD -- app/settings/streamingpreferences.cpp
+HEAD:app/settings/streamingpreferences.cpp:24:#define SER_MULTICONT "multicontroller"
+HEAD:app/settings/streamingpreferences.cpp:33:#define SER_ABSMOUSEMODE "mouseacceleration"
+HEAD:app/settings/streamingpreferences.cpp:34:#define SER_ABSTOUCHMODE "abstouchmode"
+HEAD:app/settings/streamingpreferences.cpp:41:#define SER_GAMEPADMOUSE "gamepadmouse"
+HEAD:app/settings/streamingpreferences.cpp:46:#define SER_SWAPMOUSEBUTTONS "swapmousebuttons"
+HEAD:app/settings/streamingpreferences.cpp:48:#define SER_BACKGROUNDGAMEPAD "backgroundgamepad"
+HEAD:app/settings/streamingpreferences.cpp:49:#define SER_REVERSESCROLL "reversescroll"
+HEAD:app/settings/streamingpreferences.cpp:50:#define SER_SWAPFACEBUTTONS "swapfacebuttons"
+HEAD:app/settings/streamingpreferences.cpp:51:#define SER_CAPTURESYSKEYS "capturesyskeys"
+HEAD:app/settings/streamingpreferences.cpp:135:    multiController = settings.value(SER_MULTICONT, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:138:    absoluteMouseMode = settings.value(SER_ABSMOUSEMODE, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:139:    absoluteTouchMode = settings.value(SER_ABSTOUCHMODE, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:144:    gamepadMouse = settings.value(SER_GAMEPADMOUSE, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:148:    swapMouseButtons = settings.value(SER_SWAPMOUSEBUTTONS, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:150:    backgroundGamepad = settings.value(SER_BACKGROUNDGAMEPAD, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:151:    reverseScrollDirection = settings.value(SER_REVERSESCROLL, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:152:    swapFaceButtons = settings.value(SER_SWAPFACEBUTTONS, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:155:    captureSysKeysMode = static_cast<CaptureSysKeysMode>(settings.value(SER_CAPTURESYSKEYS,
+HEAD:app/settings/streamingpreferences.cpp:335:    settings.setValue(SER_MULTICONT, multiController);
+HEAD:app/settings/streamingpreferences.cpp:338:    settings.setValue(SER_ABSMOUSEMODE, absoluteMouseMode);
+HEAD:app/settings/streamingpreferences.cpp:339:    settings.setValue(SER_ABSTOUCHMODE, absoluteTouchMode);
+HEAD:app/settings/streamingpreferences.cpp:344:    settings.setValue(SER_GAMEPADMOUSE, gamepadMouse);
+HEAD:app/settings/streamingpreferences.cpp:358:    settings.setValue(SER_SWAPMOUSEBUTTONS, swapMouseButtons);
+HEAD:app/settings/streamingpreferences.cpp:360:    settings.setValue(SER_BACKGROUNDGAMEPAD, backgroundGamepad);
+HEAD:app/settings/streamingpreferences.cpp:361:    settings.setValue(SER_REVERSESCROLL, reverseScrollDirection);
+HEAD:app/settings/streamingpreferences.cpp:362:    settings.setValue(SER_SWAPFACEBUTTONS, swapFaceButtons);
+HEAD:app/settings/streamingpreferences.cpp:363:    settings.setValue(SER_CAPTURESYSKEYS, captureSysKeysMode);
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E m_MultiController|m_GamepadMouse|m_SwapFaceButtons|ALLOW_BACKGROUND_EVENTS|m_CaptureSystemKeysMode|shouldGrab|SDL_SetWindowGrab|m_AbsoluteTouchMode|handleTouchFingerEvent|CSK_ HEAD -- app/streaming/input/input.cpp
+HEAD:app/streaming/input/input.cpp:12:      m_MultiController(prefs.multiController),
+HEAD:app/streaming/input/input.cpp:13:      m_GamepadMouse(prefs.gamepadMouse),
+HEAD:app/streaming/input/input.cpp:16:      m_SwapFaceButtons(prefs.swapFaceButtons),
+HEAD:app/streaming/input/input.cpp:23:      m_CaptureSystemKeysMode(prefs.captureSysKeysMode),
+HEAD:app/streaming/input/input.cpp:29:      m_AbsoluteTouchMode(prefs.absoluteTouchMode),
+HEAD:app/streaming/input/input.cpp:39:        m_CaptureSystemKeysMode = StreamingPreferences::CSK_ALWAYS;
+HEAD:app/streaming/input/input.cpp:56:    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, prefs.backgroundGamepad ? "1" : "0");
+HEAD:app/streaming/input/input.cpp:61:                            m_CaptureSystemKeysMode != StreamingPreferences::CSK_OFF ? "1" : "0",
+HEAD:app/streaming/input/input.cpp:252:    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "0");
+HEAD:app/streaming/input/input.cpp:303:    bool shouldGrab = m_CaptureSystemKeysMode != StreamingPreferences::CSK_OFF && isCaptureActive();
+HEAD:app/streaming/input/input.cpp:304:    if (shouldGrab) {
+HEAD:app/streaming/input/input.cpp:306:        if (m_CaptureSystemKeysMode == StreamingPreferences::CSK_FULLSCREEN &&
+HEAD:app/streaming/input/input.cpp:309:            shouldGrab = false;
+HEAD:app/streaming/input/input.cpp:314:    SDL_SetHint(SDL_HINT_WINDOWS_NO_CLOSE_ON_ALT_F4, shouldGrab ? "1" : "0");
+HEAD:app/streaming/input/input.cpp:319:    SDL_SetWindowKeyboardGrab(m_Window, shouldGrab ? SDL_TRUE : SDL_FALSE);
+HEAD:app/streaming/input/input.cpp:322:    m_KeyboardCaptureActive = shouldGrab;
+HEAD:app/streaming/input/input.cpp:327:    if (m_CaptureSystemKeysMode == StreamingPreferences::CSK_OFF) {
+HEAD:app/streaming/input/input.cpp:344:    if (m_CaptureSystemKeysMode == StreamingPreferences::CSK_FULLSCREEN &&
+HEAD:app/streaming/input/input.cpp:414:void SdlInputHandler::handleTouchFingerEvent(SDL_TouchFingerEvent* event)
+HEAD:app/streaming/input/input.cpp:431:    if (m_AbsoluteTouchMode) {
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E Detected keyboard grab toggle combo|m_CaptureSystemKeysMode|scancodes|keycode|keyboard HEAD -- app/streaming/input/keyboard.cpp
+HEAD:app/streaming/input/keyboard.cpp:174:                    "Detected keyboard grab toggle combo");
+HEAD:app/streaming/input/keyboard.cpp:178:            m_CaptureSystemKeysMode = StreamingPreferences::CSK_OFF;
+HEAD:app/streaming/input/keyboard.cpp:181:            m_CaptureSystemKeysMode = StreamingPreferences::CSK_ALWAYS;
+HEAD:app/streaming/input/keyboard.cpp:211:        // that way we ensure that latin keyboard users
+HEAD:app/streaming/input/keyboard.cpp:212:        // can match to the key they see on their keyboards.
+HEAD:app/streaming/input/keyboard.cpp:214:        // checking scancodes so non-latin keyboard users
+HEAD:app/streaming/input/keyboard.cpp:253:    // Set keycode. We explicitly use scancode here because GFE will try to correct
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E rumble|rumbleTriggers|setMotionEventState|setControllerLED|touchpad|LI_CCAP_|m_SwapFaceButtons|gamepadMouse|SwapFaceButtons HEAD -- app/streaming/input/gamepad.cpp
+HEAD:app/streaming/input/gamepad.cpp:372:    if (m_SwapFaceButtons) {
+HEAD:app/streaming/input/gamepad.cpp:549:                                (uint8_t)event->touchpad, event->finger,
+HEAD:app/streaming/input/gamepad.cpp:660:        // Perform a tiny rumbles to see if haptics are supported.
+HEAD:app/streaming/input/gamepad.cpp:661:        // NB: We cannot use zeros for rumble intensity or SDL will not actually call the JS driver
+HEAD:app/streaming/input/gamepad.cpp:742:            capabilities |= LI_CCAP_ANALOG_TRIGGERS;
+HEAD:app/streaming/input/gamepad.cpp:745:            capabilities |= LI_CCAP_RUMBLE;
+HEAD:app/streaming/input/gamepad.cpp:748:            capabilities |= LI_CCAP_TRIGGER_RUMBLE;
+HEAD:app/streaming/input/gamepad.cpp:751:            capabilities |= LI_CCAP_TOUCHPAD;
+HEAD:app/streaming/input/gamepad.cpp:753:                capabilities |= LI_CCAP_DUAL_TOUCHPAD;
+HEAD:app/streaming/input/gamepad.cpp:757:            capabilities |= LI_CCAP_ACCEL;
+HEAD:app/streaming/input/gamepad.cpp:760:            capabilities |= LI_CCAP_GYRO;
+HEAD:app/streaming/input/gamepad.cpp:763:            capabilities |= LI_CCAP_BATTERY_STATE;
+HEAD:app/streaming/input/gamepad.cpp:766:            capabilities |= LI_CCAP_RGB_LED;
+HEAD:app/streaming/input/gamepad.cpp:818:        // If this is a PlayStation controller that doesn't have a touchpad button mapped,
+HEAD:app/streaming/input/gamepad.cpp:819:        // we'll allow the Select+PS button combo to act as the touchpad.
+HEAD:app/streaming/input/gamepad.cpp:907:void SdlInputHandler::rumble(unsigned short controllerNumber, unsigned short lowFreqMotor, unsigned short highFreqMotor)
+HEAD:app/streaming/input/gamepad.cpp:970:void SdlInputHandler::rumbleTriggers(uint16_t controllerNumber, uint16_t leftTrigger, uint16_t rightTrigger)
+HEAD:app/streaming/input/gamepad.cpp:986:void SdlInputHandler::setMotionEventState(uint16_t controllerNumber, uint8_t motionType, uint16_t reportRateHz)
+HEAD:app/streaming/input/gamepad.cpp:1052:void SdlInputHandler::setControllerLED(uint16_t controllerNumber, uint8_t r, uint8_t g, uint8_t b)
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E LiSendMouse|absolute|relative|Lock|lock|Capture HEAD -- app/streaming/input/mouse.cpp
+HEAD:app/streaming/input/mouse.cpp:9:    if (m_NeedsManualCaptureOnLeave) {
+HEAD:app/streaming/input/mouse.cpp:16:        if (m_AbsoluteMouseMode && isCaptureActive()) {
+HEAD:app/streaming/input/mouse.cpp:21:                    SDL_CaptureMouse(SDL_TRUE);
+HEAD:app/streaming/input/mouse.cpp:29:void SdlInputHandler::releasePendingMouseCapture()
+HEAD:app/streaming/input/mouse.cpp:31:    if (m_NeedsManualCaptureOnLeave && (SDL_GetWindowFlags(m_Window) & SDL_WINDOW_MOUSE_CAPTURE)) {
+HEAD:app/streaming/input/mouse.cpp:33:        SDL_CaptureMouse(SDL_FALSE);
+HEAD:app/streaming/input/mouse.cpp:46:    else if (!isCaptureActive()) {
+HEAD:app/streaming/input/mouse.cpp:49:            // Capture the mouse again if clicked when unbound.
+HEAD:app/streaming/input/mouse.cpp:54:            setCaptureActive(true);
+HEAD:app/streaming/input/mouse.cpp:96:    LiSendMouseButtonEvent(event->state == SDL_PRESSED ?
+HEAD:app/streaming/input/mouse.cpp:102:        releasePendingMouseCapture();
+HEAD:app/streaming/input/mouse.cpp:108:    if (!isCaptureActive()) {
+HEAD:app/streaming/input/mouse.cpp:167:            releasePendingMouseCapture();
+HEAD:app/streaming/input/mouse.cpp:170:            LiSendMousePositionEvent((short)x, (short)y, dst.w, dst.h);
+HEAD:app/streaming/input/mouse.cpp:175:            SDL_ShowCursor((mouseInVideoRegion && m_MouseCursorCapturedVisibilityState == SDL_DISABLE) ? SDL_DISABLE : SDL_ENABLE);
+HEAD:app/streaming/input/mouse.cpp:186:        LiSendMouseMoveEvent(xrel, yrel);
+HEAD:app/streaming/input/mouse.cpp:192:    if (!isCaptureActive()) {
+HEAD:app/streaming/input/mouse.cpp:294:void SdlInputHandler::updatePointerRegionLock()
+HEAD:app/streaming/input/mouse.cpp:296:    // Pointer region lock is irrelevant in relative mouse mode
+HEAD:app/streaming/input/mouse.cpp:301:    // Our pointer lock behavior tracks with the fullscreen mode unless the user has
+HEAD:app/streaming/input/mouse.cpp:304:    if (!m_PointerRegionLockToggledByUser) {
+HEAD:app/streaming/input/mouse.cpp:305:        // Lock the pointer in true full-screen mode or in any fullscreen mode when only a single monitor is present
+HEAD:app/streaming/input/mouse.cpp:307:        m_PointerRegionLockActive = (fullscreenFlags == SDL_WINDOW_FULLSCREEN) ||
+HEAD:app/streaming/input/mouse.cpp:311:    // If region lock is enabled, grab the cursor so it can't accidentally leave our window.
+HEAD:app/streaming/input/mouse.cpp:312:    if (isCaptureActive() && m_PointerRegionLockActive) {
+HEAD:app/streaming/input/mouse.cpp:326:        // SDL 2.0.18 lets us lock the cursor to a specific region
+HEAD:app/streaming/input/mouse.cpp:329:        // SDL 2.0.15 only lets us lock the cursor to the whole window
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" ls-tree -r --name-only HEAD app/streaming/input/abstouch.cpp app/streaming/input/reltouch.cpp app/gui/GamepadMapper.qml app/settings/mappingmanager.cpp
+app/gui/GamepadMapper.qml
+app/settings/mappingmanager.cpp
+app/streaming/input/abstouch.cpp
+app/streaming/input/reltouch.cpp
+

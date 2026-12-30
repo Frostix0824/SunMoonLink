@@ -1,0 +1,201 @@
+0.9-A 客户端 画质 取证（基准 moonlight-qt 15b25fa0d88ac56a11e81993f94edf4684930073）
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E enum AudioConfig|enum VideoCodecConfig|enum VideoDecoderSelection|enum RendererSelection|enum WindowMode|enum UIDisplayMode|enum Language|enum CaptureSysKeysMode|Q_PROPERTY HEAD -- app/settings/streamingpreferences.h
+HEAD:app/settings/streamingpreferences.h:20:    enum AudioConfig
+HEAD:app/settings/streamingpreferences.h:28:    enum VideoCodecConfig
+HEAD:app/settings/streamingpreferences.h:38:    enum VideoDecoderSelection
+HEAD:app/settings/streamingpreferences.h:47:    enum RendererSelection
+HEAD:app/settings/streamingpreferences.h:57:    enum WindowMode
+HEAD:app/settings/streamingpreferences.h:65:    enum UIDisplayMode
+HEAD:app/settings/streamingpreferences.h:76:    enum Language
+HEAD:app/settings/streamingpreferences.h:113:    enum CaptureSysKeysMode
+HEAD:app/settings/streamingpreferences.h:121:    Q_PROPERTY(int width MEMBER width NOTIFY displayModeChanged)
+HEAD:app/settings/streamingpreferences.h:122:    Q_PROPERTY(int height MEMBER height NOTIFY displayModeChanged)
+HEAD:app/settings/streamingpreferences.h:123:    Q_PROPERTY(int fps MEMBER fps NOTIFY displayModeChanged)
+HEAD:app/settings/streamingpreferences.h:124:    Q_PROPERTY(int bitrateKbps MEMBER bitrateKbps NOTIFY bitrateChanged)
+HEAD:app/settings/streamingpreferences.h:125:    Q_PROPERTY(bool unlockBitrate MEMBER unlockBitrate NOTIFY unlockBitrateChanged)
+HEAD:app/settings/streamingpreferences.h:126:    Q_PROPERTY(bool autoAdjustBitrate MEMBER autoAdjustBitrate NOTIFY autoAdjustBitrateChanged)
+HEAD:app/settings/streamingpreferences.h:127:    Q_PROPERTY(bool enableVsync MEMBER enableVsync NOTIFY enableVsyncChanged)
+HEAD:app/settings/streamingpreferences.h:128:    Q_PROPERTY(bool gameOptimizations MEMBER gameOptimizations NOTIFY gameOptimizationsChanged)
+HEAD:app/settings/streamingpreferences.h:129:    Q_PROPERTY(bool playAudioOnHost MEMBER playAudioOnHost NOTIFY playAudioOnHostChanged)
+HEAD:app/settings/streamingpreferences.h:130:    Q_PROPERTY(bool multiController MEMBER multiController NOTIFY multiControllerChanged)
+HEAD:app/settings/streamingpreferences.h:131:    Q_PROPERTY(bool enableMdns MEMBER enableMdns NOTIFY enableMdnsChanged)
+HEAD:app/settings/streamingpreferences.h:132:    Q_PROPERTY(bool quitAppAfter MEMBER quitAppAfter NOTIFY quitAppAfterChanged)
+HEAD:app/settings/streamingpreferences.h:133:    Q_PROPERTY(bool absoluteMouseMode MEMBER absoluteMouseMode NOTIFY absoluteMouseModeChanged)
+HEAD:app/settings/streamingpreferences.h:134:    Q_PROPERTY(bool absoluteTouchMode MEMBER absoluteTouchMode NOTIFY absoluteTouchModeChanged)
+HEAD:app/settings/streamingpreferences.h:135:    Q_PROPERTY(bool framePacing MEMBER framePacing NOTIFY framePacingChanged)
+HEAD:app/settings/streamingpreferences.h:136:    Q_PROPERTY(bool connectionWarnings MEMBER connectionWarnings NOTIFY connectionWarningsChanged)
+HEAD:app/settings/streamingpreferences.h:137:    Q_PROPERTY(bool configurationWarnings MEMBER configurationWarnings NOTIFY configurationWarningsChanged)
+HEAD:app/settings/streamingpreferences.h:138:    Q_PROPERTY(bool richPresence MEMBER richPresence NOTIFY richPresenceChanged)
+HEAD:app/settings/streamingpreferences.h:139:    Q_PROPERTY(bool gamepadMouse MEMBER gamepadMouse NOTIFY gamepadMouseChanged)
+HEAD:app/settings/streamingpreferences.h:140:    Q_PROPERTY(bool detectNetworkBlocking MEMBER detectNetworkBlocking NOTIFY detectNetworkBlockingChanged)
+HEAD:app/settings/streamingpreferences.h:141:    Q_PROPERTY(bool showPerformanceOverlay MEMBER showPerformanceOverlay NOTIFY showPerformanceOverlayChanged)
+HEAD:app/settings/streamingpreferences.h:142:    Q_PROPERTY(AudioConfig audioConfig MEMBER audioConfig NOTIFY audioConfigChanged)
+HEAD:app/settings/streamingpreferences.h:143:    Q_PROPERTY(VideoCodecConfig videoCodecConfig MEMBER videoCodecConfig NOTIFY videoCodecConfigChanged)
+HEAD:app/settings/streamingpreferences.h:144:    Q_PROPERTY(bool enableHdr MEMBER enableHdr NOTIFY enableHdrChanged)
+HEAD:app/settings/streamingpreferences.h:145:    Q_PROPERTY(bool enableYUV444 MEMBER enableYUV444 NOTIFY enableYUV444Changed)
+HEAD:app/settings/streamingpreferences.h:146:    Q_PROPERTY(VideoDecoderSelection videoDecoderSelection MEMBER videoDecoderSelection NOTIFY videoDecoderSelectionChanged)
+HEAD:app/settings/streamingpreferences.h:147:    Q_PROPERTY(RendererSelection rendererSelection MEMBER rendererSelection NOTIFY rendererSelectionChanged)
+HEAD:app/settings/streamingpreferences.h:148:    Q_PROPERTY(WindowMode windowMode MEMBER windowMode NOTIFY windowModeChanged)
+HEAD:app/settings/streamingpreferences.h:149:    Q_PROPERTY(WindowMode recommendedFullScreenMode MEMBER recommendedFullScreenMode CONSTANT)
+HEAD:app/settings/streamingpreferences.h:150:    Q_PROPERTY(UIDisplayMode uiDisplayMode MEMBER uiDisplayMode NOTIFY uiDisplayModeChanged)
+HEAD:app/settings/streamingpreferences.h:151:    Q_PROPERTY(bool swapMouseButtons MEMBER swapMouseButtons NOTIFY mouseButtonsChanged)
+HEAD:app/settings/streamingpreferences.h:152:    Q_PROPERTY(bool muteOnFocusLoss MEMBER muteOnFocusLoss NOTIFY muteOnFocusLossChanged)
+HEAD:app/settings/streamingpreferences.h:153:    Q_PROPERTY(bool backgroundGamepad MEMBER backgroundGamepad NOTIFY backgroundGamepadChanged)
+HEAD:app/settings/streamingpreferences.h:154:    Q_PROPERTY(bool reverseScrollDirection MEMBER reverseScrollDirection NOTIFY reverseScrollDirectionChanged)
+HEAD:app/settings/streamingpreferences.h:155:    Q_PROPERTY(bool swapFaceButtons MEMBER swapFaceButtons NOTIFY swapFaceButtonsChanged)
+HEAD:app/settings/streamingpreferences.h:156:    Q_PROPERTY(bool keepAwake MEMBER keepAwake NOTIFY keepAwakeChanged)
+HEAD:app/settings/streamingpreferences.h:157:    Q_PROPERTY(CaptureSysKeysMode captureSysKeysMode MEMBER captureSysKeysMode NOTIFY captureSysKeysModeChanged)
+HEAD:app/settings/streamingpreferences.h:158:    Q_PROPERTY(Language language MEMBER language NOTIFY languageChanged);
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E SER_WIDTH|SER_HEIGHT|SER_FPS|SER_BITRATE|SER_UNLOCK_BITRATE|SER_AUTOADJUSTBITRATE|SER_VSYNC|SER_HDR|SER_YUV444|SER_GAMEOPTS|SER_FRAMEPACING|SER_SHOWPERFOVERLAY|SER_CONNWARNINGS|SER_CONFWARNINGS|SER_DETECTNETBLOCKING|width = settings|height = settings|fps = settings|enableHdr = settings|videoCodecConfig|videoDecoderSelection|rendererSelection|getDefaultBitrate HEAD -- app/settings/streamingpreferences.cpp
+HEAD:app/settings/streamingpreferences.cpp:14:#define SER_WIDTH "width"
+HEAD:app/settings/streamingpreferences.cpp:15:#define SER_HEIGHT "height"
+HEAD:app/settings/streamingpreferences.cpp:16:#define SER_FPS "fps"
+HEAD:app/settings/streamingpreferences.cpp:17:#define SER_BITRATE "bitrate"
+HEAD:app/settings/streamingpreferences.cpp:18:#define SER_UNLOCK_BITRATE "unlockbitrate"
+HEAD:app/settings/streamingpreferences.cpp:19:#define SER_AUTOADJUSTBITRATE "autoadjustbitrate"
+HEAD:app/settings/streamingpreferences.cpp:21:#define SER_VSYNC "vsync"
+HEAD:app/settings/streamingpreferences.cpp:22:#define SER_GAMEOPTS "gameopts"
+HEAD:app/settings/streamingpreferences.cpp:27:#define SER_HDR "hdr"
+HEAD:app/settings/streamingpreferences.cpp:28:#define SER_YUV444 "yuv444"
+HEAD:app/settings/streamingpreferences.cpp:36:#define SER_FRAMEPACING "framepacing"
+HEAD:app/settings/streamingpreferences.cpp:37:#define SER_CONNWARNINGS "connwarnings"
+HEAD:app/settings/streamingpreferences.cpp:38:#define SER_CONFWARNINGS "confwarnings"
+HEAD:app/settings/streamingpreferences.cpp:44:#define SER_DETECTNETBLOCKING "detectnetblocking"
+HEAD:app/settings/streamingpreferences.cpp:45:#define SER_SHOWPERFOVERLAY "showperfoverlay"
+HEAD:app/settings/streamingpreferences.cpp:125:    width = settings.value(SER_WIDTH, 1920).toInt();
+HEAD:app/settings/streamingpreferences.cpp:126:    height = settings.value(SER_HEIGHT, 1080).toInt();
+HEAD:app/settings/streamingpreferences.cpp:127:    fps = settings.value(SER_FPS, 60).toInt();
+HEAD:app/settings/streamingpreferences.cpp:128:    enableYUV444 = settings.value(SER_YUV444, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:129:    bitrateKbps = settings.value(SER_BITRATE, getDefaultBitrate(width, height, fps, enableYUV444)).toInt();
+HEAD:app/settings/streamingpreferences.cpp:130:    unlockBitrate = settings.value(SER_UNLOCK_BITRATE, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:131:    autoAdjustBitrate = settings.value(SER_AUTOADJUSTBITRATE, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:132:    enableVsync = settings.value(SER_VSYNC, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:133:    gameOptimizations = settings.value(SER_GAMEOPTS, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:140:    framePacing = settings.value(SER_FRAMEPACING, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:141:    connectionWarnings = settings.value(SER_CONNWARNINGS, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:142:    configurationWarnings = settings.value(SER_CONFWARNINGS, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:145:    detectNetworkBlocking = settings.value(SER_DETECTNETBLOCKING, true).toBool();
+HEAD:app/settings/streamingpreferences.cpp:146:    showPerformanceOverlay = settings.value(SER_SHOWPERFOVERLAY, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:154:    enableHdr = settings.value(SER_HDR, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:159:    videoCodecConfig = static_cast<VideoCodecConfig>(settings.value(SER_VIDEOCFG,
+HEAD:app/settings/streamingpreferences.cpp:161:    videoDecoderSelection = static_cast<VideoDecoderSelection>(settings.value(SER_VIDEODEC,
+HEAD:app/settings/streamingpreferences.cpp:163:    rendererSelection = static_cast<RendererSelection>(settings.value(SER_RENDERER,
+HEAD:app/settings/streamingpreferences.cpp:192:    if (videoCodecConfig == VCC_FORCE_HEVC_HDR_DEPRECATED) {
+HEAD:app/settings/streamingpreferences.cpp:193:        videoCodecConfig = VCC_AUTO;
+HEAD:app/settings/streamingpreferences.cpp:326:    settings.setValue(SER_WIDTH, width);
+HEAD:app/settings/streamingpreferences.cpp:327:    settings.setValue(SER_HEIGHT, height);
+HEAD:app/settings/streamingpreferences.cpp:328:    settings.setValue(SER_FPS, fps);
+HEAD:app/settings/streamingpreferences.cpp:329:    settings.setValue(SER_BITRATE, bitrateKbps);
+HEAD:app/settings/streamingpreferences.cpp:330:    settings.setValue(SER_UNLOCK_BITRATE, unlockBitrate);
+HEAD:app/settings/streamingpreferences.cpp:331:    settings.setValue(SER_AUTOADJUSTBITRATE, autoAdjustBitrate);
+HEAD:app/settings/streamingpreferences.cpp:332:    settings.setValue(SER_VSYNC, enableVsync);
+HEAD:app/settings/streamingpreferences.cpp:333:    settings.setValue(SER_GAMEOPTS, gameOptimizations);
+HEAD:app/settings/streamingpreferences.cpp:340:    settings.setValue(SER_FRAMEPACING, framePacing);
+HEAD:app/settings/streamingpreferences.cpp:341:    settings.setValue(SER_CONNWARNINGS, connectionWarnings);
+HEAD:app/settings/streamingpreferences.cpp:342:    settings.setValue(SER_CONFWARNINGS, configurationWarnings);
+HEAD:app/settings/streamingpreferences.cpp:346:    settings.setValue(SER_DETECTNETBLOCKING, detectNetworkBlocking);
+HEAD:app/settings/streamingpreferences.cpp:347:    settings.setValue(SER_SHOWPERFOVERLAY, showPerformanceOverlay);
+HEAD:app/settings/streamingpreferences.cpp:349:    settings.setValue(SER_HDR, enableHdr);
+HEAD:app/settings/streamingpreferences.cpp:350:    settings.setValue(SER_YUV444, enableYUV444);
+HEAD:app/settings/streamingpreferences.cpp:351:    settings.setValue(SER_VIDEOCFG, static_cast<int>(videoCodecConfig));
+HEAD:app/settings/streamingpreferences.cpp:352:    settings.setValue(SER_VIDEODEC, static_cast<int>(videoDecoderSelection));
+HEAD:app/settings/streamingpreferences.cpp:353:    settings.setValue(SER_RENDERER, static_cast<int>(rendererSelection));
+HEAD:app/settings/streamingpreferences.cpp:367:int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool yuv444)
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E VCC_FORCE|VIDEO_FORMAT_|enableHdr|enableYuv444|kbps|bitrateKbps HEAD -- app/streaming/session.cpp
+HEAD:app/streaming/session.cpp:422:                      window, VIDEO_FORMAT_H265_MAIN10, 1920, 1080, 60,
+HEAD:app/streaming/session.cpp:436:                      window, VIDEO_FORMAT_AV1_MAIN10, 1920, 1080, 60,
+HEAD:app/streaming/session.cpp:449:                          window, VIDEO_FORMAT_H265_MAIN10, 1920, 1080, 60,
+HEAD:app/streaming/session.cpp:453:                          window, VIDEO_FORMAT_AV1_MAIN10, 1920, 1080, 60,
+HEAD:app/streaming/session.cpp:468:                      window, VIDEO_FORMAT_H265, 1920, 1080, 60,
+HEAD:app/streaming/session.cpp:482:                      window, VIDEO_FORMAT_AV1_MAIN8, 1920, 1080, 60,
+HEAD:app/streaming/session.cpp:497:                      window, VIDEO_FORMAT_H264, 1920, 1080, 60,
+HEAD:app/streaming/session.cpp:712:    m_StreamConfig.bitrate = m_Preferences->bitrateKbps;
+HEAD:app/streaming/session.cpp:728:                "Video bitrate: %d kbps",
+HEAD:app/streaming/session.cpp:764:    m_SupportedVideoFormats.append(VIDEO_FORMAT_AV1_HIGH10_444);
+HEAD:app/streaming/session.cpp:765:    m_SupportedVideoFormats.append(VIDEO_FORMAT_AV1_MAIN10);
+HEAD:app/streaming/session.cpp:766:    m_SupportedVideoFormats.append(VIDEO_FORMAT_H265_REXT10_444);
+HEAD:app/streaming/session.cpp:767:    m_SupportedVideoFormats.append(VIDEO_FORMAT_H265_MAIN10);
+HEAD:app/streaming/session.cpp:768:    m_SupportedVideoFormats.append(VIDEO_FORMAT_AV1_HIGH8_444);
+HEAD:app/streaming/session.cpp:769:    m_SupportedVideoFormats.append(VIDEO_FORMAT_AV1_MAIN8);
+HEAD:app/streaming/session.cpp:770:    m_SupportedVideoFormats.append(VIDEO_FORMAT_H265_REXT8_444);
+HEAD:app/streaming/session.cpp:771:    m_SupportedVideoFormats.append(VIDEO_FORMAT_H265);
+HEAD:app/streaming/session.cpp:772:    m_SupportedVideoFormats.append(VIDEO_FORMAT_H264_HIGH8_444);
+HEAD:app/streaming/session.cpp:773:    m_SupportedVideoFormats.append(VIDEO_FORMAT_H264);
+HEAD:app/streaming/session.cpp:788:                                                 (m_Preferences->enableHdr ? VIDEO_FORMAT_H265_REXT10_444 : VIDEO_FORMAT_H265_REXT8_444) :
+HEAD:app/streaming/session.cpp:789:                                                 (m_Preferences->enableHdr ? VIDEO_FORMAT_H265_MAIN10 : VIDEO_FORMAT_H265),
+HEAD:app/streaming/session.cpp:793:        if (hevcDA == DecoderAvailability::None && m_Preferences->enableHdr) {
+HEAD:app/streaming/session.cpp:795:            m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_H265 & VIDEO_FORMAT_MASK_10BIT);
+HEAD:app/streaming/session.cpp:800:                                                m_Preferences->enableYUV444 ? VIDEO_FORMAT_AV1_HIGH10_444 : VIDEO_FORMAT_AV1_MAIN10,
+HEAD:app/streaming/session.cpp:806:                m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_AV1 & VIDEO_FORMAT_MASK_10BIT);
+HEAD:app/streaming/session.cpp:810:                SDL_assert(!(m_SupportedVideoFormats & VIDEO_FORMAT_MASK_10BIT));
+HEAD:app/streaming/session.cpp:813:                                                m_Preferences->enableYUV444 ? VIDEO_FORMAT_H265_REXT8_444 : VIDEO_FORMAT_H265,
+HEAD:app/streaming/session.cpp:824:            if (m_Preferences->videoDecoderSelection != StreamingPreferences::VDS_FORCE_SOFTWARE || !m_Preferences->enableHdr) {
+HEAD:app/streaming/session.cpp:825:                m_SupportedVideoFormats.deprioritizeByMask(VIDEO_FORMAT_MASK_H265);
+HEAD:app/streaming/session.cpp:851:            || !m_Preferences->enableHdr
+HEAD:app/streaming/session.cpp:854:            m_SupportedVideoFormats.deprioritizeByMask(VIDEO_FORMAT_MASK_AV1);
+HEAD:app/streaming/session.cpp:856:        else if (!m_Preferences->enableHdr &&
+HEAD:app/streaming/session.cpp:859:                                          m_Preferences->enableYUV444 ? VIDEO_FORMAT_AV1_HIGH8_444 : VIDEO_FORMAT_AV1_MAIN8,
+HEAD:app/streaming/session.cpp:863:            m_SupportedVideoFormats.deprioritizeByMask(VIDEO_FORMAT_MASK_AV1);
+HEAD:app/streaming/session.cpp:877:                m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_H265);
+HEAD:app/streaming/session.cpp:883:    case StreamingPreferences::VCC_FORCE_H264:
+HEAD:app/streaming/session.cpp:884:        m_SupportedVideoFormats.removeByMask(~VIDEO_FORMAT_MASK_H264);
+HEAD:app/streaming/session.cpp:886:    case StreamingPreferences::VCC_FORCE_HEVC:
+HEAD:app/streaming/session.cpp:887:    case StreamingPreferences::VCC_FORCE_HEVC_HDR_DEPRECATED:
+HEAD:app/streaming/session.cpp:888:        m_SupportedVideoFormats.removeByMask(~VIDEO_FORMAT_MASK_H265);
+HEAD:app/streaming/session.cpp:890:    case StreamingPreferences::VCC_FORCE_AV1:
+HEAD:app/streaming/session.cpp:893:        m_SupportedVideoFormats.removeByMask(~(VIDEO_FORMAT_MASK_AV1 | VIDEO_FORMAT_MASK_H265));
+HEAD:app/streaming/session.cpp:905:        m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_YUV444);
+HEAD:app/streaming/session.cpp:913:        m_SupportedVideoFormats.deprioritizeByMask(~VIDEO_FORMAT_MASK_YUV444);
+HEAD:app/streaming/session.cpp:917:    if (!m_Preferences->enableHdr) {
+HEAD:app/streaming/session.cpp:918:        m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_10BIT);
+HEAD:app/streaming/session.cpp:922:        m_SupportedVideoFormats.deprioritizeByMask(~VIDEO_FORMAT_MASK_10BIT);
+HEAD:app/streaming/session.cpp:1021:    if (m_SupportedVideoFormats & VIDEO_FORMAT_MASK_AV1) {
+HEAD:app/streaming/session.cpp:1023:            if (m_Preferences->videoCodecConfig == StreamingPreferences::VCC_FORCE_AV1) {
+HEAD:app/streaming/session.cpp:1030:            m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_AV1);
+HEAD:app/streaming/session.cpp:1033:            if (!m_Preferences->enableHdr && // HDR is checked below
+HEAD:app/streaming/session.cpp:1038:                                        VIDEO_FORMAT_AV1_MAIN8,
+HEAD:app/streaming/session.cpp:1045:            if (m_Preferences->videoCodecConfig == StreamingPreferences::VCC_FORCE_AV1) {
+HEAD:app/streaming/session.cpp:1046:                m_SupportedVideoFormats.removeByMask(~VIDEO_FORMAT_MASK_AV1);
+HEAD:app/streaming/session.cpp:1051:    if (m_SupportedVideoFormats & VIDEO_FORMAT_MASK_H265) {
+HEAD:app/streaming/session.cpp:1053:            if (m_Preferences->videoCodecConfig == StreamingPreferences::VCC_FORCE_HEVC) {
+HEAD:app/streaming/session.cpp:1060:            m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_H265);
+HEAD:app/streaming/session.cpp:1063:            if (!m_Preferences->enableHdr && // HDR is checked below
+HEAD:app/streaming/session.cpp:1068:                                        VIDEO_FORMAT_H265,
+HEAD:app/streaming/session.cpp:1075:            if (m_Preferences->videoCodecConfig == StreamingPreferences::VCC_FORCE_HEVC) {
+HEAD:app/streaming/session.cpp:1076:                m_SupportedVideoFormats.removeByMask(~VIDEO_FORMAT_MASK_H265);
+HEAD:app/streaming/session.cpp:1081:    if (!(m_SupportedVideoFormats & ~VIDEO_FORMAT_MASK_H264) &&
+HEAD:app/streaming/session.cpp:1085:                                   VIDEO_FORMAT_H264,
+HEAD:app/streaming/session.cpp:1090:        if (m_Preferences->videoCodecConfig == StreamingPreferences::VCC_FORCE_H264) {
+HEAD:app/streaming/session.cpp:1097:                                           VIDEO_FORMAT_H265,
+HEAD:app/streaming/session.cpp:1109:    if (m_Preferences->enableHdr) {
+HEAD:app/streaming/session.cpp:1110:        if (m_Preferences->videoCodecConfig == StreamingPreferences::VCC_FORCE_H264) {
+HEAD:app/streaming/session.cpp:1112:            m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_10BIT);
+HEAD:app/streaming/session.cpp:1114:        else if (!(m_SupportedVideoFormats & VIDEO_FORMAT_MASK_10BIT)) {
+HEAD:app/streaming/session.cpp:1120:            m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_10BIT);
+HEAD:app/streaming/session.cpp:1129:                                                 VIDEO_FORMAT_AV1_MAIN10,
+HEAD:app/streaming/session.cpp:1135:                    m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_AV1_MAIN10);
+HEAD:app/streaming/session.cpp:1147:                                                 VIDEO_FORMAT_H265_MAIN10,
+HEAD:app/streaming/session.cpp:1153:                    m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_H265_MAIN10);
+HEAD:app/streaming/session.cpp:1165:        if ((m_SupportedVideoFormats & VIDEO_FORMAT_MASK_10BIT) && // Ignore this check if we already failed one above
+HEAD:app/streaming/session.cpp:1166:            !(m_SupportedVideoFormats.maskByServerCodecModes(m_Computer->serverCodecModeSupport) & VIDEO_FORMAT_MASK_10BIT)) {
+HEAD:app/streaming/session.cpp:1168:            m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_10BIT);
+HEAD:app/streaming/session.cpp:1175:            m_SupportedVideoFormats.removeByMask(VIDEO_FORMAT_MASK_YUV444);
+HEAD:app/streaming/session.cpp:1181:                !(m_SupportedVideoFormats.front() & VIDEO_FORMAT_MASK_YUV444)) {
+HEAD:app/streaming/session.cpp:1186:                       (m_SupportedVideoFormats.front() & VIDEO_FORMAT_MASK_YUV444) &&
+HEAD:app/streaming/session.cpp:1202:                    !(m_SupportedVideoFormats.front() & VIDEO_FORMAT_MASK_YUV444)) {
+HEAD:app/streaming/session.cpp:1243:        m_SupportedVideoFormats.append(VIDEO_FORMAT_H264);
+HEAD:app/streaming/session.cpp:1259:        else if ((m_SupportedVideoFormats & ~VIDEO_FORMAT_MASK_H264) == 0) {
+HEAD:app/streaming/session.cpp:1266:            !(m_SupportedVideoFormats & VIDEO_FORMAT_MASK_10BIT) && // HDR was already checked for hardware decode support above
+HEAD:app/streaming/session.cpp:1785:        !(m_StreamConfig.supportedVideoFormats & VIDEO_FORMAT_MASK_YUV444)) {
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E class OverlayManager|OverlayDebug|setOverlayState HEAD -- app/streaming/video/overlaymanager.h app/streaming/video/overlaymanager.cpp
+HEAD:app/streaming/video/overlaymanager.cpp:16:    m_Overlays[OverlayType::OverlayDebug].color = {0xD0, 0xD0, 0x00, 0xFF};
+HEAD:app/streaming/video/overlaymanager.cpp:17:    m_Overlays[OverlayType::OverlayDebug].fontSize = 20;
+HEAD:app/streaming/video/overlaymanager.cpp:91:    // the renderer has already been notified by setOverlayState().
+HEAD:app/streaming/video/overlaymanager.cpp:97:void OverlayManager::setOverlayState(OverlayType type, bool enabled)
+HEAD:app/streaming/video/overlaymanager.h:12:    OverlayDebug,
+HEAD:app/streaming/video/overlaymanager.h:25:class OverlayManager
+HEAD:app/streaming/video/overlaymanager.h:36:    void setOverlayState(OverlayType type, bool enabled);
+

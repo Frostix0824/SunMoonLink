@@ -1,0 +1,38 @@
+0.9-A 客户端 音频 取证（基准 moonlight-qt 15b25fa0d88ac56a11e81993f94edf4684930073）
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E SER_AUDIOCFG|SER_HOSTAUDIO|SER_MUTEONFOCUSLOSS|audioConfig = static_cast|playAudioOnHost|muteOnFocusLoss HEAD -- app/settings/streamingpreferences.cpp
+HEAD:app/settings/streamingpreferences.cpp:23:#define SER_HOSTAUDIO "hostaudio"
+HEAD:app/settings/streamingpreferences.cpp:25:#define SER_AUDIOCFG "audiocfg"
+HEAD:app/settings/streamingpreferences.cpp:47:#define SER_MUTEONFOCUSLOSS "muteonfocusloss"
+HEAD:app/settings/streamingpreferences.cpp:134:    playAudioOnHost = settings.value(SER_HOSTAUDIO, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:149:    muteOnFocusLoss = settings.value(SER_MUTEONFOCUSLOSS, false).toBool();
+HEAD:app/settings/streamingpreferences.cpp:157:    audioConfig = static_cast<AudioConfig>(settings.value(SER_AUDIOCFG,
+HEAD:app/settings/streamingpreferences.cpp:334:    settings.setValue(SER_HOSTAUDIO, playAudioOnHost);
+HEAD:app/settings/streamingpreferences.cpp:348:    settings.setValue(SER_AUDIOCFG, static_cast<int>(audioConfig));
+HEAD:app/settings/streamingpreferences.cpp:359:    settings.setValue(SER_MUTEONFOCUSLOSS, muteOnFocusLoss);
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E createAudioRenderer|SdlAudioRenderer|SLAudioRenderer|getAudioRendererCapabilities|CAPABILITY_|opus_multistream|samplesPerFrame|sampleRate = 48000 HEAD -- app/streaming/audio/audio.cpp
+HEAD:app/streaming/audio/audio.cpp:23:IAudioRenderer* Session::createAudioRenderer(const POPUS_MULTISTREAM_CONFIGURATION opusConfig)
+HEAD:app/streaming/audio/audio.cpp:28:        TRY_INIT_RENDERER(SdlAudioRenderer, opusConfig)
+HEAD:app/streaming/audio/audio.cpp:33:        TRY_INIT_RENDERER(SLAudioRenderer, opusConfig)
+HEAD:app/streaming/audio/audio.cpp:48:    TRY_INIT_RENDERER(SLAudioRenderer, opusConfig)
+HEAD:app/streaming/audio/audio.cpp:52:    TRY_INIT_RENDERER(SdlAudioRenderer, opusConfig)
+HEAD:app/streaming/audio/audio.cpp:65:    m_AudioRenderer = createAudioRenderer(&m_OriginalAudioConfig);
+HEAD:app/streaming/audio/audio.cpp:78:        opus_multistream_decoder_create(m_ActiveAudioConfig.sampleRate,
+HEAD:app/streaming/audio/audio.cpp:99:int Session::getAudioRendererCapabilities(int audioConfiguration)
+HEAD:app/streaming/audio/audio.cpp:106:    caps |= CAPABILITY_SUPPORTS_ARBITRARY_AUDIO_DURATION;
+HEAD:app/streaming/audio/audio.cpp:110:    caps |= CAPABILITY_SLOW_OPUS_DECODER;
+HEAD:app/streaming/audio/audio.cpp:121:    opusConfig.sampleRate = 48000;
+HEAD:app/streaming/audio/audio.cpp:122:    opusConfig.samplesPerFrame = 240;
+HEAD:app/streaming/audio/audio.cpp:125:    IAudioRenderer* audioRenderer = createAudioRenderer(&opusConfig);
+HEAD:app/streaming/audio/audio.cpp:149:    opus_multistream_decoder_destroy(s_ActiveSession->m_OpusDecoder);
+HEAD:app/streaming/audio/audio.cpp:196:        int desiredBufferSize = frameSize * s_ActiveSession->m_ActiveAudioConfig.samplesPerFrame;
+HEAD:app/streaming/audio/audio.cpp:203:            samplesDecoded = opus_multistream_decode_float(s_ActiveSession->m_OpusDecoder,
+HEAD:app/streaming/audio/audio.cpp:211:            samplesDecoded = opus_multistream_decode(s_ActiveSession->m_OpusDecoder,
+HEAD:app/streaming/audio/audio.cpp:232:            opus_multistream_decoder_destroy(s_ActiveSession->m_OpusDecoder);
+
+$ git -C "D:\dev_fork\_ref\moonlight-qt" grep -n -E samples = SDL_max|LiGetPendingAudioDuration|SDL_GetQueuedAudioSize|SDL_QueueAudio HEAD -- app/streaming/audio/renderers/sdlaud.cpp
+HEAD:app/streaming/audio/renderers/sdlaud.cpp:33:    want.samples = SDL_max(480, opusConfig->samplesPerFrame * 3);
+HEAD:app/streaming/audio/renderers/sdlaud.cpp:105:    if (LiGetPendingAudioDuration() > 30) {
+HEAD:app/streaming/audio/renderers/sdlaud.cpp:120:        if (SDL_GetQueuedAudioSize(m_AudioDevice) / m_FrameSize * m_FrameDurationMs <= 50) {
+HEAD:app/streaming/audio/renderers/sdlaud.cpp:127:    if (SDL_QueueAudio(m_AudioDevice, m_AudioBuffer, bytesWritten) < 0) {
+
