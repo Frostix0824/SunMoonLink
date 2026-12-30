@@ -1,0 +1,16 @@
+0.9-C  C4  0.7-C e unsupported_platform 复核（只读）
+日期：2026-12-30
+
+一、原判据出处
+- docs\0.7-显示与虚拟屏.md：e-4 能力态 unsupported_platform｜未验证｜三台测试机均 Windows（Win10/Win11），没有非 Windows 主机环境，不伪造响应/改文案冒充。docs\0.7-C-evidence\结论.md:187
+- docs\0.7-C-evidence\结论.md 0.7-C-R 补验表 补e：unsupported_platform 未验证——三台测试机均为 Windows（Win10/11），没有非 Windows 主机环境，不拿假响应/改文案冒充。
+- 同表：ready / driver_unreachable / driver_missing 三态均有真机读数（A Win11 22631、TC572 Win10 19045、FROSTIX Win11）。
+
+二、本轮复核读数
+- 主机侧可及环境（当前可用环境列表）：FROSTIX（Windows）、TC572（Windows）、PC-20260803HECV（Windows）、云主机（Linux 执行环境，未安装 SunMoonLink 主机/未作为被控端登记，无 Sunshine 服务可查 /displays）。
+- 0.7/0.8 阶段真机被控端：FROSTIX（Win11 22631 双屏）、A 机（Win11 22631，RX5700）、TC572（Win10 19045，R9000P 测试机）——均为 Windows。
+- 0.8-D-R 覆盖安装实测主机同样是 Windows（TC572 Win10 19045）。
+- FROSTIX 现装主机基线（本轮只读）：sunshine.exe 0.4-51 311,637,623 B SHA256 B5E89357…5F3B7，SunshineService Running，平台 Windows；无任何非 Windows Sunshine 主机可发起 /displays 或 /api/vdd/status 请求。
+- 结论：判据仍成立——当前可及的被控主机全是 Windows，没有非 Windows 主机（Linux/macOS）用于触发 unsupported_platform。
+- 判定：未验证（维持 0.7 结论，不伪造响应、不改文案冒充）。
+- 需补条件：一台非 Windows（Linux 或 macOS）能装/跑 SunMoonLink 主机或被控端，使 /displays 回报 unsupported_platform；在此之前挂未验证。

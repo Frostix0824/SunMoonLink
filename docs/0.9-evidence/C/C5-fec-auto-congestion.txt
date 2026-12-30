@@ -1,0 +1,15 @@
+0.9-C  C5  FEC 拥塞自动上调（只读；未做弱网注入）
+日期：2026-12-30
+
+一、既有可用读数（0.8-C / 0.8-D-R）
+- docs\0.8-C-evidence\结论.md e1：FROSTIX 0.4-51 临时改配置并重启，启动日志 Modified config settings 含 "fec_percentage":"30"、"fec_auto":"true"、"fec_auto_max_percentage":"50"；GET /api/config 读数 fec_percentage=30 fec_auto=true fec_auto_max_percentage=50；还原后回 20/<unset>/<unset> 且 config SHA256 一致 EA5516C3…454A。
+- docs\0.8-D-R-evidence\结论.md 第 4 节（TC572 真实串流）：临时配置 fec_percentage=30 / fec_auto=true / fec_auto_max_percentage=50 重启服务；真实会话（renderer.mount 1920x1080 HEVC，fps=60.0）主机日志出现：
+  Session bitrate budget: 10000 Kbps, encoder: 7160 Kbps, FEC: 30%
+  结束会话后还原配置，SHA256 与改前一致 C3B7A41E…4753，/api/config 回 20/false/50，卸载回基线 canonicalHash 1e0b15e9…8eec1。
+- 两处证据的边界都明确写了：未观测网络拥塞下的自动上调动态过程；FEC: 30% 是会话起始预算行，不等于自动上调发生。
+
+二、本轮执行记录
+- 未执行弱网/拥塞注入；未改 FROSTIX 或 TC572 主机配置（FROSTIX 现装 0.4-51，sunshine.conf SHA256=EA5516C3…454A，fec_percentage=20，fec_auto 未写入走默认 false；SunshineService Running，读数未变）。
+- 原因（如实）：自动上调只在 fec_auto=true 且会话出现真实拥塞/丢包反馈时触发；本轮没有在 FROSTIX/测试机建立限速或丢包代理链路并建立真实串流，也没有可复用的弱网会话窗口，故无法观测到上调前后读数。
+- 结论：未验证（配置/初始化读数已有，拥塞下自动上调动态过程仍未验证）。
+- 需要条件：一台可临时设 fec_auto=true 的被控端 + 一台客户端，在链路中加入限速/丢包（如 Windows 上的 clumsy/WinDivert 或本机临时 TCP/UDP 代理只为取证，脚本放仓库外），打开主机 min_log_level=0，会话中持续观察主机日志的 FEC 百分比/自动上调行与会话码率预算行；测后还原配置并留哈希与日志读数。

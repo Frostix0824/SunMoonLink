@@ -1,0 +1,27 @@
+0.9-C  C1  06f 三条自愈真实故障注入 —— 基线读数与执行记录
+时间：2026-12-30（本地）
+主机：FROSTIX（本机）；主机仓 D:\dev_fork\Sunshine-Foundation sml-base HEAD 23cc05cd66a9d8cf82c9c7e3503e10d4f07a2cff（只读，未改）
+
+一、现装主机基线（只读）
+- 路径：D:\software\SunMoonLink\sunshine.exe
+- bytes=311637623（0.4-51，与 0.8-C 0.7-B1 部署记录一致）
+- FileVersion=2026.1230.035215.5e9826d1.杂音 / ProductVersion 同上
+- SHA256=B5E89357E520673FC907905E59FA71B66921680B5D2E807360558B502AD5F3B7
+- Service：SunshineService Running / Automatic（PathName="D:\software\SunMoonLink\tools\sunshinesvc.exe"）
+- config：D:\software\SunMoonLink\config\sunshine.conf SHA256=EA5516C3B248BE5A8F68A58FC2F9493B8618084B22EDDEF03453535B2B04454A
+  相关键：sunshine_name=(空)  min_log_level=2  upnp=disabled  system_tray=false
+          audio_sink=(空)  virtual_sink=(空)  stream_audio=true  fec_percentage=20
+          (fec_auto / fec_auto_max_percentage 未写入，走主机默认 false / 50)
+- Win32_SoundDevice（只读）：NVIDIA High Definition Audio / USB Audio Device / Realtek High Definition Audio /
+  NVIDIA Virtual Audio Device (Wave Extensible) (WDM) / USB 音频 2.0 / Virtual Mic for AudioRelay /
+  Virtual Speakers for AudioRelay / WO Mic Device / MIXLINE / MIXLINE Record / MIXLINE Stream /
+  UU远程虚拟音频设备 / Steam Streaming Speakers —— 全部 Status=OK
+
+二、注入执行记录
+- 本轮未执行真实故障注入：未建立真实串流会话，未对上述音频端点/默认设备/音频服务做禁用、切换、拔插或停启，未改 sunshine.conf，未改主机源码。
+- 原因（如实）：06f 三条（mic->rebuild() 原地重建优先、退避 {1000,2000,5000,10000} 仅 shutdown 退出、last_data_at 超 2s 判不健康）
+  只在主机建立音频采集/发送会话后的运行时路径触发；本轮没有真实会话在线，且本轮不准备打断本机当前声音输出与设备状态。
+- 结论：未验证。需要条件：在 FROSTIX（或专供测试的一台被控机）建立真实串流会话后，
+  用 OS 层外部手段造「禁用再启用采集端点 / 切默认设备 / 停启音频服务」至少两种，并从主机 Debug 日志抓 rebuild/retry 行；
+  测前备份配置与默认设备，测后还原并留还原读数。
+- 无系统设置改动，故无还原动作；本文件即还原前后同一基线读数。

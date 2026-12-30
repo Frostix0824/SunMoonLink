@@ -1,0 +1,45 @@
+0.9-C  C3  peerUuid 为空定性与处理（只读，不改代码）
+日期：2026-12-30
+
+一、线索（既有证据，未重跑）
+- docs\backlog.md：「客户端已配对状态与实际记录不一致（同机自配对升级后 peerUuid 为空、卡片仍显示已配对，可能点连接失败需重新配对）」（ec1c21f 记入）
+- docs\0.8-D-R-evidence\结论.md 第 3 节（TC572 覆盖安装 0.7.0-beta.2 → 0.8.0-beta.1）：
+  - 配对读数 TC-07b：ok=true, bidirectional=true, peerUuid=peerUuidOnPeer=75C3EB4C-8E04-460D-91C1-8C21251AEE1B
+  - 升级后客户端 config 哈希 f51ce33d… → 89287f02…（原因：0.8 启动迁移清理自配对 UUID）
+  - 设备卡：name=TC-07b; host=127.0.0.1; paired=True; bidirectional=True; peerUuid=; revoked=False; mode=physical
+  - 主机 sunshine_state.json：named_devices 的 TC-07b（uuid 75C3EB4C-…、cert_sha256=3c8ba452…）保留，salt/verifier 仅重写
+  - 不重新配对直接 mount 成功 ok=true remain=0，出画 HEVC 1920x1080 60fps（TC-07c-cover-mount-result.json / core.log）
+- docs\0.8-D-R-evidence\TC572\saved\TC-07c-cover-app.log 原文：
+  [2026-12-30T14:46:01.784Z] [WARN] 迁移：peerUuid 是本机自己的 uuid，已置空并标记需重新配对 id=dev_1798641646424_0 host=127.0.0.1 was=75C3EB4C-8E04-460D-91C1-8C21251AEE1B source=startup（卡片仍是已配对，不阻断串流）
+
+二、源码只读核对（D:\dev_SunMoonLink main ec1c21f）
+- main\index.js:4794-4828 启动迁移 migratePeerUuids()：selfSet=localSelfUuidSet(certs,true)，对每张非 self 卡调 peerState.migratePeerUuid(d,selfSet)；
+  peerUuid ∈ selfSet 即置空并写 needsRepair=true；注释写明「什么都不拦：卡片还是已配对，串流照起」。
+- main\peer-state.js:35-59 selfUuids() 收集三类值：本机 client.uid、本机被控端 uniqueid（sunshine_state.json root.uniqueid）、
+  本机 client.crt 在自家信任名单里自配对条目的 uuid；peerUuid 命中任一即判错值。
+- main\peer-state.js:115-122 migratePeerUuid()：peerUuid==本机 uuid → patch {peerUuid:'', needsRepair:true}，无自配对豁免。
+- main\config.js:179-182 peerUuid 读入（slice 0..64），needsRepair 原样落到卡片。
+- 全仓 git grep needsRepair：只有 config.js:182 读入、index.js:4013/4152 在补回 peerUuid 时清 false、peer-state.js:122 写 true、
+  单测出现——没有任何界面渲染、连接/挂载入口、配对探测读取它；mount 走 host+key（配对证书），不依赖 peerUuid。
+
+三、定性
+结论：这是**客户端配对记录的一致性/判定问题**（自配对场景把合法 peerUuid 当错值清掉、留下无消费者的 needsRepair 标记），
+不是单纯的显示问题，也不是主机侧配对丢失。
+- 记录层：同机自配对（被控端=本机，host=127.0.0.1）时，对端就是自己，peerUuid 正确值本就是本机被控端 uniqueid（75C3EB4C…）；
+  迁移规则「peerUuid==本机自己的 uuid 一律算错」在该场景是误判 → 字段被清空、needsRepair=true 落盘。
+- 显示层：卡片只看 paired（仍 true）→ 仍显示已配对；needsRepair 无任何 UI 消费，所以用户看不到「需重新配对」。
+- 连接层：mount 用 host+key+证书，不校验 peerUuid → 串流不阻断（0.8-D-R 实测免重配出画）。
+- 主机侧：named_devices 与证书未丢，主机仍是有效配对；重配对可补回 peerUuid（0.8-D 主流程外）。
+
+四、0.9.x 修改建议（本卡不动手）
+1. main\peer-state.js migratePeerUuid()/main\index.js localSelfUuidSet()：
+   增加「同机自配对」豁免——当设备 host 指向本机（如 127.0.0.1/本机地址）且对端证书正文等于本机 client.crt（或主机 named_certs 中对应本机身份条目）时，
+   即使 peerUuid == host uniqueid 也不置空、不标 needsRepair；跨机场景保持原判错。
+   或拆开 selfUuids 集合：把 hostUniqueId 与 clientUid 分开，仅对「跨机卡」排除 hostUniqueId，对自配对卡允许它。
+2. 让 needsRepair 有可见归宿：显示层若读 needsRepair=true（或 peerUuid 为空且 paired=true）应在卡片标注「需重新同步/配对」并给出一次重新配对入口；
+   若决定不显示，就应删掉该字段避免脏标记误导。
+3. 验收：
+   - 同机自配对 0.7→0.8 覆盖升级后 config.json 中 peerUuid 保持 75C3EB4C…、needsRepair=false，卡片仍已配对；
+   - 跨机被控端仍能识别真错值（peerUuid 写成自己 uuid 仍置空+needsRepair）；
+   - main\peerstate-selftest.js 补用例：自配对（host=127.0.0.1 + 本机证书）不误清；跨机清值保留；
+   - 重跑 0.8-D-R TC-07b/07c 流程核对 app.log 不再出现「迁移：peerUuid 是本机自己的 uuid…」。
