@@ -1,0 +1,1 @@
+JSON.stringify({sx:window.screenX,sy:window.screenY,ow:window.outerWidth,oh:window.outerHeight,iw:window.innerWidth,ih:window.innerHeight, dpr:window.devicePixelRatio, cstat:(()=>{const e=document.getElementById('cstat'); if(!e) return null; const r=e.getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width,h:r.height,disp:getComputedStyle(e).display};})()})

@@ -1,0 +1,1 @@
+JSON.stringify({rd:(typeof S!=='undefined'?{statFull:S.rd.statFull,statFullOp:S.rd.statFullOp,statWinOp:S.rd.statWinOp,statFields:S.rd.statFields,sbtnShow:S.rd.sbtnShow,sbtnPos:S.rd.sbtnPos,disp:S.rd.dispMode}:null), tgFull:(typeof S!=='undefined'&&S.tg?{statFull:S.tg.statFull}:null)})

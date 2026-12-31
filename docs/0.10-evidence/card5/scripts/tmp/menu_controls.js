@@ -1,0 +1,1 @@
+(()=>{const host=document.getElementById("menuHost"); return JSON.stringify([...host.querySelectorAll("select,input,button")].map(e=>({tag:e.tagName, attrs:[...e.attributes].map(a=>a.name+"="+a.value).join(" ").slice(0,160)})).slice(0,20))})()

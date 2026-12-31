@@ -1,0 +1,1 @@
+JSON.stringify({disp:S.rd.dispMode, full:S.full, label:dispLabel(), menu:S.menu, winKind:(typeof menuWinKind!=='undefined'?menuWinKind:null), gated:(typeof menuInputGated!=='undefined'?menuInputGated:null), onlyView:(curTab()?curTab().onlyView:null)})

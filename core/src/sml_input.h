@@ -152,6 +152,12 @@ public:
        一个输入包都不发（键鼠/手柄/剪贴板全停），画面照收。打开时先补松已按下的键。 */
     void SetWatchOnly(bool on);
     bool WatchOnly() const { return watchOnly_.load(); }
+    /* 0.10 卡5：菜单闸——置顶菜单打开期间由渲染层经 stdin `menugate 1/0` 控制。
+       与仅观看是两个独立闸位、互不覆盖：任一为真都一个包不发；但 menuGate 为真时，
+       本闸内第一次「点在画面上的左键按下」会打一行 `UIMENU down`（只打印、绝不进发送路径），
+       供渲染层收起菜单（并复位本闸）。闸复位时清掉「已报过」标记。 */
+    void SetMenuGate(bool on);
+    bool MenuGate() const { return menuGate_.load(); }
     // 画面暂停（收帧超时 2 秒）：停发，但绝不补松。恢复后原样接着发，按键状态不动。
     void SetPaused(const std::atomic<bool>* p) { paused_ = p; }
     // 任务 B 悬停接管：网页层用 CSS 矩形判断光标在不在画面里，把布尔值经 IPC 递进来。
@@ -198,6 +204,9 @@ private:
     // 0.6.4-D：只用于鼠标能否操作画面与 HUD mouse=，不参与键盘放行（键盘只认 Active()/KeyboardAllowed）。
     bool MouseCanAct() const;
     bool Target(FrameMap* map, int* fx, int* fy, bool allowOutside) const;
+    // 0.10 卡5：光标当前命中的顶层窗是不是「我们自己的画面」（overlay 自己 / 宿主 Electron 窗及其子窗）。
+    // 菜单窗是 Electron 的另一个顶层窗（owner 不是 child），命中的根不是 host_ → 不算点画面。
+    bool HitOwnPicture() const;
     void SendPosition(const FrameMap& map, int fx, int fy, bool force);
     // 0.6.3-B：本机箭头是否应显示（只用于画面内本机光标隐藏判定；不再代表「是否走相对发送」）。
     //   Client（使用主控端鼠标）→ 显示本机箭头；Host（使用被控端鼠标）→ 不显示（只显示被控端箭头）；
@@ -238,10 +247,18 @@ private:
     std::atomic<bool> startOk_{false};
     std::atomic<bool> locked_{false};  // 任务 4 的"点击画面进入锁定"旧标志；0.6.2 捕获主判据是 lockApplied_，解锁请求清零它
     std::atomic<bool> watchOnly_{false};  // 0.2-11 仅观看：true 时任何输入都不发包
-    std::atomic<bool> flushReq_{false};  // 主线程请求补松全部按键并解锁（IPC unlock / 断流 / 仅观看 / 切档）
+    // 0.10 卡5：菜单闸（与 watchOnly_ 独立并存）。menuFirstDownReported_ = 本闸内是否已打过 UIMENU down。
+    std::atomic<bool> menuGate_{false};
+    std::atomic<bool> menuFirstDownReported_{false};
+    // 0.10 卡5：把「已上报 UIMENU down 的那次左键按下」配对的抬起也吞掉。
+    // 菜单闸复位往往发生在按下同一瞬间（主进程收 UIMENU down → 收起菜单 → menugate 0），
+    // 随后到达的左键抬起若放行，会以「只有松开没有按下」的按钮包发到主机并带走光标位置。
+    // 只在抬起这一包是纯 LEFT_UP（不含 DOWN）时吞；同一包里有 DOWN 视为新的一击，不吞。
+    std::atomic<bool> menuSwallowLeftUp_{false};
+    std::atomic<bool> flushReq_{false};  // 主线程请求补松全部按键并解锁（IPC unlock / 断流 / 仅观看 / 切档 / 菜单闸）
     std::atomic<bool> flushBusy_{false}; // 0.6.2-D2：input 线程正在执行 flush 段
     std::atomic<bool> draining_{false};  // 0.6.2-D2：退出收尾等待解锁请求执行中，want 强制 false，避免下一拍又重捕
-    std::atomic<int> flushWhy_{0};       // 0=解锁请求(IPC unlock)，1=断流，2=进入仅观看，3=快捷键/模式切换
+    std::atomic<int> flushWhy_{0};       // 0=解锁请求(IPC unlock)，1=断流，2=进入仅观看，3=快捷键/模式切换，4=进入菜单闸
 
     // 0.6-B1：请求态（stdin/主线程写）与 input 线程落地态
     std::atomic<int> mouseModeReq_{(int)MouseMode::Smart};

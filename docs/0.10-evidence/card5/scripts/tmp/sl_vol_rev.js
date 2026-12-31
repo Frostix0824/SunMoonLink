@@ -1,0 +1,1 @@
+(()=>{const r=document.querySelector("input[data-rk=\x27@vol\x27]"); r.value="100"; r.dispatchEvent(new Event("input",{bubbles:true})); r.dispatchEvent(new Event("change",{bubbles:true})); return JSON.stringify({reverted:r.value});})()

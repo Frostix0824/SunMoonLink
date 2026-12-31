@@ -1,0 +1,1 @@
+JSON.stringify(Array.from(document.querySelectorAll('[data-act=rmenu]')).map(e=>{const r=e.getBoundingClientRect();return {m:e.dataset.m, txt:(e.innerText||'').trim().slice(0,8), x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height)};}))

@@ -1,0 +1,1 @@
+(()=>{const r=document.querySelector("input[data-rk=\x27@winAlpha\x27]"); if(!r) return JSON.stringify({ok:false}); const before=r.value; r.value="60"; r.dispatchEvent(new Event("input",{bubbles:true})); return JSON.stringify({ok:true,before,after:r.value});})()

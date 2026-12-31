@@ -1,0 +1,1 @@
+(()=>{const s=document.querySelector("select[data-qpref=\x27bps\x27]"); const before=s.value; s.value="inherit"; s.dispatchEvent(new Event("change",{bubbles:true})); return JSON.stringify({before, after:s.value});})()

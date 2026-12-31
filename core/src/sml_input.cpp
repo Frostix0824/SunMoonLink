@@ -490,6 +490,24 @@ void InputPump::SetWatchOnly(bool on) {
     }
 }
 
+// 0.10 卡5：菜单闸。与仅观看完全独立：入口处两个原子位各管各的，谁都不改写对方。
+// 进闸时和 SetWatchOnly 一样补松已按下的键/鼠标（flushWhy_=4，由 input 线程执行）；
+// 复位的同一步清掉「本闸内已报过 UIMENU down」标记，下一次开菜单还能上报首击。
+void InputPump::SetMenuGate(bool on) {
+    const bool was = menuGate_.exchange(on);
+    if (!on) {
+        menuFirstDownReported_.store(false);
+        // 注意：menuSwallowLeftUp_ 不在这里清 —— 它要在闸复位之后拦住那次首击的左键抬起。
+        return;
+    }
+    if (!was) {
+        menuFirstDownReported_.store(false);
+        menuSwallowLeftUp_.store(false);
+        flushWhy_.store(4);
+        flushReq_ = true;
+    }
+}
+
 // 裁剪守护：ClipCursor 是桌面级的，谁设的谁该放开；进程被硬杀就没人放了（实测光标会一直
 // 夹在卡片矩形里）。这里起一个独立小进程盯着父 pid，父一走就把裁剪清掉。
 void SpawnClipGuard(const RECT& card) {
@@ -871,8 +889,9 @@ void InputPump::UpdateHostCursorState() {
                  : "主机不报 cursor_shape：本次会话智能档不发 0x5509，降级旧行为（隐藏本机箭头，只显示被控端箭头）");
     }
     const bool connected = !connected_ || connected_->load();
-    const bool wantOn = connected && !watchOnly_.load() && ExplicitClientMouseMode() && hostCursorCapable_ &&
-                        !hostCursorDegraded_ && FirstFrameReady();
+    // 0.10 卡5：菜单闸期间同样不算参与（与仅观看一致，菜单打开时不发 0x5509；关菜单后恢复）。
+    const bool wantOn = connected && !watchOnly_.load() && !menuGate_.load() && ExplicitClientMouseMode() &&
+                        hostCursorCapable_ && !hostCursorDegraded_ && FirstFrameReady();
     const double now = NowMs();
     if (wantOn) {
         if (hostCursorChannelOn_) return;
@@ -1062,7 +1081,10 @@ void InputPump::Tick() {
     {
         POINT cp{};
         if (GetCursorPos(&cp)) {
-            if (hasCursorSeen_ && (cp.x != lastCursorX_ || cp.y != lastCursorY_)) NoteInput();
+            // 0.10 卡5：菜单闸内的光标挪动不算「本机输入活动」——否则闸内挪鼠标会刷新 lastInputMs_，
+            // 闸复位后立刻触发「停手释放后恢复 → 强制补发一次绝对位置对齐」，把闸内那一下点击的坐标
+            // 以位置包形式漏到主机（实测 A 机光标被拉过去）。仅观看不在此列，口径不变。
+            if (hasCursorSeen_ && (cp.x != lastCursorX_ || cp.y != lastCursorY_) && !menuGate_.load()) NoteInput();
             lastCursorX_ = cp.x;
             lastCursorY_ = cp.y;
             hasCursorSeen_ = true;
@@ -1212,7 +1234,7 @@ void InputPump::Tick() {
         }
         // 0.6.2-D2：退出收尾等解锁请求时，只禁止「解锁之后再被 want 自动重捕」；
         // 本拍仍锁定中要让 flush 段按 why=0 走 ExitLock("解锁请求")，不能在 want 段先被当成普通退锁。
-        if (watchOnly_.load() || (draining_.load() && !lockApplied_.load())) want = false;
+        if (watchOnly_.load() || menuGate_.load() || (draining_.load() && !lockApplied_.load())) want = false;
         const bool applied = lockApplied_.load();
         if (want != applied) {
             if (want) {
@@ -1260,14 +1282,14 @@ void InputPump::Tick() {
         const int sk = sysKeysMode_.load();
         const bool cap = Active() && lockApplied_.load() && sk != (int)SysKeysMode::Off &&
                          (sk == (int)SysKeysMode::Always || dispMode_.load() == 1) &&
-                         !(paused_ && paused_->load()) && !watchOnly_.load();
+                         !(paused_ && paused_->load()) && !watchOnly_.load() && !menuGate_.load();
         static bool lastCapLogged = false;
         if (cap != lastCapLogged) {
             lastCapLogged = cap;
-            LOGI("input: 系统键捕获 %s（mode=%d disp=%d active=%d lock=%d pause=%d watch=%d）",
+            LOGI("input: 系统键捕获 %s（mode=%d disp=%d active=%d lock=%d pause=%d watch=%d menu=%d）",
                  cap ? "生效" : "放行本地", sk, dispMode_.load(), Active() ? 1 : 0,
                  lockApplied_.load() ? 1 : 0, (paused_ && paused_->load()) ? 1 : 0,
-                 watchOnly_.load() ? 1 : 0);
+                 watchOnly_.load() ? 1 : 0, menuGate_.load() ? 1 : 0);
         }
         sysKeysCaptureActive_.store(cap);
     }
@@ -1370,8 +1392,9 @@ void InputPump::Tick() {
                 down_[b.slot] = false;
                 LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, b.button);
             }
-            const int why = flushWhy_.exchange(0);   // 0=解锁请求 1=断流 2=进入仅观看 3=快捷键/切换档位
-            ReleaseAllKeys(why == 1 ? "断流" : why == 2 ? "进入仅观看" : why == 3 ? "快捷键/切换档位" : "解锁请求");
+            const int why = flushWhy_.exchange(0);   // 0=解锁请求 1=断流 2=进入仅观看 3=快捷键/切换档位 4=进入菜单闸
+            ReleaseAllKeys(why == 1 ? "断流" : why == 2 ? "进入仅观看" : why == 3 ? "快捷键/切换档位"
+                                                        : why == 4 ? "进入菜单抑制" : "解锁请求");
             if (why == 0) {
                 // 0.6.2-D2：IPC unlock 接新捕获流程——锁定态为真就先 ExitLock 放裁剪再清 lockApplied_/locked_
                 // （必须先 ExitLock 后清 lockApplied_，否则 ExitLock 的幂等保护会挡掉）；不置 userReleasedInMode_。
@@ -1413,7 +1436,8 @@ void InputPump::Tick() {
     if (paused_ && paused_->load()) return;
 
     // 0.2-11 仅观看：绝对位置和相对位移都不发。上面的 flush 已经把按下的键补松了。
-    if (watchOnly_.load()) return;
+    // 0.10 卡5：菜单闸同理——闸内一个位置/移动包都不发，只由 OnButtons 打一行 UIMENU down。
+    if (watchOnly_.load() || menuGate_.load()) return;
 
     // 0.6.2-D1：锁定后的发送路径分流——只有相对语义（智能档相对态）才走相对增量；
     // 被控端档（使用被控端鼠标＝绝对加锁）捕获后仍走下面的绝对发送。
@@ -1491,7 +1515,27 @@ void InputPump::Tick() {
 
 void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     if (paused_ && paused_->load()) return;  // 画面暂停：不收也不发，按住的状态原样保留
-    if (watchOnly_.load()) return;           // 0.2-11 仅观看：鼠标键/滚轮全部不发
+    // 0.10 卡5：菜单闸 / 仅观看闸任一为真 → 照旧直接 return、一个包都不发。
+    // 唯一例外在 menuGate 上：本闸内第一次「点在画面上的左键按下」打一行 UIMENU down（只打印、
+    // 绝不进下面任何发送路径），给渲染层收起置顶菜单用；左键抬起 / 闸内第二下 / 其它键都不报。
+    // 即使菜单闸与仅观看同时为真也照样报（组合验收入口：不发包，但点画面仍能收起菜单）。
+    // 点在菜单窗自己上的左键不算「点画面」（HitOwnPicture 为假），不报——否则点菜单项会把菜单关掉。
+    // 0.10 卡5：上报过 UIMENU down 的那次按下，其配对的左键抬起在闸复位后也要吞掉（见头文件注释），
+    // 否则这一下「关菜单的点击」会漏一个只有松开没有按下的按钮包到主机（光标会跳过去）。
+    if (menuSwallowLeftUp_.load() &&
+        (flags & (RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_LEFT_BUTTON_UP)) == RI_MOUSE_LEFT_BUTTON_UP) {
+        menuSwallowLeftUp_.store(false);
+        return;
+    }
+    if (watchOnly_.load() || menuGate_.load()) {
+        if (menuGate_.load() && (flags & RI_MOUSE_LEFT_BUTTON_DOWN) && HitOwnPicture() &&
+            !menuFirstDownReported_.exchange(true)) {
+            menuSwallowLeftUp_.store(true);
+            std::printf("UIMENU down\n");
+            std::fflush(stdout);
+        }
+        return;
+    }
     const bool active = Active();
     // 0.6.2-D1：锁定期间位置判定仍保留（被控端档＝绝对加锁，捕获后还要按光标位置发绝对坐标）；
     // 只有相对语义（智能档相对态）锁定后才不需要判位置（光标夹在卡片里、绝对路径已关）。
@@ -1671,12 +1715,31 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     }
 }
 
+// 0.10 卡5：菜单闸内上报 UIMENU down 前判断「这次左键是不是点在画面上」。
+// 光标底下的顶层窗口根是 host_（宿主 Electron 主窗）或 overlay 自己 → 点在画面上；
+// 根是 Electron 的另一个顶层窗（置顶菜单窗 menuWin，owner 不是 child）、桌面或第三方应用 → 不算。
+bool InputPump::HitOwnPicture() const {
+    if (overlay_ && IsWindowVisible(overlay_)) {
+        POINT p{};
+        if (GetCursorPos(&p)) {
+            HWND under = WindowFromPoint(p);
+            if (under) {
+                if (under == overlay_ || (overlay_ && IsChild(overlay_, under))) return true;
+                if (host_ && (under == host_ || IsChild(host_, under))) return true;
+                HWND root = GetAncestor(under, GA_ROOT);
+                if (root && (root == overlay_ || (host_ && root == host_))) return true;
+            }
+        }
+    }
+    return false;
+}
+
 void InputPump::HandleHookedKey(WPARAM wparam, bool up, bool ext) {
     const int rawVk = (int)wparam;
     const int vk = NormalizeVk(rawVk);
     if (!sysKeysCaptureActive_.load()) return;
     if (paused_ && paused_->load()) return;
-    if (watchOnly_.load() || !KeyboardAllowed()) return;
+    if (watchOnly_.load() || menuGate_.load() || !KeyboardAllowed()) return;
     if (up) {
         hookKeyDown_[vk] = false;
         if (IsWinKeyVk(rawVk)) winHeld_ = false;
@@ -1787,7 +1850,8 @@ void InputPump::OnKey(const RAWKEYBOARD& kb) {
     if (paused_ && paused_->load()) return;
 
     // 0.2-11 仅观看：一律不记账、不转发。画照收，键鼠一个包都不发。
-    if (watchOnly_.load()) {
+    // 0.10 卡5：菜单闸同理，键一个都不转发。
+    if (watchOnly_.load() || menuGate_.load()) {
         std::lock_guard<std::mutex> g(stMu_);
         st_.inactive++;
         return;
@@ -1841,7 +1905,8 @@ void InputPump::OnRawInput(LPARAM lp) {
     const RAWMOUSE& m = ri.data.mouse;
 
     // 0.6.1：鼠标移动刷新本机鼠标输入活动时间戳（空闲释放 500ms 的门槛靠它）。
-    if (m.lLastX != 0 || m.lLastY != 0) NoteInput();
+    // 0.10 卡5：菜单闸内不刷新（同 Tick 里的注释：避免闸复位时报一个闸内的位置包给主机）。
+    if ((m.lLastX != 0 || m.lLastY != 0) && !menuGate_.load()) NoteInput();
 
     // 相对模式：增量只认 raw input 的 lLastX/lLastY。绝不拿 GetCursorPos 前后相减 ——
     // 光标被裁剪到卡片边上以后差值归零，边缘继续推就成了"推不动"。

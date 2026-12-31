@@ -1,0 +1,1 @@
+JSON.stringify({href:location.href, sx:window.screenX, iw:innerWidth, ih:innerHeight, bodyLen:document.body.innerText.length, bodyHead:document.body.innerText.slice(0,60), rmenuCls:(document.getElementById("rmenu")||{}).className, allShow:[...document.querySelectorAll(".show")].map(e=>e.id||e.className).slice(0,6)})

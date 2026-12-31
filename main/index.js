@@ -244,7 +244,9 @@ let repositionChromeSlot = () => {};
     return { ok, accel, reason: ok ? '' : 'occupied' };
   }
 
-const MENU_WIN_MARGIN = 14; // 菜单阴影/圆角留白（CSS px，随主窗 zoom 缩放）
+/* 0.10 卡5：窗内菜单去投影后只留 1px 细描边，留白从 14 收到 1（刚好容下描边与圆角缩放取整误差，
+   开出的窗矩形与菜单外框每边差值 1px ≤ 2px）。 */
+const MENU_WIN_MARGIN = 1; // 菜单描边/圆角留白（CSS px，随主窗 zoom 缩放）
 
 /**
  * 写/删 Windows 开机自启（HKCU Run，键名由 Electron 取 app.getName()=SunMoonLink）。
@@ -1685,6 +1687,28 @@ function pageFocusHost() {
   }
 }
 
+/* 0.10 卡5：core 菜单闸内首击左键按下（只打印、不进任何发送路径）→ 专用通道 render:uimenu-down。
+   只服务「点串流画面收起置顶菜单」这一件事，不当 VSTAT/VSTAT1/pageClick/uifocus 处理（各有各整行匹配）。
+   点在菜单窗自己上的左键 core 用 WindowFromPoint 判过不算；这里再按光标是否落在 menuWin 矩形内兜一道，
+   并只在菜单窗可见时才转发（菜单没开 → 忽略）。 */
+function onMenuFirstDown(sess) {
+  const key = (sess && sess.key) || '';
+  if (!menuWin || menuWin.isDestroyed() || !menuWin.isVisible()) {
+    writeRenderLog(`UIMENU down key=${key} ignored: menuWin 不可见`);
+    return;
+  }
+  try {
+    const pt = screen.getCursorScreenPoint();
+    const b = menuWin.getBounds();
+    if (pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + b.height) {
+      writeRenderLog(`UIMENU down key=${key} ignored: 光标落在菜单窗内 (${pt.x},${pt.y})`);
+      return;
+    }
+  } catch { /* 取不到几何就照常转发 */ }
+  writeRenderLog(`UIMENU down key=${key} -> render:uimenu-down`);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('render:uimenu-down', { key });
+}
+
 /** 把一路会话的 hud（含 core 确认的 locked）推给渲染层；锁定提示条只认这个状态。 */
 /* 0.6-B2：core 打印的已识别手柄列表（PADS {...}）→ 渲染层设置页与串流菜单。 */
 let lastPads = { count: 0, items: [] };
@@ -2367,6 +2391,16 @@ function ensureMenuWindow() {
     menuWinPending = null;
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:closed');
   });
+  // 0.10 卡5：菜单开着时主窗失焦到「别的应用」（焦点不是落在菜单窗自己）→ 通知渲染层收起菜单并复位菜单闸。
+  // 这里只发通知，不碰置顶策略：setAlwaysOnTop 的决策仍是 createMainWindow 里 blur/focus 那一套，本卡不动它。
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.__menuBlurNotifyHooked) {
+    mainWindow.__menuBlurNotifyHooked = true;
+    mainWindow.on('blur', () => {
+      if (!menuWin || menuWin.isDestroyed() || !menuWin.isVisible()) return;
+      if (BrowserWindow.getFocusedWindow() === menuWin) return;
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('render:menu-blur');
+    });
+  }
   return menuWin;
 }
 
@@ -3519,6 +3553,8 @@ function registerIpc() {
         if (pm) pageClickAtCursor(pm[1] === 'down');
         // 0.6.4-D：画面内左键按下 → Electron 侧 win.focus() 把宿主窗口拿回前台
         if (/^uifocus down$/.test(line)) pageFocusHost();
+        // 0.10 卡5：菜单闸内首击左键按下（独立整行，只服务收起置顶菜单；不碰上面任何解析）
+        if (/^UIMENU down$/.test(line)) onMenuFirstDown(sess);
         // 0.6.3-A3：用户按停流键。core 先打独立结构化事件 EVT user-stop，再走退出流程；
         // 禁止用匹配日志字符串识别用户停流（日志里的键位是动态文本）。
         // 命中立即：标记用户主动停 → 取消自动重连 → stopSession（stopReasonFor 归 user）→ 留日志 → 通知页面关标签。
@@ -3985,6 +4021,18 @@ function registerIpc() {
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
     const on = !!(payload && payload.on);
     try { sess.proc.stdin.write(on ? 'watch 1\n' : 'watch 0\n'); } catch { /* 管道已关，忽略 */ }
+    return { ok: true };
+  });
+
+  // 0.10 卡5：菜单闸（menugate 1/0）。与 render:watch 的仅观看位独立并存，互不覆盖；
+  // 置顶菜单开/关时由渲染层发，core 在闸内拦截输入并只上报首击左键 UIMENU down。
+  ipcMain.handle('render:menugate', (_event, payload) => {
+    const key = (payload && payload.key) || 'default';
+    const sess = sessions.get(key);
+    if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
+    const on = !!(payload && payload.on);
+    try { sess.proc.stdin.write(on ? 'menugate 1\n' : 'menugate 0\n'); } catch { /* 管道已关，忽略 */ }
+    writeRenderLog(`MENUGATE key=${key} on=${on ? 1 : 0}`);
     return { ok: true };
   });
 

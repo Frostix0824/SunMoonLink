@@ -31,7 +31,8 @@ void GamepadSetConfig(bool multiController, bool swapFaceButtons,
 bool GamepadStart(const std::atomic<bool>* paused,
                   const std::atomic<bool>* watchOnly,
                   const std::atomic<bool>* connected,
-                  const std::atomic<bool>* quit);
+                  const std::atomic<bool>* quit,
+                  const std::atomic<bool>* menuGate = nullptr);
 void GamepadStop();
 bool GamepadRunning();
 

@@ -957,6 +957,9 @@ static std::atomic<int> g_appKindWant{(int)sml::InputPump::AppKind::Unknown};
 static std::atomic<sml::InputPump*> g_inputPump{nullptr};
 // 0.6-B2：仅观看标志（供手柄线程与键鼠同口径零注入）与手柄四开关意图（主进程 stdin 早到先存这里）
 static std::atomic<bool> g_watchOnly{false};
+// 0.10 卡5：菜单闸（与 g_watchOnly 完全独立并存，互不覆盖；stdin `menugate 1/0`）。
+// 置顶菜单打开期间为真：键鼠/手柄一个包不发，仅本闸内第一次「点在画面上的左键按下」打印一行 UIMENU down。
+static std::atomic<bool> g_menuGate{false};
 static std::atomic<bool> g_padMultiWant{true};
 static std::atomic<bool> g_padSwapWant{false};
 static std::atomic<bool> g_padBgWant{false};
@@ -1830,6 +1833,16 @@ static void IpcReader(sml::EmbedHost* embed) {
             }
             std::printf("  ipc watch -> %s\n", on ? "仅观看（一个输入包都不发）" : "恢复输入");
             std::fflush(stdout);
+        } else if (line.rfind("menugate", 0) == 0) {
+            // 0.10 卡5：菜单闸（与 watch 是两条独立命令、两个独立位，互不覆盖）
+            const bool on = line.find('1') != std::string::npos;
+            g_menuGate.store(on);
+            if (sml::InputPump* p = g_inputPump.load()) {
+                p->SetMenuGate(on);
+            }
+            std::printf("  ipc menugate -> %s\n",
+                        on ? "菜单闸=1（拦截输入，本闸内首击左键只上报 UIMENU down）" : "菜单闸=0（复位菜单闸）");
+            std::fflush(stdout);
         } else if (line.rfind("gp ", 0) == 0) {
             // 0.6-B2：四个官方手柄开关 → 手柄线程（串流中改了立即生效）
             int mc = 1, sw = 0, bg = 0, gm = 1;
@@ -2245,6 +2258,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     input.SetSysKeysMode((sml::InputPump::SysKeysMode)g_sysKeysWant.load());
     input.SetDispMode(g_dispWant.load());
     input.SetChromeOver(g_chromeOverWant.load());
+    if (g_menuGate.load()) input.SetMenuGate(true);   // 0.10 卡5：菜单闸意图在输入线程创建前就到达时补灌
     input.SetAppKind((sml::InputPump::AppKind)g_appKindWant.load());
     {
         // 对照实验开关：SML_NO_INPUT=1 时完全不启动输入线程，用来判断故障是否由输入线程引入。
@@ -2275,7 +2289,7 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
     std::fflush(stdout);
     // 0.6-B2：手柄采集线程。音频已在前面 LiStartConnection 阶段初始化好（先把音频跑通再接管手柄）。
     ApplyGamepadWants();
-    if (sml::GamepadStart(&g_paused, &g_watchOnly, &g_connected, &g_quit)) {
+    if (sml::GamepadStart(&g_paused, &g_watchOnly, &g_connected, &g_quit, &g_menuGate)) {
         std::printf("  手柄线程已启动: SDL_GameController 采集（独立线程，事件泵单线程独占）\n");
     } else {
         std::printf("  手柄线程启动失败（键鼠与画面不受影响）\n");

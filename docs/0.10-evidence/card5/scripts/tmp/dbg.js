@@ -1,0 +1,1 @@
+(()=>{ const d=curDev(); const pe=peerDisplaysOf(d); return JSON.stringify({d:d?{id:d.id,name:d.name,host:d.host,paired:d.paired,self:d.self,online:d.online}:null, curId:(S.cur||S.devId||null), mode:S.mode, screens:S.screens, screen:S.screen, pe: pe?{checked:pe.checked,ok:pe.ok,err:pe.error,displays:pe.displays}:null, hasHandlers: typeof startStreamFlow}); })()

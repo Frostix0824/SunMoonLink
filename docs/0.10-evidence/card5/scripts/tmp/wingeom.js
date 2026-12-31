@@ -1,0 +1,1 @@
+JSON.stringify({sx:window.screenX,sy:window.screenY,ow:outerWidth,oh:outerHeight,iw:innerWidth,ih:innerHeight,sw:screen.width,sh:screen.height,availW:screen.availWidth,availH:screen.availHeight,full:S.full,disp:S.rd.dispMode})

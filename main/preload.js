@@ -163,6 +163,20 @@ contextBridge.exposeInMainWorld('sunmoon', {
     lock: (payload) => ipcRenderer.invoke('render:lock', payload),
     // 0.2-11 仅观看：watch 1 = core 一个输入包都不发（画面照收），watch 0 = 恢复
     watch: (payload) => ipcRenderer.invoke('render:watch', payload),
+    // 0.10 卡5：菜单闸（与仅观看 watch 是两个独立位，互不覆盖）：1 = 置顶菜单打开、拦截输入并只上报首击；0 = 复位
+    menuGate: (payload) => ipcRenderer.invoke('render:menugate', payload),
+    // 0.10 卡5：core 菜单闸内首击左键按下（UIMENU down）→ 只服务「点画面收起置顶菜单」这一条专用通道
+    onMenuFirstDown: (cb) => {
+      const handler = (_e, p) => cb(p || {});
+      ipcRenderer.on('render:uimenu-down', handler);
+      return () => ipcRenderer.removeListener('render:uimenu-down', handler);
+    },
+    // 0.10 卡5：置顶菜单开着时主窗失焦到别的应用（不是点菜单窗自己）→ 通知渲染层收起菜单
+    onMenuBlur: (cb) => {
+      const handler = () => cb();
+      ipcRenderer.on('render:menu-blur', handler);
+      return () => ipcRenderer.removeListener('render:menu-blur', handler);
+    },
     // 0.6-B2：仅 SML_GP_TEST=1 的虚拟手柄取证通道（正常环境主进程拒绝）
     gpTest: (payload) => ipcRenderer.invoke('render:gptest', payload || {}),
     // 0.6-B2：已识别手柄列表（core 的 PADS 行）

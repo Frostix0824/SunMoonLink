@@ -1,0 +1,1 @@
+(()=>{const b=document.querySelector("[data-k=\x27@watch\x27]");const r=b.getBoundingClientRect();return JSON.stringify({sx:window.screenX,sy:window.screenY,x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),cls:b.className})})()

@@ -672,13 +672,14 @@ html[data-theme=light] #rFps{color:#1f6fe5 !important}
 .frmark{flex:none;height:18px;padding:0 6px;border-radius:5px;background:rgba(255,176,32,.16);color:#ffc86b;font-size:10.5px;line-height:18px;border:1px solid rgba(255,176,32,.35);cursor:pointer}
 .frmark:hover{background:rgba(255,176,32,.3)}
 html[data-theme=light] .frmark{background:rgba(214,138,0,.12);color:#8a5a00;border-color:rgba(214,138,0,.3)}
-.frpop{position:fixed;left:0;top:0;display:none;z-index:40;min-width:150px;padding:8px 10px;border-radius:8px;background:rgba(16,20,28,.94);border:1px solid rgba(255,255,255,.16);color:#e9edf5;font-size:11.5px;line-height:19px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+/* 0.10 卡5：窗内面板 .frpop（帧明细，只走 menuWin）同样不投影，只留既有 1px 描边（窗留白收到 1px 后 20px 投影会被裁） */
+.frpop{position:fixed;left:0;top:0;display:none;z-index:40;min-width:150px;padding:8px 10px;border-radius:8px;background:rgba(16,20,28,.94);border:1px solid rgba(255,255,255,.16);color:#e9edf5;font-size:11.5px;line-height:19px;white-space:nowrap}
 .frpop.show{display:block}
 .frpop .h{color:#9aa4b6;font-size:10.5px;margin-bottom:2px}
 .frpop .r{display:flex;justify-content:space-between;gap:14px}
 .frpop .r b{font-weight:600;font-variant-numeric:tabular-nums}
 .frpop .n{color:#9aa4b6}
-html[data-theme=light] .frpop{background:#fff;border-color:#dfe5ef;color:#2a3342;box-shadow:0 6px 20px rgba(24,34,52,.14)}
+html[data-theme=light] .frpop{background:#fff;border-color:#dfe5ef;color:#2a3342}
 .remote.full .rball{display:grid}
 .remote.noball .rball{display:none}
 .remote.nostat .rstat{display:none}
@@ -707,9 +708,11 @@ html[data-theme=light] .frpop{background:#fff;border-color:#dfe5ef;color:#2a3342
 .rbmenu button.dg:hover{background:#e5484d;color:#fff}
 
 /* ---------- 串流功能菜单 ---------- */
-#rPriv{display:none;align-items:center;padding:2px 8px;border-radius:999px;background:rgba(122,167,255,.18);color:#9cc4ff;font-size:10.5px;letter-spacing:.2px}
-#remote.priv #rPriv{display:inline-flex}
-.rmenu{position:absolute;top:50px;width:376px;max-height:calc(100% - 74px);overflow-y:auto;overflow-x:hidden;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.58);color:#e9edf5;font-size:12px;display:none;z-index:6}
+/* 0.10 卡5：隐私屏状态功能不可得（core/src 里 grep privacy/prvt 零命中，没有任何可读状态）：
+   字段勾上后只显示诚实的「隐私屏 —」，不再是恒假的开/关灯；默认不勾（见 STAT_FIELDS_DEF.priv）。
+   显隐由 .cf[data-sf=priv] 的 display 决定（applyStatFields），这里不再跟 remote.priv 挂钩。 */
+#rPriv{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:#9aa4b6;font-size:10.5px;letter-spacing:.2px}
+.rmenu{position:absolute;top:50px;width:376px;max-height:calc(100% - 74px);overflow-y:auto;overflow-x:hidden;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);color:#e9edf5;font-size:12px;display:none;z-index:6}
 .rmenu.show{display:block}
 .rmenu.narrow{width:248px;padding:6px 10px 8px}
 /* 0.2-18 第三轮：单列窄菜单真机横向滚动条根治——行内控件允许换行，不撑出横向溢出 */
@@ -725,7 +728,9 @@ html[data-theme=light] .frpop{background:#fff;border-color:#dfe5ef;color:#2a3342
 .ritem.on .ic{color:#fff}
 /* 0.2-18 第六轮：二级列表行与三级设置行统一细分隔线节奏，按钮（箭头）稳定靠右 */
 .rmenu .ritem{border-top:1px solid rgba(255,255,255,.055)}
-.rsub{position:absolute;width:346px;max-height:calc(100% - 74px);overflow-y:auto;overflow-x:hidden;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);box-shadow:0 22px 54px rgba(0,0,0,.6);color:#e9edf5;font-size:12px;display:none;z-index:7}
+/* 0.10 卡5：置顶菜单窗（menuWin）里不投影、只留 1px 细描边——旧投影 0 22px 54px 模糊半径远大于窗留白，
+   会被窗边界裁成一圈暗边。圆角不变；MENU_WIN_MARGIN 收到 1px。页内全屏菜单共用同一类，一并按此口径。 */
+.rsub{position:absolute;width:346px;max-height:calc(100% - 74px);overflow-y:auto;overflow-x:hidden;padding:6px 10px 8px;border-radius:12px;background:rgba(16,20,28,.98);border:1px solid rgba(255,255,255,.12);color:#e9edf5;font-size:12px;display:none;z-index:7}
 .rsub.show{display:block}
 .rsub::-webkit-scrollbar{width:8px}
 .rsub::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px;border:2.5px solid transparent;background-clip:content-box}
@@ -768,7 +773,8 @@ html[data-theme=light] .rck.on{background:var(--brand);border-color:var(--brand)
    注意：.fmenu/.fsub 属于深色悬浮球小窗（.fw-bar/.fw-body 本就深色），不在此覆盖。 */
 html[data-theme=light] .rmenu,
 html[data-theme=light] .rsub,
-html[data-theme=light] .rbmenu{background:#ffffff;border-color:#e2e7ef;color:#2a3342;box-shadow:0 22px 54px rgba(31,45,74,.18)}
+html[data-theme=light] .rbmenu{background:#ffffff;border-color:#e2e7ef;color:#2a3342}
+html[data-theme=light] .rbmenu{box-shadow:0 22px 54px rgba(31,45,74,.18)}
 html[data-theme=light] .rmenu .mt{color:#8a94a6}
 html[data-theme=light] .ritem{color:#3c4658}
 html[data-theme=light] .ritem .ic{color:#8a94a6}
@@ -794,7 +800,7 @@ html[data-theme=light] .rsw{background:#d3dae6}
 html[data-theme=light] .rsw.on{background:var(--brand)}
 html[data-theme=light] .rsld b{color:#2a3342}
 html[data-theme=light] .rsld input[type=range]{background:linear-gradient(90deg,var(--brand) var(--p,60%),#dde3ec var(--p,60%))}
-html[data-theme=light] #rPriv{background:rgba(47,107,245,.1);color:#2456d6}
+html[data-theme=light] #rPriv{background:#f4f6fa;color:#6b7588}
 html[data-theme=light] .rbmenu button{color:#3c4658}
 html[data-theme=light] .rbmenu button:hover{background:#eef2f8;color:#1c2433}
 html[data-theme=light] .rbmenu .sv{background:#e6eaf1}
@@ -1320,7 +1326,7 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
           <!-- 0.3-17：帧合并标记。占比 ≥30% 才出现；点开看 到达/解码/显示/合并 等 10 秒窗口统计（纯展示） -->
           <span class="cf" data-sf="merge"><button class="frmark" id="rMerge" style="display:none" data-act="frpop" data-t="r">帧合并</button></span>
           <span class="cf" data-sf="latency"><span class="sep"></span><span id="rLat" style="color:#5ee0a0" title="主机侧处理耗时均值（core 10 秒统计 host avg）· 不含网络往返">—</span></span>
-          <span class="cf" data-sf="priv"><span class="sep"></span><span id="rPriv">隐私屏</span></span>
+          <span class="cf" data-sf="priv"><span class="sep"></span><span id="rPriv">隐私屏 —</span></span>
           <span class="cm">数字（仅UI）</span>
         </div>
         <div class="rsp"></div>
@@ -1401,16 +1407,31 @@ function activeMenuSession(){
   }catch(e){}
   return null;
 }
+/* 0.10 卡5：菜单抑制入口改走独立菜单闸（menugate 1/0），不再借用仅观看 watch。
+   两个闸位独立：开菜单只置菜单闸（仅观看位原样不动）；关菜单只复位菜单闸，
+   再按当前标签 onlyView 状态回写一次 watch —— 既不冲掉仅观看，也不会把非仅观看写成仅观看。 */
 function gateMenuInput(on){
   const a = activeMenuSession();
   if(!a) return;
-  try{ window.sunmoon.renderer.watch({ key:a.s.key, on:!!on }).catch(()=>{}); }catch(e){}
+  try{ window.sunmoon.renderer.menuGate({ key:a.s.key, on:!!on }).catch(()=>{}); }catch(e){}
 }
 function restoreMenuInput(){
   const a = activeMenuSession();
   if(!a) return;
+  try{ window.sunmoon.renderer.menuGate({ key:a.s.key, on:false }).catch(()=>{}); }catch(e){}
   const want = !!(a.t && a.t.onlyView);
   try{ window.sunmoon.renderer.watch({ key:a.s.key, on:want }).catch(()=>{}); }catch(e){}
+}
+/* 0.10 卡5：置顶菜单三路收起（① 点画面 UIMENU down / ② 点页面别处·主窗失焦 / ③ Esc）统一入口。
+   只收菜单并复位菜单闸（closeMenuOverlay 里 menuInputGated→restoreMenuInput），不改置顶策略；
+   菜单没开时直接忽略。 */
+function dismissMenuByOutside(){
+  if(IS_MENU_WIN) return;
+  const kind = menuWinKind;
+  if(!kind) return;
+  if(kind === 'menu'){ S.menu = null; S.menu2 = null; }
+  closeMenuOverlay();
+  if(kind === 'menu') renderMenu();
 }
 
 function standaloneMenuActive(){
@@ -1874,7 +1895,8 @@ const DEF_TG = {
 
 /* 0.10 卡4：状态栏字段勾选唯一的默认表（S.rd.statFields，落 config.json 的 rd.statFields）。
    默认与改造前显示现状一致：原来显示的勾上；延迟默认不勾（老 core 没有 host= 时不拿假数字顶）。 */
-const STAT_FIELDS_DEF = Object.freeze({ device:true, mode:true, time:true, fps:true, latency:false, priv:true, merge:true });
+/* 0.10 卡5：隐私屏字段默认不勾（功能不可得，勾上只显示诚实的「隐私屏 —」，见 #rPriv 注释）。 */
+const STAT_FIELDS_DEF = Object.freeze({ device:true, mode:true, time:true, fps:true, latency:false, priv:false, merge:true });
 const STAT_HZ_CHOICES = [1, 2, 5, 10];
 
 const S = {
@@ -3393,6 +3415,8 @@ function applyPriv(){
   const b = document.getElementById('rPrivBtn');
   if(b) b.classList.toggle('on', !!S.tg.privScreen);
   /* 0.10 卡4：隐私屏标记显隐读真实状态 S.tg.privScreen（不是写死的“开”），窗口/全屏两路一起更新 */
+  /* 0.10 卡5：注意 S.tg.privScreen 已被 UNAVAIL_TG 掐成恒假（core 无状态可读）；状态栏那个字段
+     改由 .cf[data-sf=priv] 的勾选控制，内容恒为诚实的「隐私屏 —」，不再拿这个恒假值当灯。 */
   applyStatFields();
   syncChrome();
 }
@@ -4479,7 +4503,8 @@ function applyStatFields(){
     const f = el.dataset.sf;
     let on = !!sf[f];
     if(f === 'merge') on = on && !!statPaint.merge;
-    if(f === 'priv') on = on && !!S.tg.privScreen;
+    /* 0.10 卡5：priv 不再乘 S.tg.privScreen（core 无隐私屏状态可读，那个值恒假）——
+       勾选即显示字段，字段内容是诚实的「隐私屏 —」；默认不勾由 STAT_FIELDS_DEF.priv=false 决定。 */
     el.style.display = on ? '' : 'none';
   });
 }
@@ -7512,8 +7537,9 @@ document.addEventListener('keydown', e=>{
   if(e.key === 'Enter' && inAdd){ e.preventDefault(); if(!pairBusy) submitAdd(); return; }
   if(e.key === 'Enter' && inRen){ e.preventDefault(); const b = document.querySelector('#renbox [data-act="renSave"]'); if(b) b.click(); return; }
   if(e.key === 'Escape'){
-    /* 0.10 卡4：Esc 关闭帧明细 / 右键状态栏面板（主窗有焦点时走这里；菜单窗有焦点时走菜单窗的 Esc→menu:closed） */
-    if(menuWinKind && menuWinKind !== 'menu') closeMenuOverlay();
+    /* 0.10 卡5：Esc 收起置顶菜单（窗口模式与真全屏都走这里）并复位菜单闸；菜单窗自己有焦点时仍走菜单窗的 Esc→menu:closed。
+       0.10 卡4：帧明细 / 右键状态栏面板也走同一入口（closeMenuOverlay）。 */
+    if(menuWinKind) dismissMenuByOutside();
     closeAdd(); const r = document.getElementById('renbox'); if(r) r.classList.remove('show');
   }
 });
@@ -7830,6 +7856,25 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onUserSt
     toast('已按快捷键停止串流');
   });
 }
+
+/* 0.10 卡5：置顶菜单收起的两条主进程事件通道：
+   · onMenuFirstDown：core 菜单闸内首击左键按下（UIMENU down）→ 点串流画面收起菜单（这一下已被 core 闸吞掉，没发远端）
+   · onMenuBlur：主窗失焦到别的应用（焦点不是落菜单窗自己）→ 收起菜单；只收菜单，不改置顶策略 */
+if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onMenuFirstDown){
+  window.sunmoon.renderer.onMenuFirstDown(()=>{ dismissMenuByOutside(); });
+}
+if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onMenuBlur){
+  window.sunmoon.renderer.onMenuBlur(()=>{ dismissMenuByOutside(); });
+}
+/* 0.10 卡5：菜单开着时，主窗页面内任意 mousedown（捕获阶段，目标不在菜单面板内）收起菜单。
+   顶栏那排菜单按钮（act=rmenu）自己走切换/收起（renderMenu→closeStandaloneMenu 会复位菜单闸），这里不抢；
+   只收菜单并复位菜单闸，不改置顶策略；悬停展开二级（initMenuWin 的 mouseover）完全不动。 */
+document.addEventListener('mousedown', e=>{
+  if(IS_MENU_WIN || !menuWinKind) return;
+  const t = e.target;
+  if(t && t.closest && (t.closest('#rmenu') || t.closest('#rsub') || t.closest('[data-act="rmenu"]'))) return;
+  dismissMenuByOutside();
+}, true);
 
 /* 0.2-23：非致命提示（AV1 首帧超时但判定是链路抖动）。只提示，不停会话、不改记忆，
    断开与否交给 0.2-04 的心跳/重连判断。 */

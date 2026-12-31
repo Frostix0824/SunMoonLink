@@ -1,0 +1,1 @@
+(async()=>{ try { const t0=Date.now(); await startStreamFlow(false); await new Promise(r=>setTimeout(r,1500)); return JSON.stringify({ok:true,ms:Date.now()-t0, tabs:S.tabs.map(t=>({id:t.id,onlyView:t.onlyView,mode:t.mode,screen:t.screen})), active:S.active, view:S.view}); } catch(e){ return 'ERR '+String(e && e.stack || e); } })()

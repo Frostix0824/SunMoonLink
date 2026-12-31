@@ -1,0 +1,1 @@
+(()=>{const r=document.querySelector(".rmenu.show")||document.querySelector(".rsub.show"); if(!r) return JSON.stringify({shown:false}); return JSON.stringify({shown:true, cls:r.className, w:r.offsetWidth, h:r.offsetHeight, n:r.children.length, txtLen:r.textContent.replace(/\s+/g,"").length, head:r.textContent.replace(/\s+/g," ").trim().slice(0,26)})})()

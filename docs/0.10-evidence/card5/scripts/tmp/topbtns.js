@@ -1,0 +1,1 @@
+(()=>{const out=[...document.querySelectorAll("[data-act=\x27rmenu\x27]")].map(e=>{const r=e.getBoundingClientRect();return {g:e.dataset.g||e.dataset.m||e.textContent.trim().slice(0,6), x:Math.round(r.x), y:Math.round(r.y), w:Math.round(r.width), h:Math.round(r.height)}});return JSON.stringify({sx:window.screenX, sy:window.screenY, out})})()

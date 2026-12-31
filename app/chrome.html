@@ -78,7 +78,7 @@
   <span class="cf" data-sf="fps"><span class="sep"></span><span id="cFps" style="color:#8fd8ff;cursor:pointer">— fps</span></span>
   <span class="cf" data-sf="merge"><span id="cMerge" style="color:#ffc86b;cursor:pointer">帧合并</span></span>
   <span class="cf" data-sf="latency"><span class="sep"></span><span id="cLat" style="color:#5ee0a0" title="主机侧处理耗时均值（core 10 秒统计 host avg）· 不含网络往返">—</span></span>
-  <span class="cf" data-sf="priv"><span class="sep"></span><span id="cPriv">隐私屏</span></span>
+  <span class="cf" data-sf="priv"><span class="sep"></span><span id="cPriv">隐私屏 —</span></span>
 </div>
 <div class="rball" id="cball">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -168,7 +168,8 @@
       fps: sf.fps !== false,
       merge: sf.merge !== false && !!s.mergeOn,
       latency: sf.latency === true,
-      priv: sf.priv !== false && !!s.privOn
+      /* 0.10 卡5：隐私屏状态功能不可得（core 无可读状态）→ 字段勾上只显示诚实的「隐私屏 —」，不再乘恒假的 privOn */
+      priv: sf.priv === true
     };
     statEl.querySelectorAll('.cf').forEach(el=>{
       el.style.display = vis[el.dataset.sf] ? '' : 'none';

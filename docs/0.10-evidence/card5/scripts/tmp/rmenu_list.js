@@ -1,0 +1,1 @@
+(()=>{const all=[...document.querySelectorAll("[class*=rmenu], [id*=rmenu]")]; return JSON.stringify(all.map(e=>({tag:e.tagName,id:e.id,cls:e.className,w:e.offsetWidth,h:e.offsetHeight,n:e.children.length,txt:e.textContent.replace(/\s+/g,"").length})))})()

@@ -197,8 +197,10 @@ void LogLine(const char* fmt, ...) {
 class GamepadPump {
 public:
     GamepadPump(const std::atomic<bool>* paused, const std::atomic<bool>* watchOnly,
-                const std::atomic<bool>* connected, const std::atomic<bool>* quit)
-        : paused_(paused), watchOnly_(watchOnly), connected_(connected), quit_(quit) {}
+                const std::atomic<bool>* connected, const std::atomic<bool>* quit,
+                const std::atomic<bool>* menuGate)
+        : paused_(paused), watchOnly_(watchOnly), connected_(connected), quit_(quit),
+          menuGate_(menuGate) {}
 
     bool Start(std::string* err) {
         if (running_.load()) return true;
@@ -232,6 +234,8 @@ public:
         if (!connected_ || !connected_->load()) return false;
         if (paused_ && paused_->load()) return false;
         if (watchOnly_ && watchOnly_->load()) return false;
+        // 0.10 卡5：菜单闸与仅观看同口径——闸内手柄也一个包不发（两个闸位独立，任一位为真即拦）。
+        if (menuGate_ && menuGate_->load()) return false;
         if (quit_ && quit_->load()) return false;
         return true;
     }
@@ -290,6 +294,7 @@ private:
     const std::atomic<bool>* watchOnly_ = nullptr;
     const std::atomic<bool>* connected_ = nullptr;
     const std::atomic<bool>* quit_ = nullptr;
+    const std::atomic<bool>* menuGate_ = nullptr;   // 0.10 卡5：菜单闸（可空）
     std::thread thread_;
     std::atomic<bool> running_{false};
 
@@ -1193,9 +1198,10 @@ void GamepadSetConfig(bool multiController, bool swapFaceButtons,
 }
 
 bool GamepadStart(const std::atomic<bool>* paused, const std::atomic<bool>* watchOnly,
-                  const std::atomic<bool>* connected, const std::atomic<bool>* quit) {
+                  const std::atomic<bool>* connected, const std::atomic<bool>* quit,
+                  const std::atomic<bool>* menuGate) {
     if (g_active.load()) return true;
-    GamepadPump* p = new GamepadPump(paused, watchOnly, connected, quit);
+    GamepadPump* p = new GamepadPump(paused, watchOnly, connected, quit, menuGate);
     if (!p->Start(nullptr)) {
         delete p;
         return false;

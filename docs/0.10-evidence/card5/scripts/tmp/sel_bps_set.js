@@ -1,0 +1,1 @@
+(()=>{const s=document.querySelector("select[data-qpref=\x27bps\x27]"); if(!s) return JSON.stringify({ok:false}); const before=s.value; const v="20 Mbps"; s.value=v; s.dispatchEvent(new Event("change",{bubbles:true})); return JSON.stringify({ok:true, before, after:s.value, val:v});})()

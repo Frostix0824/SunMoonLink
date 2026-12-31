@@ -1,0 +1,1 @@
+(()=>{const els=[...document.querySelectorAll("[data-act=\x27rsubgo\x27]")];return JSON.stringify({sx:window.screenX,sy:window.screenY,items:els.map(e=>{const r=e.getBoundingClientRect();return {g:e.dataset.g,x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)}})})})()
