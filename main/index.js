@@ -1520,6 +1520,7 @@ function framesOfRow(row) {
  * 历史只存成功会话（出过首帧且有 VSTAT），按 被控IP+分辨率+帧率 分 key，最近 3 条。
  */
 const BW_TIERS = [2000, 5000, 10000, 20000, 40000, 80000]; // 只能用 UI 已有档位，不得新增
+const SESS_HIDE_KBPS = 2000; // 0.11-B 卡3：按会话隐藏时压到最低档（= BW_TIERS[0]，不新增档位）
 const BW_HISTORY_FILE = () => path.join(app.getPath('userData'), 'bw-autopick-history.json');
 /* 降档阈值：恰好等于 0.3-15 那条超发提示的阈值（HINT_DAMAGE 引这个常量，不另写一个 0.15）。
    比较符写死为 >=（含等于）：受损率 0.150 就降档，不留"大概 15%"的余地。 */
@@ -3750,6 +3751,75 @@ function registerIpc() {
     return scheduleQualityApply({ ...p, key: skey(ctx, rawKey), rawKey });
   });
 
+  /* 0.11-B 卡3：按会话隐藏/恢复的码率切换，只走既有 applyHostBitrate（主机 /bitrate 配对 mTLS）。
+   * 隐藏 → 2000 kbps（最低档 SESS_HIDE_KBPS）；恢复可见 → 进隐藏前原码率（优先从会话 opts.bitrate 取回）。
+   * 失败不回退重连（不 remount、不 stopSession）：按原码率继续，写一行失败原因；不阻塞渲染层切回。
+   * 日志：SESSHIDE 固定格式 + 既有 QUALITY ... via=bitrate_api ... session_kept=1 口径。 */
+  ipcMain.handle('render:session-bitrate', async (event, payload = {}) => {
+    const ctx = ctxOfEvent(event);
+    const p = payload && typeof payload === 'object' ? payload : {};
+    const rawKey = String(p.key || 'default');
+    const action = p.action === 'show' ? 'show' : 'hide';
+    if (!hostAlive(ctx)) return { ok: false, reason: 'host_gone' };
+    const key = skey(ctx, rawKey);
+    const t0 = Date.now();
+    const writeQ = (line) => { writeRenderLog(line); appLog('INFO', line); };
+    const logHide = (fields) => writeQ(`SESSHIDE key=${key} ${fields}`);
+    const sess = sessions.get(key);
+    const oldPid = (sess && sess.proc && sess.proc.pid) || 0;
+    const prevOpt = Math.round(Number(sess && sess.opts && sess.opts.bitrate) || 0);
+    if (action === 'hide') {
+      const prev = prevOpt > 0 ? prevOpt : Math.round(Number(p.prevBps) || 0);
+      const kbps = SESS_HIDE_KBPS;
+      if (!sess) {
+        writeQ(`QUALITY apply key=${key} type=bps old=${prev} new=${kbps} source=sesshide priority=- via=bitrate_api result=no_active_session kbps=${kbps} fallback=none note=无活动会话，保持原状`);
+        logHide(`action=hide bps=${kbps} prev=${prev} hidden=1 clientname=${JSON.stringify(String(p.clientName || ''))} api=fail reason=no_active_session`);
+        return { ok: false, reason: 'no_active_session', prev, kbps };
+      }
+      sess.hideLastVisibleBps = prev;   // 每次隐藏都重新快照进隐藏前的可见码率
+      const host = String((sess.opts && sess.opts.host) || process.env.SML_STREAM_HOST || '');
+      const { clientName } = qualityDeviceInfo({ clientName: p.clientName, devId: p.devId }, host);
+      const r = await applyHostBitrate(host, clientName, kbps);
+      const base = `QUALITY apply key=${key} type=bps old=${prev} new=${kbps} source=sesshide priority=- via=bitrate_api`;
+      if (r.ok) {
+        writeQ(`${base} result=ok kbps=${kbps} clientname=${JSON.stringify(clientName)} http=200 root.bitrate=1 old_pid=${oldPid} session_kept=1 elapsed_ms=${Date.now() - t0} note=会话内即时生效，未重连`);
+        logHide(`action=hide bps=${kbps} prev=${prev} hidden=1 clientname=${JSON.stringify(clientName)} api=ok`);
+        return { ok: true, prev, kbps, clientName };
+      }
+      const why = String(r.reason || 'fail').replace(/\s+/g, ' ');
+      writeQ(`${base} result=fail kbps=${kbps} clientname=${JSON.stringify(clientName)} http=${r.http || 0} xml=${r.xmlStatus || 0} root.bitrate=${r.rootBitrate || 0} old_pid=${oldPid} session_kept=1 fallback=none reason=${why.slice(0, 160)} note=会话内改码率失败，保持原码率，未重连`);
+      logHide(`action=hide bps=${kbps} prev=${prev} hidden=1 clientname=${JSON.stringify(clientName)} api=fail reason=${why.slice(0, 160)}`);
+      return { ok: false, reason: why, prev, kbps, clientName };
+    }
+    // show：恢复可见 → 回进隐藏前原码率（优先会话自己记的快照，其次会话 opts.bitrate）
+    const restoreFromSess = Number(sess && sess.hideLastVisibleBps) > 0 ? Math.round(Number(sess.hideLastVisibleBps)) : 0;
+    const restoreBps = restoreFromSess > 0 ? restoreFromSess : (prevOpt > 0 ? prevOpt : Math.round(Number(p.bps) || 0));
+    if (!sess) {
+      logHide(`action=show bps=${restoreBps} prev=${SESS_HIDE_KBPS} hidden=0 api=fail reason=no_active_session`);
+      return { ok: false, reason: 'no_active_session', bps: restoreBps };
+    }
+    if (restoreBps <= 0) {
+      writeQ(`QUALITY apply key=${key} type=bps old=${SESS_HIDE_KBPS} new=0 source=sesshide priority=- via=bitrate_api result=fail kbps=0 old_pid=${oldPid} session_kept=1 fallback=none reason=no_prev_bps note=取不到进隐藏前原码率，保持原状，未重连`);
+      logHide(`action=show bps=0 prev=${SESS_HIDE_KBPS} hidden=0 api=fail reason=no_prev_bps`);
+      return { ok: false, reason: 'no_prev_bps', bps: 0 };
+    }
+    const host = String((sess.opts && sess.opts.host) || process.env.SML_STREAM_HOST || '');
+    const { clientName } = qualityDeviceInfo({ clientName: p.clientName, devId: p.devId }, host);
+    const r = await applyHostBitrate(host, clientName, restoreBps);
+    const base = `QUALITY apply key=${key} type=bps old=${SESS_HIDE_KBPS} new=${restoreBps} source=sesshide priority=- via=bitrate_api`;
+    if (r.ok) {
+      const autoNote = (sess.bpsAuto || p.auto) ? '（自动档恢复为进隐藏前自动选档值）' : '';
+      writeQ(`${base} result=ok kbps=${restoreBps} clientname=${JSON.stringify(clientName)} http=200 root.bitrate=1 old_pid=${oldPid} session_kept=1 elapsed_ms=${Date.now() - t0} note=会话内即时生效，未重连${autoNote}`);
+      logHide(`action=show bps=${restoreBps} prev=${SESS_HIDE_KBPS} hidden=0 api=ok`);
+      sess.hideLastVisibleBps = 0;
+      return { ok: true, bps: restoreBps, clientName };
+    }
+    const why = String(r.reason || 'fail').replace(/\s+/g, ' ');
+    writeQ(`${base} result=fail kbps=${restoreBps} clientname=${JSON.stringify(clientName)} http=${r.http || 0} xml=${r.xmlStatus || 0} root.bitrate=${r.rootBitrate || 0} old_pid=${oldPid} session_kept=1 fallback=none reason=${why.slice(0, 160)} note=会话内改码率失败，保持原码率，未重连`);
+    logHide(`action=show bps=${restoreBps} prev=${SESS_HIDE_KBPS} hidden=0 api=fail reason=${why.slice(0, 160)}`);
+    return { ok: false, reason: why, bps: restoreBps, clientName };
+  });
+
   /** 0.7-C C4：虚拟屏能力状态从旧 /sml/vdd/status 改为读被控端 /displays（配对 mTLS）的 vdd 字段。
    *  每次调用现读，主进程不缓存、不把一次失败记死（界面只做短 TTL 去抖，每次连接 mount 还会再读一次）。 */
   ipcMain.handle('vdd:status', async (_event, payload = {}) => {
@@ -3848,14 +3918,8 @@ function registerIpc() {
     // 同一个 key 重复挂载才需要等上一路收尾；别的 key 各自独立，互不影响（多屏并行靠这个）。
     lastOptsByKey.set(key, { ...opts }); // 0.2-04：会话被摘掉后自动/手动重连仍有参数可用
     await stopSession(key, 'remount');
-    // V0.1：设备内恒一路。渲染层切标签时会把上一路断掉，这里再兜一次，防止旧的还没收干净就并发
-    // 去打主机（Sunshine 一个实例只接受一路，撞上去就是「还有应用没结束」）。
-    // 0.11 卡2：只清理本宿主自己的其它会话（宿主内恒一路；不同宿主窗口互不影响）
-    const others = [...sessions.entries()].filter(([k, s]) => k !== key && s && s.ctx === ctx).map(([k]) => k);
-    if (others.length) {
-      writeRenderLog(`mount(${key}) 先停掉同宿主其它会话: ${others.join(',')}`);
-      await Promise.all(others.map((k) => stopSession(k, 'switch')));
-    }
+    /* 0.11-B 卡3：同一宿主里其它标签的会话不再停掉——看不见的那一路只隐藏（渲染层下发 rect 0x0 + 该路 /bitrate 压到最低档），
+       smcore 进程留着，切回才能不重新握手、立刻回原位。这里只停同 key 的旧会话（上面那行 stopSession）。 */
 
     /* 0.7-C：一次会话最多读一次被控端 /displays（配对 mTLS），供三处共用：
        - C1 扩展虚拟屏：能力态 vdd.state 必须为 ready，再走官方 launch 参数 useVdd=1；
@@ -4229,6 +4293,8 @@ function registerIpc() {
       bwKey,              // 0.3-02b T02：本路历史分 key（被控IP+分辨率+帧率）
       vstats: [],         // 0.3-02b T01：本路 VSTAT 行，退出时聚合落历史
       vstatStartAt: Date.now(), // 0.3-04 第三刀：第一窗的起点（量首窗时长用，判半窗）
+      bpsAuto: !(Number(opts.bitrate || 0) > 0), // 0.11-B 卡3：本路是否自动档（隐藏/恢复只临时改主机 /bitrate，不改写自动档口径）
+      hideLastVisibleBps: 0,   // 0.11-B 卡3：进隐藏前的可见码率快照（恢复可见时按它还原）
       opts: { ...opts, bitrate: bitrate || opts.bitrate, noAudio, share }
     };
     sess.readyPromise = new Promise((resolve, reject) => {

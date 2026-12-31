@@ -1,0 +1,38 @@
+{
+  "hideReturn": {
+    "ok": false,
+    "reason": "no_active_session",
+    "prev": 10000,
+    "kbps": 2000
+  },
+  "showReturn": {
+    "ok": false,
+    "reason": "no_active_session",
+    "bps": 10000
+  },
+  "pids": [
+    29744
+  ],
+  "sessions": [
+    {
+      "tabId": 3,
+      "key": "tab3",
+      "budget": 10000,
+      "hidden": false,
+      "hiddenWhy": "",
+      "lastVisibleBps": 10000,
+      "autoBitrate": true,
+      "hiddenBpsApplied": true,
+      "last": {
+        "x": 0,
+        "y": 134,
+        "w": 1200,
+        "h": 672
+      },
+      "status": {
+        "ready": true
+      }
+    }
+  ],
+  "log": "2026-12-31T17:55:55.288Z [render] QUALITY apply key=failtest type=bps old=10000 new=2000 source=sesshide priority=- via=bitrate_api result=no_active_session kbps=2000 fallback=none note=无活动会话，保持原状\n2026-12-31T17:55:55.289Z [render] SESSHIDE key=failtest action=hide bps=2000 prev=10000 hidden=1 clientname=\"A\" api=fail reason=no_active_session\n2026-12-31T17:55:55.295Z [render] SESSHIDE key=failtest action=show bps=10000 prev=2000 hidden=0 api=fail reason=no_active_session\n"
+}

@@ -1,0 +1,85 @@
+{
+  "devClick": "ok",
+  "ready": {
+    "ready": true,
+    "hidden": false,
+    "budget": 10000,
+    "key": "tab1",
+    "status": {
+      "width": 2560,
+      "height": 1440,
+      "fps": 180,
+      "format": "HEVC",
+      "budgetKbps": 10000,
+      "videoCapKbps": 6988,
+      "connected": true,
+      "key": "tab1",
+      "ready": true,
+      "win1s": 1000,
+      "dec1s": 71,
+      "lost1s": 0,
+      "mg1s": 0,
+      "mx1s": 0
+    }
+  },
+  "state": {
+    "view": "host",
+    "remote": true,
+    "active": 1,
+    "tabs": [
+      {
+        "id": 1,
+        "dev": "dev_1798704562356_1",
+        "mode": "physical"
+      }
+    ],
+    "sessions": [
+      {
+        "tabId": 1,
+        "key": "tab1",
+        "budget": 10000,
+        "hidden": false,
+        "hiddenWhy": "",
+        "lastVisibleBps": 10000,
+        "autoBitrate": true,
+        "hiddenBpsApplied": false,
+        "last": {
+          "x": 0,
+          "y": 134,
+          "w": 1200,
+          "h": 672
+        },
+        "status": {
+          "ready": true
+        }
+      }
+    ],
+    "probe": {
+      "t": 1798739408107,
+      "key": "tab1",
+      "rect": {
+        "x": 0,
+        "y": 134,
+        "w": 1200,
+        "h": 672
+      },
+      "css": {
+        "x": 0,
+        "y": 82,
+        "w": 1200,
+        "h": 724
+      },
+      "dpr": 1,
+      "inner": {
+        "w": 1200,
+        "h": 806
+      },
+      "hwnd": "0xF11CC"
+    },
+    "overlayHide": false
+  },
+  "pids": [
+    32436
+  ],
+  "log": "2026-12-31T17:50:04.836Z [render] displays source=/displays count=1 \\\\.\\DISPLAY1:2560x1440@180 max_fps=180\n2026-12-31T17:50:05.529Z [render] displays source=/displays count=1 \\\\.\\DISPLAY1:2560x1440@180 max_fps=180\n2026-12-31T17:50:05.530Z [render] mount(tab1) FOLLOW source=/displays is_primary=true display=\\\\.\\DISPLAY1 device_id={5a4ae058-e393-5593-8f46-7d02e0010631} mode=2560x1440@180 max_fps=180 needRes=true needFps=true\n2026-12-31T17:50:05.531Z [render] mount(tab1) DISPLAY target source=/displays device_id={5a4ae058-e393-5593-8f46-7d02e0010631} display=\\\\.\\DISPLAY1 is_primary=1 mode=physical\n2026-12-31T17:50:05.531Z [render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={5a4ae058-e393-5593-8f46-7d02e0010631} hdr=0\n2026-12-31T17:50:05.532Z [render] AUTOPICK key=192.168.31.178|2560x1440@180 hist=3175,984,3046 recvEsKbps=3046 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000\n2026-12-31T17:50:05.533Z [render] CODEC mode=auto order=av1,hevc,h264 src=ui\n2026-12-31T17:50:05.533Z [render] CAPS cache pass fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 age=189s\n2026-12-31T17:50:05.533Z [render] HOTKEY key-release=\"Ctrl + Alt + Enter\" key-stop=\"Ctrl + Alt + Shift + Q\"\n2026-12-31T17:50:05.553Z [render] INPUT prefs key=tab1 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1\n2026-12-31T17:50:05.554Z [render] mount(tab1) hwnd=0xF11CC slot={\"x\":0,\"y\":134,\"w\":1200,\"h\":672} pid=32436\n2026-12-31T17:50:05.554Z [render] args(tab1)=--host 192.168.31.178 --pin 1234 --child-of 0xF11CC --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 180 --display-id {5a4ae058-e393-5593-8f46-7d02e0010631} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 189 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q\n2026-12-31T17:50:05.568Z [render] TOPMOST verdict=ours trigger=fg host=main fg=main fgHwnd=0xF11CC state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none\n2026-12-31T17:50:06.372Z [render] PADS update count=0\n"
+}

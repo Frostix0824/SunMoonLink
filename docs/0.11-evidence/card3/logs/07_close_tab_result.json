@@ -1,0 +1,210 @@
+{
+  "steps": [
+    {
+      "tag": "before",
+      "state": {
+        "view": "host",
+        "remote": true,
+        "active": 2,
+        "tabs": [
+          {
+            "id": 1,
+            "dev": "dev_1798704562356_1",
+            "mode": "physical"
+          },
+          {
+            "id": 2,
+            "dev": "dev_1798704437590_1",
+            "mode": "physical"
+          }
+        ],
+        "sessions": [
+          {
+            "tabId": 1,
+            "key": "tab1",
+            "budget": 10000,
+            "hidden": true,
+            "hiddenWhy": "tab",
+            "lastVisibleBps": 10000,
+            "autoBitrate": true,
+            "hiddenBpsApplied": true,
+            "last": {
+              "x": 0,
+              "y": 134,
+              "w": 1200,
+              "h": 672
+            },
+            "status": {
+              "ready": true
+            }
+          },
+          {
+            "tabId": 2,
+            "key": "tab2",
+            "budget": 10000,
+            "hidden": false,
+            "hiddenWhy": "",
+            "lastVisibleBps": 10000,
+            "autoBitrate": true,
+            "hiddenBpsApplied": true,
+            "last": {
+              "x": 0,
+              "y": 134,
+              "w": 1200,
+              "h": 672
+            },
+            "status": {
+              "ready": true
+            }
+          }
+        ],
+        "probe": {
+          "t": 1798739485202,
+          "key": "tab2",
+          "rect": {
+            "x": 0,
+            "y": 134,
+            "w": 1200,
+            "h": 672
+          },
+          "css": {
+            "x": 0,
+            "y": 82,
+            "w": 1200,
+            "h": 724
+          },
+          "dpr": 1,
+          "inner": {
+            "w": 1200,
+            "h": 806
+          },
+          "hwnd": "0xF11CC"
+        },
+        "overlayHide": false
+      },
+      "pids": [
+        24532,
+        32436
+      ],
+      "probe": {
+        "t": 1798739485613,
+        "key": "tab2",
+        "rect": {
+          "x": 0,
+          "y": 134,
+          "w": 1200,
+          "h": 672
+        },
+        "css": {
+          "x": 0,
+          "y": 82,
+          "w": 1200,
+          "h": 724
+        },
+        "dpr": 1,
+        "inner": {
+          "w": 1200,
+          "h": 806
+        },
+        "hwnd": "0xF11CC"
+      }
+    },
+    {
+      "tag": "after_close_tab2",
+      "state": {
+        "view": "host",
+        "remote": false,
+        "active": 1,
+        "tabs": [
+          {
+            "id": 1,
+            "dev": "dev_1798704562356_1",
+            "mode": "physical"
+          }
+        ],
+        "sessions": [
+          {
+            "tabId": 1,
+            "key": "tab1",
+            "budget": 10000,
+            "hidden": true,
+            "hiddenWhy": "tab",
+            "lastVisibleBps": 10000,
+            "autoBitrate": true,
+            "hiddenBpsApplied": true,
+            "last": {
+              "x": 0,
+              "y": 134,
+              "w": 1200,
+              "h": 672
+            },
+            "status": {
+              "ready": true
+            }
+          }
+        ],
+        "probe": {
+          "t": 1798739487140,
+          "key": "tab1",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0
+          },
+          "hwnd": "0xF11CC"
+        },
+        "overlayHide": false
+      },
+      "pids": [
+        32436
+      ],
+      "probe": {
+        "t": 1798739487441,
+        "key": "tab1",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        "hwnd": "0xF11CC"
+      }
+    },
+    {
+      "tag": "after_close_tab1",
+      "state": {
+        "view": "host",
+        "remote": false,
+        "active": null,
+        "tabs": [],
+        "sessions": [],
+        "probe": {
+          "t": 1798739487441,
+          "key": "tab1",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0
+          },
+          "hwnd": "0xF11CC"
+        },
+        "overlayHide": false
+      },
+      "pids": [],
+      "probe": {
+        "t": 1798739487441,
+        "key": "tab1",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        "hwnd": "0xF11CC"
+      }
+    }
+  ],
+  "log": "2026-12-31T17:51:25.731Z [render] AUTOPICK history-saved key=10.126.126.21|1920x1080@100 asked=10000 recvEsKbps=401 reqCapKbps=6988 damage=0.001 lost=0 n=3\n2026-12-31T17:51:25.731Z [render] stop(tab2) (unmount) stopReason=user pid=24532\n2026-12-31T17:51:25.738Z [render] PADS update count=0\n2026-12-31T17:51:25.973Z [render] exited(tab2) code=0 signal=null\n2026-12-31T17:51:26.422Z [render] displays source=/displays count=0 \n2026-12-31T17:51:27.509Z [render] AUTOPICK history-saved key=192.168.31.178|2560x1440@180 asked=10000 recvEsKbps=2169 reqCapKbps=6988 damage=0.000 lost=0 n=3\n2026-12-31T17:51:27.510Z [render] stop(tab1) (unmount) stopReason=user pid=32436\n2026-12-31T17:51:27.515Z [render] PADS update count=0\n2026-12-31T17:51:27.680Z [render] exited(tab1) code=0 signal=null\n"
+}

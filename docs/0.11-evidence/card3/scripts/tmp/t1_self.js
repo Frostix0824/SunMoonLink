@@ -1,0 +1,34 @@
+'use strict';
+const L = require('../lib3.js');
+(async()=>{
+  const res = { steps: [] };
+  const off0 = L.t07size();
+  const appBefore = L.appLogLines().length;
+  L.ps('bring_app.ps1'); await L.sleep(800);
+  res.steps.push({ step:'before', state: await L.state(), pids: L.smcorePids(), shot: L.shot('01_self_before.png') });
+  console.log('BEFORE', JSON.stringify(res.steps[0].state), 'pids', JSON.stringify(res.steps[0].pids));
+  // 从串流页点「主页面」→ 设备页 → 点「本机」卡
+  await L.ev('main', `(()=>{const el=document.querySelector('[data-act=home]'); if(!el) return 'no home'; el.click(); return 'ok';})()`);
+  await L.sleep(600);
+  const homeState = await L.state();
+  await L.ev('main', `(()=>{const el=document.querySelector('[data-act=device][data-id=me]'); if(!el) return 'no me'; el.click(); return 'ok';})()`);
+  await L.sleep(1200);
+  L.ps('bring_app.ps1'); await L.sleep(500);
+  res.steps.push({ step:'hidden_self', homeState, state: await L.state(), pids: L.smcorePids(), shot: L.shot('02_self_hidden.png') });
+  res.logHidden = L.t07from(off0);
+  console.log('HOME', JSON.stringify(homeState));
+  console.log('HIDDEN_SELF', JSON.stringify(res.steps[1].state), 'pids', JSON.stringify(res.steps[1].pids));
+  console.log('LOG_HIDDEN\n' + res.logHidden);
+  await L.sleep(300);
+  const off1 = L.t07size();
+  await L.ev('main', `(()=>{const el=document.querySelector('[data-act=tab][data-id="'+S.active+'"]') || document.querySelector('[data-act=tab]'); if(!el) return 'no tab'; el.click(); return 'ok';})()`);
+  await L.sleep(1200);
+  L.ps('bring_app.ps1'); await L.sleep(400);
+  res.steps.push({ step:'shown', state: await L.state(), pids: L.smcorePids(), shot: L.shot('03_self_back_stream.png') });
+  res.logShown = L.t07from(off1);
+  res.appLines = L.appLogLines().slice(appBefore).filter(l=>/SESSHIDE|QUALITY/.test(l));
+  console.log('SHOWN', JSON.stringify(res.steps[2].state), 'pids', JSON.stringify(res.steps[2].pids));
+  console.log('LOG_SHOWN\n' + res.logShown);
+  console.log('APP_SESSHIDE_QUALITY\n' + res.appLines.join('\n'));
+  L.wfile('t1_self_result.json', res);
+})().catch(e=>{ console.error('ERR', e && e.stack || e); process.exit(1); });

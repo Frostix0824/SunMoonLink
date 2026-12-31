@@ -35,7 +35,11 @@
   /* ---------------- 原生 overlay 隐藏（rect 0x0） ---------------- */
   function updateHide() {
     try {
-      if (typeof VIDEO !== 'undefined') VIDEO.hostHide = dialogOpen() || selfVisible();
+      /* 0.11-B 卡3：全局遮挡只做「+ 弹窗/本机详情页时把原生画面置 0×0」；
+         串流会话的隐藏/恢复由每个会话自己的 hidden 标记（按视图/标签）决定，不再读这个全局布尔。 */
+      const on = dialogOpen() || selfVisible();
+      if (typeof window.smlSetOverlayHide === 'function') window.smlSetOverlayHide(on);
+      else if (typeof VIDEO !== 'undefined') VIDEO.overlayHide = on;
     } catch (e) { /* VIDEO 尚未初始化时忽略 */ }
   }
 

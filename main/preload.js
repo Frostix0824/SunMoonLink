@@ -149,6 +149,8 @@ contextBridge.exposeInMainWorld('sunmoon', {
     mount: (opts) => ipcRenderer.invoke('render:mount', opts),
     // 0.7-E：画质改动真生效（res/fps 自动重连；bps 先走主机 /bitrate 会话内即时，失败/自动档退回重连）
     qualityApply: (payload) => ipcRenderer.invoke('render:quality-apply', payload),
+    // 0.11-B 卡3：按会话隐藏/恢复时走既有 /bitrate 通道压最低档/还原原码率（失败不重连、不阻塞切回）
+    sessionBitrate: (payload) => ipcRenderer.invoke('render:session-bitrate', payload),
     // 0.7-C C4：虚拟屏能力态 = 现读被控端 /displays（配对 mTLS）的 vdd 字段（不缓存、不置灰记死）。
     vddStatus: (payload) => ipcRenderer.invoke('vdd:status', payload || {}),
     // 0.6.3-C1.5：设置页「本机虚拟屏」节只读查询本机 VDD 安装记录（HKLM\SOFTWARE\SunMoonLink\Vdd）

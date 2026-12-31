@@ -1,0 +1,111 @@
+{
+  "pe": {
+    "ok": true,
+    "checked": true,
+    "error": "",
+    "n": 1,
+    "screens": 1
+  },
+  "ready": {
+    "ready": true,
+    "hidden": false,
+    "budget": 10000,
+    "key": "tab2",
+    "status": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 100,
+      "format": "HEVC",
+      "budgetKbps": 10000,
+      "videoCapKbps": 6988,
+      "connected": true,
+      "key": "tab2",
+      "ready": true
+    }
+  },
+  "state": {
+    "view": "host",
+    "remote": true,
+    "active": 2,
+    "tabs": [
+      {
+        "id": 1,
+        "dev": "dev_1798704562356_1",
+        "mode": "physical"
+      },
+      {
+        "id": 2,
+        "dev": "dev_1798704437590_1",
+        "mode": "physical"
+      }
+    ],
+    "sessions": [
+      {
+        "tabId": 1,
+        "key": "tab1",
+        "budget": 10000,
+        "hidden": true,
+        "hiddenWhy": "tab",
+        "lastVisibleBps": 10000,
+        "autoBitrate": true,
+        "hiddenBpsApplied": true,
+        "last": {
+          "x": 0,
+          "y": 134,
+          "w": 1200,
+          "h": 672
+        },
+        "status": {
+          "ready": true
+        }
+      },
+      {
+        "tabId": 2,
+        "key": "tab2",
+        "budget": 10000,
+        "hidden": false,
+        "hiddenWhy": "",
+        "lastVisibleBps": 10000,
+        "autoBitrate": true,
+        "hiddenBpsApplied": false,
+        "last": {
+          "x": 0,
+          "y": 134,
+          "w": 1200,
+          "h": 672
+        },
+        "status": {
+          "ready": true
+        }
+      }
+    ],
+    "probe": {
+      "t": 1798739443929,
+      "key": "tab2",
+      "rect": {
+        "x": 0,
+        "y": 134,
+        "w": 1200,
+        "h": 672
+      },
+      "css": {
+        "x": 0,
+        "y": 82,
+        "w": 1200,
+        "h": 724
+      },
+      "dpr": 1,
+      "inner": {
+        "w": 1200,
+        "h": 806
+      },
+      "hwnd": "0xF11CC"
+    },
+    "overlayHide": false
+  },
+  "pids": [
+    24532,
+    32436
+  ],
+  "log": "2026-12-31T17:50:40.760Z [render] displays source=/displays count=1 \\\\.\\DISPLAY2:1920x1080@100 max_fps=100\n2026-12-31T17:50:41.177Z [render] QUALITY apply key=tab1 type=bps old=10000 new=2000 source=sesshide priority=- via=bitrate_api result=ok kbps=2000 clientname=\"A\" http=200 root.bitrate=1 old_pid=32436 session_kept=1 elapsed_ms=7 note=会话内即时生效，未重连\n2026-12-31T17:50:41.178Z [render] SESSHIDE key=tab1 action=hide bps=2000 prev=10000 hidden=1 clientname=\"A\" api=ok\n2026-12-31T17:50:41.249Z [render] displays source=/displays count=1 \\\\.\\DISPLAY2:1920x1080@100 max_fps=100\n2026-12-31T17:50:41.249Z [render] mount(tab2) FOLLOW source=/displays is_primary=true display=\\\\.\\DISPLAY2 device_id={4de9e747-0d22-52c2-97ed-f20f7e9326c8} mode=1920x1080@100 max_fps=100 needRes=true needFps=true\n2026-12-31T17:50:41.250Z [render] mount(tab2) DISPLAY target source=/displays device_id={4de9e747-0d22-52c2-97ed-f20f7e9326c8} display=\\\\.\\DISPLAY2 is_primary=1 mode=physical\n2026-12-31T17:50:41.251Z [render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={4de9e747-0d22-52c2-97ed-f20f7e9326c8} hdr=0\n2026-12-31T17:50:41.251Z [render] AUTOPICK key=10.126.126.21|1920x1080@100 hist=427,402,401 recvEsKbps=402 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000\n2026-12-31T17:50:41.252Z [render] CODEC mode=auto order=av1,hevc,h264 src=ui\n2026-12-31T17:50:41.252Z [render] CAPS cache pass fp=14763e599ffa8c0fd4351a2e839420ecf6eba194baea966b4d549a5ae821b796 codecModes=0x180301 age=459s\n2026-12-31T17:50:41.253Z [render] HOTKEY key-release=\"Ctrl + Alt + Enter\" key-stop=\"Ctrl + Alt + Shift + Q\"\n2026-12-31T17:50:41.272Z [render] INPUT prefs key=tab2 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1\n2026-12-31T17:50:41.273Z [render] mount(tab2) hwnd=0xF11CC slot={\"x\":0,\"y\":134,\"w\":1200,\"h\":672} pid=24532\n2026-12-31T17:50:41.273Z [render] args(tab2)=--host 10.126.126.21 --pin 1234 --child-of 0xF11CC --slot-rect 0,134,1200,672 --seconds 0 --width 1920 --height 1080 --fps 100 --display-id {4de9e747-0d22-52c2-97ed-f20f7e9326c8} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x180301 --codec-caps-fp 14763e599ffa8c0fd4351a2e839420ecf6eba194baea966b4d549a5ae821b796 --codec-caps-age 459 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --no-audio --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q\n2026-12-31T17:50:42.699Z [render] PADS update count=0\n"
+}

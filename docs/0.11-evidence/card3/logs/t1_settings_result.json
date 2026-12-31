@@ -1,0 +1,193 @@
+{
+  "tag": "settings",
+  "steps": [
+    {
+      "tag": "before",
+      "state": {
+        "view": "host",
+        "remote": true,
+        "active": 1,
+        "tabs": [
+          {
+            "id": 1,
+            "dev": "dev_1798704562356_1",
+            "mode": "physical"
+          }
+        ],
+        "sessions": [
+          {
+            "tabId": 1,
+            "key": "tab1",
+            "budget": 10000,
+            "hidden": false,
+            "hiddenWhy": "",
+            "lastVisibleBps": 10000,
+            "autoBitrate": true,
+            "hiddenBpsApplied": false,
+            "last": {
+              "x": 0,
+              "y": 134,
+              "w": 1200,
+              "h": 672
+            },
+            "status": {
+              "ready": true
+            }
+          }
+        ],
+        "probe": {
+          "t": 1798739410257,
+          "key": "tab1",
+          "rect": {
+            "x": 0,
+            "y": 134,
+            "w": 1200,
+            "h": 672
+          },
+          "css": {
+            "x": 0,
+            "y": 82,
+            "w": 1200,
+            "h": 724
+          },
+          "dpr": 1,
+          "inner": {
+            "w": 1200,
+            "h": 806
+          },
+          "hwnd": "0xF11CC"
+        },
+        "overlayHide": false
+      },
+      "pids": [
+        32436
+      ],
+      "shot": "D:\\dev\\SunMoonLink\\docs\\0.11-evidence\\card3\\screens\\01_settings_before.png size=2560x1440 meanL=22.81 sdL=40.12",
+      "t": "2026-12-31T17:50:11.576Z"
+    },
+    {
+      "tag": "hidden",
+      "state": {
+        "view": "settings",
+        "remote": false,
+        "active": 1,
+        "tabs": [
+          {
+            "id": 1,
+            "dev": "dev_1798704562356_1",
+            "mode": "physical"
+          }
+        ],
+        "sessions": [
+          {
+            "tabId": 1,
+            "key": "tab1",
+            "budget": 10000,
+            "hidden": true,
+            "hiddenWhy": "view",
+            "lastVisibleBps": 10000,
+            "autoBitrate": true,
+            "hiddenBpsApplied": true,
+            "last": {
+              "x": 0,
+              "y": 134,
+              "w": 1200,
+              "h": 672
+            },
+            "status": {
+              "ready": true
+            }
+          }
+        ],
+        "probe": {
+          "t": 1798739413895,
+          "key": "tab1",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0
+          },
+          "hwnd": "0xF11CC"
+        },
+        "overlayHide": false
+      },
+      "pids": [
+        32436
+      ],
+      "shot": "D:\\dev\\SunMoonLink\\docs\\0.11-evidence\\card3\\screens\\02_settings_hidden.png size=2560x1440 meanL=14.78 sdL=15.3",
+      "t": "2026-12-31T17:50:15.212Z"
+    },
+    {
+      "tag": "shown",
+      "state": {
+        "view": "settings",
+        "remote": true,
+        "active": 1,
+        "tabs": [
+          {
+            "id": 1,
+            "dev": "dev_1798704562356_1",
+            "mode": "physical"
+          }
+        ],
+        "sessions": [
+          {
+            "tabId": 1,
+            "key": "tab1",
+            "budget": 10000,
+            "hidden": false,
+            "hiddenWhy": "",
+            "lastVisibleBps": 10000,
+            "autoBitrate": true,
+            "hiddenBpsApplied": true,
+            "last": {
+              "x": 0,
+              "y": 134,
+              "w": 1200,
+              "h": 672
+            },
+            "status": {
+              "ready": true
+            }
+          }
+        ],
+        "probe": {
+          "t": 1798739417962,
+          "key": "tab1",
+          "rect": {
+            "x": 0,
+            "y": 134,
+            "w": 1200,
+            "h": 672
+          },
+          "css": {
+            "x": 0,
+            "y": 82,
+            "w": 1200,
+            "h": 724
+          },
+          "dpr": 1,
+          "inner": {
+            "w": 1200,
+            "h": 806
+          },
+          "hwnd": "0xF11CC"
+        },
+        "overlayHide": false
+      },
+      "pids": [
+        32436
+      ],
+      "shot": "D:\\dev\\SunMoonLink\\docs\\0.11-evidence\\card3\\screens\\03_settings_back_stream.png size=2560x1440 meanL=22.91 sdL=40.6",
+      "t": "2026-12-31T17:50:19.239Z"
+    }
+  ],
+  "logHidden": "2026-12-31T17:50:11.602Z [render] QUALITY apply key=tab1 type=bps old=10000 new=2000 source=sesshide priority=- via=bitrate_api result=ok kbps=2000 clientname=\"A\" http=200 root.bitrate=1 old_pid=32436 session_kept=1 elapsed_ms=6 note=会话内即时生效，未重连\n2026-12-31T17:50:11.603Z [render] SESSHIDE key=tab1 action=hide bps=2000 prev=10000 hidden=1 clientname=\"A\" api=ok\n2026-12-31T17:50:12.038Z [render] displays source=/displays count=0 \n",
+  "logShown": "2026-12-31T17:50:15.433Z [render] QUALITY apply key=tab1 type=bps old=2000 new=10000 source=sesshide priority=- via=bitrate_api result=ok kbps=10000 clientname=\"A\" http=200 root.bitrate=1 old_pid=32436 session_kept=1 elapsed_ms=6 note=会话内即时生效，未重连（自动档恢复为进隐藏前自动选档值）\n2026-12-31T17:50:15.434Z [render] SESSHIDE key=tab1 action=show bps=10000 prev=2000 hidden=0 api=ok\n2026-12-31T17:50:15.869Z [render] displays source=/displays count=0 \n",
+  "appLines": [
+    "[2026-12-31T17:50:11.603Z] [INFO] SESSHIDE key=tab1 action=hide bps=2000 prev=10000 hidden=1 clientname=\"A\" api=ok",
+    "[2026-12-31T17:50:15.434Z] [INFO] QUALITY apply key=tab1 type=bps old=2000 new=10000 source=sesshide priority=- via=bitrate_api result=ok kbps=10000 clientname=\"A\" http=200 root.bitrate=1 old_pid=32436 session_kept=1 elapsed_ms=6 note=会话内即时生效，未重连（自动档恢复为进隐藏前自动选档值）",
+    "[2026-12-31T17:50:15.435Z] [INFO] SESSHIDE key=tab1 action=show bps=10000 prev=2000 hidden=0 api=ok"
+  ]
+}

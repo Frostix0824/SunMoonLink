@@ -3795,7 +3795,11 @@ function renderFT(){
    render() 又会排一次 autoMountSoon，两边撞在一起就是两条 /launch；这一格只做去重，不改任何判定。 */
 const VIDEO = { sessions: new Map(), raf: 0, autoPending: false, dead: new Set(), reconnecting: new Map(), mounting: new Set(), qualityApplying: new Map(),
   /* 0.10-A 卡2：连接三态/失败原因只喂中央提示框；linkFail=失败原因，linkBusy=手动重试进行中（按钮禁用） */
-  linkFail: new Map(), linkBusy: new Set() };
+  linkFail: new Map(), linkBusy: new Set(),
+  /* 0.11-B 卡3：旧全局 VIDEO.hostHide 已拆成按会话的 hidden（挂在每个 session 上）；
+     这里只保留「+ 弹窗/本机详情页」的整窗遮挡语义（仍下发 0×0），不参与串流会话可见性判定。 */
+  overlayHide: false };
+window.smlSetOverlayHide = function(on){ VIDEO.overlayHide = !!on; };
 /* 0.3-06l 收尾：终态文案只此一份（与 main/index.js 的 TERMINAL_OFFLINE_TEXT 同字）。
    连不上主机的任何终态分支都用它，分档原因只进日志，不进界面。 */
 const TERMINAL_OFFLINE_TEXT = '主机已离线，请稍后重试';
@@ -3999,14 +4003,124 @@ function videoProbe(rect, el){
   };
 }
 
+/* ===== 0.11-B 卡3：按会话隐藏（离开串流页 / 切标签）不卸会话 =====
+ * 每个会话自带 hidden 标记与自己的画面矩形（s.last = 进隐藏前最后一次可见矩形）。
+ * 隐藏：原生画面矩形置 0×0（解码继续、smcore 不退出）+ 该路自己的 key 走主机 /bitrate 压到最低档 2000 kbps；
+ * 恢复：用该会话自己记着的 rect 立刻 setRect 回原位（不等 rAF/重排、不重新挂载/握手）+ 该路恢复进隐藏前的原码率。
+ * 最低档只能用现有档位 2000（主进程 BW_TIERS[0]），不新增档位；码率改动失败不重连、不黑屏、不阻塞切回。 */
+const SESS_HIDE_BPS = 2000;
+/* 进隐藏前的可见码率：优先会话 opts.bitrate（s.req.bitrate），自动档没有固定值时取实际选档值 s.budget */
+function sessVisibleBpsOf(s){
+  const rb = Number(s && s.req && s.req.bitrate);
+  if(Number.isFinite(rb) && rb > 0) return Math.round(rb);
+  const b = Number(s && s.budget);
+  return (Number.isFinite(b) && b > 0) ? Math.round(b) : 0;
+}
+function sessSendRectNow(s, rect, withProbe){
+  if(!s || !s.key || !rect) return;
+  const r = window.sunmoon && window.sunmoon.renderer;
+  if(!r || !r.setRect) return;
+  try{
+    if(withProbe) r.setRect({ key:s.key, ...videoProbe(rect, s.el) });
+    else r.setRect({ key:s.key, rect:{ x:0, y:0, w:0, h:0 } });
+  }catch(_){ /* 矩形下发失败不影响会话 */ }
+}
+function sessBitrateApi(s, action){
+  const r = window.sunmoon && window.sunmoon.renderer;
+  if(!r || !r.sessionBitrate) return Promise.resolve({ ok:false, reason:'no_ipc' });
+  try{
+    return Promise.resolve(r.sessionBitrate({
+      key: s.key, action,
+      prevBps: Number(s.lastVisibleBps) || 0,
+      bps: Number(s.lastVisibleBps) || 0,
+      auto: !!s.autoBitrate,
+      devId: s.devId || '',
+      clientName: s.clientName || ''
+    })).catch(e=>({ ok:false, reason:String((e && e.message) || e || 'ipc_error') }));
+  }catch(e){
+    return Promise.resolve({ ok:false, reason:String((e && e.message) || e || 'ipc_error') });
+  }
+}
+/* 同一会话的隐藏/恢复码率调用串行排队，避免快速来回切时 hide/show 响应乱序把码率留错；
+   只排队码率 API，画面矩形恢复不走这里（同步立刻下发，不阻塞切回）。 */
+function sessEnqueueBitrate(s, action){
+  const run = async ()=>{
+    if(sessOf(s.tabId) !== s) return;   // 会话已卸载：不再对这个 key 发码率命令
+    const res = await sessBitrateApi(s, action);
+    if(action === 'hide'){
+      if(res && Number(res.prev) > 0) s.lastVisibleBps = Number(res.prev);
+      s.hiddenBpsApplied = !!(res && res.ok);
+      if(!(res && res.ok)) console.warn('[SESSHIDE]', JSON.stringify({ key:s.key, action, api:'fail', reason:(res && res.reason) || 'fail' }));
+    } else if(res && res.ok){
+      const b = Number(res.bps);
+      if(b > 0) s.budget = b;
+      /* 自动档：不写 s.req.bitrate（保持无固定档），s.autoBitrate 保持 true，码率口径交回自动档。 */
+    } else {
+      console.warn('[SESSHIDE]', JSON.stringify({ key:s.key, action, api:'fail', reason:(res && res.reason) || 'fail' }));
+    }
+  };
+  s.bitrateChain = (s.bitrateChain || Promise.resolve()).then(run, run);
+  return s.bitrateChain;
+}
+function sessSetHidden(s, hide, why, showAfter){
+  if(!s || !s.mounted) return;
+  hide = !!hide;
+  if(!!s.hidden === hide) return;
+  if(hide){
+    s.lastVisibleBps = sessVisibleBpsOf(s) || s.lastVisibleBps || 0;   // 记进隐藏前原码率
+    s.hidden = true;
+    s.hiddenWhy = why || 'view';
+    s.sentAt = performance.now();
+    sessSendRectNow(s, { x:0, y:0, w:0, h:0 }, false);
+    sessEnqueueBitrate(s, 'hide');
+  } else {
+    s.hidden = false;
+    s.hiddenWhy = '';
+    const el = slotElOf(s.tabId);
+    if(el) s.el = el;
+    const rect = s.last || (s.el ? rectOfEl(s.el) : null);
+    if(rect){
+      s.last = rect;
+      s.sentAt = performance.now();
+      sessSendRectNow(s, rect, true);   // 立刻用自己记着的矩形回原位，不等下一帧/重排
+    }
+    /* 画面矩形立刻恢复（不阻塞切回）；码率恢复等其它路的 hide 调用先落地，
+       保证同一时刻只有可见会话跑正码率。 */
+    const fireShow = ()=>{
+      if(sessOf(s.tabId) !== s || s.hidden) return;
+      if(s.lastVisibleBps > 0) sessEnqueueBitrate(s, 'show');
+    };
+    if(showAfter) showAfter.then(fireShow, fireShow);
+    else fireShow();
+  }
+}
+/* 唯一的会话可见性口径：串流页当前标签这一路可见，其余（其它标签 / 离开串流页）隐藏。
+   卡 4 多设备并行复用同一口径：同一时刻只有可见会话跑正码率。
+   先隐藏所有看不见的，等这些 hide 码率调用完成后再恢复当前可见路的码率；
+   可见路的矩形恢复仍是同步立即下发，不被码率调用阻塞。 */
+function syncSessionVisibility(){
+  const t = (S.remote && curTab()) ? curTab() : null;
+  const hideChains = [];
+  for(const s of VIDEO.sessions.values()){
+    if(!(t && s.tabId === t.id)){
+      sessSetHidden(s, true, t ? 'tab' : 'view');
+      if(s.hidden && s.bitrateChain) hideChains.push(s.bitrateChain);
+    }
+  }
+  const barrier = hideChains.length ? Promise.allSettled(hideChains) : Promise.resolve();
+  for(const s of VIDEO.sessions.values()){
+    if(t && s.tabId === t.id) sessSetHidden(s, false, '', barrier);
+  }
+}
+
 function videoFollow(){
   if(!VIDEO.sessions.size){ VIDEO.raf = 0; return; }
   ensureSlotGeomObserver();
   const now = performance.now();
   for(const s of VIDEO.sessions.values()){
     if(!s.mounted) continue;
-    // 0.2-09：「+」弹窗 / 本机详情页打开时，显式下发 0x0 让 core 隐藏 overlay（解码不停）。
-    if(VIDEO.hostHide){
+    // 0.11-B 卡3：按会话隐藏（离开串流页/切标签）或「+」弹窗/本机详情页全局遮挡时，显式下发 0x0 让 core 隐藏 overlay（解码不停）。
+    if(s.hidden || VIDEO.overlayHide){
       if(now - s.sentAt >= 100){
         s.sentAt = now;
         if(window.sunmoon && window.sunmoon.renderer){
@@ -5097,9 +5211,15 @@ async function videoMount(tab, opt){
   VIDEO.sessions.set(tb.id, {
     tabId: tb.id, key: sessKeyOf(tb.id), el, mounted: true,
     last: rect, sentAt: 0, req, budget: res.bitrate || 0, noAudio: !!res.noAudio,
+    /* 0.11-B 卡3：按会话隐藏状态 + 自己记着的矩形(s.last)/原码率；离开串流页/切标签只隐藏不卸 */
+    devId: tb.dev || '', clientName: dev.clientName || '',
+    hidden: false, hiddenWhy: '', hiddenBpsApplied: false, bitrateChain: null,
+    lastVisibleBps: (Number(req.bitrate) > 0 ? Math.round(Number(req.bitrate)) : Math.round(Number(res.bitrate) || 0)),
+    autoBitrate: !(Number(req.bitrate) > 0),
     status: null, hud: { mouse:false, keyboard:false, locked:false, released:false, mode:'' }, pausedShown: false,
     bwWarnCount: 0, bwLastStatAt: 0
   });
+  syncSessionVisibility();
   if(dev.id) smlDeviceApi('update', { id: dev.id, patch: { lastConnectedAt: Date.now() } });
   // 仅观看落到 core 里：挂载前 core 还没起，拿到会话之后再推一次
   await watchSet(tb, !!tb.onlyView);
@@ -5273,9 +5393,9 @@ function autoMountSoon(){
     if(!S.remote || !curTab()) return;
     const t = curTab();
     syncSlots();
-    for(const [id] of [...VIDEO.sessions]){
-      if(id !== t.id) await videoUnmount(id);
-    }
+    /* 0.11-B 卡3：不再把其它标签的会话卸掉——看不见的那一路只隐藏（rect 0x0 + 码率压到最低档），
+       解码和 smcore 进程都保留，切回用该会话自己记着的矩形立刻放回原位。 */
+    syncSessionVisibility();
     if(VIDEO.dead.has(t.id)) return;   // 主机拒绝过的这一路别再重试，免得一直砸主机
     const s = sessOf(t.id);
     if(s && s.mounted) return;
@@ -5565,12 +5685,17 @@ function render(){
   LAST_VIEW = S.view;
   document.getElementById('main').innerHTML = (map[S.view] || viewHost)();
   putScroll(slots);
-  // 页面重建后 slot 可能已经不在了：挂着的原生窗口要跟着卸掉，避免盖在别的地方
-  if(VIDEO.sessions.size && !document.getElementById('videoSlots')){
-    // 这里是最容易"静默断流"的地方：任何一次 render 找不到 slot 就会卸掉原生窗口。
-    console.warn('[unmount-trigger] render 找不到 #videoSlots',
-      JSON.stringify({ view: S.view, remote: !!S.remote }));
-    videoUnmount();
+  /* 页面重建后 slot 可能已经不在了：挂着的原生窗口要跟着卸掉，避免盖在别的地方
+     0.11-B 卡3：离开串流页不再卸载会话（原来这里找不到 #videoSlots 就 videoUnmount 是静默断流的一处）。
+     只有标签本身已经不在了（关标签/弹出等）才真卸载；还在的会话交给 syncSessionVisibility 按会话隐藏。 */
+  if(VIDEO.sessions.size){
+    for(const [id] of [...VIDEO.sessions]){
+      if(!S.tabs.some(tb=>tb.id === id)){
+        console.warn('[unmount-trigger] 会话对应标签已不存在',
+          JSON.stringify({ view: S.view, remote: !!S.remote, id }));
+        videoUnmount(id);
+      }
+    }
   }
   document.querySelectorAll('.rail-item').forEach(el=>{
     el.classList.toggle('on', el.dataset.view === S.view);
@@ -5589,10 +5714,13 @@ function render(){
   if(rs) rs.classList.toggle('hasvideo', inTab);
   if(inTab){
     syncSlots();
-    // 切标签 = 换一路：断开旧的自有 autoMountSoon 负责（它要 await 旧会话真的退干净再连新的，
-    // 这里再顺手 fire-and-forget 一次会让两边抢时序，反而撞主机的「还有应用没结束」）
+    /* 0.11-B 卡3：当前标签这一路可见（立刻放回原位/恢复原码率），其余标签会话只隐藏不卸。 */
+    syncSessionVisibility();
     autoMountSoon();
-  } else if(VIDEO.sessions.size && !VIDEO.hostHide) videoUnmount();
+  } else if(VIDEO.sessions.size){
+    /* 离开串流页（本机/设备/设置/主页面）：会话保留，按会话隐藏（rect 0x0 + 码率压最低），不卸载。 */
+    syncSessionVisibility();
+  }
   paintStats();
   document.getElementById('win').classList.toggle('trufull', !!S.full && !!S.remote);
   document.getElementById('remote').classList.toggle('full', !!S.full);
