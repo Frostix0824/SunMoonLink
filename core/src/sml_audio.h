@@ -77,6 +77,12 @@ void SetAudioVolumePercent(int percent);
 int AudioVolumePercent();
 void ApplyProcessSessionVolume();
 
+// 0.11-E 卡6：运行期本机出声开关（stdin `audiosink 0|1`，不重连、不重挂、实时生效）。
+// 只决定本进程是否把解出来的 PCM 往本机扬声器输出：关闭时仍收包、仍解码，只是不输出。
+// 不碰远端主机（--mute-host 是主机侧语义，与此无关），不关音频设备/通道。
+void SetAudioSinkEnabled(bool on);
+bool AudioSinkEnabled();
+
 // 0.4-C：--audio-probe 入口 —— 用官方 SdlAudioRenderer 同一路径（SDL_OpenAudioDevice，48 kHz/F32/
 // 240 samples）逐档尝试打开 2/6/8 声道，只探测后关闭，打印 AUDIOCAP 行供主进程判断置灰，返回 0。
 int AudioProbe();

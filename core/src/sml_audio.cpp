@@ -2277,9 +2277,15 @@ void RenderLoop() {
             g_resumeFadeNeeded = true;  // 0.3-06m：预缓冲期间打的静音，恢复时一律淡入
         }
         DetectPhaseJump((const int16_t*)buf, (int)avail);
+        // 0.11-E 卡6：本机静音（audiosink 0）时解码/环缓冲/预缓冲节奏全部照旧，只把这一回调交给声卡的数据清零；
+        // 设备不关、解码不停，开关打开后下一次回调立刻恢复出声。
+        const bool sinkOn = sml::AudioSinkEnabled();
+        if (!sinkOn) {
+            std::memset(buf, 0, (size_t)avail * kOutChannels * sizeof(int16_t));
+        }
         g_render->ReleaseBuffer(avail, 0);
         // K0：第一次真的把「非预缓冲补的静音」写进声卡的时刻，就是第一声。
-        if (filled > 0) {
+        if (filled > 0 && sinkOn) {
             long long expect = -1;
             g_firstOutMs.compare_exchange_strong(expect, NowMs() - g_audioStartMs);
         }

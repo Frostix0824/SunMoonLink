@@ -1,0 +1,13 @@
+== tab1
+  ipc audiosink -> 1（本机扬声器出声）
+  ipc audiosink -> 0（本机扬声器静音：仍收包解码，不输出）
+AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文）
+ASTAT-O win win=10009 recv=2001 pkt=2000 lost=0 lostblk=0 inj=0 plc=0 dec=2001 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=5 pend=0 sink=off sinkskip=2001 build=release private=off impl=official
+ASTAT-O win win=10000 recv=2000 pkt=2000 lost=0 lostblk=0 inj=0 plc=0 dec=2000 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=5 pend=0 sink=off sinkskip=2000 build=release private=off impl=official
+== tab2
+  ipc audiosink -> 1（本机扬声器出声）
+AUDIO impl=official build=release private=off（渲染器=moonlight-qt SdlAudioRenderer，解码=libopus multistream，SDL=2.32.75）
+AUDIO official stream started（SDL 设备在 prepareForPlayback 已启动；buffer 规则与 30/50 ms 判定沿用官方原文）
+ASTAT-O win win=10000 recv=1999 pkt=1999 lost=0 lostblk=0 inj=0 plc=0 dec=1999 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=5 pend=0 sink=on sinkskip=0 build=release private=off impl=official
+ASTAT-O win win=10000 recv=2000 pkt=1999 lost=0 lostblk=0 inj=0 plc=0 dec=2000 decfail=0 penddrop=0 dropwin=0 stall=0 reinit=0 pendmax=5 pend=0 sink=on sinkskip=0 build=release private=off impl=official

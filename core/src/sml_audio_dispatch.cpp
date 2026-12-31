@@ -13,8 +13,13 @@ namespace sml {
 namespace {
 
 std::atomic<int> g_impl{(int)AudioImpl::Official};
+// 0.11-E 卡6：本机扬声器出声开关（默认开）。true=正常出声，false=只解码不输出（本机静音）。
+std::atomic<bool> g_sinkEnabled{true};
 
 }  // namespace
+
+void SetAudioSinkEnabled(bool on) { g_sinkEnabled.store(on); }
+bool AudioSinkEnabled() { return g_sinkEnabled.load(); }
 
 void SetAudioImpl(AudioImpl impl) { g_impl.store((int)impl); }
 AudioImpl GetAudioImpl() { return (AudioImpl)g_impl.load(); }

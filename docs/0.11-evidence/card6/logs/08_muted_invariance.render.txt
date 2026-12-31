@@ -1,0 +1,13 @@
+2026-12-31T19:19:43.578Z [render] AUDIOCH dev=dev_1798704562356_1 action=mute on by=c6-a8-script sessions=1
+2026-12-31T19:19:44.201Z [render] QUALITY apply key=tab1 type=bps old=10000 new=2000 source=sesshide priority=- via=bitrate_api result=fail kbps=2000 clientname="A" http=200 xml=404 root.bitrate=0 old_pid=29732 session_kept=1 fallback=none reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli note=会话内改码率失败，保持原码率，未重连
+2026-12-31T19:19:44.202Z [render] SESSHIDE key=tab1 action=hide bps=2000 prev=10000 hidden=1 clientname="A" api=fail reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli
+2026-12-31T19:19:46.219Z [render] QUALITY apply key=tab1 type=bps old=2000 new=10000 source=sesshide priority=- via=bitrate_api result=fail kbps=10000 clientname="A" http=200 xml=404 root.bitrate=0 old_pid=29732 session_kept=1 fallback=none reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli note=会话内改码率失败，保持原码率，未重连
+2026-12-31T19:19:46.220Z [render] SESSHIDE key=tab1 action=show bps=10000 prev=2000 hidden=0 api=fail reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli
+2026-12-31T19:19:47.174Z [render] exited(tab1) code=4294967295 signal=null
+2026-12-31T19:19:47.181Z [render] AUDIOCH dev=dev_1798704562356_1 action=close owner=tab1 spk=0 sessions=0
+2026-12-31T19:19:47.185Z [render] auto-reconnect(tab1) 启动 reason=peer-lost
+2026-12-31T19:19:48.567Z [render] reconnect(tab1) manual=false release(192.168.31.178)=true settle=SUNSHINE_SERVER_FREE slot={"x":0,"y":134,"w":1200,"h":672}
+2026-12-31T19:19:48.745Z [render] mount(tab1) DISPLAY target source=/displays device_id={5a4ae058-e393-5593-8f46-7d02e0010631} display=\\.\DISPLAY1 is_primary=1 mode=physical
+2026-12-31T19:19:48.767Z [render] AUDIOCH dev=dev_1798704562356_1 action=open owner=tab1 spk=0 sessions=1
+2026-12-31T19:19:48.770Z [render] mount(tab1) hwnd=0xB411D4 slot={"x":0,"y":134,"w":1200,"h":672} pid=2280
+2026-12-31T19:19:49.773Z [render] auto-reconnect(tab1) 成功 attempt=1

@@ -2007,6 +2007,9 @@ const S = {
   mode:'physical', screen:0, screens:[0,1,2],
   remote:false, timer:12, timerId:null, full:false, menu:null, menu2:null,
   pads:{ count:0, items:[] },
+  /* 0.11-E 卡6：设备级音频状态镜像（devId → { muted, spk, ownerKey, sessions }），由主进程 audio:device-state 广播同步；
+     同一设备所有标签/窗口共用同一份 muted，本卡只做数据层同步，界面不加任何静音/音量按钮。 */
+  audioDev:{},
   rd:{ statWin:false, statWinOp:100, statFull:false, statFullOp:50, statPos:null, watch:false, dispMode:'窗口', winAlpha:75, vol:100, ballPos:null, ballEdge:null, ballPeek:false,
        /* 0.10 卡4：状态栏刷新频率（1/2/5/10 秒，默认 1 秒）与 7 个字段勾选 */
        statHz:1, statFields:{ ...STAT_FIELDS_DEF } },
@@ -5198,7 +5201,7 @@ async function videoMount(tab, opt){
   let res;
   try{
     res = await window.sunmoon.renderer.mount({
-      key: sessKeyOf(tb.id), slot: rect, host: dev.host, ...req, ...optAsk,
+      key: sessKeyOf(tb.id), slot: rect, host: dev.host, devId: dev.id || '', ...req, ...optAsk,
       screenCount: screens, bitrateTotal: Number(req.bitrate || 0)
     });
   }catch(err){
@@ -8109,6 +8112,16 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onSessio
     const t = S.tabs.find(x => x.id === Number(m[1]));
     if(!t) return;
     if(tabApplyLabelFromRes(t, p)) renderTabs();
+  });
+}
+/* 0.11-E 卡6：设备级音频状态广播（同一个设备的所有标签/窗口共用一份 muted；改一次全宿主窗口同步）。
+   本卡只在数据层落状态，不渲染任何静音/音量按钮（按钮是后续版本的事）。 */
+if(window.sunmoon && window.sunmoon.audio && window.sunmoon.audio.onDeviceState){
+  window.sunmoon.audio.onDeviceState((p)=>{
+    if(!p || !p.devId) return;
+    S.audioDev[String(p.devId)] = {
+      muted: !!p.muted, spk: p.spk ? 1 : 0, ownerKey: p.ownerKey || '', sessions: Number(p.sessions) || 0
+    };
   });
 }
 /* 0.6.3-A3：用户按停流快捷键（core EVT user-stop → 主进程 render:user-stop）。关闭对应标签，

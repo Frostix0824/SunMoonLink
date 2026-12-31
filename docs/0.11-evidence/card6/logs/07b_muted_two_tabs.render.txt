@@ -1,0 +1,20 @@
+2026-12-31T19:23:07.707Z [render] mount(tab1) VDD capability state=ready capability_version=1 ok=true source=/displays.vdd host=192.168.31.178 mode=extend
+2026-12-31T19:23:07.731Z [render] AUDIOCH dev=dev_1798704562356_1 action=open owner=tab1 spk=0 sessions=1
+2026-12-31T19:23:07.733Z [render] mount(tab1) hwnd=0x1170EAC slot={"x":0,"y":134,"w":1200,"h":672} pid=24516
+2026-12-31T19:23:07.803Z [render] QUALITY apply key=tab1 type=bps old=10000 new=2000 source=sesshide priority=- via=bitrate_api result=fail kbps=2000 clientname="A" http=200 xml=404 root.bitrate=0 old_pid=24516 session_kept=1 fallback=none reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli note=会话内改码率失败，保持原码率，未重连
+2026-12-31T19:23:07.804Z [render] SESSHIDE key=tab1 action=hide bps=2000 prev=10000 hidden=1 clientname="A" api=fail reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli
+2026-12-31T19:23:07.805Z [render] mount(tab2) DISPLAY target source=/displays device_id={5a4ae058-e393-5593-8f46-7d02e0010631} display=\\.\DISPLAY1 is_primary=1 mode=physical
+2026-12-31T19:23:07.828Z [render] AUDIOCH dev=dev_1798704562356_1 action=route from=tab1 to=tab2
+2026-12-31T19:23:07.829Z [render] AUDIOCH dev=dev_1798704562356_1 action=join owner=tab2 spk=0 sessions=2
+2026-12-31T19:23:07.831Z [render] mount(tab2) hwnd=0x1170EAC slot={"x":0,"y":134,"w":1200,"h":672} pid=19288
+2026-12-31T19:23:20.246Z [render] auto-reconnect(tab1) 启动 reason=peer-lost
+2026-12-31T19:23:20.846Z [render] auto-reconnect(tab2) 启动 reason=peer-lost
+2026-12-31T19:23:21.248Z [render] AUDIOCH dev=dev_1798704562356_1 action=leave owner=tab1 spk=0 sessions=1
+2026-12-31T19:23:21.249Z [render] stop(tab1) (reconnect) stopReason=reconnect pid=24516
+2026-12-31T19:23:21.528Z [render] exited(tab1) code=21 signal=null
+2026-12-31T19:23:21.847Z [render] AUDIOCH dev=dev_1798704562356_1 action=close owner=tab2 spk=0 sessions=0
+2026-12-31T19:23:21.848Z [render] stop(tab2) (reconnect) stopReason=reconnect pid=19288
+2026-12-31T19:23:21.904Z [render] reconnect(tab1) manual=false release(192.168.31.178)=true settle=SUNSHINE_SERVER_FREE slot={"x":0,"y":134,"w":1200,"h":672}
+2026-12-31T19:23:22.009Z [render] mount(tab1) VDD capability state=ready capability_version=1 ok=true source=/displays.vdd host=192.168.31.178 mode=extend
+2026-12-31T19:23:22.031Z [render] AUDIOCH dev=dev_1798704562356_1 action=open owner=tab1 spk=0 sessions=1
+2026-12-31T19:23:22.033Z [render] mount(tab1) hwnd=0x1170EAC slot={"x":0,"y":134,"w":1200,"h":672} pid=13628

@@ -1,0 +1,11 @@
+2026-12-31T19:21:44.258Z [render] QUALITY apply key=tab1 type=bps old=10000 new=2000 source=sesshide priority=- via=bitrate_api result=fail kbps=2000 clientname="A" http=200 xml=404 root.bitrate=0 old_pid=6892 session_kept=1 fallback=none reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli note=会话内改码率失败，保持原码率，未重连
+2026-12-31T19:21:44.260Z [render] SESSHIDE key=tab1 action=hide bps=2000 prev=10000 hidden=1 clientname="A" api=fail reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli
+2026-12-31T19:21:44.356Z [render] mount(tab2) DISPLAY target source=/displays device_id={4de9e747-0d22-52c2-97ed-f20f7e9326c8} display=\\.\DISPLAY2 is_primary=1 mode=physical
+2026-12-31T19:21:44.379Z [render] AUDIOCH dev=dev_1798704437590_1 action=open owner=tab2 spk=1 sessions=1
+2026-12-31T19:21:44.381Z [render] mount(tab2) hwnd=0xCB0EC2 slot={"x":0,"y":134,"w":1200,"h":672} pid=28352
+2026-12-31T19:22:16.221Z [render] AUDIOCH dev=dev_1798704437590_1 action=close owner=tab2 spk=0 sessions=0
+2026-12-31T19:22:16.222Z [render] stop(tab2) (unmount) stopReason=user pid=28352
+2026-12-31T19:22:16.523Z [render] exited(tab2) code=0 signal=null
+2026-12-31T19:22:17.538Z [render] AUDIOCH dev=dev_1798704562356_1 action=close owner=tab1 spk=0 sessions=0
+2026-12-31T19:22:17.539Z [render] stop(tab1) (unmount) stopReason=user pid=6892
+2026-12-31T19:22:17.740Z [render] exited(tab1) code=0 signal=null

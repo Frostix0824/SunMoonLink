@@ -1776,6 +1776,7 @@ static LRESULT CALLBACK PictureWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 //   rect <x> <y> <w> <h>   slot inside the host client area, physical pixels
 //   lock / unlock          enter / leave relative (captured) mode -- 任务 5 的"点卡片"会发这里
 //   watch 0 / watch 1      0.2-11 仅观看：1 = 一个输入包都不发（画面照收）
+//   audiosink 0 / 1        0.11-E 卡6：本机扬声器出声开关（0=仍解码但不输出，实时生效，不重连）
 //   quit                   stop and tear down (host gets /cancel)
 // EOF means the parent is gone -> same as quit.
 static void IpcReader(sml::EmbedHost* embed) {
@@ -1858,6 +1859,14 @@ static void IpcReader(sml::EmbedHost* embed) {
             }
             std::printf("  ipc menugate -> %s\n",
                         on ? "菜单闸=1（拦截输入，本闸内首击左键只上报 UIMENU down）" : "菜单闸=0（复位菜单闸）");
+            std::fflush(stdout);
+        } else if (line.rfind("audiosink", 0) == 0) {
+            // 0.11-E 卡6：本机扬声器出声开关（运行期实时生效，不重连、不重挂）。
+            //   audiosink 1 = 正常往本机扬声器输出；audiosink 0 = 本机静音（仍收包、仍解码，只是不输出）。
+            const bool on = line.find('1') != std::string::npos;
+            sml::SetAudioSinkEnabled(on);
+            std::printf("  ipc audiosink -> %d（%s）\n", on ? 1 : 0,
+                        on ? "本机扬声器出声" : "本机扬声器静音：仍收包解码，不输出");
             std::fflush(stdout);
         } else if (line.rfind("gp ", 0) == 0) {
             // 0.6-B2：四个官方手柄开关 → 手柄线程（串流中改了立即生效）

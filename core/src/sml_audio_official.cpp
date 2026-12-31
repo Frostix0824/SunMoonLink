@@ -95,6 +95,8 @@ long long g_totPendDrops = 0;   // 因 LiGetPendingAudioDuration() > 30 未入 S
 long long g_totDropWin = 0;     // 落在重开丢帧窗内的回调数
 long long g_totStall = 0;       // 渲染器 submit 失败/重建失败的次数
 long long g_totReinit = 0;      // 设备/渲染器重建成功次数
+long long g_totSinkSkip = 0;    // 0.11-E 卡6：本机静音期间解出帧但不入 SDL 队列（不出声）的次数
+long long g_winSinkSkip = 0;
 int g_totPendPeak = -1;
 
 // 10 s 统计窗
@@ -111,7 +113,7 @@ const char* PrivateTag() { return sml::legacy::DiagIsPrivate() ? "on" : "off"; }
 void ResetWindowState(long long now) {
     g_winStartMs = now;
     g_winPktCalls = g_winPlcCalls = g_winDecOk = g_winDecFail = 0;
-    g_winPendDrops = g_winDropWin = g_winStall = g_winReinit = 0;
+    g_winPendDrops = g_winDropWin = g_winStall = g_winReinit = g_winSinkSkip = 0;
     g_winPendPeak = -1;
     g_winInjLast = sml::legacy::DiagInjectedTotal();
     RTP_AUDIO_STATS st;
@@ -135,10 +137,11 @@ void PrintWindow(const char* label, long long now) {
     g_stLostBlkLast = (long long)st.packetCountFecFailed;
     g_winInjLast = sml::legacy::DiagInjectedTotal();
     const int curPend = LiGetPendingAudioDuration();
-    std::printf("ASTAT-O %s win=%lld recv=%lld pkt=%lld lost=%lld lostblk=%lld inj=%lld plc=%lld dec=%lld decfail=%lld penddrop=%lld dropwin=%lld stall=%lld reinit=%lld pendmax=%d pend=%d build=%s private=%s impl=official\n",
+    std::printf("ASTAT-O %s win=%lld recv=%lld pkt=%lld lost=%lld lostblk=%lld inj=%lld plc=%lld dec=%lld decfail=%lld penddrop=%lld dropwin=%lld stall=%lld reinit=%lld pendmax=%d pend=%d sink=%s sinkskip=%lld build=%s private=%s impl=official\n",
                 label, now - g_winStartMs, g_winPktCalls, pkt, lost, lostblk, inj,
                 g_winPlcCalls, g_winDecOk, g_winDecFail, g_winPendDrops, g_winDropWin,
-                g_winStall, g_winReinit, g_winPendPeak, curPend, BuildTag(), PrivateTag());
+                g_winStall, g_winReinit, g_winPendPeak, curPend,
+                sml::AudioSinkEnabled() ? "on" : "off", g_winSinkSkip, BuildTag(), PrivateTag());
     std::fflush(stdout);
 }
 
@@ -217,7 +220,7 @@ int AudioInit(int audioConfiguration, const OPUS_MULTISTREAM_CONFIGURATION* opus
     g_dumpBytes = 0;
     g_frameIdx = 0;
     g_totPktCalls = g_totPlcCalls = g_totDecOk = g_totDecFail = 0;
-    g_totPendDrops = g_totDropWin = g_totStall = g_totReinit = 0;
+    g_totPendDrops = g_totDropWin = g_totStall = g_totReinit = g_totSinkSkip = 0;
     g_totPendPeak = -1;
     g_pendTest = false;
     g_pendTestAtMs = g_pendTestDurMs = -1;
@@ -301,9 +304,9 @@ void AudioCleanup() {
     if (wasActive) {
         const long long now = NowMs();
         PrintWindow("FINAL", now);
-        std::printf("AUDIO official summary: total_win=%lld recv=%lld plc=%lld dec=%lld decfail=%lld penddrop=%lld dropwin=%lld stall=%lld reinit=%lld pendmax=%d dump_bytes=%lld\n",
+        std::printf("AUDIO official summary: total_win=%lld recv=%lld plc=%lld dec=%lld decfail=%lld penddrop=%lld dropwin=%lld stall=%lld reinit=%lld pendmax=%d sinkskip=%lld dump_bytes=%lld\n",
                     now - g_audioStartMs, g_totPktCalls, g_totPlcCalls, g_totDecOk, g_totDecFail,
-                    g_totPendDrops, g_totDropWin, g_totStall, g_totReinit, g_totPendPeak, g_dumpBytes);
+                    g_totPendDrops, g_totDropWin, g_totStall, g_totReinit, g_totPendPeak, g_totSinkSkip, g_dumpBytes);
         std::fflush(stdout);
     }
     if (g_renderer) {
@@ -416,6 +419,21 @@ void AudioPush(char* data, int len) {
             const int pendBefore = LiGetPendingAudioDuration();
             if (pendBefore > g_totPendPeak) g_totPendPeak = pendBefore;
             if (pendBefore > g_winPendPeak) g_winPendPeak = pendBefore;
+
+            // 0.11-E 卡6：本机静音（audiosink 0）= 仍收包、仍解码（上面 g_totDecOk/g_winDecOk 照加），
+            // 只是不把 PCM 提交进 SDL 队列 → 本机扬声器不出声；音频设备、解码器、会话都不动，
+            // 打开后下一包立刻恢复出声（不重连、不重挂）。
+            if (!sml::AudioSinkEnabled()) {
+                g_totSinkSkip++;
+                g_winSinkSkip++;
+                if (g_traceF) {
+                    std::fprintf(g_traceF, "ATRACE i=%lld kind=%s arr=%lld sub=-1 end=-1 pend=%d dec=%d drop=sink off=%lld\n",
+                                 g_frameIdx, isPlc ? "plc" : "data", arrRel, pendBefore, samplesDecoded, g_dumpBytes);
+                }
+                g_frameIdx++;
+                AudioPrintStatsIfDue();
+                return;
+            }
 
             const long long tSub = NowMs() - g_audioStartMs;
             const long long dumpOff = g_dumpBytes;

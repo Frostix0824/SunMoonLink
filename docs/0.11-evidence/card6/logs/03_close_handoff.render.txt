@@ -1,0 +1,15 @@
+2026-12-31T19:13:31.183Z [render] AUDIOCH dev=dev_1798704562356_1 action=route from=tab1 to=tab2
+2026-12-31T19:13:31.184Z [render] AUDIOCH dev=dev_1798704562356_1 action=leave owner=tab1 spk=1 sessions=1
+2026-12-31T19:13:31.184Z [render] stop(tab1) (unmount) stopReason=user pid=31656
+2026-12-31T19:13:31.352Z [render] exited(tab1) code=0 signal=null
+2026-12-31T19:13:31.385Z [render] auto-reconnect(tab2) 启动 reason=peer-lost
+2026-12-31T19:13:32.388Z [render] AUDIOCH dev=dev_1798704562356_1 action=close owner=tab2 spk=0 sessions=0
+2026-12-31T19:13:32.389Z [render] stop(tab2) (reconnect) stopReason=reconnect pid=12128
+2026-12-31T19:13:32.549Z [render] exited(tab2) code=0 signal=null
+2026-12-31T19:13:32.628Z [render] reconnect(tab2) manual=false release(192.168.31.178)=true settle=SUNSHINE_SERVER_FREE slot={"x":0,"y":134,"w":1200,"h":672}
+2026-12-31T19:13:32.636Z [render] mount(tab2) DISPLAY target source=/displays device_id={5a4ae058-e393-5593-8f46-7d02e0010631} display=\\.\DISPLAY1 is_primary=1 mode=physical
+2026-12-31T19:13:32.657Z [render] AUDIOCH dev=dev_1798704562356_1 action=open owner=tab2 spk=1 sessions=1
+2026-12-31T19:13:32.659Z [render] mount(tab2) hwnd=0xBA0D4C slot={"x":0,"y":134,"w":1200,"h":672} pid=29680
+2026-12-31T19:13:34.666Z [render] auto-reconnect(tab2) 成功 attempt=1
+2026-12-31T19:13:34.675Z [render] QUALITY apply key=tab2 type=bps old=10000 new=2000 source=sesshide priority=- via=bitrate_api result=fail kbps=2000 clientname="A" http=200 xml=404 root.bitrate=0 old_pid=29680 session_kept=1 fallback=none reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli note=会话内改码率失败，保持原码率，未重连
+2026-12-31T19:13:34.676Z [render] SESSHIDE key=tab2 action=rehide bps=2000 prev=10000 hidden=1 why=reconnect clientname="A" api=fail reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli

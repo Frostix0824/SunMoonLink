@@ -26,7 +26,16 @@ contextBridge.exposeInMainWorld('sunmoon', {
 
   /** 0.4-C：本机默认播放设备声道能力（smcore --audio-probe），声道档位置灰用；探测不到返回 ok:false */
   audio: {
-    caps: (opts) => ipcRenderer.invoke('audio:caps', opts || {})
+    caps: (opts) => ipcRenderer.invoke('audio:caps', opts || {}),
+    /* 0.11-E 卡6：设备级静音 setter 通道（数据层/脚本通道；本卡界面不加任何静音按钮）。
+       同一设备所有标签/窗口共用 muted：改一次广播到全部宿主窗口（含卡8之后拖出的窗口）。 */
+    setDeviceMuted: (payload) => ipcRenderer.invoke('audio:set-device-muted', payload || {}),
+    deviceStates: () => ipcRenderer.invoke('audio:device-states'),
+    onDeviceState: (cb) => {
+      const handler = (_e, p) => cb(p);
+      ipcRenderer.on('audio:device-state', handler);
+      return () => ipcRenderer.removeListener('audio:device-state', handler);
+    }
   },
 
   /** 设置开机自启（主进程写 HKCU Run），返回 { ok, openAtLogin|skipped } */

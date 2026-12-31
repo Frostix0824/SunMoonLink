@@ -1132,6 +1132,12 @@ function probeLocalAudioCaps(force) {
   });
 }
 ipcMain.handle('audio:caps', (_e, payload = {}) => probeLocalAudioCaps(!!(payload && payload.force)));
+/* 0.11-E 卡6：设备级静音 setter 通道（本卡只用脚本/开发通道调用它取证，界面上不加任何静音/音量按钮）。 */
+ipcMain.handle('audio:set-device-muted', (_e, payload = {}) => {
+  const p = payload && typeof payload === 'object' ? payload : {};
+  return setDeviceAudioMuted(p.devId, !!p.muted, String(p.by || 'ipc'));
+});
+ipcMain.handle('audio:device-states', () => audioChannelStates());
 
 /* ---------- T07 带宽平分：多会话 ----------
  * 一台设备有几块屏就开几路 smcore，所以主进程不能再只有一个全局 renderProc。
@@ -1393,6 +1399,238 @@ const writeRenderLog = (line) => {
     /* 诊断写失败不影响功能 */
   }
 };
+
+/* ---------- 0.11-E 卡6：设备级音频通道骨架 ----------
+ * 口径（枫思拍定）：音频不绑某一路视频会话/标签/宿主窗口/渲染页，按「被控设备（设备记录 id）」一条独立通道：
+ *   该设备还有任意一块屏在串流，通道就开着；所有屏都关掉，通道才关。
+ *   切标签 / 切屏 / 某路隐藏压档 / 某路掉线重连，一律不动通道：不重开、不重挂、不静音通道。
+ * 通道对象：{ devId, volume, channels, muted(本机扬声器静音，默认 false), spk(哪条接扬声器，默认全接=1),
+ *             ownerKey(当前发声会话), sessions(Set<会话key>) }
+ * muted 语义：本机扬声器不出声 —— 不影响远端主机、不关通道、不重开音频；仍协商、仍解码，只是不输出。
+ * 实现上就是「发声会话 spk=0」：给该通道下所有 core 发 stdin `audiosink 0`，通道对象与解码路径完全不动。
+ */
+const audioChannels = new Map(); // devId -> channel
+
+function audioChannelLog(ch, fields) {
+  const line = `AUDIOCH dev=${ch.devId} ${fields}`;
+  writeRenderLog(line);
+  appLog('INFO', line);
+}
+
+/** 设备级音频状态所在的 devId：优先渲染层带来的设备记录 id（opts.devId），
+ *  缺了按 host 在设备记录里找；都找不到才退到 host:<host> 兜底（不拿 IP 当主键）。 */
+function audioDevIdForSession(opts, host) {
+  const want = String((opts && opts.devId) || '').trim();
+  let list = [];
+  try { list = configStore ? configStore.listDevices() : []; } catch { list = []; }
+  if (want) {
+    const hit = list.find((x) => x && x.id === want);
+    return hit ? hit.id : want;
+  }
+  const byHost = list.find((x) => x && !x.self && String(x.host || '') === String(host || ''));
+  return byHost ? byHost.id : `host:${host || 'unknown'}`;
+}
+
+function audioDeviceRecord(devId) {
+  try {
+    return (configStore ? configStore.listDevices() : []).find((x) => x && x.id === devId) || null;
+  } catch { return null; }
+}
+
+function audioDeviceMutedFromStore(devId) {
+  const d = audioDeviceRecord(devId);
+  return !!(d && d.audioMuted);
+}
+
+/* 「哪条接扬声器」的唯一开关函数：默认全接（每台设备的通道都出声，多设备并行各播各的）。
+   将来若要改成「只播当前正在看的那台设备」，只改这一个函数（例如比对当前聚焦设备的 devId），
+   绝不许靠关闭/重开别的设备通道来切换。 */
+function audioSpeakerSwitch(ch) {
+  return !!ch && ch.spk !== 0;
+}
+
+/** 当前发声会话此刻是否真的在往本机扬声器出声（owner 且通道未静音且开关函数放行）。 */
+function audioOwnerSpk(ch) {
+  if (!ch || ch.muted) return 0;
+  if (!audioSpeakerSwitch(ch)) return 0;
+  if (!ch.ownerKey || !ch.sessions.has(ch.ownerKey)) return 0;
+  return 1;
+}
+
+/** 同一设备多块屏时挑「当前可见/正在看」的那块屏发声：
+ *  - 有可见会话（没 hide、最近一次 rect 非 0×0）→ 可见里最近被看到的那一路；
+ *  - 都隐藏（例如去设置页）→ 不许静音通道：保留当前 owner（还在线就继续 spk=1，只是没人听），
+ *    当前 owner 没了就挑一个仍在线的会话继续 spk=1；
+ *  - 没有任何在线会话 → 空（通道随后销毁）。 */
+function audioPickOwner(ch) {
+  const members = [...ch.sessions].map((k) => sessions.get(k)).filter(Boolean);
+  if (!members.length) return '';
+  const vis = members.filter((s) => !s.audioHidden && s.audioRectVisible !== false);
+  if (vis.length) {
+    let best = vis[0];
+    for (const s of vis) {
+      if ((Number(s.audioVisibleAt) || 0) > (Number(best.audioVisibleAt) || 0)) best = s;
+    }
+    return best.key;
+  }
+  if (ch.sessions.has(ch.ownerKey) && sessions.has(ch.ownerKey)) return ch.ownerKey;
+  let best = '';
+  let bestAt = -1;
+  for (const s of members) {
+    const at = Number(s.audioJoinAt) || 0;
+    if (at >= bestAt) { bestAt = at; best = s.key; }
+  }
+  return best;
+}
+
+/** 按当前通道状态重算 owner + 把 audiosink 0|1 下发给各会话（只在该会话值变化时写 stdin）。
+ *  只写入「本机是否出声」开关，不关进程、不重连、不重挂、不动通道对象与解码路径。 */
+function audioApplyChannel(ch) {
+  const oldOwner = ch.ownerKey || '';
+  const newOwner = audioPickOwner(ch);
+  if (newOwner !== oldOwner) {
+    ch.ownerKey = newOwner;
+    // 只在发声会话真正换人时记 route（首次 open 由 join 的 open 行代表，不重复记 from=-）
+    if (oldOwner && newOwner) {
+      audioChannelLog(ch, `action=route from=${oldOwner} to=${newOwner}`);
+    }
+  }
+  ch.ownerKey = newOwner || '';
+  const spkOn = audioOwnerSpk(ch) === 1;
+  for (const key of ch.sessions) {
+    const sess = sessions.get(key);
+    if (!sess || !sess.proc || !sess.proc.stdin || !sess.proc.stdin.writable) continue;
+    const wantSink = (spkOn && key === ch.ownerKey) ? 1 : 0;
+    if (sess.audioSinkApplied === wantSink) continue;
+    try { sess.proc.stdin.write(wantSink ? 'audiosink 1\n' : 'audiosink 0\n'); } catch { /* 管道已关，忽略 */ }
+    sess.audioSinkApplied = wantSink;
+  }
+}
+
+function audioChannelStates() {
+  const out = [];
+  for (const ch of audioChannels.values()) {
+    out.push({
+      devId: ch.devId,
+      muted: !!ch.muted,
+      volume: ch.volume,
+      channels: ch.channels,
+      spk: audioOwnerSpk(ch) ? 1 : 0,
+      spkAllowed: audioSpeakerSwitch(ch) ? 1 : 0,
+      ownerKey: ch.ownerKey,
+      sessions: ch.sessions.size,
+      sessionKeys: [...ch.sessions]
+    });
+  }
+  return out;
+}
+
+function audioBroadcastState(ch) {
+  try {
+    broadcastHosts('audio:device-state', {
+      devId: ch.devId,
+      muted: !!ch.muted,
+      spk: audioOwnerSpk(ch) ? 1 : 0,
+      ownerKey: ch.ownerKey,
+      sessions: ch.sessions.size,
+      volume: ch.volume,
+      channels: ch.channels
+    });
+  } catch { /* 没有宿主窗口时忽略 */ }
+}
+
+/** 会话挂上来了：设备没通道就 open（muted 从设备记录读，重连回来的会话直接继承该设备 muted），
+ *  已有通道就 join（用通道当前 muted，不重置）。 */
+function audioChannelJoin(sess) {
+  const devId = sess && sess.audioDevId;
+  if (!devId) return;
+  let ch = audioChannels.get(devId);
+  if (!ch) {
+    const cAll = configStore ? configStore.get() : null;
+    const cOpts = (cAll && cAll.opts) || {};
+    const cTg = (cAll && cAll.tg) || {};
+    const cRd = (cAll && cAll.rd) || {};
+    let vol = Number(cRd.vol);
+    if (!Number.isFinite(vol)) vol = 100;
+    vol = Math.max(0, Math.min(100, Math.round(vol)));
+    const chLabel = String(cOpts.aChannels || '');
+    ch = {
+      devId,
+      volume: vol,
+      channels: chLabel === '5.1' ? '5.1' : (chLabel === '7.1' ? '7.1' : 'stereo'),
+      muted: audioDeviceMutedFromStore(devId),
+      spk: 1,                 // 哪条接扬声器：默认全接（audioSpeakerSwitch）
+      ownerKey: '',
+      sessions: new Set()
+    };
+    audioChannels.set(devId, ch);
+    ch.sessions.add(sess.key);
+    sess.audioSinkApplied = null;
+    audioApplyChannel(ch);
+    audioChannelLog(ch, `action=open owner=${ch.ownerKey || sess.key} spk=${audioOwnerSpk(ch)} sessions=${ch.sessions.size}`);
+  } else {
+    ch.sessions.add(sess.key);
+    sess.audioSinkApplied = null;
+    audioApplyChannel(ch);
+    audioChannelLog(ch, `action=join owner=${sess.key} spk=${audioOwnerSpk(ch)} sessions=${ch.sessions.size}`);
+  }
+  audioBroadcastState(ch);
+}
+
+/** 会话退出了（主动停 / 掉线退出 / 关标签 / 重连前停机）：从通道摘掉；
+ *  该设备最后一个会话退出时才销毁通道（close）。中间任何情况下通道对象不动。 */
+function audioChannelLeave(sess) {
+  if (!sess || sess.audioLeft) return;
+  const devId = sess.audioDevId;
+  if (!devId) return;
+  const ch = audioChannels.get(devId);
+  if (!ch) { sess.audioLeft = true; return; }
+  if (!ch.sessions.delete(sess.key)) { sess.audioLeft = true; return; }
+  sess.audioLeft = true;
+  if (ch.sessions.size === 0) {
+    ch.ownerKey = '';
+    audioChannels.delete(devId);
+    audioChannelLog(ch, `action=close owner=${sess.key} spk=0 sessions=0`);
+  } else {
+    audioApplyChannel(ch);
+    audioChannelLog(ch, `action=leave owner=${sess.key} spk=${audioOwnerSpk(ch)} sessions=${ch.sessions.size}`);
+  }
+  audioBroadcastState(ch);
+}
+
+/** 可见性/隐藏态变了：重算发声会话（不碰通道生命周期）。 */
+function audioNoteVisibility(sess) {
+  if (!sess || !sess.audioDevId) return;
+  const ch = audioChannels.get(sess.audioDevId);
+  if (!ch || !ch.sessions.has(sess.key)) return;
+  const before = ch.ownerKey;
+  const mutedBefore = ch.muted;
+  audioApplyChannel(ch);
+  if (ch.ownerKey !== before || ch.muted !== mutedBefore) audioBroadcastState(ch);
+}
+
+/** 设备级静音 setter（IPC `audio:set-device-muted {devId, muted, by?}` 的唯一实现；本卡不加入口按钮）。
+ *  muted 是设备级单一状态：改一次立刻对同一设备所有会话/标签/窗口生效并广播到全部宿主窗口，同时落设备记录。 */
+function setDeviceAudioMuted(devId, muted, by) {
+  const id = String(devId || '').trim();
+  const on = !!muted;
+  if (!id) return { ok: false, error: 'missing devId' };
+  const ch = audioChannels.get(id);
+  const prev = ch ? !!ch.muted : audioDeviceMutedFromStore(id);
+  const rec = audioDeviceRecord(id);
+  if (rec && configStore) {
+    try { configStore.updateDevice(id, { audioMuted: on }); } catch { /* 落盘失败不影响本次会话内静音 */ }
+  }
+  if (ch) {
+    ch.muted = on;
+    audioApplyChannel(ch);
+    if (prev !== on) {
+      audioChannelLog(ch, `action=mute ${on ? 'on' : 'off'} by=${String(by || 'setter').replace(/\s+/g, '_')} sessions=${ch.sessions.size}`);
+    }
+    audioBroadcastState(ch);
+  }
+  return { ok: true, devId: id, muted: on, changed: prev !== on, active: !!ch, persisted: !!rec };
+}
 
 /* ---------- T06 任务 6：把 smcore 的日志读回来给界面 ----------
  * 预算（--bitrate，Moonlight 老口径）和实际视频码率（主机扣完 FEC/音频/开销后的上限）是两个数，
@@ -2278,6 +2516,7 @@ function stopSession(key, reason, graceMs = 6000) {
      所以摘表之前补一次落历史；exit 那条路仍然只对自己的会话生效，不会重复记。 */
   recordBwHistory(s);
   sessions.delete(key);
+  audioChannelLeave(s);   // 0.11-E 卡6：从设备级音频通道摘掉（该设备最后一个会话才 close）
   // 0.10 卡9：没有活动会话（没有 core 上报 FG 行）时退回 Electron 焦点判据
   if (sessions.size === 0) resetTopmostFgFact();
   if (s.statusTimer) clearInterval(s.statusTimer);
@@ -3774,6 +4013,17 @@ function registerIpc() {
     const logHide = (fields) => writeQ(`SESSHIDE key=${key} ${fields}`);
     const sess = sessions.get(key);
     const oldPid = (sess && sess.proc && sess.proc.pid) || 0;
+    /* 0.11-E 卡6：隐藏压档/恢复可见只更新「可见性」标记并重挑发声会话（audiosink 0|1），
+       绝不关通道、不重开会话音频、不动 muted。 */
+    if (sess) {
+      if (action === 'hide' || action === 'rehide') {
+        if (!sess.audioHidden) { sess.audioHidden = true; audioNoteVisibility(sess); }
+      } else {
+        sess.audioHidden = false;
+        sess.audioVisibleAt = Date.now();
+        audioNoteVisibility(sess);
+      }
+    }
     const prevOpt = Math.round(Number(sess && sess.opts && sess.opts.bitrate) || 0);
     /* 0.11-C 卡4（收卡3遗留1）：action=rehide = 隐藏态下自动重连回来后的二次压档。
        自动重连沿用了重连前的码率（core 按原码率挂上），这里把它再压回 2000，日志带 why=reconnect。 */
@@ -4272,9 +4522,10 @@ function registerIpc() {
       args.push('--audio-channels', ch);
     }
 
-    // 音频只出一路：已经有别的会话在跑，这一路就关掉音频，否则两份系统音频叠在一起。
-    const noAudio = [...sessions.keys()].some((k) => k !== key);
-    if (noAudio) args.push('--no-audio');
+    // 0.11-E 卡6：删掉「有别的会话就 --no-audio」的互斥——每路会话都正常协商音频、都开渲染器。
+    // 叠音不靠关会话音频解决，靠设备级音频通道 + 本机音源路由（stdin audiosink 0|1）解决。
+    const noAudio = false;
+    const audioDevId = audioDevIdForSession(opts, host);
 
     // 0.6.3-A3：释放鼠标 / 停流键位（设置页同一份字符串，改键不重连由 render 侧 stdin 热更新）。
     // 清空/缺省时回落出厂默认，和界面 normHotkey 的默认值保持一致。
@@ -4331,7 +4582,17 @@ function registerIpc() {
       labelKind,          // 0.11-D 卡5：标签类型 display|virtual（虚拟屏看这一路是不是 vdd 屏，不看名字）
       dispNo,             // 0.11-D 卡5：显示器编号 = 本次 mount /displays 顺序下标+1；读不到为 null（兜底不带数字）
       dispOrder,          // 0.11-D 卡5：本次 mount 读到的被控端显示器 deviceId 顺序（权威顺序留档）
-      opts: { ...opts, bitrate: bitrate || opts.bitrate, noAudio, share }
+      /* 0.11-E 卡6：设备级音频通道成员字段（通道挂在 main 的 audioChannels，按设备记录 id）。
+         audioHidden/audioRectVisible 只用来挑「可见/正在看」的发声会话，不挂通道生命周期。 */
+      devId: audioDevId,
+      audioDevId,
+      audioHidden: false,
+      audioRectVisible: undefined,
+      audioVisibleAt: Date.now(),
+      audioJoinAt: Date.now(),
+      audioSinkApplied: null,
+      audioLeft: false,
+      opts: { ...opts, devId: audioDevId, bitrate: bitrate || opts.bitrate, noAudio, share }
     };
     sess.readyPromise = new Promise((resolve, reject) => {
       sess.readyResolve = resolve;
@@ -4339,6 +4600,7 @@ function registerIpc() {
     });
     sess.readyPromise.catch(() => { /* 手动重连/未竞速时避免 unhandledRejection */ });
     sessions.set(key, sess);
+    audioChannelJoin(sess);   // 0.11-E 卡6：挂进设备级音频通道（无通道 open / 已有 join），muted 继承设备状态
     writeInputPrefs(sess);
     sessionProcs.add(proc); // 0.3-48：退出收尾的杀进程名单（见 forceQuit）
     proc.once('exit', () => sessionProcs.delete(proc));
@@ -4529,6 +4791,7 @@ function registerIpc() {
         if (cur === sess) {
           sess.stopReason = sess.stopReason || stopReasonFor('user-stopfkey');
           sessions.delete(key);
+          audioChannelLeave(sess);   // 0.11-E 卡6：用户主动停流同样从设备级音频通道摘掉
           if (sess.statusTimer) clearInterval(sess.statusTimer);
           if (sess.av1Timer) { clearTimeout(sess.av1Timer); sess.av1Timer = null; }
           if (sess.readyReject) { try { sess.readyReject(new Error('user-stop')); } catch { /* ignore */ } }
@@ -4541,6 +4804,7 @@ function registerIpc() {
       // 让紧接着的自动重连在 mount 前先等主机回落；主动停的（stopReason 有值）不算。
       if (!sess.stopReason && (signal || code !== 0)) markSelfCoreDown(`exit:${signal || code}`, key);
       sessions.delete(key);
+      audioChannelLeave(sess);   // 0.11-E 卡6：掉线/意外退出从设备级音频通道摘掉（重连回来的会话重新 join 并继承 muted）
       // 0.10 卡9：最后一个会话退出后清掉 FG 事实，避免无 core 时报错的前台 HWND 残留
       if (sessions.size === 0) resetTopmostFgFact();
       recordBwHistory(sess); // 0.3-02b T02：成功会话才落历史（内部判 readySeen + vstats）
@@ -4791,6 +5055,16 @@ function registerIpc() {
       // 供浮层窗贴画面矩形定位；不是 .vslot 含工具栏的原始 css 框。
       const dpr = Number(payload.dpr) > 0 ? Number(payload.dpr) : 1;
       const r = payload.rect;
+      /* 0.11-E 卡6：画面矩形非 0×0 = 这一路可见（videoFollow 对隐藏路持续发 0×0）。
+         只在「可见↔不可见」翻转时记时间并重挑发声会话，避免多宿主窗口心跳打架。 */
+      {
+        const visNow = !!(r && Number(r.w) > 0 && Number(r.h) > 0);
+        if (sess.audioRectVisible !== visNow) {
+          sess.audioRectVisible = visNow;
+          if (visNow) sess.audioVisibleAt = Date.now();
+          audioNoteVisibility(sess);
+        }
+      }
       if (r && Number(r.w) > 0 && Number(r.h) > 0) {
         ctx.chromeSlots.set(rawKey, { x:Number(r.x) / dpr, y:Number(r.y) / dpr, w:Number(r.w) / dpr, h:Number(r.h) / dpr });
         const cw = ctx.chromeWin;

@@ -189,6 +189,8 @@ function normalizeDevice(raw, index) {
     clientName: typeof raw.clientName === 'string' ? raw.clientName.trim().slice(0, 64) : '',
     /* 0.7-D D4：每台设备的显示方式（原字段名 mode，旧值 physlock/exclusive 原样保留不改写）。 */
     mode: ['physical', 'extend', 'physlock', 'exclusive'].includes(raw.mode) ? raw.mode : 'physical',
+    /* 0.11-E 卡6：设备级本机扬声器静音（设备记录里跟设备 id 绑；重启应用后保持，默认 false=出声）。 */
+    audioMuted: !!raw.audioMuted,
     screensList: screens
   };
 }
