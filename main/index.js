@@ -186,6 +186,193 @@ let chromeCursorPoll = 0;
 /* 0.10-A 卡2：主窗 move/resize 时跟随重定位（registerIpc 里赋真实实现） */
 let repositionChromeSlot = () => {};
 
+/* ---------- 0.10 卡7：置顶/浮层的统一判据——只看「当前前台是不是本进程的自有窗口」 ----------
+   以前只有 mainWindow 的 blur 里顺手处理 menuWin，且「焦点刚进了菜单窗」时故意跳过；结果
+   「先从菜单点一下、再从菜单点别的软件」没有人再接一次取消置顶；chromeWin（screen-saver 置顶）
+   切走后更是完全没处理（只有 chrome:sync want=false 才 hide）。
+   现在全部收口到唯一入口 refreshTopmostByForeground()：
+   · 判据：BrowserWindow.getFocusedWindow() —— null = 前台已不在我们这边；等于主窗或 menuWin = 还在我们手里。
+     chromeWin 是 focusable:false，永远不会成为前台窗，只跟判定结果降级/恢复。
+   · 事件驱动：所有可聚焦的自有窗口（mainWindow、menuWin）挂同一条失焦处理：blur 当场按同一判据判一次并让位
+     （必须同步，赶在新前台被系统抬升之前），随后 90ms 再复核一次兜住焦点悬空；focus 立即复核；主窗↔菜单窗互点时
+     判据为 ours，不动手。
+   · 兜底巡检：500ms 低频；只在「前台已让位待恢复 / 菜单窗可见 / 浮层窗可见」时才真正查，其余时刻直接返回。
+   · 定时器在窗口全销毁（mainWindow closed）与退出流程（before-quit / will-quit）里清掉。 */
+const TOPMOST_BLUR_RECHECK_MS = 90;   // blur 后的短延迟复核（毫秒）
+const TOPMOST_PATROL_MS = 500;        // 兜底巡检间隔（毫秒）
+let topmostOwnedNow = true;           // 最近一次判定：true=前台在我们手里（置顶生效）/ false=已让位
+let topmostBlurTimer = null;          // blur 后的短延迟复核定时器
+let topmostPatrolTimer = 0;           // 500ms 兜底巡检定时器
+let topmostPatrolTicks = 0;           // 巡检真正执行判定的累计次数（取证抄数用）
+let mainTopmostBeforeYield = null;    // 让位前主窗自己的置顶位：null=没记；回来按它原样恢复
+let topmostRestoring = false;         // 正在恢复 chrome（重 sync）时不让 chrome:sync 回调再进判定
+let resyncChromeAfterRestore = null;  // registerIpc 内赋值：前台回来后按最近一次 chrome:sync 重下一遍
+let menuDetachedForYield = false;     // 让位时把 menuWin 从主窗 owner 上摘下过（见 refreshTopmostByForeground 让位分支）
+
+function ownWindowAlive(w) {
+  return !!w && !w.isDestroyed();
+}
+
+function topmostFgTag(fw) {
+  if (!fw) return 'none';
+  if (fw === mainWindow) return 'main';
+  if (ownWindowAlive(menuWin) && fw === menuWin) return 'menu';
+  if (ownWindowAlive(chromeWin) && fw === chromeWin) return 'chrome';
+  return 'other';
+}
+
+/* 撤置顶 / 恢复 成对执行，且按各窗实际状态幂等执行（重复巡检不会重复动手）：
+   切走：menuWin 走既有 hideMenuWindow() 收起，并沿用既有 render:menu-blur 通知渲染层清菜单态/复位菜单闸；
+         chromeWin 只取消置顶、保留可见（不 hide，避开「隐藏再显示偶发不重绘」的老坑）；
+         主窗 setAlwaysOnTop(false)（先记下它原本的置顶位）。
+   回来：主窗按让位前记录原样恢复；chromeWin 恢复 'screen-saver' 并按最近一次 chrome:sync 重下一遍；
+         menuWin 只恢复层级留给下次打开（绝不自动重开菜单）。 */
+function refreshTopmostByForeground(trigger) {
+  const m = ownWindowAlive(mainWindow) ? mainWindow : null;
+  if (!m) return null;
+  const fw = BrowserWindow.getFocusedWindow();
+  const ours = !!fw && (fw === m || (ownWindowAlive(menuWin) && fw === menuWin));
+  const prev = topmostOwnedNow;
+  const actions = [];
+  if (ours) {
+    topmostOwnedNow = true;
+    if (mainTopmostBeforeYield !== null) {
+      const want = !!mainTopmostBeforeYield;
+      mainTopmostBeforeYield = null;
+      try {
+        if (m.isAlwaysOnTop() !== want) { m.setAlwaysOnTop(want); actions.push('mainTopmost=' + (want ? 1 : 0)); }
+      } catch { /* 窗口已销毁 */ }
+    }
+    if (ownWindowAlive(menuWin)) {
+      // 0.10 卡7：menuWin 是主窗的 owned 窗（parent）。Windows 上对 owned 的 topmost 窗调 setAlwaysOnTop(false)
+      // 会把 owner（主窗）一起顶到普通层最顶——切走时这正是「又压回别人上面」的来源（实测 z-order：记事本升到 z5 后
+      // 主窗/画面被顶回它上面）。所以让位时先把 menuWin 从 owner 上摘下（setParentWindow(null)），再降级；
+      // 隐藏状态下摘 owner 不影响任何可见层级。回到自己窗口时再挂回主窗（见上面恢复分支）。
+      if (menuDetachedForYield) {
+        try { menuWin.setParentWindow(m); actions.push('menuAttach=1'); } catch { /* 忽略 */ }
+        menuDetachedForYield = false;
+      }
+      try {
+        if (!menuWin.isAlwaysOnTop()) { menuWin.setAlwaysOnTop(true, 'screen-saver'); actions.push('menuTopmost=1'); }
+      } catch { /* 窗口已销毁 */ }
+    }
+    if (ownWindowAlive(chromeWin)) {
+      try {
+        if (!chromeWin.isAlwaysOnTop()) { chromeWin.setAlwaysOnTop(true, 'screen-saver'); actions.push('chromeTopmost=1'); }
+      } catch { /* 窗口已销毁 */ }
+      // 从「已让位」回到前台：按最近一次 chrome:sync 重新同步一次，状态栏/悬浮球/中央提示框照旧重新下发
+      if (prev === false) {
+        try {
+          if (resyncChromeAfterRestore) {
+            topmostRestoring = true;
+            try { if (resyncChromeAfterRestore()) actions.push('chromeResync=1'); } finally { topmostRestoring = false; }
+          }
+        } catch { /* 忽略 */ }
+      }
+    }
+  } else {
+    topmostOwnedNow = false;
+    if (mainTopmostBeforeYield === null) {
+      try { mainTopmostBeforeYield = m.isAlwaysOnTop(); } catch { mainTopmostBeforeYield = false; }
+    }
+    try {
+      if (m.isAlwaysOnTop()) { m.setAlwaysOnTop(false); actions.push('mainTopmost=0'); }
+    } catch { /* 忽略 */ }
+    if (ownWindowAlive(menuWin)) {
+      if (menuWin.isVisible()) {
+        // 走既有收起路径（hideMenuWindow）；再发既有的 render:menu-blur：渲染层走 dismissMenuByOutside 清菜单态/复位菜单闸
+        hideMenuWindow();
+        actions.push('menuHide=1');
+        try { if (ownWindowAlive(m)) m.webContents.send('render:menu-blur'); } catch { /* 忽略 */ }
+      }
+      try {
+        if (menuWin.isAlwaysOnTop()) {
+          // 先摘 owner 再降级：owned 的 topmost 窗直接降级会把 owner（主窗）顶到普通层最顶、反压住刚激活的第三方窗口
+          try {
+            if (menuWin.getParentWindow && menuWin.getParentWindow()) {
+              menuWin.setParentWindow(null);
+              menuDetachedForYield = true;
+              actions.push('menuDetach=1');
+            }
+          } catch { /* 忽略 */ }
+          menuWin.setAlwaysOnTop(false);
+          actions.push('menuTopmost=0');
+        }
+      } catch { /* 忽略 */ }
+    }
+    if (ownWindowAlive(chromeWin)) {
+      try {
+        if (chromeWin.isAlwaysOnTop()) { chromeWin.setAlwaysOnTop(false); actions.push('chromeTopmost=0'); }
+      } catch { /* 忽略 */ }
+    }
+  }
+  const changed = prev !== topmostOwnedNow;
+  // 巡检是 500ms 一次：只在判定翻转或真的动了窗口时才留一行，其余时刻不刷日志
+  if (trigger === 'patrol' && !changed && !actions.length) return { ours, fg: topmostFgTag(fw), changed, actions };
+  const st = (v) => (v === true ? 'ours' : v === false ? 'away' : 'init');
+  writeRenderLog(`TOPMOST verdict=${ours ? 'ours' : 'away'} trigger=${trigger} fg=${topmostFgTag(fw)}`
+    + ` state=${st(prev)}->${st(topmostOwnedNow)}`
+    + ` menuVis=${ownWindowAlive(menuWin) && menuWin.isVisible() ? 1 : 0}`
+    + ` chromeVis=${ownWindowAlive(chromeWin) && chromeWin.isVisible() ? 1 : 0}`
+    + ` chromeTop=${ownWindowAlive(chromeWin) && chromeWin.isAlwaysOnTop() ? 1 : 0}`
+    + ` mainTop=${m.isAlwaysOnTop() ? 1 : 0}`
+    + ` actions=${actions.join('+') || 'none'}`
+    + (trigger === 'patrol' ? ` patrolTicks=${topmostPatrolTicks}` : ''));
+  return { ours, fg: topmostFgTag(fw), changed, actions };
+}
+
+/* 失焦处理（所有可聚焦的自有窗共用；chromeWin 是 focusable:false，不挂）：
+   ① 失焦瞬间先按统一判据当场判一次——Windows 的「取消置顶」(HWND_NOTOPMOST) 会把窗口放到普通层最顶上，
+      只有赶在新前台窗口被系统抬升之前让位（在 blur 回调里同步做），新前台才会自然压在我们上面；
+      放到 90ms 后再降，反而会把已经激活的第三方窗口盖住（实测：记事本先升到 z5，90ms 后我们被顶回 z5）。
+      这一步里焦点若还在另一个自有窗（主窗↔菜单窗互点），判据为 ours，不会动手，故不会误撤。
+   ② 再做一次 90ms 短延迟复核：兜住「焦点一时悬空 / 先经过别的窗再到我们这」的抖动；
+      留一行 blur 记录，便于证明某次切走到底有没有发过 blur。 */
+function onOwnWindowBlur(winTag) {
+  writeRenderLog(`TOPMOST blur win=${winTag} recheck=${TOPMOST_BLUR_RECHECK_MS}ms`);
+  refreshTopmostByForeground('blur:' + winTag);
+  if (topmostBlurTimer) clearTimeout(topmostBlurTimer);
+  topmostBlurTimer = setTimeout(() => {
+    topmostBlurTimer = null;
+    refreshTopmostByForeground('blur-recheck:' + winTag);
+  }, TOPMOST_BLUR_RECHECK_MS);
+  topmostBlurTimer.unref?.();
+}
+
+/* 所有可聚焦的自有窗口挂同一条失焦处理；chromeWin 是 focusable:false，不挂 */
+function hookTopmostWatch(win, tag) {
+  if (!ownWindowAlive(win) || win.__topmostWatchHooked) return;
+  win.__topmostWatchHooked = true;
+  win.on('blur', () => onOwnWindowBlur(tag));
+  win.on('focus', () => refreshTopmostByForeground('focus:' + tag));
+}
+
+/* 兜底巡检早退条件：只有「已让位待恢复 / 菜单窗可见 / 浮层窗可见」时才查 */
+function topmostWatchNeeded() {
+  if (!ownWindowAlive(mainWindow)) return false;
+  if (topmostOwnedNow === false) return true;
+  if (ownWindowAlive(menuWin) && menuWin.isVisible()) return true;
+  if (ownWindowAlive(chromeWin) && chromeWin.isVisible()) return true;
+  return false;
+}
+
+function startTopmostPatrol() {
+  if (topmostPatrolTimer) return;
+  topmostPatrolTimer = setInterval(() => {
+    if (!ownWindowAlive(mainWindow)) { stopTopmostWatch(); return; }
+    if (!topmostWatchNeeded()) return;
+    topmostPatrolTicks += 1;
+    refreshTopmostByForeground('patrol');
+  }, TOPMOST_PATROL_MS);
+  topmostPatrolTimer.unref?.();
+  writeRenderLog(`TOPMOST patrol start interval=${TOPMOST_PATROL_MS}ms`);
+}
+
+function stopTopmostWatch() {
+  if (topmostBlurTimer) { clearTimeout(topmostBlurTimer); topmostBlurTimer = null; }
+  if (topmostPatrolTimer) { clearInterval(topmostPatrolTimer); topmostPatrolTimer = 0; }
+}
+
   /* ---------- 0.3-07 修订：全屏退出的唯一入口 =「切换全屏」快捷键 ----------
      键位来自设置页那一份配置（opt('kFull')），页面每次加载/改键都会把最终键位推过来，
      这里按它注册系统级快捷键：独占（已删）以外的场景也能在任意焦点下退出全屏，
@@ -2374,8 +2561,9 @@ function ensureMenuWindow() {
     }
   });
   // 置顶层级提到 screen-saver 带，确保压在 core 的 WS_CHILD 子窗口之上；
-  // 切到其它软件时由 mainWindow blur 临时 setAlwaysOnTop(false)，回到主窗 focus 再恢复。
+  // 0.10 卡7：切走/回来的置顶决策统一交给 refreshTopmostByForeground（menuWin 自己失焦也会接住，不再只靠主窗 blur）。
   menuWin.setAlwaysOnTop(true, 'screen-saver');
+  hookTopmostWatch(menuWin, 'menu');
   menuWin.loadFile(path.join(__dirname, '..', 'app', 'index.html'), { query: { menu: '1' } });
   menuWin.webContents.once('did-finish-load', () => {
     menuWinReady = true;
@@ -2392,7 +2580,7 @@ function ensureMenuWindow() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:closed');
   });
   // 0.10 卡5：菜单开着时主窗失焦到「别的应用」（焦点不是落在菜单窗自己）→ 通知渲染层收起菜单并复位菜单闸。
-  // 这里只发通知，不碰置顶策略：setAlwaysOnTop 的决策仍是 createMainWindow 里 blur/focus 那一套，本卡不动它。
+  // 这里只发通知，不碰置顶策略：置顶决策统一走 refreshTopmostByForeground（0.10 卡7）。
   if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.__menuBlurNotifyHooked) {
     mainWindow.__menuBlurNotifyHooked = true;
     mainWindow.on('blur', () => {
@@ -2441,6 +2629,11 @@ function createMainWindow() {
   mainWindow.on('closed', () => {
     // 0.3-48：关窗就是退出的起点，收尾预算跟退出那一份对齐（不能这里等 6 秒、那边 5 秒就强退）
     stopAllSessions('window closed', QUIT_GRACE_MS);
+    // 0.10 卡7：窗口全销毁 → 清掉置顶判定/巡检定时器并复位判定状态
+    stopTopmostWatch();
+    topmostOwnedNow = true;
+    mainTopmostBeforeYield = null;
+    menuDetachedForYield = false;
     if (menuWin && !menuWin.isDestroyed()) menuWin.destroy();
     menuWin = null;
     if (chromeWin && !chromeWin.isDestroyed()) chromeWin.destroy();
@@ -2480,17 +2673,10 @@ function createMainWindow() {
   mainWindow.on('move', repositionChromeSlot);
   mainWindow.on('resize', repositionChromeSlot);
 
-  // 0.2-18 第八轮：菜单窗要压 core 必须 topmost，但不能一直压在其它软件窗口上。
-  // 主窗失焦且焦点不在菜单窗自身（即用户切到了别的应用）时取消置顶；回到主窗 focus 再恢复。
-  mainWindow.on('blur', () => {
-    if (!menuWin || menuWin.isDestroyed() || !menuWin.isVisible()) return;
-    if (BrowserWindow.getFocusedWindow() === menuWin) return; // 点菜单窗导致的失焦，保持置顶
-    try { menuWin.setAlwaysOnTop(false); } catch (e) { /* 窗口已销毁 */ }
-  });
-  mainWindow.on('focus', () => {
-    if (!menuWin || menuWin.isDestroyed() || !menuWin.isVisible()) return;
-    try { menuWin.setAlwaysOnTop(true, 'screen-saver'); } catch (e) { /* 忽略 */ }
-  });
+  // 0.10 卡7：置顶/浮层不再看「主窗失焦那一瞬间」，也不再「焦点在菜单窗里就跳过」；
+  // 主窗与菜单窗挂同一条失焦处理 + 兜底巡检，统一由 refreshTopmostByForeground() 按「前台是否自有窗口」判定。
+  hookTopmostWatch(mainWindow, 'main');
+  startTopmostPatrol();
 
   // 托盘状态跟事件走：用户回到主界面时顺手刷一次（不是定时器）
   mainWindow.on('show', () => refreshTray());
@@ -2844,8 +3030,17 @@ function registerIpc() {
     }
   }
 
-  ipcMain.handle('chrome:sync', (_event, payload) => {
-    const s = payload || {};
+  /* 0.10 卡7：最近一次 chrome:sync 的载荷留着——前台从「别人家」回到我们手里时，按它重新 sync 一遍
+     （状态栏内容、悬浮球、中央提示框照旧重新下发；不 hide、不重开窗）。 */
+  let lastChromeSyncPayload = null;
+  resyncChromeAfterRestore = () => {
+    if (!lastChromeSyncPayload) return false;
+    if (!ownWindowAlive(chromeWin)) return false;
+    applyChromeSync(lastChromeSyncPayload);
+    return true;
+  };
+
+  function applyChromeSync(s) {
     /* 0.3-25：这一层窗不再只画状态栏/悬浮球，也画超发提示条；
        0.10-A 卡2：中央提示框（连接三态/操作提示/掉帧提示）也走这层窗（唯一提示出口）。 */
     const want = !!s.on || !!s.hint || !!(s.prompt && s.prompt.text);
@@ -2889,6 +3084,12 @@ function registerIpc() {
     else w.webContents.once('did-finish-load', () => w.webContents.send('chrome:state', s));
     raiseMenuAboveChrome();
     return { ok: true, on: true };
+  }
+
+  ipcMain.handle('chrome:sync', (_event, payload) => {
+    const s = payload || {};
+    lastChromeSyncPayload = s;
+    return applyChromeSync(s);
   });
 
   ipcMain.on('chrome:hover', (_event, over) => {
@@ -5601,6 +5802,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (event) => {
     appLog('INFO', `应用退出 before-quit reason=${quitReason}`);
     try { globalShortcut.unregisterAll(); } catch { /* 已注销 */ }
+    stopTopmostWatch(); // 0.10 卡7：退出流程清掉置顶判定/巡检定时器
     devEventsStop();
     if (quitReady) {
       if (configStore) configStore.flush();
@@ -5627,6 +5829,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('will-quit', () => {
     // 走到这里说明收尾已经完成，兜底定时器没用了
     if (quitDeadline) { clearTimeout(quitDeadline); quitDeadline = null; }
+    stopTopmostWatch(); // 0.10 卡7：退出流程再兜一道，保证巡检定时器不残留
     trayAlive = false;
     try { trayMod.destroyTray(); } catch { /* 已销毁 */ }
   });

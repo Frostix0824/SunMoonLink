@@ -1,0 +1,39 @@
+0.10 卡7 验收3 / 4 / 7 关键读数（dev Electron pid 17248，主窗 hwnd 0x6D0D5E，画面子进程 pid 4868 hwnd 0x11A0ABC，A 机 192.168.31.178，全屏/窗口 2560x1440@100%，缩放 100%）
+
+【验收3 路径2 全屏浮层】
+- 进全屏前：窗口模式，statFull 临时置 true（CDP: S.rd.statFull=true; syncChrome()，只改内存态未落盘），chrome: stat="fstat show" ball="rball show"。
+- 点顶部条「全屏」(屏幕 1824,400 / 页面坐标 1144? 处 data-act=fullscreen) → 日志 14:25:26.393 `DISP mode=borderless sessions=tab1 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0`。
+- 全屏后 z-order（logs\03a_fullscreen_before_away_zorder.txt）：
+  FOREGROUND hwnd=0x6D0D5E pid=17248 rect=-8,0,2568x1448 SunMoonLink（主窗）
+  z00 hwnd=0x5D0B8E pid=17248 topmost=1 rect=0,0,2560x1440 title="SunMoonLink 全屏浮层"
+  z03 SunMoonLinkPicture (0,0,2560x1440)，z04 主窗。
+  chrome DOM：stat="fstat show" ball="rball show" cTime=00:02:35 cFps=64 fps。
+  截图 screens\03a_fullscreen_overlay_before_away.png：A 机桌面 + 顶部状态栏（物理屏 · 未选屏幕 / 00:02:42 / 63 fps）+ 顶部中央悬浮球。
+- 把记事本挪到 (1100,0,760x420) 盖住悬浮球/状态栏所在区域（movewin.ps1，不改 z/激活）后：
+  脚本 fgwin.ps1 -TitleMatch Notepad 把前台切到记事本（真实 SetForegroundWindow 路径）。
+- 日志：14:25:36.352 `TOPMOST blur win=main recheck=90ms` → 14:25:36.354 `TOPMOST verdict=away trigger=blur:main fg=none state=ours->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=menuDetach=1+menuTopmost=0+chromeTopmost=0` → 14:25:36.445 `blur-recheck:main fg=none state=away->away ... actions=none`。
+- 切走后 z-order（logs\03b_fullscreen_after_away_zorder.txt）：
+  FOREGROUND = Notepad (0x1A1022)
+  z00..z02 任务栏等 topmost 系统窗
+  z03 hwnd=0x1A1022 topmost=0 Notepad (1100,0,760x420)
+  z04 hwnd=0x5D0B8E topmost=0 rect=0,0,2560x1440 "SunMoonLink 全屏浮层"（可见、已降级为普通层）
+  z05 SunMoonLinkPicture (0,0,2560x1440)，z06 主窗
+  → 记事本在浮层之上，浮层不再压第三方窗口；浮层只是降级没有 hide（chromeVis=1）。
+- 采样 logs\03_series.txt（120 拍 @100ms，22:25:36.519~22:25:48.6）：全程 `fg="无标题 - Notepad" Notepad@z5 SLPicture@z7 SLwin@z8`，z 序稳定无抖动。
+- 串流仍在跑：截图 screens\03b_fullscreen_after_away.png 里记事本后面画面继续（A 机桌面，桌面时钟 23:25→23:26 在走），chrome 读数切走后 cTime=00:02:57 cFps=63 fps；裁剪 logs\thumbs\03b.jpg、\03b_topcrop.png（状态栏仍画在左上，球位被记事本盖住）。
+
+【验收4 回到自己窗口恢复】
+- 真实鼠标点回全屏画面内 (2000,1300) → 14:26:25.479 `PAGE focus host (uifocus) focused=false` → 14:26:25.488 `TOPMOST verdict=ours trigger=focus:main fg=main state=away->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=menuAttach=1+menuTopmost=1+chromeTopmost=1+chromeResync=1`。
+- z-order（logs\04_restore_zorder.txt）：FOREGROUND=主窗(0x6D0D5E)；z00 全屏浮层 hwnd=0x5D0B8E topmost=1 回到最高；z03 画面；z04 主窗；z05 Notepad。
+- chrome DOM：stat="fstat show" ball="rball show" cTime=00:03:35 cFps=60 fps；主窗 S.menu === null（菜单保持关闭）。
+- 截图 screens\04_fullscreen_restored.png：全屏浮层恢复，A 机画面 + 顶部状态栏 + 顶部中央悬浮球都在（内容完整）。
+- 菜单保持关闭但再点能开：见 08_note.txt 8a（窗口模式下点画质 → S.menu="quality"，menuWin topmost z00）。
+
+【验收7 串流不受影响】
+- 本卡取证全程（14:23:05 会话挂上 ～ 14:31 回归结束，跨窗口模式/全屏/切走/切回多轮）core\build\t07-render.log 中与挂载相关的行只有一行：
+  2026-12-31T14:23:05.238Z [render] mount(tab1) hwnd=0x6D0D5E slot={"x":0,"y":134,"w":1200,"h":672} pid=4868
+  （args 行含 --host 192.168.31.178 --width 2560 --height 1440 --fps 180 --bitrate 10000）
+  期间没有 stop / stop(tab1) / reconnect / exited / 第二次 mount；只有 DISP（14:25:26.393 borderless remount=0、14:27:27.359 window remount=0、14:31:03.890 borderless remount=0，均 remount=0）。
+- 画面子进程 pid 4868（smcore，本地 22:23:05 启动）取证结束时仍存活。
+- chrome 浮层读数（cTime / cFps）：切走前 00:02:35 / 64 fps；切走中 00:02:57 / 63 fps；切回后 00:03:35 / 60 fps（时长连续递增，未从 0 重新计时）。
+- 画面截图对照：screens\03a（切走前画面）→ screens\03b（切走后记事本后面画面继续）→ screens\04（切回后画面），三张里 A 机桌面内容连续（时钟 23:25→23:26，explorer 窗口位置未变）。

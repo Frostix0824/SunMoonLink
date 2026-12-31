@@ -1,0 +1,130 @@
+
+[render] TOPMOST patrol start interval=500ms
+[render] displays source=/displays count=1 \\.\DISPLAY2:1920x1080@100 max_fps=100
+[render] TOPMOST verdict=ours trigger=focus:main fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@180 max_fps=180
+[render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@180 max_fps=180
+[render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@180 max_fps=180
+[render] mount(tab1) FOLLOW source=/displays is_primary=true display=\\.\DISPLAY1 device_id={5a4ae058-e393-5593-8f46-7d02e0010631} mode=2560x1440@180 max_fps=180 needRes=true needFps=true
+[render] mount(tab1) DISPLAY target source=/displays device_id={5a4ae058-e393-5593-8f46-7d02e0010631} display=\\.\DISPLAY1 is_primary=1 mode=physical
+[render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={5a4ae058-e393-5593-8f46-7d02e0010631} hdr=0
+[render] AUTOPICK key=192.168.31.178|2560x1440@180 hist=3028,3026,5660 recvEsKbps=3028 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+[render] CODEC mode=auto order=av1,hevc,h264 src=ui
+[render] CAPS cache pass fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 age=224s
+[render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+[render] INPUT prefs key=tab1 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+[render] mount(tab1) hwnd=0x6D0D5E slot={"x":0,"y":134,"w":1200,"h":672} pid=4868
+[render] args(tab1)=--host 192.168.31.178 --pin 1234 --child-of 0x6D0D5E --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 180 --display-id {5a4ae058-e393-5593-8f46-7d02e0010631} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 224 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+[render] PADS update count=0
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=693,420,378,231 union=14,128,376,229 anchor=14,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=14,128,376,229 sub=none
+[render] TOPMOST blur win=main recheck=90ms
+[render] TOPMOST verdict=away trigger=blur:main fg=none state=ours->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=menuHide=1+menuDetach=1+menuTopmost=0+chromeTopmost=0
+[render] MENUGATE key=tab1 on=0
+[render] TOPMOST verdict=away trigger=blur-recheck:main fg=none state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:main fg=main state=away->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=menuAttach=1+menuTopmost=1+chromeTopmost=1+chromeResync=1
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=693,420,378,231 union=14,128,376,229 anchor=14,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=14,128,376,229 sub=none
+[render] TOPMOST blur win=main recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:menu fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST blur win=menu recheck=90ms
+[render] TOPMOST verdict=away trigger=blur:menu fg=none state=ours->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=menuHide=1+menuDetach=1+menuTopmost=0+chromeTopmost=0
+[render] MENUGATE key=tab1 on=0
+[render] TOPMOST verdict=away trigger=blur-recheck:menu fg=none state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=rect win=699,312,222,122 union=20,20,220,120
+[render] TOPMOST verdict=away trigger=patrol fg=none state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=menuHide=1 patrolTicks=97
+[render] MENUGATE key=tab1 on=0
+[render] PAGE focus host (uifocus) focused=true
+[render] TOPMOST verdict=ours trigger=focus:main fg=main state=away->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=menuAttach=1+menuTopmost=1+chromeTopmost=1+chromeResync=1
+[render] PAGE focus host (uifocus) focused=true
+[render] PAGE focus host (uifocus) focused=true
+[render] PAGE focus host (uifocus) focused=true
+[render] TOPMOST blur win=main recheck=90ms
+[render] TOPMOST verdict=away trigger=blur:main fg=none state=ours->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=menuDetach=1+menuTopmost=0+chromeTopmost=0
+[render] TOPMOST verdict=away trigger=blur-recheck:main fg=none state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=rect win=699,312,222,122 union=20,20,220,120
+[render] TOPMOST verdict=away trigger=patrol fg=none state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=menuHide=1 patrolTicks=107
+[render] MENUGATE key=tab1 on=0
+[render] TOPMOST verdict=ours trigger=focus:main fg=main state=away->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=menuAttach=1+menuTopmost=1+chromeTopmost=1+chromeResync=1
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=693,420,378,231 union=14,128,376,229 anchor=14,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=14,128,376,229 sub=none
+[render] TOPMOST blur win=main recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:menu fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] UIMENU down key=tab1 -> render:uimenu-down
+[render] MENUGATE key=tab1 on=0
+[render] TOPMOST blur win=menu recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:menu fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:main fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:menu fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=693,420,378,231 union=14,128,376,229 anchor=14,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=14,128,376,229 sub=none
+[render] TOPMOST blur win=main recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:menu fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] UIMENU down key=tab1 -> render:uimenu-down
+[render] MENUGATE key=tab1 on=0
+[render] TOPMOST blur win=menu recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:menu fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:main fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:menu fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=693,420,378,231 union=14,128,376,229 anchor=14,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=14,128,376,229 sub=none
+[render] TOPMOST blur win=main recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:menu fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] UIMENU down key=tab1 -> render:uimenu-down
+[render] MENUGATE key=tab1 on=0
+[render] TOPMOST blur win=menu recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:menu fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:main fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:menu fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=693,420,378,231 union=14,128,376,229 anchor=14,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=14,128,376,229 sub=none
+[render] TOPMOST blur win=main recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:menu fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] UIMENU down key=tab1 -> render:uimenu-down
+[render] MENUGATE key=tab1 on=0
+[render] TOPMOST blur win=menu recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:menu fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:main fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:menu fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=693,420,378,231 union=14,128,376,229 anchor=14,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=14,128,376,229 sub=none
+[render] TOPMOST blur win=main recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:menu fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:main fg=menu state=ours->ours menuVis=1 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] UIMENU down key=tab1 -> render:uimenu-down
+[render] MENUGATE key=tab1 on=0
+[render] TOPMOST blur win=menu recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:menu fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:main fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:menu fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] DISP mode=borderless sessions=tab1 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0
+[render] displays source=/displays count=0 
+[render] TOPMOST blur win=main recheck=90ms
+[render] TOPMOST verdict=away trigger=blur:main fg=none state=ours->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=menuDetach=1+menuTopmost=0+chromeTopmost=0
+[render] TOPMOST verdict=away trigger=blur-recheck:main fg=none state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+[render] PAGE focus host (uifocus) focused=false
+[render] TOPMOST verdict=ours trigger=focus:main fg=main state=away->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=menuAttach=1+menuTopmost=1+chromeTopmost=1+chromeResync=1
+[render] DISP mode=window sessions=tab1 remount=0 win=680,293,1200,806 display=0,0,2560,1440 resizable=1
+[render] PAGE focus host (uifocus) focused=true
+[render] PAGE focus down focused=true
+[render] PAGE input mouseDown x=30 y=107 (screen 710,400)
+[render] PAGE input mouseUp x=30 y=107 (screen 710,400)
+[render] DISP mode=window sessions=tab1 remount=0 win=680,293,1200,806 display=0,0,2560,1440 resizable=1
+[render] displays source=/displays count=0 
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=693,420,378,231 union=14,128,376,229 anchor=14,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=14,128,376,229 sub=none
+[render] UIMENU down key=tab1 -> render:uimenu-down
+[render] MENUGATE key=tab1 on=0

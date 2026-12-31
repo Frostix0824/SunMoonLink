@@ -1,0 +1,25 @@
+0.10 卡7 验收8：回归（不改任何行为，只验证 卡2~6 成果未回退）
+采集时间 2026-12-31 14:29:30 ~ 14:31:20（本地 22:29 ~ 22:31），dev Electron（main/index.js 本卡改动，pid 17248），A 机=192.168.31.178 串流中（pid 4868，无重挂）。
+
+8a 窗口模式再点顶部条「画质」= 菜单能正常再开（菜单保持关闭 → 点击后重新打开）
+  - 操作：页面同步为窗口模式（dispLabel()=窗口）后，真实点击屏幕 (718,400)（= 窗口内容坐标 38,107，「画质」按钮 data-act=rmenu data-m=quality 的中心）。
+  - 读数：S.menu === "quality"（菜单已打开）。
+  - z-order（logs\08a_menu_reopen_zorder.txt）：z00 hwnd=0x570BC4 pid=17248 topmost=1 rect=693,420,378x231 title="SunMoonLink"（menuWin 在最高置顶，压在画面/主窗之上）；z04 SunMoonLinkPicture；z05 主窗；z06 Notepad。
+  - 截图：screens\08a_menu_reopen.png（桌面全貌，画质菜单悬浮在主窗右上）。
+
+8b 右键状态栏 → 状态栏设置面板（走 chrome.html 的 statEl contextmenu → openMenuWinPanel('stat',…) 既有通道）
+  - 说明：窗口模式下 chromeWin 与画面槽重合且鼠标事件穿透到画面（右键落到 chrome 的 cstat 上但不会触发 chrome 的 contextmenu 逻辑）；按卡 2 既有路径在全屏（无边框全屏 0,0,2560x1440）下测：
+    先移光标到 chrome 状态栏 cstat 中心（chrome 本地 449..740 x 14..46 → 屏幕 594,30），停 500ms 让命中判定生效，再右键。
+  - 读数：render 日志 14:31:11.639 `MENUGATE key=tab1 on=1` → 14:31:11.647 `MENUOPEN ok=1 type=rect win=448,51,348,492 union=449,52,346,490`（状态栏面板走 menuWin 弹出）。
+  - z-order（logs\08b_stat_panel_zorder.txt）：z00 hwnd=0x570BC4 topmost=1 rect=448,51,348x492 title="SunMoonLink"（menuWin 面板在最高）；z01 全屏浮层；z04 画面。
+  - 截图：screens\08b_stat_panel.png（裁剪核对：面板标题「状态栏」，含 窗口模式显示/窗口模式透明度/全屏模式显示/全屏模式透明度/显示字段（设备名/模式/时长/帧率/延迟）/隐私屏/帧合并/统计刷新频率 1秒 2秒 5秒 10秒，卡 4 右键面板内容原样）。
+  - 测完 Esc 关闭，并用页面 setDispMode('窗口') 退回窗口模式（DISP mode=window remount=0）。
+
+8c 中央提示框（chromeWin #cprompt 既有通道）
+  - 操作：窗口模式、菜单已关（S.menu=null）下，CDP 调渲染层既有入口 cpTransientShow('鼠标已锁定 · 按 Ctrl + Alt + Enter 释放')，约 350ms 后截屏。
+  - 读数：#cprompt 在 chromeWin（app/chrome.html #cprompt）内 rect [460,311,280,51] display=flex；chromeWin 此时 rect=680,427,1200x672 → 框中心屏幕 (1280, 763) = 画面槽正中。
+  - 截图：screens\08c_center_prompt.png（裁剪 logs\thumbs\08c_crop.jpg：深色圆角框「鼠标已锁定 · 按 Ctrl + Alt + Enter 释放」显示在画面中央；顶部条 画质/窗口/音频/外设/功能 与 tab「主页面 / A 已连接」也正常）。
+
+备注（环境噪声，记录口径）：
+  - 本段取证期间桌面有用户/其它程序活动（资源管理器「下载」、记事本、云析 YunX-Desktop 等窗口在桌面），不影响上面三项读数与截图。
+  - 8a 之前曾因切入/切回全屏的方式不同步页面状态（直接 IPC 改窗口模式没通知页面）导致顶部条处于全屏布局；改用页面自己的 setDispMode('窗口') 同步后恢复正常，product 行为正常（用户从 UI 点「全屏/退出全屏」时页面状态本就同步）。
