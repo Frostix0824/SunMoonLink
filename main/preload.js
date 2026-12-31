@@ -72,6 +72,15 @@ contextBridge.exposeInMainWorld('sunmoon', {
     getScale: () => ipcRenderer.invoke('ui:get-scale')
   },
 
+  /**
+   * 0.11 卡2：仅开发/测试用的第二宿主窗口控制入口。
+   * 主进程只在「未打包 + 环境变量 SML_DEV_HOST2=1」时注册 dev:host2 通道；
+   * 正式默认路径不注册、页面无任何入口、不影响界面。
+   */
+  dev: {
+    host2: (action) => ipcRenderer.invoke('dev:host2', String(action || ''))
+  },
+
   /** 本机配置（userData/config.json） */
   config: {
     getSync: () => ipcRenderer.sendSync('config:get-sync'),

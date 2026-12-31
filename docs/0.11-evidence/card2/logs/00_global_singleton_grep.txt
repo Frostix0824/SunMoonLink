@@ -1,0 +1,70 @@
+TOTAL_OCCURRENCES=189
+--- MODULE-LEVEL (column 0) legacy declarations ---
+COUNT=0
+--- indented local aliases matching legacy names ---
+439: const menuWin = ctx.menuWin;
+440: const chromeWin = ctx.chromeWin;
+2102: const menuWin = ctx && ctx.menuWin;
+--- lines WITHOUT ctx/HostCtx (function params, object keys, impl glue only) ---
+COUNT=61
+170: 0.2-18 的独立置顶菜单窗（menuWin）、0.3-07 的全屏浮层窗（chromeWin）、以及
+174: main 中不再存在跨宿主共享的 menuWin/chromeWin 及其状态。 */
+193: menuWin: null,
+194: menuWinReady: false,
+195: menuWinPending: null,
+197: chromeWin: null,
+198: chromeReady: false,
+199: chromeSlots: new Map(),
+200: chromePosMode: 'display',
+201: chromeSlotKeyCur: '',
+202: chromeOverState: false,
+203: chromeCursorPoll: 0,
+204: lastChromeSyncPayload: null,
+207: chromeHiddenForMinimize: false,
+209: topmostOwnedNow: true,
+211: mainTopmostBeforeYield: null,
+212: topmostRestoring: false,
+213: menuDetachedForYield: false,
+215: winFormSaved: null,
+216: uiScale: UI_SCALE_MIN,
+217: uiScaleDisplayId: null,
+218: menuBlurHooked: false
+306: · 一个都不命中 → 所有宿主同步降级（blur 里当场做 + 先摘 menuWin owner 再降级）；
+421: 切走：menuWin 走 hideMenuWindow(ctx) 收起，并沿用既有 render:menu-blur 通知渲染层清菜单态/复位菜单闸；
+422: chromeWin 只取消置顶、保留可见；
+424: 回来：宿主窗按让位前记录原样恢复；chromeWin 恢复 'screen-saver' 并按最近一次 chrome:sync 重下一遍；
+425: menuWin 只恢复层级留给下次打开（绝不自动重开菜单）。 */
+450: if (ownWindowAlive(menuWin)) {
+451: // 0.10 卡7：menuWin 是宿主窗的 owned 窗（parent）。Windows 上对 owned 的 topmost 窗调 setAlwaysOnTop(false)
+452: // 会把 owner 一起顶到普通层最顶。让位时先把 menuWin 从 owner 上摘下（setParentWindow(null)），再降级；
+455: try { menuWin.setParentWindow(m); actions.push('menuAttach=1'); } catch { /* 忽略 */ }
+459: if (!menuWin.isAlwaysOnTop()) { menuWin.setAlwaysOnTop(true, 'screen-saver'); actions.push('menuTopmost=1'); }
+462: if (ownWindowAlive(chromeWin)) {
+464: if (!chromeWin.isAlwaysOnTop()) { chromeWin.setAlwaysOnTop(true, 'screen-saver'); actions.push('chromeTopmost=1'); }
+482: if (ownWindowAlive(menuWin)) {
+483: if (menuWin.isVisible()) {
+490: if (menuWin.isAlwaysOnTop()) {
+493: if (menuWin.getParentWindow && menuWin.getParentWindow()) {
+494: menuWin.setParentWindow(null);
+499: menuWin.setAlwaysOnTop(false);
+504: if (ownWindowAlive(chromeWin)) {
+506: if (chromeWin.isAlwaysOnTop()) { chromeWin.setAlwaysOnTop(false); actions.push('chromeTopmost=0'); }
+517: + ` menuVis=${ownWindowAlive(menuWin) && menuWin.isVisible() ? 1 : 0}`
+518: + ` chromeVis=${ownWindowAlive(chromeWin) && chromeWin.isVisible() ? 1 : 0}`
+519: + ` chromeTop=${ownWindowAlive(chromeWin) && chromeWin.isAlwaysOnTop() ? 1 : 0}`
+536: /* 失焦处理（所有可聚焦的自有窗共用；chromeWin 是 focusable:false，不挂）：
+551: /* 所有可聚焦的自有窗口挂同一条失焦处理；chromeWin 是 focusable:false，不挂 */
+2103: if (!hostAlive(ctx) || !menuWin || menuWin.isDestroyed() || !menuWin.isVisible()) {
+2109: const b = menuWin.getBounds();
+2723: c.uiScale = scale;
+2726: c.uiScaleDisplayId = display ? display.id : null;
+2747: appLog('INFO', `ui-scale ${scale}% host=${c.id} reason=${reason || '-'} display=${c.uiScaleDisplayId} content=${got[0]}x${got[1]} zoom=${scale / 100}`);
+2748: return { ok: true, scale, width: target.width, height: target.height, content: got, displayId: c.uiScaleDisplayId, avail: uiScaleAvail(display) };
+3061: menu: !!(c.menuWin && !c.menuWin.isDestroyed()),
+3062: menuVisible: !!(c.menuWin && !c.menuWin.isDestroyed() && c.menuWin.isVisible()),
+3063: menuHwnd: c.menuWin && !c.menuWin.isDestroyed() ? hwndToHex(c.menuWin.getNativeWindowHandle()) : null,
+3064: chrome: !!(c.chromeWin && !c.chromeWin.isDestroyed()),
+3065: chromeVisible: !!(c.chromeWin && !c.chromeWin.isDestroyed() && c.chromeWin.isVisible()),
+3066: chromeHwnd: c.chromeWin && !c.chromeWin.isDestroyed() ? hwndToHex(c.chromeWin.getNativeWindowHandle()) : null,
+3067: topmostOwned: c.topmostOwnedNow
+3651: chrome 页坐标（1:1 DIP，相对该宿主的 chromeWin 左上）→ 该宿主窗 CSS 坐标（与 menu:open 的 union 同一口径）。 */

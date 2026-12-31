@@ -166,33 +166,144 @@ const startToTray = process.argv.includes('--tray');
 let mainWindow = null;
 let configStore = null;
 
-/* 0.2-18 第五轮：串流菜单独立置顶小窗（透明 alwaysOnTop，浮在 core 原生子窗口之上）。
-   主进程只负责建窗/定位/转发，菜单内容与动作仍在主渲染层复用既有逻辑。 */
-let menuWin = null;
-let menuWinReady = false;
-let menuWinPending = null;
-/* 0.3-07 修订：全屏浮层小窗（透明置顶），专门画状态栏和悬浮球——全屏画面是 core 的原生
-   画面窗，页面元素浮不上去，只能另开一窗。开关仍只听用户自己的设置。 */
-let chromeWin = null;
-let chromeReady = false;
-/* 0.10-A 卡2：浮层窗的第三种定位「贴画面矩形」。
-   chromeSlots 存渲染层经 render:rect 下发的同一份 css 矩形（视口 CSS px，key=会话 key）；
-   chromePosMode：'display'=整屏盖满显示器 / 'strip'=主窗顶部窄条 / 'slot'=贴当前画面槽位矩形。 */
-const chromeSlots = new Map();
-let chromePosMode = 'display';
-let chromeSlotKeyCur = '';
-let chromeOverState = false;
-let chromeCursorPoll = 0;
-/* 0.10-A 卡2：主窗 move/resize 时跟随重定位（registerIpc 里赋真实实现） */
-let repositionChromeSlot = () => {};
+/* ---------- 0.11 卡2：多窗化基础——每宿主窗口一份 HostCtx ----------
+   0.2-18 的独立置顶菜单窗（menuWin）、0.3-07 的全屏浮层窗（chromeWin）、以及
+   0.10 卡9 的置顶/前台判定状态，原先都是「模块级全局一份、写死 mainWindow」；
+   多宿主窗口下会串窗。这里全部收进 HostCtx：每个宿主窗口（主窗 + 测试/后续真窗口）
+   各带自己的一份菜单窗/浮层窗/槽位/置顶状态，生命周期跟宿主走。
+   main 中不再存在跨宿主共享的 menuWin/chromeWin 及其状态。 */
+const hosts = new Map();          // ctx.id -> HostCtx
+let hostSeq = 0;
+let mainCtx = null;
+/* registerIpc 内赋真实实现：按宿主重定位浮层槽位 / 前台恢复后重放最近一次 chrome:sync */
+let repositionChromeSlotImpl = () => {};
+let resyncChromeAfterRestoreImpl = () => false;
+let applyChromeSyncImpl = () => ({ ok: false });
+let hideChromeWindowImpl = () => {};
+
+function createHostCtx(win, opts = {}) {
+  const isMain = !!opts.isMain;
+  const id = isMain ? 'main' : ('h' + (++hostSeq));
+  const ctx = {
+    id,
+    isMain,
+    win,
+    closing: false,
+    /* 独立置顶菜单窗（0.2-18；0.11 卡2 每宿主一份） */
+    menuWin: null,
+    menuWinReady: false,
+    menuWinPending: null,
+    /* 全屏浮层窗（0.3-07；0.11 卡2 每宿主一份） */
+    chromeWin: null,
+    chromeReady: false,
+    chromeSlots: new Map(),
+    chromePosMode: 'display',
+    chromeSlotKeyCur: '',
+    chromeOverState: false,
+    chromeCursorPoll: 0,
+    lastChromeSyncPayload: null,
+    resyncChromeAfterRestore: null,
+    repositionChromeSlot: () => {},
+    chromeHiddenForMinimize: false,
+    /* 0.10 卡9 置顶/前台判定（每宿主一份） */
+    topmostOwnedNow: true,
+    topmostBlurTimer: null,
+    mainTopmostBeforeYield: null,
+    topmostRestoring: false,
+    menuDetachedForYield: false,
+    /* 宿主自身窗口形态（0.3-07 屏幕模式）与界面缩放（0.2-14） */
+    winFormSaved: null,
+    uiScale: UI_SCALE_MIN,
+    uiScaleDisplayId: null,
+    menuBlurHooked: false
+  };
+  win.__hostCtx = ctx;
+  hosts.set(id, ctx);
+  if (isMain) mainCtx = ctx;
+  return ctx;
+}
+
+function hostAlive(ctx) {
+  return !!(ctx && !ctx.closing && ctx.win && !ctx.win.isDestroyed());
+}
+
+/* 只发给某个宿主自己的渲染进程；宿主不在/正在关闭/其 webContents 已销毁 → 不发（返回 false）。
+   明确判 isDestroyed，不靠 try/catch 掩盖 destroyed 时序。 */
+function hostSend(ctx, channel, ...args) {
+  if (!hostAlive(ctx)) return false;
+  const wc = ctx.win.webContents;
+  if (!wc || wc.isDestroyed()) return false;
+  wc.send(channel, ...args);
+  return true;
+}
+
+function hostMenuSend(ctx, channel, ...args) {
+  if (!hostAlive(ctx)) return false;
+  const mw = ctx.menuWin;
+  if (!mw || mw.isDestroyed()) return false;
+  const wc = mw.webContents;
+  if (!wc || wc.isDestroyed()) return false;
+  wc.send(channel, ...args);
+  return true;
+}
+
+function hostChromeSend(ctx, channel, ...args) {
+  if (!hostAlive(ctx)) return false;
+  const cw = ctx.chromeWin;
+  if (!cw || cw.isDestroyed()) return false;
+  const wc = cw.webContents;
+  if (!wc || wc.isDestroyed()) return false;
+  wc.send(channel, ...args);
+  return true;
+}
+
+function ctxOfWin(w) {
+  if (!w) return null;
+  return w.__hostCtx || null;
+}
+
+/* IPC：event.sender 反查所属宿主（主窗/菜单窗/浮层窗都带 __hostCtx） */
+function ctxOfSender(sender) {
+  if (!sender || sender.isDestroyed()) return null;
+  return ctxOfWin(BrowserWindow.fromWebContents(sender));
+}
+function ctxOfEvent(event) {
+  return ctxOfSender(event && event.sender);
+}
+
+function forEachHost(fn) {
+  for (const ctx of [...hosts.values()]) {
+    if (hostAlive(ctx)) fn(ctx);
+  }
+}
+
+/* 应用级广播（设备列表/探活这类全应用共享事实，不是菜单/浮层状态） */
+function broadcastHosts(channel, ...args) {
+  forEachHost((ctx) => hostSend(ctx, channel, ...args));
+}
+
+/* 会话 key 按宿主隔离：主宿主保持原名（tab1 等，日志/脚本口径不变）；
+   第二宿主起内部加 `<ctxId>|` 前缀，避免两个窗口各自的 tab1 在 sessions Map 里相撞。
+   渲染层只看到自己的原始 key（wireKey 去掉前缀）。 */
+function skey(ctx, rawKey) {
+  const k = String(rawKey || 'default');
+  return (ctx && !ctx.isMain) ? (ctx.id + '|' + k) : k;
+}
+function wireKey(internalKey) {
+  const m = /^(h\d+)\|(.*)$/.exec(String(internalKey || ''));
+  return m ? m[2] : String(internalKey || '');
+}
+function ctxOfKey(internalKey) {
+  const m = /^(h\d+)\|/.exec(String(internalKey || ''));
+  if (m && hosts.has(m[1])) return hosts.get(m[1]);
+  return mainCtx;
+}
 
 /* ---------- 0.10 卡9：置顶/浮层的统一判据——当前前台 HWND 是否属于本进程的自有窗口 ----------
-   卡7 用 BrowserWindow.getFocusedWindow()，把返回 null 直接当「前台不在我们这边」；
-   但真全屏串流中 null 是常态（浮层窗 focusable:false，画面是 core 原生窗不取 Electron 焦点），
-   不是「别人家」。现在改成真事实：core 每 10ms 查 GetForegroundWindow()，只在变化时打一行
-   `FG hwnd=0x........`；主进程拿这个 HWND 与 main/menu/chrome 三个自有窗 HWND 比对：
-     · 命中任一 → ours（置顶保持/恢复）；
-     · 一个都不命中 → away（同步降级：blur 里当场做 + 先摘 menuWin owner 再降级，两条沿用卡7）；
+   前台 HWND 是系统级事实（core 每 10ms 查 GetForegroundWindow()，只在变化时打一行
+   `FG hwnd=0x........`），与所有宿主的窗口（宿主窗 / 各自菜单窗 / 各自浮层窗）比对：
+     · 命中某个宿主自己的窗口 → 该宿主 ours（置顶保持/恢复），其它宿主 away（让位）；
+     · 一个都不命中 → 所有宿主同步降级（blur 里当场做 + 先摘 menuWin owner 再降级）；
      · 前台 HWND=0（短暂为空）→ 不算别人家，不翻转（等下一拍）；
      · 尚未收到过 FG 行（未串流/老 core）→ 退回卡7 的 getFocusedWindow() 判据。
    恢复路径：FG 行变回自有 HWND 即恢复；另外在自家窗口发生鼠标按下（core 既有 uipage/uifocus/UIMENU
@@ -200,14 +311,8 @@ let repositionChromeSlot = () => {};
    保留卡7：blur 同步判一次 + 90ms 复核、500ms 仅必要时兜底巡检、每次翻转一行日志（含前台 HWND）。 */
 const TOPMOST_BLUR_RECHECK_MS = 90;   // blur 后的短延迟复核（毫秒）
 const TOPMOST_PATROL_MS = 500;        // 兜底巡检间隔（毫秒）
-let topmostOwnedNow = true;           // 最近一次判定：true=前台在我们手里（置顶生效）/ false=已让位
-let topmostBlurTimer = null;          // blur 后的短延迟复核定时器
-let topmostPatrolTimer = 0;           // 500ms 兜底巡检定时器
+let topmostPatrolTimer = 0;           // 500ms 兜底巡检定时器（全局一个，按需汇总所有宿主）
 let topmostPatrolTicks = 0;           // 巡检真正执行判定的累计次数（取证抄数用）
-let mainTopmostBeforeYield = null;    // 让位前主窗自己的置顶位：null=没记；回来按它原样恢复
-let topmostRestoring = false;         // 正在恢复 chrome（重 sync）时不让 chrome:sync 回调再进判定
-let resyncChromeAfterRestore = null;  // registerIpc 内赋值：前台回来后按最近一次 chrome:sync 重下一遍
-let menuDetachedForYield = false;     // 让位时把 menuWin 从主窗 owner 上摘下过（见 refreshTopmostByForeground 让位分支）
 let topmostFgKnown = false;           // 已收到过 core 的 FG 行（卡9）
 let topmostFgHwnd = null;             // 最近一次 core 上报的前台 HWND（BigInt）（卡9）
 let topmostFgHex = 'none';            // 最近一次 core 上报的前台 HWND（日志用十六进制串）
@@ -216,12 +321,26 @@ function ownWindowAlive(w) {
   return !!w && !w.isDestroyed();
 }
 
+/* 自有窗口在日志/判据里的 tag：主宿主沿用 main/menu/chrome，其它宿主用 `<id>` / `<id>-menu` / `<id>-chrome` */
+function ownWinTag(ctx, kind) {
+  if (!ctx) return kind;
+  if (ctx.isMain) return kind;
+  return ctx.id + '-' + kind;
+}
+
+function ownWinTagOfWindow(w) {
+  if (!w) return 'other';
+  for (const ctx of hosts.values()) {
+    if (ctx.win === w) return ctx.isMain ? 'main' : ctx.id;
+    if (ctx.menuWin === w) return ownWinTag(ctx, 'menu');
+    if (ctx.chromeWin === w) return ownWinTag(ctx, 'chrome');
+  }
+  return 'other';
+}
+
 function topmostFgTag(fw) {
   if (!fw) return 'none';
-  if (fw === mainWindow) return 'main';
-  if (ownWindowAlive(menuWin) && fw === menuWin) return 'menu';
-  if (ownWindowAlive(chromeWin) && fw === chromeWin) return 'chrome';
-  return 'other';
+  return ownWinTagOfWindow(fw);
 }
 
 /* 0.10 卡9：取自有窗口的 HWND（BigInt）；窗口不存在/已销毁返回 null */
@@ -230,30 +349,39 @@ function ownWindowHwndBig(w) {
   try { return BigInt(hwndToHex(w.getNativeWindowHandle())); } catch { return null; }
 }
 
-/* 把一个前台 HWND 归到 main/menu/chrome/other：三个自有窗任一命中即算 ours */
-function ownHwndTagOf(h) {
-  if (h === null || h === undefined) return 'none';
-  const hm = ownWindowHwndBig(mainWindow);
-  if (hm !== null && h === hm) return 'main';
-  const hmenu = ownWindowHwndBig(menuWin);
-  if (hmenu !== null && h === hmenu) return 'menu';
-  const hch = ownWindowHwndBig(chromeWin);
-  if (hch !== null && h === hch) return 'chrome';
-  return 'other';
+/* 前台 HWND 命中哪个宿主：{ tag, ctx }；都不命中 → { tag:'other', ctx:null }；空 → { tag:'none', ctx:null } */
+function ownHwndHitOf(h) {
+  if (h === null || h === undefined) return { tag: 'none', ctx: null };
+  for (const ctx of hosts.values()) {
+    const kinds = [['main', ctx.win], ['menu', ctx.menuWin], ['chrome', ctx.chromeWin]];
+    for (const [kind, w] of kinds) {
+      if (!ownWindowAlive(w)) continue;
+      const hw = ownWindowHwndBig(w);
+      if (hw !== null && h === hw) return { tag: ownWinTag(ctx, kind), ctx };
+    }
+  }
+  return { tag: 'other', ctx: null };
 }
 
-/* 0.10 卡9：判定当前事实。优先用 core 上报的前台 HWND（真事实）；没收到过 FG 行才退回卡7 的 Electron 焦点。 */
-function topmostForegroundFact() {
+/* 把一个前台 HWND 归到某宿主/other */
+function ownHwndTagOf(h) {
+  return ownHwndHitOf(h).tag;
+}
+
+/* 0.10 卡9：判定当前宿主的前台事实。优先用 core 上报的前台 HWND（真事实）；没收到过 FG 行才退回卡7 的 Electron 焦点。 */
+function topmostForegroundFact(ctx) {
   if (topmostFgKnown) {
     if (topmostFgHwnd === null || topmostFgHwnd === 0n) {
-      return { hold: true, ours: topmostOwnedNow, tag: 'none', hwnd: topmostFgHex };
+      return { hold: true, ours: ctx.topmostOwnedNow, tag: 'none', hwnd: topmostFgHex };
     }
-    const tag = ownHwndTagOf(topmostFgHwnd);
-    return { hold: false, ours: tag !== 'other', tag, hwnd: topmostFgHex };
+    const hit = ownHwndHitOf(topmostFgHwnd);
+    const ours = hit.ctx === ctx;
+    return { hold: false, ours, tag: hit.ctx === ctx ? ownWinTag(ctx, 'main') : hit.tag, hwnd: topmostFgHex };
   }
   const fw = BrowserWindow.getFocusedWindow();
-  const tag = topmostFgTag(fw);
-  return { hold: false, ours: tag === 'main' || tag === 'menu' || tag === 'chrome', tag, hwnd: 'n/a' };
+  const hit = ownHwndHitOf(ownWindowHwndBig(fw));
+  const ours = hit.ctx === ctx;
+  return { hold: false, ours, tag: hit.ctx === ctx ? ownWinTag(ctx, 'main') : hit.tag, hwnd: 'n/a' };
 }
 
 function topmostStateTag(v) {
@@ -278,50 +406,54 @@ function resetTopmostFgFact() {
 }
 
 /* 0.10 卡9 双保险：自家窗口上发生鼠标按下（复用既有输入事件通道，不新造通道）→ 立即按前台 HWND 事实判一次。
-   这里只「提前触发判定」，判据仍严格用前台 HWND 事实（点自家可聚焦窗后 core 侧 SetForegroundWindow 成功，
-   FG 行会变成本进程 HWND；浮层不可聚焦小件不抢前台，FG 事实保持 ours）。 */
+   这里只「提前触发判定」，判据仍严格用前台 HWND 事实。 */
 function noteOwnWindowInput(tag) {
   return refreshTopmostByForeground('owninput:' + tag);
 }
 
-/* 撤置顶 / 恢复 成对执行，且按各窗实际状态幂等执行（重复巡检不会重复动手）：
-   切走：menuWin 走既有 hideMenuWindow() 收起，并沿用既有 render:menu-blur 通知渲染层清菜单态/复位菜单闸；
-         chromeWin 只取消置顶、保留可见（不 hide，避开「隐藏再显示偶发不重绘」的老坑）；
-         主窗 setAlwaysOnTop(false)（先记下它原本的置顶位）。
-   回来：主窗按让位前记录原样恢复；chromeWin 恢复 'screen-saver' 并按最近一次 chrome:sync 重下一遍；
+function stopHostTimers(ctx) {
+  if (!ctx) return;
+  if (ctx.topmostBlurTimer) { clearTimeout(ctx.topmostBlurTimer); ctx.topmostBlurTimer = null; }
+  if (ctx.chromeCursorPoll) { clearInterval(ctx.chromeCursorPoll); ctx.chromeCursorPoll = 0; }
+}
+
+/* 撤置顶 / 恢复 成对执行，按该宿主各窗实际状态幂等执行（重复巡检不会重复动手）：
+   切走：menuWin 走 hideMenuWindow(ctx) 收起，并沿用既有 render:menu-blur 通知渲染层清菜单态/复位菜单闸；
+         chromeWin 只取消置顶、保留可见；
+         宿主窗口 setAlwaysOnTop(false)（先记下它原本的置顶位）。
+   回来：宿主窗按让位前记录原样恢复；chromeWin 恢复 'screen-saver' 并按最近一次 chrome:sync 重下一遍；
          menuWin 只恢复层级留给下次打开（绝不自动重开菜单）。 */
-function refreshTopmostByForeground(trigger) {
-  const m = ownWindowAlive(mainWindow) ? mainWindow : null;
-  if (!m) return null;
-  const v = topmostForegroundFact();
+function refreshHostTopmost(ctx, trigger, v) {
+  if (!hostAlive(ctx)) return null;
+  const m = ctx.win;
   if (v.hold) {
-    // 0.10 卡9：前台 HWND 短暂为空（0x0）不是「切到别人家」——不翻转状态，只留一行事实。
     if (trigger === 'fg') {
-      writeRenderLog(`TOPMOST hold trigger=${trigger} fgHwnd=${v.hwnd} verdict=hold`
-        + ` state=${topmostStateTag(topmostOwnedNow)}->${topmostStateTag(topmostOwnedNow)} (前台为空不算别人家)`);
+      writeRenderLog(`TOPMOST hold trigger=${trigger} host=${ctx.id} fgHwnd=${v.hwnd} verdict=hold`
+        + ` state=${topmostStateTag(ctx.topmostOwnedNow)}->${topmostStateTag(ctx.topmostOwnedNow)} (前台为空不算别人家)`);
     }
-    return { ours: topmostOwnedNow, fg: 'none', hold: true, changed: false, actions: [] };
+    return { ours: ctx.topmostOwnedNow, fg: 'none', hold: true, changed: false, actions: [] };
   }
   const ours = v.ours;
-  const prev = topmostOwnedNow;
+  const prev = ctx.topmostOwnedNow;
   const actions = [];
+  const menuWin = ctx.menuWin;
+  const chromeWin = ctx.chromeWin;
   if (ours) {
-    topmostOwnedNow = true;
-    if (mainTopmostBeforeYield !== null) {
-      const want = !!mainTopmostBeforeYield;
-      mainTopmostBeforeYield = null;
+    ctx.topmostOwnedNow = true;
+    if (ctx.mainTopmostBeforeYield !== null) {
+      const want = !!ctx.mainTopmostBeforeYield;
+      ctx.mainTopmostBeforeYield = null;
       try {
         if (m.isAlwaysOnTop() !== want) { m.setAlwaysOnTop(want); actions.push('mainTopmost=' + (want ? 1 : 0)); }
       } catch { /* 窗口已销毁 */ }
     }
     if (ownWindowAlive(menuWin)) {
-      // 0.10 卡7：menuWin 是主窗的 owned 窗（parent）。Windows 上对 owned 的 topmost 窗调 setAlwaysOnTop(false)
-      // 会把 owner（主窗）一起顶到普通层最顶——切走时这正是「又压回别人上面」的来源（实测 z-order：记事本升到 z5 后
-      // 主窗/画面被顶回它上面）。所以让位时先把 menuWin 从 owner 上摘下（setParentWindow(null)），再降级；
-      // 隐藏状态下摘 owner 不影响任何可见层级。回到自己窗口时再挂回主窗（见上面恢复分支）。
-      if (menuDetachedForYield) {
+      // 0.10 卡7：menuWin 是宿主窗的 owned 窗（parent）。Windows 上对 owned 的 topmost 窗调 setAlwaysOnTop(false)
+      // 会把 owner 一起顶到普通层最顶。让位时先把 menuWin 从 owner 上摘下（setParentWindow(null)），再降级；
+      // 隐藏状态下摘 owner 不影响任何可见层级。回到自己窗口时再挂回宿主窗。
+      if (ctx.menuDetachedForYield) {
         try { menuWin.setParentWindow(m); actions.push('menuAttach=1'); } catch { /* 忽略 */ }
-        menuDetachedForYield = false;
+        ctx.menuDetachedForYield = false;
       }
       try {
         if (!menuWin.isAlwaysOnTop()) { menuWin.setAlwaysOnTop(true, 'screen-saver'); actions.push('menuTopmost=1'); }
@@ -334,35 +466,33 @@ function refreshTopmostByForeground(trigger) {
       // 从「已让位」回到前台：按最近一次 chrome:sync 重新同步一次，状态栏/悬浮球/中央提示框照旧重新下发
       if (prev === false) {
         try {
-          if (resyncChromeAfterRestore) {
-            topmostRestoring = true;
-            try { if (resyncChromeAfterRestore()) actions.push('chromeResync=1'); } finally { topmostRestoring = false; }
-          }
+          ctx.topmostRestoring = true;
+          try { if (resyncChromeAfterRestoreImpl(ctx)) actions.push('chromeResync=1'); } finally { ctx.topmostRestoring = false; }
         } catch { /* 忽略 */ }
       }
     }
   } else {
-    topmostOwnedNow = false;
-    if (mainTopmostBeforeYield === null) {
-      try { mainTopmostBeforeYield = m.isAlwaysOnTop(); } catch { mainTopmostBeforeYield = false; }
+    ctx.topmostOwnedNow = false;
+    if (ctx.mainTopmostBeforeYield === null) {
+      try { ctx.mainTopmostBeforeYield = m.isAlwaysOnTop(); } catch { ctx.mainTopmostBeforeYield = false; }
     }
     try {
       if (m.isAlwaysOnTop()) { m.setAlwaysOnTop(false); actions.push('mainTopmost=0'); }
     } catch { /* 忽略 */ }
     if (ownWindowAlive(menuWin)) {
       if (menuWin.isVisible()) {
-        // 走既有收起路径（hideMenuWindow）；再发既有的 render:menu-blur：渲染层走 dismissMenuByOutside 清菜单态/复位菜单闸
-        hideMenuWindow();
+        // 走既有收起路径（hideMenuWindow(ctx)）；再发既有的 render:menu-blur：渲染层走 dismissMenuByOutside 清菜单态/复位菜单闸
+        hideMenuWindow(ctx);
         actions.push('menuHide=1');
-        try { if (ownWindowAlive(m)) m.webContents.send('render:menu-blur'); } catch { /* 忽略 */ }
+        hostSend(ctx, 'render:menu-blur');
       }
       try {
         if (menuWin.isAlwaysOnTop()) {
-          // 先摘 owner 再降级：owned 的 topmost 窗直接降级会把 owner（主窗）顶到普通层最顶、反压住刚激活的第三方窗口
+          // 先摘 owner 再降级：owned 的 topmost 窗直接降级会把 owner 顶到普通层最顶、反压住刚激活的第三方窗口
           try {
             if (menuWin.getParentWindow && menuWin.getParentWindow()) {
               menuWin.setParentWindow(null);
-              menuDetachedForYield = true;
+              ctx.menuDetachedForYield = true;
               actions.push('menuDetach=1');
             }
           } catch { /* 忽略 */ }
@@ -377,13 +507,13 @@ function refreshTopmostByForeground(trigger) {
       } catch { /* 忽略 */ }
     }
   }
-  const changed = prev !== topmostOwnedNow;
+  const changed = prev !== ctx.topmostOwnedNow;
   // 巡检 500ms / 自家输入复核：只在判定翻转或真的动了窗口时才留一行，其余时刻不刷日志。
   // fg 行由 core 只在 HWND 变化时打，每次变化都留一行读数（含前台 HWND 与判定结果）。
   const quiet = trigger === 'patrol' || trigger.startsWith('owninput:');
   if (quiet && !changed && !actions.length) return { ours, fg: v.tag, changed, actions };
-  writeRenderLog(`TOPMOST verdict=${ours ? 'ours' : 'away'} trigger=${trigger} fg=${v.tag} fgHwnd=${v.hwnd}`
-    + ` state=${topmostStateTag(prev)}->${topmostStateTag(topmostOwnedNow)}`
+  writeRenderLog(`TOPMOST verdict=${ours ? 'ours' : 'away'} trigger=${trigger} host=${ctx.id} fg=${v.tag} fgHwnd=${v.hwnd}`
+    + ` state=${topmostStateTag(prev)}->${topmostStateTag(ctx.topmostOwnedNow)}`
     + ` menuVis=${ownWindowAlive(menuWin) && menuWin.isVisible() ? 1 : 0}`
     + ` chromeVis=${ownWindowAlive(chromeWin) && chromeWin.isVisible() ? 1 : 0}`
     + ` chromeTop=${ownWindowAlive(chromeWin) && chromeWin.isAlwaysOnTop() ? 1 : 0}`
@@ -393,46 +523,61 @@ function refreshTopmostByForeground(trigger) {
   return { ours, fg: v.tag, changed, actions };
 }
 
+function refreshTopmostByForeground(trigger) {
+  let last = null;
+  for (const ctx of [...hosts.values()]) {
+    if (!hostAlive(ctx)) continue;
+    const v = topmostForegroundFact(ctx);
+    last = refreshHostTopmost(ctx, trigger, v);
+  }
+  return last;
+}
+
 /* 失焦处理（所有可聚焦的自有窗共用；chromeWin 是 focusable:false，不挂）：
-   ① 失焦瞬间先按统一判据当场判一次——Windows 的「取消置顶」(HWND_NOTOPMOST) 会把窗口放到普通层最顶上，
-      只有赶在新前台窗口被系统抬升之前让位（在 blur 回调里同步做），新前台才会自然压在我们上面；
-      放到 90ms 后再降，反而会把已经激活的第三方窗口盖住（实测：记事本先升到 z5，90ms 后我们被顶回 z5）。
-      这一步里焦点若还在另一个自有窗（主窗↔菜单窗互点），判据为 ours，不会动手，故不会误撤。
-   ② 再做一次 90ms 短延迟复核：兜住「焦点一时悬空 / 先经过别的窗再到我们这」的抖动；
-      留一行 blur 记录，便于证明某次切走到底有没有发过 blur。 */
-function onOwnWindowBlur(winTag) {
-  writeRenderLog(`TOPMOST blur win=${winTag} recheck=${TOPMOST_BLUR_RECHECK_MS}ms`);
+   ① 失焦瞬间先按统一判据当场判一次——赶在新前台窗口被系统抬升之前让位；
+   ② 再做一次 90ms 短延迟复核；留一行 blur 记录。 */
+function onOwnWindowBlur(ctx, winTag) {
+  writeRenderLog(`TOPMOST blur win=${winTag} host=${ctx.id} recheck=${TOPMOST_BLUR_RECHECK_MS}ms`);
   refreshTopmostByForeground('blur:' + winTag);
-  if (topmostBlurTimer) clearTimeout(topmostBlurTimer);
-  topmostBlurTimer = setTimeout(() => {
-    topmostBlurTimer = null;
+  if (ctx.topmostBlurTimer) clearTimeout(ctx.topmostBlurTimer);
+  ctx.topmostBlurTimer = setTimeout(() => {
+    ctx.topmostBlurTimer = null;
+    if (!hostAlive(ctx)) return;
     refreshTopmostByForeground('blur-recheck:' + winTag);
   }, TOPMOST_BLUR_RECHECK_MS);
-  topmostBlurTimer.unref?.();
+  ctx.topmostBlurTimer.unref?.();
 }
 
 /* 所有可聚焦的自有窗口挂同一条失焦处理；chromeWin 是 focusable:false，不挂 */
-function hookTopmostWatch(win, tag) {
+function hookTopmostWatch(ctx, win, tag) {
   if (!ownWindowAlive(win) || win.__topmostWatchHooked) return;
   win.__topmostWatchHooked = true;
-  win.on('blur', () => onOwnWindowBlur(tag));
+  if (!win.__hostCtx) win.__hostCtx = ctx;
+  win.on('blur', () => onOwnWindowBlur(ctx, tag));
   win.on('focus', () => refreshTopmostByForeground('focus:' + tag));
 }
 
-/* 兜底巡检早退条件：只有「已让位待恢复 / 菜单窗可见 / 浮层窗可见」时才查 */
-function topmostWatchNeeded() {
-  if (!ownWindowAlive(mainWindow)) return false;
-  if (topmostOwnedNow === false) return true;
-  if (ownWindowAlive(menuWin) && menuWin.isVisible()) return true;
-  if (ownWindowAlive(chromeWin) && chromeWin.isVisible()) return true;
+/* 兜底巡检早退条件：该宿主「已让位待恢复 / 菜单窗可见 / 浮层窗可见」时才查 */
+function topmostWatchNeeded(ctx) {
+  if (!hostAlive(ctx)) return false;
+  if (ctx.topmostOwnedNow === false) return true;
+  if (ownWindowAlive(ctx.menuWin) && ctx.menuWin.isVisible()) return true;
+  if (ownWindowAlive(ctx.chromeWin) && ctx.chromeWin.isVisible()) return true;
   return false;
 }
 
 function startTopmostPatrol() {
   if (topmostPatrolTimer) return;
   topmostPatrolTimer = setInterval(() => {
-    if (!ownWindowAlive(mainWindow)) { stopTopmostWatch(); return; }
-    if (!topmostWatchNeeded()) return;
+    let anyAlive = false;
+    let needed = false;
+    for (const ctx of hosts.values()) {
+      if (!hostAlive(ctx)) continue;
+      anyAlive = true;
+      if (topmostWatchNeeded(ctx)) needed = true;
+    }
+    if (!anyAlive) { stopTopmostWatch(); return; }
+    if (!needed) return;
     topmostPatrolTicks += 1;
     refreshTopmostByForeground('patrol');
   }, TOPMOST_PATROL_MS);
@@ -441,8 +586,10 @@ function startTopmostPatrol() {
 }
 
 function stopTopmostWatch() {
-  if (topmostBlurTimer) { clearTimeout(topmostBlurTimer); topmostBlurTimer = null; }
   if (topmostPatrolTimer) { clearInterval(topmostPatrolTimer); topmostPatrolTimer = 0; }
+  for (const ctx of hosts.values()) {
+    if (ctx.topmostBlurTimer) { clearTimeout(ctx.topmostBlurTimer); ctx.topmostBlurTimer = null; }
+  }
 }
 
   /* ---------- 0.3-07 修订：全屏退出的唯一入口 =「切换全屏」快捷键 ----------
@@ -492,7 +639,7 @@ function stopTopmostWatch() {
     let ok = false;
     try {
       ok = globalShortcut.register(accel, () => {
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('hotkey:full');
+        hostSend(mainCtx, 'hotkey:full');
       });
     } catch (e) {
       appLog('WARN', `全局快捷键 ${accel} 注册异常: ${e && e.message}`);
@@ -683,7 +830,7 @@ let clientsListReads = 0;
 function devEventsNotify() {
   devEventsEventCount += 1;
   appLog('INFO', `SMLDevEvents: event received kind=devicesChanged n=${devEventsEventCount}`);
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('devices:changed');
+  broadcastHosts('devices:changed');
 }
 
 /** 连不上 / 断了：按 1s、3s、9s 各再试一次；三次都失败就彻底停。 */
@@ -1146,8 +1293,8 @@ function stopReasonFor(reason) {
 }
 
 function sendReconnectEvent(key, phase, extra = {}) {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  mainWindow.webContents.send('render:reconnect', { key, phase, ...extra });
+  const ctx = ctxOfKey(key);
+  hostSend(ctx, 'render:reconnect', { key: wireKey(key), phase, ...extra });
 }
 
 /** 取消某一路正在跑的自动重连计时器（手动点重连 / 点取消按钮都走这里）。
@@ -1636,13 +1783,11 @@ function noteVstatDamage(sess, row) {
   sess.hintAt = now;
   const med = bwMedian(hits.map((x) => x.d));
   writeRenderLog(`BW-HINT show key=${sess.key} windows=${hits.length}/${arr.length} damageMed=${med.toFixed(3)} bitrateUnchanged=1`);
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('render:bitrate-hint', {
-      key: sess.key,
-      windows: hits.length,
-      damageMed: Number(med.toFixed(3))
-    });
-  }
+  hostSend(sess.ctx, 'render:bitrate-hint', {
+    key: sess.rawKey || wireKey(sess.key),
+    windows: hits.length,
+    damageMed: Number(med.toFixed(3))
+  });
 }
 
 function stopStatusWatch(key) {
@@ -1684,15 +1829,13 @@ function onAv1Unsupported(key, sess) {
   } catch (e) {
     appLog('WARN', `写 AV1 解码标记失败: ${e && e.message}`);
   }
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('render:status', {
-      key,
-      connected: false,
-      fatal: true,
-      code: 'av1_unsupported',
-      reason: '本机不支持 AV1 解码，请改用 H.264'
-    });
-  }
+  hostSend(sess && sess.ctx, 'render:status', {
+    key: (sess && sess.rawKey) || wireKey(key),
+    connected: false,
+    fatal: true,
+    code: 'av1_unsupported',
+    reason: '本机不支持 AV1 解码，请改用 H.264'
+  });
   stopSession(key, 'av1-unsupported');
 }
 
@@ -1713,13 +1856,11 @@ function judgeAv1Timeout(key, sess) {
   const lastResume = tail.lastIndexOf('画面恢复');
   if (lastPause >= 0 && lastResume < lastPause) {
     appLog('WARN', `AV1 首帧超时=链路抖动（有暂停标记且未恢复），不判解码不可用 key=${key}`);
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('render:notice', {
-        key,
-        message: '连接卡住，请检查网络后重试',
-        level: 'warn'
-      });
-    }
+    hostSend(sess && sess.ctx, 'render:notice', {
+      key: (sess && sess.rawKey) || wireKey(key),
+      message: '连接卡住，请检查网络后重试',
+      level: 'warn'
+    });
     return;
   }
   onAv1Unsupported(key, sess);
@@ -1730,9 +1871,9 @@ function startStatusWatch(key) {
   if (!s) return;
   stopStatusWatch(key);
   s.statusTimer = setInterval(() => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
     const cur = sessions.get(key);
     if (!cur || cur.reading) return;
+    if (!hostAlive(cur.ctx)) return;
     cur.reading = true;
     readLogTail(cur.logPath)
       .then((text) => {
@@ -1771,13 +1912,11 @@ function startStatusWatch(key) {
               const fromTxt = CODEC_FAMILY_TEXT[fb[1]] || fb[1];
               const toTxt = CODEC_FAMILY_TEXT[fb[2]] || fb[2];
               appLog('INFO', `显式编码预检 key=${key} requested=${fb[1]} using=${fb[2]}（主机 codecModes 没报 ${fb[1]}）`);
-              if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send('render:notice', {
-                  key,
-                  message: `主机不支持 ${fromTxt}，本次已自动改用 ${toTxt}；下次仍按你的设置请求 ${fromTxt}`,
-                  level: 'warn'
-                });
-              }
+              hostSend(cur.ctx, 'render:notice', {
+                key: cur.rawKey || wireKey(key),
+                message: `主机不支持 ${fromTxt}，本次已自动改用 ${toTxt}；下次仍按你的设置请求 ${fromTxt}`,
+                level: 'warn'
+              });
             }
           }
           /* 0.5-B5：会话真起来了，用真实读数覆盖一次主机能力缓存（键=这台设备的证书指纹）。
@@ -1796,7 +1935,7 @@ function startStatusWatch(key) {
           }, AV1_FIRST_FRAME_MS);
         }
         const status = parseStreamStatus(text);
-        status.key = key;
+        status.key = cur.rawKey || wireKey(key);
         /* 0.3-06l V6b V2：首帧就绪要能被界面看见 —— 「正在连接…」提示的消失时机就是这一刻
            （core 打了「就绪：第 1 帧已解码」）。只加一个布尔位，不改任何既有判定。 */
         if (cur.readySeen) status.ready = true;
@@ -1818,7 +1957,7 @@ function startStatusWatch(key) {
         const json = JSON.stringify(status);
         if (json === cur.lastStatusJSON) return;
         cur.lastStatusJSON = json;
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('render:status', status);
+        hostSend(cur.ctx, 'render:status', status);
       })
       .catch(() => {
         /* 读日志失败下一拍再试 */
@@ -1905,44 +2044,49 @@ function pushHotkeyPrefsAll(which, value) {
   }
   writeRenderLog(`HOTKEY push ${which}="${value}" sessions=${sessions.size}`);
 }
-function writeChromeOver(on) {
+function writeChromeOver(on, ctx) {
   for (const s of sessions.values()) {
+    if (ctx && s.ctx !== ctx) continue;
     if (s.proc && s.proc.stdin && s.proc.stdin.writable) {
       s.proc.stdin.write(on ? 'chromeover 1\n' : 'chromeover 0\n');
     }
   }
 }
 /* 0.6-B1：core 画面窗把画面内左键转成 uipage 行；这里把它作为真实的页面输入事件
-   交给渲染进程（sendInputEvent），走页面既有 pointerdown → renderer.lock IPC。 */
-function pageClickAtCursor(down) {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+   交给渲染进程（sendInputEvent），走页面既有 pointerdown → renderer.lock IPC。
+   0.11 卡2：按发出该行的会话所属宿主（ctx）投递。 */
+function pageClickAtCursor(ctx, down) {
+  if (!hostAlive(ctx)) return;
+  const w = ctx.win;
   try {
     // 0.6.4-D：点击画面时把宿主窗口真正拿回前台（Electron 侧 win.focus()）。
     if (down) {
-      mainWindow.focus();
-      writeRenderLog(`PAGE focus down focused=${mainWindow.isFocused()}`);
+      w.focus();
+      writeRenderLog(`PAGE focus down host=${ctx.id} focused=${w.isFocused()}`);
       // 0.10 卡9：画面（core overlay，属自家 UI）左键按下 = 自家窗口输入，立即判一次置顶事实
       noteOwnWindowInput('uipage-down');
     }
-    const wc = mainWindow.webContents;
-    const b = mainWindow.getContentBounds();
+    const wc = w.webContents;
+    if (!wc || wc.isDestroyed()) return;
+    const b = w.getContentBounds();
     const pt = screen.getCursorScreenPoint();
     const zf = wc.getZoomFactor() || 1;
     const x = Math.round((pt.x - b.x) / zf);
     const y = Math.round((pt.y - b.y) / zf);
     wc.sendInputEvent({ type: down ? 'mouseDown' : 'mouseUp', x, y, button: 'left', clickCount: 1 });
-    writeRenderLog(`PAGE input ${down ? 'mouseDown' : 'mouseUp'} x=${x} y=${y} (screen ${pt.x},${pt.y})`);
+    writeRenderLog(`PAGE input ${down ? 'mouseDown' : 'mouseUp'} host=${ctx.id} x=${x} y=${y} (screen ${pt.x},${pt.y})`);
   } catch (e) {
     writeRenderLog(`PAGE input error: ${e && e.message}`);
   }
 }
 /* 0.6.4-D：core 画面窗收到画面内左键按下（任意档位）都会发一行 uifocus down；
-   主进程据此调用 mainWindow.focus() 把宿主窗口拿回前台，并记录结果（不许静默失败）。 */
-function pageFocusHost() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+   主进程据此调用宿主窗口.focus() 把它拿回前台，并记录结果（不许静默失败）。 */
+function pageFocusHost(ctx) {
+  if (!hostAlive(ctx)) return;
+  const w = ctx.win;
   try {
-    mainWindow.focus();
-    writeRenderLog(`PAGE focus host (uifocus) focused=${mainWindow.isFocused()}`);
+    w.focus();
+    writeRenderLog(`PAGE focus host (uifocus) host=${ctx.id} focused=${w.isFocused()}`);
     // 0.10 卡9：画面内左键按下（core 已在 WM_MOUSEACTIVATE 把宿主窗拿回前台）→ 立即判一次
     noteOwnWindowInput('uifocus-down');
   } catch (e) {
@@ -1951,46 +2095,46 @@ function pageFocusHost() {
 }
 
 /* 0.10 卡5：core 菜单闸内首击左键按下（只打印、不进任何发送路径）→ 专用通道 render:uimenu-down。
-   只服务「点串流画面收起置顶菜单」这一件事，不当 VSTAT/VSTAT1/pageClick/uifocus 处理（各有各整行匹配）。
-   点在菜单窗自己上的左键 core 用 WindowFromPoint 判过不算；这里再按光标是否落在 menuWin 矩形内兜一道，
-   并只在菜单窗可见时才转发（菜单没开 → 忽略）。 */
+   0.11 卡2：按会话所属宿主取它自己的菜单窗并只回该宿主。 */
 function onMenuFirstDown(sess) {
-  const key = (sess && sess.key) || '';
-  if (!menuWin || menuWin.isDestroyed() || !menuWin.isVisible()) {
-    writeRenderLog(`UIMENU down key=${key} ignored: menuWin 不可见`);
+  const key = sess ? (sess.rawKey || wireKey(sess.key)) : '';
+  const ctx = sess && sess.ctx;
+  const menuWin = ctx && ctx.menuWin;
+  if (!hostAlive(ctx) || !menuWin || menuWin.isDestroyed() || !menuWin.isVisible()) {
+    writeRenderLog(`UIMENU down key=${key} host=${(ctx && ctx.id) || '-'} ignored: menuWin 不可见`);
     return;
   }
   try {
     const pt = screen.getCursorScreenPoint();
     const b = menuWin.getBounds();
     if (pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + b.height) {
-      writeRenderLog(`UIMENU down key=${key} ignored: 光标落在菜单窗内 (${pt.x},${pt.y})`);
+      writeRenderLog(`UIMENU down key=${key} host=${ctx.id} ignored: 光标落在菜单窗内 (${pt.x},${pt.y})`);
       return;
     }
   } catch { /* 取不到几何就照常转发 */ }
-  writeRenderLog(`UIMENU down key=${key} -> render:uimenu-down`);
+  writeRenderLog(`UIMENU down key=${key} host=${ctx.id} -> render:uimenu-down`);
   // 0.10 卡9：菜单闸内首击左键也发生在自家画面窗上 → 立即判一次（双保险）
   noteOwnWindowInput('uimenu-down');
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('render:uimenu-down', { key });
+  hostSend(ctx, 'render:uimenu-down', { key });
 }
 
 /** 把一路会话的 hud（含 core 确认的 locked）推给渲染层；锁定提示条只认这个状态。 */
-/* 0.6-B2：core 打印的已识别手柄列表（PADS {...}）→ 渲染层设置页与串流菜单。 */
+/* 0.6-B2：core 打印的已识别手柄列表（PADS {...}）→ 渲染层设置页与串流菜单。
+   手柄列表是本机硬件事实（全应用共享），推给所有宿主及其菜单窗。 */
 let lastPads = { count: 0, items: [] };
 function pushRenderPads(p) {
   if (p && typeof p === 'object' && Array.isArray(p.items)) {
     lastPads = { count: Number(p.count) || p.items.length, items: p.items };
   }
-  for (const w of [mainWindow, menuWin]) {
-    if (w && !w.isDestroyed()) {
-      try { w.webContents.send('render:pads', lastPads); } catch { /* ignore */ }
-    }
-  }
+  forEachHost((ctx) => {
+    hostSend(ctx, 'render:pads', lastPads);
+    hostMenuSend(ctx, 'render:pads', lastPads);
+  });
 }
 function pushRenderHud(sess) {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  mainWindow.webContents.send('render:hud', {
-    key: sess.key,
+  if (!sess) return;
+  hostSend(sess.ctx, 'render:hud', {
+    key: sess.rawKey || wireKey(sess.key),
     mouse: !!(sess.hud && sess.hud.mouse),
     keyboard: !!(sess.hud && sess.hud.keyboard),
     locked: !!sess.lockState,
@@ -2165,9 +2309,16 @@ function stopSession(key, reason, graceMs = 6000) {
   });
 }
 
-function stopAllSessions(reason, graceMs = 6000) {
-  for (const key of [...reconnectJobs.keys()]) cancelAutoReconnect(key);
-  const keys = [...sessions.keys()];
+function stopAllSessions(reason, graceMs = 6000, ctx = null) {
+  for (const key of [...reconnectJobs.keys()]) {
+    if (ctx && ctxOfKey(key) !== ctx) continue;
+    cancelAutoReconnect(key);
+  }
+  const keys = [...sessions.keys()].filter((k) => {
+    if (!ctx) return true;
+    const s = sessions.get(k);
+    return !!s && s.ctx === ctx;
+  });
   if (!keys.length) return renderExit;
   renderExit = Promise.all(keys.map((k) => stopSession(k, reason, graceMs))).then(() => undefined);
   return renderExit;
@@ -2475,8 +2626,6 @@ const UI_BASE_W = 1200;          // 100% 时的客户区宽度（DIP）
 const UI_BASE_H = 806;           // 100% 时的客户区高度（DIP）
 const UI_SCALE_MIN = 100;
 const UI_SCALE_MAX = 175;
-let uiScale = UI_SCALE_MIN;
-let uiScaleDisplayId = null;
 
 function clampUiScale(value) {
   const n = Number(value);
@@ -2565,15 +2714,16 @@ function fitIntoWorkArea(win, display) {
   move();
 }
 
-/** 唯一入口：启动 / 松手改档 / 跨屏 都走这里 */
-function applyUiScale(value, reason = '') {
+/** 唯一入口：启动 / 松手改档 / 跨屏 都走这里；按宿主窗口各自计算（0.11 卡2） */
+function applyUiScale(value, reason = '', ctx = mainCtx) {
   const scale = clampUiScale(value);
-  uiScale = scale;
-  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
-  if (!win) return { ok: false, scale };
+  const c = hostAlive(ctx) ? ctx : (hostAlive(mainCtx) ? mainCtx : null);
+  if (!c) return { ok: false, scale };
+  const win = c.win;
+  c.uiScale = scale;
 
   const display = screen.getDisplayMatching(win.getBounds());
-  uiScaleDisplayId = display ? display.id : null;
+  c.uiScaleDisplayId = display ? display.id : null;
 
   // 1) 先改缩放比：CSS 视口 = 客户区 / 缩放比，所以下面按比例放大客户区后视口仍是 1200×806
   if (win.webContents && !win.webContents.isDestroyed()) {
@@ -2594,8 +2744,8 @@ function applyUiScale(value, reason = '') {
   }
 
   const got = win.getContentSize();
-  appLog('INFO', `ui-scale ${scale}% reason=${reason || '-'} display=${uiScaleDisplayId} content=${got[0]}x${got[1]} zoom=${scale / 100}`);
-  return { ok: true, scale, width: target.width, height: target.height, content: got, displayId: uiScaleDisplayId, avail: uiScaleAvail(display) };
+  appLog('INFO', `ui-scale ${scale}% host=${c.id} reason=${reason || '-'} display=${c.uiScaleDisplayId} content=${got[0]}x${got[1]} zoom=${scale / 100}`);
+  return { ok: true, scale, width: target.width, height: target.height, content: got, displayId: c.uiScaleDisplayId, avail: uiScaleAvail(display) };
 }
 
 /** 启动时从配置里读一次档位（老配置存着 200 也按 175） */
@@ -2608,21 +2758,22 @@ function bootUiScale() {
   }
 }
 
-/* 0.2-18 第五轮：懒创建置顶菜单窗。复用同一个 index.html?menu=1，
-   菜单窗渲染层只负责把主窗口发来的面板 HTML 显示出来并回传交互。 */
-function ensureMenuWindow() {
-  if (menuWin && !menuWin.isDestroyed()) return menuWin;
-  menuWinReady = false;
-  menuWinPending = null;
-  menuWin = new BrowserWindow({
+/* 0.11 卡2：懒创建置顶菜单窗（每宿主一份）。复用同一个 index.html?menu=1，
+   菜单窗渲染层只负责把本宿主窗口发来的面板 HTML 显示出来并回传交互。 */
+function ensureMenuWindow(ctx) {
+  if (!hostAlive(ctx)) return null;
+  const cur = ctx.menuWin;
+  if (cur && !cur.isDestroyed()) return cur;
+  ctx.menuWinReady = false;
+  ctx.menuWinPending = null;
+  const mw = new BrowserWindow({
     width: 120,
     height: 80,
     show: false,
     frame: false,
     transparent: true,
-    // 0.2-18 第八轮：菜单窗必须 topmost 才能压过 core 的 WS_CHILD 原生子窗（第七轮去掉后，
-    // 二级菜单进入视频区就被 core 遮住）。全局置顶会压在其它软件上的副作用，由 mainWindow
-    // 的 blur/focus 动态解除/恢复（见 createMainWindow 末尾）。
+    // 0.2-18 第八轮：菜单窗必须 topmost 才能压过 core 的原生画面窗。
+    // 0.10 卡7：切走/回来的置顶决策统一交给 refreshTopmostByForeground。
     alwaysOnTop: true,
     skipTaskbar: true,
     resizable: false,
@@ -2630,7 +2781,8 @@ function ensureMenuWindow() {
     minimizable: false,
     fullscreenable: false,
     hasShadow: false,
-    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+    // 0.11 卡2：owner 跟着宿主走（原先写死主窗）
+    parent: hostAlive(ctx) ? ctx.win : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -2640,56 +2792,80 @@ function ensureMenuWindow() {
       spellcheck: false
     }
   });
-  // 置顶层级提到 screen-saver 带，确保压在 core 的 WS_CHILD 子窗口之上；
-  // 0.10 卡7：切走/回来的置顶决策统一交给 refreshTopmostByForeground（menuWin 自己失焦也会接住，不再只靠主窗 blur）。
-  menuWin.setAlwaysOnTop(true, 'screen-saver');
-  hookTopmostWatch(menuWin, 'menu');
-  menuWin.loadFile(path.join(__dirname, '..', 'app', 'index.html'), { query: { menu: '1' } });
-  menuWin.webContents.once('did-finish-load', () => {
-    menuWinReady = true;
-    if (menuWinPending) {
-      const p = menuWinPending;
-      menuWinPending = null;
-      sendMenuShow(p);
+  mw.__hostCtx = ctx;
+  ctx.menuWin = mw;
+  // 置顶层级提到 screen-saver 带，确保压在 core 的原生画面窗之上
+  mw.setAlwaysOnTop(true, 'screen-saver');
+  hookTopmostWatch(ctx, mw, ownWinTag(ctx, 'menu'));
+  mw.loadFile(path.join(__dirname, '..', 'app', 'index.html'), { query: { menu: '1' } });
+  mw.webContents.once('did-finish-load', () => {
+    if (ctx.menuWin !== mw) return;
+    ctx.menuWinReady = true;
+    if (ctx.menuWinPending) {
+      const p = ctx.menuWinPending;
+      ctx.menuWinPending = null;
+      sendMenuShow(ctx, p);
     }
   });
-  menuWin.on('closed', () => {
-    menuWin = null;
-    menuWinReady = false;
-    menuWinPending = null;
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:closed');
+  mw.on('closed', () => {
+    if (ctx.menuWin !== mw) return;
+    ctx.menuWin = null;
+    ctx.menuWinReady = false;
+    ctx.menuWinPending = null;
+    /* 0.11 卡2 destroyed 时序修法：只在宿主还活着、且宿主 webContents 也还活着时才通知它 menu:closed。
+       宿主关闭时本窗先被销毁（owned），此时宿主 webContents 可能已死，绝不能再往里 send。 */
+    if (hostAlive(ctx)) {
+      const wc = ctx.win.webContents;
+      if (wc && !wc.isDestroyed()) wc.send('menu:closed');
+    }
   });
-  // 0.10 卡5：菜单开着时主窗失焦到「别的应用」（焦点不是落在菜单窗自己）→ 通知渲染层收起菜单并复位菜单闸。
-  // 这里只发通知，不碰置顶策略：置顶决策统一走 refreshTopmostByForeground（0.10 卡7）。
-  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.__menuBlurNotifyHooked) {
-    mainWindow.__menuBlurNotifyHooked = true;
-    mainWindow.on('blur', () => {
-      if (!menuWin || menuWin.isDestroyed() || !menuWin.isVisible()) return;
-      if (BrowserWindow.getFocusedWindow() === menuWin) return;
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('render:menu-blur');
+  // 0.10 卡5：菜单开着时宿主窗失焦到「别的应用」（焦点不是落在自己的菜单窗）→ 通知本宿主渲染层收起菜单并复位菜单闸。
+  if (!ctx.menuBlurHooked) {
+    ctx.menuBlurHooked = true;
+    ctx.win.on('blur', () => {
+      const mwNow = ctx.menuWin;
+      if (!mwNow || mwNow.isDestroyed() || !mwNow.isVisible()) return;
+      if (BrowserWindow.getFocusedWindow() === mwNow) return;
+      hostSend(ctx, 'render:menu-blur');
     });
   }
-  return menuWin;
+  return mw;
 }
 
-function sendMenuShow(payload) {
-  if (!menuWin || menuWin.isDestroyed()) return;
-  menuWin.webContents.send('menu:show', payload);
+function sendMenuShow(ctx, payload) {
+  hostMenuSend(ctx, 'menu:show', payload);
 }
 
-function hideMenuWindow() {
-  if (menuWin && !menuWin.isDestroyed() && menuWin.isVisible()) menuWin.hide();
+function hideMenuWindow(ctx) {
+  const mw = ctx && ctx.menuWin;
+  if (mw && !mw.isDestroyed() && mw.isVisible()) mw.hide();
 }
 
-function createMainWindow() {
-  const bootScale = bootUiScale();
+/* 0.11 卡2：宿主关闭前先主动收掉自己的小窗并置 closing（不靠 owned 窗的自然销毁顺序），
+   所有发通知前都会按 hostAlive + webContents.isDestroyed() 判定。 */
+function closeHostChildren(ctx) {
+  if (!ctx || ctx.closing) return;
+  ctx.closing = true;
+  stopHostTimers(ctx);
+  if (ctx.menuWin && !ctx.menuWin.isDestroyed()) ctx.menuWin.destroy();
+  ctx.menuWin = null;
+  ctx.menuWinReady = false;
+  ctx.menuWinPending = null;
+  if (ctx.chromeWin && !ctx.chromeWin.isDestroyed()) ctx.chromeWin.destroy();
+  ctx.chromeWin = null;
+  ctx.chromeReady = false;
+}
+
+/* 0.11 卡2：宿主窗口通用创建入口（主窗与测试第二宿主走同一入口） */
+function createHostWindow(opts = {}) {
+  const isMain = !!opts.isMain;
+  const bootScale = isMain ? bootUiScale() : clampUiScale(opts.scale || UI_SCALE_MIN);
   const bootSize = uiSizeFor(bootScale, screen.getPrimaryDisplay());
-  uiScale = bootScale;
-  mainWindow = new BrowserWindow({
-    width: bootSize.width,
-    height: bootSize.height,
-    // 0.2-18：最小尺寸不再写死，统一由 applyUiScale() 按缩放档位给（100%=960×600 … 175%=1680×1050）
-    title: APP_TITLE,
+  const winOpts = {
+    width: isMain ? bootSize.width : (opts.width || 900),
+    height: isMain ? bootSize.height : (opts.height || 620),
+    // 0.2-18：最小尺寸不再写死，统一由 applyUiScale() 按缩放档位给
+    title: isMain ? APP_TITLE : (APP_TITLE + ' · 测试宿主'),
     icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
     backgroundColor: '#0e1014',
     show: false,
@@ -2703,108 +2879,197 @@ function createMainWindow() {
       webSecurity: true,
       spellcheck: false
     }
-  });
-
-  mainWindow.once('ready-to-show', () => mainWindow.show());
-  mainWindow.on('closed', () => {
-    // 0.3-48：关窗就是退出的起点，收尾预算跟退出那一份对齐（不能这里等 6 秒、那边 5 秒就强退）
-    stopAllSessions('window closed', QUIT_GRACE_MS);
-    // 0.10 卡7：窗口全销毁 → 清掉置顶判定/巡检定时器并复位判定状态
-    stopTopmostWatch();
-    topmostOwnedNow = true;
-    mainTopmostBeforeYield = null;
-    menuDetachedForYield = false;
-    resetTopmostFgFact();
-    if (menuWin && !menuWin.isDestroyed()) menuWin.destroy();
-    menuWin = null;
-    if (chromeWin && !chromeWin.isDestroyed()) chromeWin.destroy();
-    chromeWin = null;
-    chromeReady = false;
-    mainWindow = null;
-  });
-  attachRendererLogging(mainWindow, 'main');
-
-  // 0.2-14：创建即按配置档位设缩放比与客户区，加载完成后按同一档位再收一次（只这一次，不轮询）
-  mainWindow.webContents.setZoomFactor(bootScale / 100);
-  mainWindow.webContents.once('did-finish-load', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) applyUiScale(uiScale, 'startup');
-  });
-
-  // 0.2-14：只在「窗口挪到另一块屏」时才重算一次工作区钳制；同一屏内拖动什么都不做
-  mainWindow.on('move', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    const d = screen.getDisplayMatching(mainWindow.getBounds());
-    if (!d || d.id === uiScaleDisplayId) return;
-    applyUiScale(uiScale, 'display-change');
-  });
-
-  // 最大化状态变化 → 通知渲染层换图标
-  const pushMaxState = () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.webContents.send('win:maximized', mainWindow.isMaximized());
   };
-  mainWindow.on('maximize', pushMaxState);
-  mainWindow.on('unmaximize', pushMaxState);
-  mainWindow.on('restore', pushMaxState);
-  // 0.2-18 第五轮：主窗移动/缩放/最小化时菜单窗不再跟随，直接收起（菜单是瞬时浮层）
-  mainWindow.on('move', hideMenuWindow);
-  mainWindow.on('resize', hideMenuWindow);
-  mainWindow.on('minimize', hideMenuWindow);
-  // 0.10-A 卡2：浮层窗贴画面矩形时，主窗挪动/缩放要跟着走（不改菜单收起逻辑）
-  mainWindow.on('move', repositionChromeSlot);
-  mainWindow.on('resize', repositionChromeSlot);
+  if (!isMain) {
+    if (Number.isFinite(opts.x)) winOpts.x = opts.x;
+    if (Number.isFinite(opts.y)) winOpts.y = opts.y;
+  }
+  const win = new BrowserWindow(winOpts);
+  const ctx = createHostCtx(win, { isMain });
+  ctx.uiScale = bootScale;
+  if (isMain) mainWindow = win;
 
-  // 0.10 卡7：置顶/浮层不再看「主窗失焦那一瞬间」，也不再「焦点在菜单窗里就跳过」；
-  // 主窗与菜单窗挂同一条失焦处理 + 兜底巡检，统一由 refreshTopmostByForeground() 按「前台是否自有窗口」判定。
-  hookTopmostWatch(mainWindow, 'main');
-  startTopmostPatrol();
+  win.once('ready-to-show', () => { if (hostAlive(ctx)) win.show(); });
 
-  // 托盘状态跟事件走：用户回到主界面时顺手刷一次（不是定时器）
-  mainWindow.on('show', () => refreshTray());
-  // 0.2-23：只记时间点，不在这里发请求。真正决定要不要探活的是下面的 focus。
-  mainWindow.on('blur', () => { lastBlurAt = Date.now(); });
-  mainWindow.on('focus', () => {
-    refreshTray();
-    /* 0.2-20：窗口重新获得焦点 = 设备列表的第四个（也是最后一个）读取时机。
-       core 推送断掉之后（含三次重连全失败），只有这一条能把列表拉回最新。
-       发一次就够，渲染层自己去读，不在主进程查。 */
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.webContents.send('devices:focus');
-    /* 0.2-23 通道 B：探活只认两个事件——启动后第一次进前台、以及离开 ≥3 秒后回来。
-       单次点按钮 / 弹窗开关这种焦点抖动（离开不足 3 秒）一律不触发。 */
-    if (!firstForegroundDone) {
-      firstForegroundDone = true;
-      requestProbeAll('first-focus');
-    } else if (lastBlurAt && Date.now() - lastBlurAt >= 3000) {
-      requestProbeAll('refocus');
-    } else if (lastBlurAt) {
-      appLog('INFO', `SMLProbe: 忽略焦点抖动 away=${Date.now() - lastBlurAt}ms`);
+  win.on('closed', () => {
+    ctx.closing = true;
+    stopHostTimers(ctx);
+    if (ctx.menuWin && !ctx.menuWin.isDestroyed()) ctx.menuWin.destroy();
+    ctx.menuWin = null;
+    ctx.menuWinReady = false;
+    ctx.menuWinPending = null;
+    if (ctx.chromeWin && !ctx.chromeWin.isDestroyed()) ctx.chromeWin.destroy();
+    ctx.chromeWin = null;
+    ctx.chromeReady = false;
+    // 0.11 卡2：只停本宿主自己的会话与自动重连（关乙不影响甲）
+    stopAllSessions('window closed', QUIT_GRACE_MS, ctx);
+    hosts.delete(ctx.id);
+    ctx.topmostOwnedNow = true;
+    ctx.mainTopmostBeforeYield = null;
+    ctx.menuDetachedForYield = false;
+    if (isMain && mainCtx === ctx) mainCtx = null;
+    if (mainWindow === win) mainWindow = null;
+    if (hosts.size === 0) {
+      stopTopmostWatch();
+      resetTopmostFgFact();
     }
   });
+  attachRendererLogging(win, isMain ? 'main' : ctx.id);
 
-  // 关窗前把没落盘的配置刷下去
-  mainWindow.on('close', () => {
+  if (isMain) {
+    // 0.2-14：创建即按配置档位设缩放比与客户区，加载完成后按同一档位再收一次（只这一次，不轮询）
+    win.webContents.setZoomFactor(bootScale / 100);
+    win.webContents.once('did-finish-load', () => {
+      if (hostAlive(ctx)) applyUiScale(ctx.uiScale, 'startup', ctx);
+    });
+  } else {
+    win.webContents.setZoomFactor(bootScale / 100);
+  }
+
+  // 0.2-14：只在「窗口挪到另一块屏」时才重算一次工作区钳制；同一屏内拖动什么都不做
+  win.on('move', () => {
+    if (!hostAlive(ctx)) return;
+    const d = screen.getDisplayMatching(win.getBounds());
+    if (!d || d.id === ctx.uiScaleDisplayId) return;
+    applyUiScale(ctx.uiScale, 'display-change', ctx);
+  });
+
+  // 最大化状态变化 → 通知本宿主渲染层换图标
+  const pushMaxState = () => { hostSend(ctx, 'win:maximized', win.isMaximized()); };
+  win.on('maximize', pushMaxState);
+  win.on('unmaximize', pushMaxState);
+  win.on('restore', pushMaxState);
+  // 0.2-18 第五轮：宿主移动/缩放/最小化时自己的菜单窗不再跟随，直接收起（菜单是瞬时浮层）
+  win.on('move', () => hideMenuWindow(ctx));
+  win.on('resize', () => hideMenuWindow(ctx));
+  // 0.11 卡2：宿主最小化时自己的小窗随之下沉（菜单收起、浮层窗隐藏不残留）；还原时按最近一次 sync 恢复
+  win.on('minimize', () => {
+    hideMenuWindow(ctx);
+    const cw = ctx.chromeWin;
+    if (cw && !cw.isDestroyed() && cw.isVisible()) {
+      ctx.chromeHiddenForMinimize = true;
+      hideChromeWindowImpl(ctx);
+    }
+  });
+  win.on('restore', () => {
+    if (!ctx.chromeHiddenForMinimize) return;
+    ctx.chromeHiddenForMinimize = false;
+    if (ctx.lastChromeSyncPayload) applyChromeSyncImpl(ctx, ctx.lastChromeSyncPayload);
+  });
+  // 0.10-A 卡2：浮层窗贴画面矩形时，宿主挪动/缩放要跟着走
+  win.on('move', () => repositionChromeSlotImpl(ctx));
+  win.on('resize', () => repositionChromeSlotImpl(ctx));
+
+  // 0.10 卡7：宿主窗与自己的菜单窗挂同一条失焦处理 + 兜底巡检，统一由 refreshTopmostByForeground() 判定。
+  hookTopmostWatch(ctx, win, ownWinTag(ctx, 'main'));
+  startTopmostPatrol();
+
+  // 关窗前把没落盘的配置刷下去，并先收掉自己的小窗、置 closing
+  win.on('close', () => {
     if (configStore) configStore.flush();
+    closeHostChildren(ctx);
   });
 
   // 渲染层里 a[target=_blank] / window.open 一律交给系统浏览器
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) shell.openExternal(url);
     return { action: 'deny' };
   });
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'app', 'index.html'));
-
-  // 自动化验证钩子：只有显式带 SML_RENDER_AUTOMOUNT=1 时才自动点一次“挂载”
-  if (process.env.SML_RENDER_AUTOMOUNT === '1') {
-    mainWindow.webContents.once('did-finish-load', () => {
-      setTimeout(() => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('render:automount');
-        }
-      }, 1200);
+  if (isMain) {
+    // 托盘状态跟事件走：用户回到主界面时顺手刷一次（不是定时器）
+    win.on('show', () => refreshTray());
+    // 0.2-23：只记时间点，不在这里发请求。真正决定要不要探活的是下面的 focus。
+    win.on('blur', () => { lastBlurAt = Date.now(); });
+    win.on('focus', () => {
+      refreshTray();
+      if (!hostAlive(ctx)) return;
+      hostSend(ctx, 'devices:focus');
+      if (!firstForegroundDone) {
+        firstForegroundDone = true;
+        requestProbeAll('first-focus');
+      } else if (lastBlurAt && Date.now() - lastBlurAt >= 3000) {
+        requestProbeAll('refocus');
+      } else if (lastBlurAt) {
+        appLog('INFO', `SMLProbe: 忽略焦点抖动 away=${Date.now() - lastBlurAt}ms`);
+      }
     });
+    win.loadFile(path.join(__dirname, '..', 'app', 'index.html'));
+    // 自动化验证钩子：只有显式带 SML_RENDER_AUTOMOUNT=1 时才自动点一次“挂载”
+    if (process.env.SML_RENDER_AUTOMOUNT === '1') {
+      win.webContents.once('did-finish-load', () => {
+        setTimeout(() => {
+          hostSend(ctx, 'render:automount');
+        }, 1200);
+      });
+    }
+  } else {
+    // 测试第二宿主：query 带 devHost=2 便于 CDP 区分两扇页；页面逻辑本身不看这个参数
+    win.loadFile(path.join(__dirname, '..', 'app', 'index.html'), { query: { devHost: '2' } });
   }
+  return ctx;
+}
+
+function createMainWindow() {
+  return createHostWindow({ isMain: true });
+}
+
+/* ---------- 0.11 卡2：仅开发/测试用的第二宿主窗口入口 ----------
+   门禁：未打包 + 环境变量 SML_DEV_HOST2=1 同时满足才注册 dev:host2 通道；
+   正式默认路径不注册、页面没有任何入口、不影响界面。 */
+function devCreateSecondHost() {
+  if (app.isPackaged || process.env.SML_DEV_HOST2 !== '1') return { ok: false, error: 'disabled' };
+  for (const c of hosts.values()) {
+    if (!c.isMain && hostAlive(c)) {
+      c.win.show();
+      c.win.focus();
+      return { ok: true, id: c.id, reused: true };
+    }
+  }
+  const wa = screen.getPrimaryDisplay().workArea;
+  const ctx = createHostWindow({
+    isMain: false,
+    width: 900,
+    height: 620,
+    x: Math.round(wa.x + Math.max(0, Math.min(80, wa.width - 900))),
+    y: Math.round(wa.y + Math.max(0, Math.min(80, wa.height - 620)))
+  });
+  return { ok: true, id: ctx.id, reused: false };
+}
+
+function registerDevHostIpc() {
+  if (app.isPackaged || process.env.SML_DEV_HOST2 !== '1') return;
+  ipcMain.handle('dev:host2', (_e, action) => {
+    const act = String(action || '');
+    if (act === 'open') return devCreateSecondHost();
+    if (act === 'close') {
+      const c = [...hosts.values()].find((x) => !x.isMain && hostAlive(x));
+      if (!c) return { ok: true, id: null };
+      c.win.close();
+      return { ok: true, id: c.id };
+    }
+    if (act === 'state') {
+      return {
+        ok: true,
+        hosts: [...hosts.values()].map((c) => ({
+          id: c.id,
+          main: c.isMain,
+          closing: c.closing,
+          alive: hostAlive(c),
+          hwnd: ownWindowAlive(c.win) ? hwndToHex(c.win.getNativeWindowHandle()) : null,
+          minimized: ownWindowAlive(c.win) ? c.win.isMinimized() : false,
+          menu: !!(c.menuWin && !c.menuWin.isDestroyed()),
+          menuVisible: !!(c.menuWin && !c.menuWin.isDestroyed() && c.menuWin.isVisible()),
+          menuHwnd: c.menuWin && !c.menuWin.isDestroyed() ? hwndToHex(c.menuWin.getNativeWindowHandle()) : null,
+          chrome: !!(c.chromeWin && !c.chromeWin.isDestroyed()),
+          chromeVisible: !!(c.chromeWin && !c.chromeWin.isDestroyed() && c.chromeWin.isVisible()),
+          chromeHwnd: c.chromeWin && !c.chromeWin.isDestroyed() ? hwndToHex(c.chromeWin.getNativeWindowHandle()) : null,
+          topmostOwned: c.topmostOwnedNow
+        }))
+      };
+    }
+    return { ok: false, error: 'bad action' };
+  });
 }
 
 /** 主进程与渲染层之间的 IPC 注册（统一 "域:动作" 命名） */
@@ -2922,29 +3187,32 @@ function registerIpc() {
     return info;
   });
 
-  /* ---------- 窗口控制 ---------- */
-  const win = () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null);
+  /* ---------- 窗口控制（0.11 卡2：按发起 IPC 的宿主窗口取对象，不再写死主窗） ---------- */
+  const hostWinOf = (event) => {
+    const ctx = ctxOfEvent(event);
+    return hostAlive(ctx) ? ctx.win : null;
+  };
 
-  ipcMain.handle('win:minimize', () => {
-    const w = win();
+  ipcMain.handle('win:minimize', (event) => {
+    const w = hostWinOf(event);
     if (w) w.minimize();
   });
 
-  ipcMain.handle('win:toggle-maximize', () => {
-    const w = win();
+  ipcMain.handle('win:toggle-maximize', (event) => {
+    const w = hostWinOf(event);
     if (!w) return false;
     if (w.isMaximized()) w.unmaximize();
     else w.maximize();
     return w.isMaximized();
   });
 
-  ipcMain.handle('win:close', () => {
-    const w = win();
+  ipcMain.handle('win:close', (event) => {
+    const w = hostWinOf(event);
     if (w) w.close();
   });
 
-  ipcMain.handle('win:is-maximized', () => {
-    const w = win();
+  ipcMain.handle('win:is-maximized', (event) => {
+    const w = hostWinOf(event);
     return !!(w && w.isMaximized());
   });
 
@@ -2955,15 +3223,14 @@ function registerIpc() {
      这里绝不 stopSession / 不重挂：会话参数（分辨率/帧率/码率）一个字都不改。
      真实独占（SetFullscreenState）在 0.3-07 修订卡里整体删除，见 docs/0.3-07-屏幕模式.md。 */
   const DISP_MODES = ['window', 'borderless', 'actual'];
-  let winFormSaved = null;
 
-  function applyDisplayMode(raw) {
+  function applyDisplayMode(raw, ctx) {
     const mode = DISP_MODES.includes(String(raw || '')) ? String(raw) : 'window';
-    const w = win();
-    if (!w) return { ok: false, error: 'no window' };
+    if (!hostAlive(ctx)) return { ok: false, error: 'no window' };
+    const w = ctx.win;
     if (mode === 'borderless') {
-      if (!winFormSaved) {
-        winFormSaved = { bounds: w.getBounds(), maximized: w.isMaximized(), resizable: w.isResizable() };
+      if (!ctx.winFormSaved) {
+        ctx.winFormSaved = { bounds: w.getBounds(), maximized: w.isMaximized(), resizable: w.isResizable() };
       }
       if (w.isMaximized()) w.unmaximize();
       const d = screen.getDisplayMatching(w.getBounds());
@@ -2977,32 +3244,35 @@ function registerIpc() {
         gb = w.getBounds();
       }
       w.setResizable(false);
-    } else if (winFormSaved) {
-      const s = winFormSaved;
-      winFormSaved = null;
+    } else if (ctx.winFormSaved) {
+      const s = ctx.winFormSaved;
+      ctx.winFormSaved = null;
       /* 0.10 卡6：恢复窗口形态同样先放开可调再 setBounds，最后再按保存值锁回 */
       w.setResizable(true);
       if (s.maximized) w.maximize();
       else w.setBounds(s.bounds);
       w.setResizable(s.resizable !== false);
     }
-    // core 只收一行 stdin；会话对象、进程、管道都不变
+    // core 只收一行 stdin；只发给本宿主自己的会话（0.11 卡2：不串到别的宿主窗口）
+    const ownKeys = [];
     for (const [key, sess] of sessions) {
+      if (!sess || sess.ctx !== ctx) continue;
+      ownKeys.push(wireKey(key));
       try {
-        if (sess && sess.proc && sess.proc.stdin && sess.proc.stdin.writable) {
+        if (sess.proc && sess.proc.stdin && sess.proc.stdin.writable) {
           sess.proc.stdin.write(`disp ${mode}\n`);
         }
       } catch { /* 管道已关，下次重挂自然带不进来 */ }
     }
     const wb = w.getBounds();
     const db = screen.getDisplayMatching(wb).bounds;
-    writeRenderLog(`DISP mode=${mode} sessions=${[...sessions.keys()].join(',') || '-'} remount=0 win=${wb.x},${wb.y},${wb.width},${wb.height} display=${db.x},${db.y},${db.width},${db.height} resizable=${w.isResizable() ? 1 : 0}`);
+    writeRenderLog(`DISP mode=${mode} host=${ctx.id} sessions=${ownKeys.join(',') || '-'} remount=0 win=${wb.x},${wb.y},${wb.width},${wb.height} display=${db.x},${db.y},${db.width},${db.height} resizable=${w.isResizable() ? 1 : 0}`);
     appLog('INFO', `屏幕模式 -> ${mode}（只改窗口形态，不重启会话）`);
     return { ok: true, mode, win: wb, display: db };
   }
 
-  ipcMain.handle('win:display-mode', (_event, payload) =>
-    applyDisplayMode(payload && payload.mode));
+  ipcMain.handle('win:display-mode', (event, payload) =>
+    applyDisplayMode(payload && payload.mode, ctxOfEvent(event)));
 
 
   ipcMain.handle('win:full-hotkey', (_event, expr) => registerFullHotkey(expr, 'page'));
@@ -3011,13 +3281,16 @@ function registerIpc() {
      全屏画面是 core 的原生画面窗，永远盖在页面之上；页面里的状态栏/悬浮球要「浮在画面上」
      就只能另开一个透明置顶窗来画。开关仍然只听用户自己的设置（全屏模式显示 / 显示悬浮球）。 */
 
-  function ensureChromeWindow() {
-    if (chromeWin && !chromeWin.isDestroyed()) return chromeWin;
-    chromeReady = false;
-    const d = mainWindow && !mainWindow.isDestroyed()
-      ? screen.getDisplayMatching(mainWindow.getBounds())
+  /* 0.11 卡2：以下菜单窗/浮层窗全部按 ctx（宿主）各自一份，不再有全局单例 */
+  function ensureChromeWindow(ctx) {
+    if (!hostAlive(ctx)) return null;
+    const cur = ctx.chromeWin;
+    if (cur && !cur.isDestroyed()) return cur;
+    ctx.chromeReady = false;
+    const d = hostAlive(ctx)
+      ? screen.getDisplayMatching(ctx.win.getBounds())
       : screen.getPrimaryDisplay();
-    chromeWin = new BrowserWindow({
+    const cw = new BrowserWindow({
       x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height,
       show: false,
       frame: false,
@@ -3025,8 +3298,7 @@ function registerIpc() {
       backgroundColor: '#00000000',
       alwaysOnTop: true,
       skipTaskbar: true,
-      // 0.10-A 卡2：Windows 下 resizable/movable=false 会让 setBounds 被忽略（中央框曾只能整屏居中）；
-      // 这扇窗没有边框/任务栏/焦点（focusable:false），用户拖不动，放开这两项只为让主进程能贴画面矩形。
+      // 0.10-A 卡2：Windows 下 resizable/movable=false 会让 setBounds 被忽略；这扇窗无边框/任务栏/焦点
       resizable: true,
       movable: true,
       maximizable: false,
@@ -3043,48 +3315,55 @@ function registerIpc() {
         spellcheck: false
       }
     });
-    chromeWin.setAlwaysOnTop(true, 'screen-saver');
+    cw.__hostCtx = ctx;
+    ctx.chromeWin = cw;
+    cw.setAlwaysOnTop(true, 'screen-saver');
     // 默认整窗不吃鼠标（穿透到画面），只有指针落在小件上时由浮层窗自己打开可点状态
-    chromeWin.setIgnoreMouseEvents(true, { forward: true });
-    chromeOverState = false;
-    /* 0.10-A 卡2：Windows 窗口模式下浮层窗压在同一个 Electron 主窗上时，setIgnoreMouseEvents(true,{forward:true})
-       的 pointermove 转发经常只给进入那一下（后续移动收不到），「重试」按钮会点不到。这里由主进程用
-       screen.getCursorScreenPoint() 50ms 轮询光标，把浮层窗内坐标发给浮层页；浮层页仍走既有
-       chrome:hover + 同一套 .fstat/.rball/.rbmenu/#cpromptRetry 命中判断，决定是否放开鼠标。 */
-    if (!chromeCursorPoll) {
-      chromeCursorPoll = setInterval(() => {
-        if (!chromeWin || chromeWin.isDestroyed() || !chromeWin.isVisible() || !chromeReady) return;
-        try {
-          const pt = screen.getCursorScreenPoint();
-          const b = chromeWin.getBounds();
-          chromeWin.webContents.send('chrome:cursor-pos', { x: pt.x - b.x, y: pt.y - b.y });
-        } catch { /* 窗口正在销毁 */ }
+    cw.setIgnoreMouseEvents(true, { forward: true });
+    ctx.chromeOverState = false;
+    /* 0.10-A 卡2：主进程用 screen.getCursorScreenPoint() 50ms 轮询光标，把浮层窗内坐标发给本宿主的浮层页 */
+    if (!ctx.chromeCursorPoll) {
+      ctx.chromeCursorPoll = setInterval(() => {
+        if (ctx.chromeWin !== cw || cw.isDestroyed() || !cw.isVisible() || !ctx.chromeReady) return;
+        const pt = screen.getCursorScreenPoint();
+        const b = cw.getBounds();
+        hostChromeSend(ctx, 'chrome:cursor-pos', { x: pt.x - b.x, y: pt.y - b.y });
       }, 50);
     }
-    chromeWin.loadFile(path.join(__dirname, '..', 'app', 'chrome.html'));
-    chromeWin.webContents.once('did-finish-load', () => { chromeReady = true; });
-    chromeWin.on('closed', () => { chromeWin = null; chromeReady = false; });
-    return chromeWin;
+    cw.loadFile(path.join(__dirname, '..', 'app', 'chrome.html'));
+    cw.webContents.once('did-finish-load', () => { if (ctx.chromeWin === cw) ctx.chromeReady = true; });
+    cw.on('closed', () => {
+      if (ctx.chromeWin !== cw) return;
+      ctx.chromeWin = null;
+      ctx.chromeReady = false;
+      ctx.chromeOverState = false;
+      if (ctx.chromeCursorPoll) { clearInterval(ctx.chromeCursorPoll); ctx.chromeCursorPoll = 0; }
+    });
+    return cw;
   }
 
-  function hideChromeWindow() {
-    writeChromeOver(false);
-    chromeOverState = false;
-    if (chromeWin && !chromeWin.isDestroyed()) {
-      chromeWin.setIgnoreMouseEvents(true, { forward: true });
-      chromeWin.hide();
+  function hideChromeWindow(ctx) {
+    writeChromeOver(false, ctx);
+    ctx.chromeOverState = false;
+    const cw = ctx && ctx.chromeWin;
+    if (cw && !cw.isDestroyed()) {
+      cw.setIgnoreMouseEvents(true, { forward: true });
+      cw.hide();
     }
   }
+  hideChromeWindowImpl = hideChromeWindow;
 
   /* 0.10-A 卡2：按渲染层 render:rect 下发的 css 矩形，把浮层窗绑到当前画面槽位矩形上。
-     窗口矩形 = 主窗内容区左上 + css 坐标×主窗缩放的 DIP 值；窗口正中即画面矩形正中。 */
-  function chromeSlotBounds(slotKey) {
-    let g = slotKey ? chromeSlots.get(slotKey) : null;
-    if (!g && !slotKey && chromeSlots.size) g = [...chromeSlots.values()][chromeSlots.size - 1];
+     窗口矩形 = 宿主窗内容区左上 + css 坐标×宿主窗缩放的 DIP 值。 */
+  function chromeSlotBounds(ctx, slotKey) {
+    const slots = ctx.chromeSlots;
+    let g = slotKey ? slots.get(slotKey) : null;
+    if (!g && !slotKey && slots.size) g = [...slots.values()][slots.size - 1];
     if (!g || !(Number(g.w) > 0) || !(Number(g.h) > 0)) return null;
-    if (!mainWindow || mainWindow.isDestroyed()) return null;
-    const zf = mainWindow.webContents.getZoomFactor() || 1;
-    const cb = mainWindow.getContentBounds();
+    if (!hostAlive(ctx)) return null;
+    const w = ctx.win;
+    const zf = w.webContents.getZoomFactor() || 1;
+    const cb = w.getContentBounds();
     return {
       x: Math.round(cb.x + (Number(g.x) || 0) * zf),
       y: Math.round(cb.y + (Number(g.y) || 0) * zf),
@@ -3098,41 +3377,35 @@ function registerIpc() {
     if (cur.x === b.x && cur.y === b.y && cur.width === b.width && cur.height === b.height) return;
     w.setBounds(b);
   }
-  repositionChromeSlot = function() {
-    if (chromePosMode !== 'slot') return;
-    if (!chromeWin || chromeWin.isDestroyed() || !chromeWin.isVisible()) return;
-    const b = chromeSlotBounds(chromeSlotKeyCur);
-    if (b) setChromeBounds(chromeWin, b);
+  // 0.10-A 卡2：宿主 move/resize 时跟随重定位（按宿主各自一份）
+  repositionChromeSlotImpl = (ctx) => {
+    if (!ctx || ctx.chromePosMode !== 'slot') return;
+    const cw = ctx.chromeWin;
+    if (!cw || cw.isDestroyed() || !cw.isVisible()) return;
+    const b = chromeSlotBounds(ctx, ctx.chromeSlotKeyCur);
+    if (b) setChromeBounds(cw, b);
   };
-  function raiseMenuAboveChrome() {
-    // 0.10-A 卡2：菜单（menuWin）打开时必须压在中央提示框之上：同为 topmost，显示后把菜单再抬一次。
-    if (menuWin && !menuWin.isDestroyed() && menuWin.isVisible()) {
-      try { menuWin.moveTop(); } catch (_) { /* 窗口已销毁 */ }
+  function raiseMenuAboveChrome(ctx) {
+    // 0.10-A 卡2：菜单打开时必须压在本宿主的中央提示框之上：同为 topmost，显示后把菜单再抬一次。
+    const mw = ctx && ctx.menuWin;
+    if (mw && !mw.isDestroyed() && mw.isVisible()) {
+      try { mw.moveTop(); } catch (_) { /* 窗口已销毁 */ }
     }
   }
 
-  /* 0.10 卡7：最近一次 chrome:sync 的载荷留着——前台从「别人家」回到我们手里时，按它重新 sync 一遍
-     （状态栏内容、悬浮球、中央提示框照旧重新下发；不 hide、不重开窗）。 */
-  let lastChromeSyncPayload = null;
-  resyncChromeAfterRestore = () => {
-    if (!lastChromeSyncPayload) return false;
-    if (!ownWindowAlive(chromeWin)) return false;
-    applyChromeSync(lastChromeSyncPayload);
-    return true;
-  };
-
-  function applyChromeSync(s) {
-    /* 0.3-25：这一层窗不再只画状态栏/悬浮球，也画超发提示条；
-       0.10-A 卡2：中央提示框（连接三态/操作提示/掉帧提示）也走这层窗（唯一提示出口）。 */
+  function applyChromeSync(ctx, s) {
+    /* 0.3-25：这层窗画状态栏/悬浮球/超发提示条/中央提示框；0.11 卡2：按宿主各自一份 */
     const want = !!s.on || !!s.hint || !!(s.prompt && s.prompt.text);
-    if (!want) { hideChromeWindow(); return { ok: true, on: false }; }
-    const w = ensureChromeWindow();
-    if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
+    if (!want) { hideChromeWindow(ctx); return { ok: true, on: false }; }
+    const w = ensureChromeWindow(ctx);
+    if (!w) return { ok: false };
+    if (!hostAlive(ctx)) return { ok: false };
+    const hostWin = ctx.win;
     if (s.compact && s.rect) {
-      // 窗口模式：只在主窗顶部压一条窄带画提示，不整屏铺一层透明窗。
-      chromePosMode = 'strip';
-      const zf = mainWindow.webContents.getZoomFactor() || 1;
-      const cb = mainWindow.getContentBounds();
+      // 窗口模式：只在宿主窗顶部压一条窄带画提示，不整屏铺一层透明窗。
+      ctx.chromePosMode = 'strip';
+      const zf = hostWin.webContents.getZoomFactor() || 1;
+      const cb = hostWin.getContentBounds();
       w.setBounds({
         x: Math.round(cb.x + (Number(s.rect.x) || 0) * zf),
         y: Math.round(cb.y + (Number(s.rect.y) || 0) * zf),
@@ -3140,70 +3413,88 @@ function registerIpc() {
         height: Math.max(1, Math.round((Number(s.rect.h) || 0) * zf))
       });
     } else if (s.posMode === 'slot') {
-      /* 0.10-A 卡2：第三种定位——窗口矩形绑定当前画面槽位矩形（窗口模式与全屏模式都走这条）。
-         还没有 render:rect 几何时先退回旧定位，拿到第一帧矩形后立刻贴上去。 */
-      chromePosMode = 'slot';
-      chromeSlotKeyCur = s.slotKey || '';
-      // 同一份槽位几何（渲染层 slotGeom 缓存，与 render:rect 的 css 同源）：槽位变化/无会话时也能贴准
-      if (s.slotCss && chromeSlotKeyCur && Number(s.slotCss.w) > 0 && Number(s.slotCss.h) > 0) {
-        chromeSlots.set(chromeSlotKeyCur, s.slotCss);
+      /* 0.10-A 卡2：第三种定位——窗口矩形绑定当前画面槽位矩形（窗口模式与全屏模式都走这条）。 */
+      ctx.chromePosMode = 'slot';
+      ctx.chromeSlotKeyCur = s.slotKey || '';
+      if (s.slotCss && ctx.chromeSlotKeyCur && Number(s.slotCss.w) > 0 && Number(s.slotCss.h) > 0) {
+        ctx.chromeSlots.set(ctx.chromeSlotKeyCur, s.slotCss);
       }
-      const b = chromeSlotBounds(chromeSlotKeyCur);
+      const b = chromeSlotBounds(ctx, ctx.chromeSlotKeyCur);
       if (b) {
         setChromeBounds(w, b);
       } else {
-        const d = screen.getDisplayMatching(mainWindow.getBounds());
+        const d = screen.getDisplayMatching(hostWin.getBounds());
         setChromeBounds(w, d.bounds);
       }
     } else {
-      chromePosMode = 'display';
-      const d = screen.getDisplayMatching(mainWindow.getBounds());
+      ctx.chromePosMode = 'display';
+      const d = screen.getDisplayMatching(hostWin.getBounds());
       setChromeBounds(w, d.bounds);
     }
     if (!w.isVisible()) w.showInactive();
-    if (chromeReady) w.webContents.send('chrome:state', s);
-    else w.webContents.once('did-finish-load', () => w.webContents.send('chrome:state', s));
-    raiseMenuAboveChrome();
+    if (ctx.chromeReady) {
+      hostChromeSend(ctx, 'chrome:state', s);
+    } else {
+      w.webContents.once('did-finish-load', () => { hostChromeSend(ctx, 'chrome:state', s); });
+    }
+    raiseMenuAboveChrome(ctx);
     return { ok: true, on: true };
   }
+  applyChromeSyncImpl = applyChromeSync;
 
-  ipcMain.handle('chrome:sync', (_event, payload) => {
+  /* 0.10 卡7：最近一次 chrome:sync 的载荷留着（每宿主一份 ctx.lastChromeSyncPayload）——
+     前台从「别人家」回到我们手里时，按它重新 sync 一遍 */
+  resyncChromeAfterRestoreImpl = (ctx) => {
+    if (!ctx || !ctx.lastChromeSyncPayload) return false;
+    if (!ownWindowAlive(ctx.chromeWin)) return false;
+    applyChromeSync(ctx, ctx.lastChromeSyncPayload);
+    return true;
+  };
+
+  ipcMain.handle('chrome:sync', (event, payload) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { ok: false };
     const s = payload || {};
-    lastChromeSyncPayload = s;
-    return applyChromeSync(s);
+    ctx.lastChromeSyncPayload = s;
+    return applyChromeSync(ctx, s);
   });
 
-  ipcMain.on('chrome:hover', (_event, over) => {
+  ipcMain.on('chrome:hover', (event, over) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return;
     over = !!over;
-    if (over === chromeOverState) return;
-    chromeOverState = over;
-    if (chromeWin && !chromeWin.isDestroyed()) {
-      chromeWin.setIgnoreMouseEvents(!over, { forward: true });
+    if (over === ctx.chromeOverState) return;
+    ctx.chromeOverState = over;
+    const cw = ctx.chromeWin;
+    if (cw && !cw.isDestroyed()) {
+      cw.setIgnoreMouseEvents(!over, { forward: true });
     }
-    // 0.6-B1：智能档 S8（指针在浮层交互区）—— 浮层上的点击不算画面点击。
-    writeChromeOver(over);
+    // 0.6-B1：智能档 S8（指针在浮层交互区）—— 浮层上的点击不算画面点击；0.11 卡2：只写本宿主的会话
+    writeChromeOver(over, ctx);
   });
 
-  /* 0.10-A 卡2：中央提示框里的「重试」按钮被点 → 转发回主窗口走原 videoReconnect() */
-  ipcMain.on('chrome:prompt-action', (_event, action) => {
+  /* 0.10-A 卡2：中央提示框里的「重试」按钮被点 → 转发回本宿主窗口走原 videoReconnect() */
+  ipcMain.on('chrome:prompt-action', (event, action) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return;
     noteOwnWindowInput('chrome-prompt');   // 0.10 卡9：浮层上按钮点击 → 立即复核一次
-    const w = win();
-    if (w) w.webContents.send('chrome:prompt-command', String(action || ''));
+    hostSend(ctx, 'chrome:prompt-command', String(action || ''));
   });
 
-  ipcMain.on('chrome:ball-click', () => {
+  ipcMain.on('chrome:ball-click', (event) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return;
     noteOwnWindowInput('chrome-ball-click');   // 0.10 卡9：点悬浮球（不可聚焦浮层小件）→ 立即复核
-    const w = win();
-    if (w) w.webContents.send('chrome:ball-click');
+    hostSend(ctx, 'chrome:ball-click');
   });
 
-  /* 0.5-B7-4：浮层窗里的球菜单项被点 → 回主窗口走既有 rballitem 动作。
-     菜单项本身没变，仍然只是把 m（quality/win/audio/periph/tools）交回去。
-     0.10 卡6：同时把被点项的 rect（浮层窗 CSS/DIP 坐标）换算成主窗 CSS 坐标带回去，作全屏菜单的锚点。 */
-  ipcMain.on('chrome:ball-pick', (_event, p) => {
+  /* 0.5-B7-4：浮层窗里的球菜单项被点 → 回本宿主窗口走既有 rballitem 动作。
+     0.10 卡6：同时把被点项的 rect（浮层窗 CSS/DIP 坐标）换算成宿主窗 CSS 坐标带回去，作全屏菜单的锚点。 */
+  ipcMain.on('chrome:ball-pick', (event, p) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return;
     noteOwnWindowInput('chrome-ball-pick');   // 0.10 卡9：浮层球菜单项点击 → 立即复核
-    const w = win();
-    if (!w) return;
+    const w = ctx.win;
     const isObj = p && typeof p === 'object';
     const m = String(isObj ? (p.m || '') : (p || ''));
     let rect = null;
@@ -3211,7 +3502,7 @@ function registerIpc() {
       try {
         const zf = w.webContents.getZoomFactor() || 1;
         const cb = w.getContentBounds();
-        const cw = (chromeWin && !chromeWin.isDestroyed()) ? chromeWin.getBounds() : cb;
+        const cw = (ctx.chromeWin && !ctx.chromeWin.isDestroyed()) ? ctx.chromeWin.getBounds() : cb;
         const r = p.rect;
         rect = {
           x: (cw.x + Number(r.x || 0) - cb.x) / zf,
@@ -3221,7 +3512,7 @@ function registerIpc() {
         };
       } catch { rect = null; }
     }
-    w.webContents.send('chrome:ball-pick', { m, rect });
+    hostSend(ctx, 'chrome:ball-pick', { m, rect });
   });
 
   /* ---------- 0.2-18 第五轮：串流菜单独立置顶窗 ----------
@@ -3233,10 +3524,11 @@ function registerIpc() {
   const MENU_EDGE_MARGIN = 8;   // 菜单外框离显示器边界的最小余量（主窗 CSS px）
   const MENU_ANCHOR_GAP = 6;    // 一级菜单与锚点之间的垂直间隙
   const MENU_SUB_GAP = 4;       // 二级菜单与一级项之间的水平间隙
-  function layoutAnchorPanels(payload) {
-    const zf = mainWindow.webContents.getZoomFactor() || 1;
-    const cb = mainWindow.getContentBounds();
-    const db = screen.getDisplayMatching(mainWindow.getBounds()).bounds;
+  function layoutAnchorPanels(ctx, payload) {
+    const hostWin = ctx.win;
+    const zf = hostWin.webContents.getZoomFactor() || 1;
+    const cb = hostWin.getContentBounds();
+    const db = screen.getDisplayMatching(hostWin.getBounds()).bounds;
     const vp = { x: (db.x - cb.x) / zf, y: (db.y - cb.y) / zf, w: db.width / zf, h: db.height / zf };
     const a = payload.anchor || { x: vp.x, y: vp.y, w: 1, h: 1 };
     const ax = Number(a.x) || 0, ay = Number(a.y) || 0, aw = Number(a.w) || 0, ah = Number(a.h) || 0;
@@ -3282,17 +3574,20 @@ function registerIpc() {
     const union = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
     return { zf, cb, db, vp, anchor: { x: ax, y: ay, w: aw, h: ah }, union, placed, subInfo, vFlip };
   }
-  ipcMain.handle('menu:open', (_event, payload) => {
+  ipcMain.handle('menu:open', (event, payload) => {
+    const ctx = ctxOfEvent(event);
     try {
-      if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
-      const win = ensureMenuWindow();
-      const zf = mainWindow.webContents.getZoomFactor() || 1;
-      const cb = mainWindow.getContentBounds();
+      if (!hostAlive(ctx)) return { ok: false };
+      const hostWin = ctx.win;
+      const win = ensureMenuWindow(ctx);
+      if (!win || win.isDestroyed()) return { ok: false };
+      const zf = hostWin.webContents.getZoomFactor() || 1;
+      const cb = hostWin.getContentBounds();
       const M = MENU_WIN_MARGIN;
       let u, panels, geoExtra = null, modeTag = 'rect';
       if (payload && payload.anchor && payload.menu) {
         modeTag = 'anchor';
-        const L = layoutAnchorPanels(payload);
+        const L = layoutAnchorPanels(ctx, payload);
         u = L.union;
         panels = L.placed.map((p) => ({
           cls: p.cls, html: p.html,
@@ -3321,13 +3616,13 @@ function registerIpc() {
       win.webContents.setZoomFactor(zf);
       win.setBounds({ x: xDip, y: yDip, width: wDip, height: hDip });
       const showPayload = { theme: payload.theme, panels };
-      if (menuWinReady) sendMenuShow(showPayload);
-      else menuWinPending = showPayload;
+      if (ctx.menuWinReady) sendMenuShow(ctx, showPayload);
+      else ctx.menuWinPending = showPayload;
       win.showInactive();
       // 0.10-A 卡2：菜单窗打开时压在中央提示框之上
-      raiseMenuAboveChrome();
+      raiseMenuAboveChrome(ctx);
       const wNow = win.getBounds();
-      writeRenderLog(`MENUOPEN ok=1 type=${modeTag} win=${wNow.x},${wNow.y},${wNow.width},${wNow.height} union=${Math.round(u.x)},${Math.round(u.y)},${Math.round(u.w)},${Math.round(u.h)}`
+      writeRenderLog(`MENUOPEN ok=1 host=${ctx.id} type=${modeTag} win=${wNow.x},${wNow.y},${wNow.width},${wNow.height} union=${Math.round(u.x)},${Math.round(u.y)},${Math.round(u.w)},${Math.round(u.h)}`
         + (geoExtra ? ` anchor=${Math.round(geoExtra.anchor.x)},${Math.round(geoExtra.anchor.y)},${Math.round(geoExtra.anchor.w)},${Math.round(geoExtra.anchor.h)}`
           + ` vp=${Math.round(geoExtra.vp.x)},${Math.round(geoExtra.vp.y)},${Math.round(geoExtra.vp.w)},${Math.round(geoExtra.vp.h)}`
           + ` vflip=${geoExtra.vFlip}`
@@ -3341,77 +3636,88 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('menu:close', () => { hideMenuWindow(); return { ok: true }; });
+  ipcMain.handle('menu:close', (event) => { hideMenuWindow(ctxOfEvent(event)); return { ok: true }; });
 
-  /* 0.10 卡4：主窗口 → 主进程 → 菜单窗的“只更新内容”通道（帧明细数值 / 右键面板内容回显）。
-     不重开窗、不重定位、不 showInactive、不 raise，避免抢焦点或闪动。 */
-  ipcMain.on('menu:update', (_e, p) => {
-    if (!menuWin || menuWin.isDestroyed() || !p) return;
-    if (!menuWin.isVisible()) return;
-    try { menuWin.webContents.send('menu:update', p); } catch (err) {}
+  /* 0.10 卡4：宿主窗口 → 主进程 → 本宿主菜单窗的“只更新内容”通道（帧明细数值 / 右键面板内容回显）。 */
+  ipcMain.on('menu:update', (event, p) => {
+    const ctx = ctxOfEvent(event);
+    if (!ctx || !hostAlive(ctx) || !p) return;
+    const mw = ctx.menuWin;
+    if (!mw || mw.isDestroyed() || !mw.isVisible()) return;
+    hostMenuSend(ctx, 'menu:update', p);
   });
 
-  /* 0.10 卡4：全屏浮层窗（chromeWin）状态栏上的点击/右键：
-     chrome 页坐标（1:1 DIP，相对 chromeWin 左上）→ 主窗 CSS 坐标（与 menu:open 的 union 同一口径）。 */
-  ipcMain.on('chrome:stat-menu', (_e, p) => {
+  /* 0.10 卡4：全屏浮层窗状态栏上的点击/右键：
+     chrome 页坐标（1:1 DIP，相对该宿主的 chromeWin 左上）→ 该宿主窗 CSS 坐标（与 menu:open 的 union 同一口径）。 */
+  ipcMain.on('chrome:stat-menu', (event, p) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx) || !p) return;
     noteOwnWindowInput('chrome-stat-click');   // 0.10 卡9：浮层状态栏点击/右键 → 立即复核
-    const w = win();
-    if (!w || !p) return;
-    try {
-      const zf = w.webContents.getZoomFactor() || 1;
-      const cb = w.getContentBounds();
-      const cw = (chromeWin && !chromeWin.isDestroyed()) ? chromeWin.getBounds() : cb;
-      const r = p.rect || { x: 0, y: 0, w: 0, h: 0 };
-      const rect = {
-        x: (cw.x + Number(r.x || 0) - cb.x) / zf,
-        y: (cw.y + Number(r.y || 0) - cb.y) / zf,
-        w: Number(r.w || 0) / zf,
-        h: Number(r.h || 0) / zf
-      };
-      w.webContents.send('chrome:stat-menu', { kind: p.kind, key: p.key, rect });
-    } catch (err) {}
+    const w = ctx.win;
+    const zf = w.webContents.getZoomFactor() || 1;
+    const cb = w.getContentBounds();
+    const cw = (ctx.chromeWin && !ctx.chromeWin.isDestroyed()) ? ctx.chromeWin.getBounds() : cb;
+    const r = p.rect || { x: 0, y: 0, w: 0, h: 0 };
+    const rect = {
+      x: (cw.x + Number(r.x || 0) - cb.x) / zf,
+      y: (cw.y + Number(r.y || 0) - cb.y) / zf,
+      w: Number(r.w || 0) / zf,
+      h: Number(r.h || 0) / zf
+    };
+    hostSend(ctx, 'chrome:stat-menu', { kind: p.kind, key: p.key, rect });
   });
 
-  // 菜单窗 → 主窗口：点击动作 / 控件改值（主窗口在原元素上 click()/派发事件复用逻辑）
-  ipcMain.on('menu:action', (_e, p) => {
+  // 菜单窗 → 本宿主窗口：点击动作 / 控件改值（宿主窗口在原元素上 click()/派发事件复用逻辑）
+  ipcMain.on('menu:action', (event, p) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return;
     noteOwnWindowInput('menu-action');   // 0.10 卡9：菜单窗点击 → 立即复核
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:action', p);
+    hostSend(ctx, 'menu:action', p);
   });
-  ipcMain.on('menu:control', (_e, p) => {
+  ipcMain.on('menu:control', (event, p) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return;
     noteOwnWindowInput('menu-control');  // 0.10 卡9：菜单窗控件变更 → 立即复核
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:control', p);
+    hostSend(ctx, 'menu:control', p);
   });
-  // 菜单窗里鼠标移出二级菜单：通知主窗口收起 S.menu2（不关闭整个菜单窗）
-  ipcMain.on('menu:hover-leave', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:hover-leave');
+  // 菜单窗里鼠标移出二级菜单：通知本宿主窗口收起 S.menu2（不关闭整个菜单窗）
+  ipcMain.on('menu:hover-leave', (event) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return;
+    hostSend(ctx, 'menu:hover-leave');
   });
-  // 菜单窗里按 Esc / 点空白：收起并通知主窗口清菜单状态
-  ipcMain.on('menu:close-request', () => {
-    hideMenuWindow();
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:closed');
+  // 菜单窗里按 Esc / 点空白：收起并通知本宿主窗口清菜单状态
+  ipcMain.on('menu:close-request', (event) => {
+    const ctx = ctxOfEvent(event);
+    if (!ctx) return;
+    hideMenuWindow(ctx);
+    hostSend(ctx, 'menu:closed');
   });
-  ipcMain.on('menu:ready', () => {
-    menuWinReady = true;
-    if (menuWinPending) {
-      const p = menuWinPending;
-      menuWinPending = null;
-      sendMenuShow(p);
+  ipcMain.on('menu:ready', (event) => {
+    const ctx = ctxOfEvent(event);
+    if (!ctx || !hostAlive(ctx)) return;
+    ctx.menuWinReady = true;
+    if (ctx.menuWinPending) {
+      const p = ctx.menuWinPending;
+      ctx.menuWinPending = null;
+      sendMenuShow(ctx, p);
     }
   });
 
   /* ---------- 0.2-14：界面缩放（页面只报百分比，这里改缩放比 + 客户区） ---------- */
-  ipcMain.handle('ui:set-scale', (_event, payload) => {
+  ipcMain.handle('ui:set-scale', (event, payload) => {
     const raw = payload && typeof payload === 'object' ? payload.scale : payload;
-    return applyUiScale(raw, 'slider');
+    return applyUiScale(raw, 'slider', ctxOfEvent(event));
   });
 
-  ipcMain.handle('ui:get-scale', () => {
-    const w = win();
-    if (!w) return { scale: uiScale, base: { width: UI_BASE_W, height: UI_BASE_H }, content: null, avail: uiScaleAvail(screen.getPrimaryDisplay()), tiers: UI_SCALE_TIERS.slice() };
+  ipcMain.handle('ui:get-scale', (event) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { scale: clampUiScale(UI_SCALE_MIN), base: { width: UI_BASE_W, height: UI_BASE_H }, content: null, avail: uiScaleAvail(screen.getPrimaryDisplay()), tiers: UI_SCALE_TIERS.slice() };
+    const w = ctx.win;
     const d = screen.getDisplayMatching(w.getBounds());
     const avail = uiScaleAvail(d);
     return {
-      scale: uiScale,
+      scale: ctx.uiScale,
       base: { width: UI_BASE_W, height: UI_BASE_H },
       content: w.getContentSize(),
       contentBounds: w.getContentBounds(),
@@ -3426,17 +3732,23 @@ function registerIpc() {
   });
 
   /* ---------- T05 阶段 C：串流画面挂进卡片 ---------- */
-  ipcMain.handle('render:mount', async (_event, opts = {}) => {
-    lastMountOpts = opts;
-    return doMount(opts);
+  ipcMain.handle('render:mount', async (event, opts = {}) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
+    const rawKey = opts.key || 'default';
+    const o = { ...opts, key: skey(ctx, rawKey), rawKey };
+    lastMountOpts = o;
+    return doMount(o);
   });
 
-  /* 0.7-E：会话浮层/设备页/设置页改画质后的真生效入口。
-     - 分辨率/帧率：写回设备记录后不弹确认直接自动重连（同一 key，复用 doMount 的 stopSession('remount') 通道）；
-     - 码率固定档/自定义：活动会话时先调主机配对 mTLS /bitrate 做会话内即时改码率；
-       主机明确不支持/失败或选「自动」时，退回自动重连并在日志写清「未做到会话内即时，改走重连」。
-     连续快速点选由 scheduleQualityApply 按 key 合并，以最后一次为准，不并发多次 /launch。 */
-  ipcMain.handle('render:quality-apply', async (_event, payload = {}) => scheduleQualityApply(payload || {}));
+  /* 0.7-E：会话浮层/设备页/设置页改画质后的真生效入口。 */
+  ipcMain.handle('render:quality-apply', async (event, payload = {}) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
+    const p = payload || {};
+    const rawKey = String(p.key || (p.opts && p.opts.key) || 'default');
+    return scheduleQualityApply({ ...p, key: skey(ctx, rawKey), rawKey });
+  });
 
   /** 0.7-C C4：虚拟屏能力状态从旧 /sml/vdd/status 改为读被控端 /displays（配对 mTLS）的 vdd 字段。
    *  每次调用现读，主进程不缓存、不把一次失败记死（界面只做短 TTL 去抖，每次连接 mount 还会再读一次）。 */
@@ -3503,20 +3815,26 @@ function registerIpc() {
 
   /** 手动重连：统一走 reconnectSession（自动流程复用同一函数，不复制两份）。
    *  手动点击会先取消正在跑的自动计时器，避免两个流程同时挂会话。 */
-  ipcMain.handle('render:reconnect', async (_event, payload = {}) => {
-    const key = (payload && payload.key) || 'default';
+  ipcMain.handle('render:reconnect', async (event, payload = {}) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
+    const key = skey(ctx, (payload && payload.key) || 'default');
     return reconnectSession(key, payload, { manual: true });
   });
 
   /** 重连中界面点「取消」：停掉自动退避计时器（正在飞的尝试回来后自行停手）。 */
-  ipcMain.handle('render:reconnect-cancel', (_event, payload = {}) => {
-    const key = (payload && payload.key) || 'default';
+  ipcMain.handle('render:reconnect-cancel', (event, payload = {}) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { ok: false };
+    const key = skey(ctx, (payload && payload.key) || 'default');
     return { ok: cancelAutoReconnect(key) };
   });
 
   async function doMount(opts = {}, attempt = 0) {
-    const w = win();
-    if (!w) return { ok: false, error: 'main window is gone' };
+    const key = opts.key || 'default';
+    const ctx = ctxOfKey(key);
+    if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
+    const w = ctx.win;
     if (!fs.existsSync(STREAM_EXE)) {
       appLog('ERROR', `render:mount 失败：smcore.exe 不存在 ${STREAM_EXE}`);
       return { ok: false, error: `smcore.exe not found: ${STREAM_EXE}` };
@@ -3528,14 +3846,14 @@ function registerIpc() {
     }
 
     // 同一个 key 重复挂载才需要等上一路收尾；别的 key 各自独立，互不影响（多屏并行靠这个）。
-    const key = opts.key || 'default';
     lastOptsByKey.set(key, { ...opts }); // 0.2-04：会话被摘掉后自动/手动重连仍有参数可用
     await stopSession(key, 'remount');
     // V0.1：设备内恒一路。渲染层切标签时会把上一路断掉，这里再兜一次，防止旧的还没收干净就并发
     // 去打主机（Sunshine 一个实例只接受一路，撞上去就是「还有应用没结束」）。
-    const others = [...sessions.keys()].filter((k) => k !== key);
+    // 0.11 卡2：只清理本宿主自己的其它会话（宿主内恒一路；不同宿主窗口互不影响）
+    const others = [...sessions.entries()].filter(([k, s]) => k !== key && s && s.ctx === ctx).map(([k]) => k);
     if (others.length) {
-      writeRenderLog(`mount(${key}) 先停掉其它会话: ${others.join(',')}`);
+      writeRenderLog(`mount(${key}) 先停掉同宿主其它会话: ${others.join(',')}`);
       await Promise.all(others.map((k) => stopSession(k, 'switch')));
     }
 
@@ -3886,6 +4204,8 @@ function registerIpc() {
     });
     const sess = {
       key,
+      rawKey: opts.rawKey || wireKey(key),
+      ctx,                // 0.11 卡2：本会话所属宿主窗口（菜单/浮层/通知都只回它）
       proc,
       logPath,
       logFd,
@@ -3948,9 +4268,9 @@ function registerIpc() {
         }
         // 0.6-B1：画面窗把真实点击递过来 → 页面收到等价鼠标事件（页面点击计数 +1）。
         const pm = /^uipage (down|up)$/.exec(line);
-        if (pm) pageClickAtCursor(pm[1] === 'down');
-        // 0.6.4-D：画面内左键按下 → Electron 侧 win.focus() 把宿主窗口拿回前台
-        if (/^uifocus down$/.test(line)) pageFocusHost();
+        if (pm) pageClickAtCursor(sess.ctx, pm[1] === 'down');
+        // 0.6.4-D：画面内左键按下 → Electron 侧 宿主窗口.focus() 把宿主窗口拿回前台
+        if (/^uifocus down$/.test(line)) pageFocusHost(sess.ctx);
         // 0.10 卡9：core 上报「当前前台 HWND 变化」（只在变化时打一行，例：FG hwnd=0x000590BC）
         const fgm = /^FG hwnd=0x([0-9A-Fa-f]+)$/.exec(line);
         if (fgm) onCoreForegroundHwnd(fgm[1]);
@@ -3964,9 +4284,7 @@ function registerIpc() {
           cancelAutoReconnect(key);
           const stopP = stopSession(key, 'user-stopfkey');
           writeRenderLog(`user-stop(${key}) EVT user-stop 收到：按用户主动停流处理（stopReason=user，不自动重连）`);
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('render:user-stop', { key });
-          }
+          hostSend(sess.ctx, 'render:user-stop', { key: sess.rawKey });
           Promise.resolve(stopP).catch(() => { /* 收尾失败不影响用户主动停流语义 */ });
         }
         // 0.6-B2：核心手柄列表变化（插入/拔出/多手柄切换）实时推给界面
@@ -4075,9 +4393,9 @@ function registerIpc() {
               await releaseHost(host);
               await doMount({ ...opts, key }, attempt + 1);
             }, 400);
-          } else if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('render:status', {
-              key,
+          } else if (hostAlive(sess.ctx)) {
+            hostSend(sess.ctx, 'render:status', {
+              key: sess.rawKey,
               connected: false,
               fatal: true,
               reason: '主机同一时刻只允许一路桌面串流，这一路没能启动'
@@ -4164,9 +4482,9 @@ function registerIpc() {
       // 0.2-04：意外退出先分类（自动重连 / 终态原因），被接管时不再推通用 exited 状态，
       // 避免渲染层旧弹窗和重连 UI 打架。
       const handled = handleUnexpectedExit(key, sess, code, tail);
-      if (!handled && mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('render:status', {
-          key, connected: false, exited: true, code,
+      if (!handled && hostAlive(sess.ctx)) {
+        hostSend(sess.ctx, 'render:status', {
+          key: sess.rawKey, connected: false, exited: true, code,
           // 0.3-36：no_session 也走「连接未建立」那条提示，把具体原因带给界面。
           reason: STREAM_EXIT_REASON_BY_CODE[code] || (initFail.detail === 'no_session' ? 'init_timeout' : ''),
           detail: initFail.detail,
@@ -4176,7 +4494,7 @@ function registerIpc() {
     });
     writeRenderLog(`mount(${key}) hwnd=${hwnd} slot=${JSON.stringify(slot)} pid=${proc.pid}`);
     writeRenderLog(`args(${key})=${args.join(' ')}`);
-    return { ok: true, hwnd, pid: proc.pid, key, bitrate, noAudio, share, codecNote };
+    return { ok: true, hwnd, pid: proc.pid, key: sess.rawKey, bitrate, noAudio, share, codecNote };
   }
 
   /* ---------- 0.7-E：画质三项真生效（设备级优先 + 会话中应用） ---------- */
@@ -4216,7 +4534,9 @@ function registerIpc() {
     const newValue = String(item.newValue === undefined ? '-' : item.newValue);
     const source = String(item.source || 'unknown');
     const priority = String(item.priority || '-');
-    const opts = (item.opts && typeof item.opts === 'object') ? item.opts : {};
+    const rawOpts = (item.opts && typeof item.opts === 'object') ? item.opts : {};
+    // 0.11 卡2：保留内部 key（含宿主前缀）与渲染层原始 key
+    const opts = { key, rawKey: item.rawKey || wireKey(key), ...rawOpts, key };
     const host = String(opts.host || process.env.SML_STREAM_HOST || '');
     const base = `QUALITY apply key=${key} type=${type} old=${oldValue} new=${newValue} source=${source} priority=${priority}`;
     const writeQ = (line) => { writeRenderLog(line); appLog('INFO', line); };
@@ -4350,8 +4670,11 @@ function registerIpc() {
     });
   }
 
-  ipcMain.handle('render:rect', (_event, payload) => {
-    const key = (payload && payload.key) || 'default';
+  ipcMain.handle('render:rect', (event, payload) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { ok: false };
+    const rawKey = (payload && payload.key) || 'default';
+    const key = skey(ctx, rawKey);
     const sess = sessions.get(key);
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
     // 渲染层每 100ms 发一次心跳：要么是 {x,y,w,h}，要么带调试信息的 {rect, css, dpr, inner}
@@ -4365,18 +4688,20 @@ function registerIpc() {
       const dpr = Number(payload.dpr) > 0 ? Number(payload.dpr) : 1;
       const r = payload.rect;
       if (r && Number(r.w) > 0 && Number(r.h) > 0) {
-        chromeSlots.set(key, { x:Number(r.x) / dpr, y:Number(r.y) / dpr, w:Number(r.w) / dpr, h:Number(r.h) / dpr });
-        if (chromeWin && !chromeWin.isDestroyed() && chromeWin.isVisible() &&
-            chromePosMode === 'slot' && key === chromeSlotKeyCur) {
-          const b = chromeSlotBounds(key);
-          if (b) setChromeBounds(chromeWin, b);
+        ctx.chromeSlots.set(rawKey, { x:Number(r.x) / dpr, y:Number(r.y) / dpr, w:Number(r.w) / dpr, h:Number(r.h) / dpr });
+        const cw = ctx.chromeWin;
+        if (cw && !cw.isDestroyed() && cw.isVisible() &&
+            ctx.chromePosMode === 'slot' && rawKey === ctx.chromeSlotKeyCur) {
+          const b = chromeSlotBounds(ctx, rawKey);
+          if (b) setChromeBounds(cw, b);
         }
       }
-      // 实时回显给验收脚本：带时间戳，脚本只认 100ms 内的那条
+      // 实时回显给验收脚本：带时间戳，脚本只认 100ms 内的那条（hwnd 取本会话宿主窗）
+      const hostHwndNow = hostAlive(ctx) ? hwndToHex(ctx.win.getNativeWindowHandle()) : renderHostHwnd;
       try {
         fs.writeFileSync(
           RENDER_PROBE_FILE,
-          JSON.stringify({ t: Date.now(), ...payload, hwnd: renderHostHwnd })
+          JSON.stringify({ t: Date.now(), ...payload, hwnd: hostHwndNow })
         );
       } catch (err) {
         writeRenderLog(`probe write failed: ${err.message}`);
@@ -4389,8 +4714,10 @@ function registerIpc() {
    * 主进程据此决定：全屏时命中条件不弹、只留 hintPending（且不消耗 120 秒冷却）；
    * 退出全屏时把 pending 清掉并记一次提示时间，保证同一会话只补显示一次，不会连弹。
    * 这个通道只影响提示，绝不动码率/会话。 */
-  ipcMain.on('render:hint-fullscreen', (_event, payload) => {
-    const key = (payload && payload.key) || '';
+  ipcMain.on('render:hint-fullscreen', (event, payload) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return;
+    const key = skey(ctx, (payload && payload.key) || '');
     const sess = key ? sessions.get(key) : null;
     if (!sess) return;
     const full = !!payload.full;
@@ -4401,9 +4728,11 @@ function registerIpc() {
     }
   });
 
-  ipcMain.on('render:hover', (_event, payload) => {
+  ipcMain.on('render:hover', (event, payload) => {
     // 悬停判定已改由 C++ 自己算（GetCursorPos + 镜头矩形），这个通道只为兼容旧页面保留。
-    const key = (payload && payload.key) || 'default';
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return;
+    const key = skey(ctx, (payload && payload.key) || 'default');
     const sess = sessions.get(key);
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return;
     const on = typeof payload === 'object' ? !!payload.on : !!payload;
@@ -4411,15 +4740,19 @@ function registerIpc() {
   });
 
   // 0.2-03：界面点画面 → 锁定/解锁相对鼠标。invoke 返 {ok}，会话没了就 false，界面静默。
-  ipcMain.handle('render:lock', (_event, payload) => {
-    const key = (payload && payload.key) || 'default';
+  ipcMain.handle('render:lock', (event, payload) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { ok: false };
+    const key = skey(ctx, (payload && payload.key) || 'default');
     return { ok: setLock(key, !!(payload && payload.on)) };
   });
 
   // 0.2-11 仅观看：smcore 收到 watch 1 就一个输入包都不发（画面照收）。
   // 键/鼠标按下的状态由 core 自己补松，主进程不下场猜。
-  ipcMain.handle('render:watch', (_event, payload) => {
-    const key = (payload && payload.key) || 'default';
+  ipcMain.handle('render:watch', (event, payload) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { ok: false };
+    const key = skey(ctx, (payload && payload.key) || 'default');
     const sess = sessions.get(key);
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
     const on = !!(payload && payload.on);
@@ -4428,34 +4761,37 @@ function registerIpc() {
   });
 
   // 0.10 卡5：菜单闸（menugate 1/0）。与 render:watch 的仅观看位独立并存，互不覆盖；
-  // 置顶菜单开/关时由渲染层发，core 在闸内拦截输入并只上报首击左键 UIMENU down。
-  ipcMain.handle('render:menugate', (_event, payload) => {
-    const key = (payload && payload.key) || 'default';
+  // 0.11 卡2：按发起宿主取自己的会话（命令仍写到该宿主 core 会话的 stdin，核心 gate 粒度不变）。
+  ipcMain.handle('render:menugate', (event, payload) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { ok: false };
+    const rawKey = (payload && payload.key) || 'default';
+    const key = skey(ctx, rawKey);
     const sess = sessions.get(key);
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
     const on = !!(payload && payload.on);
     try { sess.proc.stdin.write(on ? 'menugate 1\n' : 'menugate 0\n'); } catch { /* 管道已关，忽略 */ }
-    writeRenderLog(`MENUGATE key=${key} on=${on ? 1 : 0}`);
+    writeRenderLog(`MENUGATE key=${key} host=${ctx.id} on=${on ? 1 : 0}`);
     return { ok: true };
   });
 
-  /* 0.6-B2：仅测试环境（SML_GP_TEST=1）使用的虚拟手柄取证通道。
-     把 gpvirt 命令原样写入当前会话的 core stdin；正常启动/安装版不会注册可用通道。
-     0.6-C：测试专用 gp_pause 钩子已拆除，本通道只接受 gpvirt 命令。 */
+  /* 0.6-B2：仅测试环境（SML_GP_TEST=1）使用的虚拟手柄取证通道。 */
   ipcMain.handle('render:pads-get', () => lastPads);
-  ipcMain.handle('render:gptest', (_event, payload) => {
+  ipcMain.handle('render:gptest', (event, payload) => {
     if (process.env.SML_GP_TEST !== '1') return { ok: false, error: 'disabled' };
     const line = String((payload && payload.line) || '').trim();
     if (!/^gpvirt /.test(line)) return { ok: false, error: 'bad command' };
-    const key = (payload && payload.key) || '';
-    let sess = key ? sessions.get(key) : null;
+    const ctx = ctxOfEvent(event);
+    const rawKey = (payload && payload.key) || '';
+    let sess = (ctx && rawKey) ? sessions.get(skey(ctx, rawKey)) : null;
+    if (!sess && ctx) sess = [...sessions.values()].find((s) => s.ctx === ctx) || null;
     if (!sess) sess = sessions.values().next().value;
     if (!sess || !sess.proc || !sess.proc.stdin || !sess.proc.stdin.writable) {
       return { ok: false, error: 'no session' };
     }
     try { sess.proc.stdin.write(line + '\n'); } catch (e) { return { ok: false, error: String(e) }; }
     writeRenderLog(`GP_TEST key=${sess.key} line=${line}`);
-    return { ok: true, key: sess.key };
+    return { ok: true, key: sess.rawKey || wireKey(sess.key) };
   });
 
   /* ---------- 0.2-11：控制权与“被删除” ----------
@@ -4481,8 +4817,10 @@ function registerIpc() {
     return { queued: requestProbe(id, String(body.why || 'event')) };
   });
 
-  ipcMain.handle('render:unmount', async (_event, info) => {
-    const key = (info && info.key) || 'default';
+  ipcMain.handle('render:unmount', async (event, info) => {
+    const ctx = ctxOfEvent(event);
+    if (!hostAlive(ctx)) return { ok: false, remain: sessions.size };
+    const key = skey(ctx, (info && info.key) || 'default');
     // T07: 卸载等于断流，把触发点和视图状态落到文件里（主进程 console 平时没人收）。
     try {
       fs.appendFileSync(
@@ -5425,9 +5763,7 @@ function decayRevokedDevices(source = 'sync') {
 
 /** 只更新一行：渲染层收到后做行级 DOM 修改，不整页 render、不 toast。 */
 function pushPeerStatus(id, status, changed) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('devices:peer', { id, status, changed: !!changed, at: Date.now() });
-  }
+  broadcastHosts('devices:peer', { id, status, changed: !!changed, at: Date.now() });
 }
 
 /* ---------- 0.2-28 T2.1：启动迁移 ----------
@@ -5833,6 +6169,7 @@ if (!app.requestSingleInstanceLock()) {
     ensureLocalIdentity();
     startLoopLagProbe();
     registerIpc();
+    registerDevHostIpc();   // 0.11 卡2：仅未打包 + SML_DEV_HOST2=1 时注册测试第二宿主入口
     hostManager = new HostManager({ app, configStore });
     registerHostIpc();
     /* 0.2-28：启动先做一轮状态迁移 + 衰减。

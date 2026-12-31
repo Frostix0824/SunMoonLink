@@ -1,0 +1,17 @@
+0.11-A / 卡 2 B14 真机输入读数（A 机 PC-20260803HECV，探针窗口 CARD11 INPUT TARGET，日志 C:\card11_input.log）
+- 初始（探针重启清空日志后，FROSTIX 起流前）：logLines=2，仅 window-shown（2027-01-01T01:13:27.682）
+- 菜单打开时在客户端画面真实点击（N 侧 SendInput click 1280,763）：
+  - 客户端日志：MENUOPEN host=main → UIMENU down -> render:uimenu-down → MENUGATE key=tab1 host=main on=0；菜单收起（S.menu=false）
+  - 该次点击被菜单闸吞掉：A 探针无新增 mouse-down
+- 菜单收起后再点同位置（N 侧 SendInput click 1280,763）：
+  - 客户端日志：PAGE input mouseDown host=main x=600 y=470 (screen 1280,763)
+  - A 探针读数（状态文件 C:\card11_state_after_b14_pair.json）：logLines=3，新增 `01:13:42.074 mouse-down screen=(1282,721) count=1`
+- 连续开关菜单 20 次（toggle20.js：20 opens / 20 closes；客户端 t07-render.log 新增 40 行 MENUGATE on=1/0 成对交替，见 05_b14_toggle20_gate_lines.txt）
+- 20 次开关后：N 侧真实点击 1280,763 → A 探针新增 `01:14:15.275 mouse-down screen=(1282,721) count=2`
+- 20 次开关后：N 侧发送键盘按键 A（VK 0x41，SendInput/keybd_event）→ A 探针新增 `01:14:41.414 key-down code=A count=1`
+- 最终（状态文件 C:\card11_state_after_toggle20_input.json，键鼠完成后读取）：logLines=5
+  1) 2027-01-01T01:13:27.682 window-shown
+  2) 2027-01-01T01:13:42.074 mouse-down screen=(1282,721) count=1
+  3) 2027-01-01T01:14:15.275 mouse-down screen=(1282,721) count=2
+  4) 2027-01-01T01:14:41.414 key-down code=A count=1
+（说明：A 机与 FROSTIX 存在约 10s 时钟差，按客户端日志事件顺序对应；N 侧注入脚本为 0.10-evidence/card5/scripts/c5input.ps1 与本目录 scripts/c11key.ps1）
