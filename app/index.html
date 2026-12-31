@@ -3352,6 +3352,8 @@ function syncChrome(){
     name: txt('rName') || '当前会话',
     mode: txt('rMode') || '',
     time: txt('rTime') || '00:00:00',
+    /* 0.10 卡3：全屏状态栏帧率（与 #rFps 同一份 1 秒字段） */
+    fps: curFpsText(),
     // 0.6.4-B：画面内本机箭头应隐藏时，浮层窗把自身 CSS 光标设为 none（不再把系统光标换回箭头）
     hideCursor: !!(curS && curS.hud && curS.hud.hide)
   }).catch(()=>{});
@@ -4274,11 +4276,32 @@ function paintStats(){
    · mg/mx 无样本（-1，例如 AV1 一个 AU 都没数出来）显示「—（统计不可用）」，绝不显示 0。
    · 这份统计只进显示：不改选档、不改码率、不改帧率，也不触发任何自动动作。 */
 const MERGE_MARK_RATIO = 0.30;
+/* 0.10 卡3：统计刷新节拍单一参数（默认 1 秒）。状态栏帧率走 core 的 1 秒窗口；卡 4 的右键面板
+   把 1/2/5/10 秒做成可选时只改这一处，全仓不再散写周期数字。 */
+const STAT_REFRESH_MS = 1000;
 function curFrames(){
   const t = curTab();
   if(!t) return null;
   const s = typeof sessOf==='function' ? sessOf(t.id) : null;
   return (s && s.frames) ? s.frames : null;
+}
+/* 0.10 卡3：1 秒窗口帧率（只展示）。
+   口径：帧率 = 该窗口解码出帧数 ÷ 窗口秒数；静止桌面偏低属正常（不做平滑/滤波/四舍五入夸大）。
+   数据来自主进程 render:status 的 win1s/dec1s/lost1s/mg1s/mx1s（core 独立一行 VSTAT1）。 */
+function curFrames1s(){
+  const t = curTab();
+  if(!t) return null;
+  const s = typeof sessOf==='function' ? sessOf(t.id) : null;
+  const d = s && s.stat1s;
+  if(!d) return null;
+  const win = Number(d.win) > 0 ? Number(d.win) : STAT_REFRESH_MS;
+  const dec = Number(d.dec);
+  if(!Number.isFinite(dec) || dec < 0) return null;
+  return { win, dec, fps: Number(((dec * 1000) / win).toFixed(1)), lost: d.lost, mg: d.mg, mx: d.mx };
+}
+function curFpsText(){
+  const f1 = curFrames1s();
+  return (f1 && typeof f1.fps === 'number') ? `${f1.fps} fps` : '— fps';
 }
 function frNumText(v){ return (v === null || v === undefined) ? '—' : String(v); }
 function framesSummary(f){
@@ -4290,12 +4313,17 @@ function framesSummary(f){
 }
 function paintFrames(){
   const f = curFrames();
-  const fpsText = (f && typeof f.fps === 'number') ? `${f.fps} fps` : '— fps';
+  const f1 = curFrames1s();
+  /* 0.10 卡3：状态栏「帧率」改由 1 秒字段驱动（每秒一变）；10 秒口径的帧数/帧合并仍走 f（frames）不动。 */
+  const fpsText = curFpsText();
   ['rFps','fFps'].forEach(id=>{
     const el=document.getElementById(id);
     if(!el) return;
     el.textContent = fpsText;
-    el.title = f ? ('有效刷新 fps（解码出帧 / 窗口）· ' + framesSummary(f)) : '有效刷新 fps（core 每 10 秒一行 VSTAT，还没出样本）';
+    el.title = f1
+      ? (`解码帧率 ${f1.fps} fps（窗口 ${(f1.win / 1000).toFixed(0)} 秒，解码 ${f1.dec} 帧）· 口径：解码出帧数 ÷ 窗口秒数，静止桌面偏低属正常`
+         + (f ? ' · ' + framesSummary(f) : ''))
+      : `解码帧率（core 每 ${STAT_REFRESH_MS / 1000} 秒一行 VSTAT1，还没出样本）`;
   });
   const mark = !!(f && f.mergeRatio !== null && f.mergeRatio !== undefined && f.mergeRatio >= MERGE_MARK_RATIO);
   ['rMerge','fMerge'].forEach(id=>{
@@ -7591,6 +7619,10 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
     }
     /* 0.3-17：这一路最新的统计窗口（只做展示；没有任何分支拿它改参数） */
     if(st.frames){ s.frames = st.frames; bandWarnCheck(s); }
+    /* 0.10 卡3：1 秒粒度界面统计（状态栏帧率用；只存不用来做任何判断） */
+    if(st.dec1s !== undefined){
+      s.stat1s = { win: st.win1s, dec: st.dec1s, lost: st.lost1s, mg: st.mg1s, mx: st.mx1s };
+    }
     paintFrames();
     const isActive = !!curTab() && curTab().id === s.tabId;
     // 暂停：链路抖动，画面还没回来。输入已停发但没补松（按住的键保持按着），先别说"断开"。

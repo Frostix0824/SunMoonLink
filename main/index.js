@@ -1537,6 +1537,15 @@ function startStatusWatch(key) {
         /* 0.3-17：带上本路最新一个统计窗口的帧数，只给界面展示（界面不拿它做任何决策）。
            没有窗口（刚连上/一行 VSTAT 都还没出）时不给，界面显示「—」。 */
         if (cur.frames) status.frames = cur.frames;
+        /* 0.10 卡3：1 秒粒度界面统计（状态栏帧率用，只展示）。来自 core 的独立一行 VSTAT1，
+           与上面 10 秒口径的 status.frames 完全分开；没有 1 秒样本时不给这几个字段。 */
+        if (cur.frames1s) {
+          status.win1s = cur.frames1s.win;
+          status.dec1s = cur.frames1s.dec;
+          status.lost1s = cur.frames1s.lost;
+          status.mg1s = cur.frames1s.mg;
+          status.mx1s = cur.frames1s.mx;
+        }
         // 0.2-04：心跳终止 / 主机终止码在这里触发自动流程（进程可能还挂着，
         // 由重连流程 stopSession 收掉旧进程）。信号处理在去重之前，避免漏触发。
         handleSessionSignals(key, cur, status);
@@ -3546,6 +3555,21 @@ function registerIpc() {
           sess.frames = framesOfRow(row);
           // 0.3-15：超发提示只看这条窗口的受损率，只决定要不要提示，绝不改码率。
           noteVstatDamage(sess, row);
+        }
+        // 0.10 卡3：1 秒粒度界面统计行（独立于 10 秒 VSTAT：行首 VSTAT1、字段不同）。
+        // 上面的 10 秒解析是 /^VSTAT recv=/（VSTAT 后必须紧跟空格），VSTAT1 行不会匹配、不会污染 frames/vstats。
+        // 这里只存给状态栏帧率用，绝不进选档、码率、历史、半窗判定。
+        const v1 = /^VSTAT1 win=(\d+) dec=(-?\d+) lost=(-?\d+) mg=(-?\d+) mx=(-?\d+) t=(\d+)/.exec(line);
+        if (v1) {
+          sess.frames1s = {
+            win: Number(v1[1]),
+            dec: Number(v1[2]),
+            lost: Number(v1[3]),
+            mg: Number(v1[4]),
+            mx: Number(v1[5]),
+            t: Number(v1[6]),
+            at: Date.now()
+          };
         }
         // 0.2-03 / 0.6.2-D2：锁定态只认 core 自己打印的行（stdin 确认 / 进入·退出锁定 / 失焦 / 5s 统计行），
         // 主进程不根据"我发过 lock"自己猜——Ctrl+Alt+Enter、切档、失焦都是 core 侧先改锁定状态。

@@ -73,6 +73,9 @@
   <span class="k" id="cMode">—</span>
   <span class="sep"></span>
   <span id="cTime" style="font-variant-numeric:tabular-nums">00:00:00</span>
+  <!-- 0.10 卡3：全屏状态栏补帧率一项（取同一份 1 秒字段，插在时间之后；其余四项不动） -->
+  <span class="sep"></span>
+  <span id="cFps" style="color:#8fd8ff">— fps</span>
 </div>
 <div class="rball" id="cball">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -148,6 +151,7 @@
     document.getElementById('cName').textContent = s.name || '—';
     document.getElementById('cMode').textContent = s.mode || '—';
     document.getElementById('cTime').textContent = s.time || '00:00:00';
+    document.getElementById('cFps').textContent = s.fps || '— fps';
     if(last.stat === null && s.statFull){
       last.stat = { x: Math.round((window.innerWidth - (statEl.offsetWidth || 320)) / 2), y: 14 };
     }
