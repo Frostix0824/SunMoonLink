@@ -66,6 +66,22 @@ static long long NowUs() {
                std::chrono::steady_clock::now() - g_t0).count();
 }
 static std::atomic<bool> g_quit{false};
+/* 0.10 卡9：前台窗口 HWND 变化上报线程。主进程据此判断「当前前台是不是本进程的 Electron 窗口」，
+   不再把 BrowserWindow.getFocusedWindow() 返回 null 当成「切到别人家了」（全屏串流中 null 是常态）。
+   只在 HWND 变化时打一行 `FG hwnd=0x........`，不刷屏；查询节拍 10ms（要求 ≤200ms）。 */
+static std::atomic<bool> g_fgWatchStarted{false};
+static void ForegroundWatchLoop() {
+    HWND last = (HWND)(uintptr_t)1;  // 哨兵：保证首拍必打一行当前前台 HWND
+    while (!g_quit.load()) {
+        HWND fg = GetForegroundWindow();
+        if (fg != last) {
+            last = fg;
+            std::printf("FG hwnd=0x%08llX\n", (unsigned long long)(uintptr_t)fg);
+            std::fflush(stdout);
+        }
+        Sleep(10);
+    }
+}
 static std::atomic<long long> g_videoFrames{0};
 static std::atomic<long long> g_videoBytes{0};
 static std::atomic<bool> g_connected{false};
@@ -4758,6 +4774,10 @@ int main(int argc, char** argv) {
     }
     std::thread ipc(IpcReader, &embed);
     ipc.detach();
+    if (!g_fgWatchStarted.exchange(true)) {
+        std::thread fgWatch(ForegroundWatchLoop);
+        fgWatch.detach();
+    }
 
     // Optional: write our own log to a file. Needed when the launcher cannot redirect stdout
     // (a console-attached run that must still receive a real Ctrl+C).

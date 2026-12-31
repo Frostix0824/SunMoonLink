@@ -186,18 +186,18 @@ let chromeCursorPoll = 0;
 /* 0.10-A 卡2：主窗 move/resize 时跟随重定位（registerIpc 里赋真实实现） */
 let repositionChromeSlot = () => {};
 
-/* ---------- 0.10 卡7：置顶/浮层的统一判据——只看「当前前台是不是本进程的自有窗口」 ----------
-   以前只有 mainWindow 的 blur 里顺手处理 menuWin，且「焦点刚进了菜单窗」时故意跳过；结果
-   「先从菜单点一下、再从菜单点别的软件」没有人再接一次取消置顶；chromeWin（screen-saver 置顶）
-   切走后更是完全没处理（只有 chrome:sync want=false 才 hide）。
-   现在全部收口到唯一入口 refreshTopmostByForeground()：
-   · 判据：BrowserWindow.getFocusedWindow() —— null = 前台已不在我们这边；等于主窗或 menuWin = 还在我们手里。
-     chromeWin 是 focusable:false，永远不会成为前台窗，只跟判定结果降级/恢复。
-   · 事件驱动：所有可聚焦的自有窗口（mainWindow、menuWin）挂同一条失焦处理：blur 当场按同一判据判一次并让位
-     （必须同步，赶在新前台被系统抬升之前），随后 90ms 再复核一次兜住焦点悬空；focus 立即复核；主窗↔菜单窗互点时
-     判据为 ours，不动手。
-   · 兜底巡检：500ms 低频；只在「前台已让位待恢复 / 菜单窗可见 / 浮层窗可见」时才真正查，其余时刻直接返回。
-   · 定时器在窗口全销毁（mainWindow closed）与退出流程（before-quit / will-quit）里清掉。 */
+/* ---------- 0.10 卡9：置顶/浮层的统一判据——当前前台 HWND 是否属于本进程的自有窗口 ----------
+   卡7 用 BrowserWindow.getFocusedWindow()，把返回 null 直接当「前台不在我们这边」；
+   但真全屏串流中 null 是常态（浮层窗 focusable:false，画面是 core 原生窗不取 Electron 焦点），
+   不是「别人家」。现在改成真事实：core 每 10ms 查 GetForegroundWindow()，只在变化时打一行
+   `FG hwnd=0x........`；主进程拿这个 HWND 与 main/menu/chrome 三个自有窗 HWND 比对：
+     · 命中任一 → ours（置顶保持/恢复）；
+     · 一个都不命中 → away（同步降级：blur 里当场做 + 先摘 menuWin owner 再降级，两条沿用卡7）；
+     · 前台 HWND=0（短暂为空）→ 不算别人家，不翻转（等下一拍）；
+     · 尚未收到过 FG 行（未串流/老 core）→ 退回卡7 的 getFocusedWindow() 判据。
+   恢复路径：FG 行变回自有 HWND 即恢复；另外在自家窗口发生鼠标按下（core 既有 uipage/uifocus/UIMENU
+   行 + 浮层/菜单既有 IPC 入口）也立即判一次（双保险，复用既有输入事件通道，不新造通道）。
+   保留卡7：blur 同步判一次 + 90ms 复核、500ms 仅必要时兜底巡检、每次翻转一行日志（含前台 HWND）。 */
 const TOPMOST_BLUR_RECHECK_MS = 90;   // blur 后的短延迟复核（毫秒）
 const TOPMOST_PATROL_MS = 500;        // 兜底巡检间隔（毫秒）
 let topmostOwnedNow = true;           // 最近一次判定：true=前台在我们手里（置顶生效）/ false=已让位
@@ -208,6 +208,9 @@ let mainTopmostBeforeYield = null;    // 让位前主窗自己的置顶位：nul
 let topmostRestoring = false;         // 正在恢复 chrome（重 sync）时不让 chrome:sync 回调再进判定
 let resyncChromeAfterRestore = null;  // registerIpc 内赋值：前台回来后按最近一次 chrome:sync 重下一遍
 let menuDetachedForYield = false;     // 让位时把 menuWin 从主窗 owner 上摘下过（见 refreshTopmostByForeground 让位分支）
+let topmostFgKnown = false;           // 已收到过 core 的 FG 行（卡9）
+let topmostFgHwnd = null;             // 最近一次 core 上报的前台 HWND（BigInt）（卡9）
+let topmostFgHex = 'none';            // 最近一次 core 上报的前台 HWND（日志用十六进制串）
 
 function ownWindowAlive(w) {
   return !!w && !w.isDestroyed();
@@ -221,6 +224,66 @@ function topmostFgTag(fw) {
   return 'other';
 }
 
+/* 0.10 卡9：取自有窗口的 HWND（BigInt）；窗口不存在/已销毁返回 null */
+function ownWindowHwndBig(w) {
+  if (!ownWindowAlive(w)) return null;
+  try { return BigInt(hwndToHex(w.getNativeWindowHandle())); } catch { return null; }
+}
+
+/* 把一个前台 HWND 归到 main/menu/chrome/other：三个自有窗任一命中即算 ours */
+function ownHwndTagOf(h) {
+  if (h === null || h === undefined) return 'none';
+  const hm = ownWindowHwndBig(mainWindow);
+  if (hm !== null && h === hm) return 'main';
+  const hmenu = ownWindowHwndBig(menuWin);
+  if (hmenu !== null && h === hmenu) return 'menu';
+  const hch = ownWindowHwndBig(chromeWin);
+  if (hch !== null && h === hch) return 'chrome';
+  return 'other';
+}
+
+/* 0.10 卡9：判定当前事实。优先用 core 上报的前台 HWND（真事实）；没收到过 FG 行才退回卡7 的 Electron 焦点。 */
+function topmostForegroundFact() {
+  if (topmostFgKnown) {
+    if (topmostFgHwnd === null || topmostFgHwnd === 0n) {
+      return { hold: true, ours: topmostOwnedNow, tag: 'none', hwnd: topmostFgHex };
+    }
+    const tag = ownHwndTagOf(topmostFgHwnd);
+    return { hold: false, ours: tag !== 'other', tag, hwnd: topmostFgHex };
+  }
+  const fw = BrowserWindow.getFocusedWindow();
+  const tag = topmostFgTag(fw);
+  return { hold: false, ours: tag === 'main' || tag === 'menu' || tag === 'chrome', tag, hwnd: 'n/a' };
+}
+
+function topmostStateTag(v) {
+  return v === true ? 'ours' : v === false ? 'away' : 'init';
+}
+
+/* core stdout 的 `FG hwnd=0x........` 行入口（core 只在变化时打；这里再兜一道只认变化）。 */
+function onCoreForegroundHwnd(hexStr) {
+  let h;
+  try { h = BigInt('0x' + String(hexStr || '')); } catch { return; }
+  if (topmostFgKnown && h === topmostFgHwnd) return;
+  topmostFgKnown = true;
+  topmostFgHwnd = h;
+  topmostFgHex = '0x' + h.toString(16).toUpperCase();
+  refreshTopmostByForeground('fg');
+}
+
+function resetTopmostFgFact() {
+  topmostFgKnown = false;
+  topmostFgHwnd = null;
+  topmostFgHex = 'none';
+}
+
+/* 0.10 卡9 双保险：自家窗口上发生鼠标按下（复用既有输入事件通道，不新造通道）→ 立即按前台 HWND 事实判一次。
+   这里只「提前触发判定」，判据仍严格用前台 HWND 事实（点自家可聚焦窗后 core 侧 SetForegroundWindow 成功，
+   FG 行会变成本进程 HWND；浮层不可聚焦小件不抢前台，FG 事实保持 ours）。 */
+function noteOwnWindowInput(tag) {
+  return refreshTopmostByForeground('owninput:' + tag);
+}
+
 /* 撤置顶 / 恢复 成对执行，且按各窗实际状态幂等执行（重复巡检不会重复动手）：
    切走：menuWin 走既有 hideMenuWindow() 收起，并沿用既有 render:menu-blur 通知渲染层清菜单态/复位菜单闸；
          chromeWin 只取消置顶、保留可见（不 hide，避开「隐藏再显示偶发不重绘」的老坑）；
@@ -230,8 +293,16 @@ function topmostFgTag(fw) {
 function refreshTopmostByForeground(trigger) {
   const m = ownWindowAlive(mainWindow) ? mainWindow : null;
   if (!m) return null;
-  const fw = BrowserWindow.getFocusedWindow();
-  const ours = !!fw && (fw === m || (ownWindowAlive(menuWin) && fw === menuWin));
+  const v = topmostForegroundFact();
+  if (v.hold) {
+    // 0.10 卡9：前台 HWND 短暂为空（0x0）不是「切到别人家」——不翻转状态，只留一行事实。
+    if (trigger === 'fg') {
+      writeRenderLog(`TOPMOST hold trigger=${trigger} fgHwnd=${v.hwnd} verdict=hold`
+        + ` state=${topmostStateTag(topmostOwnedNow)}->${topmostStateTag(topmostOwnedNow)} (前台为空不算别人家)`);
+    }
+    return { ours: topmostOwnedNow, fg: 'none', hold: true, changed: false, actions: [] };
+  }
+  const ours = v.ours;
   const prev = topmostOwnedNow;
   const actions = [];
   if (ours) {
@@ -307,18 +378,19 @@ function refreshTopmostByForeground(trigger) {
     }
   }
   const changed = prev !== topmostOwnedNow;
-  // 巡检是 500ms 一次：只在判定翻转或真的动了窗口时才留一行，其余时刻不刷日志
-  if (trigger === 'patrol' && !changed && !actions.length) return { ours, fg: topmostFgTag(fw), changed, actions };
-  const st = (v) => (v === true ? 'ours' : v === false ? 'away' : 'init');
-  writeRenderLog(`TOPMOST verdict=${ours ? 'ours' : 'away'} trigger=${trigger} fg=${topmostFgTag(fw)}`
-    + ` state=${st(prev)}->${st(topmostOwnedNow)}`
+  // 巡检 500ms / 自家输入复核：只在判定翻转或真的动了窗口时才留一行，其余时刻不刷日志。
+  // fg 行由 core 只在 HWND 变化时打，每次变化都留一行读数（含前台 HWND 与判定结果）。
+  const quiet = trigger === 'patrol' || trigger.startsWith('owninput:');
+  if (quiet && !changed && !actions.length) return { ours, fg: v.tag, changed, actions };
+  writeRenderLog(`TOPMOST verdict=${ours ? 'ours' : 'away'} trigger=${trigger} fg=${v.tag} fgHwnd=${v.hwnd}`
+    + ` state=${topmostStateTag(prev)}->${topmostStateTag(topmostOwnedNow)}`
     + ` menuVis=${ownWindowAlive(menuWin) && menuWin.isVisible() ? 1 : 0}`
     + ` chromeVis=${ownWindowAlive(chromeWin) && chromeWin.isVisible() ? 1 : 0}`
     + ` chromeTop=${ownWindowAlive(chromeWin) && chromeWin.isAlwaysOnTop() ? 1 : 0}`
     + ` mainTop=${m.isAlwaysOnTop() ? 1 : 0}`
     + ` actions=${actions.join('+') || 'none'}`
     + (trigger === 'patrol' ? ` patrolTicks=${topmostPatrolTicks}` : ''));
-  return { ours, fg: topmostFgTag(fw), changed, actions };
+  return { ours, fg: v.tag, changed, actions };
 }
 
 /* 失焦处理（所有可聚焦的自有窗共用；chromeWin 是 focusable:false，不挂）：
@@ -1849,6 +1921,8 @@ function pageClickAtCursor(down) {
     if (down) {
       mainWindow.focus();
       writeRenderLog(`PAGE focus down focused=${mainWindow.isFocused()}`);
+      // 0.10 卡9：画面（core overlay，属自家 UI）左键按下 = 自家窗口输入，立即判一次置顶事实
+      noteOwnWindowInput('uipage-down');
     }
     const wc = mainWindow.webContents;
     const b = mainWindow.getContentBounds();
@@ -1869,6 +1943,8 @@ function pageFocusHost() {
   try {
     mainWindow.focus();
     writeRenderLog(`PAGE focus host (uifocus) focused=${mainWindow.isFocused()}`);
+    // 0.10 卡9：画面内左键按下（core 已在 WM_MOUSEACTIVATE 把宿主窗拿回前台）→ 立即判一次
+    noteOwnWindowInput('uifocus-down');
   } catch (e) {
     writeRenderLog(`PAGE focus host error: ${e && e.message}`);
   }
@@ -1893,6 +1969,8 @@ function onMenuFirstDown(sess) {
     }
   } catch { /* 取不到几何就照常转发 */ }
   writeRenderLog(`UIMENU down key=${key} -> render:uimenu-down`);
+  // 0.10 卡9：菜单闸内首击左键也发生在自家画面窗上 → 立即判一次（双保险）
+  noteOwnWindowInput('uimenu-down');
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('render:uimenu-down', { key });
 }
 
@@ -2050,6 +2128,8 @@ function stopSession(key, reason, graceMs = 6000) {
      所以摘表之前补一次落历史；exit 那条路仍然只对自己的会话生效，不会重复记。 */
   recordBwHistory(s);
   sessions.delete(key);
+  // 0.10 卡9：没有活动会话（没有 core 上报 FG 行）时退回 Electron 焦点判据
+  if (sessions.size === 0) resetTopmostFgFact();
   if (s.statusTimer) clearInterval(s.statusTimer);
   // 0.2-23：会话一停，AV1 判死计时器立刻作废，别在停了之后再触发第二次
   if (s.av1Timer) { clearTimeout(s.av1Timer); s.av1Timer = null; }
@@ -2634,6 +2714,7 @@ function createMainWindow() {
     topmostOwnedNow = true;
     mainTopmostBeforeYield = null;
     menuDetachedForYield = false;
+    resetTopmostFgFact();
     if (menuWin && !menuWin.isDestroyed()) menuWin.destroy();
     menuWin = null;
     if (chromeWin && !chromeWin.isDestroyed()) chromeWin.destroy();
@@ -3105,11 +3186,13 @@ function registerIpc() {
 
   /* 0.10-A 卡2：中央提示框里的「重试」按钮被点 → 转发回主窗口走原 videoReconnect() */
   ipcMain.on('chrome:prompt-action', (_event, action) => {
+    noteOwnWindowInput('chrome-prompt');   // 0.10 卡9：浮层上按钮点击 → 立即复核一次
     const w = win();
     if (w) w.webContents.send('chrome:prompt-command', String(action || ''));
   });
 
   ipcMain.on('chrome:ball-click', () => {
+    noteOwnWindowInput('chrome-ball-click');   // 0.10 卡9：点悬浮球（不可聚焦浮层小件）→ 立即复核
     const w = win();
     if (w) w.webContents.send('chrome:ball-click');
   });
@@ -3118,6 +3201,7 @@ function registerIpc() {
      菜单项本身没变，仍然只是把 m（quality/win/audio/periph/tools）交回去。
      0.10 卡6：同时把被点项的 rect（浮层窗 CSS/DIP 坐标）换算成主窗 CSS 坐标带回去，作全屏菜单的锚点。 */
   ipcMain.on('chrome:ball-pick', (_event, p) => {
+    noteOwnWindowInput('chrome-ball-pick');   // 0.10 卡9：浮层球菜单项点击 → 立即复核
     const w = win();
     if (!w) return;
     const isObj = p && typeof p === 'object';
@@ -3270,6 +3354,7 @@ function registerIpc() {
   /* 0.10 卡4：全屏浮层窗（chromeWin）状态栏上的点击/右键：
      chrome 页坐标（1:1 DIP，相对 chromeWin 左上）→ 主窗 CSS 坐标（与 menu:open 的 union 同一口径）。 */
   ipcMain.on('chrome:stat-menu', (_e, p) => {
+    noteOwnWindowInput('chrome-stat-click');   // 0.10 卡9：浮层状态栏点击/右键 → 立即复核
     const w = win();
     if (!w || !p) return;
     try {
@@ -3289,9 +3374,11 @@ function registerIpc() {
 
   // 菜单窗 → 主窗口：点击动作 / 控件改值（主窗口在原元素上 click()/派发事件复用逻辑）
   ipcMain.on('menu:action', (_e, p) => {
+    noteOwnWindowInput('menu-action');   // 0.10 卡9：菜单窗点击 → 立即复核
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:action', p);
   });
   ipcMain.on('menu:control', (_e, p) => {
+    noteOwnWindowInput('menu-control');  // 0.10 卡9：菜单窗控件变更 → 立即复核
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:control', p);
   });
   // 菜单窗里鼠标移出二级菜单：通知主窗口收起 S.menu2（不关闭整个菜单窗）
@@ -3864,6 +3951,9 @@ function registerIpc() {
         if (pm) pageClickAtCursor(pm[1] === 'down');
         // 0.6.4-D：画面内左键按下 → Electron 侧 win.focus() 把宿主窗口拿回前台
         if (/^uifocus down$/.test(line)) pageFocusHost();
+        // 0.10 卡9：core 上报「当前前台 HWND 变化」（只在变化时打一行，例：FG hwnd=0x000590BC）
+        const fgm = /^FG hwnd=0x([0-9A-Fa-f]+)$/.exec(line);
+        if (fgm) onCoreForegroundHwnd(fgm[1]);
         // 0.10 卡5：菜单闸内首击左键按下（独立整行，只服务收起置顶菜单；不碰上面任何解析）
         if (/^UIMENU down$/.test(line)) onMenuFirstDown(sess);
         // 0.6.3-A3：用户按停流键。core 先打独立结构化事件 EVT user-stop，再走退出流程；
@@ -4031,6 +4121,8 @@ function registerIpc() {
       // 让紧接着的自动重连在 mount 前先等主机回落；主动停的（stopReason 有值）不算。
       if (!sess.stopReason && (signal || code !== 0)) markSelfCoreDown(`exit:${signal || code}`);
       sessions.delete(key);
+      // 0.10 卡9：最后一个会话退出后清掉 FG 事实，避免无 core 时报错的前台 HWND 残留
+      if (sessions.size === 0) resetTopmostFgFact();
       recordBwHistory(sess); // 0.3-02b T02：成功会话才落历史（内部判 readySeen + vstats）
       if (sess.statusTimer) clearInterval(sess.statusTimer);
       if (sess.av1Timer) { clearTimeout(sess.av1Timer); sess.av1Timer = null; }
