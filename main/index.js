@@ -175,6 +175,16 @@ let menuWinPending = null;
    画面窗，页面元素浮不上去，只能另开一窗。开关仍只听用户自己的设置。 */
 let chromeWin = null;
 let chromeReady = false;
+/* 0.10-A 卡2：浮层窗的第三种定位「贴画面矩形」。
+   chromeSlots 存渲染层经 render:rect 下发的同一份 css 矩形（视口 CSS px，key=会话 key）；
+   chromePosMode：'display'=整屏盖满显示器 / 'strip'=主窗顶部窄条 / 'slot'=贴当前画面槽位矩形。 */
+const chromeSlots = new Map();
+let chromePosMode = 'display';
+let chromeSlotKeyCur = '';
+let chromeOverState = false;
+let chromeCursorPoll = 0;
+/* 0.10-A 卡2：主窗 move/resize 时跟随重定位（registerIpc 里赋真实实现） */
+let repositionChromeSlot = () => {};
 
   /* ---------- 0.3-07 修订：全屏退出的唯一入口 =「切换全屏」快捷键 ----------
      键位来自设置页那一份配置（opt('kFull')），页面每次加载/改键都会把最终键位推过来，
@@ -2418,6 +2428,9 @@ function createMainWindow() {
   mainWindow.on('move', hideMenuWindow);
   mainWindow.on('resize', hideMenuWindow);
   mainWindow.on('minimize', hideMenuWindow);
+  // 0.10-A 卡2：浮层窗贴画面矩形时，主窗挪动/缩放要跟着走（不改菜单收起逻辑）
+  mainWindow.on('move', repositionChromeSlot);
+  mainWindow.on('resize', repositionChromeSlot);
 
   // 0.2-18 第八轮：菜单窗要压 core 必须 topmost，但不能一直压在其它软件窗口上。
   // 主窗失焦且焦点不在菜单窗自身（即用户切到了别的应用）时取消置顶；回到主窗 focus 再恢复。
@@ -2685,8 +2698,10 @@ function registerIpc() {
       backgroundColor: '#00000000',
       alwaysOnTop: true,
       skipTaskbar: true,
-      resizable: false,
-      movable: false,
+      // 0.10-A 卡2：Windows 下 resizable/movable=false 会让 setBounds 被忽略（中央框曾只能整屏居中）；
+      // 这扇窗没有边框/任务栏/焦点（focusable:false），用户拖不动，放开这两项只为让主进程能贴画面矩形。
+      resizable: true,
+      movable: true,
       maximizable: false,
       minimizable: false,
       fullscreenable: false,
@@ -2704,6 +2719,21 @@ function registerIpc() {
     chromeWin.setAlwaysOnTop(true, 'screen-saver');
     // 默认整窗不吃鼠标（穿透到画面），只有指针落在小件上时由浮层窗自己打开可点状态
     chromeWin.setIgnoreMouseEvents(true, { forward: true });
+    chromeOverState = false;
+    /* 0.10-A 卡2：Windows 窗口模式下浮层窗压在同一个 Electron 主窗上时，setIgnoreMouseEvents(true,{forward:true})
+       的 pointermove 转发经常只给进入那一下（后续移动收不到），「重试」按钮会点不到。这里由主进程用
+       screen.getCursorScreenPoint() 50ms 轮询光标，把浮层窗内坐标发给浮层页；浮层页仍走既有
+       chrome:hover + 同一套 .fstat/.rball/.rbmenu/#cpromptRetry 命中判断，决定是否放开鼠标。 */
+    if (!chromeCursorPoll) {
+      chromeCursorPoll = setInterval(() => {
+        if (!chromeWin || chromeWin.isDestroyed() || !chromeWin.isVisible() || !chromeReady) return;
+        try {
+          const pt = screen.getCursorScreenPoint();
+          const b = chromeWin.getBounds();
+          chromeWin.webContents.send('chrome:cursor-pos', { x: pt.x - b.x, y: pt.y - b.y });
+        } catch { /* 窗口正在销毁 */ }
+      }, 50);
+    }
     chromeWin.loadFile(path.join(__dirname, '..', 'app', 'chrome.html'));
     chromeWin.webContents.once('did-finish-load', () => { chromeReady = true; });
     chromeWin.on('closed', () => { chromeWin = null; chromeReady = false; });
@@ -2712,22 +2742,59 @@ function registerIpc() {
 
   function hideChromeWindow() {
     writeChromeOver(false);
+    chromeOverState = false;
     if (chromeWin && !chromeWin.isDestroyed()) {
       chromeWin.setIgnoreMouseEvents(true, { forward: true });
       chromeWin.hide();
     }
   }
 
+  /* 0.10-A 卡2：按渲染层 render:rect 下发的 css 矩形，把浮层窗绑到当前画面槽位矩形上。
+     窗口矩形 = 主窗内容区左上 + css 坐标×主窗缩放的 DIP 值；窗口正中即画面矩形正中。 */
+  function chromeSlotBounds(slotKey) {
+    let g = slotKey ? chromeSlots.get(slotKey) : null;
+    if (!g && !slotKey && chromeSlots.size) g = [...chromeSlots.values()][chromeSlots.size - 1];
+    if (!g || !(Number(g.w) > 0) || !(Number(g.h) > 0)) return null;
+    if (!mainWindow || mainWindow.isDestroyed()) return null;
+    const zf = mainWindow.webContents.getZoomFactor() || 1;
+    const cb = mainWindow.getContentBounds();
+    return {
+      x: Math.round(cb.x + (Number(g.x) || 0) * zf),
+      y: Math.round(cb.y + (Number(g.y) || 0) * zf),
+      width: Math.max(1, Math.round((Number(g.w) || 0) * zf)),
+      height: Math.max(1, Math.round((Number(g.h) || 0) * zf))
+    };
+  }
+  function setChromeBounds(w, b) {
+    if (!w || w.isDestroyed() || !b) return;
+    const cur = w.getBounds();
+    if (cur.x === b.x && cur.y === b.y && cur.width === b.width && cur.height === b.height) return;
+    w.setBounds(b);
+  }
+  repositionChromeSlot = function() {
+    if (chromePosMode !== 'slot') return;
+    if (!chromeWin || chromeWin.isDestroyed() || !chromeWin.isVisible()) return;
+    const b = chromeSlotBounds(chromeSlotKeyCur);
+    if (b) setChromeBounds(chromeWin, b);
+  };
+  function raiseMenuAboveChrome() {
+    // 0.10-A 卡2：菜单（menuWin）打开时必须压在中央提示框之上：同为 topmost，显示后把菜单再抬一次。
+    if (menuWin && !menuWin.isDestroyed() && menuWin.isVisible()) {
+      try { menuWin.moveTop(); } catch (_) { /* 窗口已销毁 */ }
+    }
+  }
+
   ipcMain.handle('chrome:sync', (_event, payload) => {
     const s = payload || {};
-    /* 0.3-25：这一层窗不再只画状态栏/悬浮球，也画「当前网速较低」提示条。
-       所以只要提示条要显示，就算状态栏和悬浮球都关着，也不能把窗藏起来。 */
-    const want = !!s.on || !!s.hint || !!s.lockHint;
+    /* 0.3-25：这一层窗不再只画状态栏/悬浮球，也画超发提示条；
+       0.10-A 卡2：中央提示框（连接三态/操作提示/掉帧提示）也走这层窗（唯一提示出口）。 */
+    const want = !!s.on || !!s.hint || !!(s.prompt && s.prompt.text);
     if (!want) { hideChromeWindow(); return { ok: true, on: false }; }
     const w = ensureChromeWindow();
     if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
     if (s.compact && s.rect) {
       // 窗口模式：只在主窗顶部压一条窄带画提示，不整屏铺一层透明窗。
+      chromePosMode = 'strip';
       const zf = mainWindow.webContents.getZoomFactor() || 1;
       const cb = mainWindow.getContentBounds();
       w.setBounds({
@@ -2736,25 +2803,49 @@ function registerIpc() {
         width: Math.max(1, Math.round((Number(s.rect.w) || 0) * zf)),
         height: Math.max(1, Math.round((Number(s.rect.h) || 0) * zf))
       });
-    } else {
-      const d = screen.getDisplayMatching(mainWindow.getBounds());
-      if (w.getBounds().width !== d.bounds.width || w.getBounds().height !== d.bounds.height ||
-          w.getBounds().x !== d.bounds.x || w.getBounds().y !== d.bounds.y) {
-        w.setBounds(d.bounds);
+    } else if (s.posMode === 'slot') {
+      /* 0.10-A 卡2：第三种定位——窗口矩形绑定当前画面槽位矩形（窗口模式与全屏模式都走这条）。
+         还没有 render:rect 几何时先退回旧定位，拿到第一帧矩形后立刻贴上去。 */
+      chromePosMode = 'slot';
+      chromeSlotKeyCur = s.slotKey || '';
+      // 同一份槽位几何（渲染层 slotGeom 缓存，与 render:rect 的 css 同源）：槽位变化/无会话时也能贴准
+      if (s.slotCss && chromeSlotKeyCur && Number(s.slotCss.w) > 0 && Number(s.slotCss.h) > 0) {
+        chromeSlots.set(chromeSlotKeyCur, s.slotCss);
       }
+      const b = chromeSlotBounds(chromeSlotKeyCur);
+      if (b) {
+        setChromeBounds(w, b);
+      } else {
+        const d = screen.getDisplayMatching(mainWindow.getBounds());
+        setChromeBounds(w, d.bounds);
+      }
+    } else {
+      chromePosMode = 'display';
+      const d = screen.getDisplayMatching(mainWindow.getBounds());
+      setChromeBounds(w, d.bounds);
     }
     if (!w.isVisible()) w.showInactive();
     if (chromeReady) w.webContents.send('chrome:state', s);
     else w.webContents.once('did-finish-load', () => w.webContents.send('chrome:state', s));
+    raiseMenuAboveChrome();
     return { ok: true, on: true };
   });
 
   ipcMain.on('chrome:hover', (_event, over) => {
+    over = !!over;
+    if (over === chromeOverState) return;
+    chromeOverState = over;
     if (chromeWin && !chromeWin.isDestroyed()) {
       chromeWin.setIgnoreMouseEvents(!over, { forward: true });
     }
     // 0.6-B1：智能档 S8（指针在浮层交互区）—— 浮层上的点击不算画面点击。
-    writeChromeOver(!!over);
+    writeChromeOver(over);
+  });
+
+  /* 0.10-A 卡2：中央提示框里的「重试」按钮被点 → 转发回主窗口走原 videoReconnect() */
+  ipcMain.on('chrome:prompt-action', (_event, action) => {
+    const w = win();
+    if (w) w.webContents.send('chrome:prompt-command', String(action || ''));
   });
 
   ipcMain.on('chrome:ball-click', () => {
@@ -2798,6 +2889,8 @@ function registerIpc() {
       if (menuWinReady) sendMenuShow(showPayload);
       else menuWinPending = showPayload;
       win.showInactive();
+      // 0.10-A 卡2：菜单窗打开时压在中央提示框之上
+      raiseMenuAboveChrome();
       return { ok: true };
     } catch (err) {
       appLog('ERROR', `menu:open 失败: ${err.message}`);
@@ -3764,6 +3857,18 @@ function registerIpc() {
     // 进程正在退出时管道可能已关，write 抛 EPIPE/error 不能炸主进程（0.2-04 重连收尾会多写几次）。
     try { sess.proc.stdin.write(renderRectLine(slot)); } catch { /* 管道已关，忽略 */ }
     if (payload && payload.rect) {
+      // 0.10-A 卡2：记住渲染层下发的实际画面矩形（render:rect 同一份 rectOfEl 几何，÷dpr 回到视口 CSS/DIP），
+      // 供浮层窗贴画面矩形定位；不是 .vslot 含工具栏的原始 css 框。
+      const dpr = Number(payload.dpr) > 0 ? Number(payload.dpr) : 1;
+      const r = payload.rect;
+      if (r && Number(r.w) > 0 && Number(r.h) > 0) {
+        chromeSlots.set(key, { x:Number(r.x) / dpr, y:Number(r.y) / dpr, w:Number(r.w) / dpr, h:Number(r.h) / dpr });
+        if (chromeWin && !chromeWin.isDestroyed() && chromeWin.isVisible() &&
+            chromePosMode === 'slot' && key === chromeSlotKeyCur) {
+          const b = chromeSlotBounds(key);
+          if (b) setChromeBounds(chromeWin, b);
+        }
+      }
       // 实时回显给验收脚本：带时间戳，脚本只认 100ms 内的那条
       try {
         fs.writeFileSync(

@@ -46,21 +46,23 @@
     color:#ffd9a8; font-size:12px; white-space:nowrap; backdrop-filter:blur(8px);
     pointer-events:none; }
   .bwhint.show { display:block; }
-  /* 0.3-06l V6b V2 B1：连接/重连状态条的全屏版。全屏时页面被 core 的原生画面盖住，
-     页面里那条 #videoReconnectNotice 看不见，只能由这层浮层画。琥珀色，和页面内那条同一套语义。 */
-  .cnotice { position:absolute; display:none; left:50%; transform:translateX(-50%); top:14px;
-    height:32px; line-height:32px; padding:0 14px; border-radius:9px;
-    background:rgba(36,26,9,.90); border:1px solid rgba(255,196,107,.40);
-    color:#ffc46b; font-size:12px; white-space:nowrap; backdrop-filter:blur(8px);
-    pointer-events:none; }
-  .cnotice.show { display:block; }
-  /* 0.6.4-A：全屏时锁定/释放/恢复 HUD 提示（与主页面 #lockHint 同一句话，含当前档位）。 */
-  .clockhint { position:absolute; display:none; left:50%; transform:translateX(-50%); bottom:64px;
-    height:34px; line-height:34px; padding:0 14px; border-radius:9px;
-    background:rgba(20,24,32,.92); border:1px solid rgba(255,255,255,.16);
-    color:#fff; font-size:12.5px; white-space:nowrap; backdrop-filter:blur(10px);
-    pointer-events:none; }
-  .clockhint.show { display:block; }
+  /* 0.10-A 卡2：画面中央提示框（唯一提示出口）：深色半透明圆角底、白字、水平垂直居中、
+     宽度自适应、最大不超过画面宽度 80%、可多行。框体不吃鼠标（穿透），只有「重试」按钮可点。 */
+  .cprompt { position:absolute; display:none; left:50%; top:50%; transform:translate(-50%,-50%);
+    max-width:80%; box-sizing:border-box; padding:14px 20px; border-radius:12px;
+    background:rgba(12,16,22,.72); border:1px solid rgba(255,255,255,.14);
+    color:#fff; font-size:13.5px; line-height:1.55; text-align:center;
+    white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere;
+    backdrop-filter:blur(10px); pointer-events:none; opacity:1; }
+  .cprompt.show { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .cprompt.conn { font-size:15px; padding:18px 26px; }
+  .cprompt.fade { opacity:0; transition:opacity .35s ease; }
+  .cprompt button { display:none; pointer-events:auto; appearance:none; -webkit-appearance:none;
+    border:1px solid rgba(255,255,255,.28); border-radius:8px; padding:6px 20px;
+    background:rgba(255,255,255,.12); color:#fff; font:inherit; font-size:13px; cursor:pointer; }
+  .cprompt button:hover { background:rgba(255,255,255,.22); }
+  .cprompt button:disabled { opacity:.45; cursor:default; pointer-events:none; }
+  .cprompt.has-btn button { display:inline-flex; }
 </style>
 </head>
 <body>
@@ -79,8 +81,7 @@
 </div>
 <div class="rbmenu" id="cmenu"></div>
 <div class="bwhint" id="cbw">当前网速较低，建议降低码率</div>
-<div class="cnotice" id="cnotice"></div>
-<div class="clockhint" id="clockhint"></div>
+<div class="cprompt" id="cprompt"><span id="cpromptText"></span><button id="cpromptRetry" type="button">重试</button></div>
 <script>
   const S = window.sunmoon && window.sunmoon.chrome;
   const statEl = document.getElementById('cstat');
@@ -177,15 +178,22 @@
     if(s.hint){
       bwEl.style.top = (s.compact ? 11 : (((!!s.statFull) && last.stat) ? 54 : 14)) + 'px';
     }
-    // V6b V2 B1：连接/重连状态条（全屏版）。有状态字就画，和码率提示错开上下位置。
-    const cn = document.getElementById('cnotice');
-    cn.textContent = s.notice || '';
-    cn.classList.toggle('show', !!s.notice);
-    if(s.notice) cn.style.top = s.hint ? '54px' : '14px';
-    // 0.6.4-A：锁定/释放/恢复 HUD 提示（全屏版），空串即不显示。
-    const lh = document.getElementById('clockhint');
-    lh.textContent = s.lockHint || '';
-    lh.classList.toggle('show', !!s.lockHint);
+    // 0.10-A 卡2：画面中央提示框（连接三态 / 操作提示 / 多台掉帧提示共用，唯一提示出口）。
+    // 位置固定为窗口正中（窗口矩形由主进程绑定到当前画面槽位矩形）；出首帧时主窗口直接撤掉 prompt，
+    // .show 一去即 display:none 瞬间消失（非淡出）；操作类提示由主窗口计时，到点带 .fade 淡出后撤掉。
+    const cp = document.getElementById('cprompt');
+    const pt = s.prompt;
+    const showP = !!(pt && pt.text && !s.compact);
+    cp.classList.toggle('show', showP);
+    cp.classList.toggle('conn', !!(showP && pt.kind === 'conn'));
+    cp.classList.toggle('fade', !!(showP && pt.fade));
+    cp.classList.toggle('has-btn', !!(showP && pt.btn === 'retry'));
+    if(showP){
+      const tx = document.getElementById('cpromptText');
+      if(tx.textContent !== pt.text) tx.textContent = pt.text;
+      const rb = document.getElementById('cpromptRetry');
+      rb.disabled = (pt.btn !== 'retry') || !!pt.btnDisabled;
+    }
   }
 
   // 拖动（状态栏 / 悬浮球都能拖）
@@ -201,6 +209,8 @@
   [[statEl,'stat'],[ballEl,'ball']].forEach(([el,key])=>{
     el.addEventListener('pointerdown', e => startDrag(e, el, key));
   });
+  const HOT_SPOT = '.fstat, .rball, .rbmenu, #cpromptRetry';
+  function hitHot(el){ return !!(el && el.closest && el.closest(HOT_SPOT)); }
   window.addEventListener('pointermove', e=>{
     if(dragging){
       const pos = { x: e.clientX - dragging.dx, y: e.clientY - dragging.dy };
@@ -210,9 +220,15 @@
       dragging.moved = true;
       return;
     }
-    // 透明区不吃鼠标：只有落在小件上才把窗口切成可点
-    const over = !!(e.target.closest && e.target.closest('.fstat, .rball, .rbmenu'));
-    if(S && S.hover) S.hover(over);
+    // 透明区不吃鼠标：只有落在小件上才把窗口切成可点（含中央提示框的「重试」按钮）
+    if(S && S.hover) S.hover(hitHot(e.target));
+  });
+  /* 0.10-A 卡2：窗口模式下 Windows 的 forward 鼠标移动转发会丢，主进程轮询光标位置补上；
+     命中判断仍是上面同一套小件白名单，不放开任何透明区域。 */
+  if(S && S.onCursorPos) S.onCursorPos(p=>{
+    if(dragging) return;
+    const el = document.elementFromPoint(p.x, p.y);
+    if(S && S.hover) S.hover(hitHot(el));
   });
   window.addEventListener('pointerup', e=>{
     if(!dragging) return;
@@ -221,6 +237,15 @@
     dragging.el.style.cursor = 'grab';
     dragging = null;
     if(wasBall && !moved && S && S.ballClick) S.ballClick();
+  });
+
+  // 0.10-A 卡2：中央提示框里的「重试」→ 交回主窗口走原 videoReconnect()
+  document.getElementById('cpromptRetry').addEventListener('click', e=>{
+    e.preventDefault(); e.stopPropagation();
+    const rb = e.currentTarget;
+    if(rb.disabled) return;
+    rb.disabled = true;   // 先禁用防连点；主窗口随即把框内文案切成「正在连接…」
+    if(S && S.promptAction) S.promptAction('retry');
   });
 
   // 0.5-B7-4：点菜单项 → 交回主窗口走既有 rballitem 动作（这里不改任何菜单语义）

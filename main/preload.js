@@ -262,6 +262,12 @@ contextBridge.exposeInMainWorld('sunmoon', {
       return () => ipcRenderer.removeListener('chrome:state', handler);
     },
     hover: (over) => ipcRenderer.send('chrome:hover', !!over),
+    /* 0.10-A 卡2：主进程轮询光标位置（绕开窗口模式下 forward:true 转发丢失），浮层页用它做小件命中 */
+    onCursorPos: (cb) => {
+      const handler = (_e, p) => cb(p || {});
+      ipcRenderer.on('chrome:cursor-pos', handler);
+      return () => ipcRenderer.removeListener('chrome:cursor-pos', handler);
+    },
     ballClick: () => ipcRenderer.send('chrome:ball-click'),
     /* 0.5-B7-4：球菜单项（菜单画在浮层窗里，点了回主窗走既有 rballitem 动作） */
     ballPick: (m) => ipcRenderer.send('chrome:ball-pick', String(m || '')),
@@ -274,6 +280,13 @@ contextBridge.exposeInMainWorld('sunmoon', {
       const handler = () => cb();
       ipcRenderer.on('chrome:ball-click', handler);
       return () => ipcRenderer.removeListener('chrome:ball-click', handler);
+    },
+    /* 0.10-A 卡2：中央提示框里的按钮（重试）→ 主进程转回主窗口走 videoReconnect() */
+    promptAction: (action) => ipcRenderer.send('chrome:prompt-action', String(action || '')),
+    onPromptAction: (cb) => {
+      const handler = (_e, a) => cb(String(a || ''));
+      ipcRenderer.on('chrome:prompt-command', handler);
+      return () => ipcRenderer.removeListener('chrome:prompt-command', handler);
     }
   },
 
