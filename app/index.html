@@ -1924,6 +1924,30 @@ function peerDisplayLabel(d, deviceId){
   const x = arr.find(o => o.deviceId === deviceId);
   return x ? (x.displayName || x.friendlyName || '') : '';
 }
+/* 0.11-D 卡5：标签后缀统一「·显示器N」。
+   编号只认主进程在本会话 mount 时按被控端 /displays 数组顺序算好、回传的 dispNo（下标+1）；
+   渲染层不重排、不按名字里有没有数字去猜，标签上也不输出 displayName/friendlyName（型号名只在设置页列表）。
+   - 虚拟屏会话（这一路走 vdd 屏：extend/exclusive）→ 虚拟屏
+   - 物理屏会话拿到顺序 → 显示器N；/displays 读失败或拿不到顺序 → 显示器（不带数字） */
+function tabDispSuffix(t){
+  if(!t) return '';
+  const virtual = t.labelKind === 'virtual'
+    || (t.labelKind !== 'display' && (t.mode === 'extend' || t.mode === 'exclusive'));
+  if(virtual) return '虚拟屏';
+  const n = Number(t.dispNo);
+  return (Number.isFinite(n) && n > 0) ? ('显示器' + Math.round(n)) : '显示器';
+}
+/* 0.11-D 卡5：把主进程挂载返回里的标签类型/编号落到会话状态（tab 对象）。 */
+function tabApplyLabelFromRes(tb, res){
+  if(!tb || !res) return false;
+  if(res.labelKind !== 'virtual' && res.labelKind !== 'display') return false;
+  const n = Number(res.dispNo);
+  const no = (Number.isFinite(n) && n > 0) ? Math.round(n) : null;
+  if(tb.labelKind === res.labelKind && (tb.dispNo || null) === no) return false;
+  tb.labelKind = res.labelKind;
+  tb.dispNo = no;
+  return true;
+}
 
 const WALL = (id='w') => `
 <svg class="art" viewBox="0 0 900 400" preserveAspectRatio="xMidYMid slice">
@@ -2090,7 +2114,7 @@ function renderTabs(){
   + (S.tabs.length ? '' : `<span class="tempty">点「开始串流」后在这里生成会话标签</span>`)
   + S.tabs.map(t=>{
     const d = DEVICES[t.dev];
-    const sname = ((t.screen !== null && t.screen !== undefined) ? (() => { const nm = peerDisplayLabel(d, t.screen); return nm ? ' · ' + nm : ''; })() : '') + (t.onlyView ? ' · 仅观看' : '');
+    const sname = '·' + tabDispSuffix(t) + (t.onlyView ? '·仅观看' : '');
     // 0.11-C 卡4：标签不再挂「已连接 / 未连接」；只有这一路真出问题时才给弱提示（tabWarn，按会话）
     const tw = tabWarn(t.id);
     return `<div class="tab ${S.active===t.id && S.remote ? 'on':''}" data-act="tab" data-id="${t.id}">
@@ -5183,6 +5207,9 @@ async function videoMount(tab, opt){
   }
   if(!res || !res.ok){
     VIDEO.mounting.delete(tb.id);
+    /* 0.11-D 卡5：挂载没成也把主进程给的标签类型/编号落下来（/displays 读失败 → 兜底「显示器」不带数字）。 */
+    tabApplyLabelFromRes(tb, res);
+    renderTabs();
     /* 0.3-46 E1：no_interactive_session 是**终态**错误（目标机没人登录/桌面已断开），不是网络抖动。
        以前这里照常走自动重排，于是每 ~0.7s 打一次 prepare、每 409 一次、日志刷屏。
        现在：钉死这条标签（autoMountSoon 看到 dead 就不再自动重试）、提示只出这一次，等用户手动点。 */
@@ -5209,6 +5236,8 @@ async function videoMount(tab, opt){
   }
   /* 0.2-23：本机记录过 AV1 不可用时，主进程会把请求换成 H.264/HEVC，这里如实说一声。 */
   if(res.codecNote) toast(res.codecNote, 5000);
+  /* 0.11-D 卡5：显示器编号取本会话 mount 时主进程按 /displays 顺序算好的 dispNo，落进标签状态。 */
+  tabApplyLabelFromRes(tb, res);
   VIDEO.sessions.set(tb.id, {
     tabId: tb.id, key: sessKeyOf(tb.id), el, mounted: true,
     last: rect, sentAt: 0, req, budget: res.bitrate || 0, noAudio: !!res.noAudio,
@@ -5441,9 +5470,13 @@ async function videoReconnect(){
   }
   if(!res || !res.ok){
     VIDEO.linkBusy.delete(t.id);
+    tabApplyLabelFromRes(t, res);
+    renderTabs();
     setLinkFail(t.id, '重连失败：' + ((res && res.error) || '未知错误'));
     return;
   }
+  /* 0.11-D 卡5：重连也是本会话重新 mount 一次，编号按这次读到的 /displays 顺序刷新。 */
+  tabApplyLabelFromRes(t, res);
   const el = slotElOf(t.id);
   const cur = rectOfEl(el);
   VIDEO.sessions.set(t.id, {
@@ -5453,6 +5486,7 @@ async function videoReconnect(){
     bwWarnCount: 0, bwLastStatAt: 0
   });
   paintStats();
+  renderTabs();
   if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);
 }
 
@@ -8064,6 +8098,18 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onPads){
 /* 0.2-04：自动重连状态事件（重连中 1/3 + 取消、成功、失败、取消）。 */
 if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onReconnect){
   window.sunmoon.renderer.onReconnect(onReconnectEvent);
+}
+/* 0.11-D 卡5：主进程 mount 后回传这一路的标签类型/显示器编号（首次挂载、手动重试、自动重连都会发）。
+   编号/虚拟屏判定全以主进程这次回传为准，渲染层只落到对应标签并重画标签栏。 */
+if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onSessionLabel){
+  window.sunmoon.renderer.onSessionLabel((p)=>{
+    if(!p || !p.key) return;
+    const m = /^tab(\d+)$/.exec(String(p.key));
+    if(!m) return;
+    const t = S.tabs.find(x => x.id === Number(m[1]));
+    if(!t) return;
+    if(tabApplyLabelFromRes(t, p)) renderTabs();
+  });
 }
 /* 0.6.3-A3：用户按停流快捷键（core EVT user-stop → 主进程 render:user-stop）。关闭对应标签，
    复用标签关闭按钮同一份处理函数 closeTabById，不另写卸载逻辑；toast 提示已按快捷键停流。 */

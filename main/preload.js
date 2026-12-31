@@ -210,6 +210,12 @@ contextBridge.exposeInMainWorld('sunmoon', {
       ipcRenderer.on('render:reconnect', handler);
       return () => ipcRenderer.removeListener('render:reconnect', handler);
     },
+    // 0.11-D 卡5：标签显示器编号/类型（主进程 mount 时按被控端 /displays 顺序算好回传；重连后也会刷新）
+    onSessionLabel: (cb) => {
+      const handler = (_e, p) => cb(p || {});
+      ipcRenderer.on('render:session-label', handler);
+      return () => ipcRenderer.removeListener('render:session-label', handler);
+    },
     // 0.6.3-A3：用户按停流快捷键（core 的 EVT user-stop）→ 页面关闭对应标签
     onUserStop: (cb) => {
       const handler = (_e, payload) => cb(payload || {});

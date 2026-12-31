@@ -1,0 +1,56 @@
+=== 验收2「全部显示器」无法与会话对象区分：数据缺在哪 ===
+[A] 设备页「全部显示器」chip 只是勾选快捷键（data-act=allscr）：app\index.html:2372、7401-7410
+
+  if(act==='allscr'){
+    const dv = curDev();
+    if(!dv) return;
+    const pe = peerDisplaysOf(dv);
+    const ids = (pe && pe.ok && Array.isArray(pe.displays)) ? pe.displays.map(x=>x.deviceId).filter(Boolean) : [];
+    const all = ids.length > 0 && ids.every(i=>S.screens.includes(i));
+    S.screens = all ? [] : ids.slice();
+    if(S.screens.length) S.screen = S.screens[0];
+    render(); return;
+  }
+
+
+[B] 开始串流：physical 模式把 S.screens 里每块屏各建一个 tab（screen=deviceId），没有「全部」标记：app\index.html:5069-5105
+  const peS = peerDisplaysOf(d);
+  let targets;
+  if(S.mode === 'physical'){
+    targets = (peS && peS.ok && Array.isArray(peS.displays))
+      ? (S.screens || []).filter(id => peS.displays.some(x => x.deviceId === id))
+      : [];
+  } else if(S.mode === 'physlock'){
+    /* 0.7-D D1：独占物理屏 —— 选中的物理屏；未选中/所选不在当前列表时按当前主屏（isPrimary=true），
+       没有主屏取第一块；一块可用物理屏都没有就明确报错，不静默换档。 */
+    const listP = (peS && peS.ok && Array.isArray(peS.displays)) ? peS.displays.filter(x => x && x.deviceId) : [];
+    let pickP = listP.find(x => x.deviceId === S.screen) || listP.find(x => x.isPrimary) || listP[0] || null;
+    if(pickP){ if(S.screen !== pickP.deviceId) S.screen = pickP.deviceId; targets = [pickP.deviceId]; }
+    else targets = [];
+  } else {
+    targets = [null];
+  }
+  if(!targets.length){
+    if(!peS || !peS.checked) toast('正在读取被控端显示器列表，请稍候');
+    else if(peS && !peS.ok) toast('读取被控端显示器列表失败：' + (peS.error || '未知原因'), 5000);
+    else if(S.mode === 'physlock') toast('被控端没有可用物理屏，无法使用独占物理屏', 5000);
+    else toast('请先选择至少一块显示器');
+    return;
+  }
+
+  let last = null;
+  /* 0.3-44 P1 修复：这一轮要挂的**标签**单独收集。
+     targets 是「屏幕」列表，扩展档固定 [null] —— null 的语义是「不指定显示器，虚拟屏由主机自选」，
+     它本来就没有 id。0.3-06y 加的重连清理却拿 targets 里的元素当标签读 x.id，
+     扩展档直接 TypeError（null.id），点「开始串流」毫无反应。这里改成迭代真正建出来的标签。 */
+  const made = [];
+  targets.forEach(sc=>{
+    let t = S.tabs.find(x=>x.dev===d.id && (x.screen ?? null) === (sc ?? null));
+    if(!t){ t = { id:S.nextTabId++, dev:d.id, screen:sc, mode:S.mode, onlyView:onlyView }; S.tabs.push(t); }
+    t.onlyView = onlyView;
+    made.push(t);
+    last = t;
+  });
+  S.active = last.id;
+
+[C] 结论：会话对象 S.tabs[i] 只有 {id,dev,screen,mode,onlyView,labelKind,dispNo}，不存在 kind=all 的会话；勾「全部显示器」只会得到多个「设备名·显示器N」标签。

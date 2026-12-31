@@ -1,0 +1,21 @@
+== 验收 7 补测（新构建 + 当前配对，2027-01-01 02:44~02:50 本地时间）：A 主机 SunshineService 临时 Stop 制造 /displays 读取失败 ==
+--- app 日志摘录 ---
+[2026-12-31T18:44:03.096Z] [INFO] [FOLLOW] mount(tab1) FOLLOW source=/displays is_primary=true display=\\.\DISPLAY1 device_id={5a4ae058-e393-5593-8f46-7d02e0010631} mode=2560x1440@180 max_fps=180 needRes=true needFps=true
+[2026-12-31T18:44:03.119Z] [INFO] render:mount 拉起 key=tab1 pid=31604 args=--host 192.168.31.178 --pin **** --child-of 0xCE0C7E --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 180 --display-id {5a4ae058-e393-5593-8f46-7d02e0010631} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 254 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+[2026-12-31T18:44:04.122Z] [INFO] CAPS refresh fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 -> 0x301 key=tab1
+[2026-12-31T18:44:35.650Z] [WARN] [SMLGraceful] probe=timeout reason=graceful-unverified key=tab1 host=192.168.31.178
+[2026-12-31T18:44:35.651Z] [WARN] 自动重连启动 key=tab1 reason=graceful-unverified
+[2026-12-31T18:44:36.654Z] [INFO] render:stop key=tab1 reason=reconnect stopReason=reconnect pid=31604
+[2026-12-31T18:44:42.663Z] [INFO] render:mount 退出 key=tab1 code=null signal=SIGTERM
+[2026-12-31T18:44:59.353Z] [INFO] [SMLBusy] settle key=tab1 state=unknown release-failed cancelRetry=1 freed=false waited_ms=6604
+[2026-12-31T18:44:59.964Z] [INFO] [SMLBusy] settle key=tab1 state=unknown release-failed cancelRetry=1 freed=false waited_ms=6604
+[2026-12-31T18:45:01.361Z] [WARN] [FOLLOW] mount(tab1) 失败 code=ECONNREFUSED 读取被控端显示器列表失败：连不上被控端（ECONNREFUSED：connect ECONNREFUSED 192.168.31.178:47984）
+[2026-12-31T18:45:01.971Z] [WARN] [FOLLOW] mount(tab1) 失败 code=ECONNREFUSED 读取被控端显示器列表失败：连不上被控端（ECONNREFUSED：connect ECONNREFUSED 192.168.31.178:47984）
+[2026-12-31T18:45:34.813Z] [INFO] [FOLLOW] mount(tab1) FOLLOW source=/displays is_primary=true display=\\.\DISPLAY1 device_id={5a4ae058-e393-5593-8f46-7d02e0010631} mode=2560x1440@180 max_fps=180 needRes=true needFps=true
+[2026-12-31T18:45:34.834Z] [INFO] render:mount 拉起 key=tab1 pid=24724 args=--host 192.168.31.178 --pin **** --child-of 0xCE0C7E --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 180 --display-id {5a4ae058-e393-5593-8f46-7d02e0010631} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 91 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+[2026-12-31T18:45:35.836Z] [INFO] CAPS refresh fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 -> 0x301 key=tab1
+
+--- 当前客户端身份指纹 ---
+client.crt SHA256=9A7646BA751DBA3DAC4EDF4DDE2D7F6B744014D8EDD506666599CAF45C053980
+client.key LastWrite=01/01/2027 02:40:03
+说明：此轮测试未改证书文件，仅停/启 A 主机服务；标签在失败时由「A·显示器1」退回「A·显示器 连不上」（dispNo=null），恢复服务后回到「A·显示器1」ready（dispNo=1）。

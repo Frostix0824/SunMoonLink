@@ -3953,10 +3953,10 @@ function registerIpc() {
     const followFps = opts.followFps === true || opts.followFps === 1 ||
       opts.followFps === '1' || opts.followFps === 'true';
     const wantDisplay = typeof opts.displayId === 'string' && opts.displayId.trim() !== '';
-    let peerDisplays = null;
-    if (wantVdd || followHost || followFps || wantDisplay || wantPhyslock) {
-      peerDisplays = await fetchPeerDisplays(host);
-    }
+    /* 0.11-D 卡5：每次 mount 无条件读一次 /displays（每会话最多这一次），读到的数组顺序是标签
+       「设备名·显示器N」编号的唯一权威来源（同一份结果仍供下面虚拟屏/跟随/物理屏校验复用）。
+       读失败不在这里中断：物理普通档照旧往下挂，编号拿不到就留空（标签兜底「显示器」不带数字）。 */
+    let peerDisplays = await fetchPeerDisplays(host);
     if (wantVdd) {
       /* C1/C4：官方路径 = launch 参数 useVdd=1（主机 nvhttp.cpp:241 → parsed_config.cpp:417-437 → session.cpp use_vdd），
          虚拟屏由主机会话按需创建、会话结束/断开由主机会话收尾自动销毁还原；客户端不再自己造旁路。
@@ -3970,7 +3970,7 @@ function registerIpc() {
         const terminal = cap.reached !== false;
         writeRenderLog(`mount(${key}) 虚拟屏不可用，拒绝开始会话: state=${cap.state || '-'} error=${cap.error} terminal=${terminal}`);
         appLog('WARN', `[VDD] mount(${key}) 拒绝：state=${cap.state || '-'} ${cap.error}`);
-        return { ok: false, error: cap.error, detail: cap.error, vddState: cap.state || '', terminal, code: 'vdd_unavailable', mode: reqMode };
+        return { ok: false, error: cap.error, detail: cap.error, vddState: cap.state || '', terminal, code: 'vdd_unavailable', mode: reqMode, labelKind: 'virtual', dispNo: null };
       }
     }
     let resW = Number(opts.width || 0);
@@ -3981,7 +3981,9 @@ function registerIpc() {
       if (!fr.ok) {
         writeRenderLog(`mount(${key}) 跟随被控端失败: code=${fr.code} error=${fr.error}`);
         appLog('WARN', `[FOLLOW] mount(${key}) 失败 code=${fr.code} ${fr.error}`);
-        return { ok: false, error: fr.error, detail: fr.error, terminal: fr.reached !== false, code: 'follow_failed', reason: fr.code, mode: opts.mode || '' };
+        /* 0.11-D 卡5：/displays 读失败导致跟随也失败时，同样回传兜底标签类型/空编号，
+           让已有编号的标签回落到「设备名·显示器」（不保留上一次的旧编号）。 */
+        return { ok: false, error: fr.error, detail: fr.error, terminal: fr.reached !== false, code: 'follow_failed', reason: fr.code, mode: opts.mode || '', labelKind: wantVdd ? 'virtual' : 'display', dispNo: null };
       }
       if (followHost) { resW = fr.width; resH = fr.height; }
       if (followFps) resFps = fr.refreshHz;
@@ -4000,7 +4002,7 @@ function registerIpc() {
           ? peerDisplays.error
           : `所选显示器不在被控端当前显示器列表中（display_id=${displayId}）`;
         writeRenderLog(`mount(${key}) 显示器选择失败: ${why}`);
-        return { ok: false, error: why, detail: why, terminal: !(peerDisplays && peerDisplays.reached === false), code: 'display_not_found' };
+        return { ok: false, error: why, detail: why, terminal: !(peerDisplays && peerDisplays.reached === false), code: 'display_not_found', labelKind: 'display', dispNo: null };
       }
       displayId = found.deviceId;
       writeRenderLog(`mount(${key}) DISPLAY target source=/displays device_id=${displayId} display=${found.displayName || '-'} is_primary=${found.isPrimary ? 1 : 0} mode=${reqMode}`);
@@ -4010,14 +4012,14 @@ function registerIpc() {
       if (!peerDisplays || !peerDisplays.ok) {
         const why = `读取被控端显示器列表失败：${(peerDisplays && peerDisplays.error) || '未知原因'}`;
         writeRenderLog(`mount(${key}) 独占物理屏失败: ${why}`);
-        return { ok: false, error: why, detail: why, terminal: !(peerDisplays && peerDisplays.reached === false), code: 'display_not_found', mode: reqMode };
+        return { ok: false, error: why, detail: why, terminal: !(peerDisplays && peerDisplays.reached === false), code: 'display_not_found', mode: reqMode, labelKind: 'display', dispNo: null };
       }
       const list = (peerDisplays.displays || []).filter((x) => x && x.deviceId);
       const pick = list.find((x) => x.isPrimary === true) || list[0];
       if (!pick) {
         const why = '被控端没有可用物理屏，无法使用独占物理屏';
         writeRenderLog(`mount(${key}) 独占物理屏失败: ${why}`);
-        return { ok: false, error: why, detail: why, terminal: true, code: 'no_physical_display', mode: reqMode };
+        return { ok: false, error: why, detail: why, terminal: true, code: 'no_physical_display', mode: reqMode, labelKind: 'display', dispNo: null };
       }
       displayId = pick.deviceId;
       writeRenderLog(`mount(${key}) DISPLAY target source=/displays device_id=${displayId} display=${pick.displayName || '-'} is_primary=${pick.isPrimary ? 1 : 0} mode=${reqMode} fallback=primary_or_first`);
@@ -4027,6 +4029,25 @@ function registerIpc() {
       writeRenderLog(`mount(${key}) ignore displayId=${displayId} for mode=${reqMode} (VDD target)`);
       displayId = '';
     }
+    /* 0.11-D 卡5：标签命名「设备名·显示器N」的编号在这里定死（落进会话状态并回传渲染层）：
+       - 虚拟屏会话（extend/exclusive，这一路就是 vdd 屏）→ kind=virtual，标签「设备名·虚拟屏」；
+       - 物理屏会话 → 按本次 mount 读到的 /displays 数组顺序，deviceId 的下标 +1 就是 N；
+         读失败或顺序里找不到该屏 → dispNo=null（不伪造编号，渲染层兜底「设备名·显示器」不带数字）。
+       渲染层不参与编号计算：不自己重排、不看名字里有没有数字。 */
+    const dispOrder = (peerDisplays && peerDisplays.ok && Array.isArray(peerDisplays.displays))
+      ? peerDisplays.displays.map((x) => String((x && x.deviceId) || '')) : [];
+    let labelKind = 'display';
+    let dispNo = null;
+    if (wantVdd) {
+      labelKind = 'virtual';
+    } else if (displayId) {
+      const j = dispOrder.findIndex((id) => id && id.toLowerCase() === displayId.toLowerCase());
+      if (j >= 0) dispNo = j + 1;
+    }
+    const dispWhy = (peerDisplays && peerDisplays.ok)
+      ? (displayId && dispNo === null ? 'display_not_in_order' : '')
+      : String((peerDisplays && (peerDisplays.code || peerDisplays.error)) || 'displays_failed').replace(/\s+/g, '_').slice(0, 120);
+    writeRenderLog(`TAGNAME key=${key} kind=${labelKind} no=${dispNo === null ? '-' : dispNo} display_id=${displayId || '-'} host=${host} displays_ok=${peerDisplays && peerDisplays.ok ? 1 : 0} count=${dispOrder.length} order=${dispOrder.join(',') || '-'}${dispWhy ? ' why=' + dispWhy : ''}`);
     writeRenderLog(`MOUNT mode=${reqMode} useVdd=${wantVdd ? 1 : 0} customScreenMode=${customScreenMode} display_id=${displayId || '-'} hdr=${opts.hdr ? 1 : 0}`);
     const hwnd = hwndToHex(w.getNativeWindowHandle());
     renderHostHwnd = hwnd;
@@ -4307,6 +4328,9 @@ function registerIpc() {
       vstatStartAt: Date.now(), // 0.3-04 第三刀：第一窗的起点（量首窗时长用，判半窗）
       bpsAuto: !(Number(opts.bitrate || 0) > 0), // 0.11-B 卡3：本路是否自动档（隐藏/恢复只临时改主机 /bitrate，不改写自动档口径）
       hideLastVisibleBps: 0,   // 0.11-B 卡3：进隐藏前的可见码率快照（恢复可见时按它还原）
+      labelKind,          // 0.11-D 卡5：标签类型 display|virtual（虚拟屏看这一路是不是 vdd 屏，不看名字）
+      dispNo,             // 0.11-D 卡5：显示器编号 = 本次 mount /displays 顺序下标+1；读不到为 null（兜底不带数字）
+      dispOrder,          // 0.11-D 卡5：本次 mount 读到的被控端显示器 deviceId 顺序（权威顺序留档）
       opts: { ...opts, bitrate: bitrate || opts.bitrate, noAudio, share }
     };
     sess.readyPromise = new Promise((resolve, reject) => {
@@ -4572,7 +4596,9 @@ function registerIpc() {
     });
     writeRenderLog(`mount(${key}) hwnd=${hwnd} slot=${JSON.stringify(slot)} pid=${proc.pid}`);
     writeRenderLog(`args(${key})=${args.join(' ')}`);
-    return { ok: true, hwnd, pid: proc.pid, key: sess.rawKey, bitrate, noAudio, share, codecNote };
+    /* 0.11-D 卡5：编号/类型回传渲染层（首次挂载、手动重试、自动重连都走这里；挂载返回值同样带上）。 */
+    hostSend(ctx, 'render:session-label', { key: sess.rawKey, labelKind, dispNo });
+    return { ok: true, hwnd, pid: proc.pid, key: sess.rawKey, bitrate, noAudio, share, codecNote, labelKind, dispNo };
   }
 
   /* ---------- 0.7-E：画质三项真生效（设备级优先 + 会话中应用） ---------- */

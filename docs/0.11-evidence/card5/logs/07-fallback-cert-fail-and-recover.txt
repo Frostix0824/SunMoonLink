@@ -1,0 +1,27 @@
+=== 验收7 兜底：临时改名 client.crt 制造 /displays 读失败（identity_missing）→ 恢复 ===
+[app 日志摘录]
+[2026-12-31T18:36:32.898Z] [INFO] render:mount 退出 key=tab12 code=0 signal=null
+[2026-12-31T18:36:38.528Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-31T18:36:38.528Z end=2026-12-31T18:36:38.528Z duration_ms=0 ok=0 code=identity_missing verdict=offline
+[2026-12-31T18:36:38.530Z] [WARN] [FOLLOW] mount(tab13) 失败 code=identity_missing 读取被控端显示器列表失败：连不上被控端（identity_missing）
+[2026-12-31T18:36:39.076Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-31T18:36:39.076Z end=2026-12-31T18:36:39.076Z duration_ms=0 ok=0 code=identity_missing verdict=offline
+[2026-12-31T18:36:39.078Z] [WARN] [FOLLOW] mount(tab13) 失败 code=identity_missing 读取被控端显示器列表失败：连不上被控端（identity_missing）
+[2026-12-31T18:36:39.634Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-31T18:36:39.634Z end=2026-12-31T18:36:39.634Z duration_ms=0 ok=0 code=identity_missing verdict=offline
+[2026-12-31T18:36:39.635Z] [WARN] [FOLLOW] mount(tab13) 失败 code=identity_missing 读取被控端显示器列表失败：连不上被控端（identity_missing）
+[2026-12-31T18:36:40.190Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-31T18:36:40.190Z end=2026-12-31T18:36:40.190Z duration_ms=0 ok=0 code=identity_missing verdict=offline
+[2026-12-31T18:36:40.192Z] [WARN] [FOLLOW] mount(tab13) 失败 code=identity_missing 读取被控端显示器列表失败：连不上被控端（identity_missing）
+[2026-12-31T18:36:40.747Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-31T18:36:40.747Z end=2026-12-31T18:36:40.747Z duration_ms=0 ok=0 code=identity_missing verdict=offline
+[2026-12-31T18:36:40.749Z] [WARN] [FOLLOW] mount(tab13) 失败 code=identity_missing 读取被控端显示器列表失败：连不上被控端（identity_missing）
+[2026-12-31T18:36:41.305Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-31T18:36:41.305Z end=2026-12-31T18:36:41.305Z duration_ms=0 ok=0 code=identity_missing verdict=offline
+[2026-12-31T18:36:41.306Z] [WARN] [FOLLOW] mount(tab13) 失败 code=identity_missing 读取被控端显示器列表失败：连不上被控端（identity_missing）
+[2026-12-31T18:36:41.862Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-31T18:36:41.862Z end=2026-12-31T18:36:41.862Z duration_ms=0 ok=0 code=identity_missing verdict=offline
+[2026-12-31T18:36:41.864Z] [WARN] [FOLLOW] mount(tab13) 失败 code=identity_missing 读取被控端显示器列表失败：连不上被控端（identity_missing）
+[2026-12-31T18:36:42.418Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-31T18:36:42.418Z end=2026-12-31T18:36:42.418Z duration_ms=0 ok=0 code=identity_missing verdict=offline
+[2026-12-31T18:36:42.420Z] [WARN] [FOLLOW] mount(tab13) 失败 code=identity_missing 读取被控端显示器列表失败：连不上被控端（identity_missing）
+[2026-12-31T18:36:42.975Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-31T18:36:42.975Z end=2026-12-31T18:36:42.975Z duration_ms=0 ok=0 code=identity_missing verdict=offline
+[2026-12-31T18:36:42.976Z] [WARN] [FOLLOW] mount(tab13) 失败 code=identity_missing 读取被控端显示器列表失败：连不上被控端（identity_missing）
+[2026-12-31T18:36:43.532Z] [INFO] [SMLClaim] host=192.168.31.178 start=2026-12-31T18:36:43.532Z end=2026-12-31T18:36:43.532Z duration_ms=0 ok=0 code=identity_missing verdict=offline
+[2026-12-31T18:36:43.533Z] [WARN] [FOLLOW] mount(tab13) 失败 code=identity_missing 读取被控端显示器列表失败：连不上被控端（identity_missing）
+[2026-12-31T18:36:44.138Z] [INFO] [FOLLOW] mount(tab13) FOLLOW source=/displays is_primary=true display=\\.\DISPLAY1 device_id={5a4ae058-e393-5593-8f46-7d02e0010631} mode=2560x1440@180 max_fps=180 needRes=true needFps=true
+[2026-12-31T18:36:44.159Z] [INFO] render:mount 拉起 key=tab13 pid=25196 args=--host 192.168.31.178 --pin **** --child-of 0x111178 --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 180 --display-id {5a4ae058-e393-5593-8f46-7d02e0010631} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 31 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+[t07 渲染日志摘录（TAGNAME）]
+2026-12-31T18:36:44.139Z [render] TAGNAME key=tab13 kind=display no=1 display_id={5a4ae058-e393-5593-8f46-7d02e0010631} host=192.168.31.178 displays_ok=1 count=1 order={5a4ae058-e393-5593-8f46-7d02e0010631}

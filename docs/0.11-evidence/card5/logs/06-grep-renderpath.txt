@@ -1,0 +1,57 @@
+=== 验收6：型号名只在设置页/设备页列表，标签渲染路径 0 处输出 ===
+[1] app\index.html 内 displayName/friendlyName 全部出现位置（rg -n）
+1925:  return x ? (x.displayName || x.friendlyName || '') : '';
+1929:   渲染层不重排、不按名字里有没有数字去猜，标签上也不输出 displayName/friendlyName（型号名只在设置页列表）。
+2342:    ? pe.displays.map(x=>({ id:x.deviceId, n:x.displayName || x.friendlyName || ('显示器 ' + (x.index + 1)), d:(x.friendlyName || x.displayName || ''), primary:!!x.isPrimary, mode:x.currentMode, virtual:false }))
+5801:              : p.map(id => { const x = lst.find(o => o.deviceId === id) || {}; return x.displayName || x.friendlyName || id; }).join(' + ');
+5804:      scrName = x.displayName || x.friendlyName || '主屏';
+
+[2] peerDisplayLabel 的全部调用点（标签渲染 renderTabs 不调用它）
+1920:function peerDisplayLabel(d, deviceId){
+4011:  const nm = peerDisplayLabel(d, sc) || '画面';
+
+[3] renderTabs 标签文案构造行（sname）
+  const box = document.getElementById('tabs');
+  const isHome = !S.remote;
+  box.innerHTML = `<div class="tab home ${isHome?'on':''}" data-act="home" title="回到主页面">
+    <svg class="ic"><use href="#i-monitor"/></svg><span class="nm">主页面</span>
+  </div>`
+  + (S.tabs.length ? '' : `<span class="tempty">点「开始串流」后在这里生成会话标签</span>`)
+  + S.tabs.map(t=>{
+    const d = DEVICES[t.dev];
+    const sname = '·' + tabDispSuffix(t) + (t.onlyView ? '·仅观看' : '');
+    // 0.11-C 卡4：标签不再挂「已连接 / 未连接」；只有这一路真出问题时才给弱提示（tabWarn，按会话）
+    const tw = tabWarn(t.id);
+    return `<div class="tab ${S.active===t.id && S.remote ? 'on':''}" data-act="tab" data-id="${t.id}">
+      <svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg>
+      <span class="nm">${esc(d.name)}${sname}</span>
+      ${tw ? `<span class="twarn"${tw.title ? ` title="${esc(tw.title)}"` : ''}>${esc(tw.text)}</span>` : ''}
+      <button class="x" data-act="closetab" data-id="${t.id}" title="关闭"><svg><use href="#i-x"/></svg></button>
+    </div>`;
+  }).join('')
+
+[4] tabDispSuffix / tabApplyLabelFromRes 实现（标签后缀仅由 labelKind/dispNo 决定，不读名字）
+/* 0.11-D 卡5：标签后缀统一「·显示器N」。
+   编号只认主进程在本会话 mount 时按被控端 /displays 数组顺序算好、回传的 dispNo（下标+1）；
+   渲染层不重排、不按名字里有没有数字去猜，标签上也不输出 displayName/friendlyName（型号名只在设置页列表）。
+   - 虚拟屏会话（这一路走 vdd 屏：extend/exclusive）→ 虚拟屏
+   - 物理屏会话拿到顺序 → 显示器N；/displays 读失败或拿不到顺序 → 显示器（不带数字） */
+function tabDispSuffix(t){
+  if(!t) return '';
+  const virtual = t.labelKind === 'virtual'
+    || (t.labelKind !== 'display' && (t.mode === 'extend' || t.mode === 'exclusive'));
+  if(virtual) return '虚拟屏';
+  const n = Number(t.dispNo);
+  return (Number.isFinite(n) && n > 0) ? ('显示器' + Math.round(n)) : '显示器';
+}
+/* 0.11-D 卡5：把主进程挂载返回里的标签类型/编号落到会话状态（tab 对象）。 */
+function tabApplyLabelFromRes(tb, res){
+  if(!tb || !res) return false;
+  if(res.labelKind !== 'virtual' && res.labelKind !== 'display') return false;
+  const n = Number(res.dispNo);
+  const no = (Number.isFinite(n) && n > 0) ? Math.round(n) : null;
+  if(tb.labelKind === res.labelKind && (tb.dispNo || null) === no) return false;
+  tb.labelKind = res.labelKind;
+  tb.dispNo = no;
+  return true;
+}
