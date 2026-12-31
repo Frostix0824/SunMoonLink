@@ -1158,8 +1158,10 @@ void InputPump::Tick() {
         // Client/释放态，钩子照常跟踪）；钩子不在（安装失败/无钩子）才退回 AsyncKeyDown 上升沿轮询。
         // 不再在捕获关闭时清 hookHotkeySwallowedDown_：按下跨捕获开关的自动重复不能算成第二次按下。
         const bool combo = relHk.enabled && MatchHotkey(relHk.spec);
-        const bool hookPressed = hookInstalled_.load() ? hotkeyReleasePending_.exchange(false) : false;
-        const bool pollPressed = !hookInstalled_.load() && combo && !caeComboPrev_;
+        // 0.11-C 卡4：释放热键只归可见会话（隐藏会话不响应，避免两路并行时一起被切到释放态）。
+        const bool hotkeyOwner = OverlayVisible();
+        const bool hookPressed = hookInstalled_.load() ? (hotkeyReleasePending_.exchange(false) && hotkeyOwner) : false;
+        const bool pollPressed = !hookInstalled_.load() && hotkeyOwner && combo && !caeComboPrev_;
         if (relHk.enabled && (pollPressed || hookPressed)) {
             const int mmNow = mouseMode_.load();
             const char* mmName = mmNow == (int)MouseMode::Smart ? "smart"
@@ -1782,8 +1784,12 @@ LRESULT CALLBACK InputPump::LowLevelKeyboardProc(int nCode, WPARAM wp, LPARAM lp
     // 捕获生效时，命中的主键连同抬起一律吞掉（与 0.6.3-A3 原口径一致）；只在物理按下沿置一次 pending，
     // 由 Tick（释放）与主循环（停流）各消费一次。钩子回调只做状态记录，不做释放鼠标/关标签页/写日志。
     {
-        const HotkeySlot rel = GetHotkeyRelease();
-        const HotkeySlot stop = GetHotkeyStop();
+        // 0.11-C 卡4：热键归属当前可见会话。隐藏会话（overlay 被 0×0 隐藏 / 宿主最小化）不消费
+        // 释放鼠标与停流热键——两路并行时系统级钩子每个 core 都收得到按键，不按可见性隔离的话
+        // 按一次停流键两路都会置 pending 一起退出。
+        const bool hotkeyOwner = self->OverlayVisible();
+        const HotkeySlot rel = hotkeyOwner ? GetHotkeyRelease() : HotkeySlot{};
+        const HotkeySlot stop = hotkeyOwner ? GetHotkeyStop() : HotkeySlot{};
         const bool relMatch = HotkeyMatchesVk(rel, vk);
         const bool stopMatch = HotkeyMatchesVk(stop, vk);
         const bool wasDown = self->hookHotkeySwallowedDown_[vk];

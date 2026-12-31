@@ -2343,8 +2343,9 @@ static bool VideoLoop(int width, int height, int runSeconds, HWND host, sml::Emb
             sml::InputPump* ip = g_inputPump.load();
             const bool hasHook = ip && ip->HookInstalled();
             bool hookPressed = false;
-            if (ip) hookPressed = hasHook ? ip->ConsumeHotkeyStopPending() : false;
-            const bool pollPressed = !hasHook && combo && !comboPrev;
+            if (ip) hookPressed = hasHook ? (ip->ConsumeHotkeyStopPending() && ip->OverlayVisible()) : false;
+            // 0.11-C 卡4：停流热键只归可见会话（隐藏会话的 overlay 不可见，不响应停流键，两路并行时互不影响）。
+            const bool pollPressed = !hasHook && combo && !comboPrev && ip && ip->OverlayVisible();
             if (stopHk.enabled && (pollPressed || hookPressed)) {
                 // 先发结构化事件（独立前缀，主进程按整行匹配识别用户停流），再走原有退出流程。
                 std::printf("EVT user-stop\n");

@@ -1,0 +1,20 @@
+2026-12-31T18:07:17.897Z [render] exited(tab1) code=1 signal=null
+2026-12-31T18:07:17.898Z [render] self-core-down(exit:1) key=tab1 window=30000ms
+2026-12-31T18:07:17.900Z [render] AUTOPICK history-saved key=192.168.31.178|2560x1440@180 asked=10000 recvEsKbps=995 reqCapKbps=6988 damage=0.000 lost=0 n=3
+2026-12-31T18:07:17.901Z [render] auto-reconnect(tab1) 启动 reason=peer-lost
+2026-12-31T18:07:19.283Z [render] reconnect(tab1) manual=false release(192.168.31.178)=true settle=SUNSHINE_SERVER_FREE slot={"x":0,"y":134,"w":1200,"h":672}
+2026-12-31T18:07:19.332Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@180 max_fps=180
+2026-12-31T18:07:19.332Z [render] mount(tab1) FOLLOW source=/displays is_primary=true display=\\.\DISPLAY1 device_id={5a4ae058-e393-5593-8f46-7d02e0010631} mode=2560x1440@180 max_fps=180 needRes=true needFps=true
+2026-12-31T18:07:19.333Z [render] mount(tab1) DISPLAY target source=/displays device_id={5a4ae058-e393-5593-8f46-7d02e0010631} display=\\.\DISPLAY1 is_primary=1 mode=physical
+2026-12-31T18:07:19.333Z [render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={5a4ae058-e393-5593-8f46-7d02e0010631} hdr=0
+2026-12-31T18:07:19.334Z [render] AUTOPICK key=192.168.31.178|2560x1440@180 hist=2169,1573,995 recvEsKbps=1573 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+2026-12-31T18:07:19.334Z [render] CODEC mode=auto order=av1,hevc,h264 src=ui
+2026-12-31T18:07:19.334Z [render] CAPS cache pass fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 age=102s
+2026-12-31T18:07:19.334Z [render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+2026-12-31T18:07:19.353Z [render] INPUT prefs key=tab1 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+2026-12-31T18:07:19.354Z [render] mount(tab1) hwnd=0xD1170 slot={"x":0,"y":134,"w":1200,"h":672} pid=12636
+2026-12-31T18:07:19.354Z [render] args(tab1)=--host 192.168.31.178 --pin 1234 --child-of 0xD1170 --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 180 --display-id {5a4ae058-e393-5593-8f46-7d02e0010631} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 102 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --no-audio --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+2026-12-31T18:07:19.858Z [render] auto-reconnect(tab1) 成功 attempt=1
+2026-12-31T18:07:19.866Z [render] QUALITY apply key=tab1 type=bps old=10000 new=2000 source=sesshide priority=- via=bitrate_api result=ok kbps=2000 clientname="A" http=200 root.bitrate=1 old_pid=12636 session_kept=1 elapsed_ms=6 note=会话内即时生效，未重连
+2026-12-31T18:07:19.867Z [render] SESSHIDE key=tab1 action=rehide bps=2000 prev=10000 hidden=1 why=reconnect clientname="A" api=ok
+2026-12-31T18:07:20.074Z [render] PADS update count=0

@@ -90,11 +90,12 @@ html[data-theme=dark] body::-webkit-scrollbar-thumb{background:rgba(255,255,255,
 .tab .ic{width:14px;height:14px;color:#8b93a1}
 .tab.on .ic{color:var(--brand)}
 .tab .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
-.tab .tst{flex:none;font-size:10.5px;line-height:15px;padding:0 5px;border-radius:5px;color:#78829a;border:1px solid #2c3644;background:#141a24}
-.tab .tst.on{color:#5ee0a0;border-color:#255c43;background:#12241c}
-/* 0.3-06l V6b V2 B2：重连中是第三种状态，单独一档琥珀色 —— 不复用绿色成功色（.tst.on），
-   否则「重连中」和「已连接」在标签上长得一模一样。 */
-.tab .tst.reconnect{color:#ffc46b;border-color:#6b4a1f;background:#241a09}
+/* 0.11-C 卡4：标签上不再出现「已连接 / 未连接」，也不再用绿色/底色块把「它连着」做成状态灯——
+   开着的标签即为连着。只有这一路真出问题（连不上 / 掉线 / 重连中）时才给弱提示：
+   一个灰色小点 + 灰色小字，没有底色、没有边框、不用绿色或琥珀色；恢复后立刻消失。 */
+.tab .twarn{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;line-height:15px;color:#98a1b0;font-weight:400}
+.tab.on .twarn{color:#8a93a2}
+.tab .twarn::before{content:'';width:5px;height:5px;border-radius:50%;background:#aab2c0;flex:none}
 .tab .x{width:16px;height:16px;border-radius:5px;display:grid;place-items:center;color:#a3aab6;flex:none}
 .tab .x:hover{background:#e5e8ee;color:#5f6776}
 .tab .x svg{width:8px;height:8px;stroke:currentColor;stroke-width:1.8;fill:none}
@@ -2090,12 +2091,12 @@ function renderTabs(){
   + S.tabs.map(t=>{
     const d = DEVICES[t.dev];
     const sname = ((t.screen !== null && t.screen !== undefined) ? (() => { const nm = peerDisplayLabel(d, t.screen); return nm ? ' · ' + nm : ''; })() : '') + (t.onlyView ? ' · 仅观看' : '');
-    // 0.3-06l V6b V2 B2：状态取 tabStatus()（重连中 / 已连接 / 未连接三档），不再直接看 tabOnline()
-    const tst = tabStatus(t.id);
+    // 0.11-C 卡4：标签不再挂「已连接 / 未连接」；只有这一路真出问题时才给弱提示（tabWarn，按会话）
+    const tw = tabWarn(t.id);
     return `<div class="tab ${S.active===t.id && S.remote ? 'on':''}" data-act="tab" data-id="${t.id}">
       <svg class="ic"><use href="#${d.self?'i-monitor':'i-screens'}"/></svg>
       <span class="nm">${esc(d.name)}${sname}</span>
-      <span class="tst ${tst.cls}">${tst.text}</span>
+      ${tw ? `<span class="twarn"${tw.title ? ` title="${esc(tw.title)}"` : ''}>${esc(tw.text)}</span>` : ''}
       <button class="x" data-act="closetab" data-id="${t.id}" title="关闭"><svg><use href="#i-x"/></svg></button>
     </div>`;
   }).join('')
@@ -3804,20 +3805,18 @@ window.smlSetOverlayHide = function(on){ VIDEO.overlayHide = !!on; };
    连不上主机的任何终态分支都用它，分档原因只进日志，不进界面。 */
 const TERMINAL_OFFLINE_TEXT = '主机已离线，请稍后重试';
 /* 0.7-C C5：旧「主机当前无法加屏」终态文案随旧 /sml/vdd/prepare 路径移除（现在虚拟屏不可用会直接带 /displays.vdd 的具体原因）。 */
-/* 标签上的「已连接 / 未连接」直接看会话表，不另存一份状态——两份状态一定会对不上 */
+/* 标签上的连接状态直接看会话表，不另存一份状态——两份状态一定会对不上 */
 function tabOnline(tabId){ return VIDEO.sessions.has(tabId); }
-/* 0.3-06l V6b V2 B2：标签状态改三档。重连中既不是「已连接」也不是「未连接」，
-   以前直接看 tabOnline()，重连那几秒标签还挂着绿色「已连接」，与画面全黑自相矛盾。
-   优先级：重连中 > 有会话 > 没有会话。 */
-function tabStatus(tabId){
-  if(VIDEO.reconnecting.has(tabId)) return { cls:'reconnect', text:'重连中' };
-  if(VIDEO.qualityApplying && VIDEO.qualityApplying.has(tabId)) return { cls:'reconnect', text:'应用中' };
-  /* 0.10-A：标签第三档「连接中」改看真实首帧状态（render:status.ready），不再读旧的 VIDEO.notice。
-     首帧没出且没被判失败，就是连接中（挂载尚未建会话也算）。 */
-  if(!VIDEO.linkFail.has(tabId) && (VIDEO.mounting.has(tabId) || (tabOnline(tabId) && !tabHasFirstFrame(tabId))))
-    return { cls:'reconnect', text:'连接中' };
-  if(tabOnline(tabId)) return { cls:'on', text:'已连接' };
-  return { cls:'', text:'未连接' };
+/* 0.11-C 卡4：标签不再显示「已连接 / 未连接」，开着的标签就是连着，不需要正向/常态标记。
+   只有这一路真出问题时才给弱提示（灰色小字，不是状态灯）：重连中 / 连不上 / 掉线。
+   按 tabId（即按会话）判断，甲路出事只在甲标签上出现，乙标签不受影响；恢复后对应标记一清即消失。
+   优先级：重连中 > 终态失败/连不上 > 掉线（曾经出过画面、现在 ready=false 且没在重连）。 */
+function tabWarn(tabId){
+  if(VIDEO.reconnecting.has(tabId)) return { text:'重连中' };
+  if(VIDEO.linkFail.has(tabId)) return { text:'连不上', title: VIDEO.linkFail.get(tabId) || '连不上主机' };
+  const s = VIDEO.sessions.get(tabId);
+  if(s && s.everReady && s.status && s.status.ready === false && s.status.connected !== false) return { text:'掉线' };
+  return null;
 }
 
 const devTabsOf = (devId) => S.tabs.filter(t=>t.dev===devId);
@@ -4047,8 +4046,10 @@ function sessEnqueueBitrate(s, action){
   const run = async ()=>{
     if(sessOf(s.tabId) !== s) return;   // 会话已卸载：不再对这个 key 发码率命令
     const res = await sessBitrateApi(s, action);
-    if(action === 'hide'){
-      if(res && Number(res.prev) > 0) s.lastVisibleBps = Number(res.prev);
+    /* 0.11-C 卡4：rehide = 隐藏态自动重连回来后的二次压档，与新隐藏同口径（成功后 s.hiddenBpsApplied 置真）；
+       rehide 时 s.lastVisibleBps 已记着进隐藏前的原码率，不让新核心的挂载码率把它覆盖掉。 */
+    if(action === 'hide' || action === 'rehide'){
+      if(res && Number(res.prev) > 0 && !(action === 'rehide' && Number(s.lastVisibleBps) > 0)) s.lastVisibleBps = Number(res.prev);
       s.hiddenBpsApplied = !!(res && res.ok);
       if(!(res && res.ok)) console.warn('[SESSHIDE]', JSON.stringify({ key:s.key, action, api:'fail', reason:(res && res.reason) || 'fail' }));
     } else if(res && res.ok){
@@ -5623,6 +5624,18 @@ function onReconnectEvent(st){
       VIDEO.dead.delete(tid);
       VIDEO.linkBusy.delete(tid);
       VIDEO.linkFail.delete(tid);
+      const s = sessOf(tid);
+      /* 0.11-C 卡4（收卡3遗留1）：隐藏态（hidden=1）下自动重连成功的会话，主进程是按「重连沿用码率」
+         把新 core 挂上的（原码率）。这里立刻补一次隐藏压档：重发 0x0 矩形 + action=rehide 压回 2000，
+         不能让它按原码率挂着跑；切回可见时照旧走 show 恢复进隐藏前的原码率。 */
+      if(s){
+        if(s.status) s.status = Object.assign({}, s.status, { ready:true });
+        if(s.hidden && s.mounted){
+          s.sentAt = performance.now();
+          sessSendRectNow(s, { x:0, y:0, w:0, h:0 }, false);
+          sessEnqueueBitrate(s, 'rehide');
+        }
+      }
     }
     if(isActive || !curTab()) cpTransientShow('已恢复');
     renderTabs();
@@ -8165,6 +8178,7 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
       if(tid != null){
         VIDEO.linkFail.set(tid, '未启动：' + (st.reason || '主机同一时刻只允许一路桌面串流'));
         VIDEO.linkBusy.delete(tid);
+        renderTabs();   // 0.11-C 卡4：弱提示「连不上」按这一路立刻出现在标签上
       }
       paintStats();
       return;
@@ -8193,6 +8207,7 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
       if(tid != null){
         VIDEO.linkFail.set(tid, TERMINAL_OFFLINE_TEXT);
         VIDEO.linkBusy.delete(tid);
+        renderTabs();   // 0.11-C 卡4：核心非正常退出 → 这一路标签立刻给弱提示
       }
       if(s0) s0.status = st;
       paintStats();
@@ -8208,8 +8223,9 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
     /* 0.10-A 卡2：首帧就绪（真实渲染帧）→ 中央提示框立即消失，并放开重试按钮/失败态。
        （框的消失不靠计时器，靠的就是这个 ready 字段，见 currentPrompt / tabHasFirstFrame。） */
     if(st.ready){
+      s.everReady = true;
       VIDEO.linkBusy.delete(s.tabId);
-      VIDEO.linkFail.delete(s.tabId);
+      if(VIDEO.linkFail.delete(s.tabId)) renderTabs();   // 0.11-C 卡4：恢复正常 → 这一路标签的弱提示立刻消失
     }
     /* 0.3-17：这一路最新的统计窗口（只做展示；没有任何分支拿它改参数） */
     if(st.frames){ s.frames = st.frames; bandWarnCheck(s); }
@@ -8229,10 +8245,12 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
     // 重连中 UI 由 render:reconnect 事件驱动；这里只兜底没有自动流程的旧路径。
     if(st.connected === false){
       if(VIDEO.reconnecting.has(s.tabId)){ paintStats(); return; }
-      if(isActive){
-        VIDEO.linkFail.set(s.tabId, '连接中断 · 请重新连接');
-        VIDEO.linkBusy.delete(s.tabId);
-      }
+      /* 0.11-C 卡4：掉线也要在这一路（哪怕它是隐藏标签）上给弱提示，按会话记，不串到别的标签。 */
+      const hadFail = VIDEO.linkFail.has(s.tabId);
+      if(isActive) VIDEO.linkFail.set(s.tabId, '连接中断 · 请重新连接');
+      else if(!hadFail) VIDEO.linkFail.set(s.tabId, '连接中断');
+      VIDEO.linkBusy.delete(s.tabId);
+      if(!hadFail) renderTabs();
       paintStats();
       return;
     }

@@ -148,6 +148,9 @@ public:
     // 0.6.4-E：低级键盘钩子是否安装成功。钩子在时热键统一读钩子自维护的物理边沿（未捕获时钩子照常
     // 跟踪但不吞键），钩子不在时才退回 AsyncKeyDown 轮询；两者不同时生效，避免同一次按下被算两次。
     bool HookInstalled() const { return hookInstalled_.load(); }
+    // 0.11-C 卡4：这一路会话的 overlay 当前是否可见（= 它是当前可见标签、没被 rect 0×0 隐藏、宿主没最小化）。
+    // 释放鼠标 / 停流热键只归可见会话：两路并行时隐藏会话的 core 不消费热键，否则按一次停流键两路一起退。
+    bool OverlayVisible() const { return overlay_ != nullptr && IsWindowVisible(overlay_) != 0; }
     /* 0.2-11 仅观看：被控端同时只认一个控制者，没拿到令牌的一方在这一侧自律——
        一个输入包都不发（键鼠/手柄/剪贴板全停），画面照收。打开时先补松已按下的键。 */
     void SetWatchOnly(bool on);

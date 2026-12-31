@@ -2149,7 +2149,9 @@ function pushRenderHud(sess) {
 
 /** 关掉一路渲染子进程：先发 quit（管道 EOF 也会让它自己退），1.5 秒还不走就强杀。 */
 let renderExit = Promise.resolve(); // resolves once the running smcore(s) have really exited
-let lastMountOpts = null;          // 重连时按上一次的参数重挂
+/* 0.11-C 卡4：原先这里还有一个全局 lastMountOpts（重连时兜底用的「上一次挂载参数」）。
+   多设备并行下它是跨会话共用的：A 路重连时若没有自己的 key 记录，会拿 B 路的 host/opts 去挂。
+   已删掉，重连参数一律按会话 key 从 sess.opts / lastOptsByKey 取（两张表本来就按 key 存）。 */
 
 /** 让主机把上一次的会话放掉（smcore --release），否则下一次挂载会撞 BUSY。 */
 function releaseHost(host, timeoutMs = 10000) {
@@ -2191,11 +2193,14 @@ function releaseHost(host, timeoutMs = 10000) {
 const HOST_SETTLE_WINDOW_MS = 30000;  // 「自己刚弄掉 core」之后多久内算重连窗口
 const HOST_FREE_WAIT_MS = 5000;       // 每次最多等多久
 const HOST_FREE_POLL_MS = 300;        // 轮询间隔
-let selfCoreDownAt = 0;               // 最近一次「我们自己弄掉 core」的时刻
+/* 0.11-C 卡4：原来是一个全局时刻——A 路杀掉 core，B 路重连也会被拖进「等主机 FREE」的窗口。
+   改成按会话 key 各记各的（key 已带宿主前缀）。 */
+const selfCoreDownAtByKey = new Map();  // key -> 最近一次「我们自己弄掉这一路 core」的时刻
 
-function markSelfCoreDown(why) {
-  selfCoreDownAt = Date.now();
-  writeRenderLog(`self-core-down(${why}) window=${HOST_SETTLE_WINDOW_MS}ms`);
+function markSelfCoreDown(why, key) {
+  const k = String(key || 'default');
+  selfCoreDownAtByKey.set(k, Date.now());
+  writeRenderLog(`self-core-down(${why}) key=${k} window=${HOST_SETTLE_WINDOW_MS}ms`);
 }
 
 /** 读一次明文 /serverinfo 的 <state>（拿不到就返回空串）。只做「等不等」的判断依据。 */
@@ -2265,7 +2270,7 @@ function stopSession(key, reason, graceMs = 6000) {
   // 不会误触发自动重连；日志里的 stopReason 是验收「关标签不重连」的硬证据。
   s.stopReason = stopReasonFor(reason);
   // 0.3-06l-BUSY：只有重连这条路算「本客户端自己弄掉 core」，用户关标签/切标签/换档一律不记
-  if (reason === 'reconnect') markSelfCoreDown(`stop:${reason}`);
+  if (reason === 'reconnect') markSelfCoreDown(`stop:${reason}`, key);
   /* 0.3-04 第一段查出：主动停流（关标签 / 断开 / 切标签 / 关窗）以前不落历史。
      这一路先在这里摘表，proc 的 exit 处理器看到 sessions 里没有自己就直接 return，
      于是 recordBwHistory 只在「自己断掉」的路径上被执行——正常用完关掉的那一场永远不写历史，
@@ -2411,7 +2416,7 @@ async function onGracefulTermination(key) {
   if (reconnectJobs.has(key)) return;
   if (sess.gracefulPending) return;   // 状态轮询和 exit 处理器会同时到，只放一个进去
   sess.gracefulPending = true;
-  const o = sess.opts || lastOptsByKey.get(key) || lastMountOpts || {};
+  const o = sess.opts || lastOptsByKey.get(key) || {};
   const host = String(o.host || process.env.SML_STREAM_HOST || '');
   const reached = await plainServerInfo(host);
   writeRenderLog(`graceful(${key}) probe=${reached ? 'http_200' : 'timeout'} host=${host}`);
@@ -2577,7 +2582,9 @@ async function reconnectSession(key, payload = {}, opts = {}) {
   const manual = !!opts.manual;
   if (manual) cancelAutoReconnect(key);
   const sess = sessions.get(key);
-  const base = (sess && sess.opts) || lastOptsByKey.get(key) || lastMountOpts || {};
+  /* 0.11-C 卡4：重连参数只认这一路自己的会话 / 这一路 key 的记录，不再回落到全局 lastMountOpts。 */
+  const base = (sess && sess.opts) || lastOptsByKey.get(key) || null;
+  if (!base) return { ok: false, error: '没有上一次的挂载参数' };
   // 0.3-15 S0.2：bwReuse 只用于把「重连沿用上一场已选码率」与「用户手动选档」在日志上分开，
   // 不参与任何判定：挂载参数、码率原值、透传逻辑一处都没动。
   const mountOpts = { ...base, bwReuse: true };
@@ -2591,6 +2598,7 @@ async function reconnectSession(key, payload = {}, opts = {}) {
      只在「自己刚弄掉 core」的 30 s 窗口内多等一步主机 FREE；/cancel 再忙也只补放一次，不循环。 */
   let settle = '-';
   let cancelRetry = 0;
+  const selfCoreDownAt = Number(selfCoreDownAtByKey.get(String(key))) || 0;
   if (selfCoreDownAt && Date.now() - selfCoreDownAt <= HOST_SETTLE_WINDOW_MS) {
     /* 第一次等待：release 成功也照样等，因为 release 返回 ok 只是「命令跑完了」，
        主机那头把应用状态落回去还要时间；release 失败（freed=false）就更要等。 */
@@ -2608,7 +2616,7 @@ async function reconnectSession(key, payload = {}, opts = {}) {
     appLog('INFO', `[SMLBusy] settle key=${key} state=${settle} cancelRetry=${cancelRetry} freed=${freed} waited_ms=${w1.waitedMs}`);
   }
   writeRenderLog(`reconnect(${key}) manual=${manual} release(${host})=${freed} settle=${settle} slot=${JSON.stringify(mountOpts.slot)}`);
-  if (!sess && !lastOptsByKey.has(key) && !lastMountOpts) {
+  if (!sess && !lastOptsByKey.has(key)) {
     return { ok: false, error: '没有上一次的挂载参数' };
   }
   if (!mountSessionImpl) return { ok: false, error: '挂载器未就绪' };
@@ -3738,7 +3746,6 @@ function registerIpc() {
     if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
     const rawKey = opts.key || 'default';
     const o = { ...opts, key: skey(ctx, rawKey), rawKey };
-    lastMountOpts = o;
     return doMount(o);
   });
 
@@ -3759,7 +3766,7 @@ function registerIpc() {
     const ctx = ctxOfEvent(event);
     const p = payload && typeof payload === 'object' ? payload : {};
     const rawKey = String(p.key || 'default');
-    const action = p.action === 'show' ? 'show' : 'hide';
+    const action = p.action === 'show' ? 'show' : (p.action === 'rehide' ? 'rehide' : 'hide');
     if (!hostAlive(ctx)) return { ok: false, reason: 'host_gone' };
     const key = skey(ctx, rawKey);
     const t0 = Date.now();
@@ -3768,12 +3775,17 @@ function registerIpc() {
     const sess = sessions.get(key);
     const oldPid = (sess && sess.proc && sess.proc.pid) || 0;
     const prevOpt = Math.round(Number(sess && sess.opts && sess.opts.bitrate) || 0);
-    if (action === 'hide') {
+    /* 0.11-C 卡4（收卡3遗留1）：action=rehide = 隐藏态下自动重连回来后的二次压档。
+       自动重连沿用了重连前的码率（core 按原码率挂上），这里把它再压回 2000，日志带 why=reconnect。 */
+    if (action === 'hide' || action === 'rehide') {
+      const isRehide = action === 'rehide';
       const prev = prevOpt > 0 ? prevOpt : Math.round(Number(p.prevBps) || 0);
       const kbps = SESS_HIDE_KBPS;
+      const hideTag = isRehide ? 'action=rehide' : 'action=hide';
+      const whyTag = isRehide ? ' why=reconnect' : '';
       if (!sess) {
         writeQ(`QUALITY apply key=${key} type=bps old=${prev} new=${kbps} source=sesshide priority=- via=bitrate_api result=no_active_session kbps=${kbps} fallback=none note=无活动会话，保持原状`);
-        logHide(`action=hide bps=${kbps} prev=${prev} hidden=1 clientname=${JSON.stringify(String(p.clientName || ''))} api=fail reason=no_active_session`);
+        logHide(`${hideTag} bps=${kbps} prev=${prev} hidden=1${whyTag} clientname=${JSON.stringify(String(p.clientName || ''))} api=fail reason=no_active_session`);
         return { ok: false, reason: 'no_active_session', prev, kbps };
       }
       sess.hideLastVisibleBps = prev;   // 每次隐藏都重新快照进隐藏前的可见码率
@@ -3783,12 +3795,12 @@ function registerIpc() {
       const base = `QUALITY apply key=${key} type=bps old=${prev} new=${kbps} source=sesshide priority=- via=bitrate_api`;
       if (r.ok) {
         writeQ(`${base} result=ok kbps=${kbps} clientname=${JSON.stringify(clientName)} http=200 root.bitrate=1 old_pid=${oldPid} session_kept=1 elapsed_ms=${Date.now() - t0} note=会话内即时生效，未重连`);
-        logHide(`action=hide bps=${kbps} prev=${prev} hidden=1 clientname=${JSON.stringify(clientName)} api=ok`);
+        logHide(`${hideTag} bps=${kbps} prev=${prev} hidden=1${whyTag} clientname=${JSON.stringify(clientName)} api=ok`);
         return { ok: true, prev, kbps, clientName };
       }
       const why = String(r.reason || 'fail').replace(/\s+/g, ' ');
       writeQ(`${base} result=fail kbps=${kbps} clientname=${JSON.stringify(clientName)} http=${r.http || 0} xml=${r.xmlStatus || 0} root.bitrate=${r.rootBitrate || 0} old_pid=${oldPid} session_kept=1 fallback=none reason=${why.slice(0, 160)} note=会话内改码率失败，保持原码率，未重连`);
-      logHide(`action=hide bps=${kbps} prev=${prev} hidden=1 clientname=${JSON.stringify(clientName)} api=fail reason=${why.slice(0, 160)}`);
+      logHide(`${hideTag} bps=${kbps} prev=${prev} hidden=1${whyTag} clientname=${JSON.stringify(clientName)} api=fail reason=${why.slice(0, 160)}`);
       return { ok: false, reason: why, prev, kbps, clientName };
     }
     // show：恢复可见 → 回进隐藏前原码率（优先会话自己记的快照，其次会话 opts.bitrate）
@@ -3823,7 +3835,7 @@ function registerIpc() {
   /** 0.7-C C4：虚拟屏能力状态从旧 /sml/vdd/status 改为读被控端 /displays（配对 mTLS）的 vdd 字段。
    *  每次调用现读，主进程不缓存、不把一次失败记死（界面只做短 TTL 去抖，每次连接 mount 还会再读一次）。 */
   ipcMain.handle('vdd:status', async (_event, payload = {}) => {
-    const host = (payload && payload.host) || (lastMountOpts && lastMountOpts.host) || process.env.SML_STREAM_HOST || '';
+    const host = (payload && payload.host) || process.env.SML_STREAM_HOST || '';
     return hostVddCapability(host);
   });
 
@@ -4503,7 +4515,7 @@ function registerIpc() {
       if (cur !== sess) return;   // 已被 stopSession 摘掉，别二次清理
       // 0.3-06l-BUSY：core 被外部弄掉（信号 / 非 0 退出）也记一次「自己刚弄掉 core」，
       // 让紧接着的自动重连在 mount 前先等主机回落；主动停的（stopReason 有值）不算。
-      if (!sess.stopReason && (signal || code !== 0)) markSelfCoreDown(`exit:${signal || code}`);
+      if (!sess.stopReason && (signal || code !== 0)) markSelfCoreDown(`exit:${signal || code}`, key);
       sessions.delete(key);
       // 0.10 卡9：最后一个会话退出后清掉 FG 事实，避免无 core 时报错的前台 HWND 残留
       if (sessions.size === 0) resetTopmostFgFact();
