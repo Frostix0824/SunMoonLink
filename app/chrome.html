@@ -293,10 +293,12 @@
   });
 
   // 0.5-B7-4：点菜单项 → 交回主窗口走既有 rballitem 动作（这里不改任何菜单语义）
+  // 0.10 卡6：附带被点项的 rect（本窗 CSS 坐标），主窗口据此把菜单锚到被点元素上
   menuEl.addEventListener('click', e=>{
     const b = e.target.closest && e.target.closest('button[data-m]');
     if(!b) return;
-    if(S && S.ballPick) S.ballPick(b.dataset.m);
+    const r = b.getBoundingClientRect();
+    if(S && S.ballPick) S.ballPick(b.dataset.m, { x:r.left, y:r.top, w:r.width, h:r.height });
   });
   document.addEventListener('mouseleave', ()=>{ if(S && S.hover) S.hover(false); });
 

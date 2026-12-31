@@ -817,6 +817,8 @@ html.menu-win body>*:not(#menuHost):not(svg){display:none!important}
 #menuHost .rmenu,#menuHost .rsub{position:absolute;display:block;max-height:none}
 /* 独立置顶窗开启时，主窗里的内联菜单只保留布局用于测量，视觉隐藏（避免在 core 之下闪） */
 #remote.standalone-menu #rmenu,#remote.standalone-menu #rsub{visibility:hidden}
+/* 0.10 卡6：全屏菜单改走置顶窗后，页内菜单彻底不显示（display:none），不在画面下面留副本 */
+#remote.standalone-menu.fs-menu #rmenu,#remote.standalone-menu.fs-menu #rsub{display:none!important}
 
 /* ---------- 文件传输窗口 ---------- */
 .ftmask{position:fixed;inset:0;background:rgba(3,5,10,.52);display:none;z-index:80}
@@ -1384,6 +1386,9 @@ const IS_MENU_WIN = new URLSearchParams(location.search).get('menu') === '1';
 const menuMidMap = new Map();
 let menuWinShown = false;
 let menuPushRaf = 0;
+/* 0.10 卡6：全屏菜单锚点（chromeWin 球菜单项的 rect，主窗 CSS 坐标）与最近一次 menu:open 几何（取证用） */
+let menuAnchorFs = null;
+let menuOpenGeo = null;
 /* 0.10 卡4：菜单窗（menuWin）现在承载三类面板，统一从这里管显隐与输入抑制：
    'menu'   —— 顶部功能菜单（#rmenu/#rsub，既有通道）
    'frames' —— 帧明细面板（页内旧浮层已删，点状态栏帧率/帧合并或全屏 chromeWin #cFps 打开）
@@ -1435,7 +1440,8 @@ function dismissMenuByOutside(){
 }
 
 function standaloneMenuActive(){
-  return !IS_MENU_WIN && !!S.remote && !S.full && !!(window.sunmoon && window.sunmoon.menuWin);
+  /* 0.10 卡6：全屏也走独立置顶菜单窗（menuWin），不再有「全屏页内摆右上角」的例外 */
+  return !IS_MENU_WIN && !!S.remote && !!(window.sunmoon && window.sunmoon.menuWin);
 }
 function stampMenuInteractive(root){
   root.querySelectorAll('[data-act],select[data-opt],select[data-qpref],input[data-rk]').forEach(el=>{
@@ -1477,26 +1483,83 @@ function schedulePushMenu(){
   if(menuPushRaf) cancelAnimationFrame(menuPushRaf);
   menuPushRaf = requestAnimationFrame(()=>{ menuPushRaf = 0; pushMenuToWindow(); });
 }
+/* 0.10 卡6：统一“贴锚点元素”定位的锚点取值。
+   窗口模式：被点的顶部那排菜单按钮（.rf[data-m]）的 rect；
+   全屏：chromeWin 球菜单里被点的那一项（主进程换算成主窗 CSS 坐标后随 ball-pick 带回来），拿不到时退回悬浮球位置。
+   两端都返回主窗视口 CSS 坐标；真正的定位（上下翻/左右翻/钳边界）统一在主进程 layoutAnchorPanels() 里做一份。 */
+function menuAnchorRect(){
+  const rem = document.getElementById('remote');
+  if(S.full){
+    if(menuAnchorFs && Number(menuAnchorFs.w) > 0) return { x:menuAnchorFs.x, y:menuAnchorFs.y, w:menuAnchorFs.w, h:menuAnchorFs.h };
+    try{
+      const p = S.rd.ballPos;
+      const rr = rem ? rem.getBoundingClientRect() : { left:0, top:0, right:0 };
+      const sz = (typeof BALL_SIZES !== 'undefined' && BALL_SIZES[opt('sbtnSize','中')]) || 46;
+      if(p) return { x: (rr.left || 0) + p.x, y: (rr.top || 0) + p.y, w:sz, h:sz };
+      return { x: (rr.right || window.innerWidth) - 72, y: (rr.top || 0) + 26, w:sz, h:sz };
+    }catch(_){
+      return { x: window.innerWidth - 72, y: 26, w:46, h:46 };
+    }
+  }
+  const btn = rem && S.menu ? rem.querySelector('.rf[data-m="'+S.menu+'"]') : null;
+  if(btn){
+    const r = btn.getBoundingClientRect();
+    return { x:r.left, y:r.top, w:r.width, h:r.height };
+  }
+  const rr = rem ? rem.getBoundingClientRect() : { left:0, top:0 };
+  return { x: (rr.left || 0) + 12, y: (rr.top || 0) + 12, w:1, h:1 };
+}
+/* 0.10 卡6：用临时量测宿主（脱离 #remote、visibility:hidden、用完即删）量出 #rmenu/#rsub 的尺寸与二级项相对一级面板的位置。
+   全屏下页内 #rmenu/#rsub 是 display:none（不留副本），所以不能在原位量；窗口模式也走同一份，保证两套模式只有一套测量/定位逻辑。 */
+function measureMenuLayout(box, sub){
+  const rem = document.getElementById('remote');
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;z-index:-1;overflow:visible;'
+    + 'width:' + Math.max(1, rem ? rem.clientWidth : window.innerWidth) + 'px;'
+    + 'height:' + Math.max(1, rem ? rem.clientHeight : window.innerHeight) + 'px;';
+  document.body.appendChild(host);
+  try{
+    const b2 = box.cloneNode(true);
+    b2.style.position = 'absolute';
+    b2.style.left = '0px'; b2.style.top = '0px'; b2.style.right = 'auto'; b2.style.bottom = 'auto';
+    host.appendChild(b2);
+    const mw = b2.offsetWidth || 0, mh = b2.offsetHeight || 0;
+    let subOut = null;
+    if(sub && sub.classList.contains('show')){
+      const s2 = sub.cloneNode(true);
+      s2.style.position = 'absolute';
+      s2.style.left = '0px'; s2.style.top = '0px'; s2.style.right = 'auto'; s2.style.bottom = 'auto';
+      host.appendChild(s2);
+      const sw = s2.offsetWidth || 0, sh = s2.offsetHeight || 0;
+      let item = null;
+      const it = S.menu2 ? b2.querySelector('.ritem[data-g="'+S.menu2+'"]') : null;
+      if(it){
+        const br = b2.getBoundingClientRect(), ir = it.getBoundingClientRect();
+        item = { x: ir.left - br.left, y: ir.top - br.top, w: ir.width, h: ir.height };
+      }
+      if(sw > 1 && sh > 1){
+        subOut = { cls: sub.className, html: sub.innerHTML, w: sw, h: sh, item: item || { x:0, y:0, w:mw, h:0 } };
+      }
+    }
+    return {
+      menu: { cls: box.className, html: box.innerHTML, w: mw, h: mh },
+      sub: subOut
+    };
+  } finally {
+    host.remove();
+  }
+}
 function pushMenuToWindow(){
   if(!standaloneMenuActive()){ closeStandaloneMenu(); return; }
   const box = document.getElementById('rmenu');
   const sub = document.getElementById('rsub');
   if(!box || !box.classList.contains('show')){ closeStandaloneMenu(); return; }
   menuMidMap.clear();
-  const panels = [];
-  const collect = (el)=>{
-    if(!el || !el.classList.contains('show') || el.offsetWidth < 2) return;
-    stampMenuInteractive(el);
-    const r = el.getBoundingClientRect();
-    panels.push({ cls: el.className, html: el.innerHTML, rect:{ x:r.left, y:r.top, w:r.width, h:r.height } });
-  };
-  collect(box);
-  collect(sub);
-  if(!panels.length){ closeStandaloneMenu(); return; }
-  const ux = Math.min(...panels.map(p=>p.rect.x));
-  const uy = Math.min(...panels.map(p=>p.rect.y));
-  const ux2 = Math.max(...panels.map(p=>p.rect.x + p.rect.w));
-  const uy2 = Math.max(...panels.map(p=>p.rect.y + p.rect.h));
+  stampMenuInteractive(box);
+  if(sub && sub.classList.contains('show')) stampMenuInteractive(sub);
+  const layout = measureMenuLayout(box, sub);
+  if(!layout || !layout.menu.w || !layout.menu.h){ closeStandaloneMenu(); return; }
+  const anchor = menuAnchorRect();
   /* 0.10 卡4：如果当前 menuWin 上挂着帧明细/右键面板，先把它们的状态收干净，再切回主菜单（共用同一扇置顶窗） */
   if(menuWinKind && menuWinKind !== 'menu'){
     stopFramesPanelRefresh();
@@ -1506,11 +1569,12 @@ function pushMenuToWindow(){
   menuWinKind = 'menu';
   menuWinShown = true;
   if(!menuInputGated){ menuInputGated = true; gateMenuInput(true); }
-  window.sunmoon.menuWin.open({
+  Promise.resolve(window.sunmoon.menuWin.open({
     theme: document.documentElement.dataset.theme || 'light',
-    union: { x:ux, y:uy, w:ux2-ux, h:uy2-uy },
-    panels
-  });
+    anchor,
+    menu: layout.menu,
+    sub: layout.sub
+  })).then(r=>{ menuOpenGeo = (r && r.geo) || null; }).catch(()=>{});
 }
 /* 0.10 卡4：共用既有 menu:open 的坐标换算（union/panels 都是主窗 CSS 坐标）往置顶菜单窗推一个面板。
    帧明细与右键状态栏设置都走这里，不另造几何。 */
@@ -1978,6 +2042,7 @@ function fullKeyText(){
   return raw || FULL_KEY_DEFAULT;
 }
 async function pushFullHotkey(){
+  if(IS_MENU_WIN) return null;
   if(!(window.sunmoon && window.sunmoon.win && window.sunmoon.win.setFullHotkey)) return null;
   try{
     const r = await window.sunmoon.win.setFullHotkey(fullKeyText());
@@ -2756,6 +2821,7 @@ function audioUnsupMap(){
   return out;
 }
 function refreshAudioCaps(force){
+  if(IS_MENU_WIN) return;
   try{
     const api = window.sunmoon && window.sunmoon.audio;
     if(!api || !api.caps) return;
@@ -3550,26 +3616,32 @@ function renderMenu(){
   box.classList.toggle('narrow', !!SUB_MAP[S.menu]);
   // 0.2-18 第五轮：独立置顶菜单窗开启时，主窗内联菜单隐藏（仍保留布局用于测量），
   // 菜单由置顶窗承载；core overlay 不再为菜单让位，画面不会被压扁。
+  // 0.10 卡6：全屏也走同一扇置顶窗，页内 #rmenu/#rsub 直接 display:none（不留副本）。
   rem.classList.toggle('standalone-menu', standalone && open);
-  if(!open){ if(standalone) closeStandaloneMenu(); box.innerHTML = ''; renderSub(); return; }
+  rem.classList.toggle('fs-menu', !!(standalone && open && S.full));
+  if(!open){ menuAnchorFs = null; menuOpenGeo = null; if(standalone) closeStandaloneMenu(); box.innerHTML = ''; renderSub(); return; }
   const gs = SUB_MAP[S.menu];
   if(gs && (!S.menu2 || gs.indexOf(S.menu2) < 0)) S.menu2 = null;
   box.innerHTML = (RMENUS[S.menu] || RMENUS.quality)();
-  if(S.full){
-    // 全屏时页面里的悬浮球被隐藏（由置顶浮层窗画），这里不再按球定位，直接靠右上角摆
-    const w = box.offsetWidth || 376;
-    box.style.left = Math.max(12, rem.clientWidth - w - 24) + 'px';
-    box.style.top = '24px';
-    box.style.right = 'auto';
-    box.style.bottom = 'auto';
-  }
-  else {
-    const btn = rem.querySelector('.rf[data-m="'+S.menu+'"]');
-    if(btn){
+  /* 0.10 卡6：standalone（窗口模式与全屏统一）时菜单由置顶窗按锚点定位，页内 #rmenu 一律不再写 left/top；
+     只有拿不到 menuWin 通道的旧回退路径才用页内摆位。 */
+  if(!standalone){
+    if(S.full){
+      // 旧回退：无置顶菜单窗时才在页内靠右上角摆
       const w = box.offsetWidth || 376;
-      const maxL = rem.clientWidth - w - 12;
-      box.style.left = Math.max(12, Math.min(btn.offsetLeft, maxL)) + 'px';
-      box.style.top = '50px';
+      box.style.left = Math.max(12, rem.clientWidth - w - 24) + 'px';
+      box.style.top = '24px';
+      box.style.right = 'auto';
+      box.style.bottom = 'auto';
+    }
+    else {
+      const btn = rem.querySelector('.rf[data-m="'+S.menu+'"]');
+      if(btn){
+        const w = box.offsetWidth || 376;
+        const maxL = rem.clientWidth - w - 12;
+        box.style.left = Math.max(12, Math.min(btn.offsetLeft, maxL)) + 'px';
+        box.style.top = '50px';
+      }
     }
   }
   renderSub();
@@ -3595,6 +3667,9 @@ function renderSub(){
     if(mt) mt.insertAdjacentElement('afterend', p); else sub.insertBefore(p, sub.firstChild);
   }
   markUnavail(sub);
+  /* 0.10 卡6：standalone（含全屏）由主进程统一做二级左右翻/钳边界，页内不再摆 left/top；
+     旧的页内定位只留给没有 menuWin 通道的回退路径。 */
+  if(standaloneMenuActive()) return;
   const it = box.querySelector('.ritem[data-g="'+S.menu2+'"]');
   if(!it) return;
   const rb = rem.getBoundingClientRect();
@@ -5479,6 +5554,8 @@ function putScroll(list){
 }
 
 function render(){
+  /* 0.10 卡6：菜单窗（?menu=1）只负责画菜单面板，绝不跑主窗口的整页渲染/applyScale（会把主窗缩回窗口尺寸、毁掉全屏铺满） */
+  if(IS_MENU_WIN) return;
   // 0.2-18 第五轮：离开串流视图时兜底收起独立菜单窗
   if(!S.remote && typeof closeStandaloneMenu === 'function') closeStandaloneMenu();
   const map = { host:viewHost, settings:viewSettings };
@@ -6385,6 +6462,7 @@ function normScale(){
  * 同一档位只发一次，启动、松手、点数字框各走一遍，不做轮询。 */
 let appliedScale = 0;
 function applyScale(force){
+  if(IS_MENU_WIN) return;
   const v = normScale();
   if(!force && v === appliedScale) return;
   appliedScale = v;
@@ -7639,6 +7717,7 @@ function showBidirReason(code){
    只在启动取一次，之后仅进「本机 → 设备信息」时重查，30 秒节流；刷新列表不再触发。 */
 let SELF_HW_AT = 0;
 async function loadSelfHardware(refresh){
+  if(IS_MENU_WIN) return;
   if(refresh){
     const now = Date.now();
     if(now - SELF_HW_AT < 30000) return;
@@ -7764,6 +7843,7 @@ function devSyncSig(list){
   ].join('~')).sort().join('|');
 }
 async function syncDeviceListFromCerts(force, source){
+  if(IS_MENU_WIN) return;
   if(DEV_SYNC_BUSY || !window.sunmoon || !window.sunmoon.devices || !window.sunmoon.devices.sync) return;
   if(document.visibilityState !== 'visible') return;
   DEV_SYNC_BUSY = true;
@@ -7909,10 +7989,13 @@ if(window.sunmoon && window.sunmoon.chrome && window.sunmoon.chrome.onBallClick)
     render();
   });
 }
-/* 0.5-B7-4：浮层窗里点了球菜单某一项，回主窗走原来那套 rballitem 动作（菜单项与动作都没变） */
+/* 0.5-B7-4：浮层窗里点了球菜单某一项，回主窗走原来那套 rballitem 动作（菜单项与动作都没变）
+   0.10 卡6：payload 改为 { m, rect }，rect 是浮层窗里被点项换算到主窗 CSS 坐标后的锚点 rect */
 if(window.sunmoon && window.sunmoon.chrome && window.sunmoon.chrome.onBallPick){
-  window.sunmoon.chrome.onBallPick((m)=>{
+  window.sunmoon.chrome.onBallPick((p)=>{
+    const m = (p && typeof p === 'object') ? p.m : p;
     if(!m) return;
+    menuAnchorFs = (p && typeof p === 'object' && p.rect) ? p.rect : null;
     S.menu = m; S.ballMenu = false; S.menu2 = null;
     if(S.menu === 'audio') refreshAudioCaps(false);
     renderRBall(); renderMenu();

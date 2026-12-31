@@ -2700,14 +2700,24 @@ function registerIpc() {
       }
       if (w.isMaximized()) w.unmaximize();
       const d = screen.getDisplayMatching(w.getBounds());
-      w.setResizable(false);
+      /* 0.10 卡6：Windows 下 setResizable(false) 之后再 setBounds 会被系统忽略（主窗只挪到 (0,0)、尺寸还是旧值）。
+         先放开可调 → 按显示器 bounds 铺满 → 再锁不可调；锁完复核一次，不一致再补设一次并记日志。 */
+      w.setResizable(true);
       w.setBounds(d.bounds);
+      let gb = w.getBounds();
+      if (gb.x !== d.bounds.x || gb.y !== d.bounds.y || gb.width !== d.bounds.width || gb.height !== d.bounds.height) {
+        w.setBounds(d.bounds);
+        gb = w.getBounds();
+      }
+      w.setResizable(false);
     } else if (winFormSaved) {
       const s = winFormSaved;
       winFormSaved = null;
-      w.setResizable(s.resizable !== false);
+      /* 0.10 卡6：恢复窗口形态同样先放开可调再 setBounds，最后再按保存值锁回 */
+      w.setResizable(true);
       if (s.maximized) w.maximize();
       else w.setBounds(s.bounds);
+      w.setResizable(s.resizable !== false);
     }
     // core 只收一行 stdin；会话对象、进程、管道都不变
     for (const [key, sess] of sessions) {
@@ -2717,9 +2727,11 @@ function registerIpc() {
         }
       } catch { /* 管道已关，下次重挂自然带不进来 */ }
     }
-    writeRenderLog(`DISP mode=${mode} sessions=${[...sessions.keys()].join(',') || '-'} remount=0`);
+    const wb = w.getBounds();
+    const db = screen.getDisplayMatching(wb).bounds;
+    writeRenderLog(`DISP mode=${mode} sessions=${[...sessions.keys()].join(',') || '-'} remount=0 win=${wb.x},${wb.y},${wb.width},${wb.height} display=${db.x},${db.y},${db.width},${db.height} resizable=${w.isResizable() ? 1 : 0}`);
     appLog('INFO', `屏幕模式 -> ${mode}（只改窗口形态，不重启会话）`);
-    return { ok: true, mode };
+    return { ok: true, mode, win: wb, display: db };
   }
 
   ipcMain.handle('win:display-mode', (_event, payload) =>
@@ -2902,44 +2914,142 @@ function registerIpc() {
   });
 
   /* 0.5-B7-4：浮层窗里的球菜单项被点 → 回主窗口走既有 rballitem 动作。
-     菜单项本身没变，仍然只是把 m（quality/win/audio/periph/tools）交回去。 */
-  ipcMain.on('chrome:ball-pick', (_event, m) => {
+     菜单项本身没变，仍然只是把 m（quality/win/audio/periph/tools）交回去。
+     0.10 卡6：同时把被点项的 rect（浮层窗 CSS/DIP 坐标）换算成主窗 CSS 坐标带回去，作全屏菜单的锚点。 */
+  ipcMain.on('chrome:ball-pick', (_event, p) => {
     const w = win();
-    if (w) w.webContents.send('chrome:ball-pick', String(m || ''));
+    if (!w) return;
+    const isObj = p && typeof p === 'object';
+    const m = String(isObj ? (p.m || '') : (p || ''));
+    let rect = null;
+    if (isObj && p.rect) {
+      try {
+        const zf = w.webContents.getZoomFactor() || 1;
+        const cb = w.getContentBounds();
+        const cw = (chromeWin && !chromeWin.isDestroyed()) ? chromeWin.getBounds() : cb;
+        const r = p.rect;
+        rect = {
+          x: (cw.x + Number(r.x || 0) - cb.x) / zf,
+          y: (cw.y + Number(r.y || 0) - cb.y) / zf,
+          w: Number(r.w || 0) / zf,
+          h: Number(r.h || 0) / zf
+        };
+      } catch { rect = null; }
+    }
+    w.webContents.send('chrome:ball-pick', { m, rect });
   });
 
   /* ---------- 0.2-18 第五轮：串流菜单独立置顶窗 ----------
      主渲染层报主窗 CSS 坐标的 union/panels；这里按主窗 zoom 换算 DIP 定位，
-     菜单窗 zoom 与主窗一致，回传面板坐标用 CSS px（菜单窗视口 = union + 2M）。 */
+     菜单窗 zoom 与主窗一致，回传面板坐标用 CSS px（菜单窗视口 = union + 2M）。
+     0.10 卡6：顶部主菜单（窗口/全屏统一）改报「锚点 rect + 面板本地尺寸/二级项 rect」，
+     由这里唯一的 layoutAnchorPanels() 做贴锚点定位（下方放不下翻上方、右侧放不下往左翻、钳进显示器边界）。
+     帧明细/右键状态栏仍走旧的 union/panels 口径，不受影响。 */
+  const MENU_EDGE_MARGIN = 8;   // 菜单外框离显示器边界的最小余量（主窗 CSS px）
+  const MENU_ANCHOR_GAP = 6;    // 一级菜单与锚点之间的垂直间隙
+  const MENU_SUB_GAP = 4;       // 二级菜单与一级项之间的水平间隙
+  function layoutAnchorPanels(payload) {
+    const zf = mainWindow.webContents.getZoomFactor() || 1;
+    const cb = mainWindow.getContentBounds();
+    const db = screen.getDisplayMatching(mainWindow.getBounds()).bounds;
+    const vp = { x: (db.x - cb.x) / zf, y: (db.y - cb.y) / zf, w: db.width / zf, h: db.height / zf };
+    const a = payload.anchor || { x: vp.x, y: vp.y, w: 1, h: 1 };
+    const ax = Number(a.x) || 0, ay = Number(a.y) || 0, aw = Number(a.w) || 0, ah = Number(a.h) || 0;
+    const m = payload.menu || { cls: 'rmenu show', html: '', w: 200, h: 100 };
+    const mw = Number(m.w) || 0, mh = Number(m.h) || 0;
+    const vpRight = vp.x + vp.w - MENU_EDGE_MARGIN;
+    const vpBottom = vp.y + vp.h - MENU_EDGE_MARGIN;
+    // 一级：水平以锚点左缘对齐，超出显示器右边界往左挪，再钳进屏幕
+    let mx = ax;
+    if (mx + mw > vpRight) mx = vpRight - mw;
+    if (mx < vp.x + MENU_EDGE_MARGIN) mx = vp.x + MENU_EDGE_MARGIN;
+    // 一级：垂直默认贴锚点下方；下方放不下翻到锚点上方；再钳进屏幕
+    let my = ay + ah + MENU_ANCHOR_GAP;
+    let vFlip = 'below';
+    if (my + mh > vpBottom) { my = ay - MENU_ANCHOR_GAP - mh; vFlip = 'above'; }
+    if (my < vp.y + MENU_EDGE_MARGIN) my = vp.y + MENU_EDGE_MARGIN;
+    if (my + mh > vpBottom) my = Math.max(vp.y + MENU_EDGE_MARGIN, vpBottom - mh);
+    const placed = [{ cls: m.cls, html: m.html, x: mx, y: my, w: mw, h: mh, kind: 'menu' }];
+    let subInfo = null;
+    const sub = payload.sub;
+    if (sub && Number(sub.w) > 1 && Number(sub.h) > 1) {
+      const sw = Number(sub.w), sh = Number(sub.h);
+      const it = sub.item || { x: 0, y: 0, w: mw, h: 0 };
+      const itemLeft = mx + (Number(it.x) || 0);
+      const itemRight = itemLeft + (Number(it.w) || mw);
+      const itemTop = my + (Number(it.y) || 0);
+      const rightX = itemRight + MENU_SUB_GAP;
+      const leftX = itemLeft - MENU_SUB_GAP - sw;
+      let sx, hFlip;
+      if (rightX + sw <= vpRight) { sx = rightX; hFlip = 'right'; }
+      else if (leftX >= vp.x + MENU_EDGE_MARGIN) { sx = leftX; hFlip = 'left'; }
+      else { sx = Math.max(vp.x + MENU_EDGE_MARGIN, vpRight - sw); hFlip = 'clamp'; }
+      let sy = itemTop;
+      if (sy + sh > vpBottom) sy = vpBottom - sh;
+      if (sy < vp.y + MENU_EDGE_MARGIN) sy = vp.y + MENU_EDGE_MARGIN;
+      placed.push({ cls: sub.cls, html: sub.html, x: sx, y: sy, w: sw, h: sh, kind: 'sub' });
+      subInfo = { flip: hFlip, x: sx, y: sy, w: sw, h: sh, itemLeft, itemRight, itemTop };
+    }
+    const minX = Math.min(...placed.map(p => p.x));
+    const minY = Math.min(...placed.map(p => p.y));
+    const maxX = Math.max(...placed.map(p => p.x + p.w));
+    const maxY = Math.max(...placed.map(p => p.y + p.h));
+    const union = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+    return { zf, cb, db, vp, anchor: { x: ax, y: ay, w: aw, h: ah }, union, placed, subInfo, vFlip };
+  }
   ipcMain.handle('menu:open', (_event, payload) => {
     try {
       if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
       const win = ensureMenuWindow();
       const zf = mainWindow.webContents.getZoomFactor() || 1;
       const cb = mainWindow.getContentBounds();
-      const u = (payload && payload.union) || { x: 0, y: 0, w: 0, h: 0 };
       const M = MENU_WIN_MARGIN;
+      let u, panels, geoExtra = null, modeTag = 'rect';
+      if (payload && payload.anchor && payload.menu) {
+        modeTag = 'anchor';
+        const L = layoutAnchorPanels(payload);
+        u = L.union;
+        panels = L.placed.map((p) => ({
+          cls: p.cls, html: p.html,
+          x: Math.round(p.x - u.x + M), y: Math.round(p.y - u.y + M),
+          w: Math.round(p.w), h: Math.round(p.h)
+        }));
+        geoExtra = {
+          anchor: L.anchor, vp: L.vp, display: L.db, vFlip: L.vFlip, sub: L.subInfo,
+          menuRect: L.placed[0] ? { x: L.placed[0].x, y: L.placed[0].y, w: L.placed[0].w, h: L.placed[0].h } : null
+        };
+      } else {
+        u = (payload && payload.union) || { x: 0, y: 0, w: 0, h: 0 };
+        panels = ((payload && payload.panels) || []).map((p) => ({
+          cls: p.cls,
+          html: p.html,
+          x: Math.round(p.rect.x - u.x + M),
+          y: Math.round(p.rect.y - u.y + M),
+          w: Math.round(p.rect.w),
+          h: Math.round(p.rect.h)
+        }));
+      }
       const wDip = Math.round((u.w + 2 * M) * zf);
       const hDip = Math.round((u.h + 2 * M) * zf);
       const xDip = Math.round(cb.x + (u.x - M) * zf);
       const yDip = Math.round(cb.y + (u.y - M) * zf);
       win.webContents.setZoomFactor(zf);
       win.setBounds({ x: xDip, y: yDip, width: wDip, height: hDip });
-      const panels = ((payload && payload.panels) || []).map((p) => ({
-        cls: p.cls,
-        html: p.html,
-        x: Math.round(p.rect.x - u.x + M),
-        y: Math.round(p.rect.y - u.y + M),
-        w: Math.round(p.rect.w),
-        h: Math.round(p.rect.h)
-      }));
       const showPayload = { theme: payload.theme, panels };
       if (menuWinReady) sendMenuShow(showPayload);
       else menuWinPending = showPayload;
       win.showInactive();
       // 0.10-A 卡2：菜单窗打开时压在中央提示框之上
       raiseMenuAboveChrome();
-      return { ok: true };
+      const wNow = win.getBounds();
+      writeRenderLog(`MENUOPEN ok=1 type=${modeTag} win=${wNow.x},${wNow.y},${wNow.width},${wNow.height} union=${Math.round(u.x)},${Math.round(u.y)},${Math.round(u.w)},${Math.round(u.h)}`
+        + (geoExtra ? ` anchor=${Math.round(geoExtra.anchor.x)},${Math.round(geoExtra.anchor.y)},${Math.round(geoExtra.anchor.w)},${Math.round(geoExtra.anchor.h)}`
+          + ` vp=${Math.round(geoExtra.vp.x)},${Math.round(geoExtra.vp.y)},${Math.round(geoExtra.vp.w)},${Math.round(geoExtra.vp.h)}`
+          + ` vflip=${geoExtra.vFlip}`
+          + ` menu=${Math.round(geoExtra.menuRect.x)},${Math.round(geoExtra.menuRect.y)},${Math.round(geoExtra.menuRect.w)},${Math.round(geoExtra.menuRect.h)}`
+          + (geoExtra.sub ? ` sub=${Math.round(geoExtra.sub.x)},${Math.round(geoExtra.sub.y)},${Math.round(geoExtra.sub.w)},${Math.round(geoExtra.sub.h)} subflip=${geoExtra.sub.flip}` : ' sub=none')
+            : ''));
+      return { ok: true, geo: { union: u, window: { x: xDip, y: yDip, w: wDip, h: hDip }, panels, extra: geoExtra } };
     } catch (err) {
       appLog('ERROR', `menu:open 失败: ${err.message}`);
       return { ok: false, error: err.message };

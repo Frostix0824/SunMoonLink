@@ -283,10 +283,11 @@ contextBridge.exposeInMainWorld('sunmoon', {
       return () => ipcRenderer.removeListener('chrome:cursor-pos', handler);
     },
     ballClick: () => ipcRenderer.send('chrome:ball-click'),
-    /* 0.5-B7-4：球菜单项（菜单画在浮层窗里，点了回主窗走既有 rballitem 动作） */
-    ballPick: (m) => ipcRenderer.send('chrome:ball-pick', String(m || '')),
+    /* 0.5-B7-4：球菜单项（菜单画在浮层窗里，点了回主窗走既有 rballitem 动作）
+       0.10 卡6：带被点项 rect（浮层窗 CSS 坐标），主进程换算成主窗 CSS 坐标作全屏菜单锚点 */
+    ballPick: (m, rect) => ipcRenderer.send('chrome:ball-pick', { m: String(m || ''), rect: rect || null }),
     onBallPick: (cb) => {
-      const handler = (_e, m) => cb(m);
+      const handler = (_e, p) => cb(p);
       ipcRenderer.on('chrome:ball-pick', handler);
       return () => ipcRenderer.removeListener('chrome:ball-pick', handler);
     },
