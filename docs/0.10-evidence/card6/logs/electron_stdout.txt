@@ -1,0 +1,73 @@
+
+[render] displays source=/displays count=1 \\.\DISPLAY2:1920x1080@100 max_fps=100
+[render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@180 max_fps=180
+[render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@180 max_fps=180
+[render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@180 max_fps=180
+[render] mount(tab1) FOLLOW source=/displays is_primary=true display=\\.\DISPLAY1 device_id={5a4ae058-e393-5593-8f46-7d02e0010631} mode=2560x1440@180 max_fps=180 needRes=true needFps=true
+[render] mount(tab1) DISPLAY target source=/displays device_id={5a4ae058-e393-5593-8f46-7d02e0010631} display=\\.\DISPLAY1 is_primary=1 mode=physical
+[render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={5a4ae058-e393-5593-8f46-7d02e0010631} hdr=0
+[render] AUTOPICK key=192.168.31.178|2560x1440@180 hist=3034,3028,3026 recvEsKbps=3028 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+[render] CODEC mode=auto order=av1,hevc,h264 src=ui
+[render] CAPS cache pass fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 age=217s
+[render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+[render] INPUT prefs key=tab1 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+[render] mount(tab1) hwnd=0x7901D0 slot={"x":0,"y":134,"w":1200,"h":672} pid=30660
+[render] args(tab1)=--host 192.168.31.178 --pin 1234 --child-of 0x7901D0 --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 180 --display-id {5a4ae058-e393-5593-8f46-7d02e0010631} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 217 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q
+[render] PADS update count=0
+[render] DISP mode=borderless sessions=tab1 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0
+[render] displays source=/displays count=0 
+[render] DISP mode=window sessions=tab1 remount=0 win=680,293,1200,806 display=0,0,2560,1440 resizable=1
+[render] displays source=/displays count=0 
+[render] DISP mode=borderless sessions=tab1 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0
+[render] displays source=/displays count=0 
+[render] displays source=/displays count=0 
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=1134,270,250,189 union=1135,271,248,187 anchor=1135,233,80,32 vp=0,0,2560,1440 vflip=below menu=1135,271,248,187 sub=none
+[render] MENUOPEN ok=1 type=anchor win=1134,270,589,243 union=1135,271,587,241 anchor=1135,233,80,32 vp=0,0,2560,1440 vflip=below menu=1135,271,248,187 sub=1376,359,346,153 subflip=right
+[render] MENUOPEN ok=1 type=anchor win=1134,270,589,299 union=1135,271,587,297 anchor=1135,233,80,32 vp=0,0,2560,1440 vflip=below menu=1135,271,248,187 sub=1376,419,346,149 subflip=right
+[render] UIMENU down key=tab1 -> render:uimenu-down
+[render] MENUGATE key=tab1 on=0
+[render] displays source=/displays count=0 
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=2303,270,250,189 union=2304,271,248,187 anchor=2447,233,80,32 vp=0,0,2560,1440 vflip=below menu=2304,271,248,187 sub=none
+[render] MENUOPEN ok=1 type=anchor win=1964,270,589,243 union=1965,271,587,241 anchor=2447,233,80,32 vp=0,0,2560,1440 vflip=below menu=2304,271,248,187 sub=1965,359,346,153 subflip=left
+[render] MENUGATE key=tab1 on=0
+[render] displays source=/displays count=0 
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=2303,270,250,189 union=2304,271,248,187 anchor=2447,233,80,32 vp=0,0,2560,1440 vflip=below menu=2304,271,248,187 sub=none
+[render] MENUGATE key=tab1 on=0
+[render] displays source=/displays count=0 
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=2303,270,250,189 union=2304,271,248,187 anchor=2447,233,80,32 vp=0,0,2560,1440 vflip=below menu=2304,271,248,187 sub=none
+[render] MENUGATE key=tab1 on=0
+[render] displays source=/displays count=0 
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=2175,126,378,231 union=2176,127,376,229 anchor=2447,89,80,32 vp=0,0,2560,1440 vflip=below menu=2176,127,376,229 sub=none
+[render] MENUGATE key=tab1 on=0
+[render] displays source=/displays count=0 
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=2303,270,250,189 union=2304,271,248,187 anchor=2447,233,80,32 vp=0,0,2560,1440 vflip=below menu=2304,271,248,187 sub=none
+[render] UIMENU down key=tab1 -> render:uimenu-down
+[render] MENUGATE key=tab1 on=0
+[render] DISP mode=window sessions=tab1 remount=0 win=680,293,1200,806 display=0,0,2560,1440 resizable=1
+[render] displays source=/displays count=0 
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=909,420,250,189 union=230,128,248,187 anchor=230,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=230,128,248,187 sub=none
+[render] MENUOPEN ok=1 type=anchor win=909,420,589,243 union=230,128,587,241 anchor=230,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=230,128,248,187 sub=471,216,346,153 subflip=right
+[render] MENUGATE key=tab1 on=0
+[render] DISP mode=borderless sessions=tab1 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0
+[render] displays source=/displays count=0 
+[render] PAGE focus host (uifocus) focused=true
+[render] PAGE focus down focused=true
+[render] PAGE input mouseDown x=2510 y=50 (screen 2510,50)
+[render] PAGE input mouseUp x=2510 y=50 (screen 2510,50)
+[render] PAGE focus host (uifocus) focused=true
+[render] PAGE focus down focused=true
+[render] PAGE input mouseDown x=2487 y=249 (screen 2487,249)
+[render] PAGE input mouseUp x=2487 y=249 (screen 2487,249)
+[render] displays source=/displays count=0 
+[render] MENUGATE key=tab1 on=1
+[render] MENUOPEN ok=1 type=anchor win=1150,270,250,189 union=1151,271,248,187 anchor=1151,233,80,32 vp=0,0,2560,1440 vflip=below menu=1151,271,248,187 sub=none
+[render] MENUGATE key=tab1 on=0
+[render] DISP mode=window sessions=tab1 remount=0 win=680,293,1200,806 display=0,0,2560,1440 resizable=1
+[render] displays source=/displays count=0 

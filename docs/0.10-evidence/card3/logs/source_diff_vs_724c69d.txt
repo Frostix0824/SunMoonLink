@@ -1,0 +1,248 @@
+diff --git a/app/chrome.html b/app/chrome.html
+index 8b17fc6..dac7dd6 100644
+--- a/app/chrome.html
++++ b/app/chrome.html
+@@ -73,6 +73,9 @@
+   <span class="k" id="cMode">—</span>
+   <span class="sep"></span>
+   <span id="cTime" style="font-variant-numeric:tabular-nums">00:00:00</span>
++  <!-- 0.10 卡3：全屏状态栏补帧率一项（取同一份 1 秒字段，插在时间之后；其余四项不动） -->
++  <span class="sep"></span>
++  <span id="cFps" style="color:#8fd8ff">— fps</span>
+ </div>
+ <div class="rball" id="cball">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+@@ -148,6 +151,7 @@
+     document.getElementById('cName').textContent = s.name || '—';
+     document.getElementById('cMode').textContent = s.mode || '—';
+     document.getElementById('cTime').textContent = s.time || '00:00:00';
++    document.getElementById('cFps').textContent = s.fps || '— fps';
+     if(last.stat === null && s.statFull){
+       last.stat = { x: Math.round((window.innerWidth - (statEl.offsetWidth || 320)) / 2), y: 14 };
+     }
+diff --git a/app/index.html b/app/index.html
+index 6788933..9852be4 100644
+--- a/app/index.html
++++ b/app/index.html
+@@ -3352,6 +3352,8 @@ function syncChrome(){
+     name: txt('rName') || '当前会话',
+     mode: txt('rMode') || '',
+     time: txt('rTime') || '00:00:00',
++    /* 0.10 卡3：全屏状态栏帧率（与 #rFps 同一份 1 秒字段） */
++    fps: curFpsText(),
+     // 0.6.4-B：画面内本机箭头应隐藏时，浮层窗把自身 CSS 光标设为 none（不再把系统光标换回箭头）
+     hideCursor: !!(curS && curS.hud && curS.hud.hide)
+   }).catch(()=>{});
+@@ -4274,12 +4276,33 @@ function paintStats(){
+    · mg/mx 无样本（-1，例如 AV1 一个 AU 都没数出来）显示「—（统计不可用）」，绝不显示 0。
+    · 这份统计只进显示：不改选档、不改码率、不改帧率，也不触发任何自动动作。 */
+ const MERGE_MARK_RATIO = 0.30;
++/* 0.10 卡3：统计刷新节拍单一参数（默认 1 秒）。状态栏帧率走 core 的 1 秒窗口；卡 4 的右键面板
++   把 1/2/5/10 秒做成可选时只改这一处，全仓不再散写周期数字。 */
++const STAT_REFRESH_MS = 1000;
+ function curFrames(){
+   const t = curTab();
+   if(!t) return null;
+   const s = typeof sessOf==='function' ? sessOf(t.id) : null;
+   return (s && s.frames) ? s.frames : null;
+ }
++/* 0.10 卡3：1 秒窗口帧率（只展示）。
++   口径：帧率 = 该窗口解码出帧数 ÷ 窗口秒数；静止桌面偏低属正常（不做平滑/滤波/四舍五入夸大）。
++   数据来自主进程 render:status 的 win1s/dec1s/lost1s/mg1s/mx1s（core 独立一行 VSTAT1）。 */
++function curFrames1s(){
++  const t = curTab();
++  if(!t) return null;
++  const s = typeof sessOf==='function' ? sessOf(t.id) : null;
++  const d = s && s.stat1s;
++  if(!d) return null;
++  const win = Number(d.win) > 0 ? Number(d.win) : STAT_REFRESH_MS;
++  const dec = Number(d.dec);
++  if(!Number.isFinite(dec) || dec < 0) return null;
++  return { win, dec, fps: Number(((dec * 1000) / win).toFixed(1)), lost: d.lost, mg: d.mg, mx: d.mx };
++}
++function curFpsText(){
++  const f1 = curFrames1s();
++  return (f1 && typeof f1.fps === 'number') ? `${f1.fps} fps` : '— fps';
++}
+ function frNumText(v){ return (v === null || v === undefined) ? '—' : String(v); }
+ function framesSummary(f){
+   if(!f) return '';
+@@ -4290,12 +4313,17 @@ function framesSummary(f){
+ }
+ function paintFrames(){
+   const f = curFrames();
+-  const fpsText = (f && typeof f.fps === 'number') ? `${f.fps} fps` : '— fps';
++  const f1 = curFrames1s();
++  /* 0.10 卡3：状态栏「帧率」改由 1 秒字段驱动（每秒一变）；10 秒口径的帧数/帧合并仍走 f（frames）不动。 */
++  const fpsText = curFpsText();
+   ['rFps','fFps'].forEach(id=>{
+     const el=document.getElementById(id);
+     if(!el) return;
+     el.textContent = fpsText;
+-    el.title = f ? ('有效刷新 fps（解码出帧 / 窗口）· ' + framesSummary(f)) : '有效刷新 fps（core 每 10 秒一行 VSTAT，还没出样本）';
++    el.title = f1
++      ? (`解码帧率 ${f1.fps} fps（窗口 ${(f1.win / 1000).toFixed(0)} 秒，解码 ${f1.dec} 帧）· 口径：解码出帧数 ÷ 窗口秒数，静止桌面偏低属正常`
++         + (f ? ' · ' + framesSummary(f) : ''))
++      : `解码帧率（core 每 ${STAT_REFRESH_MS / 1000} 秒一行 VSTAT1，还没出样本）`;
+   });
+   const mark = !!(f && f.mergeRatio !== null && f.mergeRatio !== undefined && f.mergeRatio >= MERGE_MARK_RATIO);
+   ['rMerge','fMerge'].forEach(id=>{
+@@ -7591,6 +7619,10 @@ if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.onStatus
+     }
+     /* 0.3-17：这一路最新的统计窗口（只做展示；没有任何分支拿它改参数） */
+     if(st.frames){ s.frames = st.frames; bandWarnCheck(s); }
++    /* 0.10 卡3：1 秒粒度界面统计（状态栏帧率用；只存不用来做任何判断） */
++    if(st.dec1s !== undefined){
++      s.stat1s = { win: st.win1s, dec: st.dec1s, lost: st.lost1s, mg: st.mg1s, mx: st.mx1s };
++    }
+     paintFrames();
+     const isActive = !!curTab() && curTab().id === s.tabId;
+     // 暂停：链路抖动，画面还没回来。输入已停发但没补松（按住的键保持按着），先别说"断开"。
+diff --git a/core/src/smcore_main.cpp b/core/src/smcore_main.cpp
+index 73f1be8..cc87a0e 100644
+--- a/core/src/smcore_main.cpp
++++ b/core/src/smcore_main.cpp
+@@ -147,6 +147,22 @@ struct VstatWindow {
+ };
+ static VstatWindow g_vstat;
+ 
++// 0.10 卡3：1 秒粒度界面统计窗口。独立结构体、独立互斥锁、独立计时与清零，与上面的 10 秒窗口
++// g_vstat 互不引用、互不清零；只打印独立一行 VSTAT1（行首标记与 VSTAT 严格分开），只给界面状态栏
++// 帧率用，不进自动码率/历史记录/诊断。dec 与 10 秒行的 fr 同源（都是 g_framesDecoded 的窗口增量）。
++// 帧率口径：dec 是该窗口内解码出的帧数，窗口 1000ms，所以帧率 = dec / 1.0；静止桌面偏低属正常。
++struct Vstat1Window {
++    std::mutex mtx;
++    long long startMs = 0;
++    long long lost = 0;         // 本窗口按帧序号断档判出的真缺帧数
++    long long mg = 0;           // 本窗口「一个 AU 装了 >1 个画面」的 AU 数（按 AU 计一次）
++    long long picsParsed = 0;   // 成功数出画面个数的 AU 数；为 0 时 mg/mx 输出 -1（没样本）
++    long long picsSum = 0;      // 本窗口 Σ(每个 AU 的画面数)；mx = picsSum - picsParsed
++    long long lastFrameNo = -1; // 上一个 AU 的帧序号（跨 1 秒窗口连续；新会话才清 -1）
++    long long frBase = -1;      // 窗口起点的 g_framesDecoded 计数（dec = 现计数 - 它；-1=窗口还没开）
++};
++static Vstat1Window g_vstat1;
++
+ // 负值 / 离谱值（> 65.5 s）不采：宁可这窗口输出 -1，也不让一个坏样本把 p95 带偏。
+ static void LatAdd(LatWindow& w, double ms) {
+     if (!(ms >= 0.0) || ms > 65535.0) return;
+@@ -197,6 +213,17 @@ static void ResetVstatWindow() {
+     g_vstat.lastFrameNo = -1;  // 新会话：序号重新从 1 开始，别拿上一场的尾号来比
+     g_vstat.frBase = -1;       // 由窗口里第一个 AU 现取（解码计数在下面才声明）
+ }
++// 0.10 卡3：只清新会话的 1 秒窗口，不复用、不触碰上面的 10 秒窗口状态。
++static void ResetVstat1Window() {
++    std::lock_guard<std::mutex> lk(g_vstat1.mtx);
++    g_vstat1.startMs = 0;
++    g_vstat1.lost = 0;
++    g_vstat1.mg = 0;
++    g_vstat1.picsParsed = 0;
++    g_vstat1.picsSum = 0;
++    g_vstat1.lastFrameNo = -1;
++    g_vstat1.frBase = -1;
++}
+ 
+ // ---- phase C: video out (decode + native window) ----
+ struct VideoUnit {
+@@ -1430,6 +1457,52 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostM
+             LatReset(g_vstat.queue);
+         }
+     }
++    // 0.10 卡3：1 秒粒度界面统计（独立窗口、独立锁、独立计时/清零；上面 10 秒窗口的既有行一行未改）。
++    // 只打印 VSTAT1，不参与任何决策；dec = g_framesDecoded 的 1 秒窗口增量（与 10 秒行 fr 同源）。
++    {
++        const long long nowMs = NowMs();
++        std::lock_guard<std::mutex> lk(g_vstat1.mtx);
++        if (g_vstat1.startMs == 0) {
++            g_vstat1.startMs = nowMs;
++            g_vstat1.frBase = g_framesDecoded.load();
++        }
++        if (pics > 0) {
++            if (pics > 1) g_vstat1.mg++;
++            g_vstat1.picsParsed++;
++            g_vstat1.picsSum += pics;
++        }
++        if (frameNo >= 0) {
++            if (g_vstat1.lastFrameNo >= 0) {
++                const uint32_t cur = static_cast<uint32_t>(frameNo);
++                const uint32_t prev = static_cast<uint32_t>(g_vstat1.lastFrameNo);
++                const long long d = static_cast<long long>(static_cast<uint32_t>(cur - prev));
++                if (d > 1 && d < 3000) g_vstat1.lost += d - 1;
++            }
++            g_vstat1.lastFrameNo = frameNo;
++        }
++        const long long elapsed1 = nowMs - g_vstat1.startMs;
++        if (elapsed1 >= 1000) {
++            const long long dec1 = g_framesDecoded.load() > g_vstat1.frBase
++                                       ? g_framesDecoded.load() - g_vstat1.frBase
++                                       : 0;
++            const long long mg1 = g_vstat1.picsParsed > 0 ? g_vstat1.mg : -1;
++            const long long mx1 = g_vstat1.picsParsed > 0 ? (g_vstat1.picsSum - g_vstat1.picsParsed) : -1;
++            std::printf("VSTAT1 win=1000 dec=%lld lost=%lld mg=%lld mx=%lld t=%lld\n",
++                        dec1, g_vstat1.lost, mg1, mx1, nowMs);
++            std::fflush(stdout);
++            // 窗口边界按固定 1000ms 步进（不是贴到 nowMs）：否则每个 1 秒窗口都会多吃一个 AU 间隔（约 16ms），
++            // 10 个 1 秒窗口累积起来会比 10 秒窗口多算约 0.1 秒的帧，交叉核对会系统性偏大。
++            // 长时间无 AU（>2s）时直接重新对齐到当前时刻，避免补打一串。
++            g_vstat1.startMs += 1000;
++            if (g_vstat1.startMs > nowMs) g_vstat1.startMs = nowMs;
++            if (nowMs - g_vstat1.startMs > 2000) g_vstat1.startMs = nowMs;
++            g_vstat1.lost = 0;
++            g_vstat1.mg = 0;
++            g_vstat1.picsParsed = 0;
++            g_vstat1.picsSum = 0;
++            g_vstat1.frBase = g_framesDecoded.load();
++        }
++    }
+     std::vector<unsigned char> sps, pps;
+     // AV1 没有 NAL 参数集：序列头（sequence header OBU）就在访问单元里，FFmpeg 自己会解析。
+     // 拿 H.264 的 NAL 类型去扫 AV1 字节会把普通 OBU 误判成"新 SPS"，每帧都重建解码器
+@@ -3717,6 +3790,7 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
+                         bool muteHost = true, int panelAudioCfg = AUDIO_CONFIGURATION_STEREO) {
+     g_sessionSeq.fetch_add(1);
+     ResetVstatWindow();
++    ResetVstat1Window();
+     // 0.6-B1：自动重连/重启开始串流前，先把桌面级输入状态兜底还原（裁剪/旧透明光标）。
+     sml::RestoreDesktopInputState("开始串流");
+     g_chromeOverWant.store(false);
+diff --git a/main/index.js b/main/index.js
+index 86be39e..9fa6828 100644
+--- a/main/index.js
++++ b/main/index.js
+@@ -1537,6 +1537,15 @@ function startStatusWatch(key) {
+         /* 0.3-17：带上本路最新一个统计窗口的帧数，只给界面展示（界面不拿它做任何决策）。
+            没有窗口（刚连上/一行 VSTAT 都还没出）时不给，界面显示「—」。 */
+         if (cur.frames) status.frames = cur.frames;
++        /* 0.10 卡3：1 秒粒度界面统计（状态栏帧率用，只展示）。来自 core 的独立一行 VSTAT1，
++           与上面 10 秒口径的 status.frames 完全分开；没有 1 秒样本时不给这几个字段。 */
++        if (cur.frames1s) {
++          status.win1s = cur.frames1s.win;
++          status.dec1s = cur.frames1s.dec;
++          status.lost1s = cur.frames1s.lost;
++          status.mg1s = cur.frames1s.mg;
++          status.mx1s = cur.frames1s.mx;
++        }
+         // 0.2-04：心跳终止 / 主机终止码在这里触发自动流程（进程可能还挂着，
+         // 由重连流程 stopSession 收掉旧进程）。信号处理在去重之前，避免漏触发。
+         handleSessionSignals(key, cur, status);
+@@ -3547,6 +3556,21 @@ function registerIpc() {
+           // 0.3-15：超发提示只看这条窗口的受损率，只决定要不要提示，绝不改码率。
+           noteVstatDamage(sess, row);
+         }
++        // 0.10 卡3：1 秒粒度界面统计行（独立于 10 秒 VSTAT：行首 VSTAT1、字段不同）。
++        // 上面的 10 秒解析是 /^VSTAT recv=/（VSTAT 后必须紧跟空格），VSTAT1 行不会匹配、不会污染 frames/vstats。
++        // 这里只存给状态栏帧率用，绝不进选档、码率、历史、半窗判定。
++        const v1 = /^VSTAT1 win=(\d+) dec=(-?\d+) lost=(-?\d+) mg=(-?\d+) mx=(-?\d+) t=(\d+)/.exec(line);
++        if (v1) {
++          sess.frames1s = {
++            win: Number(v1[1]),
++            dec: Number(v1[2]),
++            lost: Number(v1[3]),
++            mg: Number(v1[4]),
++            mx: Number(v1[5]),
++            t: Number(v1[6]),
++            at: Date.now()
++          };
++        }
+         // 0.2-03 / 0.6.2-D2：锁定态只认 core 自己打印的行（stdin 确认 / 进入·退出锁定 / 失焦 / 5s 统计行），
+         // 主进程不根据"我发过 lock"自己猜——Ctrl+Alt+Enter、切档、失焦都是 core 侧先改锁定状态。
+         let locked = null;

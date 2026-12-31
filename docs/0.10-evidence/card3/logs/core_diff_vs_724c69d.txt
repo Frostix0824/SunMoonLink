@@ -1,0 +1,106 @@
+diff --git a/core/src/smcore_main.cpp b/core/src/smcore_main.cpp
+index 73f1be8..cc87a0e 100644
+--- a/core/src/smcore_main.cpp
++++ b/core/src/smcore_main.cpp
+@@ -147,6 +147,22 @@ struct VstatWindow {
+ };
+ static VstatWindow g_vstat;
+ 
++// 0.10 卡3：1 秒粒度界面统计窗口。独立结构体、独立互斥锁、独立计时与清零，与上面的 10 秒窗口
++// g_vstat 互不引用、互不清零；只打印独立一行 VSTAT1（行首标记与 VSTAT 严格分开），只给界面状态栏
++// 帧率用，不进自动码率/历史记录/诊断。dec 与 10 秒行的 fr 同源（都是 g_framesDecoded 的窗口增量）。
++// 帧率口径：dec 是该窗口内解码出的帧数，窗口 1000ms，所以帧率 = dec / 1.0；静止桌面偏低属正常。
++struct Vstat1Window {
++    std::mutex mtx;
++    long long startMs = 0;
++    long long lost = 0;         // 本窗口按帧序号断档判出的真缺帧数
++    long long mg = 0;           // 本窗口「一个 AU 装了 >1 个画面」的 AU 数（按 AU 计一次）
++    long long picsParsed = 0;   // 成功数出画面个数的 AU 数；为 0 时 mg/mx 输出 -1（没样本）
++    long long picsSum = 0;      // 本窗口 Σ(每个 AU 的画面数)；mx = picsSum - picsParsed
++    long long lastFrameNo = -1; // 上一个 AU 的帧序号（跨 1 秒窗口连续；新会话才清 -1）
++    long long frBase = -1;      // 窗口起点的 g_framesDecoded 计数（dec = 现计数 - 它；-1=窗口还没开）
++};
++static Vstat1Window g_vstat1;
++
+ // 负值 / 离谱值（> 65.5 s）不采：宁可这窗口输出 -1，也不让一个坏样本把 p95 带偏。
+ static void LatAdd(LatWindow& w, double ms) {
+     if (!(ms >= 0.0) || ms > 65535.0) return;
+@@ -197,6 +213,17 @@ static void ResetVstatWindow() {
+     g_vstat.lastFrameNo = -1;  // 新会话：序号重新从 1 开始，别拿上一场的尾号来比
+     g_vstat.frBase = -1;       // 由窗口里第一个 AU 现取（解码计数在下面才声明）
+ }
++// 0.10 卡3：只清新会话的 1 秒窗口，不复用、不触碰上面的 10 秒窗口状态。
++static void ResetVstat1Window() {
++    std::lock_guard<std::mutex> lk(g_vstat1.mtx);
++    g_vstat1.startMs = 0;
++    g_vstat1.lost = 0;
++    g_vstat1.mg = 0;
++    g_vstat1.picsParsed = 0;
++    g_vstat1.picsSum = 0;
++    g_vstat1.lastFrameNo = -1;
++    g_vstat1.frBase = -1;
++}
+ 
+ // ---- phase C: video out (decode + native window) ----
+ struct VideoUnit {
+@@ -1430,6 +1457,52 @@ static int SubmitAu(const std::vector<unsigned char>& au, bool key, double hostM
+             LatReset(g_vstat.queue);
+         }
+     }
++    // 0.10 卡3：1 秒粒度界面统计（独立窗口、独立锁、独立计时/清零；上面 10 秒窗口的既有行一行未改）。
++    // 只打印 VSTAT1，不参与任何决策；dec = g_framesDecoded 的 1 秒窗口增量（与 10 秒行 fr 同源）。
++    {
++        const long long nowMs = NowMs();
++        std::lock_guard<std::mutex> lk(g_vstat1.mtx);
++        if (g_vstat1.startMs == 0) {
++            g_vstat1.startMs = nowMs;
++            g_vstat1.frBase = g_framesDecoded.load();
++        }
++        if (pics > 0) {
++            if (pics > 1) g_vstat1.mg++;
++            g_vstat1.picsParsed++;
++            g_vstat1.picsSum += pics;
++        }
++        if (frameNo >= 0) {
++            if (g_vstat1.lastFrameNo >= 0) {
++                const uint32_t cur = static_cast<uint32_t>(frameNo);
++                const uint32_t prev = static_cast<uint32_t>(g_vstat1.lastFrameNo);
++                const long long d = static_cast<long long>(static_cast<uint32_t>(cur - prev));
++                if (d > 1 && d < 3000) g_vstat1.lost += d - 1;
++            }
++            g_vstat1.lastFrameNo = frameNo;
++        }
++        const long long elapsed1 = nowMs - g_vstat1.startMs;
++        if (elapsed1 >= 1000) {
++            const long long dec1 = g_framesDecoded.load() > g_vstat1.frBase
++                                       ? g_framesDecoded.load() - g_vstat1.frBase
++                                       : 0;
++            const long long mg1 = g_vstat1.picsParsed > 0 ? g_vstat1.mg : -1;
++            const long long mx1 = g_vstat1.picsParsed > 0 ? (g_vstat1.picsSum - g_vstat1.picsParsed) : -1;
++            std::printf("VSTAT1 win=1000 dec=%lld lost=%lld mg=%lld mx=%lld t=%lld\n",
++                        dec1, g_vstat1.lost, mg1, mx1, nowMs);
++            std::fflush(stdout);
++            // 窗口边界按固定 1000ms 步进（不是贴到 nowMs）：否则每个 1 秒窗口都会多吃一个 AU 间隔（约 16ms），
++            // 10 个 1 秒窗口累积起来会比 10 秒窗口多算约 0.1 秒的帧，交叉核对会系统性偏大。
++            // 长时间无 AU（>2s）时直接重新对齐到当前时刻，避免补打一串。
++            g_vstat1.startMs += 1000;
++            if (g_vstat1.startMs > nowMs) g_vstat1.startMs = nowMs;
++            if (nowMs - g_vstat1.startMs > 2000) g_vstat1.startMs = nowMs;
++            g_vstat1.lost = 0;
++            g_vstat1.mg = 0;
++            g_vstat1.picsParsed = 0;
++            g_vstat1.picsSum = 0;
++            g_vstat1.frBase = g_framesDecoded.load();
++        }
++    }
+     std::vector<unsigned char> sps, pps;
+     // AV1 没有 NAL 参数集：序列头（sequence header OBU）就在访问单元里，FFmpeg 自己会解析。
+     // 拿 H.264 的 NAL 类型去扫 AV1 字节会把普通 OBU 误判成"新 SPS"，每帧都重建解码器
+@@ -3717,6 +3790,7 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
+                         bool muteHost = true, int panelAudioCfg = AUDIO_CONFIGURATION_STEREO) {
+     g_sessionSeq.fetch_add(1);
+     ResetVstatWindow();
++    ResetVstat1Window();
+     // 0.6-B1：自动重连/重启开始串流前，先把桌面级输入状态兜底还原（裁剪/旧透明光标）。
+     sml::RestoreDesktopInputState("开始串流");
+     g_chromeOverWant.store(false);

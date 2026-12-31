@@ -1,0 +1,12 @@
+10秒正则原文: const vm = /^VSTAT recv=(\d+) req=(\d+) err=(\d+) gap=(\d+) ses=(\d+)/.exec(line);
+1秒正则原文 : const v1 = /^VSTAT1 win=(\d+) dec=(-?\d+) lost=(-?\d+) mg=(-?\d+) mx=(-?\d+) t=(\d+)/.exec(line);
+PASS  1 VSTAT1 行不被 10 秒解析器匹配
+PASS  2 VSTAT1 行被 1 秒解析器匹配且字段正确  ["1000","62","0","0","0","73901"]
+PASS  3 10 秒行不被 1 秒解析器匹配
+PASS  4 10 秒行仍被 10 秒解析器匹配（recv/au/fr/lost/mg/mx 照旧）  ["3038","6988","0","32","1"] vt=["630","630","0","0"] mx="0"
+PASS  5 只喂 VSTAT1 → frames1s 有值、status.frames 仍为空（不被污染）  {"frames1s":{"win":1000,"dec":62,"lost":0,"mg":0,"mx":0,"t":73901}}
+PASS  6 已有 10 秒样本后再喂 VSTAT1 → status.frames 一个字节不变、frames1s 更新为 65  frames={"recv":3038,"req":6988,"au":630,"fr":630,"mg":0,"lost":0,"mx":0} frames1s={"win":1000,"dec":65,"lost":0,"mg":0,"mx":0,"t":74905}
+PASS  7 VSTAT_WIN_MS 仍是 10000
+PASS  8 10 秒解析正则仍是 /^VSTAT recv=/（VSTAT 后必须空格，天然区分 VSTAT1）
+
+结果: 8 过 / 0 败 / 共 8 项

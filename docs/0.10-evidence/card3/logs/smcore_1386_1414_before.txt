@@ -1,0 +1,29 @@
+ 1386:             g_vstat.lastFrameNo = frameNo;
+ 1387:         }
+ 1388:         const long long elapsed = nowMs - g_vstat.startMs;
+ 1389:         if (elapsed >= 10000) {
+ 1390:             const long long recvKbps = elapsed > 0 ? g_vstat.bytes * 8 / elapsed : 0;
+ 1391:             // 0.3-16：三段耗时接在同一行、追加在尾部；既有字段顺序不动。
+ 1392:             char hostBuf[64], decBuf[64], queueBuf[64];
+ 1393:             LatTriple(g_vstat.host, hostBuf, sizeof(hostBuf));
+ 1394:             LatTriple(g_vstat.dec, decBuf, sizeof(decBuf));
+ 1395:             LatTriple(g_vstat.queue, queueBuf, sizeof(queueBuf));
+ 1396:             // 0.3-17：帧统计追加在 q 之后。mg 没有样本（AV1 / 一个 AU 都没数出来）时输出 -1。
+ 1397:             // 0.3-15：mx = picsSum - picsParsed，即「合并多出来的帧数」（不是合并 AU 的个数）。
+ 1398:             // 既有字段一律不重排，mx 接在 lost 之后；没有样本时同样输出 -1。
+ 1399:             const long long fr = g_framesDecoded.load() > g_vstat.frBase
+ 1400:                                      ? g_framesDecoded.load() - g_vstat.frBase
+ 1401:                                      : 0;
+ 1402:             const long long mg = g_vstat.picsParsed > 0 ? g_vstat.mg : -1;
+ 1403:             const long long mx = g_vstat.picsParsed > 0 ? (g_vstat.picsSum - g_vstat.picsParsed) : -1;
+ 1404:             const double winFps = elapsed > 0 ? (double) g_vstat.au * 1000.0 / (double) elapsed : 0.0;
+ 1405:             std::printf("VSTAT recv=%lld req=%d err=%lld gap=%lld ses=%lld host=%s dec=%s q=%s "
+ 1406:                         "au=%lld fr=%lld mg=%lld lost=%lld mx=%lld "
+ 1407:                         "收到=%lld 解码=%lld 显示=%lld 队列峰值=%d 帧率=%.1f 分辨率=%dx%d\n",
+ 1408:                         recvKbps, g_videoCapKbps, g_decodeErrs.load(),
+ 1409:                         g_vstat.maxGapMs, g_sessionSeq.load(), hostBuf, decBuf, queueBuf,
+ 1410:                         g_vstat.au, fr, mg, g_vstat.lost, mx,
+ 1411:                         g_videoFrames.load(), g_framesDecoded.load(), g_framesPresented.load(),
+ 1412:                         g_qPeak.load(), winFps, g_resW.load(), g_resH.load());
+ 1413:             // 0.3-41 T0：这一行固定跟在 VSTAT 后面，自检「收到=解码=显示、队列无积压」是否自洽。
+ 1414:             std::printf("consistency: %s\n",
