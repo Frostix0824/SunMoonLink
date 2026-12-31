@@ -20,6 +20,8 @@
   .fstat .dot { width:7px; height:7px; border-radius:50%; background:#19d39a; }
   .fstat .sep { width:1px; height:12px; background:rgba(255,255,255,.16); }
   .fstat .k { color:#9fb0c6; }
+  /* 0.10 卡4：字段开关（S.rd.statFields）按字段包一层；隐藏字段连同它前面的分隔线一起隐藏 */
+  .fstat .cf { display:inline-flex; align-items:center; gap:10px; }
   .fstat.awake { opacity:1 !important; }
   .rball { position:absolute; display:none; place-items:center; border-radius:50%;
     background:rgba(24,32,46,.72); border:1px solid rgba(255,255,255,.14); color:#dfe7f5;
@@ -68,14 +70,15 @@
 <body>
 <div class="fstat" id="cstat">
   <span class="dot"></span>
-  <span id="cName">—</span>
-  <span class="sep"></span>
-  <span class="k" id="cMode">—</span>
-  <span class="sep"></span>
-  <span id="cTime" style="font-variant-numeric:tabular-nums">00:00:00</span>
-  <!-- 0.10 卡3：全屏状态栏补帧率一项（取同一份 1 秒字段，插在时间之后；其余四项不动） -->
-  <span class="sep"></span>
-  <span id="cFps" style="color:#8fd8ff">— fps</span>
+  <span class="cf" data-sf="device"><span id="cName">—</span></span>
+  <span class="cf" data-sf="mode"><span class="sep"></span><span class="k" id="cMode">—</span></span>
+  <span class="cf" data-sf="time"><span class="sep"></span><span id="cTime" style="font-variant-numeric:tabular-nums">00:00:00</span></span>
+  <!-- 0.10 卡3：全屏状态栏补帧率一项（取同一份 1 秒字段，插在时间之后；其余四项不动）
+       0.10 卡4：补帧合并/延迟/隐私屏三项（都受右键面板的 7 字段勾选控制）；点 #cFps / #cMerge 打开帧明细面板 -->
+  <span class="cf" data-sf="fps"><span class="sep"></span><span id="cFps" style="color:#8fd8ff;cursor:pointer">— fps</span></span>
+  <span class="cf" data-sf="merge"><span id="cMerge" style="color:#ffc86b;cursor:pointer">帧合并</span></span>
+  <span class="cf" data-sf="latency"><span class="sep"></span><span id="cLat" style="color:#5ee0a0" title="主机侧处理耗时均值（core 10 秒统计 host avg）· 不含网络往返">—</span></span>
+  <span class="cf" data-sf="priv"><span class="sep"></span><span id="cPriv">隐私屏</span></span>
 </div>
 <div class="rball" id="cball">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -152,6 +155,24 @@
     document.getElementById('cMode').textContent = s.mode || '—';
     document.getElementById('cTime').textContent = s.time || '00:00:00';
     document.getElementById('cFps').textContent = s.fps || '— fps';
+    /* 0.10 卡4：延迟是真读数（core 10 秒 VSTAT host=avg），无样本显示 — */
+    const latEl = document.getElementById('cLat');
+    latEl.textContent = s.lat || '—';
+    if(s.latTitle) latEl.title = s.latTitle;
+    /* 0.10 卡4：7 个字段勾选（S.rd.statFields）在这里同样生效；隐私屏/帧合并还要看真实状态 */
+    const sf = s.statFields || {};
+    const vis = {
+      device: sf.device !== false,
+      mode: sf.mode !== false,
+      time: sf.time !== false,
+      fps: sf.fps !== false,
+      merge: sf.merge !== false && !!s.mergeOn,
+      latency: sf.latency === true,
+      priv: sf.priv !== false && !!s.privOn
+    };
+    statEl.querySelectorAll('.cf').forEach(el=>{
+      el.style.display = vis[el.dataset.sf] ? '' : 'none';
+    });
     if(last.stat === null && s.statFull){
       last.stat = { x: Math.round((window.innerWidth - (statEl.offsetWidth || 320)) / 2), y: 14 };
     }
@@ -203,6 +224,7 @@
   // 拖动（状态栏 / 悬浮球都能拖）
   let dragging = null;
   function startDrag(e, el, key){
+    if(e.button !== undefined && e.button !== 0) return; // 0.10 卡4：右键只弹菜单，不启动拖动
     e.preventDefault();
     const r = el.getBoundingClientRect();
     dragging = { key, el, dx: e.clientX - r.left, dy: e.clientY - r.top, moved:false };
@@ -210,6 +232,23 @@
     if(S && S.hover) S.hover(true);
     awake();
   }
+  /* 0.10 卡4：全屏状态栏点帧率/帧合并 → 主窗口走同一条 menuWin 帧明细通道；右键状态栏整条 → 右键设置面板 */
+  function statRect(el){
+    const r = el.getBoundingClientRect();
+    return { x:r.left, y:r.top, w:r.width, h:r.height };
+  }
+  statEl.addEventListener('click', e=>{
+    const el = e.target.closest && e.target.closest('#cFps, #cMerge');
+    if(!(S && S.statMenu)) return;
+    if(el) S.statMenu({ kind:'frames', key:'c:' + el.id, rect: statRect(el) });
+    /* 0.10 卡4：点击状态栏其他位置 = 点面板外一次，收起帧明细/右键面板（画面区域的点按收起归卡5） */
+    else S.statMenu({ kind:'dismiss' });
+  });
+  statEl.addEventListener('contextmenu', e=>{
+    e.preventDefault();
+    e.stopPropagation();
+    if(S && S.statMenu) S.statMenu({ kind:'stat', key:'cstat', rect: statRect(statEl) });
+  });
   [[statEl,'stat'],[ballEl,'ball']].forEach(([el,key])=>{
     el.addEventListener('pointerdown', e => startDrag(e, el, key));
   });

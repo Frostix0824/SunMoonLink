@@ -287,6 +287,13 @@ contextBridge.exposeInMainWorld('sunmoon', {
       const handler = (_e, a) => cb(String(a || ''));
       ipcRenderer.on('chrome:prompt-command', handler);
       return () => ipcRenderer.removeListener('chrome:prompt-command', handler);
+    },
+    /* 0.10 卡4：全屏状态栏上的右键/点帧率 → 主进程换算坐标后转回主窗口（主窗口注册 onStatMenu） */
+    statMenu: (p) => ipcRenderer.send('chrome:stat-menu', p || {}),
+    onStatMenu: (cb) => {
+      const handler = (_e, p) => cb(p || {});
+      ipcRenderer.on('chrome:stat-menu', handler);
+      return () => ipcRenderer.removeListener('chrome:stat-menu', handler);
     }
   },
 
@@ -326,6 +333,13 @@ contextBridge.exposeInMainWorld('sunmoon', {
     sendAction: (p) => ipcRenderer.send('menu:action', p),
     sendControl: (p) => ipcRenderer.send('menu:control', p),
     sendHoverLeave: () => ipcRenderer.send('menu:hover-leave'),
+    /* 0.10 卡4：主窗口→主进程→菜单窗的纯内容更新通道（不重开窗/不重定位/不抢焦点） */
+    update: (p) => ipcRenderer.send('menu:update', p || {}),
+    onUpdate: (cb) => {
+      const handler = (_e, p) => cb(p || {});
+      ipcRenderer.on('menu:update', handler);
+      return () => ipcRenderer.removeListener('menu:update', handler);
+    },
     requestClose: () => ipcRenderer.send('menu:close-request'),
     ready: () => ipcRenderer.send('menu:ready')
   }

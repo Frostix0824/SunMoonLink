@@ -1,0 +1,87 @@
+== 0) 扫描范围：客户端产品代码 app\ main\（排除 docs\node_modules\core\third_party）；core\src 仅用于对照“8 ms”是否为核心输入采样既有注释 ==
+== 1) RSUB.stat 定义处（模式：^\s*stat:\s*\(\)\s*=>；全仓客户端仅一处） ==
+app\index.html:3166: stat: () => {
+== 2) RSUB.stat 引用（同一份定义的调用方） ==
+app\index.html:1384: 'stat'   —— 右键状态栏弹出的设置面板（内容就是 RSUB.stat 那一份，不复制第二份）
+app\index.html:1511: /* 右键状态栏面板：开关/选项改完把同一份 RSUB.stat 重新生成回推到菜单窗（只换面板内容，不重开窗/不重定位） */
+app\index.html:4614: /* ===================== 0.10 卡4：右键状态栏设置面板（内容就是 RSUB.stat 那一份） =====================
+app\index.html:4615: 不复制 HTML、不另起键名、不另写 handler：直接调 RSUB.stat() 生成同一份内容，挂到主窗里一个不可见的源容器
+app\index.html:4626: statPanelSrc.innerHTML = RSUB.stat();
+app\index.html:6716: 非串流页不弹；面板内容与“功能 → 状态栏”是同一份 RSUB.stat。 */
+== 3a) 旧页内帧明细标识/函数（id="frPop" / #frPop / frPop / fillFramesPop / toggleFramesPop / hideFramesPop；客户端产品代码，区分大小写） ==
+(0 命中)
+== 3b) 小写 frpop（样式 .frpop + data-act="frpop" 点击动作名，menuWin 复用） ==
+app\index.html:671: .frpop 样式保留给菜单窗（同源 index.html?menu=1）渲染，主窗只拿它量尺寸，不显示页内浮层。 */
+app\index.html:675: .frpop{position:fixed;left:0;top:0;display:none;z-index:40;min-width:150px;padding:8px 10px;border-radius:8px;background:rgba(16,20,28,.94);border:1px solid rgba(255,255,255,.16);color:#e9edf5;font-size:11.5px;line-height:19px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+app\index.html:676: .frpop.show{display:block}
+app\index.html:677: .frpop .h{color:#9aa4b6;font-size:10.5px;margin-bottom:2px}
+app\index.html:678: .frpop .r{display:flex;justify-content:space-between;gap:14px}
+app\index.html:679: .frpop .r b{font-weight:600;font-variant-numeric:tabular-nums}
+app\index.html:680: .frpop .n{color:#9aa4b6}
+app\index.html:681: html[data-theme=light] .frpop{background:#fff;border-color:#dfe5ef;color:#2a3342;box-shadow:0 6px 20px rgba(24,34,52,.14)}
+app\index.html:1319: <span class="cf" data-sf="fps"><span class="sep"></span><span id="rFps" style="color:#8fd8ff;cursor:pointer" data-act="frpop" data-t="r">— fps</span></span>
+app\index.html:1321: <span class="cf" data-sf="merge"><button class="frmark" id="rMerge" style="display:none" data-act="frpop" data-t="r">帧合并</button></span>
+app\index.html:1348: <span id="fFps" style="color:#8fd8ff;cursor:pointer" data-act="frpop" data-t="f">— fps</span>
+app\index.html:1349: <button class="frmark" id="fMerge" style="display:none" data-act="frpop" data-t="f">帧合并</button>
+app\index.html:1569: host.querySelectorAll('.frpop [data-fv]').forEach(el=>{
+app\index.html:4592: /* 用同一份 .frpop 样式在主窗里量自然宽高（隐藏节点，不显示页内浮层），再交给 menu:open 的坐标换算 */
+app\index.html:4594: tmp.className = 'frpop show';
+app\index.html:4604: openMenuWinPanel('frames', [{ cls:'frpop show', html: framesPanelHtml(), rect }], { x, y, w, h });
+app\index.html:6742: if(menuWinKind === 'frames' && !e.target.closest('[data-act="frpop"]')) closeMenuOverlay();
+app\index.html:6748: if(act==='frpop'){
+== 4a) 写死 "8 ms"（客户端产品代码 app\ main\） ==
+(0 命中)
+== 4b) "8ms/8 ms"（core\src 既有输入采样注释，与界面延迟字段无关） ==
+core\src\sml_input.cpp:23: // to wake up on a timer is to sample the cursor position. 8 ms is 125 Hz -- far below one video
+core\src\sml_input.cpp:57: // 隐藏档位下每隔一个采样周期(8ms)重设一次透明光标，把闪现压到不可见。
+core\src\sml_input.h:65: // 由 InputPump::Tick 每 8ms 更新，PictureWndProc 的 WM_SETCURSOR 只读它。
+== 5) statHz / statFields 唯一键定义与引用 ==
+app\bridge.js:139: /* 0.10 卡4：老配置没有 statHz / statFields 时补默认（由 index.html 的 normalizeRdSettings 统一做），
+app\chrome.html:23: /* 0.10 卡4：字段开关（S.rd.statFields）按字段包一层；隐藏字段连同它前面的分隔线一起隐藏 */
+app\chrome.html:162: /* 0.10 卡4：7 个字段勾选（S.rd.statFields）在这里同样生效；隐私屏/帧合并还要看真实状态 */
+app\chrome.html:163: const sf = s.statFields || {};
+app\index.html:643: /* 0.10 卡4：状态栏字段开关（S.rd.statFields）按字段包一层，隐藏字段时连同它前面的分隔线一起隐藏*/
+app\index.html:757: /* 0.10 卡4：右键状态栏面板里的字段「勾选」框（同一 rtog 动作，同一组 S.rd.statFields 键） */
+app\index.html:1312: <!-- 0.10 卡4：每个字段包一层 .cf[data-sf]，按 S.rd.statFields 显隐（applyStatFields）。
+app\index.html:1875: /* 0.10 卡4：状态栏字段勾选唯一的默认表（S.rd.statFields，落 config.json 的 rd.statFields）。
+app\index.html:1901: statHz:1, statFields:{ ...STAT_FIELDS_DEF } },
+app\index.html:3168: 窗口模式/全屏模式的显示开关与透明度、7 个字段勾选（S.rd.statFields）、刷新频率（S.rd.statHz）都在这里。 */
+app\index.html:3169: const sf = statFieldsVal();
+app\index.html:3176: ${rCk('设备名','@statFields.device',sf.device)}
+app\index.html:3177: ${rCk('模式','@statFields.mode',sf.mode)}
+app\index.html:3178: ${rCk('时长','@statFields.time',sf.time)}
+app\index.html:3179: ${rCk('帧率','@statFields.fps',sf.fps)}
+app\index.html:3180: ${rCk('延迟','@statFields.latency',sf.latency,'core 上报的主机侧处理耗时均值（host avg），不含网络往返')}
+app\index.html:3181: ${rCk('隐私屏','@statFields.priv',sf.priv)}
+app\index.html:3182: ${rCk('帧合并','@statFields.merge',sf.merge)}
+app\index.html:3184: ${rChipsKV('统计刷新频率',[['1','1 秒'],['2','2 秒'],['5','5 秒'],['10','10 秒']],String(statHzVal()),'@statHz')}
+app\index.html:3396: applyStatFields();
+app\index.html:3418: applyStatFields();
+app\index.html:3476: /* 0.10 卡3 / 卡4：全屏状态栏统计字段与 #rFps 共用同一份快照（受 S.rd.statHz 节拍控制） */
+app\index.html:3482: statFields: statFieldsVal(),
+app\index.html:4405: /* 0.10 卡3 / 卡4：统计刷新节拍。卡4 起节拍由 S.rd.statHz（1/2/5/10 秒，默认 1 秒）派生，STAT_REFRESH_MS 由它算出，
+app\index.html:4409: let STAT_REFRESH_MS = 1000;               // 由 applyStatCadence() 从 S.rd.statHz 派生
+app\index.html:4413: function statHzVal(){
+app\index.html:4414: const v = Number(S.rd && S.rd.statHz);
+app\index.html:4417: function statFieldsVal(){
+app\index.html:4418: const src = (S.rd && S.rd.statFields && typeof S.rd.statFields === 'object') ? S.rd.statFields : {};
+app\index.html:4423: /* 老配置缺 statHz / statFields 时的统一兜底（bridge.smlApplyConfig 写完 S.rd 后经 window.smlNormalizeRd 调一次） */
+app\index.html:4425: S.rd.statHz = statHzVal();
+app\index.html:4426: S.rd.statFields = statFieldsVal();
+app\index.html:4430: const ms = statHzVal() * 1000;
+app\index.html:4475: /* 状态栏字段勾选（S.rd.statFields）：窗口模式 .rstat 的 7 个字段 + 状态栏右上的全屏实际状态 */
+app\index.html:4476: function applyStatFields(){
+app\index.html:4477: const sf = statFieldsVal();
+app\index.html:4487: function paintStatFieldsNow(f, f1){
+app\index.html:4523: applyStatFields();
+app\index.html:4534: paintStatFieldsNow(f, f1);
+app\index.html:4544: paintStatFieldsNow(f, f1);
+app\index.html:6804: if(k === '@statHz') S.rd.statHz = Number(v); // 刷新频率四档 1/2/5/10（数值型）
+app\index.html:6807: if(k === '@statHz') applyStat();
+app\index.html:6834: if(k.indexOf('@statFields.') === 0){
+app\index.html:6835: /* 0.10 卡4：状态栏字段勾选，全部落在 S.rd.statFields 这一个对象下 */
+app\index.html:6836: const fk = k.slice('@statFields.'.length);
+app\index.html:6837: if(!S.rd.statFields || typeof S.rd.statFields !== 'object') S.rd.statFields = { ...STAT_FIELDS_DEF };
+app\index.html:6838: S.rd.statFields[fk] = !S.rd.statFields[fk];
+app\index.html:6844: if(k === '@statWin' || k === '@statFull' || k.indexOf('@statFields.') === 0) applyStat();
+app\index.html:7642: /* 0.10 卡4：老配置没有 statHz / statFields 时补默认（1 秒、延迟不勾）；smlApplyConfig 内已先调一次保证 lastJSON 基线一致 */

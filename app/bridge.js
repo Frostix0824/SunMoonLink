@@ -136,6 +136,9 @@
     fix(S.rd, 'statFullOp', 20, 100);
     fix(S.rd, 'winAlpha', 0, 100);
     fix(S.rd, 'vol', 0, 100);
+    /* 0.10 卡4：老配置没有 statHz / statFields 时补默认（由 index.html 的 normalizeRdSettings 统一做），
+       放在 lastJSON 基线之前，避免初始快照漏掉新键导致首次任意操作多写一次盘。 */
+    if (typeof window.smlNormalizeRd === 'function') window.smlNormalizeRd();
 
     state.lastJSON = JSON.stringify(snapshot());
   };

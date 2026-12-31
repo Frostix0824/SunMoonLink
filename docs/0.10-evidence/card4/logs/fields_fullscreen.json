@@ -1,0 +1,205 @@
+{
+  "env": {
+    "mode": "fullscreen",
+    "privHarness": true,
+    "mergeHarness": true
+  },
+  "results": [
+    {
+      "key": "device",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "privState": true,
+          "display": "none",
+          "w": 0,
+          "h": 0,
+          "text": "A",
+          "visible": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "privState": true,
+          "display": "flex",
+          "w": 8.453125,
+          "h": 15,
+          "text": "A",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "key": "mode",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "privState": true,
+          "display": "none",
+          "w": 0,
+          "h": 0,
+          "text": "物理屏 · 未选屏幕",
+          "visible": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "privState": true,
+          "display": "flex",
+          "w": 105,
+          "h": 15,
+          "text": "物理屏 · 未选屏幕",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "key": "time",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "privState": true,
+          "display": "none",
+          "w": 0,
+          "h": 0,
+          "text": "00:13:46",
+          "visible": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "privState": true,
+          "display": "flex",
+          "w": 59,
+          "h": 15,
+          "text": "00:13:46",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "key": "fps",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "privState": true,
+          "display": "none",
+          "w": 0,
+          "h": 0,
+          "text": "63 fps",
+          "visible": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "privState": true,
+          "display": "flex",
+          "w": 46.015625,
+          "h": 15,
+          "text": "61 fps",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "key": "latency",
+      "before": false,
+      "seq": [
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "privState": true,
+          "display": "flex",
+          "w": 82.90625,
+          "h": 15,
+          "text": "主机 12.5 ms",
+          "visible": true
+        },
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "privState": true,
+          "display": "none",
+          "w": 0,
+          "h": 0,
+          "text": "主机 12.5 ms",
+          "visible": false
+        }
+      ]
+    },
+    {
+      "key": "priv",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "privState": true,
+          "display": "none",
+          "w": 0,
+          "h": 0,
+          "text": "隐私屏",
+          "visible": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "privState": true,
+          "display": "flex",
+          "w": 47,
+          "h": 15,
+          "text": "隐私屏",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "key": "merge",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "privState": true,
+          "display": "none",
+          "w": 0,
+          "h": 0,
+          "text": "帧合并",
+          "visible": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "privState": true,
+          "display": "flex",
+          "w": 36,
+          "h": 15,
+          "text": "帧合并",
+          "visible": true
+        }
+      ]
+    }
+  ]
+}

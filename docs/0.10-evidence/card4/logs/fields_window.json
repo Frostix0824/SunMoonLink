@@ -1,0 +1,190 @@
+{
+  "env": {
+    "privHarness": true,
+    "mergeHarness": true
+  },
+  "results": [
+    {
+      "key": "device",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "cfDisplay": "none",
+          "cfVisible": false,
+          "innerText": "A",
+          "privState": true,
+          "statMerge": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "cfDisplay": "flex",
+          "cfVisible": true,
+          "innerText": "A",
+          "privState": true,
+          "statMerge": false
+        }
+      ]
+    },
+    {
+      "key": "mode",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "cfDisplay": "none",
+          "cfVisible": false,
+          "innerText": "物理屏 · 全部显示器",
+          "privState": true,
+          "statMerge": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "cfDisplay": "flex",
+          "cfVisible": true,
+          "innerText": "物理屏 · 全部显示器",
+          "privState": true,
+          "statMerge": false
+        }
+      ]
+    },
+    {
+      "key": "time",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "cfDisplay": "none",
+          "cfVisible": false,
+          "innerText": "00:07:32",
+          "privState": true,
+          "statMerge": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "cfDisplay": "flex",
+          "cfVisible": true,
+          "innerText": "00:07:32",
+          "privState": true,
+          "statMerge": false
+        }
+      ]
+    },
+    {
+      "key": "fps",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "cfDisplay": "none",
+          "cfVisible": false,
+          "innerText": "63 fps",
+          "privState": true,
+          "statMerge": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "cfDisplay": "flex",
+          "cfVisible": true,
+          "innerText": "63 fps",
+          "privState": true,
+          "statMerge": false
+        }
+      ]
+    },
+    {
+      "key": "latency",
+      "before": false,
+      "seq": [
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "cfDisplay": "flex",
+          "cfVisible": true,
+          "innerText": "主机 12.9 ms",
+          "privState": true,
+          "statMerge": false
+        },
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "cfDisplay": "none",
+          "cfVisible": false,
+          "innerText": "主机 12.9 ms",
+          "privState": true,
+          "statMerge": false
+        }
+      ]
+    },
+    {
+      "key": "priv",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "cfDisplay": "none",
+          "cfVisible": false,
+          "innerText": "隐私屏",
+          "privState": true,
+          "statMerge": false
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "cfDisplay": "flex",
+          "cfVisible": true,
+          "innerText": "隐私屏",
+          "privState": true,
+          "statMerge": false
+        }
+      ]
+    },
+    {
+      "key": "merge",
+      "before": true,
+      "seq": [
+        {
+          "op": "off",
+          "expect": false,
+          "sfVal": false,
+          "cfDisplay": "none",
+          "cfVisible": false,
+          "innerText": "帧合并",
+          "privState": true,
+          "statMerge": true
+        },
+        {
+          "op": "on",
+          "expect": true,
+          "sfVal": true,
+          "cfDisplay": "flex",
+          "cfVisible": true,
+          "innerText": "帧合并",
+          "privState": true,
+          "statMerge": true
+        }
+      ]
+    }
+  ]
+}

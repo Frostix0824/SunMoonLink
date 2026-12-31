@@ -1,0 +1,49 @@
+{
+  "normal": {
+    "ui": {
+      "lat": "主机 12.5 ms",
+      "latTitle": "主机侧处理耗时均值（core 10 秒统计 host avg）· 不含网络往返（当前 avg=12.5 ms）",
+      "latVisible": true,
+      "hostAvg": 12.5,
+      "fps": "61 fps",
+      "at": "2026-12-31T12:22:39.856Z"
+    },
+    "coreLog": "D:\\dev\\SunMoonLink\\core\\build\\stream-ui.tab1.log",
+    "vstat": "VSTAT recv=2980 req=6988 err=0 gap=26 ses=1 host=12.5/23.8/28.6 dec=0.2/0.3/0.4 q=0.9/1.9/2.5 au=627 fr=627 mg=0 lost=0 mx=0 收到=2491 解码=2490 显示=2490 队列峰值=1 帧率=62.7 分辨率=2560x1440",
+    "parsed": {
+      "hostAvg": 12.5,
+      "hostP95": 23.8,
+      "hostMax": 28.6,
+      "au": 627,
+      "fr": 627
+    },
+    "shot": "D:\\dev\\SunMoonLink\\docs\\0.10-evidence\\card4\\screens\\06a_latency_normal.png",
+    "shotOut": "D:\\dev\\SunMoonLink\\docs\\0.10-evidence\\card4\\screens\\06a_latency_normal.png size=2560x1440 meanL=20.88 sdL=35.71"
+  },
+  "congested": {
+    "ui": {
+      "lat": "主机 12.8 ms",
+      "latTitle": "主机侧处理耗时均值（core 10 秒统计 host avg）· 不含网络往返（当前 avg=12.8 ms）",
+      "latVisible": true,
+      "hostAvg": 12.8,
+      "fps": "63 fps",
+      "at": "2026-12-31T12:22:55.255Z"
+    },
+    "coreLog": "D:\\dev\\SunMoonLink\\core\\build\\stream-ui.tab1.log",
+    "vstat": "VSTAT recv=3024 req=6988 err=0 gap=26 ses=1 host=12.8/20.2/28.2 dec=0.2/0.3/0.3 q=0.9/1.9/2.5 au=620 fr=620 mg=0 lost=0 mx=0 收到=3731 解码=3730 显示=3730 队列峰值=1 帧率=61.9 分辨率=2560x1440",
+    "parsed": {
+      "hostAvg": 12.8,
+      "hostP95": 20.2,
+      "hostMax": 28.2,
+      "au": 620,
+      "fr": 620
+    },
+    "shot": "D:\\dev\\SunMoonLink\\docs\\0.10-evidence\\card4\\screens\\06b_latency_congested.png",
+    "shotOut": "D:\\dev\\SunMoonLink\\docs\\0.10-evidence\\card4\\screens\\06b_latency_congested.png size=2560x1440 meanL=20.9 sdL=35.87",
+    "method": "UDP flood 60KB datagrams x4 threads to 192.168.31.178:9 for 15s (saturated 1Gbps segment, not stream port)"
+  },
+  "differ": true,
+  "uiMatchesVstatNormal": true,
+  "uiMatchesVstatCongested": true,
+  "restoredLatencyDefault": "{\"latency\":false}"
+}

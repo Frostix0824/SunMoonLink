@@ -1063,6 +1063,10 @@ function framesOfRow(row) {
   const lost = num(row.lost);
   const mg = mg0 !== null && mg0 >= 0 ? mg0 : null;   // -1 = 没有样本，不转成 0
   const mx = mx0 !== null && mx0 >= 0 ? mx0 : null;
+  /* 0.10 卡4：主机侧处理耗时均值（10 秒 VSTAT 的 host=avg/p95/max 中的 avg；不含网络往返）。
+     老 core / 没有样本时是 null，界面显示「—」，绝不给写死数字。 */
+  const hostAvg0 = Number(row.hostAvg);
+  const hostAvg = (row.hostAvg !== undefined && row.hostAvg !== null && Number.isFinite(hostAvg0) && hostAvg0 >= 0) ? hostAvg0 : null;
   return {
     win: Number((winMs / 1000).toFixed(1)),
     fps: Number(((fr * 1000) / winMs).toFixed(1)),   // 有效刷新 fps（fr 口径）
@@ -1073,6 +1077,7 @@ function framesOfRow(row) {
     lost,
     shown: num(row.shownWin),
     queuePeak: num(row.queuePeak),
+    hostAvg,
     res: row.res || null,
     // 合并占比只在「au 有值、mx 有样本」时给；否则 null（界面显示「—」）
     mergeRatio: au !== null && au > 0 && mx !== null ? Number((mx / au).toFixed(3)) : null,
@@ -2909,6 +2914,34 @@ function registerIpc() {
 
   ipcMain.handle('menu:close', () => { hideMenuWindow(); return { ok: true }; });
 
+  /* 0.10 卡4：主窗口 → 主进程 → 菜单窗的“只更新内容”通道（帧明细数值 / 右键面板内容回显）。
+     不重开窗、不重定位、不 showInactive、不 raise，避免抢焦点或闪动。 */
+  ipcMain.on('menu:update', (_e, p) => {
+    if (!menuWin || menuWin.isDestroyed() || !p) return;
+    if (!menuWin.isVisible()) return;
+    try { menuWin.webContents.send('menu:update', p); } catch (err) {}
+  });
+
+  /* 0.10 卡4：全屏浮层窗（chromeWin）状态栏上的点击/右键：
+     chrome 页坐标（1:1 DIP，相对 chromeWin 左上）→ 主窗 CSS 坐标（与 menu:open 的 union 同一口径）。 */
+  ipcMain.on('chrome:stat-menu', (_e, p) => {
+    const w = win();
+    if (!w || !p) return;
+    try {
+      const zf = w.webContents.getZoomFactor() || 1;
+      const cb = w.getContentBounds();
+      const cw = (chromeWin && !chromeWin.isDestroyed()) ? chromeWin.getBounds() : cb;
+      const r = p.rect || { x: 0, y: 0, w: 0, h: 0 };
+      const rect = {
+        x: (cw.x + Number(r.x || 0) - cb.x) / zf,
+        y: (cw.y + Number(r.y || 0) - cb.y) / zf,
+        w: Number(r.w || 0) / zf,
+        h: Number(r.h || 0) / zf
+      };
+      w.webContents.send('chrome:stat-menu', { kind: p.kind, key: p.key, rect });
+    } catch (err) {}
+  });
+
   // 菜单窗 → 主窗口：点击动作 / 控件改值（主窗口在原元素上 click()/派发事件复用逻辑）
   ipcMain.on('menu:action', (_e, p) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('menu:action', p);
@@ -3527,6 +3560,13 @@ function registerIpc() {
           // 0.3-15：mx 是 VSTAT 行尾新加的一个字段（合并多出来的帧数），单独抠，不动上面那条既有正则。
           const vx = /\bmx=(-?\d+)/.exec(line);
           if (vx) row.mx = Number(vx[1]);
+          /* 0.10 卡4：补抠尾部耗时三元组 host=avg/p95/max（core 0.3-16 起早已输出，这里只读不改 core）。
+             界面「延迟」字段取 host 的 avg（主机侧处理耗时均值，不含网络往返）；老 core 或 -1 无样本记 null。 */
+          const vh = /\bhost=(-?\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?))?/.exec(line);
+          if (vh) {
+            const hv = Number(vh[1]);
+            row.hostAvg = (Number.isFinite(hv) && hv >= 0) ? hv : null;
+          }
           /* 0.3-04 第三刀：到达时刻只记在主进程内存里，用来量「这一行覆盖了多长的窗口」，
              绝不写进 VSTAT 行、也不改 core 的输出格式。 */
           row.at = Date.now();

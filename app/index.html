@@ -640,6 +640,8 @@ html[data-theme=dark] .dp-empty{border-color:#2c3440;color:#8d96a5}
 .icw::after{content:'';position:absolute;left:-2px;right:-2px;top:50%;height:1.5px;border-radius:2px;background:#aab3c2;transform:rotate(45deg);transform-origin:center;opacity:0;transition:opacity .12s}
 .rf.micoff .icw::after{opacity:1}
 .rstat{display:flex;align-items:center;gap:9px;height:28px;padding:0 12px;border-radius:999px;background:rgba(16,20,28,.82);border:1px solid rgba(255,255,255,.11);color:#e9edf5;font-size:11.5px;white-space:nowrap}
+/* 0.10 卡4：状态栏字段开关（S.rd.statFields）按字段包一层，隐藏字段时连同它前面的分隔线一起隐藏*/
+.rstat .cf{display:inline-flex;align-items:center;gap:9px}
 .rstat .dot{width:5px;height:5px;border-radius:50%;background:var(--ok);display:block;flex:none}
 .rstat .sep{width:1px;height:11px;background:rgba(255,255,255,.16);display:block;flex:none}
 .rstat .k{color:#9aa4b6;max-width:170px;overflow:hidden;text-overflow:ellipsis}
@@ -664,7 +666,9 @@ html[data-theme=light] .rstat{background:#fff;border-color:#e2e7ef;color:#2a3342
 html[data-theme=light] .rstat .sep{background:#d8dee8}
 html[data-theme=light] .rstat .k{color:#7a8496}
 html[data-theme=light] #rFps{color:#1f6fe5 !important}
-/* 0.3-17：帧合并标记与四数浮层（只展示统计，不提供任何「优化/降码」入口） */
+/* 0.3-17：帧合并标记与四数浮层（只展示统计，不提供任何「优化/降码」入口）
+   0.10 卡4：四数浮层不再画在页内（页内旧浮层已被 core 原生画面窗盖住），改由置顶菜单窗 menuWin 承载；
+   .frpop 样式保留给菜单窗（同源 index.html?menu=1）渲染，主窗只拿它量尺寸，不显示页内浮层。 */
 .frmark{flex:none;height:18px;padding:0 6px;border-radius:5px;background:rgba(255,176,32,.16);color:#ffc86b;font-size:10.5px;line-height:18px;border:1px solid rgba(255,176,32,.35);cursor:pointer}
 .frmark:hover{background:rgba(255,176,32,.3)}
 html[data-theme=light] .frmark{background:rgba(214,138,0,.12);color:#8a5a00;border-color:rgba(214,138,0,.3)}
@@ -750,6 +754,11 @@ html[data-theme=light] .frpop{background:#fff;border-color:#dfe5ef;color:#2a3342
 .rsw i{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:left .16s}
 .rsw.on{background:var(--brand)}
 .rsw.on i{left:17px}
+/* 0.10 卡4：右键状态栏面板里的字段「勾选」框（同一 rtog 动作，同一组 S.rd.statFields 键） */
+.rck{width:18px;height:18px;border-radius:5px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.05);display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:transparent;flex:none}
+.rck.on{background:var(--brand);border-color:var(--brand);color:#fff}
+html[data-theme=light] .rck{border-color:#c9d2e0;background:#fff}
+html[data-theme=light] .rck.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .rsld{display:flex;align-items:center;gap:9px;width:100%}
 .rsld input[type=range]{flex:1;height:4px;-webkit-appearance:none;appearance:none;border-radius:99px;background:linear-gradient(90deg,var(--brand) var(--p,60%),rgba(255,255,255,.2) var(--p,60%));outline:none;cursor:pointer}
 .rsld input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(47,107,245,.35)}
@@ -1300,21 +1309,18 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         </div>
         <span class="k" id="rCtlHint" style="display:none;color:#8a94a6">仅观看</span>
         <div class="rsp"></div>
+        <!-- 0.10 卡4：每个字段包一层 .cf[data-sf]，按 S.rd.statFields 显隐（applyStatFields）。
+             延迟是真读数：取 core 10 秒 VSTAT 的 host=avg（主机侧处理耗时均值，不含网络往返）。 -->
         <div class="rstat">
           <span class="dot"></span>
-          <span id="rName">工作室主机 7950X</span>
-          <span class="sep"></span>
-          <span class="k" id="rMode">物理屏 · 全部显示器</span>
-          <span class="sep"></span>
-          <span id="rTime" style="font-variant-numeric:tabular-nums">00:00:12</span>
-          <span class="sep"></span>
-          <span id="rFps" style="color:#8fd8ff;cursor:pointer" data-act="frpop" data-t="r">144 fps</span>
-          <!-- 0.3-17：帧合并标记。占比 ≥30% 才出现；点开/悬停看 到达/解码/显示/合并 四个数（纯展示） -->
-          <button class="frmark" id="rMerge" style="display:none" data-act="frpop" data-t="r">帧合并</button>
-          <span class="sep"></span>
-          <span style="color:#5ee0a0">8 ms</span>
-          <span class="sep"></span>
-          <span id="rPriv">隐私屏</span>
+          <span class="cf" data-sf="device"><span id="rName">工作室主机 7950X</span></span>
+          <span class="cf" data-sf="mode"><span class="sep"></span><span class="k" id="rMode">物理屏 · 全部显示器</span></span>
+          <span class="cf" data-sf="time"><span class="sep"></span><span id="rTime" style="font-variant-numeric:tabular-nums">00:00:12</span></span>
+          <span class="cf" data-sf="fps"><span class="sep"></span><span id="rFps" style="color:#8fd8ff;cursor:pointer" data-act="frpop" data-t="r">— fps</span></span>
+          <!-- 0.3-17：帧合并标记。占比 ≥30% 才出现；点开看 到达/解码/显示/合并 等 10 秒窗口统计（纯展示） -->
+          <span class="cf" data-sf="merge"><button class="frmark" id="rMerge" style="display:none" data-act="frpop" data-t="r">帧合并</button></span>
+          <span class="cf" data-sf="latency"><span class="sep"></span><span id="rLat" style="color:#5ee0a0" title="主机侧处理耗时均值（core 10 秒统计 host avg）· 不含网络往返">—</span></span>
+          <span class="cf" data-sf="priv"><span class="sep"></span><span id="rPriv">隐私屏</span></span>
           <span class="cm">数字（仅UI）</span>
         </div>
         <div class="rsp"></div>
@@ -1339,15 +1345,13 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
         <span class="sep"></span>
         <span id="fTime" style="font-variant-numeric:tabular-nums">00:00:12</span>
         <span class="sep"></span>
-        <span id="fFps" style="color:#8fd8ff;cursor:pointer" data-act="frpop" data-t="f">144 fps</span>
+        <span id="fFps" style="color:#8fd8ff;cursor:pointer" data-act="frpop" data-t="f">— fps</span>
         <button class="frmark" id="fMerge" style="display:none" data-act="frpop" data-t="f">帧合并</button>
         <span class="sep"></span>
-        <span style="color:#5ee0a0">8 ms</span>
+        <span id="fLat" style="color:#5ee0a0" title="主机侧处理耗时均值（core 10 秒统计 host avg）· 不含网络往返">—</span>
         <span class="sep"></span>
         <span class="cm">数字（仅UI）</span>
       </div>
-
-      <div class="frpop" id="frPop"></div>
 
       <div class="cguide" id="cguide"></div>
     </section>
@@ -1374,6 +1378,15 @@ const IS_MENU_WIN = new URLSearchParams(location.search).get('menu') === '1';
 const menuMidMap = new Map();
 let menuWinShown = false;
 let menuPushRaf = 0;
+/* 0.10 卡4：菜单窗（menuWin）现在承载三类面板，统一从这里管显隐与输入抑制：
+   'menu'   —— 顶部功能菜单（#rmenu/#rsub，既有通道）
+   'frames' —— 帧明细面板（页内旧浮层已删，点状态栏帧率/帧合并或全屏 chromeWin #cFps 打开）
+   'stat'   —— 右键状态栏弹出的设置面板（内容就是 RSUB.stat 那一份，不复制第二份）
+   三类都不许做页内浮层，也不许新造第三个置顶窗。 */
+let menuWinKind = null;
+let framesPanelKey = '';
+let framesPanelTimer = 0;
+let statPanelSrc = null;
 
 /* 0.2-18 第七轮：独立菜单窗打开期间，临时让 core 停发键鼠/手柄输入（watch 1，画面照收），
    避免在菜单里拖滑块/点开关时误控远端画面；关闭菜单时按用户原本的「仅观看」状态恢复。 */
@@ -1411,9 +1424,31 @@ function stampMenuInteractive(root){
     }
   });
 }
-function closeStandaloneMenu(){
-  if(!menuWinShown) return;
+function stopFramesPanelRefresh(){
+  if(framesPanelTimer){ clearInterval(framesPanelTimer); framesPanelTimer = 0; }
+}
+function cleanupStatPanelSrc(){
+  if(statPanelSrc && statPanelSrc.parentNode){ try{ statPanelSrc.parentNode.removeChild(statPanelSrc); }catch(e){} }
+  statPanelSrc = null;
+}
+function closeMenuOverlay(){
+  const kind = menuWinKind;
+  stopFramesPanelRefresh();
+  cleanupStatPanelSrc();
+  framesPanelKey = '';
+  menuWinKind = null;
   menuWinShown = false;
+  if(menuInputGated){ menuInputGated = false; restoreMenuInput(); }
+  if(kind === 'menu' && (S.menu || S.menu2)){ S.menu = null; S.menu2 = null; renderMenu(); }
+  try{ window.sunmoon.menuWin.close(); }catch(e){}
+}
+function closeStandaloneMenu(){
+  /* 0.10 卡4：这里只管顶部主菜单（kind='menu'）；帧明细/右键面板由 closeMenuOverlay 管，
+     不能被 renderMenu 之类的顺手收掉。 */
+  if(menuWinKind && menuWinKind !== 'menu') return;
+  if(!menuWinShown && !menuWinKind) return;
+  menuWinShown = false;
+  menuWinKind = null;
   if(menuInputGated){ menuInputGated = false; restoreMenuInput(); }
   try{ window.sunmoon.menuWin.close(); }catch(e){}
 }
@@ -1441,6 +1476,13 @@ function pushMenuToWindow(){
   const uy = Math.min(...panels.map(p=>p.rect.y));
   const ux2 = Math.max(...panels.map(p=>p.rect.x + p.rect.w));
   const uy2 = Math.max(...panels.map(p=>p.rect.y + p.rect.h));
+  /* 0.10 卡4：如果当前 menuWin 上挂着帧明细/右键面板，先把它们的状态收干净，再切回主菜单（共用同一扇置顶窗） */
+  if(menuWinKind && menuWinKind !== 'menu'){
+    stopFramesPanelRefresh();
+    cleanupStatPanelSrc();
+    framesPanelKey = '';
+  }
+  menuWinKind = 'menu';
   menuWinShown = true;
   if(!menuInputGated){ menuInputGated = true; gateMenuInput(true); }
   window.sunmoon.menuWin.open({
@@ -1449,10 +1491,26 @@ function pushMenuToWindow(){
     panels
   });
 }
+/* 0.10 卡4：共用既有 menu:open 的坐标换算（union/panels 都是主窗 CSS 坐标）往置顶菜单窗推一个面板。
+   帧明细与右键状态栏设置都走这里，不另造几何。 */
+function openMenuWinPanel(kind, panels, union){
+  menuWinKind = kind;
+  menuWinShown = true;
+  if(!menuInputGated){ menuInputGated = true; gateMenuInput(true); }
+  window.sunmoon.menuWin.open({
+    theme: document.documentElement.dataset.theme || 'light',
+    union,
+    panels
+  });
+}
 if(!IS_MENU_WIN && window.sunmoon && window.sunmoon.menuWin){
   window.sunmoon.menuWin.onAction((p)=>{
     const el = p && menuMidMap.get(p.mid);
-    if(el){ try{ el.click(); }catch(e){} }
+    if(el){
+      try{ el.click(); }catch(e){}
+      /* 右键状态栏面板：开关/选项改完把同一份 RSUB.stat 重新生成回推到菜单窗（只换面板内容，不重开窗/不重定位） */
+      if(menuWinKind === 'stat') refreshStatPanelHtml();
+    }
   });
   window.sunmoon.menuWin.onControl((p)=>{
     const el = p && menuMidMap.get(p.mid);
@@ -1463,9 +1521,14 @@ if(!IS_MENU_WIN && window.sunmoon && window.sunmoon.menuWin){
     }catch(e){}
   });
   window.sunmoon.menuWin.onClosed(()=>{
+    const kind = menuWinKind;
+    stopFramesPanelRefresh();
+    cleanupStatPanelSrc();
+    framesPanelKey = '';
     menuWinShown = false;
+    menuWinKind = null;
     if(menuInputGated){ menuInputGated = false; restoreMenuInput(); }
-    if(S.menu){ S.menu = null; S.menu2 = null; renderMenu(); }
+    if(kind === 'menu' && (S.menu || S.menu2)){ S.menu = null; S.menu2 = null; renderMenu(); }
   });
   /* 菜单窗鼠标移出二级菜单：只收起 S.menu2，不关闭整个菜单窗 */
   window.sunmoon.menuWin.onHoverLeave(()=>{
@@ -1495,6 +1558,27 @@ function initMenuWin(){
       d.innerHTML = pn.html || '';
       host.appendChild(d);
     });
+  });
+  /* 0.10 卡4：主进程转来的“只更新数值/面板内容”通道——不重开窗、不重定位、不抢焦点。
+     · frames：只改 [data-fv] 节点的 textContent（帧明细实时刷新）
+     · stat：只换面板 innerHTML（右键状态栏设置面板里开关/档位改完后的状态回显） */
+  mw.onUpdate((p)=>{
+    if(!p || !p.kind) return;
+    if(p.kind === 'frames'){
+      const f = p.fields || {};
+      host.querySelectorAll('.frpop [data-fv]').forEach(el=>{
+        const k = el.dataset.fv;
+        if(Object.prototype.hasOwnProperty.call(f, k)){
+          const tx = String(f[k]);
+          if(el.textContent !== tx) el.textContent = tx;
+        }
+      });
+      return;
+    }
+    if(p.kind === 'stat' && typeof p.html === 'string'){
+      const d = host.querySelector('.rsub');
+      if(d) d.innerHTML = p.html;
+    }
   });
   host.addEventListener('click', e=>{
     const actEl = e.target.closest('[data-act]');
@@ -1788,6 +1872,11 @@ const DEF_TG = {
   allowSelf:true, pwdLock:false, muteHost:true, fwdOn:false, privScreen:false, privAuto:true, micOn:false
 };
 
+/* 0.10 卡4：状态栏字段勾选唯一的默认表（S.rd.statFields，落 config.json 的 rd.statFields）。
+   默认与改造前显示现状一致：原来显示的勾上；延迟默认不勾（老 core 没有 host= 时不拿假数字顶）。 */
+const STAT_FIELDS_DEF = Object.freeze({ device:true, mode:true, time:true, fps:true, latency:false, priv:true, merge:true });
+const STAT_HZ_CHOICES = [1, 2, 5, 10];
+
 const S = {
   view:'host',              // host | settings
   lastView:'host',          // 点「主页面」时回到的位置
@@ -1807,7 +1896,9 @@ const S = {
   mode:'physical', screen:0, screens:[0,1,2],
   remote:false, timer:12, timerId:null, full:false, menu:null, menu2:null,
   pads:{ count:0, items:[] },
-  rd:{ statWin:false, statWinOp:100, statFull:false, statFullOp:50, statPos:null, watch:false, dispMode:'窗口', winAlpha:75, vol:100, ballPos:null, ballEdge:null, ballPeek:false },
+  rd:{ statWin:false, statWinOp:100, statFull:false, statFullOp:50, statPos:null, watch:false, dispMode:'窗口', winAlpha:75, vol:100, ballPos:null, ballEdge:null, ballPeek:false,
+       /* 0.10 卡4：状态栏刷新频率（1/2/5/10 秒，默认 1 秒）与 7 个字段勾选 */
+       statHz:1, statFields:{ ...STAT_FIELDS_DEF } },
   ballMenu:false,
   ft:{ open:false, selL:[], selR:[], tasks:[] },
   /* 0.3-13：原来这里写着 quality:'2K', fps:'144'。全文件没有一处读过这两个字段，
@@ -2969,6 +3060,12 @@ function rSw(label,key,on,hint){
     + `<button class="rsw ${on?'on':''}" data-act="rtog" data-k="${key}"><i></i></button></div></div>`
     + (hint ? `<div class="rhint">${hint}</div>` : '');
 }
+/* 0.10 卡4：勾选框（同样走 rtog 那个点击 handler，同样读写 S.rd 下的 @键） */
+function rCk(label,key,on,hint){
+  return `<div class="rr"><span class="rl">${label}</span><div class="rc">`
+    + `<button class="rck ${on?'on':''}" data-act="rtog" data-k="${key}"><i>✓</i></button></div></div>`
+    + (hint ? `<div class="rhint">${hint}</div>` : '');
+}
 function rChips(label,list,cur,key,unsup){
   unsup = unsup || {};
   return `<div class="rr"><span class="rl">${label}</span><div class="rc">`
@@ -3066,11 +3163,27 @@ const RSUB = {
     ${rSld('静止时透明度','sbtnAlpha',10,100,Number(opt('sbtnAlpha',50)),'%')}
     ${rSw('贴边自动收起','sbtnAuto',S.tg.sbtnAuto)}`,
 
-  stat: () => `<div class="mt">状态栏</div>
+  stat: () => {
+    /* 0.10 卡4：这一份就是右键状态栏弹出的设置面板（同一容器定义、同一组 @键、同一套 handler）。
+       窗口模式/全屏模式的显示开关与透明度、7 个字段勾选（S.rd.statFields）、刷新频率（S.rd.statHz）都在这里。 */
+    const sf = statFieldsVal();
+    return `<div class="mt">状态栏</div>
     ${rSw('窗口模式显示','@statWin',S.rd.statWin)}
     ${rSld('窗口模式透明度','@statWinOp',20,100,S.rd.statWinOp,'%')}
     ${rSw('全屏模式显示','@statFull',S.rd.statFull)}
-    ${rSld('全屏模式透明度','@statFullOp',20,100,S.rd.statFullOp,'%')}`,
+    ${rSld('全屏模式透明度','@statFullOp',20,100,S.rd.statFullOp,'%')}
+    <div class="mt" style="margin-top:4px">显示字段</div>
+    ${rCk('设备名','@statFields.device',sf.device)}
+    ${rCk('模式','@statFields.mode',sf.mode)}
+    ${rCk('时长','@statFields.time',sf.time)}
+    ${rCk('帧率','@statFields.fps',sf.fps)}
+    ${rCk('延迟','@statFields.latency',sf.latency,'core 上报的主机侧处理耗时均值（host avg），不含网络往返')}
+    ${rCk('隐私屏','@statFields.priv',sf.priv)}
+    ${rCk('帧合并','@statFields.merge',sf.merge)}
+    <div class="mt" style="margin-top:4px">刷新频率</div>
+    ${rChipsKV('统计刷新频率',[['1','1 秒'],['2','2 秒'],['5','5 秒'],['10','10 秒']],String(statHzVal()),'@statHz')}
+    ${rHint('只决定帧率 / 延迟 / 帧合并这几项统计数字的重绘节拍；“时长”仍每秒走，不受影响。')}`;
+  },
 
   priv: () => `<div class="mt">隐私屏</div>
     ${rSw('开启隐私屏','privScreen',S.tg.privScreen)}
@@ -3279,6 +3392,9 @@ function applyPriv(){
   if(rem) rem.classList.toggle('priv', !!S.tg.privScreen);
   const b = document.getElementById('rPrivBtn');
   if(b) b.classList.toggle('on', !!S.tg.privScreen);
+  /* 0.10 卡4：隐私屏标记显隐读真实状态 S.tg.privScreen（不是写死的“开”），窗口/全屏两路一起更新 */
+  applyStatFields();
+  syncChrome();
 }
 
 function applyStat(){
@@ -3289,12 +3405,17 @@ function applyStat(){
     if(bar) bar.style.opacity = (Number(S.rd.statWinOp) / 100).toFixed(2);
   }
   const f = document.getElementById('fstat');
-  if(!f) return;
-  const on = !!S.rd.statFull && !!S.full && !!S.remote;
-  f.style.setProperty('--fop', (Number(S.rd.statFullOp) / 100).toFixed(2));
-  f.classList.toggle('show', on);
-  if(on){ placeFStat(); fstatAwake(); }
-  else { clearTimeout(statTimer); f.classList.remove('awake'); }
+  if(f){
+    const on = !!S.rd.statFull && !!S.full && !!S.remote;
+    f.style.setProperty('--fop', (Number(S.rd.statFullOp) / 100).toFixed(2));
+    f.classList.toggle('show', on);
+    if(on){ placeFStat(); fstatAwake(); }
+    else { clearTimeout(statTimer); f.classList.remove('awake'); }
+  }
+  /* 0.10 卡4：刷新频率/字段勾选/透明度任一改动都汇聚到这里；重算节拍并按新状态重画一次统计字段 */
+  applyStatCadence();
+  paintFrames();
+  applyStatFields();
   syncChrome();
 }
 
@@ -3352,8 +3473,13 @@ function syncChrome(){
     name: txt('rName') || '当前会话',
     mode: txt('rMode') || '',
     time: txt('rTime') || '00:00:00',
-    /* 0.10 卡3：全屏状态栏帧率（与 #rFps 同一份 1 秒字段） */
-    fps: curFpsText(),
+    /* 0.10 卡3 / 卡4：全屏状态栏统计字段与 #rFps 共用同一份快照（受 S.rd.statHz 节拍控制） */
+    fps: statPaint.fpsText,
+    lat: statPaint.latText,
+    latTitle: statPaint.latTitle,
+    mergeOn: !!statPaint.merge,
+    privOn: !!S.tg.privScreen,
+    statFields: statFieldsVal(),
     // 0.6.4-B：画面内本机箭头应隐藏时，浮层窗把自身 CSS 光标设为 none（不再把系统光标换回箭头）
     hideCursor: !!(curS && curS.hud && curS.hud.hide)
   }).catch(()=>{});
@@ -4276,9 +4402,36 @@ function paintStats(){
    · mg/mx 无样本（-1，例如 AV1 一个 AU 都没数出来）显示「—（统计不可用）」，绝不显示 0。
    · 这份统计只进显示：不改选档、不改码率、不改帧率，也不触发任何自动动作。 */
 const MERGE_MARK_RATIO = 0.30;
-/* 0.10 卡3：统计刷新节拍单一参数（默认 1 秒）。状态栏帧率走 core 的 1 秒窗口；卡 4 的右键面板
-   把 1/2/5/10 秒做成可选时只改这一处，全仓不再散写周期数字。 */
-const STAT_REFRESH_MS = 1000;
+/* 0.10 卡3 / 卡4：统计刷新节拍。卡4 起节拍由 S.rd.statHz（1/2/5/10 秒，默认 1 秒）派生，STAT_REFRESH_MS 由它算出，
+   全仓不再散写节拍数字。口径：刷新频率只决定统计类字段（帧率 / 延迟 / 帧合并）的重绘节拍；
+   “时长”仍由 startTimer 每秒走，不受刷新频率影响。用户选非 1 秒时帧率不再 1 秒一跳，这是用户显式选择，
+   不算违反 1 秒口径（见 docs/0.10-evidence/card4/README.md）。 */
+let STAT_REFRESH_MS = 1000;               // 由 applyStatCadence() 从 S.rd.statHz 派生
+const STAT1_WIN_FALLBACK_MS = 1000;       // core VSTAT1 名义窗口（固定 1 秒，与状态栏刷新频率无关）
+const STAT_PAINT_TOLERANCE_MS = 450;      // 主进程 500ms 推送一拍的相位容差，保证 1 秒档每拍都能画上
+const LAT_TITLE = '主机侧处理耗时均值（core 10 秒统计 host avg）· 不含网络往返';
+function statHzVal(){
+  const v = Number(S.rd && S.rd.statHz);
+  return STAT_HZ_CHOICES.includes(v) ? v : 1;
+}
+function statFieldsVal(){
+  const src = (S.rd && S.rd.statFields && typeof S.rd.statFields === 'object') ? S.rd.statFields : {};
+  const out = {};
+  Object.keys(STAT_FIELDS_DEF).forEach(k=>{ out[k] = src[k] === undefined ? STAT_FIELDS_DEF[k] : !!src[k]; });
+  return out;
+}
+/* 老配置缺 statHz / statFields 时的统一兜底（bridge.smlApplyConfig 写完 S.rd 后经 window.smlNormalizeRd 调一次） */
+function normalizeRdSettings(){
+  S.rd.statHz = statHzVal();
+  S.rd.statFields = statFieldsVal();
+}
+window.smlNormalizeRd = normalizeRdSettings;
+function applyStatCadence(){
+  const ms = statHzVal() * 1000;
+  if(ms === STAT_REFRESH_MS) return;
+  STAT_REFRESH_MS = ms;
+  statPaintLastAt = 0; // 换档后下一拍立即按新节拍重画
+}
 function curFrames(){
   const t = curTab();
   if(!t) return null;
@@ -4294,7 +4447,7 @@ function curFrames1s(){
   const s = typeof sessOf==='function' ? sessOf(t.id) : null;
   const d = s && s.stat1s;
   if(!d) return null;
-  const win = Number(d.win) > 0 ? Number(d.win) : STAT_REFRESH_MS;
+  const win = Number(d.win) > 0 ? Number(d.win) : STAT1_WIN_FALLBACK_MS;
   const dec = Number(d.dec);
   if(!Number.isFinite(dec) || dec < 0) return null;
   return { win, dec, fps: Number(((dec * 1000) / win).toFixed(1)), lost: d.lost, mg: d.mg, mx: d.mx };
@@ -4311,59 +4464,204 @@ function framesSummary(f){
   parts.push(f.lost === null ? '缺失 —（统计不可用）' : `缺失 ${f.lost} 帧`);
   return parts.join(' · ');
 }
-function paintFrames(){
-  const f = curFrames();
-  const f1 = curFrames1s();
-  /* 0.10 卡3：状态栏「帧率」改由 1 秒字段驱动（每秒一变）；10 秒口径的帧数/帧合并仍走 f（frames）不动。 */
-  const fpsText = curFpsText();
+/* 0.10 卡4：延迟 = core 10 秒 VSTAT 的 host=avg（主机侧处理耗时均值，不含网络往返）；拿不到样本显示 —，绝不写死数字 */
+function latText(f){
+  if(!f || f.hostAvg === null || f.hostAvg === undefined) return '—';
+  return `主机 ${Number(f.hostAvg).toFixed(1)} ms`;
+}
+const statPaint = { fpsText:'— fps', latText:'—', latTitle:LAT_TITLE, merge:false, mergeTitle:'' };
+let statPaintLastAt = 0;
+let statPaintTabKey = null;
+/* 状态栏字段勾选（S.rd.statFields）：窗口模式 .rstat 的 7 个字段 + 状态栏右上的全屏实际状态 */
+function applyStatFields(){
+  const sf = statFieldsVal();
+  document.querySelectorAll('#remote .rstat .cf').forEach(el=>{
+    const f = el.dataset.sf;
+    let on = !!sf[f];
+    if(f === 'merge') on = on && !!statPaint.merge;
+    if(f === 'priv') on = on && !!S.tg.privScreen;
+    el.style.display = on ? '' : 'none';
+  });
+}
+/* 真正把统计类字段画到 DOM + 记下快照（syncChrome 用同一份快照，全屏窗也跟着同一节拍跳） */
+function paintStatFieldsNow(f, f1){
+  /* 0.10 卡3：状态栏「帧率」由 1 秒字段驱动；10 秒口径的帧数/帧合并仍走 f（frames）不动。 */
+  const fpsText = (f1 && typeof f1.fps === 'number') ? `${f1.fps} fps` : '— fps';
+  const fpsTitle = f1
+    ? (`解码帧率 ${f1.fps} fps（窗口 ${(f1.win / 1000).toFixed(0)} 秒，解码 ${f1.dec} 帧）· 口径：解码出帧数 ÷ 窗口秒数，静止桌面偏低属正常`
+       + (f ? ' · ' + framesSummary(f) : ''))
+    : '解码帧率（core 每 1 秒一行 VSTAT1，还没出样本）';
   ['rFps','fFps'].forEach(id=>{
-    const el=document.getElementById(id);
+    const el = document.getElementById(id);
     if(!el) return;
     el.textContent = fpsText;
-    el.title = f1
-      ? (`解码帧率 ${f1.fps} fps（窗口 ${(f1.win / 1000).toFixed(0)} 秒，解码 ${f1.dec} 帧）· 口径：解码出帧数 ÷ 窗口秒数，静止桌面偏低属正常`
-         + (f ? ' · ' + framesSummary(f) : ''))
-      : `解码帧率（core 每 ${STAT_REFRESH_MS / 1000} 秒一行 VSTAT1，还没出样本）`;
+    el.title = fpsTitle;
   });
   const mark = !!(f && f.mergeRatio !== null && f.mergeRatio !== undefined && f.mergeRatio >= MERGE_MARK_RATIO);
+  const mergeTitle = f ? ((mark ? `帧合并 ${Math.round(f.mergeRatio*100)}%（mx/au） · ` : '') + framesSummary(f)) : '';
   ['rMerge','fMerge'].forEach(id=>{
     const el = document.getElementById(id);
     if(!el) return;
     el.style.display = mark ? '' : 'none';
-    el.title = f ? ((mark ? `帧合并 ${Math.round(f.mergeRatio*100)}%（mx/au） · ` : '') + framesSummary(f)) : '';
+    el.title = mergeTitle;
   });
-  const pop = document.getElementById('frPop');
-  if(pop && pop.classList.contains('show')) fillFramesPop(pop);
+  const lt = latText(f);
+  const latTitle = (f && f.hostAvg !== null && f.hostAvg !== undefined)
+    ? `${LAT_TITLE}（当前 avg=${Number(f.hostAvg).toFixed(1)} ms）`
+    : LAT_TITLE;
+  ['rLat','fLat'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.textContent = lt;
+    el.title = latTitle;
+  });
+  statPaint.fpsText = fpsText;
+  statPaint.latText = lt;
+  statPaint.latTitle = latTitle;
+  statPaint.merge = mark;
+  statPaint.mergeTitle = mergeTitle;
+  applyStatFields();
 }
-function fillFramesPop(pop){
+function paintFrames(){
   const f = curFrames();
-  if(!f){ pop.innerHTML = '<div class="h">还没有统计样本（core 每 10 秒输出一行 VSTAT）</div>'; return; }
-  const rows = [['到达', frNumText(f.au) + ' 帧'], ['解码', frNumText(f.fr) + ' 帧'], ['显示', frNumText(f.shown) + ' 帧']];
-  rows.push((f.mg === null || f.mx === null)
-    ? ['合并', '—（统计不可用）']
-    : ['合并', `${f.mg} 个 AU（多出 ${f.mx} 帧）`]);
-  rows.push(['缺失', f.lost === null ? '—（统计不可用）' : `${f.lost} 帧`]);
-  const head = `有效刷新 ${frNumText(f.fps)} fps · 窗口 ${frNumText(f.win)}s`
-    + (f.mergeRatio === null || f.mergeRatio === undefined ? ' · 合并占比 —' : ` · 合并占比 ${Math.round(f.mergeRatio*100)}%`);
-  pop.innerHTML = `<div class="h">${head}</div>`
-    + rows.map(([k,v])=>`<div class="r"><span class="n">${k}</span><b>${v}</b></div>`).join('');
+  const f1 = curFrames1s();
+  const t = curTab();
+  const tabKey = t ? t.id : null;
+  if(!f && !f1){
+    /* 还没有统计样本：只画一次占位，不启动节拍；第一份样本到了立即画 */
+    if(statPaintLastAt !== 0 || statPaintTabKey !== tabKey){
+      statPaintLastAt = 0; statPaintTabKey = tabKey;
+      paintStatFieldsNow(f, f1);
+    }
+    return;
+  }
+  const now = Date.now();
+  const due = statPaintLastAt === 0 || statPaintTabKey !== tabKey
+    || (now - statPaintLastAt >= Math.max(0, STAT_REFRESH_MS - STAT_PAINT_TOLERANCE_MS));
+  if(!due) return;
+  statPaintLastAt = now;
+  statPaintTabKey = tabKey;
+  paintStatFieldsNow(f, f1);
 }
-function toggleFramesPop(which){
-  const pop = document.getElementById('frPop');
-  if(!pop) return;
-  if(pop.classList.contains('show')){ pop.classList.remove('show'); return; }
-  fillFramesPop(pop);
-  pop.classList.add('show');
-  const anchorId = which === 'f' ? 'fMerge' : 'rMerge';
-  const markEl = document.getElementById(anchorId);
-  const box = (markEl && markEl.style.display !== 'none') ? markEl : document.getElementById(which === 'f' ? 'fFps' : 'rFps');
-  const r = box ? box.getBoundingClientRect() : { left: 20, bottom: 60 };
-  pop.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - 240))) + 'px';
-  pop.style.top = Math.round(r.bottom + 6) + 'px';
+
+/* ===================== 0.10 卡4：帧明细面板（由 menuWin 承载，页内旧浮层已删） =====================
+   内容口径与旧页内浮层一致：有效刷新 fps / 窗口秒数 / 合并占比 / 到达 / 解码 / 显示 / 合并 / 缺失；
+   这些“到达/解码/显示/合并/缺失”全部是 10 秒窗口口径（curFrames）。
+   另起一行单独显示 1 秒帧率（实时参考），不与 10 秒口径混在一行里。
+   打开期间数值按 FRAMES_PANEL_REFRESH_MS 刷新（5.1 要求 ≤1.5 秒一次），只通过 menu:update 改数值文本节点，
+   不重开窗、不重定位、不抢焦点。 */
+const FRAMES_PANEL_REFRESH_MS = 1000;
+function framesPanelFields(){
+  const f = curFrames();
+  const f1 = curFrames1s();
+  const d = {};
+  if(!f){
+    d.head = '还没有统计样本（core 每 10 秒输出一行 VSTAT）';
+    d.au = '—'; d.fr = '—'; d.shown = '—'; d.mg = '—'; d.lost = '—';
+  } else {
+    d.head = `10 秒窗口统计 · 有效刷新 ${frNumText(f.fps)} fps · 窗口 ${frNumText(f.win)}s · 合并占比 ${(f.mergeRatio === null || f.mergeRatio === undefined) ? '—' : Math.round(f.mergeRatio*100) + '%'}`;
+    d.au = frNumText(f.au) + ' 帧';
+    d.fr = frNumText(f.fr) + ' 帧';
+    d.shown = frNumText(f.shown) + ' 帧';
+    d.mg = (f.mg === null || f.mx === null) ? '—（统计不可用）' : `${f.mg} 个 AU（多出 ${f.mx} 帧）`;
+    d.lost = f.lost === null ? '—（统计不可用）' : `${f.lost} 帧`;
+  }
+  d.fps1 = f1 ? `1 秒帧率（实时参考）：${f1.fps} fps` : '1 秒帧率（实时参考）：— fps';
+  return d;
 }
-function hideFramesPop(){
-  const pop = document.getElementById('frPop');
-  if(pop) pop.classList.remove('show');
+function framesPanelHtml(fields){
+  const d = fields || framesPanelFields();
+  return `<div class="h" data-fv="head">${d.head}</div>`
+    + `<div class="r"><span class="n">到达</span><b data-fv="au">${d.au}</b></div>`
+    + `<div class="r"><span class="n">解码</span><b data-fv="fr">${d.fr}</b></div>`
+    + `<div class="r"><span class="n">显示</span><b data-fv="shown">${d.shown}</b></div>`
+    + `<div class="r"><span class="n">合并</span><b data-fv="mg">${d.mg}</b></div>`
+    + `<div class="r"><span class="n">缺失</span><b data-fv="lost">${d.lost}</b></div>`
+    + `<div class="h" data-fv="fps1" style="margin-top:4px">${d.fps1}</div>`;
+}
+function startFramesPanelRefresh(){
+  stopFramesPanelRefresh();
+  framesPanelTimer = setInterval(()=>{
+    if(menuWinKind !== 'frames' || !(window.sunmoon && window.sunmoon.menuWin)) return;
+    try{ window.sunmoon.menuWin.update({ kind:'frames', fields: framesPanelFields() }); }catch(e){}
+  }, FRAMES_PANEL_REFRESH_MS);
+}
+function openFramesPanel(key, anchor){
+  if(!(S.remote && curTab())) return;
+  if(!(window.sunmoon && window.sunmoon.menuWin)) return;
+  /* 用同一份 .frpop 样式在主窗里量自然宽高（隐藏节点，不显示页内浮层），再交给 menu:open 的坐标换算 */
+  const tmp = document.createElement('div');
+  tmp.className = 'frpop show';
+  tmp.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;max-width:none;';
+  tmp.innerHTML = framesPanelHtml();
+  document.body.appendChild(tmp);
+  const w = Math.ceil(tmp.offsetWidth) || 220;
+  const h = Math.ceil(tmp.offsetHeight) || 150;
+  tmp.remove();
+  const x = Math.round(Math.max(8, Math.min(anchor.x, window.innerWidth - w - 8)));
+  const y = Math.round(Math.max(8, Math.min(anchor.y, window.innerHeight - h - 8)));
+  const rect = { x, y, w, h };
+  openMenuWinPanel('frames', [{ cls:'frpop show', html: framesPanelHtml(), rect }], { x, y, w, h });
+  framesPanelKey = key;
+  startFramesPanelRefresh();
+}
+function toggleFramesPanel(key, anchor){
+  if(menuWinKind === 'frames' && framesPanelKey === key){ closeMenuOverlay(); return; }
+  if(menuWinKind) closeMenuOverlay();
+  openFramesPanel(key, anchor);
+}
+
+/* ===================== 0.10 卡4：右键状态栏设置面板（内容就是 RSUB.stat 那一份） =====================
+   不复制 HTML、不另起键名、不另写 handler：直接调 RSUB.stat() 生成同一份内容，挂到主窗里一个不可见的源容器
+   #statPanelSrc（src 里的元素就是回传 mid 要 click()/dispatch 的目标，必须留在 DOM 树上）；
+   menuWin 只显示这份 HTML 的副本，交互经 menuWin 通道回传到源元素上，走的是和“功能 → 状态栏”完全同一套委托。 */
+function renderStatPanelSrc(){
+  if(!statPanelSrc || !statPanelSrc.isConnected){
+    statPanelSrc = document.createElement('div');
+    statPanelSrc.id = 'statPanelSrc';
+    statPanelSrc.className = 'rsub show';
+    statPanelSrc.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;max-height:none;z-index:-1;';
+    document.body.appendChild(statPanelSrc);
+  }
+  statPanelSrc.innerHTML = RSUB.stat();
+  menuMidMap.clear();
+  stampMenuInteractive(statPanelSrc);
+  return statPanelSrc;
+}
+function refreshStatPanelHtml(){
+  if(menuWinKind !== 'stat' || !statPanelSrc) return;
+  const d = renderStatPanelSrc();
+  try{ window.sunmoon.menuWin.update({ kind:'stat', html: d.innerHTML }); }catch(e){}
+}
+function openStatPanel(anchor){
+  if(!(S.remote && curTab())) return; // 非串流页不弹
+  if(!(window.sunmoon && window.sunmoon.menuWin)) return;
+  const d = renderStatPanelSrc();
+  const w = Math.ceil(d.offsetWidth) || 346;
+  const h = Math.ceil(d.offsetHeight) || 320;
+  const x = Math.round(Math.max(8, Math.min(anchor.x, window.innerWidth - w - 8)));
+  const y = Math.round(Math.max(8, Math.min(anchor.y, window.innerHeight - h - 8)));
+  const rect = { x, y, w, h };
+  openMenuWinPanel('stat', [{ cls:'rsub show', html: d.innerHTML, rect }], { x, y, w, h });
+}
+function toggleStatPanel(anchor){
+  if(!(S.remote && curTab())) return;
+  if(menuWinKind === 'stat'){ closeMenuOverlay(); return; } // 再右键关
+  if(menuWinKind) closeMenuOverlay();
+  openStatPanel(anchor);
+}
+/* 全屏浮层窗（chromeWin）状态栏上的点击/右键：主进程已把 rect 换算成主窗 CSS 坐标再发过来 */
+function handleChromeStatMenu(p){
+  if(IS_MENU_WIN || !p) return;
+  if(!(S.remote && curTab())) return;
+  const r = p.rect || { x:0, y:0, w:0, h:0 };
+  const anchor = { x: Number(r.x) || 0, y: (Number(r.y) || 0) + (Number(r.h) || 0) + 6 };
+  if(p.kind === 'frames') toggleFramesPanel(p.key || 'c', anchor);
+  else if(p.kind === 'stat') toggleStatPanel(anchor);
+  else if(p.kind === 'dismiss'){
+    /* 0.10 卡4：全屏状态栏点面板外一次，只收帧明细/右键面板；不动顶部主菜单（kind='menu'） */
+    if(menuWinKind === 'frames' || menuWinKind === 'stat') closeMenuOverlay();
+  }
 }
 
 /* ===================== 0.2-11 控制权：零轮询 =====================
@@ -6143,7 +6441,7 @@ document.addEventListener('input', e=>{
     applyAccent();
     return;
   }
-  if(r.matches('input[type=range]')){
+  if(r.matches('input[type=range][data-key]')){
     const k = r.dataset.key, v = Number(r.value);
     // 0.2-13：缩放拖动中只动外观，不写值、不 applyScale——拖一下重排一次太卡，松手（change）才生效
     if(k !== 'scale'){ if(k[0] === '@') S.rd[k.slice(1)] = v; else S.opts[k] = v; }
@@ -6414,6 +6712,18 @@ function restoreBackup(){
   inp.click();
 }
 
+/* 0.10 卡4：右键状态栏任意位置弹设置面板（窗口模式整条 .rstat；全屏走 chromeWin 的 #cstat）。
+   非串流页不弹；面板内容与“功能 → 状态栏”是同一份 RSUB.stat。 */
+document.addEventListener('contextmenu', e=>{
+  if(IS_MENU_WIN) return;
+  if(!(S.remote && curTab())) return;
+  const bar = e.target.closest('#remote .rstat');
+  if(!bar) return;
+  e.preventDefault();
+  const r = bar.getBoundingClientRect();
+  toggleStatPanel({ x:r.left, y:r.bottom + 6 });
+});
+
 document.addEventListener('click', async e=>{
   if(IS_MENU_WIN) return; // 菜单窗的点击由 #menuHost 委托回传主窗口
   if(suppressClick){ suppressClick = false; return; }
@@ -6428,13 +6738,20 @@ document.addEventListener('click', async e=>{
     S.floats.forEach(f=>{ if(f.menu){ f.menu = null; dirty = true; } });
     if(dirty) renderFloatMenus();
   }
-  /* 0.3-17：点别处就收起四数浮层（浮层和「帧合并」/fps 本身除外） */
-  if(!e.target.closest('#frPop') && !e.target.closest('[data-act="frpop"]')) hideFramesPop();
+  /* 0.10 卡4：帧明细 / 右键状态栏面板——点面板外一次收起（点画面收起归卡5；菜单窗内部的点击不会到这里） */
+  if(menuWinKind === 'frames' && !e.target.closest('[data-act="frpop"]')) closeMenuOverlay();
+  if(menuWinKind === 'stat' && !e.target.closest('#statPanelSrc')) closeMenuOverlay();
   const el = e.target.closest('[data-act]');
   if(!el) return;
   const act = el.dataset.act;
 
-  if(act==='frpop'){ toggleFramesPop(el.dataset.t || 'r'); return; }
+  if(act==='frpop'){
+    /* 0.10 卡4：帧明细改由置顶菜单窗承载，贴被点的那个元素（#rFps / #rMerge）下方展开 */
+    const r = el.getBoundingClientRect();
+    const key = 'w:' + (el.id || el.dataset.t || 'r');
+    toggleFramesPanel(key, { x:r.left, y:r.bottom + 6 });
+    return;
+  }
 
   if(act==='mountvideo'){ videoToggle(); return; }
 
@@ -6483,7 +6800,11 @@ document.addEventListener('click', async e=>{
       renderFloatMenus();
       return;
     }
-    if(k[0] === '@') S.rd[k.slice(1)] = v; else S.opts[k] = v;
+    if(k[0] === '@'){
+      if(k === '@statHz') S.rd.statHz = Number(v); // 刷新频率四档 1/2/5/10（数值型）
+      else S.rd[k.slice(1)] = v;
+    } else S.opts[k] = v;
+    if(k === '@statHz') applyStat();
     /* 0.3-17：改请求帧率不再改写状态条那个 fps —— 那里现在是「有效刷新 fps」（实测），
        改了请求值就变成假读数。换档只影响下一场，这里的实测数字等新窗口自己更新。 */
     renderMenu();
@@ -6509,11 +6830,18 @@ document.addEventListener('click', async e=>{
       renderFloatMenus();
       return;
     }
-    if(k[0] === '@') S.rd[k.slice(1)] = !S.rd[k.slice(1)]; else S.tg[k] = !S.tg[k];
+    if(k[0] === '@'){
+      if(k.indexOf('@statFields.') === 0){
+        /* 0.10 卡4：状态栏字段勾选，全部落在 S.rd.statFields 这一个对象下 */
+        const fk = k.slice('@statFields.'.length);
+        if(!S.rd.statFields || typeof S.rd.statFields !== 'object') S.rd.statFields = { ...STAT_FIELDS_DEF };
+        S.rd.statFields[fk] = !S.rd.statFields[fk];
+      } else S.rd[k.slice(1)] = !S.rd[k.slice(1)];
+    } else S.tg[k] = !S.tg[k];
     const rem2 = document.getElementById('remote');
     rem2.classList.toggle('nostat', !S.rd.statWin);
     rem2.classList.toggle('noball', !S.tg.sbtnShow);
-    if(k === '@statWin' || k === '@statFull') applyStat();
+    if(k === '@statWin' || k === '@statFull' || k.indexOf('@statFields.') === 0) applyStat();
     if(k === 'privScreen'){ applyPriv(); toast(S.tg.privScreen ? '隐私屏已开启 · 被控端显示纯黑' : '隐私屏已关闭'); }
     if(k === 'micOn'){ applyMic(); toast(S.tg.micOn ? '麦克风已开启 · 声音发送到被控端' : '麦克风已关闭'); }
     renderMenu();
@@ -7183,7 +7511,11 @@ document.addEventListener('keydown', e=>{
   const inRen = e.target && e.target.closest && e.target.closest('#renbox');
   if(e.key === 'Enter' && inAdd){ e.preventDefault(); if(!pairBusy) submitAdd(); return; }
   if(e.key === 'Enter' && inRen){ e.preventDefault(); const b = document.querySelector('#renbox [data-act="renSave"]'); if(b) b.click(); return; }
-  if(e.key === 'Escape'){ closeAdd(); const r = document.getElementById('renbox'); if(r) r.classList.remove('show'); }
+  if(e.key === 'Escape'){
+    /* 0.10 卡4：Esc 关闭帧明细 / 右键状态栏面板（主窗有焦点时走这里；菜单窗有焦点时走菜单窗的 Esc→menu:closed） */
+    if(menuWinKind && menuWinKind !== 'menu') closeMenuOverlay();
+    closeAdd(); const r = document.getElementById('renbox'); if(r) r.classList.remove('show');
+  }
 });
 
 /* 0.2-13：串流快捷键与菜单里的开关走同一条路径（默认 Ctrl+Alt+V，可在设置里改） */
@@ -7307,6 +7639,8 @@ async function loadSelfHardware(refresh){
 
 /* T03：合并 userData/config.json 中已保存的设置后再首次渲染 */
 if (typeof smlApplyConfig === 'function') smlApplyConfig();
+/* 0.10 卡4：老配置没有 statHz / statFields 时补默认（1 秒、延迟不勾）；smlApplyConfig 内已先调一次保证 lastJSON 基线一致 */
+if (typeof window.smlNormalizeRd === 'function') window.smlNormalizeRd();
 /* 0.6.3-A2：老配置里没有 keyRelease / keyStop 这两个新键时，把出厂键位补进 S.opts：
    界面显示本来就走 opt(key, 默认值)，补进来后任意一次界面保存就会把它们写进 config.json。
    只补 undefined，不覆盖已有值和用户清空后的空串。 */
@@ -7545,6 +7879,10 @@ if(window.sunmoon && window.sunmoon.chrome && window.sunmoon.chrome.onPromptActi
   window.sunmoon.chrome.onPromptAction((action)=>{
     if(action === 'retry') videoReconnect();
   });
+}
+/* 0.10 卡4：全屏状态栏（chromeWin #cstat）的右键/点帧率事件，主进程换算成主窗 CSS 坐标后转发回来 */
+if(window.sunmoon && window.sunmoon.chrome && window.sunmoon.chrome.onStatMenu){
+  window.sunmoon.chrome.onStatMenu((p)=>{ handleChromeStatMenu(p); });
 }
 /* 启动时把设置页现有的「切换全屏」键位推给主进程注册（同一份配置，不新造一套） */
 pushFullHotkey();
