@@ -1,0 +1,84 @@
+ENTER main {"full":true,"disp":"无边框全屏","menu":null,"menu2":null,"mwk":null,"inner":[2560,1440],"screen":[-8,0],"slot":{"x":0,"y":0,"w":2560,"h":1440},"slotCss":{"x":0,"y":0,"w":2560,"h":1440},"prompt":null} chrome {"sx":0,"sy":0,"iw":2560,"ih":1440,"fps":"63 fps","statDisp":"flex","statOpacity":"0.5","statRect":[449,14,291,32],"ball":[1128,26,48,48],"cmenu":"rbmenu","cmenuItems":[],"lat":"主机 12.3 ms","priv":"隐私屏 —","time":"00:12:35"} win pid=31372 mainHwnd=0x590BC4 main: win=-8,0,2576x1448 clientOrigin=0,0 client=2560x1440
+chromeHwnd=0x1E0CA6 chrome: win=0,0,2560x1440 clientOrigin=0,0 client=2560x1440
+foreground=0x590BC4
+ENTER LOG 2026-12-31T14:52:41.439Z [render] TOPMOST blur win=menu recheck=90ms
+2026-12-31T14:52:41.445Z [render] TOPMOST verdict=ours trigger=blur:menu fg=main state=away->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=menuAttach=1+menuTopmost=1+chromeTopmost=1+chromeResync=1
+2026-12-31T14:52:41.446Z [render] TOPMOST verdict=ours trigger=focus:main fg=main state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+2026-12-31T14:52:41.531Z [render] DISP mode=borderless sessions=tab1 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0
+2026-12-31T14:52:41.542Z [render] TOPMOST verdict=ours trigger=blur-recheck:menu fg=main state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+2026-12-31T14:52:41.971Z [render] displays source=/displays count=0 
+
+FS MENU OPEN {"full":true,"disp":"无边框全屏","menu":"quality","menu2":null,"mwk":"menu","inner":[2560,1440],"screen":[-8,0],"slot":{"x":0,"y":0,"w":2560,"h":1440},"slotCss":{"x":0,"y":0,"w":2560,"h":1440},"prompt":null} menuInfo {"sx":1134,"sy":126,"iw":378,"ih":231,"txt":"画质 · A | 分辨率 | 沿用设置（跟随被控端） | 跟随被控端 | 1280×720 | 1920×1080 | 2560×1440 | 3840×2160 | 帧率 | 沿用设置（跟随被控端） | 跟随被控端 | 30 | 60 | 90 | 120 | 144 | 165 | 180 | 240 |
+COUPLING5 fpsChanges [{"t":1798728764830,"fps":"61 fps"},{"t":1798728765777,"fps":"63 fps"},{"t":1798728767768,"fps":"65 fps"},{"t":1798728768870,"fps":"62 fps"},{"t":1798728769801,"fps":"64 fps"},{"t":1798728770744,"fps":"62 fps"},{"t":1798728774498,"fps":"58 fps"},{"t":1798728774684,"fps":"63 fps"},{"t":1798728775626,"fps":"64 fps"},{"t":1798728776916,"fps":"63 fps"},{"t":1798728777666,"fps":"64 fps"},{"t":1798728778612,"fps":"62 fps"}] slotSet ["{\"x\":0,\"y\":0,\"w\":2560,\"h\":1440}"] slotCssSet ["[0,0,2560,1440]"] samples 46
+C5 LOG
+2026-12-31T14:52:48.074Z [render] displays source=/displays count=0 
+2026-12-31T14:52:49.668Z [render] MENUGATE key=tab1 on=1
+2026-12-31T14:52:49.676Z [render] MENUOPEN ok=1 type=anchor win=1134,126,378,231 union=1135,127,376,229 anchor=1135,89,80,32 vp=0,0,2560,1440 vflip=below menu=1135,127,376,229 sub=none
+2026-12-31T14:52:52.606Z [render] TOPMOST blur win=main recheck=90ms
+2026-12-31T14:52:52.611Z [render] TOPMOST verdict=away trigger=blur:main fg=none state=ours->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=menuHide=1+menuDetach=1+menuTopmost=0+chromeTopmost=0
+2026-12-31T14:52:52.612Z [render] MENUGATE key=tab1 on=0
+2026-12-31T14:52:52.702Z [render] TOPMOST verdict=away trigger=blur-recheck:main fg=none state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+
+FS STAT {"mwk":null,"txt":"状态栏 | 窗口模式显示 | 窗口模式透明度 | 100% | 全屏模式显示 | 全屏模式透明度 | 50% | 显示字段 | 设备名 | ✓ | 模式 | ✓ | 时长 | ✓ | 帧率 | ✓ | 延迟 | ✓ | core 上报的主机"}
+FS FRAMES {"mwk":null,"txt":"10 秒窗口统计 · 有效刷新 62.7 fps · 窗口 10s · 合并占比 0% | 到达 | 627 帧 | 解码 | 627 帧 | 显示 | 627 帧 | 合并 | 0 个 AU（多出 0 帧） | 缺失 | 0 帧 | 1 秒帧率（实时参考）：66 fps"}
+FS closed after stat/frames {"stat":null,"frames":null}
+GATE menu open {"ok":true,"menu":null,"mwk":null}
+GATE aCounts 4 -> 4 -> 4
+GATE LOG
+2026-12-31T14:53:12.624Z [render] displays source=/displays count=0 
+2026-12-31T14:53:14.229Z [render] MENUGATE key=tab1 on=1
+2026-12-31T14:53:14.233Z [render] MENUOPEN ok=1 type=anchor win=1134,126,378,231 union=1135,127,376,229 anchor=1135,89,80,32 vp=0,0,2560,1440 vflip=below menu=1135,127,376,229 sub=none
+2026-12-31T14:53:14.664Z [render] TOPMOST verdict=away trigger=patrol fg=none state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=menuHide=1 patrolTicks=698
+2026-12-31T14:53:14.664Z [render] MENUGATE key=tab1 on=0
+2026-12-31T14:53:15.559Z [render] PAGE focus host (uifocus) focused=false
+2026-12-31T14:53:15.560Z [render] PAGE focus down focused=true
+2026-12-31T14:53:15.561Z [render] PAGE input mouseDown x=1282 y=721 (screen 1282,721)
+2026-12-31T14:53:15.565Z [render] TOPMOST verdict=ours trigger=focus:main fg=main state=away->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=menuAttach=1+menuTopmost=1+chromeTopmost=1+chromeResync=1
+2026-12-31T14:53:15.632Z [render] PAGE input mouseUp x=1282 y=721 (screen 1282,721)
+
+C4 fg hwnd=0x1A1022 ok=False nowfg="无标题 - Notepad"
+C4 AWAY ZORDER
+FOREGROUND hwnd=0x1A1022 pid=31148 topmost=0 rect=100,120,620,440 size=520x320 class=Notepad title="无标题 - Notepad"
+z00 hwnd=0x20268 pid=13632 topmost=1 rect=0,1392,2560,1440 size=2560x48 class=Shell_TrayWnd title=""
+z01 hwnd=0x102C0 pid=13632 topmost=1 rect=-2560,1019,-853,1067 size=1707x48 class=Shell_SecondaryTrayWnd title=""
+z02 hwnd=0x403D4 pid=1036 topmost=1 rect=0,-1100,1320,-100 size=1320x1000 class=Chrome_WidgetWin_1 title=""
+z03 hwnd=0x1A1022 pid=31148 topmost=0 rect=100,120,620,440 size=520x320 class=Notepad title="无标题 - Notepad"
+z04 hwnd=0x1E0CA6 pid=31372 topmost=0 rect=0,0,2560,1440 size=2560x1440 class=Chrome_WidgetWin_1 title="SunMoonLink 全屏浮层"
+z05 hwnd=0x2301AA pid=21936 topmost=0 rect=0,0,2560,1440 size=2560x1440 class=SunMoonLinkPicture title="SunMoonLink picture"
+z06 hwnd=0x590BC4 pid=31372 topmost=0 rect=-8,0,2568,1448 size=2576x1448 class=Chrome_WidgetWin_1 title="SunMoonLink"
+z07 hwnd=0x208D8 pid=1036 topmost=0 rect=-8,-8,2568,1400 size=2576x1408 class=Chrome_WidgetWin_1 title="0.10 · 7 - 豆包"
+z08 hwnd=0x40D98 pid=26988 topmost=0 rect=-32000,-32000,-31984,-31984 size=16x16 class=NarratorHelperWindow title=""
+z09 hwnd=0x10882 pid=23424 topmost=0 rect=0,1364,160,1392 size=160x28 class=Chrome_WidgetWin_1 title="Twinkle Tray Panel"
+z10 hwnd=0x3064A pid=13632 topmost=0 rect=0,0,2560,1392 size=2560x1392 class=ApplicationFrameWindow title=""
+z11 hwnd=0x3073A pid=22664 topmost=0 rect=0,0,2560,1440 size=2560x1440 class=Windows.UI.Core.CoreWindow title="Windows 输入体验"
+z12 hwnd=0x305D2 pid=15036 topmost=0 rect=2160,876,2560,1392 size=400x516 class=WinUIDesktopWin32WindowClass title="PowerToys Quick Access (Preview)"
+C4 AWAY LOG
+2026-12-31T14:53:25.451Z [render] TOPMOST blur win=main recheck=90ms
+2026-12-31T14:53:25.456Z [render] TOPMOST verdict=away trigger=blur:main fg=none state=ours->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=menuHide=1+menuDetach=1+menuTopmost=0+chromeTopmost=0
+2026-12-31T14:53:25.457Z [render] MENUGATE key=tab1 on=0
+2026-12-31T14:53:25.547Z [render] TOPMOST verdict=away trigger=blur-recheck:main fg=none state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+
+C4 BACK ZORDER
+FOREGROUND hwnd=0x590BC4 pid=31372 topmost=0 rect=-8,0,2568,1448 size=2576x1448 class=Chrome_WidgetWin_1 title="SunMoonLink"
+z00 hwnd=0x1E0CA6 pid=31372 topmost=1 rect=0,0,2560,1440 size=2560x1440 class=Chrome_WidgetWin_1 title="SunMoonLink 全屏浮层"
+z01 hwnd=0x102C0 pid=13632 topmost=1 rect=-2560,1019,-853,1067 size=1707x48 class=Shell_SecondaryTrayWnd title=""
+z02 hwnd=0x403D4 pid=1036 topmost=1 rect=0,-1100,1320,-100 size=1320x1000 class=Chrome_WidgetWin_1 title=""
+z03 hwnd=0x2301AA pid=21936 topmost=0 rect=0,0,2560,1440 size=2560x1440 class=SunMoonLinkPicture title="SunMoonLink picture"
+z04 hwnd=0x590BC4 pid=31372 topmost=0 rect=-8,0,2568,1448 size=2576x1448 class=Chrome_WidgetWin_1 title="SunMoonLink"
+z05 hwnd=0x1A1022 pid=31148 topmost=0 rect=100,120,620,440 size=520x320 class=Notepad title="无标题 - Notepad"
+z06 hwnd=0x208D8 pid=1036 topmost=0 rect=-8,-8,2568,1400 size=2576x1408 class=Chrome_WidgetWin_1 title="0.10 · 7 - 豆包"
+z07 hwnd=0x40D98 pid=26988 topmost=0 rect=-32000,-32000,-31984,-31984 size=16x16 class=NarratorHelperWindow title=""
+z08 hwnd=0x10882 pid=23424 topmost=0 rect=0,1364,160,1392 size=160x28 class=Chrome_WidgetWin_1 title="Twinkle Tray Panel"
+C4 BACK LOG
+2026-12-31T14:53:28.539Z [render] PAGE focus host (uifocus) focused=false
+2026-12-31T14:53:28.548Z [render] TOPMOST verdict=ours trigger=focus:main fg=main state=away->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=menuAttach=1+menuTopmost=1+chromeTopmost=1+chromeResync=1
+
+C4 REOPEN {"ok":true,"menu":"quality","mwk":"menu"}
+EXIT via real hotkey Ctrl+Alt+F main {"full":false,"disp":"窗口","menu":null,"menu2":null,"mwk":null,"inner":[1200,806],"screen":[672,293],"slot":{"x":0,"y":134,"w":1200,"h":672},"slotCss":{"x":0,"y":82,"w":1200,"h":724},"prompt":null} win pid=31372 mainHwnd=0x590BC4 main: win=672,293,1216x814 clientOrigin=680,293 client=1200x806
+chrome: none
+foreground=0x590BC4
+EXIT LOG
+2026-12-31T14:53:39.119Z [render] DISP mode=window sessions=tab1 remount=0 win=680,293,1200,806 display=0,0,2560,1440 resizable=1
+2026-12-31T14:53:39.553Z [render] displays source=/displays count=0 
+
+DONE p3 pid0 21936 pid1 21936

@@ -1,0 +1,14 @@
+FAILED {"t":"2026-12-31T14:47:24.586Z","main":{"prompt":{"text":"主机已离线，请稍后重试","kind":"conn","btn":"retry","btnDisabled":false,"fade":false},"menuWinKind":null,"menu":null,"full":false,"inner":[1200,806],"screen":[672,293]},"chrome":{"text":"主机已离线，请稍后重试","cls":"cprompt show conn has-btn","disp":"flex","rect":[491,283,219,105],"retryRect":[566,336,68,34],"retryDisp":"flex","retryDisabled":false,"sx":680,"sy":427,"iw":1200,"ih":672}}
+elapsedMs 49130 points 188
+distinct ["网络连接中断，正在重连（第 2/5 次）","网络连接中断，正在重连（第 3/5 次）","网络连接中断，正在重连（第 4/5 次）","网络连接中断，正在重连（第 5/5 次）","主机已离线，请稍后重试"]
+LOG
+2026-12-31T14:46:45.200Z [render] reconnect(tab1) manual=false release(192.168.31.178)=false settle=unknown release-failed slot={"x":0,"y":134,"w":1200,"h":672}
+2026-12-31T14:46:47.206Z [render] mount(tab1) 跟随被控端失败: code=ECONNREFUSED error=读取被控端显示器列表失败：连不上被控端（ECONNREFUSED：connect ECONNREFUSED 192.168.31.178:47984）
+2026-12-31T14:46:54.258Z [render] reconnect(tab1) manual=false release(192.168.31.178)=false settle=- slot={"x":0,"y":134,"w":1200,"h":672}
+2026-12-31T14:46:56.265Z [render] mount(tab1) 跟随被控端失败: code=ECONNREFUSED error=读取被控端显示器列表失败：连不上被控端（ECONNREFUSED：connect ECONNREFUSED 192.168.31.178:47984）
+2026-12-31T14:47:08.317Z [render] reconnect(tab1) manual=false release(192.168.31.178)=false settle=- slot={"x":0,"y":134,"w":1200,"h":672}
+2026-12-31T14:47:10.325Z [render] mount(tab1) 跟随被控端失败: code=ECONNREFUSED error=读取被控端显示器列表失败：连不上被控端（ECONNREFUSED：connect ECONNREFUSED 192.168.31.178:47984）
+2026-12-31T14:47:22.381Z [render] reconnect(tab1) manual=false release(192.168.31.178)=false settle=- slot={"x":0,"y":134,"w":1200,"h":672}
+2026-12-31T14:47:24.389Z [render] mount(tab1) 跟随被控端失败: code=ECONNREFUSED error=读取被控端显示器列表失败：连不上被控端（ECONNREFUSED：connect ECONNREFUSED 192.168.31.178:47984）
+2026-12-31T14:47:24.391Z [render] auto-reconnect(tab1) 5 次失败停手 lastErr=读取被控端显示器列表失败：连不上被控端（ECONNREFUSED：connect ECONNREFUSED 192.168.31.178:47984）
+
