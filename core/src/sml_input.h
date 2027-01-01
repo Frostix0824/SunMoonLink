@@ -204,7 +204,12 @@ private:
     void LogSmart(const SmartDecision& d, bool full, bool cursorIn, bool focused, bool locked, int app, bool clicked);
 
     bool Active() const;
-    // 0.6.4-D：键盘放行判据——只认窗口前台 Active()；兜底口径仅放行「前台为空 / 桌面 / 任务栏 / 本程序」，
+    // 0.13-1：本程序任一顶层窗口在前台（主窗 / 串流画面窗 / 置顶浮层·菜单窗 / 0.11 拖出的独立窗）。
+    // 判定：本会话宿主及其子窗/附属窗 / overlay 自己及子窗 / 宿主所在 Electron 主进程的窗口 / 本 core 进程的窗口。
+    // 第三方进程在前台恒为 false（键盘一个字节都不发）。
+    bool OursForeground() const;
+    // 0.6.4-D：键盘放行判据——0.13-1 起前台判定放开到「本程序任一顶层窗口」（OursForeground），
+    // 兜底口径仅放行「前台为空 / 桌面 / 任务栏 / 本程序」，
     // 前台是任何第三方应用（记事本、浏览器…）一律不转发。MouseCanAct 只用于鼠标能否操作画面，不参与键盘放行。
     bool KeyboardAllowed() const;
     // 0.6.1：日志回显用——光标在不在画面里（悬停接管已删，它不再触发任何发送）。

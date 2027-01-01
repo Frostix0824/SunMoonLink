@@ -56,7 +56,9 @@ function decryptPairingSecret(stored) {
 /** 默认值：渲染层拿不到或字段缺失时用它兜底 */
 const DEFAULT_CONFIG = {
   version: SCHEMA_VERSION,
-  opts: {},
+  /* 0.13-1：系统键捕获默认「总是」（CSK_ALWAYS）。没设置过时内存与落盘都是它。
+     其余 opts 字段按需由界面保存时写入，不在默认骨架里预置。 */
+  opts: { captureSysKeysMode: 'CSK_ALWAYS' },
   tg: {},
   rd: {},
   /* 0.2-19 步骤0：本版默认 H.264。AV1 只在界面标「实验功能」，不锁死，用户手选仍生效。
@@ -323,11 +325,13 @@ function normalize(patch) {  const base = clone(DEFAULT_CONFIG);
       ? '使用被控端鼠标'
       : (m === '使用主控端鼠标' || m === '相对') ? '使用主控端鼠标' : '智能';
   }
-  if (base.opts && base.opts.captureSysKeysMode !== undefined) {
-    const k = String(base.opts.captureSysKeysMode);
-    base.opts.captureSysKeysMode = (k === 'CSK_ALWAYS' || k === 'always')
-      ? 'CSK_ALWAYS'
-      : (k === 'CSK_FULLSCREEN' || k === 'fullscreen') ? 'CSK_FULLSCREEN' : 'CSK_OFF';
+  /* 0.13-1：系统键捕获三态默认 CSK_ALWAYS（没设置过 / 缺字段 / 脏值都落「总是」）；
+     用户显式选过「关」（CSK_OFF/off）才保留关，全屏保留全屏。 */
+  if (base.opts) {
+    const k = String(base.opts.captureSysKeysMode === undefined ? '' : base.opts.captureSysKeysMode);
+    base.opts.captureSysKeysMode = (k === 'CSK_OFF' || k === 'off')
+      ? 'CSK_OFF'
+      : (k === 'CSK_FULLSCREEN' || k === 'fullscreen') ? 'CSK_FULLSCREEN' : 'CSK_ALWAYS';
   }
   if (base.opts && DEC_LABEL_ALIAS[String(base.opts.dec || '')]) {
     base.opts.dec = DEC_LABEL_ALIAS[String(base.opts.dec)];
@@ -488,6 +492,7 @@ function createConfigStore(userDataDir) {
 
   function load() {
     if (data) return data;
+    let freshCreated = false;
     try {
       const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
       // 老配置没有 devices 字段（注意：空数组不算，那是用户自己删空的）→ 迁移一次
@@ -595,12 +600,19 @@ function createConfigStore(userDataDir) {
         pairingSecretPlainRemoved = true;
       }
       data = normalize(raw);
+      /* 0.13-1：老配置缺 captureSysKeysMode（或存的是旧脏值）时，normalize 回落 CSK_ALWAYS；
+         立刻落盘一次，保证「没设置过」的默认值在文件里也是 CSK_ALWAYS，重启后仍是。 */
+      const rawSysKeys = isPlainObject(raw) && isPlainObject(raw.opts) ? raw.opts.captureSysKeysMode : undefined;
+      const syskeysDefaultFilled = isPlainObject(raw) &&
+        String(rawSysKeys === undefined ? '' : rawSysKeys) !== String((data.opts || {}).captureSysKeysMode || '');
       // 迁移结果立刻落盘，避免渲染层还没保存就退出、下次启动重复判定
-      if (vrrDropped || codecMigratedNow || decFollowMigrated || codecModeFilled || pairingSecretMigrated || pairingSecretPlainRemoved) writeNow(true);
+      if (freshCreated || vrrDropped || codecMigratedNow || decFollowMigrated || codecModeFilled ||
+          pairingSecretMigrated || pairingSecretPlainRemoved || syskeysDefaultFilled) writeNow(true);
     } catch (err) {
       if (err && err.code === 'ENOENT') {
         // 全新安装：不给假设备，列表空着等用户添加
         data = clone(DEFAULT_CONFIG);
+        freshCreated = true;
       } else {
         // 内容损坏：留档后重建，避免用户下次启动直接崩
         try {
@@ -610,6 +622,7 @@ function createConfigStore(userDataDir) {
         }
         console.warn('[config] 配置文件读取失败，已回落到默认值：', err && err.message);
         data = clone(DEFAULT_CONFIG);
+        freshCreated = true;
       }
     }
     /* 0.3-45 T1：默认密码 0000 也以 DPAPI 密文落盘，保证 config.json 里密码字段
@@ -623,6 +636,8 @@ function createConfigStore(userDataDir) {
         writeNow(true);
       }
     }
+    // 0.13-1：全新安装 / 损坏重建也立刻把默认配置落盘（opts.captureSysKeysMode=CSK_ALWAYS）。
+    if (freshCreated) writeNow(true);
     return data;
   }
 

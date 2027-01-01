@@ -8,6 +8,7 @@
 
 #include "Limelight.h"
 #include "sml_log.h"
+#include "sml_syskeys_policy.h"
 
 namespace sml {
 
@@ -678,26 +679,52 @@ bool InputPump::Active() const {
     return IsSelfOrDescendantOf(fg, host) || IsSelfOrDescendantOf(fg, overlay_) || IsOwnedByWindow(fg, host);
 }
 
+// 0.13-1：本程序任一顶层窗口在前台都算「串流窗口在前台」。
+// 核对实际窗口清单（全部顶层 BrowserWindow 都属 Electron 主进程；core 自身浮窗属本进程）：
+//   - 主窗口 / 串流画面窗（host 及其子窗）
+//   - 置顶浮层窗（chromeWin，Electron 主进程窗口，focusable=false 但同 PID）
+//   - 置顶菜单窗（menuWin，owner=host 由 IsOwnedByWindow 覆盖，也在同一 PID 内）
+//   - 0.11 拖出的独立串流窗（detached BrowserWindow，Electron 主进程窗口，同 PID）
+//   - smcore 自己的 overlay / 输入窗（overlay_ 及其子窗或本进程 PID）
+// 第三方应用进程在前台恒 false。注意：普通鼠标操作（Active/MouseCanAct）仍按本会话宿主隔离，
+// 不因本函数放开而把点独立窗的鼠标事件发给主窗那一路。
+bool InputPump::OursForeground() const {
+    const HWND host = host_.load();
+    if (!overlay_ || !host) return false;
+    if (connected_ && !connected_->load()) return false;
+    if (!IsWindowVisible(overlay_)) return false;  // host minimised / overlay hidden
+    const HWND fg = GetForegroundWindow();
+    if (!fg) return false;
+    if (IsSelfOrDescendantOf(fg, host) || IsOwnedByWindow(fg, host)) return true;
+    if (fg == overlay_ || IsSelfOrDescendantOf(fg, overlay_)) return true;
+    DWORD fgPid = 0;
+    GetWindowThreadProcessId(fg, &fgPid);
+    if (!fgPid) return false;
+    if (fgPid == GetCurrentProcessId()) return true;  // 本 core 的窗口（overlay / 输入窗 / 兜底）
+    DWORD hostPid = 0;
+    GetWindowThreadProcessId(host, &hostPid);
+    if (hostPid && fgPid == hostPid) return true;     // Electron 主进程的任一顶层窗（主窗/独立窗/浮层/菜单窗）
+    return false;
+}
+
 // 0.6.4-D：键盘放行判据（替代 0.6.4-A 的 Active() || MouseCanAct()）。
-//   1) 窗口前台（Active()：前台是宿主 Electron 进程或 overlay 自己）→ 放行；
+//   1) 0.13-1：本程序任一顶层窗口在前台（OursForeground：主窗/画面窗/浮层/菜单窗/独立窗）→ 放行；
 //   2) 兜底口径（第 4 步前台获取在某些环境仍拿不到前台时）：只允许「前台为空 / 桌面 / 任务栏 / 本程序」，
 //      前台是任何第三方应用（记事本、浏览器…）时一律不转发。
 // MouseCanAct() 只表示「鼠标能否操作画面」，不参与键盘放行——光标停在画面内、前台是别的应用时
 // 键盘必须一个字节都不发（否则输入既进前台应用又进被控端 = 双发）。
 bool InputPump::KeyboardAllowed() const {
-    if (Active()) return true;
     const HWND host = host_.load();
     if (!overlay_ || !host) return false;
     if (connected_ && !connected_->load()) return false;
     if (!IsWindowVisible(overlay_)) return false;
     const HWND fg = GetForegroundWindow();
     if (!fg) return true;  // 前台为空
+    // 0.13-1：前台判定放开——主窗口、串流画面窗、置顶浮层/菜单窗、0.11 拖出的独立串流窗
+    // 任何一个顶层窗口在前台都算本程序（不再把独立窗/浮层当第三方）。
+    if (OursForeground()) return true;
     DWORD fgPid = 0;
     GetWindowThreadProcessId(fg, &fgPid);
-    // 0.11-I 卡10：去掉「同 Electron 进程即放行」的兜底。多宿主窗口（主窗 + 独立窗）同属一个 Electron
-    // 进程，按 PID 放行会让前台是独立窗时主窗那一路也收键盘（Ctrl+Alt+Enter 被两路同时吃掉、打字双发）。
-    // 本会话自己的宿主窗口 / overlay / 属于本宿主的置顶窗在前台已由 Active() 覆盖；这里只保留本 core
-    // 自己进程的窗口兜底 + 桌面/任务栏（前后台切换瞬间或点桌面时前台可能是这些壳窗口）。
     if (fg == overlay_ || fgPid == GetCurrentProcessId()) return true;
     wchar_t cls[64]{};
     if (GetClassNameW(fg, cls, 64) > 0) {
@@ -1300,19 +1327,23 @@ void InputPump::Tick() {
         }
     }
 
-    // 0.6-B1：系统键捕获是否生效（官方口径：捕获中且非 OFF，总是 / 全屏且全屏）。
+    // 0.13-1：系统键捕获判定拆成纯函数 DecideSysKeysCapture（core/src/sml_syskeys_policy.h）。
+    // 只看：模式 + ① 串流窗口在前台 ② 非仅观看 ③ 画面未暂停（另叠菜单停发闸：菜单打开系统键留本机）。
+    // 不再跟 lockApplied_（指针锁定）或鼠标档位有任何关系。
     {
         const int sk = sysKeysMode_.load();
-        const bool cap = Active() && lockApplied_.load() && sk != (int)SysKeysMode::Off &&
-                         (sk == (int)SysKeysMode::Always || dispMode_.load() == 1) &&
-                         !(paused_ && paused_->load()) && !watchOnly_.load() && !menuGate_.load();
+        const bool fgOurs = OursForeground();
+        const bool full = dispMode_.load() == 1;
+        const bool pausedNow = paused_ && paused_->load();
+        const bool watchNow = watchOnly_.load();
+        const bool menuNow = menuGate_.load();
+        const bool cap = DecideSysKeysCapture(SysKeysCaptureInput{sk, fgOurs, full, watchNow, pausedNow, menuNow});
         static bool lastCapLogged = false;
         if (cap != lastCapLogged) {
             lastCapLogged = cap;
-            LOGI("input: 系统键捕获 %s（mode=%d disp=%d active=%d lock=%d pause=%d watch=%d menu=%d）",
-                 cap ? "生效" : "放行本地", sk, dispMode_.load(), Active() ? 1 : 0,
-                 lockApplied_.load() ? 1 : 0, (paused_ && paused_->load()) ? 1 : 0,
-                 watchOnly_.load() ? 1 : 0, menuGate_.load() ? 1 : 0);
+            LOGI("input: 系统键捕获 %s（mode=%d fg=%d full=%d pause=%d watch=%d menu=%d）",
+                 cap ? "生效" : "放行本地", sk, fgOurs ? 1 : 0, full ? 1 : 0,
+                 pausedNow ? 1 : 0, watchNow ? 1 : 0, menuNow ? 1 : 0);
         }
         sysKeysCaptureActive_.store(cap);
     }

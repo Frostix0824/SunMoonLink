@@ -316,10 +316,17 @@
     }
   }
 
-  function gateMenu(on) {
+  /* 0.13-1：菜单停发幂等状态机。菜单窗关闭/销毁（destroy）、串流页离开（page-leave）
+     任一命中立刻恢复；主进程另有 2000ms 超时兜底（timeout）。重复恢复不重复下发。 */
+  let menuGateOn = null; // null=未初始化；false=已恢复；true=停发中
+  function gateMenu(on, reason) {
     if (!key || !sm.renderer) return;
+    const want = !!on;
+    if (menuGateOn === want) return; // 幂等
+    menuGateOn = want;
+    const why = reason || (want ? '' : 'destroy');
     try {
-      if (sm.renderer.menuGate) { const p = sm.renderer.menuGate({ key, on: !!on }); if (p && p.catch) p.catch(() => {}); }
+      if (sm.renderer.menuGate) { const p = sm.renderer.menuGate({ key, on: want, reason: why }); if (p && p.catch) p.catch(() => {}); }
       if (sm.renderer.watch) { const p = sm.renderer.watch({ key, on: onlyView }); if (p && p.catch) p.catch(() => {}); }
     } catch (_) {}
   }
@@ -364,20 +371,25 @@
       anchor = { x: Number(anchorEl.x), y: Number(anchorEl.y), w: Math.max(1, Number(anchorEl.w) || 1), h: Math.max(1, Number(anchorEl.h) || 1) };
     }
     menuOpen = true;
-    gateMenu(true);
+    gateMenu(true, 'open');
     try {
       const r = await sm.menuWin.open({ theme: 'dark', anchor, menu: { cls: 'rmenu narrow show', html, w, h }, sub: null });
-      if (!r || !r.ok) { menuOpen = false; gateMenu(false); }
-    } catch (_) { menuOpen = false; gateMenu(false); }
+      if (!r || !r.ok) { menuOpen = false; gateMenu(false, 'destroy'); }
+    } catch (_) { menuOpen = false; gateMenu(false, 'destroy'); }
   }
-  async function closeMenu() {
+  async function closeMenu(reason) {
+    const wasOpen = menuOpen;
+    menuOpen = false;
+    // 先下发恢复再关菜单窗：让主进程日志按本次触发原因记账（destroy / page-leave）
+    if (wasOpen || menuGateOn === true) gateMenu(false, reason || 'destroy');
     try { if (sm.menuWin && sm.menuWin.close) await sm.menuWin.close(); } catch (_) {}
-    if (menuOpen) { menuOpen = false; gateMenu(false); }
   }
 
   async function mergeBack() {
     if (merging) return;
     merging = true;
+    // 0.13-1：合回主窗 = 离开独立串流页，先恢复菜单停发
+    try { await closeMenu('page-leave'); } catch (_) {}
     sendRectZero();
     try {
       const r = await sm.detach.merge();
@@ -517,12 +529,15 @@
       sm.menuWin.onAction(async (p) => {
         const act = menuMidMap.get(String((p && p.mid) || ''));
         if (!act) return;
-        if (act === 'watch') { toggleOnlyView(); await closeMenu(); }
-        else if (act === 'merge') { await closeMenu(); await mergeBack(); }
-        else if (act === 'close') { await closeMenu(); sm.win.close(); }
+        if (act === 'watch') { toggleOnlyView(); await closeMenu('destroy'); }
+        else if (act === 'merge') { await closeMenu('page-leave'); await mergeBack(); }
+        else if (act === 'close') { await closeMenu('page-leave'); sm.win.close(); }
       });
-      sm.menuWin.onClosed(() => { if (menuOpen) { menuOpen = false; gateMenu(false); } });
+      sm.menuWin.onClosed(() => { if (menuOpen) { menuOpen = false; gateMenu(false, 'destroy'); } });
     }
+    // 0.13-1：页面卸载/离开同样立刻恢复菜单停发（主进程 2000ms 超时兜底仍生效）
+    window.addEventListener('pagehide', () => { if (menuGateOn === true) gateMenu(false, 'page-leave'); });
+    window.addEventListener('beforeunload', () => { if (menuGateOn === true) gateMenu(false, 'page-leave'); });
     document.addEventListener('mousedown', (e) => {
       if (!menuOpen) return;
       const t = e.target;

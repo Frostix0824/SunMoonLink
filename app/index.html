@@ -1416,9 +1416,15 @@ let framesPanelKey = '';
 let framesPanelTimer = 0;
 let statPanelSrc = null;
 
-/* 0.2-18 第七轮：独立菜单窗打开期间，临时让 core 停发键鼠/手柄输入（watch 1，画面照收），
-   避免在菜单里拖滑块/点开关时误控远端画面；关闭菜单时按用户原本的「仅观看」状态恢复。 */
+/* 0.2-18 第七轮：独立菜单窗打开期间，临时让 core 停发键鼠/手柄输入（menugate 1，画面照收），
+   避免在菜单里拖滑块/点开关时误控远端画面；关闭菜单时复位菜单闸并按用户原本的「仅观看」状态回写 watch。
+   0.13-1 停发恢复硬口径：
+   - 菜单窗销毁/关闭（destroy）、切标签（tab-switch）、串流页离开（page-leave）任一命中立刻恢复；
+   - 主进程另有 MENU_GATE_MAX_MS=2000ms 超时兜底无条件恢复（timeout）；
+   - 记住被停发的会话 key：切标签后 curTab() 已经变了，恢复必须复位原会话，不能拿新标签去复位；
+   - 恢复动作幂等：本地已恢复就不再重复下发。 */
 let menuInputGated = false;
+let menuGateKey = '';
 function activeMenuSession(){
   try{
     const t = curTab();
@@ -1431,19 +1437,29 @@ function activeMenuSession(){
 }
 /* 0.10 卡5：菜单抑制入口改走独立菜单闸（menugate 1/0），不再借用仅观看 watch。
    两个闸位独立：开菜单只置菜单闸（仅观看位原样不动）；关菜单只复位菜单闸，
-   再按当前标签 onlyView 状态回写一次 watch —— 既不冲掉仅观看，也不会把非仅观看写成仅观看。 */
+   再按原会话标签的 onlyView 状态回写一次 watch —— 既不冲掉仅观看，也不会把非仅观看写成仅观看。 */
 function gateMenuInput(on){
+  if(!on){ restoreMenuInput('destroy'); return; }
   const a = activeMenuSession();
   if(!a) return;
-  try{ window.sunmoon.renderer.menuGate({ key:a.s.key, on:!!on }).catch(()=>{}); }catch(e){}
+  if(menuInputGated) return;
+  menuInputGated = true;
+  menuGateKey = a.s.key;
+  try{ window.sunmoon.renderer.menuGate({ key:menuGateKey, on:true }).catch(()=>{}); }catch(e){}
 }
-function restoreMenuInput(){
+function restoreMenuInput(reason){
   const a = activeMenuSession();
-  if(!a) return;
-  try{ window.sunmoon.renderer.menuGate({ key:a.s.key, on:false }).catch(()=>{}); }catch(e){}
-  const want = !!(a.t && a.t.onlyView);
-  try{ window.sunmoon.renderer.watch({ key:a.s.key, on:want }).catch(()=>{}); }catch(e){}
+  const key = menuGateKey || (a && a.s.key) || '';
+  if(!menuInputGated || !key){ menuInputGated = false; menuGateKey = ''; return; }
+  menuInputGated = false;
+  menuGateKey = '';
+  try{ window.sunmoon.renderer.menuGate({ key, on:false, reason:reason || 'destroy' }).catch(()=>{}); }catch(e){}
+  let t = null;
+  try{ t = (S.tabs || []).find(x=>sessKeyOf(x.id) === key) || null; }catch(e){}
+  const want = t ? !!t.onlyView : !!(a && a.t && a.t.onlyView);
+  try{ window.sunmoon.renderer.watch({ key, on:want }).catch(()=>{}); }catch(e){}
 }
+window.addEventListener('pagehide', ()=>{ if(menuInputGated) restoreMenuInput('page-leave'); });
 /* 0.10 卡5：置顶菜单三路收起（① 点画面 UIMENU down / ② 点页面别处·主窗失焦 / ③ Esc）统一入口。
    只收菜单并复位菜单闸（closeMenuOverlay 里 menuInputGated→restoreMenuInput），不改置顶策略；
    菜单没开时直接忽略。 */
@@ -1475,25 +1491,25 @@ function cleanupStatPanelSrc(){
   if(statPanelSrc && statPanelSrc.parentNode){ try{ statPanelSrc.parentNode.removeChild(statPanelSrc); }catch(e){} }
   statPanelSrc = null;
 }
-function closeMenuOverlay(){
+function closeMenuOverlay(reason){
   const kind = menuWinKind;
   stopFramesPanelRefresh();
   cleanupStatPanelSrc();
   framesPanelKey = '';
   menuWinKind = null;
   menuWinShown = false;
-  if(menuInputGated){ menuInputGated = false; restoreMenuInput(); }
+  if(menuInputGated) restoreMenuInput(reason || 'destroy');
   if(kind === 'menu' && (S.menu || S.menu2)){ S.menu = null; S.menu2 = null; renderMenu(); }
   try{ window.sunmoon.menuWin.close(); }catch(e){}
 }
-function closeStandaloneMenu(){
+function closeStandaloneMenu(reason){
   /* 0.10 卡4：这里只管顶部主菜单（kind='menu'）；帧明细/右键面板由 closeMenuOverlay 管，
      不能被 renderMenu 之类的顺手收掉。 */
   if(menuWinKind && menuWinKind !== 'menu') return;
   if(!menuWinShown && !menuWinKind) return;
   menuWinShown = false;
   menuWinKind = null;
-  if(menuInputGated){ menuInputGated = false; restoreMenuInput(); }
+  if(menuInputGated) restoreMenuInput(reason || 'destroy');
   try{ window.sunmoon.menuWin.close(); }catch(e){}
 }
 function schedulePushMenu(){
@@ -1585,7 +1601,7 @@ function pushMenuToWindow(){
   }
   menuWinKind = 'menu';
   menuWinShown = true;
-  if(!menuInputGated){ menuInputGated = true; gateMenuInput(true); }
+  gateMenuInput(true);
   Promise.resolve(window.sunmoon.menuWin.open({
     theme: document.documentElement.dataset.theme || 'light',
     anchor,
@@ -1598,7 +1614,7 @@ function pushMenuToWindow(){
 function openMenuWinPanel(kind, panels, union){
   menuWinKind = kind;
   menuWinShown = true;
-  if(!menuInputGated){ menuInputGated = true; gateMenuInput(true); }
+  gateMenuInput(true);
   window.sunmoon.menuWin.open({
     theme: document.documentElement.dataset.theme || 'light',
     union,
@@ -1636,7 +1652,7 @@ if(!IS_MENU_WIN && window.sunmoon && window.sunmoon.menuWin){
     framesPanelKey = '';
     menuWinShown = false;
     menuWinKind = null;
-    if(menuInputGated){ menuInputGated = false; restoreMenuInput(); }
+    if(menuInputGated) restoreMenuInput('destroy');
     if(kind === 'menu' && (S.menu || S.menu2)){ S.menu = null; S.menu2 = null; renderMenu(); }
   });
   /* 菜单窗鼠标移出二级菜单：只收起 S.menu2，不关闭整个菜单窗 */
@@ -2648,10 +2664,11 @@ function mouseModeCur(){
   return '智能';
 }
 function sysKeysCur(){
-  const k = String(opt('captureSysKeysMode','CSK_OFF'));
-  if(k==='CSK_ALWAYS'||k==='always') return 'CSK_ALWAYS';
+  // 0.13-1：没设置过 / 脏值 → 默认「总是」；显式关、全屏保留。
+  const k = String(opt('captureSysKeysMode','CSK_ALWAYS'));
+  if(k==='CSK_OFF'||k==='off') return 'CSK_OFF';
   if(k==='CSK_FULLSCREEN'||k==='fullscreen') return 'CSK_FULLSCREEN';
-  return 'CSK_OFF';
+  return 'CSK_ALWAYS';
 }
 const row = (t,d,c)=>`<div class="row"><div class="rt"><span class="t">${t}</span>${d?`<span class="d">${d}</span>`:''}</div>${c}</div>`;
 /* 0.3-37：「未接入」行。控件位留一个静态标签，不给 data-act / data-opt / data-rk，
@@ -3035,7 +3052,7 @@ const SET_DEFS = {
   `},
 
   keyboard:{ n:'键盘', ic:'i-keyboard', d:'系统快捷键捕获', t:'', body:()=>`
-    ${row('捕获系统快捷键','关：系统快捷键只归本地；全屏：只在全屏串流时捕获；总是：鼠标被锁住时（使用被控端鼠标档，或智能档进入游戏相对态），系统键按所选档位交给被控端；使用主控端鼠标档不捕获系统键，Alt+Tab 等始终留在本机。注意：Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截（官方同样做不到）。', segKV('captureSysKeysMode', SYSKEYS_PAIRS, sysKeysCur()))}
+    ${row('捕获系统快捷键','关：系统快捷键全归本机；全屏：只在全屏串流时捕获；总是：只要串流窗口在前台、非仅观看、画面未暂停就捕获，系统键（如 Alt+Tab、Win）交给被控端。注意：Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截（官方同样做不到）。', segKV('captureSysKeysMode', SYSKEYS_PAIRS, sysKeysCur()))}
   `},
 
   /* 0.6-B2：手柄设置按官方 Gamepad Settings 四项接真；型号列表来自 core 实际识别的 SDL 手柄。
@@ -3347,7 +3364,7 @@ const RSUB = {
 
   keyboard: () => `<div class="mt">键盘</div>
     ${rChipsKV('捕获系统快捷键', SYSKEYS_PAIRS, sysKeysCur(), 'captureSysKeysMode')}
-    ${rHint('Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截。')}`,
+    ${rHint('总是：串流窗口在前台、非仅观看、画面未暂停就捕获；全屏：只在全屏串流时捕获；关：全归本机。<br>Windows 上 Ctrl+Alt+Del 属于系统安全序列，本机做不到拦截。')}`,
 
   /* 0.6-B2：与设置页同一口径；官方 Gamepad Settings 四项真开关 + core 实时识别的手柄列表。 */
   gamepad: () => `<div class="mt">手柄</div>
@@ -3969,6 +3986,8 @@ async function closeTabById(id){
   // 关的是当前正在看的标签：先把这一路串流停掉（smcore 退出、主机回 FREE），再关标签。
   // 顺序不能反——标签没了 slot 就没了，再卸就找不到挂载点。
   const tb2 = S.tabs[idx];
+  // 0.13-1：关掉正被菜单停发的标签 = 串流页离开，先恢复再卸会话
+  if(menuInputGated && menuGateKey === sessKeyOf(id)) restoreMenuInput('page-leave');
   await releaseControl(tb2);              // 断开串流：控制权先还回去（release 三个时机之一）
   VIDEO.dead.delete(id);
   clearTabLinkState(id);
@@ -5711,6 +5730,8 @@ async function detachTab(tabId, screenPoint){
     return false;
   }
   const key = sessKeyOf(t.id);
+  // 0.13-1：标签拖出成独立窗口 = 主窗口这一路离开串流页，先恢复菜单停发
+  if(menuInputGated && menuGateKey === key) restoreMenuInput('page-leave');
   const s = sessOf(t.id);
   // 拖出期间先让主窗这一路的心跳别再发真实矩形（detachPending），避免把刚收起的 0×0 又顶回去
   if(s) s.detachPending = true;
@@ -7685,11 +7706,11 @@ document.addEventListener('click', async e=>{
   if(act==='ftclear'){ S.ft.tasks = S.ft.tasks.filter(t=>t.st === '已完成'); renderFT(); toast('已清除完结任务'); return; }
   if(act==='ftall'){ S.ft.tasks.forEach(t=>{ t.st = '传输中'; }); renderFT(); return; }
 
-  if(act==='nav'){ if(dispLabel()!=='窗口') await setDispMode('窗口'); S.view = el.dataset.view; S.lastView = S.view; S.remote = false; clearInterval(S.timerId);
+  if(act==='nav'){ if(menuInputGated) restoreMenuInput('page-leave'); if(dispLabel()!=='窗口') await setDispMode('窗口'); S.view = el.dataset.view; S.lastView = S.view; S.remote = false; clearInterval(S.timerId);
       if(S.view === 'settings' && S.set === 'hostvdd'){ S.hostVdd = null; refreshHostVdd(); }
       render(); return; }
 
-  if(act==='home'){ if(dispLabel()!=='窗口') await setDispMode('窗口'); S.remote = false; S.menu = null; clearInterval(S.timerId); S.view = S.lastView || 'host'; render(); return; }
+  if(act==='home'){ if(menuInputGated) restoreMenuInput('page-leave'); if(dispLabel()!=='窗口') await setDispMode('窗口'); S.remote = false; S.menu = null; clearInterval(S.timerId); S.view = S.lastView || 'host'; render(); return; }
 
   if(act==='fullscreen'){
     // 0.3-07 修订：工具栏这个按钮只负责「进入全屏」；退出全屏只认设置里那条快捷键，
@@ -7716,6 +7737,8 @@ document.addEventListener('click', async e=>{
   if(act==='tab'){
     const wasRemote = S.remote;
     const prevTab = curTab();
+    // 0.13-1：切标签立刻恢复菜单停发（复位的是原会话 key，不是即将激活的新标签）
+    if(menuInputGated) restoreMenuInput('tab-switch');
     S.active = Number(el.dataset.id);
     const ct2 = curTab();
     // 0.10-A：切标签后由 paintStats/syncChrome 按新活动标签重算中央提示框（不再有独立状态条）

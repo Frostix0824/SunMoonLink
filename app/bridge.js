@@ -74,10 +74,13 @@
       S.opts.mouseMode = (m === '使用被控端鼠标' || m === '绝对') ? '使用被控端鼠标'
         : (m === '使用主控端鼠标' || m === '相对') ? '使用主控端鼠标' : '智能';
     }
+    // 0.13-1：系统键捕获三态默认 CSK_ALWAYS；只有显式关/全屏保留，脏值回落总是。
     if (S.opts.captureSysKeysMode !== undefined) {
       const k = String(S.opts.captureSysKeysMode);
-      S.opts.captureSysKeysMode = (k === 'CSK_ALWAYS' || k === 'always') ? 'CSK_ALWAYS'
-        : (k === 'CSK_FULLSCREEN' || k === 'fullscreen') ? 'CSK_FULLSCREEN' : 'CSK_OFF';
+      S.opts.captureSysKeysMode = (k === 'CSK_OFF' || k === 'off') ? 'CSK_OFF'
+        : (k === 'CSK_FULLSCREEN' || k === 'fullscreen') ? 'CSK_FULLSCREEN' : 'CSK_ALWAYS';
+    } else {
+      S.opts.captureSysKeysMode = 'CSK_ALWAYS';
     }
     if (c.tg && typeof c.tg === 'object') dropKeys(Object.assign(S.tg, c.tg), UNAVAIL_TG);
     // 开机自启以主进程 canonical 字段 autoStart 为准，同步到界面开关 tg.boot

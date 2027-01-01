@@ -194,3 +194,10 @@ target_include_directories(sml_policy_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/s
 if(MSVC)
     target_compile_options(sml_policy_test PRIVATE /utf-8 /W3 /permissive-)
 endif()
+
+# 0.13-1：系统键捕获纯函数 DecideSysKeysCapture 穷举自检（纯头文件，不连 Windows / 全局状态）。
+add_executable(sml_syskeys_test tests/syskeys_policy_test.cpp)
+target_include_directories(sml_syskeys_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(sml_syskeys_test PRIVATE /utf-8 /W3 /permissive-)
+endif()

@@ -2289,10 +2289,11 @@ function mouseModeCore(label) {
   return s === '使用被控端鼠标' ? 'host' : (s === '使用主控端鼠标' ? 'client' : 'smart');
 }
 function normalizeSysKeysMode(v) {
+  // 0.13-1：默认「总是」；只有显式 CSK_OFF/off 才落到关，全屏保留，脏值回落总是。
   const s = String(v == null ? '' : v);
-  if (s === 'CSK_ALWAYS' || s === 'always') return 'CSK_ALWAYS';
+  if (s === 'CSK_OFF' || s === 'off') return 'CSK_OFF';
   if (s === 'CSK_FULLSCREEN' || s === 'fullscreen') return 'CSK_FULLSCREEN';
-  return 'CSK_OFF';
+  return 'CSK_ALWAYS';
 }
 function gamepadBool(v, d) {
   return (v === undefined || v === null) ? d : !!v;
@@ -2700,9 +2701,58 @@ async function waitHostFree(host, budgetMs = HOST_FREE_WAIT_MS) {
   }
 }
 
+/* ---------- 0.13-1：菜单停发（menugate）硬恢复状态机 ----------
+   主进程是输入闸的唯一权威：每次 menugate 1 必定挂一个 MENU_GATE_MAX_MS 定时器，到点无条件恢复；
+   渲染层发来的 destroy/tab-switch/page-leave 与菜单窗销毁事件立即恢复；恢复动作幂等，
+   重复触发不报错、不重复写 stdin。日志固定带 reason 与 maxMs 供验收取证。 */
+const MENU_GATE_MAX_MS = 2000;
+const MENU_GATE_REASONS = new Set(['destroy', 'tab-switch', 'page-leave', 'timeout']);
+function normalizeMenuGateReason(r) {
+  const s = String(r || '');
+  return MENU_GATE_REASONS.has(s) ? s : 'destroy';
+}
+function menuGateRelease(sess, reason) {
+  if (!sess || !sess.menuGateOn) return false;
+  sess.menuGateOn = false;
+  if (sess.menuGateTimer) { clearTimeout(sess.menuGateTimer); sess.menuGateTimer = null; }
+  const why = normalizeMenuGateReason(reason);
+  try {
+    if (sess.proc && sess.proc.stdin && sess.proc.stdin.writable) sess.proc.stdin.write('menugate 0\n');
+  } catch { /* 管道已关，忽略 */ }
+  writeRenderLog(`MENUGATE key=${sess.key} host=${sess.ctx ? sess.ctx.id : '-'} on=0 reason=${why} maxMs=${MENU_GATE_MAX_MS}`);
+  return true;
+}
+function menuGateReleaseForCtx(ctx, reason) {
+  for (const sess of [...sessions.values()]) {
+    if (sess.ctx === ctx) menuGateRelease(sess, reason);
+  }
+}
+function menuGateHold(sess) {
+  if (!sess || !sess.proc || !sess.proc.stdin || !sess.proc.stdin.writable) return false;
+  if (sess.menuGateOn) return true; // 幂等：已在停发中不重复下发、不延长上限
+  sess.menuGateOn = true;
+  try {
+    sess.proc.stdin.write('menugate 1\n');
+  } catch {
+    sess.menuGateOn = false;
+    return false;
+  }
+  if (sess.menuGateTimer) clearTimeout(sess.menuGateTimer);
+  sess.menuGateTimer = setTimeout(() => {
+    sess.menuGateTimer = null;
+    menuGateRelease(sess, 'timeout');
+  }, MENU_GATE_MAX_MS);
+  sess.menuGateTimer.unref?.();
+  writeRenderLog(`MENUGATE key=${sess.key} host=${sess.ctx ? sess.ctx.id : '-'} on=1 maxMs=${MENU_GATE_MAX_MS}`);
+  return true;
+}
+
 function stopSession(key, reason, graceMs = 6000) {
   const s = sessions.get(key);
   if (!s) return Promise.resolve();
+  // 0.13-1：会话收尾若菜单闸还挂着，先按 page-leave 记一次恢复并清掉超时定时器
+  if (s.menuGateOn) menuGateRelease(s, 'page-leave');
+  else if (s.menuGateTimer) { clearTimeout(s.menuGateTimer); s.menuGateTimer = null; }
   // 0.2-04：主动停会话先打标记再摘表。exit 处理器看到 sessions 里已没有自己会直接返回，
   // 不会误触发自动重连；日志里的 stopReason 是验收「关标签不重连」的硬证据。
   s.stopReason = stopReasonFor(reason);
@@ -3277,6 +3327,8 @@ function ensureMenuWindow(ctx) {
     ctx.menuWin = null;
     ctx.menuWinReady = false;
     ctx.menuWinPending = null;
+    // 0.13-1：菜单窗销毁 = 停发恢复硬条件之一（不管渲染层还活着没有，主进程先兜底复位输入闸）
+    menuGateReleaseForCtx(ctx, 'destroy');
     /* 0.11 卡2 destroyed 时序修法：只在宿主还活着、且宿主 webContents 也还活着时才通知它 menu:closed。
        宿主关闭时本窗先被销毁（owned），此时宿主 webContents 可能已死，绝不能再往里 send。 */
     if (hostAlive(ctx)) {
@@ -4381,6 +4433,8 @@ function registerIpc() {
     const ctx = ctxOfEvent(event);
     if (!ctx) return;
     hideMenuWindow(ctx);
+    // 0.13-1：菜单窗 Esc/点空白收起 = 菜单窗销毁语义，主进程立刻恢复输入闸（原因 destroy）
+    menuGateReleaseForCtx(ctx, 'destroy');
     hostSend(ctx, 'menu:closed');
   });
   ipcMain.on('menu:ready', (event) => {
@@ -5061,6 +5115,9 @@ function registerIpc() {
       hud: { mouse: false, keyboard: false, released: false, mode: '' },
       lockState: false,
       statusTimer: null,
+      // 0.13-1：菜单停发状态机（见 menuGateHold / menuGateRelease）
+      menuGateOn: false,
+      menuGateTimer: null,
       lastStatusJSON: '',
       stopReason: null, // 0.2-04：主动停会话时由 stopSession 打 user/reconnect
       userStopEvt: false, // 0.6.3-A3：收到 core 的 EVT user-stop（用户按停流键），绝不允许自动重连
@@ -5661,6 +5718,8 @@ function registerIpc() {
 
   // 0.10 卡5：菜单闸（menugate 1/0）。与 render:watch 的仅观看位独立并存，互不覆盖；
   // 0.11 卡2：按发起宿主取自己的会话（命令仍写到该宿主 core 会话的 stdin，核心 gate 粒度不变）。
+  // 0.13-1：停发恢复硬口径——开闸挂 MENU_GATE_MAX_MS(2000ms) 超时兜底，到点无条件恢复；
+  // 关闸必须带恢复原因（destroy/tab-switch/page-leave/timeout），重复关幂等不重复下发。
   ipcMain.handle('render:menugate', (event, payload) => {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false };
@@ -5669,9 +5728,13 @@ function registerIpc() {
     const sess = sessions.get(key);
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
     const on = !!(payload && payload.on);
-    try { sess.proc.stdin.write(on ? 'menugate 1\n' : 'menugate 0\n'); } catch { /* 管道已关，忽略 */ }
-    writeRenderLog(`MENUGATE key=${key} host=${ctx.id} on=${on ? 1 : 0}`);
-    return { ok: true };
+    if (on) {
+      if (!menuGateHold(sess)) return { ok: false };
+      return { ok: true };
+    }
+    const reason = normalizeMenuGateReason(payload && payload.reason);
+    menuGateRelease(sess, reason); // 幂等：已经恢复过就什么都不做
+    return { ok: true, released: true };
   });
 
   /* 0.11-H 卡9：标签拖出成真独立窗口 / 合回主窗标签栏 */
