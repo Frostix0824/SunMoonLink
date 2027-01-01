@@ -2569,11 +2569,16 @@ function releaseHost(host, timeoutMs = 10000, why = '-') {
   return new Promise((resolve) => {
     if (!host || !fs.existsSync(STREAM_EXE)) return resolve(false);
     let done = false;
+    let timer = null;
     let buf = '';
     let tail = '';
     const finish = (ok) => {
       if (done) return;
       done = true;
+      /* 0.12-4 卡4 尾巴1：结束（exit / error / 超时）就撤掉 10 秒定时器。以前不撤，进程正常退出后
+         10 秒定时器还会再跑一次，写第二条 release(...) timeout=10000ms —— 同一次 release 出现两行。
+         现在退出走 exit 分支、超时走 timeout 分支，两者互斥，同一次释放只落一行。 */
+      if (timer) { clearTimeout(timer); timer = null; }
       resolve(ok);
     };
     const take = (d) => {
@@ -2601,7 +2606,8 @@ function releaseHost(host, timeoutMs = 10000, why = '-') {
       writeRenderLog(`release(${host}) why=${why} exit=${code} tail=${tail.replace(/\s+/g, ' ').trim().slice(-300)}`);
       finish(code === 0);
     });
-    setTimeout(() => {
+    timer = setTimeout(() => {
+      if (done) return;
       try {
         p.kill();
       } catch {

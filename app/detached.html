@@ -211,10 +211,12 @@
     if (!w || !h) return '—';
     return w + '×' + h + (st.format ? ' · ' + st.format : '');
   }
+  /* 0.12-4 卡4 尾巴2：没有数就不出现这一项 —— 状态缺失或帧数不为正数时返回空串，
+     标题副行不拼这一段；只有真拿到正帧数才显示 "N fps"。不再输出「— fps」占位。 */
   function fpsText(st) {
-    if (!st) return '— fps';
+    if (!st) return '';
     const f = Number(st.actualFps) || Number(st.fps) || 0;
-    return f ? (Math.round(f * 10) / 10) + ' fps' : '— fps';
+    return (Number.isFinite(f) && f > 0) ? (Math.round(f * 10) / 10) + ' fps' : '';
   }
   function clockText() {
     const s = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
@@ -226,7 +228,7 @@
     const parts = [];
     if (info && info.pid) parts.push('PID ' + info.pid);
     if (info && key) parts.push(key);
-    if (lastStatus) parts.push(fpsText(lastStatus));
+    if (lastStatus) { const ft = fpsText(lastStatus); if (ft) parts.push(ft); }
     if (hud && hud.keyboard) parts.push('键盘：远端');
     $('tbSub').textContent = parts.join(' · ');
     document.title = 'SunMoonLink · ' + deviceTitle() + ' · 独立窗口';
@@ -241,6 +243,7 @@
     if (!prompt && !lastStatus) prompt = { text: '正在连接…', kind: 'conn', btn: null };
     const g = slotGeom();
     const st = lastStatus || {};
+    const fpsVal = fpsText(st);
     const payload = {
       on: true,
       compact: false,
@@ -253,7 +256,9 @@
       name: deviceTitle(),
       mode: moText(st),
       time: clockText(),
-      fps: fpsText(st),
+      fps: fpsVal,
+      /* 0.12-4 卡4 尾巴2：chrome 状态栏据此在无 fps 时隐藏整个 fps 字段（主窗不带此字段，既有口径不受影响） */
+      fpsValid: fpsVal !== '',
       lat: '—',
       statFields: { device: true, mode: true, time: true, fps: true, merge: false, latency: false, priv: false },
       /* 0.11-I 卡10：全屏态才显示悬浮球（点球 → 本窗口自己的置顶菜单窗，锚在球旁）；窗口态保持无球 */

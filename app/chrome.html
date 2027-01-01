@@ -154,7 +154,10 @@
     document.getElementById('cName').textContent = s.name || '—';
     document.getElementById('cMode').textContent = s.mode || '—';
     document.getElementById('cTime').textContent = s.time || '00:00:00';
-    document.getElementById('cFps').textContent = s.fps || '— fps';
+    /* 0.12-4 卡4 尾巴2：独立窗无 fps 时带 fpsValid=false —— 整格隐藏、不写破折号占位；
+       主窗 payload 不带 fpsValid，仍沿用既有「— fps」口径不受影响。 */
+    const fpsValid = (s.fpsValid === undefined) ? true : !!s.fpsValid;
+    document.getElementById('cFps').textContent = s.fps || (s.fpsValid === false ? '' : '— fps');
     /* 0.10 卡4：延迟是真读数（core 10 秒 VSTAT host=avg），无样本显示 — */
     const latEl = document.getElementById('cLat');
     latEl.textContent = s.lat || '—';
@@ -165,7 +168,7 @@
       device: sf.device !== false,
       mode: sf.mode !== false,
       time: sf.time !== false,
-      fps: sf.fps !== false,
+      fps: sf.fps !== false && fpsValid,
       merge: sf.merge !== false && !!s.mergeOn,
       latency: sf.latency === true,
       /* 0.10 卡5：隐私屏状态功能不可得（core 无可读状态）→ 字段勾上只显示诚实的「隐私屏 —」，不再乘恒假的 privOn */
@@ -241,7 +244,12 @@
   statEl.addEventListener('click', e=>{
     const el = e.target.closest && e.target.closest('#cFps, #cMerge');
     if(!(S && S.statMenu)) return;
-    if(el) S.statMenu({ kind:'frames', key:'c:' + el.id, rect: statRect(el) });
+    if(el){
+      /* 0.12-4 卡4 尾巴2：字段隐藏态（无 fps 的 #cFps / 无帧合并的 #cMerge）不是帧明细入口，点了只当点在面板外收起，不报错 */
+      const wrap = el.closest('.cf');
+      if(wrap && wrap.style.display === 'none'){ S.statMenu({ kind:'dismiss' }); return; }
+      S.statMenu({ kind:'frames', key:'c:' + el.id, rect: statRect(el) });
+    }
     /* 0.10 卡4：点击状态栏其他位置 = 点面板外一次，收起帧明细/右键面板（画面区域的点按收起归卡5） */
     else S.statMenu({ kind:'dismiss' });
   });
