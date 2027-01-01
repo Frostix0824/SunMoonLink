@@ -641,6 +641,24 @@ InputPump::Stats InputPump::Snapshot() const {
     return st_;
 }
 
+// 0.11-I 卡10：判断 w 是不是 root 自己或 root 的后代（子窗口逐级往上找）。
+static bool IsSelfOrDescendantOf(HWND w, HWND root) {
+    if (!w || !root) return false;
+    for (HWND c = w; c; c = GetAncestor(c, GA_PARENT)) {
+        if (c == root) return true;
+    }
+    return false;
+}
+
+// 0.11-I 卡10：w 是不是 owner 的附属窗（以 owner 为 owner 的置顶菜单窗等，沿 owner 链往上找）。
+static bool IsOwnedByWindow(HWND w, HWND owner) {
+    if (!w || !owner) return false;
+    for (HWND c = w; c; c = GetWindow(c, GW_OWNER)) {
+        if (c == owner) return true;
+    }
+    return false;
+}
+
 bool InputPump::Active() const {
     const HWND host = host_.load();
     if (!overlay_ || !host) return false;
@@ -652,13 +670,12 @@ bool InputPump::Active() const {
     // the Electron window whose slot we cover. Compare by *process*, not by root window: clicking
     // the page can move focus to a child/other window of the same app, and comparing roots turned
     // that into "user walked away", which silently dropped the second click of every double click.
-    DWORD hostPid = 0, fgPid = 0;
-    GetWindowThreadProcessId(host, &hostPid);
-    GetWindowThreadProcessId(fg, &fgPid);
-    // 0.6-B1：overlay 改成可点击（HTCLIENT→中转页面）后，点画面会让 overlay 自己成为前景窗口，
-    // 它属于本进程而非 Electron 主进程；仍是本应用在前台，不能当成失焦踢出锁定。
-    if (fg == overlay_) return true;
-    return hostPid != 0 && hostPid == fgPid;
+    //
+    // 0.11-I 卡10：多宿主窗口（主窗 + 独立窗）同属一个 Electron 进程，不能再按 PID 判前台：
+    // 前台是另一个宿主窗口时，本会话不算前台——否则点独立窗也会被主窗 core 当成「本窗画面内点击」，
+    // 既抢走前台（把主窗顶到独立窗上面、打断拖窗），又把这一下点击发给本会话的被控端。
+    // 只认本会话自己的宿主窗口 / overlay 自己（含它们的子窗口）以及属于本宿主的置顶窗。
+    return IsSelfOrDescendantOf(fg, host) || IsSelfOrDescendantOf(fg, overlay_) || IsOwnedByWindow(fg, host);
 }
 
 // 0.6.4-D：键盘放行判据（替代 0.6.4-A 的 Active() || MouseCanAct()）。
@@ -675,12 +692,13 @@ bool InputPump::KeyboardAllowed() const {
     if (!IsWindowVisible(overlay_)) return false;
     const HWND fg = GetForegroundWindow();
     if (!fg) return true;  // 前台为空
-    DWORD hostPid = 0, fgPid = 0;
-    GetWindowThreadProcessId(host, &hostPid);
+    DWORD fgPid = 0;
     GetWindowThreadProcessId(fg, &fgPid);
-    // 本程序（宿主 Electron 进程 / overlay 自己 / 其它同进程窗口）
-    if (fg == overlay_ || (hostPid != 0 && fgPid == hostPid) || fgPid == GetCurrentProcessId()) return true;
-    // 桌面 / 任务栏（前后台切换瞬间或点桌面时前台可能是这些壳窗口）
+    // 0.11-I 卡10：去掉「同 Electron 进程即放行」的兜底。多宿主窗口（主窗 + 独立窗）同属一个 Electron
+    // 进程，按 PID 放行会让前台是独立窗时主窗那一路也收键盘（Ctrl+Alt+Enter 被两路同时吃掉、打字双发）。
+    // 本会话自己的宿主窗口 / overlay / 属于本宿主的置顶窗在前台已由 Active() 覆盖；这里只保留本 core
+    // 自己进程的窗口兜底 + 桌面/任务栏（前后台切换瞬间或点桌面时前台可能是这些壳窗口）。
+    if (fg == overlay_ || fgPid == GetCurrentProcessId()) return true;
     wchar_t cls[64]{};
     if (GetClassNameW(fg, cls, 64) > 0) {
         if (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 ||
@@ -706,16 +724,16 @@ bool InputPump::MouseCanAct() const {
     // （安装器弹窗等）会干扰命中；这里只看前台窗口矩形，前台仍是我们（Electron/overlay）时直接放行。
     {
         const HWND fg = GetForegroundWindow();
-        if (fg && fg != overlay_) {
-            DWORD fgPid = 0, hostPid = 0;
-            GetWindowThreadProcessId(fg, &fgPid);
-            if (const HWND host = host_.load()) GetWindowThreadProcessId(host, &hostPid);
-            if (fgPid != GetCurrentProcessId() && fgPid != hostPid) {
-                RECT fr{};
-                if (GetWindowRect(fg, &fr) && p.x >= fr.left && p.x < fr.right &&
-                    p.y >= fr.top && p.y < fr.bottom)
-                    return false;
-            }
+        if (fg && fg != overlay_ && !IsSelfOrDescendantOf(fg, overlay_)) {
+            const HWND host = host_.load();
+            // 0.11-I 卡10：前台是本会话自己的宿主/属于本宿主的置顶窗 → 直接放行；
+            // 其它窗口（含同一个 Electron 进程里的另一个宿主窗＝独立窗）一律按「别的窗口」处理：
+            // 光标落在那个前台窗口的矩形里，就不算本画面可用（否则光标划过被独立窗盖住的主窗画面也算可用）。
+            const bool ownFamily = IsSelfOrDescendantOf(fg, host) || IsOwnedByWindow(fg, host);
+            RECT fr{};
+            if (!ownFamily && GetWindowRect(fg, &fr) && p.x >= fr.left && p.x < fr.right &&
+                p.y >= fr.top && p.y < fr.bottom)
+                return false;
         }
     }
     if (!ScreenToClient(overlay_, &p)) return false;   // 和 Target() 同一套换算
@@ -1161,7 +1179,8 @@ void InputPump::Tick() {
         // 不再在捕获关闭时清 hookHotkeySwallowedDown_：按下跨捕获开关的自动重复不能算成第二次按下。
         const bool combo = relHk.enabled && MatchHotkey(relHk.spec);
         // 0.11-C 卡4：释放热键只归可见会话（隐藏会话不响应，避免两路并行时一起被切到释放态）。
-        const bool hotkeyOwner = OverlayVisible();
+        // 0.11-I 卡10：多宿主窗口下进一步按「本会话宿主在前台」归属（主窗与独立窗各自可见时只归聚焦那一路）。
+        const bool hotkeyOwner = HotkeyOwner();
         const bool hookPressed = hookInstalled_.load() ? (hotkeyReleasePending_.exchange(false) && hotkeyOwner) : false;
         const bool pollPressed = !hookInstalled_.load() && hotkeyOwner && combo && !caeComboPrev_;
         if (relHk.enabled && (pollPressed || hookPressed)) {
@@ -1557,7 +1576,9 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
     if (leftDownFlag && !chromeOver_.load()) {
         FrameMap fm{};
         int fx0 = 0, fy0 = 0;
-        if (Target(&fm, &fx0, &fy0, /*allowOutside=*/false)) EmitFocusRequest();
+        // 0.11-I 卡10：光看几何不够——另一宿主窗口（独立窗）盖在本画面之上时，这一下点击不是点本画面的。
+        // 只有光标处最顶层窗口确是本会话的宿主/overlay 才抢前台，否则点独立窗会被主窗抢走焦点、打断拖窗。
+        if (HitOwnPicture() && Target(&fm, &fx0, &fy0, /*allowOutside=*/false)) EmitFocusRequest();
     }
     // 0.6.1：按键 / 滚轮都算本机鼠标输入活动，刷新空闲释放的时间戳（停手释放后一按键立刻恢复）。
     NoteInput();
@@ -1790,7 +1811,8 @@ LRESULT CALLBACK InputPump::LowLevelKeyboardProc(int nCode, WPARAM wp, LPARAM lp
         // 0.11-C 卡4：热键归属当前可见会话。隐藏会话（overlay 被 0×0 隐藏 / 宿主最小化）不消费
         // 释放鼠标与停流热键——两路并行时系统级钩子每个 core 都收得到按键，不按可见性隔离的话
         // 按一次停流键两路都会置 pending 一起退出。
-        const bool hotkeyOwner = self->OverlayVisible();
+        // 0.11-I 卡10：按前台归属（同 Tick 里的 HotkeyOwner）——前台是另一个宿主窗口（独立窗/主窗）时本路不置 pending。
+        const bool hotkeyOwner = self->HotkeyOwner();
         const HotkeySlot rel = hotkeyOwner ? GetHotkeyRelease() : HotkeySlot{};
         const HotkeySlot stop = hotkeyOwner ? GetHotkeyStop() : HotkeySlot{};
         const bool relMatch = HotkeyMatchesVk(rel, vk);

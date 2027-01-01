@@ -1,0 +1,30 @@
+=== 验收3 一边全屏、一边窗口（主屏 2560x1440 / 二屏 2560x1600@150% DIP 1707x1067）===
+[3a 独立窗(h1/A/tab2) 二屏全屏，主窗(main/I/tab1) 窗口态]
+- Ctrl+Alt+F 发到前台 h1（fg=0xA11022）→ det: fullscreen=true iw=1707 ih=1067 dpr=1.5 bodyClass=full slot.css{x:0,y:0,w:1707.33,h:1067.33} slot.rect{x:0,y:0,w:2561,h:1601}
+- dev-run: DISP mode=borderless host=h1 sessions=tab2 remount=0 win=-1707,0,1708,1067 display=-1707,0,1707,1067 resizable=0 detachedFs=1
+- hosts: main fs=false bounds{680,293,1200,806} resizable=true disp=3560857889 | h1 fs=true bounds{-1707,0,1708,1067} resizable=false disp=1528179767
+- winlist: 独立窗外框 -2567,0,-846,1074 / 独立窗画面 -2560,0,-853,1067 (虚化坐标=二屏 DIP 1707x1067 铺满) ; 主窗 672,293,1888,1107 / 画面 680,427,1880,1099 未动
+- 截图 50_det_fullscreen_display2.png、51_det_fullscreen_main_windowed_display1.png
+- 点主窗标签栏 (1000,312) 真实鼠标 click → fg=0x1530C6A(main)；hosts: main topmostOwned=true，h1 fs=true bounds 不变 resizable=false disp=1528179767；TOPMOST 日志 host=main ours / host=h1 away（只有置顶层归属随前台变，独立窗全屏未退出、未被顶掉）；截图 52_det_fullscreen_after_main_clicked.png
+- 退出独立窗全屏(Ctrl+Alt+F 发到 h1) → det fullscreen=false iw=962 ih=602 slot.css{0,36,962,566} slot.rect{0,54,1443,849}; DISP mode=window host=h1 ... win=-1003,293,962,603 resizable=1 detachedFs=0；主窗仍 680,293,1200,806
+[3b 主窗(main/I) 主屏全屏，独立窗(h1/A) 窗口态在二屏]
+- fg=0x1530C6A → Ctrl+Alt+F → main: S.full=true iw=2560 ih=1440；hosts: main fs=false bounds{0,0,2560,1440} resizable=false disp=3560857889 chromeVis=true | h1 fs=false bounds{-1003,293,962,603} resizable=true disp=1528179767 未动
+- DISP mode=borderless host=main sessions=tab1 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0；winlist 主窗 0x1530C6A -8,0,2568,1448 / 主画面 0,0,2560,1440；独立窗仍 0xA11022 -1863,293,-887,902
+- 截图 53_main_fullscreen_det_windowed_display1.png（主屏全屏 I 画面+状态栏）、54_main_fullscreen_det_windowed_display2.png（二屏独立窗窗口态）
+- 退出主窗全屏(Ctrl+Alt+F, fg=0x1530C6A) → DISP mode=window host=main sessions=tab1 win=680,293,1200,806 resizable=1；hosts main{680,293,1200,806} / h1{-1003,293,962,603}
+
+=== 验收8（0.10 三条复测）全屏/独立窗态读数 ===
+[9 居中提示框 - 主窗全屏]
+- Ctrl+Alt+Enter(fg=main) t+575ms: prompt="鼠标已释放（智能档）· 再按 Ctrl + Alt + Enter 或点击画面恢复" kind=info rect=1067.93,694.54 424.14x50.92 → 中心 (1280.0,720.0)=2560x1440 正中；t+4212ms prompt=null（截图 60_main_full_transient_prompt.png）
+- 再按一次：t+500ms prompt="鼠标已恢复（智能档）" kind=info rect=1191.5,694.54 177x50.92 → 中心 (1280.0,720.0)；3.8s 后 null
+- 杀 I 路 core(pid 31424) 触发自动重连(fg=main 全屏)：acc8_prompt_fullscreen_reconnect.txt
+  t+534..3729ms prompt="网络连接中断，正在重连（第 1/5 次）" rect=1124.1,689.4 311.9x61.2 → 中心 (1280.05,720.0)（常驻到出画面）
+  t+4241..6810ms prompt="已恢复" rect=1238.8,694.5 82.5x50.9 → 中心 (1280.05,719.95)；t+7338ms prompt=null
+  新 smcore pid=31912(10.126.126.21)，A 路 27368 未动；截图 61_main_full_reconnect_prompt.png
+- 独立窗 h1 全屏：进入全屏自带 transient prompt="按 Ctrl + Alt + F 退出全屏" kind=fade rect=753.53,508.875 200.94x50.25 → 中心 (854.0,534.0)≈(1707/2=853.5,1067/2=533.5)
+
+[独立窗全屏态首轮发现并修的两个问题（重启前，旧 core）]
+- 独立窗全屏时按 Ctrl+Alt+Enter：A 路 core(tab2) 已切释放/恢复（stream-ui.tab2.log "快捷键 Ctrl + Alt + Enter -> 强制释放鼠标"），
+  但 (a) 主窗那一路 core(tab1) 也同时吃了这个热键 → 主窗 chrome(tab1) 冒出"鼠标已恢复（智能档）"提示（KeyboardAllowed 按 PID 兜底的老口径）；
+  (b) 独立窗自己的 hud 边沿没有生成"鼠标已释放/已恢复"提示（detached.html onHud 只看标题）。
+  修复：core Active()/KeyboardAllowed()/MouseCanAct() 改按「本会话宿主窗口链」判定；detached.html onHud 补 hud 边沿提示（同 index.html 口径）。

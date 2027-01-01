@@ -280,7 +280,7 @@
     const moved = dragging.moved;
     dragging.el.style.cursor = 'grab';
     dragging = null;
-    if(wasBall && !moved && S && S.ballClick) S.ballClick();
+    if(wasBall && !moved && S && S.ballClick) S.ballClick(statRect(ballEl));
   });
 
   // 0.10-A 卡2：中央提示框里的「重试」→ 交回主窗口走原 videoReconnect()
@@ -303,6 +303,17 @@
   document.addEventListener('mouseleave', ()=>{ if(S && S.hover) S.hover(false); });
 
   if(S && S.onState) S.onState(apply);
+
+  /* 0.11-I 卡10：只读取证钩子（验收脚本据此判断该浮层属于哪个宿主、球/提示框位置） */
+  window.__chromeState = () => ({
+    on: !!(st && st.on), slotKey: st ? String(st.slotKey || '') : '', iw: innerWidth, ih: innerHeight,
+    sbtnShow: !!(st && st.sbtnShow), ballMenu: !!(st && st.ballMenu),
+    ball: last.ball,
+    ballRect: (()=>{ const r = ballEl.getBoundingClientRect(); return { x:r.left, y:r.top, w:r.width, h:r.height }; })(),
+    prompt: st ? st.prompt : null,
+    promptRect: (()=>{ const r = document.getElementById('cprompt').getBoundingClientRect(); return { x:r.left, y:r.top, w:r.width, h:r.height, disp:getComputedStyle(document.getElementById('cprompt')).display }; })(),
+    statRect: (()=>{ const r = statEl.getBoundingClientRect(); return { x:r.left, y:r.top, w:r.width, h:r.height, disp:getComputedStyle(statEl).display }; })()
+  });
 </script>
 </body>
 </html>

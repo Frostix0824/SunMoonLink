@@ -27,6 +27,9 @@
   #titlebar button.danger:hover { background:#e5484d; color:#fff; }
   #titlebar .sep { width:1px; height:16px; background:rgba(255,255,255,.12); margin:0 2px; flex:none; }
   #stage { position:absolute; left:0; right:0; top:36px; bottom:0; background:#000; }
+  /* 0.11-I 卡10：独立窗口全屏 = 无边框铺满所在显示器（同主窗 borderless 口径）：标题栏收掉、画面槽从 0,0 铺满 */
+  body.full #titlebar { display:none; }
+  body.full #stage { top:0; }
   #slot { position:absolute; inset:0; }
   #fatal { position:absolute; inset:0; display:none; align-items:center; justify-content:center;
     color:#aeb7c6; font-size:13px; }
@@ -75,6 +78,7 @@
       <span>合回</span>
     </button>
     <span class="sep"></span>
+    <button class="wc" id="btnFull" title="全屏（退出用设置里的「切换全屏」快捷键）"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 15v5h-5M20 9V4h-5M4 15v5h5"/></svg></button>
     <button class="wc" id="btnMin" title="最小化"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
     <button class="wc" id="btnMax" title="最大化/还原"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="14" height="14" rx="1.5"/></svg></button>
     <button class="wc danger" id="btnClose" title="关闭窗口并断开连接"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -106,6 +110,10 @@
   let merging = false;
   let startedAt = Date.now();
   let syncChromeTimer = 0;
+  // 0.11-I 卡10：本窗口自己的全屏态（只影响本窗；与主窗互不影响）
+  let fullscreen = false;
+  let fullKeyText = 'Ctrl + Alt + F';
+  let transientTimer = 0;
 
   function sendLog(level, msg) {
     try { if (sm.logs && sm.logs.renderer) sm.logs.renderer({ level, message: '[detached] ' + msg }); } catch (_) {}
@@ -248,7 +256,11 @@
       fps: fpsText(st),
       lat: '—',
       statFields: { device: true, mode: true, time: true, fps: true, merge: false, latency: false, priv: false },
-      sbtnShow: false,
+      /* 0.11-I 卡10：全屏态才显示悬浮球（点球 → 本窗口自己的置顶菜单窗，锚在球旁）；窗口态保持无球 */
+      sbtnShow: !!fullscreen,
+      sbtnSize: '中',
+      sbtnAlpha: 60,
+      sbtnPos: '右上角',
       hideCursor: false,
       hint: false,
       ballMenu: false,
@@ -318,6 +330,7 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  /* anchorEl 可以是页面元素（标题栏「菜单」按钮），也可以是主进程换算好的宿主 CSS 坐标 rect（全屏悬浮球） */
   async function openMenu(anchorEl) {
     if (!key || !sm.menuWin) return;
     if (menuOpen) { await closeMenu(); return; }
@@ -333,13 +346,17 @@
     $('measure').appendChild(box);
     const w = Math.max(1, box.offsetWidth);
     const h = Math.max(1, box.offsetHeight);
-    const html = box.outerHTML;
+    // 0.11-I 卡10 修正：menuWin 会自己套一层 class=pn.cls 的面板壳（index.html initMenuWin），这里只交内层 html；
+    // 交 outerHTML 会套两层 .rmenu，量出来的高度比真实内容矮一半，菜单项会被菜单窗裁掉。
+    const html = box.innerHTML;
     box.remove();
     menuMidMap = map;
     let anchor = { x: window.innerWidth - 56, y: 6, w: 40, h: 26 };
-    if (anchorEl) {
+    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
       const r = anchorEl.getBoundingClientRect();
       anchor = { x: r.left, y: r.top, w: r.width, h: r.height };
+    } else if (anchorEl && Number.isFinite(Number(anchorEl.x)) && Number.isFinite(Number(anchorEl.y))) {
+      anchor = { x: Number(anchorEl.x), y: Number(anchorEl.y), w: Math.max(1, Number(anchorEl.w) || 1), h: Math.max(1, Number(anchorEl.h) || 1) };
     }
     menuOpen = true;
     gateMenu(true);
@@ -380,8 +397,44 @@
     updateTitle();
   }
 
+  function showTransient(text, ms) {
+    transient = { text, until: Date.now() + (ms || 3000) };
+    syncChrome();
+    clearTimeout(transientTimer);
+    transientTimer = setTimeout(() => { transient = null; syncChrome(); }, (ms || 3000) + 120);
+  }
+
+  /* 0.11-I 卡10：独立窗口全屏进出（走主进程同一入口 win:display-mode，只换窗口形态，不重挂/不重连）。
+     全屏 = 无边框铺满所在显示器（borderless）；退出只认「切换全屏」全局快捷键 + 本函数。 */
+  async function setFullscreen(want) {
+    const next = !!want;
+    if (next === fullscreen) return { ok: true, fullscreen };
+    if (merging) return { ok: false, error: 'merging' };
+    try { await closeMenu(); } catch (_) {}
+    let r = null;
+    try {
+      if (sm.win && sm.win.setDisplayMode) r = await sm.win.setDisplayMode(next ? 'borderless' : 'window');
+      else r = { ok: false, error: 'no_api' };
+    } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+    if (!r || r.ok === false) {
+      sendLog('WARN', 'setDisplayMode failed: ' + JSON.stringify(r || {}));
+      return r || { ok: false };
+    }
+    fullscreen = next;
+    document.body.classList.toggle('full', fullscreen);
+    // 窗口尺寸变了：画面矩形立刻按新窗口尺寸重算，不等下一次心跳
+    sendRectNow();
+    syncChrome();
+    updateTitle();
+    sendLog('WARN', 'setDisplayMode ' + (fullscreen ? 'borderless' : 'window') + ' ok win=' + JSON.stringify(r.win || null));
+    if (fullscreen) showTransient('按 ' + fullKeyText + ' 退出全屏', 3000);
+    else showTransient('已回到窗口模式', 2000);
+    return r;
+  }
+
   function wireEvents() {
     $('btnMin').addEventListener('click', () => sm.win.minimize());
+    $('btnFull').addEventListener('click', () => setFullscreen(!fullscreen));
     $('btnMax').addEventListener('click', async () => {
       try { await sm.win.toggleMaximize(); } catch (_) {}
     });
@@ -395,9 +448,33 @@
     if (sm.win && sm.win.onMinimized) {
       sm.win.onMinimized((v) => { minimized = !!v; syncDetachedVisibility(); updateTitle(); });
     }
+    if (sm.win && sm.win.onHotkeyFull) {
+      sm.win.onHotkeyFull(() => { if (!minimized && !merging) setFullscreen(!fullscreen); });
+    }
+    if (sm.chrome && sm.chrome.onBallClick) {
+      sm.chrome.onBallClick((p) => {
+        if (!fullscreen) return;
+        if (menuOpen) { closeMenu(); return; }
+        openMenu(p && p.rect ? p.rect : null);
+      });
+    }
     if (sm.renderer) {
       if (sm.renderer.onStatus) sm.renderer.onStatus((st) => handleStatus(st));
-      if (sm.renderer.onHud) sm.renderer.onHud((st) => { hud = st || null; updateTitle(); });
+      if (sm.renderer.onHud) sm.renderer.onHud((st) => {
+        /* 0.11-I 卡10：独立窗口自己的会话状态边沿提示（与主窗 index.html hudSet 同一口径）：
+           鼠标释放 / 已恢复 / 已锁定 → 中央提示框短时淡出（3 秒），窗口态画在本窗页面、全屏态走 chromeWin 浮层。
+           hud 只发给会话自己的宿主（pushRenderHud → sess.ctx），所以这里只处理本窗口这一路。 */
+        const prev = hud || {};
+        hud = st || null;
+        if (hud) {
+          const modeLabel = (m) => (m === 'host' ? '使用被控端鼠标档' : (m === 'smart' ? '智能档' : '使用主控端鼠标档'));
+          const relKeyText = 'Ctrl + Alt + Enter';
+          if (prev.released && !hud.released) showTransient('鼠标已恢复（' + modeLabel(hud.mode || prev.mode || '') + '）', 3000);
+          else if (!prev.released && hud.released) showTransient('鼠标已释放（' + modeLabel(hud.mode || '') + '）· 再按 ' + relKeyText + ' 或点击画面恢复', 3000);
+          else if (!prev.locked && hud.locked) showTransient('鼠标已锁定 · 按 ' + relKeyText + ' 释放', 3000);
+        }
+        updateTitle();
+      });
       if (sm.renderer.onReconnect) {
         sm.renderer.onReconnect((evt) => {
           if (!evt || (evt.key && evt.key !== key)) return;
@@ -459,6 +536,9 @@
     key = String(info.key || '');
     meta = info.meta || {};
     onlyView = !!meta.onlyView;
+    fullKeyText = String(info.fullHotkeyText || fullKeyText || 'Ctrl + Alt + F');
+    fullscreen = !!info.fullscreen;
+    document.body.classList.toggle('full', fullscreen);
     lastVisibleBps = Math.round(Number(info.lastVisibleBps) || Number(info.bitrate) || 0);
     startedAt = Date.now();
     if (info.status) handleStatus(info.status);
@@ -475,6 +555,13 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+
+  /* 0.11-I 卡10：只读取证钩子（验收脚本读状态；不参与任何业务逻辑） */
+  window.__detState = () => ({
+    key, fullscreen, menuOpen, minimized, merging, onlyView,
+    iw: window.innerWidth, ih: window.innerHeight, dpr: window.devicePixelRatio || 1,
+    bodyClass: document.body.className, fullKeyText, slot: slotGeom()
+  });
 })();
 </script>
 </body>

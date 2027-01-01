@@ -1,0 +1,140 @@
+=== 验收5 关窗无残留（最终构建 smcore 13:04:50 / Electron pid 32876） ===
+--- [A before] 关独立窗(hwnd=0xC91192, tab2/A 路, core pid=15560) 之前：
+hwnd      title                                min rect
+----      -----                                --- ----
+0x4D11D0  SunMoonLink 全屏浮层               False 800,432,1760,996
+0x10C0EC6 SunMoonLink picture                False 800,432,1760,996
+0xC91192  SunMoonLink · A·显示器1 · 独立窗口 False 792,396,1768,1004
+0x1C11E0  SunMoonLink picture                False 680,427,1880,1099
+0x88118A  SunMoonLink                        False 672,293,1888,1107
+electron pids: 3376,7116,8032,13868,30476,31048,32876,33528 count=8
+visible top-level titled windows (all processes): 10
+electron visible titled top-level windows: 3
+  hwnd=0x4D11D0 pid=32876 owner=0x0 ex=0x8280028  NOACTIVATE class=Chrome_WidgetWin_1 title=[SunMoonLink 全屏浮层] rect=800,432,1760,996
+  hwnd=0xC91192 pid=32876 owner=0x0 ex=0x200100   class=Chrome_WidgetWin_1 title=[SunMoonLink · A·显示器1 · 独立窗口] rect=792,396,1768,1004
+  hwnd=0x88118A pid=32876 owner=0x0 ex=0x200100   class=Chrome_WidgetWin_1 title=[SunMoonLink] rect=672,293,1888,1107
+taskbar-button candidates (visible, unowned, not TOOLWINDOW, not NOACTIVATE, titled, electron): 2
+  TB hwnd=0xC91192 pid=32876 ex=0x200100 title=[SunMoonLink · A·显示器1 · 独立窗口] rect=792,396,1768,1004
+  TB hwnd=0x88118A pid=32876 ex=0x200100 title=[SunMoonLink] rect=672,293,1888,1107
+smcore before: 31468,15560
+detached #btnClose rect(css)="{\"x\":920,\"y\":4.5,\"w\":34,\"h\":26,\"cx\":937,\"cy\":18}"
+real mouse click at screen (1737,414)
+--- [A after] 关独立窗之后：
+hwnd     title                 min rect
+----     -----                 --- ----
+0x1C11E0 SunMoonLink picture False 680,427,1880,1099
+0x88118A SunMoonLink         False 672,293,1888,1107
+electron pids: 3376,7116,8032,31048,32876,33528 count=6
+visible top-level titled windows (all processes): 7
+electron visible titled top-level windows: 1
+  hwnd=0x88118A pid=32876 owner=0x0 ex=0x200100   class=Chrome_WidgetWin_1 title=[SunMoonLink] rect=672,293,1888,1107
+taskbar-button candidates (visible, unowned, not TOOLWINDOW, not NOACTIVATE, titled, electron): 1
+  TB hwnd=0x88118A pid=32876 ex=0x200100 title=[SunMoonLink] rect=672,293,1888,1107
+smcore after: 31468
+main state: "{\"tabs\":[1],\"detachedKeys\":[],\"active\":1,\"remote\":true,\"infoExists\":true,\"tcount\":\"2 个会话\"}"
+--- app log new lines (after close):
+[2027-01-01T05:15:48.066Z] [INFO] render:stop key=tab2 reason=window closed stopReason=user pid=15560
+[2027-01-01T05:15:48.308Z] [INFO] [SMLCancel] sent host=192.168.31.178 why=stop:window closed result=ok
+
+=== [最终构建 Electron pid=30780 / smcore 27476(I) 24412(A)] 关独立窗（含 onClosed 重绘修复） ===
+[A2 before] 独立窗 hwnd=0x8C1152 (tab2/A) 在主窗之上、主窗标签栏显示 2 个会话（1 主窗标签 + 1 独立窗会话）：
+main DOM: "{\"tabs\":[1],\"dkeys\":[2],\"info\":true,\"tcount\":\"2 个会话\"}"
+electron pids: 10392,13136,18212,19480,22144,25876,30780 count=7
+visible top-level titled windows (all processes): 10
+electron visible titled top-level windows: 3
+  hwnd=0xA3118E pid=30780 owner=0x0 ex=0x8280020  NOACTIVATE class=Chrome_WidgetWin_1 title=[SunMoonLink 全屏浮层] rect=800,432,1760,996
+  hwnd=0x12D0EC2 pid=30780 owner=0x0 ex=0x200100   class=Chrome_WidgetWin_1 title=[SunMoonLink] rect=672,293,1888,1107
+  hwnd=0x8C1152 pid=30780 owner=0x0 ex=0x200100   class=Chrome_WidgetWin_1 title=[SunMoonLink · A·显示器1 · 独立窗口] rect=792,396,1768,1004
+taskbar-button candidates (visible, unowned, not TOOLWINDOW, not NOACTIVATE, titled, electron): 2
+  TB hwnd=0x12D0EC2 pid=30780 ex=0x200100 title=[SunMoonLink] rect=672,293,1888,1107
+  TB hwnd=0x8C1152 pid=30780 ex=0x200100 title=[SunMoonLink · A·显示器1 · 独立窗口] rect=792,396,1768,1004
+[A2 after] 真实鼠标点独立窗标题栏关闭按钮(1737,414) 之后：
+hwnd      title                                min rect
+----      -----                                --- ----
+0xA3118E  SunMoonLink 全屏浮层               False 800,432,1760,996
+0x12D0EC2 SunMoonLink                        False 672,293,1888,1107
+0xC10BFC  SunMoonLink picture                False 800,432,1760,996
+0x8C1152  SunMoonLink · A·显示器1 · 独立窗口 False 792,396,1768,1004
+electron pids: 10392,13136,18212,19480,22144,25876,30780 count=7
+visible top-level titled windows (all processes): 9
+electron visible titled top-level windows: 3
+  hwnd=0xA3118E pid=30780 owner=0x0 ex=0x8280020  NOACTIVATE class=Chrome_WidgetWin_1 title=[SunMoonLink 全屏浮层] rect=800,432,1760,996
+  hwnd=0x12D0EC2 pid=30780 owner=0x0 ex=0x200100   class=Chrome_WidgetWin_1 title=[SunMoonLink] rect=672,293,1888,1107
+  hwnd=0x8C1152 pid=30780 owner=0x0 ex=0x200100   class=Chrome_WidgetWin_1 title=[SunMoonLink · A·显示器1 · 独立窗口] rect=792,396,1768,1004
+taskbar-button candidates (visible, unowned, not TOOLWINDOW, not NOACTIVATE, titled, electron): 2
+  TB hwnd=0x12D0EC2 pid=30780 ex=0x200100 title=[SunMoonLink] rect=672,293,1888,1107
+  TB hwnd=0x8C1152 pid=30780 ex=0x200100 title=[SunMoonLink · A·显示器1 · 独立窗口] rect=792,396,1768,1004
+smcore after: 27476,24412
+main DOM after: "{\"tabs\":[1],\"dkeys\":[2],\"active\":1,\"info\":true,\"tcount\":\"2 个会话\",\"tabsText\":\"主页面 I·显示器1 2 个会话\"}"
+--- app log new lines:
+
+--- [A2 重试：先把独立窗切回前台（模拟用户点任务栏切到独立窗），再真实鼠标点其标题栏关闭按钮(1737,414)] ---
+[A2 after] 关独立窗之后：
+hwnd      title         min rect
+----      -----         --- ----
+0x12D0EC2 SunMoonLink False 672,293,1888,1107
+electron pids: 10392,18212,19480,22144,30780 count=5
+visible top-level titled windows (all processes): 6
+electron visible titled top-level windows: 1
+  hwnd=0x12D0EC2 pid=30780 owner=0x0 ex=0x200100   class=Chrome_WidgetWin_1 title=[SunMoonLink] rect=672,293,1888,1107
+taskbar-button candidates (visible, unowned, not TOOLWINDOW, not NOACTIVATE, titled, electron): 1
+  TB hwnd=0x12D0EC2 pid=30780 ex=0x200100 title=[SunMoonLink] rect=672,293,1888,1107
+smcore after: 27476
+main DOM after: "{\"tabs\":[1],\"dkeys\":[],\"active\":1,\"info\":false,\"tcount\":\"1 个会话\",\"tabsText\":\"主页面 I·显示器1 1 个会话\"}"
+--- app log new lines:
+[2027-01-01T05:17:43.620Z] [INFO] render:stop key=tab2 reason=window closed stopReason=user pid=24412
+[2027-01-01T05:17:43.817Z] [INFO] [SMLCancel] sent host=192.168.31.178 why=stop:window closed result=ok
+
+=== [B] 关主窗（真实鼠标点主窗标题栏右上角关闭按钮 (1859,313)，CSS #btnClose 中心 1179,20 + 内容原点 680,293） ===
+[B before]
+electron pids: 10392,18212,19480,22144,30780 count=5
+visible top-level titled windows (all processes): 6
+electron visible titled top-level windows: 1
+  hwnd=0x12D0EC2 pid=30780 owner=0x0 ex=0x200100   class=Chrome_WidgetWin_1 title=[SunMoonLink] rect=672,293,1888,1107
+taskbar-button candidates (visible, unowned, not TOOLWINDOW, not NOACTIVATE, titled, electron): 1
+  TB hwnd=0x12D0EC2 pid=30780 ex=0x200100 title=[SunMoonLink] rect=672,293,1888,1107
+smcore before: 27476
+electron procs before: 10392,18212,19480,22144,30780
+[B after] 关主窗 4 秒后：
+hwnd      title                 min rect
+----      -----                 --- ----
+0x1580E9C SunMoonLink picture False 680,427,1880,1099
+0x12D0EC2 SunMoonLink         False 672,293,1888,1107
+electron pids: 10392,18212,19480,22144,30780 count=5
+visible top-level titled windows (all processes): 7
+electron visible titled top-level windows: 1
+  hwnd=0x12D0EC2 pid=30780 owner=0x0 ex=0x200100   class=Chrome_WidgetWin_1 title=[SunMoonLink] rect=672,293,1888,1107
+taskbar-button candidates (visible, unowned, not TOOLWINDOW, not NOACTIVATE, titled, electron): 1
+  TB hwnd=0x12D0EC2 pid=30780 ex=0x200100 title=[SunMoonLink] rect=672,293,1888,1107
+smcore after: [27476]
+electron procs after: [10392,18212,19480,22144,30780]
+--- app log new lines:
+
+=== [B2] 关主窗（最终构建 30780；首次点 (1859,313) 未生效疑为注入点击前光标移动/前台切换未稳，本次先分两步移动光标再点同一坐标，生效） ===
+时间: 2027-01-01 13:19:53 (本地)
+[B2 before]（同 [B before]，且关独立窗后）
+electron visible titled top-level windows: 1  (hwnd=0x12D0EC2 pid=30780 title=[SunMoonLink] rect=672,293,1888,1107)
+taskbar-button candidates: 1 (hwnd=0x12D0EC2)
+smcore: 27476 (I / 10.126.126.21)
+操作: SetForegroundWindow(0x12D0EC2) → mouse move 1840,313 → move 1852,313 → click 1859,313 (CSS #btnClose 中心 1179,20 + 内容原点 680,293)
+[B2 after] 1.5 秒后：
+electron pids: count=0
+visible top-level titled windows (all processes): 5  （含关窗前一会短暂出现的乱入窗 0x1580E9C "SunMoonLink picture"（疑为早前测试误点远端"文件传输"弹出的窗口），随后已消失；electron 可见顶层窗为 0）
+electron visible titled top-level windows: 0
+taskbar-button candidates: 0
+smcore: 无（全部退出）
+--- app log (app-20270101.log) 新增：
+[2027-01-01T05:19:53.201Z] [INFO] AUDIOCH dev=dev_1798704437590_1 action=close owner=tab1 spk=0 sessions=0
+[2027-01-01T05:19:53.203Z] [INFO] render:stop key=tab1 reason=window closed stopReason=user pid=27476
+[2027-01-01T05:19:53.204Z] [INFO] 应用退出 before-quit reason=window closed
+[2027-01-01T05:19:53.216Z] [WARN] SMLDevEvents: stream closed (aborted)
+[2027-01-01T05:19:53.438Z] [INFO] render:mount 退出 key=tab1 code=0 signal=null
+[2027-01-01T05:19:53.640Z] [INFO] [SMLCancel] sent host=10.126.126.21 why=stop:window closed result=ok
+[2027-01-01T05:19:53.642Z] [INFO] 应用退出 before-quit reason=window closed
+--- dev-run.txt 新增：
+[render] release(10.126.126.21) why=stop:window closed | 释放前状态: SUNSHINE_SERVER_BUSY
+[render] release(10.126.126.21) why=stop:window closed |   /cancel 第 1 次 -> status=200 cancel=1
+[render] release(10.126.126.21) why=stop:window closed | 结果: 主机已释放应用（配对保留）
+[render] exited(tab1) code=0 signal=null
+[render] [CANCEL] sent host=10.126.126.21 why=stop:window closed count=0 result=ok
+结论: 关主窗后无残留窗口、无残留任务栏按钮、无残留 smcore；app 正常退出。

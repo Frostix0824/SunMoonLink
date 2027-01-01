@@ -1,0 +1,38 @@
+=== [BEFORE] 12:53:26.169 ===
+hwnd      title                                min rect
+----      -----                                --- ----
+0x380BDE  SunMoonLink 全屏浮层               False 800,571,1760,1135
+0xC30BAA  SunMoonLink picture                False 800,571,1760,1135
+0xA11022  SunMoonLink · A·显示器1 · 独立窗口 False 792,535,1768,1143
+0x9411E8  SunMoonLink picture                False 680,427,1880,1099
+0x1530C6A SunMoonLink                        False 672,293,1888,1107
+hosts: "{\"ok\":true,\"hosts\":[{\"id\":\"main\",\"main\":true,\"detached\":false,\"detachedKey\":\"\",\"detachedFs\":false,\"closing\":false,\"alive\":true,\"hwnd\":\"0x1530C6A\",\"bounds\":{\"x\":680,\"y\":293,\"width\":1200,\"height\":806},\"contentBounds\":{\"x\":680,\"y\":293,\"width\":1200,\"height\":806},\"resizable\":true,\"displayId\":3560857889,\"minimized\":false,\"menu\":false,\"menuVisible\":false,\"menuHwnd\":null,\"chrome\":true,\"chromeVisible\":false,\"chromeHwnd\":\"0xAD1180\",\"topmostOwned\":false},{\"id\":\"h1\",\"main\":false,\"detached\":true,\"detachedKey\":\"tab2\",\"detachedFs\":false,\"closing\":false,\"alive\":true,\"hwnd\":\"0xA11022\",\"bounds\":{\"x\":800,\"y\":535,\"width\":960,\"height\":600},\"contentBounds\":{\"x\":800,\"y\":535,\"width\":960,\"height\":600},\"resizable\":true,\"displayId\":3560857889,\"minimized\":false,\"menu\":false,\"menuVisible\":false,\"menuHwnd\":null,\"chrome\":true,\"chromeVisible\":true,\"chromeHwnd\":\"0x380BDE\",\"topmostOwned\":true}]}"
+smcore: 31424 10.126.126.21 | 27368 192.168.31.178
+
+=== [AFTER drag to display2] 12:53:39.23:759 ===
+mouse: drag 1200,550 -> -1500,300 steps=60; cursor now=-1500,300
+hwnd      title                                min rect
+----      -----                                --- ----
+0x380BDE  SunMoonLink 全屏浮层               False -1856,329,-893,894
+0xC30BAA  SunMoonLink picture                False -1856,329,-895,894
+0xA11022  SunMoonLink · A·显示器1 · 独立窗口 False -1863,293,-887,901
+0x9411E8  SunMoonLink picture                False 680,427,1880,1099
+0x1530C6A SunMoonLink                        False 672,293,1888,1107
+hosts: "{\"ok\":true,\"hosts\":[{\"id\":\"main\",\"main\":true,\"detached\":false,\"detachedKey\":\"\",\"detachedFs\":false,\"closing\":false,\"alive\":true,\"hwnd\":\"0x1530C6A\",\"bounds\":{\"x\":680,\"y\":293,\"width\":1200,\"height\":806},\"contentBounds\":{\"x\":680,\"y\":293,\"width\":1200,\"height\":806},\"resizable\":true,\"displayId\":3560857889,\"minimized\":false,\"menu\":false,\"menuVisible\":false,\"menuHwnd\":null,\"chrome\":true,\"chromeVisible\":false,\"chromeHwnd\":\"0xAD1180\",\"topmostOwned\":false},{\"id\":\"h1\",\"main\":false,\"detached\":true,\"detachedKey\":\"tab2\",\"detachedFs\":false,\"closing\":false,\"alive\":true,\"hwnd\":\"0xA11022\",\"bounds\":{\"x\":-1003,\"y\":293,\"width\":962,\"height\":602},\"contentBounds\":{\"x\":-1003,\"y\":293,\"width\":962,\"height\":601},\"resizable\":true,\"displayId\":1528179767,\"minimized\":false,\"menu\":false,\"menuVisible\":false,\"menuHwnd\":null,\"chrome\":true,\"chromeVisible\":true,\"chromeHwnd\":\"0x380BDE\",\"topmostOwned\":true}]}"
+det: "{\"key\":\"tab2\",\"fullscreen\":false,\"menuOpen\":false,\"minimized\":false,\"merging\":false,\"onlyView\":false,\"iw\":962,\"ih\":601,\"dpr\":1.5,\"bodyClass\":\"\",\"fullKeyText\":\"Ctrl + Alt + F\",\"slot\":{\"css\":{\"x\":0,\"y\":36,\"w\":962,\"h\":565.3333740234375},\"rect\":{\"x\":0,\"y\":54,\"w\":1443,\"h\":848},\"dpr\":1.5,\"inner\":{\"w\":962,\"h\":601}}}"
+smcore: 31424 10.126.126.21 | 27368 192.168.31.178
+--- dev-run tail ---
+[render] DETACH key=tab2 from=main to=h1 hwnd=0xA11022 pid=27368 rebind=1 wasHidden=0
+[render] MENUGATE key=tab2 host=h1 on=0
+[render] QUALITY apply key=tab1 type=bps old=100 new=10000 source=sesshide priority=- via=bitrate_api result=ok kbps=10000 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=31424 session_kept=1 elapsed_ms=105 note=会话内即时生效，未重连（自动档恢复为进隐藏前自动选档值）
+[render] SESSHIDE key=tab1 action=show bps=10000 prev=100 hidden=0 api=ok
+[render] TOPMOST verdict=away trigger=fg host=main fg=h1-main fgHwnd=0xA11022 state=ours->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=chromeTopmost=0
+[render] TOPMOST verdict=ours trigger=fg host=h1 fg=h1-main fgHwnd=0xA11022 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST blur win=main host=main recheck=90ms
+[render] TOPMOST verdict=away trigger=blur:main host=main fg=h1-main fgHwnd=0xA11022 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur:main host=h1 fg=h1-main fgHwnd=0xA11022 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=focus:h1-main host=main fg=h1-main fgHwnd=0xA11022 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:h1-main host=h1 fg=h1-main fgHwnd=0xA11022 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=blur-recheck:main host=main fg=h1-main fgHwnd=0xA11022 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:main host=h1 fg=h1-main fgHwnd=0xA11022 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] displays source=/displays count=0 

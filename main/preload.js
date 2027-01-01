@@ -331,7 +331,8 @@ contextBridge.exposeInMainWorld('sunmoon', {
       ipcRenderer.on('chrome:cursor-pos', handler);
       return () => ipcRenderer.removeListener('chrome:cursor-pos', handler);
     },
-    ballClick: () => ipcRenderer.send('chrome:ball-click'),
+    /* 0.11-I 卡10：球点下时把球在浮层窗 CSS 坐标里的 rect 一起带给主进程（独立窗口全屏把菜单锚到球旁） */
+    ballClick: (rect) => ipcRenderer.send('chrome:ball-click', { rect: rect || null }),
     /* 0.5-B7-4：球菜单项（菜单画在浮层窗里，点了回主窗走既有 rballitem 动作）
        0.10 卡6：带被点项 rect（浮层窗 CSS 坐标），主进程换算成主窗 CSS 坐标作全屏菜单锚点 */
     ballPick: (m, rect) => ipcRenderer.send('chrome:ball-pick', { m: String(m || ''), rect: rect || null }),
@@ -341,7 +342,7 @@ contextBridge.exposeInMainWorld('sunmoon', {
       return () => ipcRenderer.removeListener('chrome:ball-pick', handler);
     },
     onBallClick: (cb) => {
-      const handler = () => cb();
+      const handler = (_e, p) => cb(p || null);
       ipcRenderer.on('chrome:ball-click', handler);
       return () => ipcRenderer.removeListener('chrome:ball-click', handler);
     },

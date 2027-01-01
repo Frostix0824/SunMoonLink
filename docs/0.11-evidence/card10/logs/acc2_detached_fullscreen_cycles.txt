@@ -1,0 +1,39 @@
+=== detached fs cycle 1 enter 2027-01-01T12:45:53.1363334+08:00 ===
+detState={"key":"tab3","fullscreen":true,...,"iw":2560,"ih":1440,"bodyClass":"full","slot":{"css":{"x":0,"y":0,"w":2560,"h":1440}}}
+h1 detachedFs=True bounds=0,0,2560,1440 resizable=False displayId=3560857889 chromeVisible=True chromeHwnd=0x2E11D0
+winlist: 0x2E11D0 chrome 0,0,2560,1440 | 0x5C1202 picture 0,0,2560,1440 | 0x5111BE detached -8,0,2568,1448 | 0x1280EAC main-picture 680,427,1880,1099 | 0x1311F8 main 672,293,1888,1107
+rectcheck [252.449] page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+DISP mode=borderless host=h1 sessions=tab3 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0 detachedFs=1
+chrome(tab3): sbtnShow=true ball={"x":2488,"y":26} ballRect={2488,26,48,48} statRect={356,14,248.2,32}
+menu(ball click): menuWin 0xA81180 rect=2303,79..2553,206 (250x127) panel oh=125 sh=124 (修复外挂双层.rmenu后不再裁切)
+EXIT: detState fullscreen=false iw=960 ih=600 bodyClass="" slot css {0,36,960,564}; h1 detachedFs=False bounds=1140,460,960,600 resizable=True; rectcheck page=(0,36 960x564) client=(1140,460 960x600) ours=(1140,496 960x564) ok; DISP mode=window host=h1 win=1140,460,960,600 resizable=1 detachedFs=0; 主窗全程 680,293,1200,806 未变
+=== detached fs cycle 2 enter 2027-01-01T12:45:53.1473253+08:00 ===
+ENTER 2027-01-01T12:45:55.4465480+08:00 detState="{\"key\":\"tab3\",\"fullscreen\":true,\"menuOpen\":false,\"minimized\":false,\"merging\":false,\"onlyView\":false,\"iw\":2560,\"ih\":1440,\"dpr\":1,\"bodyClass\":\"full\",\"fullKeyText\":\"Ctrl + Alt + F\",\"slot\":{\"css\":{\"x\":0,\"y\":0,\"w\":2560,\"h\":1440},\"rect\":{\"x\":0,\"y\":0,\"w\":2560,\"h\":1440},\"dpr\":1,\"inner\":{\"w\":2560,\"h\":1440}}}"
+ENTER h1 detachedFs=True bounds=0,0,2560,1440 resizable=False | main bounds=680,293,1200,806
+hwnd      title                                min rect
+----      -----                                --- ----
+0x2E11D0  SunMoonLink 全屏浮层               False 0,0,2560,1440
+0x5C1202  SunMoonLink picture                False 0,0,2560,1440
+0x5111BE  SunMoonLink · A·显示器1 · 独立窗口 False -8,0,2568,1448
+0x1280EAC SunMoonLink picture                False 680,427,1880,1099
+0x1311F8  SunMoonLink                        False 672,293,1888,1107
+[ 410.523] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[render] DISP mode=borderless host=h1 sessions=tab3 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0 detachedFs=1
+EXIT 2027-01-01T12:45:57.1745245+08:00 detState="{\"key\":\"tab3\",\"fullscreen\":false,\"menuOpen\":false,\"minimized\":false,\"merging\":false,\"onlyView\":false,\"iw\":960,\"ih\":600,\"dpr\":1,\"bodyClass\":\"\",\"fullKeyText\":\"Ctrl + Alt + F\",\"slot\":{\"css\":{\"x\":0,\"y\":36,\"w\":960,\"h\":564},\"rect\":{\"x\":0,\"y\":36,\"w\":960,\"h\":564},\"dpr\":1,\"inner\":{\"w\":960,\"h\":600}}}"
+EXIT h1 detachedFs=False bounds=1140,460,960,600 resizable=True
+[ 412.524] I rectcheck page=(0,36 960x564) client=(1140,460 960x600) ours=(1140,496 960x564) expect=(1140,496) ok
+=== detached fs cycle 3 enter 2027-01-01T12:45:57.1776211+08:00 ===
+ENTER 2027-01-01T12:45:59.2047684+08:00 detState="{\"key\":\"tab3\",\"fullscreen\":true,\"menuOpen\":false,\"minimized\":false,\"merging\":false,\"onlyView\":false,\"iw\":2560,\"ih\":1440,\"dpr\":1,\"bodyClass\":\"full\",\"fullKeyText\":\"Ctrl + Alt + F\",\"slot\":{\"css\":{\"x\":0,\"y\":0,\"w\":2560,\"h\":1440},\"rect\":{\"x\":0,\"y\":0,\"w\":2560,\"h\":1440},\"dpr\":1,\"inner\":{\"w\":2560,\"h\":1440}}}"
+ENTER h1 detachedFs=True bounds=0,0,2560,1440 resizable=False | main bounds=680,293,1200,806
+hwnd      title                                min rect
+----      -----                                --- ----
+0x2E11D0  SunMoonLink 全屏浮层               False 0,0,2560,1440
+0x5C1202  SunMoonLink picture                False 0,0,2560,1440
+0x5111BE  SunMoonLink · A·显示器1 · 独立窗口 False -8,0,2568,1448
+0x1280EAC SunMoonLink picture                False 680,427,1880,1099
+0x1311F8  SunMoonLink                        False 672,293,1888,1107
+[ 414.525] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[render] DISP mode=borderless host=h1 sessions=tab3 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0 detachedFs=1
+EXIT 2027-01-01T12:46:00.9075590+08:00 detState="{\"key\":\"tab3\",\"fullscreen\":false,\"menuOpen\":false,\"minimized\":false,\"merging\":false,\"onlyView\":false,\"iw\":960,\"ih\":600,\"dpr\":1,\"bodyClass\":\"\",\"fullKeyText\":\"Ctrl + Alt + F\",\"slot\":{\"css\":{\"x\":0,\"y\":36,\"w\":960,\"h\":564},\"rect\":{\"x\":0,\"y\":36,\"w\":960,\"h\":564},\"dpr\":1,\"inner\":{\"w\":960,\"h\":600}}}"
+EXIT h1 detachedFs=False bounds=1140,460,960,600 resizable=True
+[ 416.526] I rectcheck page=(0,36 960x564) client=(1140,460 960x600) ours=(1140,496 960x564) expect=(1140,496) ok

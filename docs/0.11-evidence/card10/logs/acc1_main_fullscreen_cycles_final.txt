@@ -1,0 +1,25 @@
+=== 验收1 主窗(main/I) 全屏进出 3 次（最终构建，smcore 13:01:25） ===
+[cycle 1 ENTER] main="{\"full\":true,\"iw\":2560,\"ih\":1440,\"dpr\":1}"
+  hosts: "main fs=false {\"x\":0,\"y\":0,\"width\":2560,\"height\":1440} resizable=false disp=3560857889 || h1 fs=false {\"x\":800,\"y\":396,\"width\":960,\"height\":600} resizable=true disp=3560857889"
+  DISP: [render] DISP mode=borderless host=main sessions=tab1 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0
+  rectcheck(tab1): [  35.743] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[cycle 1 EXIT ] main="{\"full\":false,\"iw\":1200,\"ih\":806,\"dpr\":1}"
+  hosts: "main fs=false {\"x\":680,\"y\":293,\"width\":1200,\"height\":806} resizable=true disp=3560857889 || h1 fs=false {\"x\":800,\"y\":396,\"width\":960,\"height\":600} resizable=true disp=3560857889"
+  DISP: [render] DISP mode=window host=main sessions=tab1 remount=0 win=680,293,1200,806 display=0,0,2560,1440 resizable=1
+  rectcheck(tab1): [  37.744] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[cycle 2 ENTER] main="{\"full\":true,\"iw\":2560,\"ih\":1440,\"dpr\":1}"
+  hosts: "main fs=false {\"x\":0,\"y\":0,\"width\":2560,\"height\":1440} resizable=false disp=3560857889 || h1 fs=false {\"x\":800,\"y\":396,\"width\":960,\"height\":600} resizable=true disp=3560857889"
+  DISP: [render] DISP mode=borderless host=main sessions=tab1 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0
+  rectcheck(tab1): [  39.744] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[cycle 2 EXIT ] main="{\"full\":false,\"iw\":1200,\"ih\":806,\"dpr\":1}"
+  hosts: "main fs=false {\"x\":680,\"y\":293,\"width\":1200,\"height\":806} resizable=true disp=3560857889 || h1 fs=false {\"x\":800,\"y\":396,\"width\":960,\"height\":600} resizable=true disp=3560857889"
+  DISP: [render] DISP mode=window host=main sessions=tab1 remount=0 win=680,293,1200,806 display=0,0,2560,1440 resizable=1
+  rectcheck(tab1): [  41.745] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[cycle 3 ENTER] main="{\"full\":true,\"iw\":2560,\"ih\":1440,\"dpr\":1}"
+  hosts: "main fs=false {\"x\":0,\"y\":0,\"width\":2560,\"height\":1440} resizable=false disp=3560857889 || h1 fs=false {\"x\":800,\"y\":396,\"width\":960,\"height\":600} resizable=true disp=3560857889"
+  DISP: [render] DISP mode=borderless host=main sessions=tab1 remount=0 win=0,0,2560,1440 display=0,0,2560,1440 resizable=0
+  rectcheck(tab1): [  43.745] I rectcheck page=(0,0 2560x1440) client=(0,0 2560x1440) ours=(0,0 2560x1440) expect=(0,0) ok
+[cycle 3 EXIT ] main="{\"full\":false,\"iw\":1200,\"ih\":806,\"dpr\":1}"
+  hosts: "main fs=false {\"x\":680,\"y\":293,\"width\":1200,\"height\":806} resizable=true disp=3560857889 || h1 fs=false {\"x\":800,\"y\":396,\"width\":960,\"height\":600} resizable=true disp=3560857889"
+  DISP: [render] DISP mode=window host=main sessions=tab1 remount=0 win=680,293,1200,806 display=0,0,2560,1440 resizable=1
+  rectcheck(tab1): [  45.746] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok

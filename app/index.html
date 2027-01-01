@@ -108,6 +108,17 @@ html[data-theme=dark] body::-webkit-scrollbar-thumb{background:rgba(255,255,255,
 .tab-add:hover{background:#eceff4;color:var(--ink-2)}
 .tabs .spacer{flex:1}
 .tabs .tcount{font-size:10.5px;color:#a8afbb;padding-right:4px}
+/* 0.11-I 卡10：标签栏信息图标（单标签不出现、≥2 个会话才出现）；悬停提示就落在标签栏那一条里，
+   不挂页面底部常驻条、不伸进下面的画面区域 */
+.tab-info{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#8b93a1;
+  flex:none;background:transparent;border:0;padding:0;margin-right:2px;cursor:default}
+.tab-info:hover,.tab-info:focus-visible{background:#eceff4;color:var(--ink-2);outline:none}
+.tab-info svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round}
+.tabinfo-tip{position:fixed;z-index:300;display:none;height:26px;line-height:26px;max-width:420px;
+  padding:0 10px;border-radius:8px;background:rgba(20,24,32,.94);color:#fff;font-size:11.5px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;
+  box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.tabinfo-tip.show{display:block}
 .tabs .tempty{font-size:11px;color:#a3aab6;padding-left:2px;white-space:nowrap}
 .drag-ghost{
   position:fixed;z-index:200;height:32px;padding:0 13px;display:flex;align-items:center;gap:7px;
@@ -1369,6 +1380,8 @@ html[data-theme=dark] .demo-tag{background:#2b2413;border-color:#463a17;color:#d
 
 <!-- 拖出的独立窗口：浮在页面之上，不随视图切换消失 -->
 <div id="floats"></div>
+<!-- 0.11-I 卡10：标签栏信息图标的悬停提示（贴在标签栏那条里） -->
+<div id="tabInfoTip" class="tabinfo-tip"></div>
 
 <!-- 文件传输窗口：全局弹出，独立窗口与串流中都能打开 -->
 <div class="ftmask" id="ftmask" data-act="ftclose"></div>
@@ -2089,6 +2102,7 @@ async function setDispMode(label){
   const wasFull = dispIsFull();
   S.rd.dispMode = want;
   S.full = dispIsFull();
+  hideTabInfoTip();
   if(S.full){ S.rd.ballPos = null; S.rd.ballPeek = false; S.rd.ballEdge = null; }
   render();
   let r = null;
@@ -2128,8 +2142,60 @@ function renderTabs(){
     </div>`;
   }).join('')
   + `<div class="spacer"></div>
+     ${S.tabs.length + S.floats.length + DETACHED_TABS.size >= 2 ? `<button class="tab-info" id="tabInfo" type="button" aria-label="会话信息"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2M12 7.8h.01"/></svg></button>` : ''}
      <span class="tcount">${S.tabs.length + S.floats.length + DETACHED_TABS.size} 个会话</span>`;
 }
+
+/* 0.11-I 卡10：标签栏信息图标——列出当前所有会话（主窗标签 + 拖出的独立窗口会话）；
+   提示贴标签栏内部（垂直居中在标签栏里、右缘贴图标左侧），不占页面底部、不遮画面 */
+function tabInfoText(){
+  const parts = [];
+  for(const t of S.tabs){
+    const d = DEVICES[t.dev] || {};
+    parts.push((d.name || '设备') + '·' + tabDispSuffix(t) + (S.active===t.id && S.remote ? '（当前）' : ''));
+  }
+  for(const t of DETACHED_TABS.values()){
+    const d = DEVICES[t.dev] || {};
+    parts.push((d.name || '设备') + '·' + tabDispSuffix(t) + '（独立窗口）');
+  }
+  return '共 ' + parts.length + ' 个会话：' + parts.join(' ｜ ');
+}
+function showTabInfoTip(){
+  if(S.full) return;
+  const el = document.getElementById('tabInfo'), tip = document.getElementById('tabInfoTip'), bar = document.getElementById('tabs');
+  if(!el || !tip || !bar) return;
+  const txt = tabInfoText();
+  if(tip.textContent !== txt) tip.textContent = txt;
+  tip.style.maxWidth = '';
+  tip.classList.add('show');
+  const br = bar.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const maxW = Math.max(120, Math.floor(r.left - 8 - (br.left + 8)));
+  if(tip.offsetWidth > maxW) tip.style.maxWidth = maxW + 'px';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  const left = Math.max(br.left + 8, r.left - 8 - w);
+  const top = br.top + Math.max(0, Math.round((br.height - h) / 2));
+  tip.style.left = Math.round(left) + 'px';
+  tip.style.top = Math.round(top) + 'px';
+}
+function hideTabInfoTip(){ const tip = document.getElementById('tabInfoTip'); if(tip) tip.classList.remove('show'); }
+document.addEventListener('mouseover', (e)=>{
+  const t = e.target;
+  if(t && t.closest && t.closest('#tabInfo')) showTabInfoTip();
+});
+document.addEventListener('mouseout', (e)=>{
+  const t = e.target;
+  if(t && t.closest && t.closest('#tabInfo')) hideTabInfoTip();
+});
+document.addEventListener('focusin', (e)=>{
+  const t = e.target;
+  if(t && t.closest && t.closest('#tabInfo')) showTabInfoTip();
+});
+document.addEventListener('focusout', (e)=>{
+  const t = e.target;
+  if(t && t.closest && t.closest('#tabInfo')) hideTabInfoTip();
+});
+window.addEventListener('resize', hideTabInfoTip);
+window.addEventListener('blur', hideTabInfoTip);
 
 /* ===================== 中栏：设备 / 设置二级菜单 ===================== */
 /* 0.3-41 收尾：左栏「其它设备」的名单来自本机 core 47990 的 /api/clients/list
@@ -5425,7 +5491,11 @@ if(window.sunmoon && window.sunmoon.detach){
   window.sunmoon.detach.onClosed((p)=>{
     if(!p || !p.meta) return;
     const tid = Number(p.meta.tabId);
-    if(Number.isFinite(tid)) DETACHED_TABS.delete(tid);
+    if(Number.isFinite(tid) && DETACHED_TABS.delete(tid)){
+      // 0.11-I 卡10：独立窗关掉（会话随之断开）后主窗要重绘标签栏——否则会话数/信息图标停在旧值（2 个会话）。
+      hideTabInfoTip();
+      render();
+    }
   });
 }
 /* 0.11-H 卡9：主窗最小化 = 本窗口会话按隐藏处理（独立窗口的会话由它自己的窗口判定，不被连坐） */

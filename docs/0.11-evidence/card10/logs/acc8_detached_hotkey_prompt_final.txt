@@ -1,0 +1,20 @@
+=== 独立窗全屏(h1/tab2)下 Ctrl+Alt+Enter 居中提示框（记录含两轮构建，见下） ===
+【A 段：13:01:25 core 构建（KeyboardAllowed 去 PID 兜底过渡版，非最终）】enter full 起至 [t+4.8s] 行：
+  主窗 chrome(tab1) 提示为空（不再误弹）；独立窗 chrome(tab2) iw=2560 ih=1440 promptRect=1067.93,694.54 424.14x50.92（中心 1280,720）；释放/恢复文案见 prompt 字段。
+【B 段：13:04:50 core 构建（最终，HotkeyOwner()=Active()）】本文件末尾两行 core 日志：
+  仅 tab2(A) core 出现 快捷键 强制释放鼠标 / 已恢复鼠标（[20.407]/[21.412]）；tab1(I) core 快捷键 行为空。
+  最终构建独立窗全屏提示读数同 A 段：h1 chrome(2560x1440) 释放 rect 1067.93,694.54 424.14x50.92 中心 1280,720；截图 72_det_full_release_prompt.png / 73_det_full_regrab_prompt.png（最终构建 13:04:50 后补测）。
+enter full: "{\"full\":true,\"iw\":2560,\"ih\":1440}"
+t0 idle: chrome tab1=
+t0 idle: chrome tab2={"on":true,"slotKey":"tab2","iw":2560,"ih":1440,"sbtnShow":true,"ballMenu":false,"ball":{"x":2488,"y":26},"ballRect":{"x":2488,"y":26,"w":48,"h":48},"prompt":null,"promptRect":{"x":0,"y":0,"w":0,"h":0,"disp":"none"},"statRect":{"x":309,"y":14,"w":343.3125,"h":32,"disp":"flex"}} {"on":true,"slotKey":"tab2","iw":1200,"ih":672,"sbtnShow":true,"ballMenu":false,"ball":{"x":1128,"y":26},"ballRect":{"x":1128,"y":26,"w":48,"h":48},"prompt":{"text":"正在连接…","kind":"conn","btn":"","btnDisabled":false,"fade":false},"promptRect":{"x":536.8984375,"y":305.375,"w":126.203125,"h":61.25,"disp":"flex"},"statRect":{"x":452,"y":14,"w":302.34375,"h":32,"disp":"flex"}}
+[release t+600ms] chrome tab1=
+[release t+600ms] chrome tab2={"on":true,"slotKey":"tab2","iw":2560,"ih":1440,"sbtnShow":true,"ballMenu":false,"ball":{"x":2488,"y":26},"ballRect":{"x":2488,"y":26,"w":48,"h":48},"prompt":{"text":"鼠标已释放（智能档）· 再按 Ctrl + Alt + Enter 或点击画面恢复","kind":"fade","btn":null},"promptRect":{"x":1067.9296875,"y":694.5390625,"w":424.140625,"h":50.921875,"disp":"flex"},"statRect":{"x":309,"y":14,"w":343.3125,"h":32,"disp":"flex"}} {"on":true,"slotKey":"tab2","iw":1200,"ih":672,"sbtnShow":true,"ballMenu":false,"ball":{"x":1128,"y":26},"ballRect":{"x":1128,"y":26,"w":48,"h":48},"prompt":{"text":"正在连接…","kind":"conn","btn":"","btnDisabled":false,"fade":false},"promptRect":{"x":536.8984375,"y":305.375,"w":126.203125,"h":61.25,"disp":"flex"},"statRect":{"x":452,"y":14,"w":302.34375,"h":32,"disp":"flex"}}
+[regrab t+600ms] chrome tab1=
+[regrab t+600ms] chrome tab2={"on":true,"slotKey":"tab2","iw":2560,"ih":1440,"sbtnShow":true,"ballMenu":false,"ball":{"x":2488,"y":26},"ballRect":{"x":2488,"y":26,"w":48,"h":48},"prompt":{"text":"鼠标已恢复（智能档）","kind":"fade","btn":null},"promptRect":{"x":1191.5,"y":694.5390625,"w":177,"h":50.921875,"disp":"flex"},"statRect":{"x":309,"y":14,"w":343.3125,"h":32,"disp":"flex"}} {"on":true,"slotKey":"tab2","iw":1200,"ih":672,"sbtnShow":true,"ballMenu":false,"ball":{"x":1128,"y":26},"ballRect":{"x":1128,"y":26,"w":48,"h":48},"prompt":{"text":"正在连接…","kind":"conn","btn":"","btnDisabled":false,"fade":false},"promptRect":{"x":536.8984375,"y":305.375,"w":126.203125,"h":61.25,"disp":"flex"},"statRect":{"x":452,"y":14,"w":302.34375,"h":32,"disp":"flex"}}
+[t+4.8s] chrome tab1=
+[t+4.8s] chrome tab2={"on":true,"slotKey":"tab2","iw":2560,"ih":1440,"sbtnShow":true,"ballMenu":false,"ball":{"x":2488,"y":26},"ballRect":{"x":2488,"y":26,"w":48,"h":48},"prompt":null,"promptRect":{"x":0,"y":0,"w":0,"h":0,"disp":"none"},"statRect":{"x":309,"y":14,"w":343.3125,"h":32,"disp":"flex"}} {"on":true,"slotKey":"tab2","iw":1200,"ih":672,"sbtnShow":true,"ballMenu":false,"ball":{"x":1128,"y":26},"ballRect":{"x":1128,"y":26,"w":48,"h":48},"prompt":{"text":"正在连接…","kind":"conn","btn":"","btnDisabled":false,"fade":false},"promptRect":{"x":536.8984375,"y":305.375,"w":126.203125,"h":61.25,"disp":"flex"},"statRect":{"x":452,"y":14,"w":302.34375,"h":32,"disp":"flex"}}
+--- core tab1 (I) 快捷键 lines last 4:
+--- core tab2 (A) 快捷键 lines last 4:
+[  20.407] I input: 补松 2 个键（快捷键释放鼠标）
+[  20.407] I input: 快捷键 Ctrl + Alt + Enter -> 强制释放鼠标（mouseMode=smart，本档内不再自动捕获，直到再按一次 Ctrl + Alt + Enter 或点击画面）
+[  21.412] I input: 快捷键 Ctrl + Alt + Enter（再次按下） -> 已恢复鼠标（mouseMode=smart，清除本档释放标志，恢复自动捕获/绝对发送）

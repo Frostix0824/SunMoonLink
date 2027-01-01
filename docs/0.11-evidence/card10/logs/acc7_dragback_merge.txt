@@ -1,0 +1,38 @@
+=== 验收7 拖回手势（真实鼠标，从独立窗 h1 标题栏 (1280,414) 拖回主窗顶部 92px 合回条 (1000,325)） ===
+before: "main hwnd=0x88118A {\"x\":680,\"y\":293,\"width\":1200,\"height\":806} content={\"x\":680,\"y\":293,\"width\":1200,\"height\":806} fs=false || h1 hwnd=0x4C11D0 {\"x\":800,\"y\":396,\"width\":960,\"height\":600} content={\"x\":800,\"y\":396,\"width\":960,\"height\":600} fs=false"
+before main: "{\"active\":1,\"tabs\":[1],\"full\":false,\"iw\":1200,\"ih\":806}"
+before fg=0x4C11D0
+before smcore: 31468=10.126.126.21, 15560=192.168.31.178
+mouse drag call returned after 2945 ms; fg now=0x88118A
+  poll+140ms: tabs=[1,2] active=2 h1alive=False hosts=main:680,293,1200,806:alive=True
+  MERGED detected at +142ms after drag returned: tabs=[1,2] active=2 hosts=main:alive=True
+merged=True
+after main: "{\"active\":2,\"tabs\":[1,2],\"full\":false,\"iw\":1200,\"ih\":806,\"view\":\"host\"}"
+after smcore: 31468=10.126.126.21, 15560=192.168.31.178
+--- dev-run new lines (since before):
+[render] MERGE key=tab2 from=h1 to=main via=dragback hwnd=0x88118A pid=15560 rebind=1
+[render] QUALITY apply key=tab1 type=bps old=10000 new=100 source=sesshide priority=- via=bitrate_api result=ok kbps=100 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=31468 session_kept=1 elapsed_ms=117 note=会话内即时生效，未重连
+[render] SESSHIDE key=tab1 action=hide bps=100 prev=10000 hidden=1 clientname="SunMoonLink-FROSTIX" api=ok
+[render] displays source=/displays count=0 
+--- core tab2 new lines (filtered):
+[ 491.455] I overlay placed: 735,411 960x564 (host client 960x600 at screen 735,375, dpi 96)
+[ 491.482] I overlay placed: 730,409 960x564 (host client 960x600 at screen 730,373, dpi 96)
+[ 491.516] I overlay placed: 726,408 960x564 (host client 960x600 at screen 726,372, dpi 96)
+[ 491.549] I overlay placed: 721,406 960x564 (host client 960x600 at screen 721,370, dpi 96)
+[ 491.577] I overlay placed: 716,405 960x564 (host client 960x600 at screen 716,369, dpi 96)
+ipc rect -> 0,0 0x0
+[ 491.610] I rect 0x0 -> overlay hidden by request
+[ 491.622] I rebind host -> 0x88118A (owner switched, waiting for new slot)
+ipc host -> 0x88118A（画面槽改挂新宿主窗口，解码会话不动）
+ipc rect -> 0,134 1200x672
+[ 491.656] I host restored / rect restored -> overlay shown
+[ 491.658] I overlay placed: 680,427 1200x672 (host client 1200x806 at screen 680,293, dpi 96)
+[ 491.658] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[ 493.658] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+--- core tab1 new lines (filtered):
+[ 490.433] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[ 492.434] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[ 494.436] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+[ 496.437] I rectcheck page=(0,134 1200x672) client=(680,293 1200x806) ours=(680,427 1200x672) expect=(680,427) ok
+ipc rect -> 0,0 0x0
+[ 496.692] I rect 0x0 -> overlay hidden by request

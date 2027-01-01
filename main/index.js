@@ -191,6 +191,10 @@ function createHostCtx(win, opts = {}) {
     isDetached: !!opts.detached,
     detachedKey: '',
     detachedMeta: null,
+    // 0.11-I 卡10：独立窗口自己的全屏态（borderless）与「正在应用窗口形态」抑制窗（setBounds 期间的 move 不算用户拖窗）
+    detachedFs: false,
+    detachedInitBounds: null,
+    dragMergeSuppressUntil: 0,
     win,
     closing: false,
     /* 独立置顶菜单窗（0.2-18；0.11 卡2 每宿主一份） */
@@ -613,7 +617,25 @@ function stopTopmostWatch() {
      这里按它注册系统级快捷键：独占（已删）以外的场景也能在任意焦点下退出全屏，
      改键立即生效，不需要重启。 */
   let fullHotkeyAccel = null;
+  let fullHotkeyExprCur = 'Ctrl + Alt + F';   // 0.11-I 卡10：设置页推来的当前键位原文（独立窗口提示用）
   const FULL_HOTKEY_DEFAULT = 'Control+Alt+F';
+
+  /* 0.11-I 卡10：全局「切换全屏」快捷键发给哪个宿主——优先当前前台/聚焦的自有窗口所属宿主
+     （独立窗口聚焦时只切独立窗口的全屏，主窗聚焦时只切主窗；互不顶掉/抢焦点），拿不到再回落主窗。 */
+  function focusHostCtxForHotkey() {
+    try {
+      const fw = BrowserWindow.getFocusedWindow();
+      if (fw) {
+        const hitF = ownHwndHitOf(ownWindowHwndBig(fw));
+        if (hitF && hitF.ctx && hostAlive(hitF.ctx)) return hitF.ctx;
+      }
+    } catch { /* 忽略 */ }
+    if (topmostFgKnown && topmostFgHwnd !== null && topmostFgHwnd !== 0n) {
+      const hit = ownHwndHitOf(topmostFgHwnd);
+      if (hit && hit.ctx && hostAlive(hit.ctx)) return hit.ctx;
+    }
+    return hostAlive(mainCtx) ? mainCtx : null;
+  }
 
   function accelFromHotkey(expr) {
     const toks = String(expr || '').split('+').map((s) => s.trim()).filter(Boolean);
@@ -643,6 +665,7 @@ function stopTopmostWatch() {
 
   function registerFullHotkey(expr, source) {
     const accel = accelFromHotkey(expr);
+    fullHotkeyExprCur = String(expr || '').trim() || 'Ctrl + Alt + F';
     for (const a of [fullHotkeyAccel, FULL_HOTKEY_DEFAULT]) {
       if (!a) continue;
       try { globalShortcut.unregister(a); } catch { /* 未注册 */ }
@@ -655,7 +678,8 @@ function stopTopmostWatch() {
     let ok = false;
     try {
       ok = globalShortcut.register(accel, () => {
-        hostSend(mainCtx, 'hotkey:full');
+        const target = focusHostCtxForHotkey();
+        if (target) hostSend(target, 'hotkey:full');
       });
     } catch (e) {
       appLog('WARN', `全局快捷键 ${accel} 注册异常: ${e && e.message}`);
@@ -3572,7 +3596,10 @@ function detachInitImpl(dctx) {
     bitrate: Math.round(Number((sess.opts && sess.opts.bitrate) || (dctx.detachedMeta && dctx.detachedMeta.lastVisibleBps) || 0)),
     lastVisibleBps: Math.round(Number(sess.hideLastVisibleBps) || Number((sess.opts && sess.opts.bitrate) || 0)),
     hidden: !!sess.hidden,
-    status
+    status,
+    // 0.11-I 卡10：当前全屏快捷键文案与独立窗口自己的全屏态（断线重载后可恢复提示）
+    fullHotkeyText: fullHotkeyExprCur,
+    fullscreen: !!dctx.detachedFs
   };
 }
 
@@ -3615,13 +3642,18 @@ function mergeDetachedToMainImpl(dctx, via = 'button') {
 /* 拖回主窗：用户拖着独立窗口，光标落进主窗内容区顶部那一条（标题栏+标签栏）时合回 */
 function maybeMergeDetachedByDrag(dctx) {
   if (!dctx || !dctx.isDetached || !hostAlive(dctx) || dctx.closing || dctx._dragMergeBusy) return;
+  // 0.11-I 卡10：全屏态 / 正在应用窗口形态（进出全屏的 setBounds 也会发 move）/ 最大化都不算「用户拖窗」
+  if (dctx.detachedFs) return;
+  if (Date.now() < (dctx.dragMergeSuppressUntil || 0)) return;
   const win = dctx.win;
+  if (win.isMaximized() || win.isFullScreen()) return;
   const b = win.getBounds();
   const ib = dctx.detachedInitBounds;
   if (ib && b.x === ib.x && b.y === ib.y && b.width === ib.width && b.height === ib.height) return;
   if (!hostAlive(mainCtx)) return;
   const mw = mainCtx.win;
   if (mw.isMinimized()) return;
+  if (mainCtx.winFormSaved) return;   // 主窗自己在无边框全屏：没有标签栏可落，不触发合回
   const mc = mw.getContentBounds();
   const pt = screen.getCursorScreenPoint();
   const stripH = 92; // 主窗自绘标题栏 + 标签栏所在高度
@@ -3675,9 +3707,16 @@ function registerDevHostIpc() {
         hosts: [...hosts.values()].map((c) => ({
           id: c.id,
           main: c.isMain,
+          detached: !!c.isDetached,
+          detachedKey: c.detachedKey || '',
+          detachedFs: !!c.detachedFs,
           closing: c.closing,
           alive: hostAlive(c),
           hwnd: ownWindowAlive(c.win) ? hwndToHex(c.win.getNativeWindowHandle()) : null,
+          bounds: ownWindowAlive(c.win) ? c.win.getBounds() : null,
+          contentBounds: ownWindowAlive(c.win) ? c.win.getContentBounds() : null,
+          resizable: ownWindowAlive(c.win) ? c.win.isResizable() : null,
+          displayId: ownWindowAlive(c.win) ? (screen.getDisplayMatching(c.win.getBounds()).id || null) : null,
           minimized: ownWindowAlive(c.win) ? c.win.isMinimized() : false,
           menu: !!(c.menuWin && !c.menuWin.isDestroyed()),
           menuVisible: !!(c.menuWin && !c.menuWin.isDestroyed() && c.menuWin.isVisible()),
@@ -3706,7 +3745,9 @@ function registerIpc() {
     packaged: app.isPackaged,
     // 0.2-15：开发态判定给渲染层用（core 日志等只在开发态进 DOM）。
     // 口径：未打包 或 显式 SML_DEV=1，两个都认。
-    devEnv: process.env.SML_DEV === '1'
+    devEnv: process.env.SML_DEV === '1',
+    // 0.11-I 卡10：当前「切换全屏」快捷键的页面文案（独立窗口进入全屏时的轻提示用）
+    fullHotkeyText: fullHotkeyExprCur
   }));
 
   /* ---------- 0.3-13：本屏刷新率 ----------
@@ -3849,6 +3890,11 @@ function registerIpc() {
     const mode = DISP_MODES.includes(String(raw || '')) ? String(raw) : 'window';
     if (!hostAlive(ctx)) return { ok: false, error: 'no window' };
     const w = ctx.win;
+    // 0.11-I 卡10：独立窗口也走同一入口进出全屏；setBounds 引起的 move 不算用户拖窗，先压住拖回合回判定
+    if (ctx.isDetached) {
+      ctx.detachedFs = (mode === 'borderless');
+      ctx.dragMergeSuppressUntil = Date.now() + 800;
+    }
     if (mode === 'borderless') {
       if (!ctx.winFormSaved) {
         ctx.winFormSaved = { bounds: w.getBounds(), maximized: w.isMaximized(), resizable: w.isResizable() };
@@ -3887,7 +3933,7 @@ function registerIpc() {
     }
     const wb = w.getBounds();
     const db = screen.getDisplayMatching(wb).bounds;
-    writeRenderLog(`DISP mode=${mode} host=${ctx.id} sessions=${ownKeys.join(',') || '-'} remount=0 win=${wb.x},${wb.y},${wb.width},${wb.height} display=${db.x},${db.y},${db.width},${db.height} resizable=${w.isResizable() ? 1 : 0}`);
+    writeRenderLog(`DISP mode=${mode} host=${ctx.id} sessions=${ownKeys.join(',') || '-'} remount=0 win=${wb.x},${wb.y},${wb.width},${wb.height} display=${db.x},${db.y},${db.width},${db.height} resizable=${w.isResizable() ? 1 : 0}${ctx.isDetached ? ` detachedFs=${ctx.detachedFs ? 1 : 0}` : ''}`);
     appLog('INFO', `屏幕模式 -> ${mode}（只改窗口形态，不重启会话）`);
     return { ok: true, mode, win: wb, display: db };
   }
@@ -4102,11 +4148,28 @@ function registerIpc() {
     hostSend(ctx, 'chrome:prompt-command', String(action || ''));
   });
 
-  ipcMain.on('chrome:ball-click', (event) => {
+  ipcMain.on('chrome:ball-click', (event, payload) => {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return;
     noteOwnWindowInput('chrome-ball-click');   // 0.10 卡9：点悬浮球（不可聚焦浮层小件）→ 立即复核
-    hostSend(ctx, 'chrome:ball-click');
+    // 0.11-I 卡10：带上球在宿主窗 CSS 坐标里的 rect（供独立窗口全屏把菜单锚到球旁）
+    let rect = null;
+    if (payload && payload.rect) {
+      try {
+        const w = ctx.win;
+        const zf = w.webContents.getZoomFactor() || 1;
+        const cb = w.getContentBounds();
+        const cw = (ctx.chromeWin && !ctx.chromeWin.isDestroyed()) ? ctx.chromeWin.getBounds() : cb;
+        const r = payload.rect;
+        rect = {
+          x: (cw.x + Number(r.x || 0) - cb.x) / zf,
+          y: (cw.y + Number(r.y || 0) - cb.y) / zf,
+          w: Number(r.w || 0) / zf,
+          h: Number(r.h || 0) / zf
+        };
+      } catch { rect = null; }
+    }
+    hostSend(ctx, 'chrome:ball-click', { rect });
   });
 
   /* 0.5-B7-4：浮层窗里的球菜单项被点 → 回本宿主窗口走既有 rballitem 动作。
