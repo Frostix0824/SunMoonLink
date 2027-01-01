@@ -2783,7 +2783,7 @@ const UNAVAIL_NOTE = {
   forward:'本版不提供设备转发，这一节当前无效。',
   transfer:'本版不提供文件传输，断点续传 / 传输限速 / 剪贴板同步当前无效。',
   /* 0.4-C：音频节三项已全部接真后端，不再挂本节说明。 */
-  hotkey:'切换全屏、停流为全局注册，其余仅在应用内生效。'
+  hotkey:'切换全屏是系统级快捷键，其它程序在前台也生效；观看模式、释放鼠标、停流只在串流窗口位于前台时生效。'
 };
 /* 串流里三级菜单的同一句话（只覆盖菜单里存在的节） */
 const UNAVAIL_NOTE_MENU = {
@@ -3041,7 +3041,7 @@ const SET_DEFS = {
      本版照样被清单灰掉；以后接了麦克风，把 micDev 从 UNAVAIL_OPTS 删掉它就自动变亮并真的写盘。 */
   mic:{ n:'麦克风', ic:'i-mic', d:'输入设备与降噪', t:'（仅UI）', body:()=>`
     ${row('启用麦克风方式','点击开启：按一下开始，再按一下结束；按住说话：按住才传，松开即停', seg('micMode',['点击开启','按住说话'], opt('micMode','点击开启')))}
-    ${row('说话快捷键','串流时按这个键开始或停止发送麦克风', `<button class="btn-mini" data-act="keyEdit">${opt('micKey','Right Ctrl')}</button>`)}
+    ${row('说话快捷键','串流时按这个键开始或停止发送麦克风', `<button class="btn-mini" data-act="keyEdit">${opt('micKey','右 Ctrl')}</button>`)}
     ${row('输入设备','有多路麦克风时可指定', `<select class="sel" data-opt="micDev"><option>系统默认</option><option>麦克风阵列</option><option>耳机麦克风</option></select>`)}
     ${row('增益','声音偏小时往右拖，-20 ~ +20 dB', slider('micGain',-20,20,1,Number(opt('micGain',0)),'dB'))}
     ${row('噪声抑制','过滤键盘声与环境底噪', sw('micNs',S.tg.micNs))}
@@ -3090,10 +3090,12 @@ const SET_DEFS = {
     ${row('贴边自动收起','贴边后 2 秒滑出屏幕，只露出三分之一', sw('sbtnAuto',S.tg.sbtnAuto))}
   `},
 
-  hotkey:{ n:'快捷键', ic:'i-hotkey', d:'串流中可用的快捷键', t:'（仅UI）', body:()=>{
+  hotkey:{ n:'快捷键', ic:'i-hotkey', d:'串流中可用的快捷键', body:()=>{
     /* 0.6.3-A：删掉只变外观的「全局」按钮，以及没有任何消费方的悬浮球/小窗两行。
        0.6.3-A2：四行都可在设置页录制改键；每行键位按钮右侧一个「×」，canClear=true 才可点，
-       其余行置灰并带悬停说明。清空存空串（显示「未绑定」）。停流 / 释放鼠标的 core 读取在第三段接入。 */
+       其余行置灰并带悬停说明。清空存空串（显示「未绑定」）。
+       0.6.3-A3：停流 / 释放鼠标经主进程 --key-release / --key-stop 与 stdin hotkey 下发 core 消费。
+       0.13-2：四行均已实装真生效，去掉 0.2 完成度标注遗留的标题「（仅UI）」。 */
     const krow = (label, desc, key, defKey, canClear) => {
       const xtitle = canClear ? '清空快捷键'
         : (key === 'kFull' ? '退出全屏只此一个入口，不可删除' : '用于退出串流，不可删除');
@@ -3377,7 +3379,7 @@ const RSUB = {
 
   mic: () => `<div class="mt">麦克风</div>
     ${rChips('启用方式',['点击开启','按住说话'],opt('micMode','点击开启'),'micMode')}
-    <div class="rr"><span class="rl">说话快捷键</span><div class="rc"><button class="chip2" data-act="keyEdit">${opt('micKey','Right Ctrl')}</button></div></div>
+    <div class="rr"><span class="rl">说话快捷键</span><div class="rc"><button class="chip2" data-act="keyEdit">${opt('micKey','右 Ctrl')}</button></div></div>
     ${rSel('输入设备','micDev',['系统默认','麦克风阵列','耳机麦克风'],'系统默认')}
     ${rSld('增益','micGain',-20,20,Number(opt('micGain',0)),' dB')}
     ${rSw('噪声抑制','micNs',S.tg.micNs)}`,
