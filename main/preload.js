@@ -297,6 +297,8 @@ contextBridge.exposeInMainWorld('sunmoon', {
     logs: (n) => ipcRenderer.invoke('host:logs', n),
     savePin: (pin, name) => ipcRenderer.invoke('host:pin', { pin, name }),
     // 0.7-C C5：host:displays / host:save-display 已移除（旧本机选屏旁路；串流选屏改走 /displays + launch display_name）
+    // 0.12 卡2：查某块被控端屏的全部显示模式（失败由主进程回退 /displays 该屏 current_mode 单条，不抛到界面）
+    displayModes: (payload) => ipcRenderer.invoke('host:display-modes', payload || {}),
     encoderStatus: () => ipcRenderer.invoke('host:encoder-status'),
     applyEncoder: (family) => ipcRenderer.invoke('host:encoder-apply', family),
     openClient: () => ipcRenderer.invoke('host:open-client'),

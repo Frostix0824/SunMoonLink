@@ -1876,6 +1876,7 @@ function normMode(m){ return MODES.some(x=>x.k===m) ? m : 'physical'; }
    不再调旧 /sml/vdd/status；VDD 缓存短 TTL（3 秒）只为去抖 render()，不永久缓存、不把一次失败记死；
    每次点开始串流时主进程还会再读一次 /displays。 */
 const VDD_CACHE = new Map(); // devId 或 host → { at, pending, checked, ok, reached, displays, vdd, error }
+const VDD_LAST_OK = new Map(); // 0.12 卡2：最近一次成功的 /displays，只给显示模式上下文在「刷新中」窗口里取 currentMode/主屏，不闪空
 const VDD_TTL_MS = 3000;
 const VDD_STATE_TEXT = {
   driver_missing: '被控端未安装虚拟显示驱动（需在被控端安装 SunMoonLink 自带的 ZakoVDD）',
@@ -1899,6 +1900,7 @@ function peerDisplaysOf(d){
     }
     const entry = { ...(r || {}), pending:false, checked:true, at:Date.now() };
     VDD_CACHE.set(k, entry);
+    if(entry.ok && Array.isArray(entry.displays) && entry.displays.length) VDD_LAST_OK.set(k, entry);
     if(S.cur === d.id) onPeerDisplaysLoaded(d, entry);
     render();
   })();
@@ -2410,7 +2412,12 @@ function viewHost(){
   const list = (pe && pe.ok && Array.isArray(pe.displays))
     ? pe.displays.map(x=>({ id:x.deviceId, n:x.displayName || x.friendlyName || ('显示器 ' + (x.index + 1)), d:(x.friendlyName || x.displayName || ''), primary:!!x.isPrimary, mode:x.currentMode, virtual:false }))
     : [];
+  /* 0.12 卡2：分辨率按该设备真实显示模式列（该设备最近的屏 → 详情页当前选中屏 → 主屏）。
+     先算上下文：旧值兼容（盘上 720P/1080P/2K/4K）可能在 resCtxOf 里当场换算成真实宽高或「跟随」，
+     所以必须放在 prefOf 之前，下拉才不会读到过期的旧值。 */
+  const rctx = resCtxForDevice(d, pe);
   const pref = prefOf(d.id);          // 0.2-15：这台设备记住的分辨率 / 帧率 / 跟随状态
+  const effRes = effectiveResVal(d.id);
   const multi = S.mode === 'physical';
   const showScreens = multi || S.mode === 'physlock';
   const phys = list;
@@ -2542,17 +2549,17 @@ function viewHost(){
       </div>
       <div class="fold-b"><div class="fb-in">
         <div class="panel" style="margin-top:8px">
-          ${row('分辨率', '沿用设置 = 跟着设置页那个值变；要单独给这台设备定就选具体档位；跟随被控端 = 按被控端主屏当前模式请求（读不到会报错，不回退默认值）',
+          ${row('分辨率', '沿用设置 = 跟着设置页那个值变；单独给这台设备定可选具体宽高（按被控端这块屏的真实模式现读）；跟随被控端 = 按被控端主屏当前模式请求（读不到会报错，不回退默认值）',
             `<select class="sel" data-pref="res" data-dev="${d.id}">
               <option value="inherit"${pref.res.mode===PREF_INHERIT?' selected':''}>沿用设置（${esc(setResLabel())}）</option>
               <option value="${PREF_FOLLOW}"${pref.res.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
-              ${Object.keys(RES_MAP).map(v=>`<option value="${v}"${pref.res.mode===PREF_OWN&&pref.res.val===v?' selected':''}${disOpt(resDis(v))}>${resLabel(v)}</option>`).join('')}
+              <option value="${PREF_FOLLOW_RES}"${pref.res.mode===PREF_OWN&&pref.res.val===PREF_FOLLOW_RES?' selected':''}>跟随控制端</option>
+              ${resModeOptionsHtml(rctx, pref.res.mode===PREF_OWN ? pref.res.val : '')}
             </select>`)}
-          ${row('帧率', '同样三选：沿用设置 / 单独设 / 跟随被控端，两维互不影响',
+          ${row('帧率', '同样三选：沿用设置 / 单独设 / 跟随被控端，两维互不影响；括号里是当前分辨率在被控端这块屏上的最高刷新率',
             `<select class="sel" data-pref="fps" data-dev="${d.id}">
               <option value="inherit"${pref.fps.mode===PREF_INHERIT?' selected':''}>沿用设置（${esc(setFpsLabel())}）</option>
-              <option value="${PREF_FOLLOW}"${pref.fps.mode===PREF_FOLLOW?' selected':''}>跟随被控端</option>
-              ${Object.keys(FPS_MAP).map(v=>`<option value="${v}"${pref.fps.mode===PREF_OWN&&pref.fps.val===v?' selected':''}${disOpt(fpsDis(v))}>${fpsLabel(v)}</option>`).join('')}
+              ${FPS_LIST.map(v=>{ const sel = (v===PREF_FOLLOW && pref.fps.mode===PREF_FOLLOW) || (pref.fps.mode===PREF_OWN && pref.fps.val===v); return `<option value="${v}"${sel?' selected':''}${disOpt(fpsDis(v))}>${esc(fpsOptLabel(v, rctx, effRes))}</option>`; }).join('')}
             </select>`)}
           ${row('码率', `沿用设置 = 跟着设置页默认（${esc(setBpsLabel())}）；单独设可给这台设备固定码率或自动选档，和分辨率/帧率互不覆盖`,
             `<select class="sel" data-pref="bps" data-dev="${d.id}">
@@ -2938,9 +2945,15 @@ function refreshAudioCaps(force){
    0.3-40：不再单独占一个区块，落成格式列表里 AV1 那一行的状态提示（见 av1RowNote）。 */
 
 const SET_DEFS = {
-  video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', t:'（部分功能）', body:()=>`
-    ${row('分辨率','跟随被控端时按被控端主屏当前模式请求（读不到会报错，不回退默认值）', `<select class="sel" data-opt="res">${RES_LIST.map(o=>`<option value="${o}"${opt('res','跟随被控端')===o?' selected':''}${disOpt(resDis(o))}>${resLabel(o)}</option>`).join('')}</select>`)}
-    ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${FPS_LIST.map(o=>`<option value="${o}"${opt('fpsSel','跟随被控端')===o?' selected':''}${disOpt(fpsDis(o))}>${fpsLabel(o)}</option>`).join('')}</select>`)}
+  video:{ n:'视频', ic:'i-video', d:'分辨率、帧率与码率', t:'（部分功能）', body:()=>{
+    /* 0.12 卡2：设置页「分辨率」删掉全部具体宽高档，只留「跟随被控端 / 跟随控制端」；
+       具体分辨率在设备页或串流里按被控端真实模式选。帧率括号按当前看着的设备的屏现算（无上下文就不带括号）。 */
+    const gResRaw = opt('res', PREF_FOLLOW);
+    const gRes = RES_FOLLOW_LIST.includes(gResRaw) ? gResRaw : PREF_FOLLOW;
+    const sctx = resCtxForSettings();
+    return `
+    ${row('分辨率','跟随被控端时按被控端主屏当前模式请求（读不到会报错，不回退默认值）；具体分辨率在设备页或串流里按被控端真实模式选', `<select class="sel" data-opt="res">${RES_FOLLOW_LIST.map(o=>`<option value="${o}"${gRes===o?' selected':''}>${o}</option>`).join('')}</select>`)}
+    ${row('帧率','越高越顺滑，也更吃带宽和显卡', `<select class="sel" data-opt="fpsSel">${FPS_LIST.map(o=>`<option value="${o}"${opt('fpsSel','跟随被控端')===o?' selected':''}${disOpt(fpsDis(o))}>${esc(fpsOptLabel(o, sctx, gRes))}</option>`).join('')}</select>`)}
     ${row('码率',`<span id="bpsReq">${bpsReqText()}</span>`, `<select class="sel" data-opt="bps">${BPS_LIST.map(o=>`<option${opt('bps','自动')===o?' selected':''}>${o}</option>`).join('')}</select>`)}
     ${row('HDR','10bit HDR，需两端显示器都支持', sw('hdr',S.tg.hdr))}
     ${row('色彩采样','4:2:2 / 4:4:4 暂不支持：本机硬解只出得了 4:2:0', `<select class="sel" data-opt="chroma">${['4:2:0','4:2:2','4:4:4'].map(o=>`<option${chromaCur()===o?' selected':''}${CHROMA_UNSUP[o]?' disabled':''}>${chromaText(o)}</option>`).join('')}</select>`)}
@@ -2949,7 +2962,7 @@ const SET_DEFS = {
     ${row('编码格式','自动＝按下面的顺序挨个试；选定某一项＝只请求这一种，主机没报这一家就自动退到下一档（AV1→HEVC→H.264）并提示一次', seg('codecMode',['自动','AV1','HEVC','H.264'], codecModeText()))}
     ${row('优先请求的编码格式','只在「自动」下生效：按顺序先试谁，主机不支持就退到下一个', `<button class="btn-mini" data-act="resetAv1">重新检测解码能力</button>`)}
     ${codecOrderRows()}
-  `},
+  `; }},
 
   /* 0.6.3-C1.5：本机虚拟屏驱动来源（只读标识）。节内只显示状态，不放任何开关和按钮；
      外部安装＝用户自己装的同款 VDD，本程序只登记位置供串流定位，卸载只删登记不删设备。 */
@@ -3387,7 +3400,10 @@ const RMENUS = {
   quality: () => {
     const t = curTab();
     const d = t ? Object.assign({ id:t.dev }, DEVICES[t.dev] || {}) : null;
+    /* 0.12 卡2：按当前标签页对应的设备+屏列真实模式；帧率括号 x 随「将要用的分辨率」重算 */
+    const rctx = d ? resCtxForTab(t, d) : null;
     const pref = prefOf(d && d.id);
+    const effRes = d ? effectiveResVal(d.id) : opt('res', PREF_FOLLOW);
     const dv = d ? d.id : '';
     const resCur = pref.res.mode === PREF_OWN ? pref.res.val : pref.res.mode === PREF_FOLLOW ? PREF_FOLLOW : PREF_INHERIT;
     const fpsCur = pref.fps.mode === PREF_OWN ? pref.fps.val : pref.fps.mode === PREF_FOLLOW ? PREF_FOLLOW : PREF_INHERIT;
@@ -3397,12 +3413,12 @@ const RMENUS = {
     <div class="rr"><span class="rl">分辨率</span><div class="rc"><select class="rsel" data-qpref="res" data-dev="${esc(dv)}">
       <option value="${PREF_INHERIT}"${resCur === PREF_INHERIT ? ' selected' : ''}>沿用设置（${esc(setResLabel())}）</option>
       <option value="${PREF_FOLLOW}"${resCur === PREF_FOLLOW ? ' selected' : ''}>跟随被控端</option>
-      ${Object.keys(RES_MAP).map(v=>`<option value="${v}"${resCur === v ? ' selected' : ''}${disOpt(resDis(v))}>${resLabel(v)}</option>`).join('')}
+      <option value="${PREF_FOLLOW_RES}"${resCur === PREF_FOLLOW_RES ? ' selected' : ''}>跟随控制端</option>
+      ${resModeOptionsHtml(rctx, resCur)}
     </select></div></div>
     <div class="rr"><span class="rl">帧率</span><div class="rc"><select class="rsel" data-qpref="fps" data-dev="${esc(dv)}">
       <option value="${PREF_INHERIT}"${fpsCur === PREF_INHERIT ? ' selected' : ''}>沿用设置（${esc(setFpsLabel())}）</option>
-      <option value="${PREF_FOLLOW}"${fpsCur === PREF_FOLLOW ? ' selected' : ''}>跟随被控端</option>
-      ${Object.keys(FPS_MAP).map(v=>`<option value="${v}"${fpsCur === v ? ' selected' : ''}${disOpt(fpsDis(v))}>${fpsLabel(v)}</option>`).join('')}
+      ${FPS_LIST.map(v=>`<option value="${v}"${fpsCur === v ? ' selected' : ''}${disOpt(fpsDis(v))}>${esc(fpsOptLabel(v, rctx, effRes))}</option>`).join('')}
     </select></div></div>
     <div class="rr"><span class="rl">码率</span><div class="rc"><select class="rsel" data-qpref="bps" data-dev="${esc(dv)}">
       <option value="${PREF_INHERIT}"${bpsCur === PREF_INHERIT ? ' selected' : ''}>沿用设置（${esc(setBpsLabel())}）</option>
@@ -4261,24 +4277,41 @@ function videoFollow(){
 }
 
 /* ===== T06 任务 6：把「画质」里的选项翻成 smcore 参数 ===== */
-const RES_MAP = { '720P':[1280,720], '1080P':[1920,1080], '2K':[2560,1440], '4K':[3840,2160] };
 const FPS_MAP = { '30 帧':30, '60 帧':60, '90 帧':90, '120 帧':120, '144 帧':144, '165 帧':165, '180 帧':180, '240 帧':240 };
 const BPS_MAP = { '2 Mbps':2000, '5 Mbps':5000, '10 Mbps':10000, '20 Mbps':20000, '40 Mbps':40000, '80 Mbps':80000 };
 
-/* 0.5-B3：显示名的唯一翻译出口（只换字，键与字符串一个字都不动）。
-   '720P' → 1280×720，'60 帧' → 60；表里没有的值（跟随被控端 / 跟随控制端）原样返回。 */
-const resLabel = (v) => RES_MAP[v] ? `${RES_MAP[v][0]}×${RES_MAP[v][1]}` : v;
-const fpsLabel = (v) => FPS_MAP[v] ? String(FPS_MAP[v]) : v;
+/* ===== 0.12 卡2：分辨率档位改为「被控端真实模式」 =====
+   不再有写死的 720P/1080P/2K/4K 固定表：具体宽高由被控端 /display-modes 现读（主进程 host:display-modes），
+   宽×高去重、面积从大到小、同面积按宽度降序；下拉值统一是「宽x高」键（如 2560x1440），文案写「2560×1440」。
+   盘上旧的 '720P'/'1080P'/'2K'/'4K' 只放在 LEGACY_RES_ALIAS 里做一次性换算：
+   能对上被控端真实宽高就按该宽高走，对不上就落到「跟随被控端」并提示一次；它们不再出现在任何下拉里。 */
+const LEGACY_RES_ALIAS = { '720P':[1280,720], '1080P':[1920,1080], '2K':[2560,1440], '4K':[3840,2160] };
+const RES_KEY_RE = /^(\d{2,5})[xX×](\d{2,5})$/;
+function resPx(v){
+  if(typeof v !== 'string') return null;
+  const s = v.trim();
+  if(LEGACY_RES_ALIAS[s]) return [LEGACY_RES_ALIAS[s][0], LEGACY_RES_ALIAS[s][1]];
+  const m = RES_KEY_RE.exec(s);
+  if(!m) return null;
+  const w = Number(m[1]), h = Number(m[2]);
+  return (w > 0 && h > 0) ? [w, h] : null;
+}
+const resKeyOf = (w, h) => `${Math.round(Number(w) || 0)}x${Math.round(Number(h) || 0)}`;
+const isLegacyRes = (v) => typeof v === 'string' && !!LEGACY_RES_ALIAS[v.trim()];
+/* 显示名的唯一翻译出口：具体宽高 → 「宽×高」；'跟随被控端 / 跟随控制端' 原样返回。 */
+const resLabel = (v) => { const px = resPx(v); return px ? `${px[0]}×${px[1]}` : String(v == null ? '' : v); };
+/* 帧率纯名称（不带括号）：'60 帧' → '60 帧'；跟随类原样返回。 */
+const fpsName = (v) => FPS_MAP[v] ? `${FPS_MAP[v]} 帧` : String(v == null ? '' : v);
 
 /* ===== 0.3-13：画质档位的唯一数据源 =====
-   设置页「视频」、会话功能菜单「画质」、设备详情页三处下拉全部从这里取，
-   增删档位只改这三行，不许再写 inline 数组（2394 行那张会话菜单专用表已删）。
-   RES_MAP / FPS_MAP 同时是「档位 → smcore 参数」的唯一翻译表：表里没有的键
-   根本不会出现在下拉里，也就不会再有「选了但查不到、于是静默不传参」的死选项。
+   设置页「视频」、会话功能菜单「画质」、设备详情页三处下拉共用同一套算法（只此一处实现）。
+   0.12 卡2：分辨率具体宽高不再固定写死 —— 三处只留固定两项「跟随被控端」「跟随控制端」由常量给出，
+   具体宽高档由 resModeOptionsHtml() 按当前设备+屏的真实模式现算（设置页只留两项固定值）。
+   FPS_MAP 同时是「帧率档位 → smcore 参数」的唯一翻译表。
    0.3-14：码率在七个固定档后面加「自定义…」。它不是第十二个档位，而是一个入口：
    选中就弹数字输入（单位 Mbps，内部 ×1000 转 kbps，与 --bitrate 20000 = 20 Mbps 一致），
    校验只拒绝非法输入，不做产品封顶（红线：手动码率完全由用户自调）。 */
-const RES_LIST = ['跟随被控端','跟随控制端','720P','1080P','2K','4K'];
+const RES_FOLLOW_LIST = ['跟随被控端','跟随控制端'];
 const FPS_LIST = ['跟随被控端','跟随控制端','30 帧','60 帧','90 帧','120 帧','144 帧','165 帧','180 帧','240 帧'];
 const BPS_CUSTOM = '自定义…';
 const BPS_MAX_MBPS = 1000;   // 1000 Mbps 只是防溢出的技术保护（1000000 kbps 仍在 int 范围），不是产品封顶
@@ -4291,7 +4324,9 @@ const BPS_LIST = ['自动','2 Mbps','5 Mbps','10 Mbps','20 Mbps','40 Mbps','80 M
    拿不到会明确报错，不回退固定默认值；跟随控制端取本机刷新率 S.hz）。 */
 const capsW = () => Math.round(screen.width * (window.devicePixelRatio || 1));
 const capsH = () => Math.round(screen.height * (window.devicePixelRatio || 1));
-const resOver = (v) => { const px = RES_MAP[v]; return !!px && px[0] * px[1] > capsW() * capsH(); };
+/* 0.12 卡2：resOver/resDis（超出本机物理像素置灰）口径保留不动，只把入参从固定档位名
+   改成具体宽高键（resPx 解析：'2560x1440' 或旧别名 '2K' → [2560,1440]）。本机上限照样生效，不绕过。 */
+const resOver = (v) => { const px = resPx(v); return !!px && px[0] * px[1] > capsW() * capsH(); };
 /* 刷新率渲染层拿不到，只能问主进程（sys:screenHz）。S.hz = 0 表示没探测到：
    0 一律不灰 —— 宁可不灰，也不能错灰。 */
 const fpsOver = (v) => { const f = FPS_MAP[v]; return !!f && S.hz > 0 && f > S.hz; };
@@ -4322,7 +4357,17 @@ const bpsReqText = () => {
    自定义档也一样：没有合法 bpsCustom（1–1000 整数）就回自动档——
    这是「配置坏了」的启动收敛，不是用户输入时的静默回落（输入框里非法值当场拒绝、原值不动）。 */
 function normTierOpts(){
-  if(S.opts.res !== undefined && RES_LIST.indexOf(S.opts.res) < 0) S.opts.res = '跟随被控端';
+  /* 0.12 卡2：设置页「分辨率」只留「跟随被控端 / 跟随控制端」两项。
+     盘上旧的 '720P'/'1080P'/'2K'/'4K' 或具体宽高不再是设置页可选项：
+     不能留成死值（界面显示第一项、实际按旧值走），统一落到「跟随被控端」并提示一次。 */
+  if(S.opts.res !== undefined && RES_FOLLOW_LIST.indexOf(S.opts.res) < 0){
+    const wasRes = isLegacyRes(S.opts.res) || !!resPx(S.opts.res);
+    S.opts.res = PREF_FOLLOW;
+    if(wasRes){
+      toast('原设置的分辨率在被控端不存在，已改为跟随');
+      try{ if(window.sunmoon && window.sunmoon.config) window.sunmoon.config.set({ opts: S.opts }).catch(()=>{}); }catch(_){}
+    }
+  }
   if(S.opts.fpsSel !== undefined && FPS_LIST.indexOf(S.opts.fpsSel) < 0) S.opts.fpsSel = '跟随被控端';
   if(S.opts.bps !== undefined && BPS_LIST.indexOf(S.opts.bps) < 0) S.opts.bps = '自动';
   if(S.opts.bps === BPS_CUSTOM && !bpsCustomMbps()) S.opts.bps = '自动';
@@ -4343,6 +4388,15 @@ const PREF_FOLLOW_DISK = 'follow';
    码率两态（沿用设置 / 单独设：自动、固定档、自定义），老配置缺 bps 字段一律按沿用设置。 */
 function prefOf(id){
   const p = (S.streamPrefs && S.streamPrefs[id]) || {};
+  /* 0.12 卡2：分辨率 own 值 = 具体宽高键（2560x1440）、旧别名（1080P，读时映射）或「跟随控制端」 */
+  const pickRes = () => {
+    if(p.resMode === PREF_OWN && typeof p.res === 'string' && (p.res === PREF_FOLLOW_RES || !!resPx(p.res))) return { mode:PREF_OWN, val:p.res };
+    if(p.resMode === PREF_OWN && p.res === PREF_FOLLOW) return { mode:PREF_FOLLOW, val:null };
+    if(p.resMode === PREF_INHERIT) return { mode:PREF_INHERIT, val:null };
+    if(p.resMode === PREF_FOLLOW || p.resMode === PREF_FOLLOW_DISK) return { mode:PREF_FOLLOW, val:null };
+    if(p.followHost !== undefined) return p.followHost === false ? { mode:PREF_OWN, val:p.res } : { mode:PREF_FOLLOW, val:null };
+    return { mode:PREF_INHERIT, val:null };
+  };
   const pick = (mode, val, presets) => {
     if(mode === PREF_OWN && typeof val === 'string' && presets[val]) return { mode:PREF_OWN, val };
     if(mode === PREF_INHERIT) return { mode:PREF_INHERIT, val:null };
@@ -4361,7 +4415,224 @@ function prefOf(id){
     }
     return { mode:PREF_INHERIT, val:null, bpsCustom:null };
   };
-  return { res:pick(p.resMode, p.res, RES_MAP), fps:pick(p.fpsMode, p.fps, FPS_MAP), bps:pickBps() };
+  return { res:pickRes(), fps:pick(p.fpsMode, p.fps, FPS_MAP), bps:pickBps() };
+}
+
+/* ===================== 0.12 卡2：被控端真实显示模式（分辨率列表 + 帧率括号） =====================
+   · resModesOf(dev, displayId)：走主进程 host:display-modes（配对 mTLS GET /display-modes?device_id=），
+     主进程任何失败都会回退成 /displays 该屏 current_mode 单条（source='fallback'），界面不弹窗、不空白、不崩。
+   · 渲染层缓存按（设备 + display device_id）记，短 TTL 去抖；每次重开/过期都会重读，不记成永久结论。
+   · buildResListFromModes：宽×高去重、面积从大到小、同面积按宽度降序；刷新率不进列表（只进悬停提示），
+     每个宽高算 maxRefresh（该宽高下所有 refresh_hz 取最大）留给帧率括号。
+   · 三处分辨率下拉共用 resModeOptionsHtml()（只此一处实现）；帧率括号共用 fpsOptLabel()。 */
+const RESMODES_CACHE = new Map(); // `${devId}|${displayId}` -> { at, pending, checked, ok, source, displayName, modes, error }
+const RESMODES_INFLIGHT = new Set(); // 正在重读的 key（过期后后台重读，重读期间先给上一次结果，不闪空）
+const RESMODES_TTL_MS = 5000;
+function resModesEmpty(err){
+  return { pending:false, checked:true, ok:false, source:'fallback', displayName:'', modes:[], error: err || '' };
+}
+/* /displays 的「稳版」读法（只给显示模式上下文用）：VDD_CACHE 正在刷新或这一轮失败时，沿用最近一次成功结果。 */
+function peerDisplaysForRes(dev){
+  const k = dev && (dev.id || dev.host);
+  const hit = k ? VDD_CACHE.get(k) : null;
+  if(hit && hit.ok && Array.isArray(hit.displays) && hit.displays.length) return hit;
+  const cur = peerDisplaysOf(dev);
+  if(cur && cur.ok && Array.isArray(cur.displays) && cur.displays.length) return cur;
+  const stale = k ? VDD_LAST_OK.get(k) : null;
+  if(stale) return stale;
+  return cur;
+}
+function resModesOf(dev, displayId){
+  if(!dev || !dev.host || !displayId) return resModesEmpty('没有可查询的屏幕');
+  const k = (dev.id || dev.host) + '|' + String(displayId);
+  const hit = RESMODES_CACHE.get(k);
+  const fresh = hit && hit.checked && (Date.now() - (hit.at || 0) < RESMODES_TTL_MS);
+  if(fresh) return hit;
+  if(RESMODES_INFLIGHT.has(k)) return hit || { pending:true, checked:false, ok:false, source:'fallback', displayName:'', modes:[], error:'正在读取显示模式…', at:Date.now() };
+  let ret;
+  if(hit){ ret = hit; } // 过期：先拿旧结果顶上，后台重读后覆盖
+  else {
+    ret = { pending:true, checked:false, ok:false, source:'fallback', displayName:'', modes:[], error:'正在读取显示模式…', at:Date.now() };
+    RESMODES_CACHE.set(k, ret);
+  }
+  RESMODES_INFLIGHT.add(k);
+  (async () => {
+    let r = null;
+    try{
+      const api = window.sunmoon && window.sunmoon.host;
+      if(api && api.displayModes) r = await api.displayModes({ host: dev.host, devId: dev.id || '', displayId: String(displayId) });
+    }catch(_){ r = null; }
+    const modes = (r && r.ok && Array.isArray(r.modes)) ? r.modes.filter(m => m && Number(m.width) > 0 && Number(m.height) > 0) : [];
+    const entry = {
+      pending:false, checked:true, ok: !!(r && r.ok && modes.length),
+      source: (r && r.source) || 'fallback',
+      displayName: (r && r.displayName) || '',
+      modes,
+      error: (r && r.error) || '',
+      at: Date.now()
+    };
+    RESMODES_INFLIGHT.delete(k);
+    RESMODES_CACHE.set(k, entry);
+    try{ render(); }catch(_){ /* 页面还没起或已切走时不处理 */ }
+  })();
+  return ret;
+}
+/* 宽×高去重 + 排序 + 每宽高最高刷新率；刷新率列表只用于悬停提示 */
+function buildResListFromModes(modes){
+  const byKey = new Map();
+  (modes || []).forEach(m=>{
+    if(!m) return;
+    const w = Math.round(Number(m.width) || 0), h = Math.round(Number(m.height) || 0), hz = Math.round(Number(m.refresh_hz) || 0);
+    if(!(w > 0 && h > 0)) return;
+    const k = resKeyOf(w, h);
+    let e = byKey.get(k);
+    if(!e){ e = { key:k, width:w, height:h, hzs:new Set() }; byKey.set(k, e); }
+    if(hz > 0) e.hzs.add(hz);
+  });
+  const list = Array.from(byKey.values()).map(e=>{
+    const hzs = Array.from(e.hzs).sort((a,b)=>b-a);
+    return { key:e.key, width:e.width, height:e.height, refreshList:hzs, maxRefresh: hzs.length ? hzs[0] : 0 };
+  });
+  list.sort((a,b)=> (b.width * b.height - a.width * a.height) || (b.width - a.width) || (b.height - a.height));
+  return list;
+}
+function resModeTitle(it){
+  if(!it || !it.refreshList || !it.refreshList.length) return '';
+  return `可选刷新率：${it.refreshList.join(' / ')} Hz · 最高 ${it.maxRefresh} Hz`;
+}
+/* 旧值兼容（设备级）：盘上存的 '720P'/'1080P'/'2K'/'4K' 在真实模式读到后换算一次——
+   能对上宽高 → 按该宽高走；对不上 → 落到「跟随被控端」并提示一次（改完即落盘，所以只提示一次）。 */
+function ensureResCompat(dev, entry){
+  const id = dev && dev.id;
+  if(!id || !entry || !entry.ok) return false;
+  const list = buildResListFromModes(entry.modes);
+  if(!list.length) return false;
+  const p = S.streamPrefs && S.streamPrefs[id];
+  if(!p || p.resMode !== PREF_OWN || !isLegacyRes(p.res)) return false;
+  const px = resPx(p.res);
+  const hit = px ? list.find(x=>x.width === px[0] && x.height === px[1]) : null;
+  if(hit){
+    p.res = hit.key;
+  } else {
+    p.resMode = PREF_FOLLOW;
+    p.res = null;
+    toast('原设置的分辨率在被控端不存在，已改为跟随');
+  }
+  persistStreamPrefs();
+  return true;
+}
+function resCtxEmpty(){ return { devId:'', displayId:'', list:[], currentMode:null, source:'fallback', checked:true, maxKnown:false, error:'' }; }
+/* 某块被控端屏的模式上下文：{ devId, displayId, list, currentMode, source, checked, maxKnown } */
+function resCtxOf(dev, displayId, pe){
+  const d = dev || {};
+  if(!d.host) return resCtxEmpty();
+  const peUse = pe || peerDisplaysForRes(d);
+  const displays = (peUse && peUse.ok && Array.isArray(peUse.displays)) ? peUse.displays.filter(x=>x && x.deviceId) : [];
+  let dispId = displayId ? String(displayId) : '';
+  if(!dispId && displays.length){
+    const prim = displays.find(x=>x.isPrimary) || displays[0];
+    dispId = String(prim.deviceId);
+  }
+  const disp = dispId ? displays.find(x=>String(x.deviceId).toLowerCase() === dispId.toLowerCase()) : null;
+  const md = dispId ? resModesOf(d, dispId) : resModesEmpty('');
+  if(md && md.ok && d.id) ensureResCompat(d, md);
+  let list = (md && md.ok) ? buildResListFromModes(md.modes) : [];
+  return {
+    devId: d.id || '', displayId: dispId, list,
+    currentMode: (disp && disp.currentMode) || null,
+    source: (md && md.source) || 'fallback', checked: !!(md && md.checked),
+    /* 只有真实枚举（source='host'）才敢给「最高 x」；回退单条/读不到一律算未知（不显示括号） */
+    maxKnown: !!(md && md.ok && md.source === 'host' && list.length),
+    error: (md && md.error) || ''
+  };
+}
+/* 设备详情页：按该设备「最近的屏」列（有活动会话的物理屏 → 详情页当前选中的屏 → 主屏） */
+function resCtxForDevice(dev, pe){
+  if(!dev || !dev.host) return null;
+  const peUse = (pe && pe.ok && Array.isArray(pe.displays) && pe.displays.length) ? pe : peerDisplaysForRes(dev);
+  const displays = (peUse && peUse.ok && Array.isArray(peUse.displays)) ? peUse.displays.filter(x=>x && x.deviceId) : [];
+  let dispId = '';
+  const at = (typeof activeSessionTabForDev === 'function') ? activeSessionTabForDev(dev.id) : null;
+  if(at){
+    const tm = normMode(at.mode || S.mode);
+    if((tm === 'physical' || tm === 'physlock') && at.screen) dispId = String(at.screen);
+  }
+  if(!dispId && S.cur === dev.id && S.screen) dispId = String(S.screen);
+  if(!dispId && displays.length){
+    const prim = displays.find(x=>x.isPrimary) || displays[0];
+    dispId = String(prim.deviceId);
+  }
+  if(!dispId) return null;
+  return resCtxOf(dev, dispId, peUse);
+}
+/* 会话画质菜单：按当前标签页对应的设备+屏列（虚拟屏会话没有物理 device_id → 按该设备主屏列） */
+function resCtxForTab(t, dev){
+  if(!t || !dev || !dev.host) return null;
+  const pe = peerDisplaysForRes(dev);
+  const tm = normMode(t.mode || S.mode);
+  let dispId = '';
+  if((tm === 'physical' || tm === 'physlock') && t.screen) dispId = String(t.screen);
+  return resCtxOf(dev, dispId, pe);
+}
+/* 设置页「视频」：跟随当前正在看的这台设备（没有就无上下文 → 帧率不带括号） */
+function resCtxForSettings(){
+  const cur = curDev();
+  if(!cur || cur.self || !cur.host) return null;
+  return resCtxForDevice(cur, null);
+}
+/* 当前设备「将要用的分辨率」原始值：单独设 → 自己的值；跟随被控端 → 跟随；沿用设置 → 设置页全局值 */
+function effectiveResVal(devId){
+  const pref = prefOf(devId);
+  if(pref.res.mode === PREF_OWN) return pref.res.val;
+  if(pref.res.mode === PREF_FOLLOW) return PREF_FOLLOW;
+  return opt('res', PREF_FOLLOW);
+}
+/* 帧率括号 x = 当前「将要用的分辨率」下这块屏的最高刷新率；未知（老主机/枚举失败/该宽高不在列表）→ 0（不显示括号） */
+function fpsMaxRefreshFor(resVal, ctx){
+  if(!ctx || !ctx.maxKnown || !Array.isArray(ctx.list) || !ctx.list.length) return 0;
+  const find = (w, h) => {
+    if(!(w > 0 && h > 0)) return 0;
+    const it = ctx.list.find(x=>x.width === w && x.height === h);
+    return (it && it.maxRefresh > 0) ? it.maxRefresh : 0;
+  };
+  const px = resPx(resVal);
+  if(px) return find(px[0], px[1]);
+  if(resVal === PREF_FOLLOW_RES){
+    const dpr = window.devicePixelRatio || 1;
+    return find(Math.round(screen.width * dpr), Math.round(screen.height * dpr));
+  }
+  /* 跟随被控端：按该屏当前模式的宽高算 */
+  const cm = ctx.currentMode;
+  return cm ? find(Math.round(Number(cm.width) || 0), Math.round(Number(cm.height) || 0)) : 0;
+}
+/* 帧率下拉文案：x 已知 → "60 帧（最高 240）"；未知 → 只写 "60 帧"，绝不出现（最高 0）/（最高 –） */
+function fpsOptLabel(v, ctx, resVal){
+  const base = fpsName(v);
+  const x = fpsMaxRefreshFor(resVal, ctx);
+  return x > 0 ? `${base}（最高 ${x}）` : base;
+}
+/* 分辨率下拉的「具体宽高」选项（三处共用，只此一处实现）：
+   文案「宽×高」；悬停给该宽高可选刷新率（去重）与最高值；超出本机物理像素仍走 resOver/resDis 置灰。 */
+function resModeOptionsHtml(ctx, curVal){
+  const list = (ctx && ctx.list) || [];
+  const curPx = resPx(curVal);
+  const curKey = curPx ? resKeyOf(curPx[0], curPx[1]) : '';
+  const isConcrete = !!(curVal && curVal !== PREF_FOLLOW && curVal !== PREF_FOLLOW_RES && curKey);
+  const out = [];
+  const shown = new Set();
+  list.forEach(it=>{
+    shown.add(it.key);
+    const sel = isConcrete && curKey === it.key ? ' selected' : '';
+    const dis = resDis(it.key);
+    const ttl = resModeTitle(it);
+    out.push(`<option value="${it.key}"${sel}${disOpt(dis)}${(!dis && ttl) ? ` title="${esc(ttl)}"` : ''}>${it.width}×${it.height}</option>`);
+  });
+  /* 当前存的具体宽高不在该屏列表里（换了屏 / 离线 / 枚举失败）：仍把它显示出来，读取时绝不出现空白下拉 */
+  if(isConcrete && !shown.has(curKey)){
+    const dis = resDis(curKey);
+    out.push(`<option value="${curKey}" selected${disOpt(dis)} title="${esc('当前保存的分辨率（不在被控端此屏返回的模式列表里）')}">${curPx[0]}×${curPx[1]}</option>`);
+  }
+  return out.join('');
 }
 function persistStreamPrefs(){
   try{
@@ -4400,9 +4671,9 @@ function resolvedQuality(dev){
   const gFps = opt('fpsSel', PREF_FOLLOW);
   const rv = pref.res.mode === PREF_OWN ? pref.res.val : pref.res.mode === PREF_INHERIT ? gRes : PREF_FOLLOW;
   const fv = pref.fps.mode === PREF_OWN ? pref.fps.val : pref.fps.mode === PREF_INHERIT ? gFps : PREF_FOLLOW;
-  const resText = RES_MAP[rv] ? `${RES_MAP[rv][0]}x${RES_MAP[rv][1]}` : rv;
-  let fpsText = FPS_MAP[fv] ? String(FPS_MAP[fv]) : fv;
-  if(fv === '跟随控制端') fpsText = S.hz > 0 ? String(S.hz) : '跟随控制端(未探测)';
+  const resText = resLabel(rv);
+  let fpsText = fpsName(fv);
+  if(fv === '跟随控制端') fpsText = S.hz > 0 ? `${S.hz} 帧` : '跟随控制端(未探测)';
   const b = resolvedBpsFor(dev || {});
   const bpsText = b.auto ? '自动' : (b.val === BPS_CUSTOM ? `${b.custom} Mbps` : b.val);
   return {
@@ -4442,7 +4713,7 @@ function migrateStreamPrefsDirty(){
 /* 设置页当前值：沿用设置时要把它原样写出来，用户才知道「沿用」到底是多少。
    0.5-B3：这里返回的是显示名（纯数值），持久化值仍然是 '1080P' / '60 帧'。 */
 const setResLabel = () => resLabel(opt('res', PREF_FOLLOW));
-const setFpsLabel = () => fpsLabel(opt('fpsSel', PREF_FOLLOW));
+const setFpsLabel = () => fpsName(opt('fpsSel', PREF_FOLLOW));
 const setBpsLabel = () => {
   const v = opt('bps','自动');
   if(v === BPS_CUSTOM){ const m = bpsCustomMbps(); return m ? `${m} Mbps（自定义）` : '自定义（未填写）'; }
@@ -4453,7 +4724,7 @@ const deviceBpsOwnText = (b) => b.val === BPS_CUSTOM ? `${b.bpsCustom} Mbps（�
 /* 策略文案：每维一行，必须带具体数值，不用「记住 / 跟随」这种没出处的写法 */
 const prefResText = (p) => p.res.mode === PREF_OWN ? `单独设为 ${resLabel(p.res.val)}`
   : p.res.mode === PREF_FOLLOW ? '跟随被控端' : `沿用设置 ${setResLabel()}`;
-const prefFpsText = (p) => p.fps.mode === PREF_OWN ? `单独设为 ${fpsLabel(p.fps.val)}`
+const prefFpsText = (p) => p.fps.mode === PREF_OWN ? `单独设为 ${fpsName(p.fps.val)}`
   : p.fps.mode === PREF_FOLLOW ? '跟随被控端' : `沿用设置 ${setFpsLabel()}`;
 const prefBpsText = (p) => p.bps.mode === PREF_OWN ? `单独设为 ${deviceBpsOwnText(p.bps)}`
   : `沿用设置 ${setBpsLabel()}`;
@@ -4465,7 +4736,7 @@ const deviceBpsSelectValue = (id) => {
 const prefSummary = (p) => {
   const one = (d,fn) => d.mode === PREF_OWN ? fn(d.val) : d.mode === PREF_FOLLOW ? '跟随' : '沿用';
   const bps = p.bps.mode === PREF_OWN ? deviceBpsOwnText(p.bps) : '沿用';
-  return `${one(p.res,resLabel)} · ${one(p.fps,fpsLabel)} · ${bps}`;
+  return `${one(p.res,resLabel)} · ${one(p.fps,fpsName)} · ${bps}`;
 };
 const activeSessionTabForDev = (devId) => {
   const t = curTab();
@@ -4572,7 +4843,7 @@ function setStreamPref(id, key, val, source){
     else toast(`码率已改为单独设：${val}`);
   } else if(val === PREF_FOLLOW) toast(`${name}改为跟随被控端 · 按被控端主屏当前模式请求（读不到会报错，不糊默认值）`);
   else if(val === PREF_INHERIT) toast(`${name}回到沿用设置（${key === 'res' ? setResLabel() : setFpsLabel()}）`);
-  else toast(`${name}已改为单独设：${key === 'res' ? resLabel(val) : fpsLabel(val)}`);
+  else toast(`${name}已改为单独设：${key === 'res' ? resLabel(val) : fpsName(val)}`);
   // 当前这台设备正有活动会话 → 立即真生效（不弹确认、不等手动断开）
   let changed = false;
   if(key === 'res') changed = before.resText !== after.resText;
@@ -4678,7 +4949,10 @@ function videoRequestOptions(dev){
   const bpsChoice = resolvedBpsFor(dev || {});
   const chroma = opt('chroma','4:2:0');
   const o = {};
-  if(RES_MAP[res]){ o.width = RES_MAP[res][0]; o.height = RES_MAP[res][1]; o.label = res; }
+  /* 0.12 卡2：具体宽高按显式 width/height 下发（沿用原 launch 参数 + 自动重连那条路），不再查 RES_MAP。
+     旧别名（720P/1080P/2K/4K）经 resPx 映射成真实宽高后同样显式下发。 */
+  const resPxVal = resPx(res);
+  if(resPxVal){ o.width = resPxVal[0]; o.height = resPxVal[1]; o.label = resLabel(res); }
   else if(res === '跟随控制端'){
     const dpr = window.devicePixelRatio || 1;
     o.width = Math.round(screen.width * dpr);

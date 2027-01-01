@@ -4547,6 +4547,21 @@ function registerIpc() {
     return fetchPeerDisplays(host);
   });
 
+  /** 0.12 卡2：查某块被控端屏的全部显示模式（配对 mTLS GET /display-modes?device_id=）。
+   *  入参 { host, devId, displayId }；出参 { ok, source:'host'|'fallback', displayName, modes:[{width,height,refresh_hz}], error }。
+   *  任何失败在主进程回退为 /displays 该屏 current_mode 单条（source='fallback'），不向界面抛异常、不弹窗。 */
+  ipcMain.handle('host:display-modes', async (_event, payload = {}) => {
+    try {
+      return await fetchPeerDisplayModes({
+        host: (payload && (payload.host || process.env.SML_STREAM_HOST)) || '',
+        devId: (payload && payload.devId) || '',
+        displayId: (payload && (payload.displayId || payload.deviceId)) || ''
+      });
+    } catch (e) {
+      return { ok: false, source: 'fallback', displayName: '', modes: [], error: String((e && e.message) || e) };
+    }
+  });
+
   /** 0.6.3-C1.5：设置页「本机虚拟屏」节用的只读查询（HKLM\SOFTWARE\SunMoonLink\Vdd，64 位视图）。
    *  只读 DeviceInstanceId / Source / Stage 三个字段，不写注册表、不改设备、不做长缓存。
    *  返回 { ok:true, present:true|false, source:'external'|'ours'|'', deviceInstanceId:'', stage:'' }；
@@ -4744,6 +4759,13 @@ function registerIpc() {
       /* 0.7-D：独占/扩展虚拟屏只走 useVdd=1，不带物理屏 display_name。 */
       writeRenderLog(`mount(${key}) ignore displayId=${displayId} for mode=${reqMode} (VDD target)`);
       displayId = '';
+    }
+    /* 0.12 卡2：每次连上都重读一次真实显示模式并覆盖缓存（缓存只在读不到时兜底；不阻塞挂载、失败静默）。 */
+    if (displayId && !wantVdd) {
+      try {
+        const devKey = String(opts.devId || '').trim();
+        fetchPeerDisplayModes({ host, devId: devKey, displayId }).catch(() => {});
+      } catch (_) { /* 预读失败不影响挂载 */ }
     }
     /* 0.11-D 卡5：标签命名「设备名·显示器N」的编号在这里定死（落进会话状态并回传渲染层）：
        - 虚拟屏会话（extend/exclusive，这一路就是 vdd 屏）→ kind=virtual，标签「设备名·虚拟屏」；
@@ -6467,6 +6489,102 @@ async function fetchPeerDisplays(host) {
     error = '被控端不支持 /displays（主机版本过旧，需要 0.4-51 及以上）';
   }
   return { reached: true, ok: false, code, error, status: r.status, xmlStatus: r.xmlStatus || null, displays: null, vdd: null };
+}
+
+/* ---------- 0.12 卡2：被控端 /display-modes（配对 mTLS）----------
+   GET /display-modes?device_id=<GUID>（主机 0.12-1 起提供，与 /displays 同一套配对 mTLS 鉴权）。
+   返回该屏 Windows 上报的全部模式 [{width,height,refresh_hz}]。
+   任何失败（400/404/409/500/501/超时/证书问题）一律回退到 /displays 该屏 current_mode 单条，
+   source='fallback'，不抛异常到界面、不弹窗。
+   缓存按（配对设备 + display device_id）记，只作「读不到时」的兜底；
+   每次查询 / 每次挂载都先重读真实能力并覆盖缓存，不把一次结果记成永久结论。 */
+const DISPLAY_MODES_CACHE = new Map(); // key -> { displayName, modes:[{width,height,refresh_hz}], at }
+function displayModesCacheKey(devId, host, displayId) {
+  return `${String(devId || host || '').toLowerCase()}|${String(displayId || '').toLowerCase()}`;
+}
+function normalizeDisplayModes(arr) {
+  const out = [];
+  if (!Array.isArray(arr)) return out;
+  for (const m of arr) {
+    if (!m || typeof m !== 'object') continue;
+    const w = Math.round(Number(m.width) || 0);
+    const h = Math.round(Number(m.height) || 0);
+    const hz = Math.round(Number(m.refresh_hz) || 0);
+    if (!(w > 0 && h > 0 && hz > 0)) continue;
+    out.push({ width: w, height: h, refresh_hz: hz });
+  }
+  return out;
+}
+async function fetchPeerDisplayModes({ host, devId, displayId } = {}) {
+  const hostS = String(host || '').trim();
+  const displayS = String(displayId || '').trim();
+  const key = displayModesCacheKey(devId, hostS, displayS);
+  if (!hostS || !displayS) {
+    return { ok: false, source: 'fallback', displayName: '', modes: [], error: '缺少主机地址或显示器 device_id' };
+  }
+  let hostErr = '';
+  let displayName = '';
+  let modes = [];
+  let r = null;
+  try {
+    r = await peerHttps(hostS, `/display-modes?device_id=${encodeURIComponent(displayS)}`, { method: 'GET', timeout: 8000 });
+  } catch (e) {
+    r = { reached: false, code: 'request_failed', detail: String((e && e.message) || e).slice(0, 120) };
+  }
+  if (r && r.reached && r.status === 200 && !r.xmlStatus && r.json && r.json.success === true && Array.isArray(r.json.modes)) {
+    const list = normalizeDisplayModes(r.json.modes);
+    if (list.length > 0) {
+      modes = list;
+      displayName = String(r.json.display_name || r.json.friendly_name || '');
+      DISPLAY_MODES_CACHE.set(key, { displayName, modes: list.slice(), at: Date.now() });
+      try {
+        writeRenderLog(`display-modes host=${hostS} device_id=${displayS} source=host ok=1 count=${list.length} display=${displayName || '-'}`);
+      } catch (_) { /* 诊断日志失败不影响功能 */ }
+      return { ok: true, source: 'host', displayName, modes: list, error: '' };
+    }
+    hostErr = '主机返回了空的模式列表';
+  } else if (!r || !r.reached) {
+    hostErr = `连不上被控端（${(r && r.code) || 'no_response'}${r && r.detail ? '：' + r.detail : ''}）`;
+  } else if (r.status === 404 && !(r.json && r.json.error_code === 'display_not_found')) {
+    hostErr = '被控端不支持 /display-modes（主机版本过旧）';
+  } else if ((r.status === 401 || r.status === 403) || r.xmlStatus === 401 || r.xmlStatus === 403) {
+    hostErr = '主机不认本机配对证书（请重新配对）';
+  } else {
+    const code = (r.json && (r.json.error_code || r.json.status_code)) || ('HTTP ' + r.status);
+    hostErr = `被控端 /display-modes 失败（${code}）`;
+  }
+  // 失败一律回退到 /displays 该屏 current_mode 单条
+  let d = null;
+  try {
+    d = await fetchPeerDisplays(hostS);
+  } catch (_) { d = null; }
+  const disp = (d && d.ok && Array.isArray(d.displays))
+    ? d.displays.find((x) => x.deviceId && x.deviceId.toLowerCase() === displayS.toLowerCase())
+    : null;
+  if (disp && disp.currentMode && disp.currentMode.width > 0 && disp.currentMode.height > 0) {
+    const cm = disp.currentMode;
+    const single = [{ width: cm.width, height: cm.height, refresh_hz: cm.refreshHz }];
+    const name = disp.displayName || disp.friendlyName || '';
+    try {
+      writeRenderLog(`display-modes host=${hostS} device_id=${displayS} source=fallback ok=1 count=1 mode=${cm.width}x${cm.height}@${cm.refreshHz} reason=${hostErr}`);
+    } catch (_) { /* ignore */ }
+    return { ok: true, source: 'fallback', displayName: name, modes: single, error: hostErr };
+  }
+  // /display-modes 与 /displays 都读不到：才用缓存兜底（缓存只存上一次真实枚举结果）
+  const cached = DISPLAY_MODES_CACHE.get(key);
+  if (cached && Array.isArray(cached.modes) && cached.modes.length) {
+    try {
+      writeRenderLog(`display-modes host=${hostS} device_id=${displayS} source=fallback ok=1 count=${cached.modes.length} from=cache reason=${hostErr}`);
+    } catch (_) { /* ignore */ }
+    return { ok: true, source: 'fallback', displayName: cached.displayName || '', modes: cached.modes.map((x) => ({ ...x })), error: hostErr };
+  }
+  const why2 = (d && !d.ok)
+    ? `；/displays 也失败：${d.error || d.code || ''}`
+    : '；/displays 里没有这块屏的 current_mode';
+  try {
+    writeRenderLog(`display-modes host=${hostS} device_id=${displayS} source=fallback ok=0 count=0 reason=${hostErr}${why2}`);
+  } catch (_) { /* ignore */ }
+  return { ok: false, source: 'fallback', displayName: '', modes: [], error: `${hostErr}${why2}` };
 }
 
 /** C4：把一次 /displays 结果翻成能力态；不缓存、不把一次失败记死。 */
