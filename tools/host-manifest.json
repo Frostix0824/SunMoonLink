@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "release-0.4-52",
-  "activeWhy": "0.8-B：主机两条提交——0.8-B1 IDX_CURSOR 0x5509 flags 新增 cursor_flag_composited(0x04)，区分「光标通道报不可见但被合成进桌面帧（Windows 窗口移动/尺寸调整循环）」与「光标真不可见」，28 字节头与 version=1 不变、旧端忽略未知位，仅状态上报不含消除双箭头行为/UI/文案；0.8-B2 /displays 每屏 current_mode 在 width/height/refresh_hz 旁并列新增 max_fps（该分辨率下显示模式支持的最高刷新率整数 Hz，EnumDisplaySettingsExW 枚举，与 refresh_hz 同取整口径；无 current_mode/不可读为 null，单屏失败不影响其它屏不崩）。/displays 现有字段、路由、鉴权与 /api/config 未动；客户端仅最小消费两字段落日志，不改产品行为/文案、不升版本号。上一份 release-0.4-51 及更早原样保留。",
-  "updatedAt": "2026-12-30",
+  "active": "release-0.4-53",
+  "activeWhy": "0.12-5 出包用主机：一条提交 0.12-1（dd7286028d2a0bc1597d23473824b825cfb8ddcf）——新增 GET /display-modes（按 device_id 枚举该屏全部显示模式，去重排序，结果 ok/display_not_found/display_unavailable/enumeration_failed；空列表不算成功）供客户端按真实模式列分辨率与帧率(最高x)；会话帧率规则③：请求帧率高于当前显示模式最高刷新率时按显示上限截断（[FPS-RULE] rule=3_above_display_max，不改显示模式），静态请求与动态改帧率两路同口径。未动 /displays 现有字段与路由、/api/config、配对、鉴权、VDD、音频、光标通道。上一份 release-0.4-52 及更早原样保留。",
+  "updatedAt": "2027-01-01",
   "entries": [
+    {
+      "id": "release-0.4-53",
+      "applicableVersion": "0.4-53 0.12-1 GET /display-modes 全量显示模式枚举 + 会话帧率四条规则①②③④",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 311932678,
+      "sha256": "6BE62EB9440250032E809F50978C017260A69F4E5F840D40943D7EB33F98FD12",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.4-53",
+        "versionStamp": "2026.1230.200041.23cc05cd（构建 configure 时 HEAD 23cc05cd，0.12-1 提交 dd72860 后未重跑 configure；勿用版本串识别内核）",
+        "commit": "dd7286028d2a0bc1597d23473824b825cfb8ddcf",
+        "commitRepo": "Sunshine-Foundation（sml-base：0.12-1 GET /display-modes 全量显示模式枚举 + 会话帧率四条规则，Ninja/UCRT64 Release）",
+        "builtAt": "2027-01-01 14:24:45",
+        "copiedIntoRepo": "2027-01-01 17:27"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；相对 release-0.4-52 一条提交 dd7286028d2a0bc1597d23473824b825cfb8ddcf：src/nvhttp.cpp 注册 ^/display-modes$ GET → display_control::get_display_modes（src/nvhttp/display_control.cpp/.h）；src/display_device/display_device.h 新增 display_mode_hz_t/display_mode_list_t/enumerate_display_modes/max_refresh_rate_for_mode/max_refresh_rate_for_current_mode，Windows 实现在 src/platform/windows/display_device/device_modes.cpp 与 settings.cpp（EnumDisplaySettingsExW），linux/macos 为同签名空实现；src/rtsp.cpp 会话建立时与 src/stream.cpp 动态改帧率时命中规则③（请求帧率高于显示当前模式最高刷新率 → 截断到该上限，只改码流帧率不动显示模式，记 [FPS-RULE] rule=3_above_display_max）。未动 /displays 已有字段与路由、/api/config、配对、鉴权、VDD、音频、光标通道、管理面、外壳、安装器。"
+      },
+      "evidence": "与 D:\\dev_fork\\Sunshine-Foundation 在 dd7286028d2a0bc1597d23473824b825cfb8ddcf 的 build\\sunshine.exe 同 size 同 SHA256（311,932,678 / 6BE62EB9…3F98FD12）；安装包内取出的 sunshine.exe 同 size 同 SHA256，见 docs/0.12-evidence/card5/（README 与哈希清单）。"
+    },
     {
       "id": "release-0.4-52",
       "applicableVersion": "0.4-52 光标合成区分位（0x5509 flags 0x04）+ /displays current_mode.max_fps",
