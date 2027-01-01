@@ -3074,15 +3074,15 @@ async function reconnectSession(key, payload = {}, opts = {}) {
 }
 
 /* ---------- 0.2-14：界面缩放 = 整体放大窗口 ----------
- * 以前渲染层用 CSS zoom：容器还是 1200×806，元素被放大，175% 时 1200px 里塞 2100px 的内容，必然挤压竖排。
+ * 以前渲染层用 CSS zoom：容器还是 1200×800，元素被放大，175% 时 1200px 里塞 2100px 的内容，必然挤压竖排。
  * 现在页面只报百分比，主进程按下面两步做：
  *   1. webContents.setZoomFactor(v/100)  —— 一个 CSS 像素变成 v% 个物理像素
- *   2. setContentSize(1200×806 同比放大) —— 客户区一起变大，CSS 视口仍是 1200×806
+ *   2. setContentSize(1200×800 同比放大) —— 客户区一起变大，CSS 视口仍是 1200×800
  * 两步一起做，布局宽度不变、字号图标等比变大，等于整扇窗口放大。
  * 尺寸两个维度各自钳到窗口所在屏的工作区：宽超钳宽、高超钳高，不按比例硬缩。
  * 只在启动、松手改档、窗口跨屏时各调一次，不轮询、不加定时器。 */
 const UI_BASE_W = 1200;          // 100% 时的客户区宽度（DIP）
-const UI_BASE_H = 806;           // 100% 时的客户区高度（DIP）
+const UI_BASE_H = 800;           // 100% 时的客户区高度（DIP）
 const UI_SCALE_MIN = 100;
 const UI_SCALE_MAX = 175;
 
@@ -3092,7 +3092,7 @@ function clampUiScale(value) {
   return Math.max(UI_SCALE_MIN, Math.min(UI_SCALE_MAX, n));
 }
 
-/** 100% 的 1200×806 同比放大 → 再分别钳到该屏工作区
+/** 100% 的 1200×800 同比放大 → 再分别钳到该屏工作区
  *  0.2-15：把「钳过没有」一并带出去——界面拿它判断这一档本屏放不放得下。
  *  idealW/H 是未钳的理论尺寸，clampedW/H 为 true 表示这一维被工作区压过。 */
 function uiSizeFor(scale, display) {
@@ -3184,7 +3184,7 @@ function applyUiScale(value, reason = '', ctx = mainCtx) {
   const display = screen.getDisplayMatching(win.getBounds());
   c.uiScaleDisplayId = display ? display.id : null;
 
-  // 1) 先改缩放比：CSS 视口 = 客户区 / 缩放比，所以下面按比例放大客户区后视口仍是 1200×806
+  // 1) 先改缩放比：CSS 视口 = 客户区 / 缩放比，所以下面按比例放大客户区后视口仍是 1200×800
   if (win.webContents && !win.webContents.isDestroyed()) {
     win.webContents.setZoomFactor(scale / 100);
   }
