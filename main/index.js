@@ -1290,6 +1290,11 @@ const RECONNECT_READY_TIMEOUT_MS = 20000; // 单次尝试等首帧/协商的上�
    就判本机解码不可用。只认首帧，不拿「连接建立」当成功。 */
 const AV1_FIRST_FRAME_MS = 5000;
 const reconnectJobs = new Map(); // key -> { key, cancelled, timer, attempt, reason, inFlight, readyTimer, readyReject }
+/* 0.11-F 卡7：标签已被关掉（unmount）/用户点了取消重连的 key。只要 key 在这个集合里，
+ * startAutoReconnect 一律不再起新任务——否则在飞的那次尝试挂起来的进程、或还没退干净的旧进程
+ * 上报的 termCode，会在关标签之后重新拉起一个「界面里没有标签」的幽灵会话占着主机。
+ * 只有显式 render:mount（重新开标签）或手动 render:reconnect 才会把这个 key 放出来。 */
+const reconnectClosedKeys = new Set();
 const lastOptsByKey = new Map(); // key -> 最近一次挂载参数（会话被摘掉后重连仍有参数可用）
 
 /** 主进程主动停会话的原因 → sess.stopReason。只有 'reconnect' 是重连流程自己停旧路，
@@ -2391,30 +2396,168 @@ let renderExit = Promise.resolve(); // resolves once the running smcore(s) have 
    多设备并行下它是跨会话共用的：A 路重连时若没有自己的 key 记录，会拿 B 路的 host/opts 去挂。
    已删掉，重连参数一律按会话 key 从 sess.opts / lastOptsByKey 取（两张表本来就按 key 存）。 */
 
-/** 让主机把上一次的会话放掉（smcore --release），否则下一次挂载会撞 BUSY。 */
-function releaseHost(host, timeoutMs = 10000) {
+/* ---------- 0.11-F 卡7：同主机多会话互不牵连（/cancel 隔离） ----------
+ * 主机 /cancel 是「整机取消应用」：主机侧 nvhttp cancel() 不读 uniqueid，直接
+ * stream::session::request_global_cancel("Global app cancel") → 停掉该主机上所有串流会话
+ * （主机日志 "Global app cancel accepted; stopping all streaming sessions"；证据见
+ * docs/0.11-evidence/card7/README.md）。所以 /cancel 只允许在这台主机上本客户端已经没有任何
+ * 会话（计数归零）时发；计数 >0 时只做本会话 teardown，绝不发 /cancel。
+ * 会话收尾由 core 自己看 --no-cancel-on-exit（主进程拉起的每一路都带），/cancel 统一由主进程按
+ * 计数发：smcore --release 子进程（stdout 逐行收进 render 日志留证）。
+ * 计数口径：sessions 里按会话记录的 host（sess.opts.host）聚合——隐藏中的、拖出窗口的会话都在
+ * sessions 里；再把「重连中」（reconnectJobs 里、旧会话已摘表新会话未挂上）和「挂载中」（doMount
+ * 正在跑、还没 sessions.set）的同主机会话算进去。不按 key 前缀猜主机。 */
+
+/** 会话记录的 host（sess.opts.host）；没有记录返回空串。 */
+function sessionHostOf(s) {
+  return String((s && s.opts && s.opts.host) || '').trim();
+}
+
+const mountingHostByKey = new Map();   // key -> { host }：doMount 进行中、还没 sessions.set 的挂载
+const hostReleaseTimers = new Map();   // host -> timer：计数归零后合并 120ms 再发，批量关只发一次
+const hostReleaseChains = new Map();   // host -> Promise：同一主机上的 --release 串行，不并发发两次
+
+/** 这台主机上本客户端还有几路会话（excludeKey = 把这一路自己排除掉）。 */
+function hostSessionCount(host, excludeKey) {
+  const h = String(host || '').trim();
+  if (!h) return 0;
+  const seen = new Set();
+  let n = 0;
+  for (const [k, s] of sessions) {
+    if (excludeKey && k === excludeKey) continue;
+    if (sessionHostOf(s) === h) { n += 1; seen.add(k); }
+  }
+  for (const k of reconnectJobs.keys()) {
+    if (excludeKey && k === excludeKey) continue;
+    if (seen.has(k) || sessions.has(k)) continue;
+    const o = lastOptsByKey.get(k);
+    if (o && String(o.host || '').trim() === h) { n += 1; seen.add(k); }
+  }
+  for (const [k, m] of mountingHostByKey) {
+    if (excludeKey && k === excludeKey) continue;
+    if (seen.has(k) || sessions.has(k)) continue;
+    if (m && m.host === h) { n += 1; seen.add(k); }
+  }
+  return n;
+}
+
+/** 真发一次 /cancel（smcore --release），同一主机串行；执行前再判一次计数（排队期间可能又挂上了新会话）。 */
+function releaseHostNow(host, why = '', excludeKey = null) {
+  const h = String(host || '').trim();
+  if (!h) return Promise.resolve(false);
+  const prev = hostReleaseChains.get(h) || Promise.resolve(false);
+  const p = prev.catch(() => false).then(async () => {
+    const n = hostSessionCount(h, excludeKey);
+    if (n > 0) {
+      writeRenderLog(`[CANCEL] skip host=${h} why=${why || '-'} count=${n} exclude=${excludeKey || '-'} -> 同主机还有 ${n} 路：只做本会话 teardown，不发整机取消`);
+      appLog('INFO', `[SMLCancel] skip host=${h} why=${why || '-'} count=${n}`);
+      return false;
+    }
+    const ok = await releaseHost(h, 10000, why || '-');
+    writeRenderLog(`[CANCEL] sent host=${h} why=${why || '-'} count=0 result=${ok ? 'ok' : 'fail'}`);
+    appLog('INFO', `[SMLCancel] sent host=${h} why=${why || '-'} result=${ok ? 'ok' : 'fail'}`);
+    return ok;
+  });
+  hostReleaseChains.set(h, p);
+  p.catch(() => {}).then(() => { if (hostReleaseChains.get(h) === p) hostReleaseChains.delete(h); });
+  return p;
+}
+
+/** 某一路会话离开 sessions 之后调用：同主机计数归零 → 合并 120ms 发一次 /cancel；还有别的会话 → 只记一行不发。 */
+function maybeReleaseHost(host, key, why) {
+  const h = String(host || '').trim();
+  if (!h) return;
+  const n = hostSessionCount(h, key);
+  if (n > 0) {
+    writeRenderLog(`[CANCEL] skip host=${h} key=${key} why=${why} count=${n} -> 同主机还有 ${n} 路：只做本会话 teardown，不发整机取消`);
+    appLog('INFO', `[SMLCancel] skip host=${h} key=${key} why=${why} count=${n}`);
+    return;
+  }
+  if (hostReleaseTimers.has(h)) return;   // 同一拍里的多次触发合并成一次
+  const t = setTimeout(() => {
+    hostReleaseTimers.delete(h);
+    releaseHostNow(h, why, null).catch(() => {});
+  }, 120);
+  t.unref?.();
+  hostReleaseTimers.set(h, t);
+  writeRenderLog(`[CANCEL] armed host=${h} key=${key} why=${why} count=0 delay=120ms`);
+}
+
+/** 显式等待版（重连 / 重挂 / 撞忙重试前用）：计数归零才立刻发一次 /cancel 并等它跑完；
+ *  同主机还有别的会话 → 立刻返回 issued=false，只靠本会话 teardown + waitHostFree 应对 BUSY。 */
+async function releaseHostIfIdle(host, key, why) {
+  const h = String(host || '').trim();
+  if (!h) return { issued: false, count: 0, ok: false };
+  if (hostReleaseTimers.has(h)) { clearTimeout(hostReleaseTimers.get(h)); hostReleaseTimers.delete(h); }
+  const n = hostSessionCount(h, key);
+  if (n > 0) {
+    writeRenderLog(`[CANCEL] skip host=${h} key=${key} why=${why} count=${n} -> 同主机还有 ${n} 路：只做本会话 teardown，不发整机取消`);
+    appLog('INFO', `[SMLCancel] skip host=${h} key=${key} why=${why} count=${n}`);
+    return { issued: false, count: n, ok: false };
+  }
+  const ok = await releaseHostNow(h, why, key);
+  return { issued: true, count: 0, ok };
+}
+
+/** 退出收尾：把挂了定时器还没发的 /cancel 立刻发掉并等待完成（计数仍按实时 sessions 判）。 */
+function flushHostReleases(why = 'quit') {
+  const jobs = [];
+  for (const [h, t] of [...hostReleaseTimers]) {
+    clearTimeout(t);
+    hostReleaseTimers.delete(h);
+    jobs.push(releaseHostNow(h, why, null).catch(() => false));
+  }
+  for (const [, p] of [...hostReleaseChains]) {
+    jobs.push(Promise.resolve(p).catch(() => false));
+  }
+  return Promise.all(jobs);
+}
+
+/** 让主机把上一次的会话放掉（smcore --release → 主机 /cancel），否则下一次挂载会撞 BUSY。
+ *  0.11-F 卡7：只允许由计数归零的路径（releaseHostNow）调用；stdout 逐行收进 render 日志留证。 */
+function releaseHost(host, timeoutMs = 10000, why = '-') {
   return new Promise((resolve) => {
     if (!host || !fs.existsSync(STREAM_EXE)) return resolve(false);
     let done = false;
+    let buf = '';
+    let tail = '';
     const finish = (ok) => {
       if (done) return;
       done = true;
       resolve(ok);
     };
+    const take = (d) => {
+      buf += d.toString('utf8');
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).replace(/\r$/, '');
+        buf = buf.slice(nl + 1);
+        // /cancel 原文与释放结果逐行落 render 日志（验收 4 要日志行原文）
+        if (/\/cancel|释放|结果|主机已/.test(line)) writeRenderLog(`release(${host}) why=${why} | ${line}`);
+        tail = (tail + '\n' + line).slice(-600);
+      }
+      if (buf.length > 4096) buf = buf.slice(-1024);
+    };
     let p;
     try {
-      p = spawn(STREAM_EXE, ['--host', host, '--release'], { stdio: 'ignore', windowsHide: true });
+      p = spawn(STREAM_EXE, ['--host', host, '--release'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     } catch {
       return resolve(false);
     }
+    try { p.stdout.on('data', take); p.stderr.on('data', take); } catch { /* ignore */ }
     p.on('error', () => finish(false));
-    p.on('exit', (code) => finish(code === 0));
+    p.on('exit', (code) => {
+      if (buf.trim()) writeRenderLog(`release(${host}) why=${why} | ${buf.trim()}`);
+      writeRenderLog(`release(${host}) why=${why} exit=${code} tail=${tail.replace(/\s+/g, ' ').trim().slice(-300)}`);
+      finish(code === 0);
+    });
     setTimeout(() => {
       try {
         p.kill();
       } catch {
         /* 已经退了 */
       }
+      writeRenderLog(`release(${host}) why=${why} timeout=${timeoutMs}ms`);
       finish(false);
     }, timeoutMs);
   });
@@ -2517,6 +2660,8 @@ function stopSession(key, reason, graceMs = 6000) {
   recordBwHistory(s);
   sessions.delete(key);
   audioChannelLeave(s);   // 0.11-E 卡6：从设备级音频通道摘掉（该设备最后一个会话才 close）
+  // 0.11-F 卡7：这一路摘表后再看同主机计数——还有别的会话就只 teardown，计数归零才（合并 120ms）发一次 /cancel
+  maybeReleaseHost(sessionHostOf(s), key, `stop:${reason}`);
   // 0.10 卡9：没有活动会话（没有 core 上报 FG 行）时退回 Electron 焦点判据
   if (sessions.size === 0) resetTopmostFgFact();
   if (s.statusTimer) clearInterval(s.statusTimer);
@@ -2565,7 +2710,10 @@ function stopAllSessions(reason, graceMs = 6000, ctx = null) {
     return !!s && s.ctx === ctx;
   });
   if (!keys.length) return renderExit;
-  renderExit = Promise.all(keys.map((k) => stopSession(k, reason, graceMs))).then(() => undefined);
+  // 0.11-F 卡7：退出收尾等最后一路核退出后，把按计数挂起的 /cancel 发完再结束（最多 QUIT_GRACE_MS 兜底）。
+  renderExit = Promise.all(keys.map((k) => stopSession(k, reason, graceMs)))
+    .then(() => flushHostReleases(`quit:${reason || 'quit'}`))
+    .then(() => undefined);
   return renderExit;
 }
 
@@ -2730,6 +2878,11 @@ function handleUnexpectedExit(key, sess, code, logTail) {
 /** 自动重连调度：2s → 5s → 10s，最多 3 次；setTimeout + cancelled 标记。 */
 function startAutoReconnect(key, reason) {
   if (reconnectJobs.has(key)) return;
+  if (reconnectClosedKeys.has(key)) {
+    // 0.11-F 卡7：这一路标签已经关了/用户取消过重连，不允许再自动起任务
+    writeRenderLog(`auto-reconnect(${key}) 跳过 reason=${reason}：该路已关闭（reconnectClosedKeys）`);
+    return;
+  }
   const job = {
     key, cancelled: false, timer: null, attempt: 0, reason,
     inFlight: false, readyTimer: null, cancelWait: null
@@ -2831,7 +2984,11 @@ async function reconnectSession(key, payload = {}, opts = {}) {
   const host = mountOpts.host || process.env.SML_STREAM_HOST || '';
   // 重连前确认旧 smcore 真的退出（stopSession 等 exit），否则会有两个进程连同一台主机。
   if (sess) await stopSession(key, 'reconnect');
-  const freed = await releaseHost(host);
+  // 0.11-F 卡7：只有这台主机上本客户端计数归零才发 /cancel（smcore --release）；
+  // 同主机还有别的会话（隐藏/重连中/拖出窗口）时绝不 /cancel，只做本会话 teardown。
+  const rel = await releaseHostIfIdle(host, key, 'reconnect');
+  const freed = rel.issued ? rel.ok : false;
+  const otherN = rel.issued ? 0 : rel.count;
   /* 0.3-06l-BUSY：release 已经放过了，这里补的是「时机」——
      release 返回 ok 不等于主机那头的应用状态已经回落，立刻 /launch 会拿到「还有应用没结束」。
      只在「自己刚弄掉 core」的 30 s 窗口内多等一步主机 FREE；/cancel 再忙也只补放一次，不循环。 */
@@ -2843,10 +3000,14 @@ async function reconnectSession(key, payload = {}, opts = {}) {
        主机那头把应用状态落回去还要时间；release 失败（freed=false）就更要等。 */
     const w1 = await waitHostFree(host, HOST_FREE_WAIT_MS);
     settle = w1.state;
-    if (!w1.free && !w1.offline) {
-      // 主机能应答但还没回落（BUSY / 状态不明）：补放一次，不循环
+    if (!w1.free && !w1.offline && otherN > 0) {
+      /* 0.11-F 卡7：同主机还有别的会话——主机 BUSY 是那一路在串流，不是本路没收干净。
+         不许为了自己重连再去 /cancel；也不白等第二轮，直接进 mount（多路 /launch 挂到已在跑的应用上）。 */
+      settle = `${w1.state}(other-sessions=${otherN},no-cancel)`;
+    } else if (!w1.free && !w1.offline) {
+      // 计数归零时补放一次 /cancel，不循环
       cancelRetry = 1;
-      const again = await releaseHost(host);
+      const again = await releaseHostNow(host, 'reconnect-retry', key);
       const w2 = await waitHostFree(host, HOST_FREE_WAIT_MS);
       settle = `${w2.state}${again ? '' : ' release-failed'}`;
     } else if (!w1.free && w1.offline) {
@@ -2854,7 +3015,7 @@ async function reconnectSession(key, payload = {}, opts = {}) {
     }
     appLog('INFO', `[SMLBusy] settle key=${key} state=${settle} cancelRetry=${cancelRetry} freed=${freed} waited_ms=${w1.waitedMs}`);
   }
-  writeRenderLog(`reconnect(${key}) manual=${manual} release(${host})=${freed} settle=${settle} slot=${JSON.stringify(mountOpts.slot)}`);
+  writeRenderLog(`reconnect(${key}) manual=${manual} release(${host})=${freed} cancel=${rel.issued ? 'sent' : ('skipped(other=' + rel.count + ')')} settle=${settle} slot=${JSON.stringify(mountOpts.slot)}`);
   if (!sess && !lastOptsByKey.has(key)) {
     return { ok: false, error: '没有上一次的挂载参数' };
   }
@@ -3985,6 +4146,7 @@ function registerIpc() {
     if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
     const rawKey = opts.key || 'default';
     const o = { ...opts, key: skey(ctx, rawKey), rawKey };
+    reconnectClosedKeys.delete(o.key); // 0.11-F 卡7：显式重新挂载这一路，解除关标签时的封锁
     return doMount(o);
   });
 
@@ -4151,6 +4313,7 @@ function registerIpc() {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
     const key = skey(ctx, (payload && payload.key) || 'default');
+    reconnectClosedKeys.delete(key); // 0.11-F 卡7：用户手动重连=显式要重来，解除关标签时的封锁
     return reconnectSession(key, payload, { manual: true });
   });
 
@@ -4159,10 +4322,24 @@ function registerIpc() {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false };
     const key = skey(ctx, (payload && payload.key) || 'default');
-    return { ok: cancelAutoReconnect(key) };
+    const was = cancelAutoReconnect(key);
+    if (was) reconnectClosedKeys.add(key); // 0.11-F 卡7：点了取消就封住这一路，别再被残留信号重新拉起
+    return { ok: was };
   });
 
+  /** 0.11-F 卡7：挂载期间登记「这一路正在挂」（还没 sessions.set），hostSessionCount 会把它算上。 */
   async function doMount(opts = {}, attempt = 0) {
+    const mk = opts.key || 'default';
+    const token = { host: String(opts.host || process.env.SML_STREAM_HOST || '').trim() };
+    mountingHostByKey.set(mk, token);
+    try {
+      return await doMountBody(opts, attempt);
+    } finally {
+      if (mountingHostByKey.get(mk) === token) mountingHostByKey.delete(mk);
+    }
+  }
+
+  async function doMountBody(opts = {}, attempt = 0) {
     const key = opts.key || 'default';
     const ctx = ctxOfKey(key);
     if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
@@ -4178,7 +4355,7 @@ function registerIpc() {
     }
 
     // 同一个 key 重复挂载才需要等上一路收尾；别的 key 各自独立，互不影响（多屏并行靠这个）。
-    lastOptsByKey.set(key, { ...opts }); // 0.2-04：会话被摘掉后自动/手动重连仍有参数可用
+    lastOptsByKey.set(key, { ...opts, host: String(host || '').trim() }); // 0.2-04：会话被摘掉后自动/手动重连仍有参数可用（0.11-F：host 统一记成去空格字符串，供同主机计数用）
     await stopSession(key, 'remount');
     /* 0.11-B 卡3：同一宿主里其它标签的会话不再停掉——看不见的那一路只隐藏（渲染层下发 rect 0x0 + 该路 /bitrate 压到最低档），
        smcore 进程留着，切回才能不重新握手、立刻回原位。这里只停同 key 的旧会话（上面那行 stopSession）。 */
@@ -4538,6 +4715,10 @@ function registerIpc() {
       writeRenderLog(`HOTKEY key-release="${keyReleaseVal}" key-stop="${keyStopVal}"`);
     }
 
+    // 0.11-F 卡7：本会话收尾不发 /cancel（主机 /cancel 是整机取消，同主机还有会话时会一起踢掉）。
+    // /cancel 由主进程按「同主机活动会话计数」统一发：smcore --release（见 releaseHostNow / maybeReleaseHost）。
+    args.push('--no-cancel-on-exit');
+
     const logPath = sessionLogPath(key);
     // 安装版的日志目录在 userData 下，第一次跑还不存在
     try {
@@ -4592,7 +4773,7 @@ function registerIpc() {
       audioJoinAt: Date.now(),
       audioSinkApplied: null,
       audioLeft: false,
-      opts: { ...opts, devId: audioDevId, bitrate: bitrate || opts.bitrate, noAudio, share }
+      opts: { ...opts, host: String(host || '').trim(), devId: audioDevId, bitrate: bitrate || opts.bitrate, noAudio, share }
     };
     sess.readyPromise = new Promise((resolve, reject) => {
       sess.readyResolve = resolve;
@@ -4754,7 +4935,8 @@ function registerIpc() {
             writeRenderLog(`mount(${key}) 撞上主机未回落，release 后重试一次`);
             setTimeout(async () => {
               await stopSession(key, 'host busy retry');
-              await releaseHost(host);
+              // 0.11-F 卡7：撞忙重试也只看同主机计数——计数归零才发 /cancel；还有别的会话只重挂，绝不 /cancel
+              await releaseHostIfIdle(host, key, 'busy-retry');
               await doMount({ ...opts, key }, attempt + 1);
             }, 400);
           } else if (hostAlive(sess.ctx)) {
@@ -4792,6 +4974,7 @@ function registerIpc() {
           sess.stopReason = sess.stopReason || stopReasonFor('user-stopfkey');
           sessions.delete(key);
           audioChannelLeave(sess);   // 0.11-E 卡6：用户主动停流同样从设备级音频通道摘掉
+          maybeReleaseHost(sessionHostOf(sess), key, 'exit:user-stop');   // 0.11-F 卡7：同主机计数归零才发 /cancel
           if (sess.statusTimer) clearInterval(sess.statusTimer);
           if (sess.av1Timer) { clearTimeout(sess.av1Timer); sess.av1Timer = null; }
           if (sess.readyReject) { try { sess.readyReject(new Error('user-stop')); } catch { /* ignore */ } }
@@ -4805,6 +4988,7 @@ function registerIpc() {
       if (!sess.stopReason && (signal || code !== 0)) markSelfCoreDown(`exit:${signal || code}`, key);
       sessions.delete(key);
       audioChannelLeave(sess);   // 0.11-E 卡6：掉线/意外退出从设备级音频通道摘掉（重连回来的会话重新 join 并继承 muted）
+      maybeReleaseHost(sessionHostOf(sess), key, `exit:${signal || code}`);   // 0.11-F 卡7：同主机计数归零才发 /cancel
       // 0.10 卡9：最后一个会话退出后清掉 FG 事实，避免无 core 时报错的前台 HWND 残留
       if (sessions.size === 0) resetTopmostFgFact();
       recordBwHistory(sess); // 0.3-02b T02：成功会话才落历史（内部判 readySeen + vstats）
@@ -4939,12 +5123,16 @@ function registerIpc() {
        主机断开后要异步还原显示设备/采集，紧接着 /displays 会短暂失败，导致新会话误报「所选显示器不在列表」。 */
     if (sessions.has(key)) {
       await stopSession(key, 'remount');
-      const freed = host ? await releaseHost(host) : false;
+      // 0.11-F 卡7：计数归零才发 /cancel；同主机还有别的会话时只 teardown + 直接重挂（主机 BUSY 是那一路在串流）
+      const rel = host ? await releaseHostIfIdle(host, key, 'remount') : { issued: false, count: 0, ok: false };
+      const freed = rel.issued ? rel.ok : false;
       let settle = '-';
-      if (host) {
+      if (host && rel.issued) {
         const w = await waitHostFree(host, 4000);
         settle = w.state || '-';
         if (!w.free) await new Promise((r) => setTimeout(r, 300));
+      } else if (host) {
+        settle = `skip(other-sessions=${rel.count},no-cancel)`;
       }
       writeQ(`${base} via=${via} settle state=${settle} freed=${freed} old_exited=1`);
     }
@@ -5212,6 +5400,8 @@ function registerIpc() {
     }
     // 0.2-04：关标签/切标签先取消这一路的自动重连计时器，再停进程（stopReason=user，不触发重连）。
     cancelAutoReconnect(key);
+    // 0.11-F 卡7：关标签是终态——封住这一路 key 的自动重连，别让在飞尝试/残留进程再拉起幽灵会话
+    reconnectClosedKeys.add(key);
     await stopSession(key, 'unmount');
     return { ok: true, remain: sessions.size };
   });

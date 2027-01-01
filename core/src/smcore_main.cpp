@@ -66,6 +66,11 @@ static long long NowUs() {
                std::chrono::steady_clock::now() - g_t0).count();
 }
 static std::atomic<bool> g_quit{false};
+/* 0.11-F 卡7：--no-cancel-on-exit。主机 /cancel 是「整机取消应用」（不认 uniqueid，会把该主机上
+   所有串流会话一起停掉）。Electron 主进程拉起本进程时总是带上它：本会话收尾只做自己的 teardown
+   （LiStopConnection），不发 /cancel；由主进程按「同主机活动会话计数」决定——计数归零时主进程单独
+   跑 `smcore --release` 发一次 /cancel。不带这个参数（手工/脚本直跑）保持老行为，收尾自己发 /cancel。 */
+static bool g_noCancelOnExit = false;
 /* 0.10 卡9：前台窗口 HWND 变化上报线程。主进程据此判断「当前前台是不是本进程的 Electron 窗口」，
    不再把 BrowserWindow.getFocusedWindow() 返回 null 当成「切到别人家了」（全屏串流中 null 是常态）。
    只在 HWND 变化时打一行 `FG hwnd=0x........`，不刷屏；查询节拍 10ms（要求 ≤200ms）。 */
@@ -1777,7 +1782,8 @@ static LRESULT CALLBACK PictureWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 //   lock / unlock          enter / leave relative (captured) mode -- 任务 5 的"点卡片"会发这里
 //   watch 0 / watch 1      0.2-11 仅观看：1 = 一个输入包都不发（画面照收）
 //   audiosink 0 / 1        0.11-E 卡6：本机扬声器出声开关（0=仍解码但不输出，实时生效，不重连）
-//   quit                   stop and tear down (host gets /cancel)
+//   quit                   stop and tear down (0.11-F 卡7：Electron 主进程拉起的会话带 --no-cancel-on-exit，
+//                          这里只停本会话、不发 /cancel；/cancel 由主进程按同主机活动会话计数归零后统一发)
 // EOF means the parent is gone -> same as quit.
 static void IpcReader(sml::EmbedHost* embed) {
     std::string line;
@@ -4192,6 +4198,12 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
     if (g_sessLost.load()) {
         std::printf("会话已判断开，跳过 /cancel（网络不可用，主机侧会自行释放）\n");
         std::fflush(stdout);
+    } else if (g_noCancelOnExit) {
+        // 0.11-F 卡7：--no-cancel-on-exit。主机 /cancel 是整机取消（不认 uniqueid），同主机还有别的
+        // 会话时发它会把那一路一起踢掉。本会话只 teardown；/cancel 由主进程在这台主机计数归零后
+        // 单独跑 `smcore --release` 发一次（任何路径都不在这里漏发）。
+        std::printf("本会话收尾：不发 /cancel（--no-cancel-on-exit；同主机会话计数归零后由主进程统一发）\n");
+        std::fflush(stdout);
     } else {
         std::printf("通知主机结束应用 (/cancel) ...\n");
         if (!QuitApp(host, si.httpsPort, uid, id, true, &auth)) {
@@ -4477,6 +4489,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--gen-identity")) genIdentity = true;
         else if (!std::strcmp(a, "--connect-timeout")) connectTimeoutMs = std::atoi(next().c_str());
         else if (!std::strcmp(a, "--release")) releaseMode = true;   // 只放应用，不解除配对
+        else if (!std::strcmp(a, "--no-cancel-on-exit")) g_noCancelOnExit = true;  // 0.11-F 卡7：收尾不发 /cancel（主进程按同主机计数统一发）
         else if (!std::strcmp(a, "--device-name")) deviceName = next();
         else if (!std::strcmp(a, "--state")) statePath = next();
         else if (!std::strcmp(a, "--log")) logPath = next();
@@ -4498,7 +4511,8 @@ int main(int argc, char** argv) {
                         "                 [--fps 60] [--bitrate 20000] [--bitrate-video] [--appid N] [--seconds 0]\n"
                         "                 [--pair-timeout 120] [--device-name NAME] [--state <sunshine_state.json>]\n"
                         "                 [--packet-size N] [--no-mtu-probe] [--child-of 0xHWND] [--slot-rect x,y,w,h]\n"
-                        "                 [--selftest] [--cancel] [--pair] [--gen-identity] [--connect-timeout 5000] [--replay file.264] [--replay-drop N] [--dump-back dir]\n"
+                        "                 [--selftest] [--cancel] [--release] [--no-cancel-on-exit] [--pair] [--gen-identity] [--connect-timeout 5000] [--replay file.264] [--replay-drop N] [--dump-back dir]\n"
+                        "  --no-cancel-on-exit  本会话收尾只做自己的 teardown，不发 /cancel（Electron 主进程按同主机会话计数归零后再发）\n"
                         "  --gen-identity  只确保本机有 client.crt（有则退 0 打印路径，无则生成），输出 SMLIDENTITY result=ok path=...\n"
                         "  --pair  只做配对（不串流、不需要 --child-of）。结果用一行 SMLPAIR result=... 和退出码表达：\n"
                         "          0 成功，10 连不上（IP/端口不通），11 主机没响应，12 PIN 不对，13 主机有未完成的配对，14 其它\n"

@@ -3869,6 +3869,13 @@ async function closeTabById(id){
   VIDEO.dead.delete(id);
   clearTabLinkState(id);
   if(VIDEO.sessions.has(id)) await videoUnmount(id);
+  else if(window.sunmoon && window.sunmoon.renderer && window.sunmoon.renderer.unmount){
+    /* 0.11-F 卡7：这一路已经不在会话表里（挂载失败 / 重连中 / 掉线未恢复）时关标签，
+       也必须通知主进程取消这一路的自动重连并停掉这一路——否则主进程还会把它重新挂起来，
+       变成界面上已经没有标签的幽灵会话（还占着同主机会话计数、挡住归零后的 /cancel）。 */
+    VIDEO.reconnecting.delete(id);
+    try{ await window.sunmoon.renderer.unmount({ why: 'closeTab', view: S.view, remote: !!S.remote, key: sessKeyOf(id) }); }catch(_){}
+  }
   S.tabs.splice(idx,1);
   if(S.active === id){
     S.remote = false; clearInterval(S.timerId);

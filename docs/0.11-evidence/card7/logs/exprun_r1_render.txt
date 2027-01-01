@@ -1,0 +1,72 @@
+2027-01-01T01:44:08.772Z [render] TOPMOST patrol start interval=500ms
+2027-01-01T01:44:15.445Z [render] TOPMOST verdict=ours trigger=focus:main host=main fg=main fgHwnd=n/a state=ours->ours menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+2027-01-01T01:44:15.547Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+2027-01-01T01:44:17.571Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+2027-01-01T01:44:17.572Z [render] mount(tab1) VDD capability state=ready capability_version=1 ok=true source=/displays.vdd host=192.168.31.178 mode=extend
+2027-01-01T01:44:17.573Z [render] TAGNAME key=tab1 kind=virtual no=- display_id=- host=192.168.31.178 displays_ok=1 count=1 order={5a4ae058-e393-5593-8f46-7d02e0010631}
+2027-01-01T01:44:17.574Z [render] MOUNT mode=extend useVdd=1 customScreenMode=4 display_id=- hdr=0
+2027-01-01T01:44:17.574Z [render] AUTOPICK key=192.168.31.178|2560x1440@60 hist=5078,5238,4911 recvEsKbps=5078 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+2027-01-01T01:44:17.575Z [render] CODEC mode=auto order=av1,hevc,h264 src=ui
+2027-01-01T01:44:17.575Z [render] CAPS cache pass fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 age=105s
+2027-01-01T01:44:17.576Z [render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+2027-01-01T01:44:17.596Z [render] AUDIOCH dev=dev_1798704562356_1 action=open owner=tab1 spk=1 sessions=1
+2027-01-01T01:44:17.597Z [render] INPUT prefs key=tab1 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+2027-01-01T01:44:17.598Z [render] mount(tab1) hwnd=0x850DE2 slot={"x":0,"y":134,"w":1200,"h":672} pid=23840
+2027-01-01T01:44:17.599Z [render] args(tab1)=--host 192.168.31.178 --pin 1234 --child-of 0x850DE2 --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 60 --use-vdd 1 --custom-screen-mode 4 --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 105 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q --no-cancel-on-exit
+2027-01-01T01:44:17.612Z [render] TOPMOST verdict=ours trigger=fg host=main fg=main fgHwnd=0x850DE2 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+2027-01-01T01:44:17.725Z [render] QUALITY apply key=tab1 type=bps old=10000 new=2000 source=sesshide priority=- via=bitrate_api result=fail kbps=2000 clientname="A" http=200 xml=404 root.bitrate=0 old_pid=23840 session_kept=1 fallback=none reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli note=会话内改码率失败，保持原码率，未重连
+2027-01-01T01:44:17.726Z [render] SESSHIDE key=tab1 action=hide bps=2000 prev=10000 hidden=1 clientname="A" api=fail reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli
+2027-01-01T01:44:17.728Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+2027-01-01T01:44:17.728Z [render] mount(tab2) DISPLAY target source=/displays device_id={5a4ae058-e393-5593-8f46-7d02e0010631} display=\\.\DISPLAY1 is_primary=1 mode=physical
+2027-01-01T01:44:17.728Z [render] TAGNAME key=tab2 kind=display no=1 display_id={5a4ae058-e393-5593-8f46-7d02e0010631} host=192.168.31.178 displays_ok=1 count=1 order={5a4ae058-e393-5593-8f46-7d02e0010631}
+2027-01-01T01:44:17.729Z [render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={5a4ae058-e393-5593-8f46-7d02e0010631} hdr=0
+2027-01-01T01:44:17.729Z [render] AUTOPICK key=192.168.31.178|2560x1440@60 hist=5078,5238,4911 recvEsKbps=5078 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+2027-01-01T01:44:17.730Z [render] CODEC mode=auto order=av1,hevc,h264 src=ui
+2027-01-01T01:44:17.730Z [render] CAPS cache pass fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 age=105s
+2027-01-01T01:44:17.731Z [render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+2027-01-01T01:44:17.750Z [render] AUDIOCH dev=dev_1798704562356_1 action=route from=tab1 to=tab2
+2027-01-01T01:44:17.751Z [render] AUDIOCH dev=dev_1798704562356_1 action=join owner=tab2 spk=1 sessions=2
+2027-01-01T01:44:17.752Z [render] INPUT prefs key=tab2 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+2027-01-01T01:44:17.753Z [render] mount(tab2) hwnd=0x850DE2 slot={"x":0,"y":134,"w":1200,"h":672} pid=12564
+2027-01-01T01:44:17.753Z [render] args(tab2)=--host 192.168.31.178 --pin 1234 --child-of 0x850DE2 --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 60 --display-id {5a4ae058-e393-5593-8f46-7d02e0010631} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 105 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q --no-cancel-on-exit
+2027-01-01T01:44:18.704Z [render] PADS update count=0
+2027-01-01T01:44:19.217Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+2027-01-01T01:44:19.686Z [render] PADS update count=0
+2027-01-01T01:44:22.311Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+2027-01-01T01:44:25.411Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+2027-01-01T01:44:28.498Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+2027-01-01T01:44:28.608Z [render] auto-reconnect(tab1) 启动 reason=peer-lost
+2027-01-01T01:44:29.261Z [render] auto-reconnect(tab2) 启动 reason=peer-lost
+2027-01-01T01:44:29.609Z [render] self-core-down(stop:reconnect) key=tab1 window=30000ms
+2027-01-01T01:44:29.610Z [render] AUDIOCH dev=dev_1798704562356_1 action=leave owner=tab1 spk=1 sessions=1
+2027-01-01T01:44:29.611Z [render] [CANCEL] skip host=192.168.31.178 key=tab1 why=stop:reconnect count=1 -> 同主机还有 1 路：只做本会话 teardown，不发整机取消
+2027-01-01T01:44:29.612Z [render] stop(tab1) (reconnect) stopReason=reconnect pid=23840
+2027-01-01T01:44:29.617Z [render] PADS update count=0
+2027-01-01T01:44:29.825Z [render] exited(tab1) code=21 signal=null
+2027-01-01T01:44:29.826Z [render] [CANCEL] skip host=192.168.31.178 key=tab1 why=reconnect count=1 -> 同主机还有 1 路：只做本会话 teardown，不发整机取消
+2027-01-01T01:44:30.263Z [render] self-core-down(stop:reconnect) key=tab2 window=30000ms
+2027-01-01T01:44:30.263Z [render] AUDIOCH dev=dev_1798704562356_1 action=close owner=tab2 spk=0 sessions=0
+2027-01-01T01:44:30.264Z [render] [CANCEL] skip host=192.168.31.178 key=tab2 why=stop:reconnect count=1 -> 同主机还有 1 路：只做本会话 teardown，不发整机取消
+2027-01-01T01:44:30.265Z [render] stop(tab2) (reconnect) stopReason=reconnect pid=12564
+2027-01-01T01:44:30.270Z [render] PADS update count=0
+2027-01-01T01:44:30.437Z [render] reconnect(tab1) manual=false release(192.168.31.178)=false cancel=skipped(other=1) settle=SUNSHINE_SERVER_FREE slot={"x":0,"y":134,"w":1200,"h":672}
+2027-01-01T01:44:30.445Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+2027-01-01T01:44:30.445Z [render] mount(tab1) VDD capability state=ready capability_version=1 ok=true source=/displays.vdd host=192.168.31.178 mode=extend
+2027-01-01T01:44:30.446Z [render] TAGNAME key=tab1 kind=virtual no=- display_id=- host=192.168.31.178 displays_ok=1 count=1 order={5a4ae058-e393-5593-8f46-7d02e0010631}
+2027-01-01T01:44:30.446Z [render] MOUNT mode=extend useVdd=1 customScreenMode=4 display_id=- hdr=0
+2027-01-01T01:44:30.447Z [render] AUTOPICK skipped=reconnect_reuse key=tab1 bitrate=10000
+2027-01-01T01:44:30.447Z [render] CODEC mode=auto order=av1,hevc,h264 src=ui
+2027-01-01T01:44:30.447Z [render] CAPS cache pass fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 age=118s
+2027-01-01T01:44:30.448Z [render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+2027-01-01T01:44:30.467Z [render] AUDIOCH dev=dev_1798704562356_1 action=open owner=tab1 spk=1 sessions=1
+2027-01-01T01:44:30.468Z [render] INPUT prefs key=tab1 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+2027-01-01T01:44:30.469Z [render] mount(tab1) hwnd=0x850DE2 slot={"x":0,"y":134,"w":1200,"h":672} pid=32776
+2027-01-01T01:44:30.469Z [render] args(tab1)=--host 192.168.31.178 --pin 1234 --child-of 0x850DE2 --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 60 --use-vdd 1 --custom-screen-mode 4 --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 118 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q --no-cancel-on-exit
+2027-01-01T01:44:30.481Z [render] TOPMOST verdict=ours trigger=fg host=main fg=main fgHwnd=0x850DE2 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+2027-01-01T01:44:31.974Z [render] auto-reconnect(tab1) 成功 attempt=1
+2027-01-01T01:44:31.982Z [render] QUALITY apply key=tab1 type=bps old=10000 new=2000 source=sesshide priority=- via=bitrate_api result=fail kbps=2000 clientname="A" http=200 xml=404 root.bitrate=0 old_pid=32776 session_kept=1 fallback=none reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli note=会话内改码率失败，保持原码率，未重连
+2027-01-01T01:44:31.983Z [render] SESSHIDE key=tab1 action=rehide bps=2000 prev=10000 hidden=1 why=reconnect clientname="A" api=fail reason=rejected:<?xml version="1.0" encoding="utf-8"?> <root status_code="404" status_message="No active streaming session found for cli
+2027-01-01T01:44:32.009Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+2027-01-01T01:44:32.027Z [render] PADS update count=0
+2027-01-01T01:44:32.692Z [render] exited(tab2) code=21 signal=null
+2027-01-01T01:44:32.693Z [render] [CANCEL] skip host=192.168.31.178 key=tab2 why=reconnect count=1 -> 同主机还有 1 路：只做本会话 teardown，不发整机取消
