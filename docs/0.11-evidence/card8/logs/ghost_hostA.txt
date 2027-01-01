@@ -1,0 +1,24 @@
+A 主机（PC-20260803HECV）sunshine.log 关闭隐藏标签之后（主机本地时间比 FROSTIX 慢约 12.5 秒）
+FROSTIX 关闭 11:59:35.562 ↔ A 主机 11:59:23
+[2027-01-01 11:59:23.066]: Info: SmlControl: release [client=6F29AC87..., name="Frostix"]
+[2027-01-01 11:59:23.081]: Info: Local cursor mode disabled for session 16
+[2027-01-01 11:59:23.262]: Info: Cancel request from IP: 192.168.31.111, Port: 14870
+[2027-01-01 11:59:23.262]: Info: Global app cancel accepted; stopping all streaming sessions asynchronously
+[2027-01-01 11:59:23.262]: Info: Stopping streaming session 16 [client_uuid=6F29AC87-3F07-427A-89A3-9964C02551D9, reason=client_cancel]
+[2027-01-01 11:59:23.274]: Info: CLIENT DISCONNECTED
+[2027-01-01 11:59:23.318]: Info: Audio capture sampling loop ended (shutdown requested)
+[2027-01-01 11:59:23.324]: Info: ABR disabled for client "SunMoonLink-FROSTIX"
+[2027-01-01 11:59:23.354]: Info: state: post-write check ok
+[2027-01-01 11:59:23.435]: Info: Mouse mode set to: auto
+[2027-01-01 11:59:23.435]: Info: Gamepad mode set to: global
+[2027-01-01 11:59:23.437]: Info: Session lock check - Locked: false
+[2027-01-01 11:59:23.439]: Info: 正在恢复显示设备设置 (原因: 串流结束)
+[2027-01-01 11:59:23.445]: Info: Changing back the HDR states to:
+[2027-01-01 11:59:23.445]: Info: Changing back the display modes to:
+[2027-01-01 11:59:23.447]: Info: 显示设备配置已恢复
+[2027-01-01 11:59:23.447]: Info: Global app cancel cleanup finished
+截至 12:00:05 的日志再无 launch/session 建立行，只有 SMLTick 心跳；主机上没有无标签会话。
+
+TC572（I）主机：11:59–12:00 会话事件（release/Stopping/CLIENT DISCONNECTED/Cancel request/Launch/Updated bitrate）0 条；最近两条仍为
+[2027-01-01 11:27:32.093]: Info: Updated session total bitrate for client "SunMoonLink-FROSTIX": 10000 Kbps (including FEC)
+[2027-01-01 11:27:32.130]: Info: Applied video budget: total=10000 Kbps, encoder=7756 Kbps, FEC=20%

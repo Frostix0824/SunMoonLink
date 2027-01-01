@@ -1,0 +1,36 @@
+幽灵会话回归（关闭隐藏中的 A 标签后 30 秒观察）
+================================================
+关闭前（logs/ghost_before.txt）：localBefore=11:59:31.013，smcorePids=7160,16196 count=2，historyKeyCount=3，t07Len=39601
+main：tabs=[1]，sessions=[{key:'tab1',hidden:true}]，view=settings，remote=false
+host2：tabs=[1]，sessions=[{key:'tab1',hidden:false}]，view=settings，remote=true
+
+关闭：2027-01-01 11:59:35.562 FROSTIX 本地，main 页面 await closeTabById(1) → "closed"
+
+关闭后 3 秒：
+main：{"tabs":[],"sessions":[],"view":"settings","remote":false}
+host2：{"tabs":[1],"sessions":[{"key":"tab1","hidden":false}],"view":"settings","remote":true}
+smcore dev PIDs=16196 count=1
+history key 192.168.31.178|2560x1440@60 count=3（前后 3→3）
+t07 自偏移 39601 起新增：
+2027-01-01T03:59:35.684Z [render] AUTOPICK history-skip reason=hidden key=192.168.31.178|2560x1440@60
+2027-01-01T03:59:35.684Z [render] AUDIOCH dev=dev_1798704562356_1 action=close owner=tab1 spk=0 sessions=0
+2027-01-01T03:59:35.685Z [render] [CANCEL] armed host=192.168.31.178 key=tab1 why=stop:unmount count=0 delay=120ms
+2027-01-01T03:59:35.685Z [render] stop(tab1) (unmount) stopReason=user pid=7160
+2027-01-01T03:59:35.689Z [render] PADS update count=0
+2027-01-01T03:59:35.878Z [render] release(192.168.31.178) why=stop:unmount |   /cancel 第 1 次 -> status=200 cancel=1
+2027-01-01T03:59:35.878Z [render] release(192.168.31.178) why=stop:unmount | 结果: 主机已释放应用（配对保留）
+2027-01-01T03:59:35.882Z [render] [CANCEL] sent host=192.168.31.178 why=stop:unmount count=0 result=ok
+2027-01-01T03:59:35.923Z [render] exited(tab1) code=0 signal=null
+2027-01-01T03:59:35.977Z [render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+
+30 秒到点复核：observeEnd=2027-01-01 12:00:11.427（距关闭 35.9s）
+smcore dev PIDs=16196 count=1（无新派生，7160 已退出）
+main：{"tabs":[],"sessions":[]}
+host2：{"tabs":[1],"sessions":[{"key":"tab1","hidden":false}],"statusReady":[true]}
+host2 I 会话 VSTAT 最后一行（仍在跑）：
+VSTAT recv=243 req=6988 err=0 gap=65 ses=1 host=-1 dec=0.2/0.2/0.4 q=0.9/1.9/2.4 au=237 fr=237 mg=0 lost=0 mx=0 收到=92142 解码=92141 显示=46310 队列峰值=1 帧率=23.6 分辨率=2560x1440
+t07 关闭后非关闭瞬间新增行：1 条
+2027-01-01T03:59:45.826Z [render] release(192.168.31.178) why=stop:unmount timeout=10000ms
+
+结论：关掉隐藏标签后 30 秒内不再派生新 smcore 进程（2→1），main 无标签/无会话，A 主机已释放（见 ghost_hostA.txt），I 会话不受影响；幽灵回归通过。
+备注：03:59:45.826 的 release timeout=10000ms 是重复日志（同次释放 03:59:35.878 已 /cancel status=200 cancel=1、exit=0，主机 11:59:23.447 cleanup finished），未产生新进程或新会话。

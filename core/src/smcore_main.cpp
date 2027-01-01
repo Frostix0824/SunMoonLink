@@ -312,6 +312,9 @@ static std::string g_displayId;
        不再发 0/no_operation 依赖 Windows 记住的旧拓扑）。
    0/默认 = 不发，沿用主机配置；其它值（含 2）退出码 2。绝不发 display_off 字面值。 */
 static int g_customScreenMode = 0;
+/* 0.11-G：本次 /launch 实际带出的 clientname。主机会话名以它为准（nvhttp.cpp session_client_name），
+   主进程的 /bitrate 必须用同一个值，不能再拿设备卡片名去猜。在 main() 参数解析完后赋值。 */
+static std::string g_launchClientName;
 /* BuildVideoFormatMask 定义在 StartStream 之后（注释在 T06 那一段），这里先声明，
    让 StartStream 里的顺序选档能复用同一张掩码表，别复制一份。 */
 static int BuildVideoFormatMask(const std::string& codec, int colorBits, bool wantHdr);
@@ -4047,6 +4050,9 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
                                    std::to_string(SURROUNDAUDIOINFO_FROM_AUDIO_CONFIGURATION(audioCfg)) +
                                    "&remoteControllersBitmap=0&gcmap=0&gcpersist=1" +
                                    LiGetLaunchUrlQueryParameters() +
+                                   /* 0.11-G：显式带 clientname，主机会话名不再依赖配对证的旧登记名；
+                                      下面 LAUNCHCLIENT 行把同一个值回报给主进程供 /bitrate 使用。 */
+                                   "&clientname=" + UrlEncode(g_launchClientName) +
                                    /* 0.7-C C1：官方 display_device 路径参数（主机 nvhttp.cpp:241/277-280） */
                                    (g_useVdd ? "&useVdd=1" : "") +
                                    (g_displayId.empty() ? "" : ("&display_name=" + UrlEncode(g_displayId))) +
@@ -4061,6 +4067,7 @@ static int StartStream(const ServerInfo& si, const std::string& host, const std:
     std::printf("LAUNCH params useVdd=%d display_id=\"%s\" customScreenMode=%d hdrMode=%d mode=%dx%dx%d fps=%d\n",
                 g_useVdd, g_displayId.c_str(), g_customScreenMode, hdrLaunch ? 1 : 0,
                 width, height, fps, fps);
+    std::printf("LAUNCHCLIENT clientname=%s\n", UrlEncode(g_launchClientName).c_str());
     std::fflush(stdout);
 
     auto launch = HttpGetTls(host, si.httpsPort, launchPath, id.CertPem(), id.KeyPem(), 120000);
@@ -4836,6 +4843,9 @@ int main(int argc, char** argv) {
     const BitratePlan bplan = PlanBitrate(bitrate, bitrateAsVideo);
     g_bitrate = bitrate;
     g_videoCapKbps = bplan.videoKbps;
+
+    // 0.11-G：参数解析完毕后的最终设备名就是本次 /launch 实际发出的 clientname。
+    g_launchClientName = deviceName;
 
     const int videoFormats = BuildVideoFormatMask(codec, colorBits, wantHdr);
     if (!videoFormats) {

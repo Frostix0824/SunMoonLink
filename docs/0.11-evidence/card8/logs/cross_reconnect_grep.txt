@@ -1,0 +1,12 @@
+双设备交叉两轮 t07-render.log 重连/重挂载核查
+窗口一 cross1：FROSTIX 10:57:12–11:27:27 → UTC 02:57:12–03:27:27
+窗口二 cross2：FROSTIX 11:28:53–11:59:08 → UTC 03:28:53–03:59:08
+检索 core\build\t07-render.log（精确窗口内）：
+窗口一 02:57:12–03:27:27：remount=0 reconnect=0 rehide=0 "mount("=0 "exited("=0 "stop("=0 "release("=0 LAUNCHCLIENT=0 SESSHIDE=0 QUALITY apply=0
+窗口二 03:28:53–03:59:08：remount=0 reconnect=0 rehide=0 "mount("=0 "exited("=0 "stop("=0 "release("=0 LAUNCHCLIENT=0 SESSHIDE=0 QUALITY apply=0
+角色对调事件（窗口之间，03:27:43–03:27:44）：
+2027-01-01T03:27:43.265Z [render] QUALITY apply key=tab1 type=bps old=10000 new=100 source=sesshide priority=- via=bitrate_api result=ok kbps=100 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=7160 session_kept=1 elapsed_ms=6 note=会话内即时生效，未重连
+2027-01-01T03:27:43.266Z [render] SESSHIDE key=tab1 action=hide bps=100 prev=10000 hidden=1 clientname="SunMoonLink-FROSTIX" api=ok
+2027-01-01T03:27:44.657Z [render] QUALITY apply key=h1|tab1 type=bps old=100 new=10000 source=sesshide priority=- via=bitrate_api result=ok kbps=10000 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=16196 session_kept=1 elapsed_ms=77 note=会话内即时生效，未重连（自动档恢复为进隐藏前自动选档值）
+2027-01-01T03:27:44.658Z [render] SESSHIDE key=h1|tab1 action=show bps=10000 prev=100 hidden=0 clientname="SunMoonLink-FROSTIX" api=ok
+补充：t07 在 03:59:35（cross2 结束后 27 秒、幽灵回归主动关闭 A 标签）才有 stop/exited/release 行。

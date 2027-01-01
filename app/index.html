@@ -4038,10 +4038,10 @@ function videoProbe(rect, el){
 
 /* ===== 0.11-B 卡3：按会话隐藏（离开串流页 / 切标签）不卸会话 =====
  * 每个会话自带 hidden 标记与自己的画面矩形（s.last = 进隐藏前最后一次可见矩形）。
- * 隐藏：原生画面矩形置 0×0（解码继续、smcore 不退出）+ 该路自己的 key 走主机 /bitrate 压到最低档 2000 kbps；
+ * 隐藏：原生画面矩形置 0×0（解码继续、smcore 不退出）+ 该路自己的 key 走主机 /bitrate 压到隐藏实测档
+ * （主进程 main\index.js 的 HIDE_KBPS，四档实测后为 100 kbps；不再写死 UI 最低档 2000）。
  * 恢复：用该会话自己记着的 rect 立刻 setRect 回原位（不等 rAF/重排、不重新挂载/握手）+ 该路恢复进隐藏前的原码率。
- * 最低档只能用现有档位 2000（主进程 BW_TIERS[0]），不新增档位；码率改动失败不重连、不黑屏、不阻塞切回。 */
-const SESS_HIDE_BPS = 2000;
+ * 码率改动失败不重连、不黑屏、不阻塞切回。 */
 /* 进隐藏前的可见码率：优先会话 opts.bitrate（s.req.bitrate），自动档没有固定值时取实际选档值 s.budget */
 function sessVisibleBpsOf(s){
   const rb = Number(s && s.req && s.req.bitrate);
