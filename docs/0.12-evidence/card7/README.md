@@ -72,18 +72,55 @@
 - 会话结束后 `GET /displays` 回到 `current_mode 2560×1440@180`（主机已还原）。
 - N 机对 A 机 47990 端口 http/https 均连接拒绝、`\\192.168.31.178\C$` 不可访问，A 主机侧 [FPS-RULE]/sunshine 日志本次取不到；因此本卡用**客户端侧三条实测**作为会话实际读数：主进程 mount 参数（`--width 1920 --height 1080 --fps 30`）+ core 协商结果（`1920x1080 30fps`）+ 渲染层会话状态（`w=1920 h=1080 fps=30 ready=true`）。其余主机侧读数见 `logs\after_fix_host_readings.txt`。
 
-## 六、打包与硬门禁
+## 六、打包与硬门禁（同版本号原地重出）
 
-（在 `0.12-7` 提交里补全：新包字节数/SHA256、旧包改名、门禁 a–d 逐条输出、冒烟四条读数。）
+### 6.1 旧包作废 + 重新生成
+- 旧包 `dist\SunMoonLink-Setup-0.12.0-beta.1.exe`（223,191,272 B / `B278DE5E…8D4A`）先改名为 `dist\SunMoonLink-Setup-0.12.0-beta.1.obsolete.exe`（其 `.blockmap` 同步改名 `.obsolete.exe.blockmap`）；旧构建日志改名 `0.12.0-beta.1-build.card5-old.log`。
+- `npm run dist`（`apply-vendor-patches && verify-host && electron-builder --dir && verify-host --check-packaged && electron-builder --win nsis && verify-host --check-packaged`）exit=0（`dist\0.12.0-beta.1-build.log` 副本 `logs\0.12.0-beta.1-build.log`，末尾 `=== exit=0 2027-01-01T19:18:34… ===`；`[vendor-check]/[web-check]/[vdd-check] source+packaged/[host-check] packaged/[template-check]` 全 OK）。
+- `package.json` 未改：version `0.12.0-beta.1`、build.buildVersion `0.12.0.1`；`tools/host-manifest.json`、`installer/host-setup.ps1` 未改（主机 exe 同 dd72860 构建，模板校验逐字节一致）。
 
-## 七、目录与脚本
+### 6.2 新包清单（哈希清单）
+| 项 | 值 |
+|---|---|
+| 新包 `dist\SunMoonLink-Setup-0.12.0-beta.1.exe` | **223,191,684 B** / SHA256 `E9AD2FB50B5EF7FDC2B1BC783AD31EAC6946505813E8AB5A5012300D3C684622`（mtime 2027-01-01 19:18:28，与旧包不同，确认重打） |
+| VersionInfo | FileVersion `0.12.0.1` / ProductVersion `0.12.0-beta.1` |
+| 包内解包（7za，194 文件）`resources\app.asar` | 1,315,869 B / `1AB62E062FFD9ABE704A441A3BEE757690B4C4D524FDC16A5209624C727D9E5E`；asar 内 `app/index.html` 含 `applyQPrefChange`、`type==='qpref'` 分支，旧选择器（stamp 仍收 qpref）不存在（`logs\gate_unpacked_asar_fix_check.txt`）；`version=0.12.0-beta.1`；`.tabs 40px`/`.rtop 45px`/`UI_BASE_W=1200`/`UI_BASE_H=800` 全 true（`logs\gate_asar_scan.txt`） |
+| 实装 `C:\Program Files\SunMoonLink\SunMoonLink.exe` | 250,531,328 B，FileVersion 0.12.0.1 / ProductVersion 0.12.0-beta.1；实装 asar 同样含修复（`logs\gate_installed_asar_fix_check.txt`） |
+
+### 6.3 硬门禁 a–d 逐条
+| 门禁 | 结果 |
+|---|---|
+| a 包内 sunshine.exe | 解包 `sunshine.exe`（包根）**311,932,678 B / SHA256 `6BE62EB9440250032E809F50978C017260A69F4E5F840D40943D7EB33F98FD12`**，equals_new=True / equals_old=False；实装 `C:\Program Files\SunMoonLink\sunshine.exe` 同字节数 |
+| b 唯一性 | 包内（递归全目录）文件名恰为 `sunshine.exe` 命中数 = **1**（`tools\sunshinesvc.exe` 3819069 B 是服务外壳，非 sunshine.exe）；`*sunshine*.exe` 共 2 条 |
+| c 无老哈希 | 解包树 194 个文件逐个 SHA256：等于 0.11 老 exe 哈希 `B444F26CD67E9B5DBEEDBBEBF238154C13FC305B1DE6AB7447BEE0453F7A61E4` 的 **0 个**；new_hash_hits=1（仅 sunshine.exe） |
+| d `npm run host:verify:packaged` | exit=0；`[template-check]`、`[vendor-check]`、`[web-check]`、`[vdd-check] source`、`[vdd-check] packaged`、`[host-check] packaged`（active=release-0.4-53，size=311,932,678，sha256=6BE62EB9…3F98FD12）、`[template-check] packaged` 全 OK |
+
+原始输出：`logs\gate_package_scan.txt`、`logs\gate_asar_scan.txt`、`logs\gate_host_verify_packaged.txt`。
+
+## 七、冒烟四条（FROSTIX 实装新包）
+
+安装：`SunMoonLink-Setup-0.12.0-beta.1.exe /S`，exit=0（三轮安装均很快；实装覆盖 0.12-5 旧包，配置保留，安装器自身卸载旧版日志 `uninstall-20270101-191925.log` 仍列 kept apps.json|sunshine.conf|sunshine_state.json|credentials）。
+
+| 冒烟 | 读数 |
+|---|---|
+| a 日志首行 | `[2027-01-01T11:19:50.303Z] [INFO] 应用启动 version=0.12.0-beta.1 packaged=true electron=45.5.0 userData=…`（第二次启动 `--remote-debugging-port=9333` L 同值；`logs\smoke_app_log_excerpt.txt`） |
+| b 关于页版本号 | 打包版 CDP 读数 `smoke5_cdp.json`：关于页行 `当前版本 … v0.12.0-beta.1`，`APP_VERSION=0.12.0-beta.1`；截图 `screens\03_smoke_about_version.jpg` |
+| c 客户区 1200×800 + 界面 125 | Win32：windowRect 1216×808、clientRect **1200×800**、dpi=96、zoomed=False（`logs\smoke_win32_rect.txt`）；渲染层 innerW=1200 innerH=800 dpr=1（`logs\smoke5_cdp.json`）；`.tbar 40 + .tabs 40 + .rtop 45 = 125`（同文件 chrome.sum_h=125）；主进程日志 `ui-scale 100% host=main … content=1200x800 zoom=1`；截图 `screens\02_smoke_device_1200x800.jpg` |
+| d 卸载默认保留配置 | 客户端正常关窗后 `"C:\Program Files\SunMoonLink\Uninstall SunMoonLink.exe" /S` exit=0（16.5s）；卸载日志 SUMMARY kept `apps.json｜sunshine.conf｜sunshine_state.json｜credentials`、kept client identity `client.crt, client.key, client.uid`、`uninstall done (all assertions ok)`；前后 SHA256 逐一比对 apps.json / sunshine.conf / sunshine_state.json / credentials\cacert.pem / cakey.pem / %APPDATA%\SunMoonLink\config.json / client.crt|key|uid 全部不变；`C:\Program Files\SunMoonLink\` 只剩 `config\`，无进程/服务残留（`logs\smoke_uninstall_compare.txt`、`logs\uninstall_before.txt`、`logs\uninstall_after.txt`、`logs\uninstall-20270101-192548.log`） |
+
+卸载验证完后已把新包重新静默装回 FROSTIX（`/S` exit=0、23.1s，配对/配置保留免重配，`SunMoonLink.exe` 0.12.0.1 / 0.12.0-beta.1 + `sunshine.exe` 311,932,678 B + SunshineService Running），并正常关掉了客户端窗口；即 FROSTIX 现装的是修好 F3 的新包。测试期间给 A 机设备偏好留下的末态为 res `1920x1080` / fps `30 帧` / bps `5 Mbps`（见 `logs\after_fix_config.json.txt`）。
+
+## 八、目录与脚本
 
 - `scripts\f3lib.js` / `f3_repro.js` / `f3_after.js`：CDP 连客户端主窗/置顶菜单窗，改前复现与改后复测（同一竞态脚本）。
 - `scripts\hostget.js`：带客户端 mTLS 证书直连主机 47984 的 GET 工具（读 `/displays`、`/display-modes`）。
+- `scripts\package_gate.ps1` / `asar_scan.js`：沿用卡5 的解包树硬门禁扫描（sunshine.exe 计数/哈希/老哈希全包扫描/asar 字段）。
+- `scripts\smoke_card7.js` / `win_rect.ps1`：沿用卡5 的冒烟读数（视口/界面 125/关于页版本）与 Win32 客户区量测。
 - `scripts\ui.ps1` / `shrink.ps1` / `serve_dist.js`：沿用卡6 的真实鼠标键盘与截图/缩图/本地静态服务工具。
 - `screens\01_after_fix_session_1920x1080_30fps.jpg`：改后会话中画面（tab1 1920×1080@30）。
-- `logs\`（不入 git）：改前/改后 probe 原始 JSON、主进程日志切片、协商结果、配置快照、主机侧读数、引入点依据。
+- `screens\02_smoke_device_1200x800.jpg`、`03_smoke_about_version.jpg`：新包实装冒烟截图（设备页 1200×800；关于页 v0.12.0-beta.1）。
+- `logs\`（不入 git）：改前/改后 probe 原始 JSON、主进程日志切片、协商结果、配置快照、主机侧读数、引入点依据、构建日志、门禁与冒烟原始输出、卸载日志与前后哈希。
 
-## 八、边界确认
+## 九、边界确认
 
-主机仓未动（dd72860）；core、tools/verify-host.js、协议未动；F2 与会话外缺陷未修；版本号仍 `0.12.0-beta.1` / `buildVersion 0.12.0.1`；OLD 包 `dist\SunMoonLink-Setup-0.12.0-beta.1.exe` 作废（改名 `.obsolete.exe`）后原地重打。
+主机仓未动（dd72860）；core、tools/verify-host.js、协议未动；F2 与其它缺陷未修；`main\index.js`、`main\preload.js` 未改；版本号仍 `0.12.0-beta.1` / `buildVersion 0.12.0.1`（未升）；旧包 `dist\SunMoonLink-Setup-0.12.0-beta.1.exe` 已改名 `.obsolete.exe` 作废，同版本号原地重打为新包 `E9AD2FB5…C684622`；FROSTIX 现装新包。
