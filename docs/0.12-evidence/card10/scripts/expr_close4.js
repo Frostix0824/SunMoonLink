@@ -1,0 +1,1 @@
+(()=>{ const b=document.querySelector('button[data-act="closetab"][data-id="4"]'); if(!b) return 'no-button'; const t0=Date.now(); b.click(); return JSON.stringify({clicked:true,id:4,t0,t0iso:new Date(t0).toISOString()}); })()

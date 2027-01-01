@@ -1,0 +1,1 @@
+(async()=>{ const e=document.querySelector('#tabs .tab[data-act="tab"][data-id="7"]'); if(!e) return 'no tab7'; e.click(); await new Promise(r=>setTimeout(r,2500)); return JSON.stringify({active:S.active, remote:S.remote, cur:S.cur}); })()

@@ -1,0 +1,1 @@
+(()=>JSON.stringify({tbName:document.getElementById('tbName').textContent,tbSub:document.getElementById('tbSub').textContent,ttl:document.title,slot:document.getElementById('slot').getBoundingClientRect().toJSON(),iw:innerWidth,ih:innerHeight}))()

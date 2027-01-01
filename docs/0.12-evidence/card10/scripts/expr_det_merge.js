@@ -1,0 +1,1 @@
+(async()=>{ const b=document.getElementById('btnMerge'); if(!b) return 'no btnMerge'; b.click(); await new Promise(r=>setTimeout(r,3000)); return JSON.stringify({clicked:true, tbName:document.getElementById('tbName')?document.getElementById('tbName').textContent:null}); })()

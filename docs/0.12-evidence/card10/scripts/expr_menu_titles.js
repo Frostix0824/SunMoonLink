@@ -1,0 +1,1 @@
+(()=>{ const out={}; for(const k of ['res','fps','bps']){ const s=document.querySelector('select[data-qpref="'+k+'"]'); if(!s){ out[k]=null; continue; } out[k]={count:s.options.length, dev:s.dataset.dev||'', opts:Array.from(s.options).map(o=>({v:o.value,t:o.textContent,title:o.title||'',dis:o.disabled}))}; } return JSON.stringify(out); })()

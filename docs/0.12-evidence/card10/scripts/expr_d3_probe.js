@@ -1,0 +1,3 @@
+(()=>{ const t=document.getElementById('toast');
+  const sels=Array.from(document.querySelectorAll('select')).filter(s=>s.offsetParent).map(s=>({cls:s.className,dev:s.dataset.dev||'',opt:s.dataset.opt||'',qpref:s.dataset.qpref||'',count:s.options.length,value:s.value,selText:(s.selectedOptions&&s.selectedOptions[0])?s.selectedOptions[0].textContent:''}));
+  return JSON.stringify({now:new Date().toISOString(), toast: t?t.textContent:'', toastOp: t?t.style.opacity:'', view:S.view, cur:S.cur, set:S.set, opts:{res:S.opts.res,fpsSel:S.opts.fpsSel,bps:S.opts.bps}, prefA:S.streamPrefs&&S.streamPrefs['dev_1798704562356_1'], prefs:S.streamPrefs, sels}, null, 1); })()

@@ -1,0 +1,1 @@
+(async()=>{ const b=document.querySelector('#main [data-act="closetab"]'); if(!b) return 'no closetab btn'; b.click(); await new Promise(r=>setTimeout(r,900)); return JSON.stringify({tabs:(S.tabs||[]).map(x=>x.id), remote:S.remote, active:S.active, sessions:VIDEO.sessions.size}); })()
