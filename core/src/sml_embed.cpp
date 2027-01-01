@@ -26,6 +26,31 @@ void EmbedHost::SetSlot(int x, int y, int w, int h) {
     slotSet_ = true;
 }
 
+bool EmbedHost::RebindHost(HWND newHost) {
+    if (!newHost || !IsWindow(newHost)) return false;
+    host_ = newHost;
+    gone_ = false;
+    if (overlay_ && self_ && IsWindow(self_)) {
+        // WS_POPUP 的 owner 可以在运行期换：换完 next Sync 就会从新宿主的 client 原点重新算位置。
+        SetWindowLongPtrW(self_, GWLP_HWNDPARENT, (LONG_PTR)newHost);
+        SetWindowPos(self_, nullptr, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        // 旧宿主坐标系下的位置立刻失效，先藏起来等新宿主的第一条 rect，避免闪一下。
+        if (!hidden_) {
+            hidden_ = true;
+            ShowWindow(self_, SW_HIDE);
+        }
+    }
+    appliedX_ = appliedY_ = -99999;
+    appliedW_ = appliedH_ = -1;
+    lastDpi_ = 0;
+    lastOrgX_ = lastOrgY_ = LONG_MIN;
+    lastCheckMs_ = -1000.0;
+    LOGI("rebind host -> 0x%llX (owner switched, waiting for new slot)",
+         (unsigned long long)(uintptr_t)newHost);
+    return true;
+}
+
 HWND EmbedHost::CreateOverlay(HWND host, const wchar_t* className, WNDPROC proc, int x, int y,
                              int w, int h) {
     WNDCLASSEXW wc{};

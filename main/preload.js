@@ -69,6 +69,29 @@ contextBridge.exposeInMainWorld('sunmoon', {
       const handler = (_event, maximized) => cb(!!maximized);
       ipcRenderer.on('win:maximized', handler);
       return () => ipcRenderer.removeListener('win:maximized', handler);
+    },
+    // 0.11-H 卡9：本窗口最小化/还原（可见性按窗口各算各的：最小化=隐藏，被别的软件盖住不算）
+    onMinimized: (cb) => {
+      const handler = (_event, min) => cb(!!min);
+      ipcRenderer.on('win:minimized', handler);
+      return () => ipcRenderer.removeListener('win:minimized', handler);
+    }
+  },
+
+  /** 0.11-H 卡9：标签拖出成真独立窗口 / 合回主窗标签栏 */
+  detach: {
+    open: (payload) => ipcRenderer.invoke('detach:open', payload || {}),
+    init: () => ipcRenderer.invoke('detach:init'),
+    merge: () => ipcRenderer.invoke('detach:merge'),
+    onReturned: (cb) => {
+      const handler = (_e, p) => cb(p || {});
+      ipcRenderer.on('detach:returned', handler);
+      return () => ipcRenderer.removeListener('detach:returned', handler);
+    },
+    onClosed: (cb) => {
+      const handler = (_e, p) => cb(p || {});
+      ipcRenderer.on('detach:closed', handler);
+      return () => ipcRenderer.removeListener('detach:closed', handler);
     }
   },
 

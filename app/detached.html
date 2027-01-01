@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SunMoonLink · 独立串流窗口</title>
+<style>
+  /* 0.11-H 卡9：标签拖出的真独立窗口（独立顶层 BrowserWindow，不是主窗页内占位 div）。
+     自绘标题栏 + 整窗画面槽；菜单/状态/中央提示走本宿主自己的 0.10 置顶小窗通道
+     （menuWin / chromeWin，按宿主各一份），不做页内浮层。 */
+  :root { --brand:#2f6bf5; --brand-glow-2:rgba(47,107,245,.28); }
+  * { box-sizing: border-box; }
+  html, body { height:100%; margin:0; background:#0e1014; color:#e9edf5; overflow:hidden;
+    font:12px/1.45 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; user-select:none; }
+  #titlebar { position:absolute; left:0; right:0; top:0; height:36px; display:flex; align-items:center;
+    gap:8px; padding:0 6px 0 12px; background:#131824; border-bottom:1px solid rgba(255,255,255,.09);
+    -webkit-app-region:drag; z-index:2; }
+  #titlebar .ico { width:16px; height:16px; flex:none; color:#5b8cff; -webkit-app-region:no-drag; }
+  #tbMain { flex:1; min-width:0; display:flex; align-items:baseline; gap:8px; overflow:hidden; }
+  #tbName { font-size:12.5px; font-weight:600; color:#eef2fa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tbSub { font-size:10.5px; color:#8d98ab; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    font-variant-numeric:tabular-nums; }
+  #titlebar button { -webkit-app-region:no-drag; height:26px; border:0; border-radius:7px;
+    background:transparent; color:#c7cfdd; display:inline-flex; align-items:center; justify-content:center;
+    gap:5px; padding:0 8px; font-size:11.5px; cursor:default; flex:none; }
+  #titlebar button:hover { background:rgba(255,255,255,.11); color:#fff; }
+  #titlebar button.wc { width:34px; padding:0; }
+  #titlebar button.danger:hover { background:#e5484d; color:#fff; }
+  #titlebar .sep { width:1px; height:16px; background:rgba(255,255,255,.12); margin:0 2px; flex:none; }
+  #stage { position:absolute; left:0; right:0; top:36px; bottom:0; background:#000; }
+  #slot { position:absolute; inset:0; }
+  #fatal { position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    color:#aeb7c6; font-size:13px; }
+
+  /* 仅用于量菜单面板尺寸；与 index.html 的菜单窗同一套样式（menuWin 页自己也有完整样式） */
+  #measure { position:fixed; left:-9999px; top:-9999px; visibility:hidden; pointer-events:none; }
+  .rmenu { width:248px; padding:6px 10px 8px; border-radius:12px; background:rgba(16,20,28,.98);
+    border:1px solid rgba(255,255,255,.12); color:#e9edf5; font-size:12px; }
+  .rmenu.narrow { width:248px; }
+  .rmenu.narrow .rr { flex-wrap:wrap; row-gap:4px; }
+  .rmenu.narrow .rr .rc { justify-content:flex-end; flex-wrap:wrap; }
+  .rmenu .mt { font-size:10.5px; color:#8f9aad; letter-spacing:.5px; padding:1px 0 5px; }
+  .rr { display:flex; align-items:center; gap:8px; min-height:28px; padding:3px 0;
+    border-top:1px solid rgba(255,255,255,.055); }
+  .rr.first { border-top:0; }
+  .rr .rl { flex:none; color:#c9d1de; white-space:nowrap; }
+  .rr .rc { flex:1; display:flex; flex-wrap:wrap; gap:5px; justify-content:flex-end; align-items:center; }
+  .rsw { position:relative; width:34px; height:19px; border-radius:99px; background:rgba(255,255,255,.17);
+    flex:none; border:0; padding:0; }
+  .rsw i { position:absolute; top:2px; left:2px; width:15px; height:15px; border-radius:50%; background:#fff; }
+  .rsw.on { background:var(--brand); }
+  .rsw.on i { left:17px; }
+  .ritem { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%;
+    height:30px; line-height:30px; padding:0; border:0; background:transparent; border-radius:7px;
+    color:#cfd6e2; font-size:12px; cursor:default; text-align:left; }
+  .ritem span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rmenu .ritem { border-top:1px solid rgba(255,255,255,.055); }
+  .ritem:hover { background:rgba(255,255,255,.1); color:#fff; }
+</style>
+</head>
+<body>
+  <div id="titlebar">
+    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20h8M12 17v3"/>
+    </svg>
+    <div id="tbMain">
+      <span id="tbName">独立串流窗口</span>
+      <span id="tbSub"></span>
+    </div>
+    <button id="btnMenu" title="菜单（本窗口自己的置顶菜单窗）">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <span>菜单</span>
+    </button>
+    <button id="btnMerge" title="合回主窗口标签栏（会话不断流、PID 不变）">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M12 8v8M9 11l3-3 3 3"/></svg>
+      <span>合回</span>
+    </button>
+    <span class="sep"></span>
+    <button class="wc" id="btnMin" title="最小化"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+    <button class="wc" id="btnMax" title="最大化/还原"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="14" height="14" rx="1.5"/></svg></button>
+    <button class="wc danger" id="btnClose" title="关闭窗口并断开连接"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="stage"><div id="slot"></div></div>
+  <div id="fatal">会话已结束</div>
+  <div id="measure"></div>
+
+<script>
+'use strict';
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const sm = window.sunmoon || {};
+  let info = null;
+  let key = '';
+  let meta = {};
+  let onlyView = false;
+  let minimized = false;
+  let visHidden = false;      // 本窗口可见性判定（只看本窗口是否最小化；独立窗口里的会话恒可见）
+  let lastStatus = null;
+  let ready = false;
+  let lastVisibleBps = 0;
+  let slotCss = { x: 0, y: 0, w: 0, h: 0 };
+  let promptState = null;
+  let transient = null;
+  let hud = null;
+  let menuOpen = false;
+  let menuMidMap = new Map();
+  let merging = false;
+  let startedAt = Date.now();
+  let syncChromeTimer = 0;
+
+  function sendLog(level, msg) {
+    try { if (sm.logs && sm.logs.renderer) sm.logs.renderer({ level, message: '[detached] ' + msg }); } catch (_) {}
+  }
+  window.addEventListener('error', (e) => sendLog('WARN', 'error: ' + (e.message || e)));
+  window.addEventListener('unhandledrejection', (e) => sendLog('WARN', 'reject: ' + ((e.reason && e.reason.message) || e.reason)));
+
+  function deviceTitle() {
+    return String(meta.title || meta.devName || ('会话 ' + key));
+  }
+  function slotGeom() {
+    const el = $('slot');
+    const r = el.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    return {
+      css: { x: r.left, y: r.top, w: r.width, h: r.height },
+      rect: {
+        x: Math.round(r.left * dpr), y: Math.round(r.top * dpr),
+        w: Math.max(1, Math.round(r.width * dpr)), h: Math.max(1, Math.round(r.height * dpr))
+      },
+      dpr,
+      inner: { w: window.innerWidth, h: window.innerHeight }
+    };
+  }
+  function setRectPayload(rect, css) {
+    if (!key || !sm.renderer) return;
+    const g = slotGeom();
+    const payload = {
+      key,
+      rect: rect || g.rect,
+      css: css || g.css,
+      dpr: g.dpr,
+      inner: g.inner
+    };
+    try { const p = sm.renderer.setRect(payload); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+  }
+  function sendRectNow() {
+    if (!key) return;
+    const g = slotGeom();
+    const changed = Math.abs(g.css.x - slotCss.x) > 0.5 || Math.abs(g.css.y - slotCss.y) > 0.5 ||
+      Math.abs(g.css.w - slotCss.w) > 0.5 || Math.abs(g.css.h - slotCss.h) > 0.5;
+    slotCss = g.css;
+    setRectPayload(g.rect, g.css);
+    if (changed) syncChrome();
+  }
+  function sendRectZero() {
+    if (!key) return;
+    try { const p = sm.renderer.setRect({ key, rect: { x: 0, y: 0, w: 0, h: 0 } }); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+  }
+  // 100ms 心跳：与主窗 videoFollow 同一口径；最小化时持续发 0×0（隐藏），还原后恢复真实矩形
+  function tickRect() {
+    if (!key || merging) return;
+    if (minimized) sendRectZero();
+    else sendRectNow();
+  }
+
+  function sessBitrate(action, extra) {
+    if (!key || !sm.renderer || !sm.renderer.sessionBitrate) return;
+    const payload = Object.assign({
+      key,
+      action,
+      devId: meta.devId || '',
+      prevBps: lastVisibleBps,
+      bps: lastVisibleBps
+    }, extra || {});
+    try {
+      const p = sm.renderer.sessionBitrate(payload);
+      if (p && p.then) p.then((r) => {
+        if (r && r.ok && action === 'show' && Number(r.bps) > 0) lastVisibleBps = Number(r.bps);
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  /* 0.11-H 卡9：每个窗口各算各的可见性。
+     独立窗口这一路的规则只有本窗口自己：没最小化 → 恒可见（不压档、不下发 0×0，
+     主窗切标签/切设置页/最小化都不影响它）；本窗口最小化 → 按隐藏处理（0×0 + HIDE 压档）；
+     只是被别的软件盖住、没有最小化 → 仍算可见，不压档。 */
+  function syncDetachedVisibility() {
+    const hide = !!minimized;
+    if (hide === visHidden) return;
+    visHidden = hide;
+    if (hide) {
+      sendRectZero();
+      sessBitrate('hide', { prevBps: lastVisibleBps });
+    } else {
+      sendRectNow();
+      sessBitrate('show', { bps: lastVisibleBps });
+      syncChrome();
+    }
+  }
+
+  function moText(st) {
+    if (!st) return '—';
+    const w = Number(st.width) || 0, h = Number(st.height) || 0;
+    if (!w || !h) return '—';
+    return w + '×' + h + (st.format ? ' · ' + st.format : '');
+  }
+  function fpsText(st) {
+    if (!st) return '— fps';
+    const f = Number(st.actualFps) || Number(st.fps) || 0;
+    return f ? (Math.round(f * 10) / 10) + ' fps' : '— fps';
+  }
+  function clockText() {
+    const s = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+    const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+    return hh + ':' + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+  }
+  function updateTitle() {
+    $('tbName').textContent = deviceTitle() + (onlyView ? '（仅观看）' : '');
+    const parts = [];
+    if (info && info.pid) parts.push('PID ' + info.pid);
+    if (info && key) parts.push(key);
+    if (lastStatus) parts.push(fpsText(lastStatus));
+    if (hud && hud.keyboard) parts.push('键盘：远端');
+    $('tbSub').textContent = parts.join(' · ');
+    document.title = 'SunMoonLink · ' + deviceTitle() + ' · 独立窗口';
+  }
+
+  function syncChrome() {
+    if (!key || minimized || !sm.chrome) return;
+    if (transient && Date.now() > transient.until) transient = null;
+    let prompt = promptState;
+    if (!prompt && transient) prompt = { text: transient.text, kind: 'fade', btn: null };
+    if (!prompt && !ready && lastStatus) prompt = { text: '正在连接…', kind: 'conn', btn: null };
+    if (!prompt && !lastStatus) prompt = { text: '正在连接…', kind: 'conn', btn: null };
+    const g = slotGeom();
+    const st = lastStatus || {};
+    const payload = {
+      on: true,
+      compact: false,
+      posMode: 'slot',
+      slotKey: key,
+      slotCss: g.css,
+      theme: 'dark',
+      statFull: true,
+      statFullOp: 72,
+      name: deviceTitle(),
+      mode: moText(st),
+      time: clockText(),
+      fps: fpsText(st),
+      lat: '—',
+      statFields: { device: true, mode: true, time: true, fps: true, merge: false, latency: false, priv: false },
+      sbtnShow: false,
+      hideCursor: false,
+      hint: false,
+      ballMenu: false,
+      prompt: prompt || null
+    };
+    try { const p = sm.chrome.sync(payload); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+  }
+
+  function setPrompt(p) {
+    promptState = p || null;
+    syncChrome();
+  }
+
+  function handleStatus(st) {
+    if (!st) return;
+    if (st.key && st.key !== key) return;
+    lastStatus = st;
+    if (st.ready) {
+      ready = true;
+      if (promptState && promptState.kind === 'conn') promptState = null;
+    }
+    if (!visHidden && Number(st.budgetKbps) > 0) lastVisibleBps = Math.round(Number(st.budgetKbps));
+    if (st.fatal) {
+      ready = false;
+      setPrompt({ text: '未启动：' + (st.reason || '连不上主机'), kind: 'fail', btn: 'retry' });
+    } else if (st.exited && Number(st.code) !== 0) {
+      ready = false;
+      setPrompt({ text: '主机已离线，请稍后重试', kind: 'fail', btn: 'retry' });
+    }
+    updateTitle();
+    syncChrome();
+  }
+
+  async function doRetry() {
+    if (merging) return;
+    ready = false;
+    setPrompt({ text: '正在连接…', kind: 'conn', btn: null });
+    try {
+      const g = slotGeom();
+      const r = await sm.renderer.reconnect({ key, slot: g.rect });
+      if (!r || r.ok === false) {
+        ready = false;
+        setPrompt({ text: '重连失败：' + ((r && r.error) || '请稍后重试'), kind: 'fail', btn: 'retry' });
+      }
+    } catch (e) {
+      ready = false;
+      setPrompt({ text: '重连失败：' + ((e && e.message) || '请稍后重试'), kind: 'fail', btn: 'retry' });
+    }
+  }
+
+  function gateMenu(on) {
+    if (!key || !sm.renderer) return;
+    try {
+      if (sm.renderer.menuGate) { const p = sm.renderer.menuGate({ key, on: !!on }); if (p && p.catch) p.catch(() => {}); }
+      if (sm.renderer.watch) { const p = sm.renderer.watch({ key, on: onlyView }); if (p && p.catch) p.catch(() => {}); }
+    } catch (_) {}
+  }
+
+  function buildMenuHtml() {
+    return '<div class="mt">' + esc(deviceTitle()) + '</div>'
+      + '<div class="rr first"><span class="rl">仅观看</span><div class="rc">'
+      + '<button class="rsw ' + (onlyView ? 'on' : '') + '" data-act="watch"><i></i></button></div></div>'
+      + '<button class="ritem" data-act="merge"><span>合回主窗口标签栏</span></button>'
+      + '<button class="ritem" data-act="close"><span>关闭窗口并断开连接</span></button>';
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  async function openMenu(anchorEl) {
+    if (!key || !sm.menuWin) return;
+    if (menuOpen) { await closeMenu(); return; }
+    const box = document.createElement('div');
+    box.className = 'rmenu narrow show';
+    box.innerHTML = buildMenuHtml();
+    const map = new Map();
+    box.querySelectorAll('[data-act]').forEach((el, i) => {
+      const mid = 'm' + (i + 1);
+      el.setAttribute('data-mid', mid);
+      map.set(mid, el.getAttribute('data-act'));
+    });
+    $('measure').appendChild(box);
+    const w = Math.max(1, box.offsetWidth);
+    const h = Math.max(1, box.offsetHeight);
+    const html = box.outerHTML;
+    box.remove();
+    menuMidMap = map;
+    let anchor = { x: window.innerWidth - 56, y: 6, w: 40, h: 26 };
+    if (anchorEl) {
+      const r = anchorEl.getBoundingClientRect();
+      anchor = { x: r.left, y: r.top, w: r.width, h: r.height };
+    }
+    menuOpen = true;
+    gateMenu(true);
+    try {
+      const r = await sm.menuWin.open({ theme: 'dark', anchor, menu: { cls: 'rmenu narrow show', html, w, h }, sub: null });
+      if (!r || !r.ok) { menuOpen = false; gateMenu(false); }
+    } catch (_) { menuOpen = false; gateMenu(false); }
+  }
+  async function closeMenu() {
+    try { if (sm.menuWin && sm.menuWin.close) await sm.menuWin.close(); } catch (_) {}
+    if (menuOpen) { menuOpen = false; gateMenu(false); }
+  }
+
+  async function mergeBack() {
+    if (merging) return;
+    merging = true;
+    sendRectZero();
+    try {
+      const r = await sm.detach.merge();
+      if (!r || !r.ok) {
+        merging = false;
+        if (r && r.error === 'main_gone') setPrompt({ text: '主窗口已关闭，无法合回', kind: 'fail', btn: null });
+        else if (r && r.error === 'no_session') { /* 会话已结束，窗口即将关闭 */ }
+        else sendLog('WARN', 'merge failed: ' + JSON.stringify(r || {}));
+      }
+      // 成功：主进程随后关掉本窗口（会话已归主窗，不断流）
+    } catch (e) {
+      merging = false;
+      sendLog('WARN', 'merge exception: ' + ((e && e.message) || e));
+    }
+  }
+
+  function toggleOnlyView() {
+    onlyView = !onlyView;
+    if (sm.renderer && sm.renderer.watch) {
+      try { const p = sm.renderer.watch({ key, on: onlyView }); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+    }
+    updateTitle();
+  }
+
+  function wireEvents() {
+    $('btnMin').addEventListener('click', () => sm.win.minimize());
+    $('btnMax').addEventListener('click', async () => {
+      try { await sm.win.toggleMaximize(); } catch (_) {}
+    });
+    $('btnClose').addEventListener('click', () => sm.win.close());
+    $('btnMerge').addEventListener('click', () => mergeBack());
+    $('btnMenu').addEventListener('click', (e) => { e.stopPropagation(); openMenu($('btnMenu')); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuOpen) closeMenu(); });
+    window.addEventListener('resize', () => { sendRectNow(); if (!minimized) syncChrome(); });
+    window.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+
+    if (sm.win && sm.win.onMinimized) {
+      sm.win.onMinimized((v) => { minimized = !!v; syncDetachedVisibility(); updateTitle(); });
+    }
+    if (sm.renderer) {
+      if (sm.renderer.onStatus) sm.renderer.onStatus((st) => handleStatus(st));
+      if (sm.renderer.onHud) sm.renderer.onHud((st) => { hud = st || null; updateTitle(); });
+      if (sm.renderer.onReconnect) {
+        sm.renderer.onReconnect((evt) => {
+          if (!evt || (evt.key && evt.key !== key)) return;
+          const ph = evt.phase;
+          if (ph === 'start' || ph === 'trying' || ph === 'waiting') {
+            ready = false;
+            setPrompt({ text: '连接中断，正在重连…' + (evt.attempt ? '（第 ' + evt.attempt + ' 次）' : ''), kind: 'conn', btn: null });
+          } else if (ph === 'success') {
+            setPrompt(null);
+          } else if (ph === 'failed') {
+            ready = false;
+            setPrompt({ text: evt.message || '主机已离线，请稍后重试', kind: 'fail', btn: 'retry' });
+          } else if (ph === 'cancelled') {
+            ready = false;
+            setPrompt({ text: evt.message || '自动重连已取消', kind: 'fail', btn: 'retry' });
+          }
+        });
+      }
+      if (sm.renderer.onNotice) {
+        sm.renderer.onNotice((n) => {
+          if (!n || !n.message) return;
+          transient = { text: n.message, until: Date.now() + 5000 };
+          syncChrome();
+          setTimeout(() => { transient = null; syncChrome(); }, 5100);
+        });
+      }
+      if (sm.renderer.onUserStop) {
+        sm.renderer.onUserStop((p) => { if (!p || !p.key || p.key === key) sm.win.close(); });
+      }
+      if (sm.renderer.onMenuFirstDown) sm.renderer.onMenuFirstDown(() => { if (menuOpen) closeMenu(); });
+      if (sm.renderer.onMenuBlur) sm.renderer.onMenuBlur(() => { if (menuOpen) closeMenu(); });
+    }
+    if (sm.chrome && sm.chrome.onPromptAction) sm.chrome.onPromptAction((action) => { if (action === 'retry') doRetry(); });
+    if (sm.menuWin) {
+      sm.menuWin.onAction(async (p) => {
+        const act = menuMidMap.get(String((p && p.mid) || ''));
+        if (!act) return;
+        if (act === 'watch') { toggleOnlyView(); await closeMenu(); }
+        else if (act === 'merge') { await closeMenu(); await mergeBack(); }
+        else if (act === 'close') { await closeMenu(); sm.win.close(); }
+      });
+      sm.menuWin.onClosed(() => { if (menuOpen) { menuOpen = false; gateMenu(false); } });
+    }
+    document.addEventListener('mousedown', (e) => {
+      if (!menuOpen) return;
+      const t = e.target;
+      if (t && t.closest && (t.closest('#btnMenu') || t.closest('#rmenu'))) return;
+      closeMenu();
+    }, true);
+  }
+
+  async function boot() {
+    wireEvents();
+    try { info = await sm.detach.init(); } catch (e) { info = null; }
+    if (!info || !info.ok) {
+      $('fatal').style.display = 'flex';
+      return;
+    }
+    key = String(info.key || '');
+    meta = info.meta || {};
+    onlyView = !!meta.onlyView;
+    lastVisibleBps = Math.round(Number(info.lastVisibleBps) || Number(info.bitrate) || 0);
+    startedAt = Date.now();
+    if (info.status) handleStatus(info.status);
+    updateTitle();
+    // 首拍立即下发本窗口自己的画面槽 + 启动 100ms 心跳
+    sendRectNow();
+    setInterval(tickRect, 100);
+    // 拖出前在主窗被压着隐藏的（拖的是非当前标签）：独立窗口恒可见 → 恢复进隐藏前原码率
+    if (info.hidden || meta.wasHidden) sessBitrate('show', { bps: lastVisibleBps });
+    gateMenu(false); // 复位菜单闸并按 onlyView 设 watch
+    syncChrome();
+    syncChromeTimer = setInterval(() => { if (!minimized) syncChrome(); }, 1000);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

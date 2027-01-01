@@ -2128,7 +2128,7 @@ function renderTabs(){
     </div>`;
   }).join('')
   + `<div class="spacer"></div>
-     <span class="tcount">${S.tabs.length + S.floats.length} 个会话</span>`;
+     <span class="tcount">${S.tabs.length + S.floats.length + DETACHED_TABS.size} 个会话</span>`;
 }
 
 /* ===================== 中栏：设备 / 设置二级菜单 ===================== */
@@ -3828,6 +3828,10 @@ const VIDEO = { sessions: new Map(), raf: 0, autoPending: false, dead: new Set()
      这里只保留「+ 弹窗/本机详情页」的整窗遮挡语义（仍下发 0×0），不参与串流会话可见性判定。 */
   overlayHide: false };
 window.smlSetOverlayHide = function(on){ VIDEO.overlayHide = !!on; };
+/* 0.11-H 卡9：本窗口是否最小化（主进程按窗口推 win:minimized）；拖出成真独立窗口的标签快照
+   （tabId → tab 对象）。独立窗口的会话由那个窗口自己的渲染页判定可见性，不看主窗这里。 */
+let WIN_MIN = false;
+const DETACHED_TABS = new Map();
 /* 0.3-06l 收尾：终态文案只此一份（与 main/index.js 的 TERMINAL_OFFLINE_TEXT 同字）。
    连不上主机的任何终态分支都用它，分档原因只进日志，不进界面。 */
 const TERMINAL_OFFLINE_TEXT = '主机已离线，请稍后重试';
@@ -4129,23 +4133,33 @@ function sessSetHidden(s, hide, why, showAfter){
     else fireShow();
   }
 }
-/* 唯一的会话可见性口径：串流页当前标签这一路可见，其余（其它标签 / 离开串流页）隐藏。
-   卡 4 多设备并行复用同一口径：同一时刻只有可见会话跑正码率。
+/* 0.11-H 卡9：可见性判定按窗口各算各的（本窗口只判定本窗口自己的会话；拖出的独立窗口在它自己的页面里
+   按同一原则判定——那一侧只有「本窗口是否最小化」一个条件，会话恒可见）。
+   本窗口这一侧：没最小化且停在串流页时，只有当前选中的标签那一路可见；
+   同窗口其它标签 / 切到设置·设备·本机等非串流页 / 本窗口最小化 → 隐藏（rect 0x0 + HIDE 压档）。
+   只是被别的软件盖住、没有最小化时仍算可见，不压档。
    先隐藏所有看不见的，等这些 hide 码率调用完成后再恢复当前可见路的码率；
    可见路的矩形恢复仍是同步立即下发，不被码率调用阻塞。 */
-function syncSessionVisibility(){
+function windowVisibilitySnapshot(){
+  if(WIN_MIN) return { tabId:null, why:'minimized' };
   const t = (S.remote && curTab()) ? curTab() : null;
+  return t ? { tabId:t.id, why:'' } : { tabId:null, why:'view' };
+}
+function applyWindowVisibility(vis){
   const hideChains = [];
   for(const s of VIDEO.sessions.values()){
-    if(!(t && s.tabId === t.id)){
-      sessSetHidden(s, true, t ? 'tab' : 'view');
+    if(!(vis.tabId && s.tabId === vis.tabId)){
+      sessSetHidden(s, true, vis.why || 'tab');
       if(s.hidden && s.bitrateChain) hideChains.push(s.bitrateChain);
     }
   }
   const barrier = hideChains.length ? Promise.allSettled(hideChains) : Promise.resolve();
   for(const s of VIDEO.sessions.values()){
-    if(t && s.tabId === t.id) sessSetHidden(s, false, '', barrier);
+    if(vis.tabId && s.tabId === vis.tabId) sessSetHidden(s, false, '', barrier);
   }
+}
+function syncSessionVisibility(){
+  applyWindowVisibility(windowVisibilitySnapshot());
 }
 
 function videoFollow(){
@@ -4153,7 +4167,7 @@ function videoFollow(){
   ensureSlotGeomObserver();
   const now = performance.now();
   for(const s of VIDEO.sessions.values()){
-    if(!s.mounted) continue;
+    if(!s.mounted || s.detachPending) continue;
     // 0.11-B 卡3：按会话隐藏（离开串流页/切标签）或「+」弹窗/本机详情页全局遮挡时，显式下发 0x0 让 core 隐藏 overlay（解码不停）。
     if(s.hidden || VIDEO.overlayHide){
       if(now - s.sentAt >= 100){
@@ -5293,6 +5307,132 @@ async function videoUnmount(tabId){
   paintStats();
 }
 
+/* ===== 0.11-H 卡9：标签拖出成真独立窗口 / 合回标签栏（会话不重挂、不断流、PID 不变） =====
+   拖出：主进程建真 BrowserWindow 并把这一路的宿主 ctx / smcore 画面槽 owner 重挂过去；
+         这里只把主窗的标签和会话记录摘掉，绝不走 videoUnmount / render:unmount / stopSession。
+   合回：主进程把这一路迁回主窗并通知 detach:returned；这里把标签放回标签栏并「接回」既有会话
+         （adoptReturnedSession，不调 render:mount），PID 与画面都不变。 */
+function detachTabTitle(t, dev){
+  const dn = (dev && dev.name) || '设备';
+  return dn + '·' + tabDispSuffix(t) + (t.onlyView ? '·仅观看' : '');
+}
+async function detachTab(tabId, screenPoint){
+  const idx = S.tabs.findIndex(t => t.id === tabId);
+  if(idx < 0) return false;
+  const t = S.tabs[idx];
+  const dev = DEVICES[t.dev] || {};
+  if(!window.sunmoon || !window.sunmoon.detach || !window.sunmoon.detach.open){
+    toast('当前环境不支持独立窗口');
+    return false;
+  }
+  const key = sessKeyOf(t.id);
+  const s = sessOf(t.id);
+  // 拖出期间先让主窗这一路的心跳别再发真实矩形（detachPending），避免把刚收起的 0×0 又顶回去
+  if(s) s.detachPending = true;
+  // 先停这一路在主窗的心跳矩形（显式 0×0 隐藏，不是 unmount/stop）：独立窗口首条 rect 到了就显示
+  if(s && s.mounted && window.sunmoon.renderer && window.sunmoon.renderer.setRect){
+    try{ await window.sunmoon.renderer.setRect({ key, rect:{ x:0, y:0, w:0, h:0 } }); }catch(_){}
+  }
+  const meta = {
+    tabId: t.id, dev: t.dev, devId: t.dev || '', devName: dev.name || '',
+    screen: t.screen == null ? null : t.screen, mode: t.mode || S.mode, onlyView: !!t.onlyView,
+    labelKind: t.labelKind || '', dispNo: t.dispNo == null ? null : t.dispNo,
+    clientName: dev.clientName || '',
+    title: detachTabTitle(t, dev),
+    tab: { id:t.id, dev:t.dev, screen:t.screen == null ? null : t.screen, mode:t.mode,
+           onlyView:!!t.onlyView, labelKind:t.labelKind || '', dispNo:t.dispNo == null ? null : t.dispNo }
+  };
+  const bounds = screenPoint ? {
+    x: Math.round(screenPoint.x - 360), y: Math.round(screenPoint.y - 40), w: 960, h: 600
+  } : null;
+  let res = null;
+  try{ res = await window.sunmoon.detach.open({ key, meta, bounds }); }
+  catch(e){ res = { ok:false, error:String((e && e.message) || e) }; }
+  if(!res || !res.ok){
+    if(s) s.detachPending = false;
+    toast('拖出独立窗口失败：' + ((res && res.error) || '未知错误'));
+    if(s && s.mounted && !s.hidden && window.sunmoon.renderer && window.sunmoon.renderer.setRect){
+      const el = slotElOf(t.id); const r = el ? rectOfEl(el) : null;
+      if(r) Promise.resolve(window.sunmoon.renderer.setRect({ key, ...videoProbe(r, el) })).catch(()=>{});
+    }
+    return false;
+  }
+  // 成功：主窗摘掉这一路（不 videoUnmount / 不发 render:unmount / 不 stopSession）
+  VIDEO.dead.delete(t.id);
+  clearTabLinkState(t.id);
+  if(VIDEO.sessions.get(t.id) === s) VIDEO.sessions.delete(t.id);
+  if(!VIDEO.sessions.size && VIDEO.raf){ cancelAnimationFrame(VIDEO.raf); VIDEO.raf = 0; }
+  DETACHED_TABS.set(t.id, Object.assign({}, meta.tab));
+  S.tabs.splice(idx, 1);
+  if(S.active === t.id){
+    S.active = S.tabs.length ? S.tabs[Math.max(0, idx - 1)].id : null;
+    const nt = curTab();
+    if(nt) S.cur = nt.dev;
+    else { S.remote = false; clearInterval(S.timerId); }
+  }
+  render();
+  toast('已拖出为真独立窗口（标题栏带 PID），可随时合回标签栏');
+  return true;
+}
+function adoptReturnedSession(tab, info){
+  const dev = DEVICES[tab.dev] || {};
+  const el = slotElOf(tab.id);
+  if(!el) return null;
+  const rect = rectOfEl(el);
+  const req = { bitrate: Number(info.reqBitrate) || 0 };
+  const s = {
+    tabId: tab.id, key: sessKeyOf(tab.id), el, mounted: true,
+    last: rect, sentAt: 0, req,
+    budget: Number(info.budget) || Number(info.bitrate) || 0,
+    noAudio: false,
+    devId: tab.dev || '', clientName: dev.clientName || '',
+    hidden: false, hiddenWhy: '', hiddenBpsApplied: false, bitrateChain: null,
+    lastVisibleBps: Number(info.lastVisibleBps) || Number(info.budget) || Number(info.bitrate) || 0,
+    autoBitrate: !(Number(info.reqBitrate) > 0),
+    status: info.status || null,
+    hud: { mouse:false, keyboard:false, locked:false, released:false, mode:'' }, pausedShown: false,
+    everReady: true,
+    bwWarnCount: 0, bwLastStatAt: 0
+  };
+  VIDEO.sessions.set(tab.id, s);
+  VIDEO.dead.delete(tab.id);
+  VIDEO.reconnecting.delete(tab.id);
+  VIDEO.linkBusy.delete(tab.id);
+  VIDEO.linkFail.delete(tab.id);
+  return s;
+}
+if(window.sunmoon && window.sunmoon.detach){
+  window.sunmoon.detach.onReturned((p)=>{
+    if(!p || !p.meta) return;
+    const m = p.meta;
+    const tid = Number(m.tabId);
+    if(!Number.isFinite(tid)) return;
+    const snap = DETACHED_TABS.get(tid) || m.tab || { id:tid, dev:m.dev, screen:m.screen, mode:m.mode, onlyView:!!m.onlyView };
+    DETACHED_TABS.delete(tid);
+    let tab = S.tabs.find(t => t.id === tid);
+    if(!tab){ tab = Object.assign({}, snap, { id: tid }); S.tabs.push(tab); }
+    S.view = 'host';
+    S.active = tid;
+    S.cur = tab.dev;
+    S.remote = true;
+    render();                       // 先长出这一路的画面槽
+    adoptReturnedSession(tab, p);   // 接回既有会话（不 mount、PID 不变）
+    render();                       // 再按本窗口可见性判定把它恢复可见（同步 rect + show 码率）
+    if(!VIDEO.raf) VIDEO.raf = requestAnimationFrame(videoFollow);
+    startTimer();
+    toast('已合回标签栏（会话未断流）');
+  });
+  window.sunmoon.detach.onClosed((p)=>{
+    if(!p || !p.meta) return;
+    const tid = Number(p.meta.tabId);
+    if(Number.isFinite(tid)) DETACHED_TABS.delete(tid);
+  });
+}
+/* 0.11-H 卡9：主窗最小化 = 本窗口会话按隐藏处理（独立窗口的会话由它自己的窗口判定，不被连坐） */
+if(window.sunmoon && window.sunmoon.win && window.sunmoon.win.onMinimized){
+  window.sunmoon.win.onMinimized((min)=>{ WIN_MIN = !!min; syncSessionVisibility(); });
+}
+
 /* 任务 B 状态提示：由 C++ 报状态，不靠网页层事件（窗口失焦时 rAF 被节流，网页层收不到）。
  * 0.2-15：卡片底部的「键盘：本地 / 远端」读数已移除，这里只留描边（鼠标能不能操作）。
  * hud.keyboard 仍在状态里保留，锁屏提示等其他消费者继续用。 */
@@ -6090,20 +6230,8 @@ document.addEventListener('pointerup', e=>{
   const winRect = document.getElementById('win').getBoundingClientRect();
 
   if(d.outside){
-    // 拖出 → 独立窗口
-    const idx = S.tabs.findIndex(t=>t.id===d.id);
-    if(idx < 0) return;
-    const [t] = S.tabs.splice(idx,1);
-    const x = Math.max(10, Math.min(window.innerWidth - 710, e.clientX - 350));
-    const y = Math.max(48, Math.min(window.innerHeight - 400, e.clientY - 40));
-    S.floats.push({ id:t.id, dev:t.dev, x, y, w:700, h:380 });
-    if(S.active === t.id){
-      S.active = S.tabs.length ? S.tabs[Math.max(0, idx-1)].id : null;
-    }
-    render();
-    const nel = document.querySelector(`.floatwin[data-fid="${t.id}"]`);
-    if(nel){ nel.classList.add('spawn'); setTimeout(()=>nel.classList.remove('spawn'), 300); }
-    toast('已拖出为独立窗口，可点右上角合回标签');
+    // 0.11-H 卡9：拖出 → 真独立窗口（真 BrowserWindow 承载这一路画面，不再是页内 .floatwin 占位）
+    detachTab(d.id, { x: e.screenX, y: e.screenY });
     return;
   }
 
@@ -7313,13 +7441,7 @@ document.addEventListener('click', async e=>{
   if(act==='popout'){
     const t = curTab();
     if(!t) return;
-    S.remote = false; clearInterval(S.timerId);
-    const idx = S.tabs.findIndex(x=>x.id===t.id);
-    S.tabs.splice(idx,1);
-    S.floats.push({ id:t.id, dev:t.dev, x:Math.max(10, Math.min(window.innerWidth - 710, 150)), y:Math.max(48, Math.min(window.innerHeight - 400, 120)), w:700, h:380 });
-    if(S.active === t.id) S.active = S.tabs.length ? S.tabs[Math.max(0, idx-1)].id : null;
-    render();
-    toast('已弹出为独立窗口');
+    detachTab(t.id, null);   // 0.11-H 卡9：弹出 = 真独立窗口
     return;
   }
 

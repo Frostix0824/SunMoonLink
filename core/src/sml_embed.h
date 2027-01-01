@@ -49,6 +49,9 @@ public:
         appliedW_ = appliedH_ = -1;
     }
     void SetSlot(int x, int y, int w, int h);
+    // 0.11-H 卡9：把画面槽改挂到另一个宿主窗口（标签拖出成独立窗口 / 合回主窗时用）。
+    // 只换 owner 与几何参照，slot 值保持不动，下一帧 Sync 按新宿主重新定位；进程/解码会话不动。
+    bool RebindHost(HWND newHost);
     bool SlotSet() const { return slotSet_; }
     bool Hidden() const { return hidden_; }
     // rect 0x0 由页面显式下发：弹窗/本机详情页打开时要求隐藏，与主窗口最小化分开记录。

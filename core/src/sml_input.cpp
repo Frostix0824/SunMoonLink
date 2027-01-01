@@ -387,7 +387,7 @@ bool InputPump::Start(HWND overlay, HWND hostRoot, Renderer* renderer,
         return false;
     }
     overlay_ = overlay;
-    host_ = hostRoot;
+    host_.store(hostRoot);
     renderer_ = renderer;
     connected_ = connected;
     // 0.8-B：注册 0x5509 回包观测回调（只读日志，不改光标通道行为）。
@@ -642,7 +642,8 @@ InputPump::Stats InputPump::Snapshot() const {
 }
 
 bool InputPump::Active() const {
-    if (!overlay_ || !host_) return false;
+    const HWND host = host_.load();
+    if (!overlay_ || !host) return false;
     if (connected_ && !connected_->load()) return false;
     if (!IsWindowVisible(overlay_)) return false;  // host minimised / overlay hidden
     const HWND fg = GetForegroundWindow();
@@ -652,7 +653,7 @@ bool InputPump::Active() const {
     // the page can move focus to a child/other window of the same app, and comparing roots turned
     // that into "user walked away", which silently dropped the second click of every double click.
     DWORD hostPid = 0, fgPid = 0;
-    GetWindowThreadProcessId(host_, &hostPid);
+    GetWindowThreadProcessId(host, &hostPid);
     GetWindowThreadProcessId(fg, &fgPid);
     // 0.6-B1：overlay 改成可点击（HTCLIENT→中转页面）后，点画面会让 overlay 自己成为前景窗口，
     // 它属于本进程而非 Electron 主进程；仍是本应用在前台，不能当成失焦踢出锁定。
@@ -668,13 +669,14 @@ bool InputPump::Active() const {
 // 键盘必须一个字节都不发（否则输入既进前台应用又进被控端 = 双发）。
 bool InputPump::KeyboardAllowed() const {
     if (Active()) return true;
-    if (!overlay_ || !host_) return false;
+    const HWND host = host_.load();
+    if (!overlay_ || !host) return false;
     if (connected_ && !connected_->load()) return false;
     if (!IsWindowVisible(overlay_)) return false;
     const HWND fg = GetForegroundWindow();
     if (!fg) return true;  // 前台为空
     DWORD hostPid = 0, fgPid = 0;
-    GetWindowThreadProcessId(host_, &hostPid);
+    GetWindowThreadProcessId(host, &hostPid);
     GetWindowThreadProcessId(fg, &fgPid);
     // 本程序（宿主 Electron 进程 / overlay 自己 / 其它同进程窗口）
     if (fg == overlay_ || (hostPid != 0 && fgPid == hostPid) || fgPid == GetCurrentProcessId()) return true;
@@ -707,7 +709,7 @@ bool InputPump::MouseCanAct() const {
         if (fg && fg != overlay_) {
             DWORD fgPid = 0, hostPid = 0;
             GetWindowThreadProcessId(fg, &fgPid);
-            if (host_) GetWindowThreadProcessId(host_, &hostPid);
+            if (const HWND host = host_.load()) GetWindowThreadProcessId(host, &hostPid);
             if (fgPid != GetCurrentProcessId() && fgPid != hostPid) {
                 RECT fr{};
                 if (GetWindowRect(fg, &fr) && p.x >= fr.left && p.x < fr.right &&
@@ -1721,15 +1723,16 @@ void InputPump::OnButtons(unsigned short flags, short wheelDelta) {
 // 光标底下的顶层窗口根是 host_（宿主 Electron 主窗）或 overlay 自己 → 点在画面上；
 // 根是 Electron 的另一个顶层窗（置顶菜单窗 menuWin，owner 不是 child）、桌面或第三方应用 → 不算。
 bool InputPump::HitOwnPicture() const {
+    const HWND host = host_.load();
     if (overlay_ && IsWindowVisible(overlay_)) {
         POINT p{};
         if (GetCursorPos(&p)) {
             HWND under = WindowFromPoint(p);
             if (under) {
                 if (under == overlay_ || (overlay_ && IsChild(overlay_, under))) return true;
-                if (host_ && (under == host_ || IsChild(host_, under))) return true;
+                if (host && (under == host || IsChild(host, under))) return true;
                 HWND root = GetAncestor(under, GA_ROOT);
-                if (root && (root == overlay_ || (host_ && root == host_))) return true;
+                if (root && (root == overlay_ || (host && root == host))) return true;
             }
         }
     }

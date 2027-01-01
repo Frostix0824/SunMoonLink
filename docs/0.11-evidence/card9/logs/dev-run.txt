@@ -1,0 +1,162 @@
+
+[render] TOPMOST patrol start interval=500ms
+[render] displays source=/displays count=1 \\.\DISPLAY2:1920x1080@100 max_fps=100
+[render] TOPMOST verdict=ours trigger=focus:main host=main fg=main fgHwnd=n/a state=ours->ours menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+[render] displays source=/displays count=1 \\.\DISPLAY1:2560x1440@60 max_fps=180
+[render] mount(tab1) DISPLAY target source=/displays device_id={5a4ae058-e393-5593-8f46-7d02e0010631} display=\\.\DISPLAY1 is_primary=1 mode=physical
+[render] TAGNAME key=tab1 kind=display no=1 display_id={5a4ae058-e393-5593-8f46-7d02e0010631} host=192.168.31.178 displays_ok=1 count=1 order={5a4ae058-e393-5593-8f46-7d02e0010631}
+[render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={5a4ae058-e393-5593-8f46-7d02e0010631} hdr=0
+[render] AUTOPICK key=192.168.31.178|2560x1440@60 hist=4906,4923,4490 recvEsKbps=4906 askedTier=10000 damage=0.001 chosen=10000 reason=healthy_keep=10000
+[render] CODEC mode=auto order=av1,hevc,h264 src=ui
+[render] CAPS cache pass fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 age=5682s
+[render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+[render] AUDIOCH dev=dev_1798704562356_1 action=open owner=tab1 spk=1 sessions=1
+[render] INPUT prefs key=tab1 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+[render] mount(tab1) hwnd=0xE11F4 slot={"x":0,"y":134,"w":1200,"h":672} pid=31292
+[render] args(tab1)=--host 192.168.31.178 --pin 1234 --child-of 0xE11F4 --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 60 --display-id {5a4ae058-e393-5593-8f46-7d02e0010631} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 5682 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q --no-cancel-on-exit
+[render] TOPMOST verdict=ours trigger=fg host=main fg=main fgHwnd=0xE11F4 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] LAUNCHCLIENT key=tab1 clientname="SunMoonLink-FROSTIX"
+[render] PADS update count=0
+[render] displays source=/displays count=1 \\.\DISPLAY2:1920x1080@100 max_fps=100
+[render] QUALITY apply key=tab1 type=bps old=10000 new=100 source=sesshide priority=- via=bitrate_api result=ok kbps=100 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=31292 session_kept=1 elapsed_ms=6 note=会话内即时生效，未重连
+[render] SESSHIDE key=tab1 action=hide bps=100 prev=10000 hidden=1 clientname="SunMoonLink-FROSTIX" api=ok
+[render] displays source=/displays count=1 \\.\DISPLAY2:1920x1080@100 max_fps=100
+[render] mount(tab2) DISPLAY target source=/displays device_id={4de9e747-0d22-52c2-97ed-f20f7e9326c8} display=\\.\DISPLAY2 is_primary=1 mode=physical
+[render] TAGNAME key=tab2 kind=display no=1 display_id={4de9e747-0d22-52c2-97ed-f20f7e9326c8} host=10.126.126.21 displays_ok=1 count=1 order={4de9e747-0d22-52c2-97ed-f20f7e9326c8}
+[render] MOUNT mode=physical useVdd=0 customScreenMode=0 display_id={4de9e747-0d22-52c2-97ed-f20f7e9326c8} hdr=0
+[render] AUTOPICK key=10.126.126.21|2560x1440@60 hist=441,244 recvEsKbps=343 askedTier=10000 damage=0.000 chosen=10000 reason=healthy_keep=10000
+[render] CODEC mode=auto order=av1,hevc,h264 src=ui
+[render] CAPS cache pass fp=14763e599ffa8c0fd4351a2e839420ecf6eba194baea966b4d549a5ae821b796 codecModes=0x180301 age=4961s
+[render] HOTKEY key-release="Ctrl + Alt + Enter" key-stop="Ctrl + Alt + Shift + Q"
+[render] AUDIOCH dev=dev_1798704437590_1 action=open owner=tab2 spk=1 sessions=1
+[render] INPUT prefs key=tab2 mouseMode=智能(smart) syskeys=CSK_ALWAYS gp=1,0,0,1
+[render] mount(tab2) hwnd=0xE11F4 slot={"x":0,"y":134,"w":1200,"h":672} pid=32196
+[render] args(tab2)=--host 10.126.126.21 --pin 1234 --child-of 0xE11F4 --slot-rect 0,134,1200,672 --seconds 0 --width 2560 --height 1440 --fps 60 --display-id {4de9e747-0d22-52c2-97ed-f20f7e9326c8} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x180301 --codec-caps-fp 14763e599ffa8c0fd4351a2e839420ecf6eba194baea966b4d549a5ae821b796 --codec-caps-age 4961 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q --no-cancel-on-exit
+[render] LAUNCHCLIENT key=tab2 clientname="SunMoonLink-FROSTIX"
+[render] PADS update count=0
+[render] DETACH key=tab1 from=main to=h1 hwnd=0x6D1182 pid=31292 rebind=1 wasHidden=1
+[render] MENUGATE key=tab1 host=h1 on=0
+[render] TOPMOST verdict=away trigger=fg host=main fg=h1-main fgHwnd=0x6D1182 state=ours->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=chromeTopmost=0
+[render] TOPMOST verdict=ours trigger=fg host=h1 fg=h1-main fgHwnd=0x6D1182 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST blur win=main host=main recheck=90ms
+[render] TOPMOST verdict=away trigger=blur:main host=main fg=h1-main fgHwnd=0x6D1182 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur:main host=h1 fg=h1-main fgHwnd=0x6D1182 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=focus:h1-main host=main fg=h1-main fgHwnd=0x6D1182 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:h1-main host=h1 fg=h1-main fgHwnd=0x6D1182 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] QUALITY apply key=tab1 type=bps old=100 new=10000 source=sesshide priority=- via=bitrate_api result=ok kbps=10000 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=31292 session_kept=1 elapsed_ms=29 note=会话内即时生效，未重连（自动档恢复为进隐藏前自动选档值）
+[render] SESSHIDE key=tab1 action=show bps=10000 prev=100 hidden=0 api=ok
+[render] TOPMOST verdict=away trigger=blur-recheck:main host=main fg=h1-main fgHwnd=0x6D1182 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:main host=h1 fg=h1-main fgHwnd=0x6D1182 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] displays source=/displays count=0 
+[render] displays source=/displays count=0 
+[render] QUALITY apply key=tab2 type=bps old=10000 new=100 source=sesshide priority=- via=bitrate_api result=ok kbps=100 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=32196 session_kept=1 elapsed_ms=80 note=会话内即时生效，未重连
+[render] SESSHIDE key=tab2 action=hide bps=100 prev=10000 hidden=1 clientname="SunMoonLink-FROSTIX" api=ok
+[render] displays source=/displays count=0 
+[render] QUALITY apply key=tab2 type=bps old=100 new=10000 source=sesshide priority=- via=bitrate_api result=ok kbps=10000 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=32196 session_kept=1 elapsed_ms=81 note=会话内即时生效，未重连（自动档恢复为进隐藏前自动选档值）
+[render] SESSHIDE key=tab2 action=show bps=10000 prev=100 hidden=0 api=ok
+[render] displays source=/displays count=0 
+[render] QUALITY apply key=tab2 type=bps old=10000 new=100 source=sesshide priority=- via=bitrate_api result=ok kbps=100 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=32196 session_kept=1 elapsed_ms=80 note=会话内即时生效，未重连
+[render] SESSHIDE key=tab2 action=hide bps=100 prev=10000 hidden=1 clientname="SunMoonLink-FROSTIX" api=ok
+[render] TOPMOST blur win=h1-main host=h1 recheck=90ms
+[render] TOPMOST verdict=away trigger=blur:h1-main host=main fg=h1-main fgHwnd=0x6D1182 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur:h1-main host=h1 fg=h1-main fgHwnd=0x6D1182 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=fg host=main fg=main fgHwnd=0xE11F4 state=away->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=chromeTopmost=1+chromeResync=1
+[render] TOPMOST verdict=away trigger=fg host=h1 fg=main fgHwnd=0xE11F4 state=ours->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=chromeTopmost=0
+[render] TOPMOST verdict=ours trigger=focus:main host=main fg=main fgHwnd=0xE11F4 state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=focus:main host=h1 fg=main fgHwnd=0xE11F4 state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:main host=main fg=main fgHwnd=0xE11F4 state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=focus:main host=h1 fg=main fgHwnd=0xE11F4 state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:h1-main host=main fg=main fgHwnd=0xE11F4 state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=blur-recheck:h1-main host=h1 fg=main fgHwnd=0xE11F4 state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+[render] QUALITY apply key=tab2 type=bps old=100 new=10000 source=sesshide priority=- via=bitrate_api result=ok kbps=10000 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=32196 session_kept=1 elapsed_ms=104 note=会话内即时生效，未重连（自动档恢复为进隐藏前自动选档值）
+[render] SESSHIDE key=tab2 action=show bps=10000 prev=100 hidden=0 api=ok
+[render] QUALITY apply key=tab1 type=bps old=10000 new=100 source=sesshide priority=- via=bitrate_api result=ok kbps=100 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=31292 session_kept=1 elapsed_ms=6 note=会话内即时生效，未重连
+[render] SESSHIDE key=tab1 action=hide bps=100 prev=10000 hidden=1 clientname="SunMoonLink-FROSTIX" api=ok
+[render] TOPMOST blur win=main host=main recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:main host=main fg=main fgHwnd=0xE11F4 state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=blur:main host=h1 fg=main fgHwnd=0xE11F4 state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=fg host=main fg=h1-main fgHwnd=0x6D1182 state=ours->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=chromeTopmost=0
+[render] TOPMOST verdict=ours trigger=fg host=h1 fg=h1-main fgHwnd=0x6D1182 state=away->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=chromeTopmost=1+chromeResync=1
+[render] TOPMOST verdict=away trigger=focus:h1-main host=main fg=h1-main fgHwnd=0x6D1182 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:h1-main host=h1 fg=h1-main fgHwnd=0x6D1182 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=focus:h1-main host=main fg=h1-main fgHwnd=0x6D1182 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:h1-main host=h1 fg=h1-main fgHwnd=0x6D1182 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] QUALITY apply key=tab1 type=bps old=100 new=10000 source=sesshide priority=- via=bitrate_api result=ok kbps=10000 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=31292 session_kept=1 elapsed_ms=7 note=会话内即时生效，未重连（自动档恢复为进隐藏前自动选档值）
+[render] SESSHIDE key=tab1 action=show bps=10000 prev=100 hidden=0 api=ok
+[render] TOPMOST verdict=away trigger=blur-recheck:main host=main fg=h1-main fgHwnd=0x6D1182 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:main host=h1 fg=h1-main fgHwnd=0x6D1182 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=fg host=main fg=other fgHwnd=0x781218 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=fg host=h1 fg=other fgHwnd=0x781218 state=ours->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=chromeTopmost=0
+[render] TOPMOST blur win=h1-main host=h1 recheck=90ms
+[render] TOPMOST verdict=away trigger=blur:h1-main host=main fg=other fgHwnd=0x781218 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=blur:h1-main host=h1 fg=other fgHwnd=0x781218 state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=blur-recheck:h1-main host=main fg=other fgHwnd=0x781218 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=blur-recheck:h1-main host=h1 fg=other fgHwnd=0x781218 state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=fg host=main fg=h1-main fgHwnd=0x6D1182 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=fg host=h1 fg=h1-main fgHwnd=0x6D1182 state=away->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=chromeTopmost=1+chromeResync=1
+[render] TOPMOST verdict=away trigger=focus:h1-main host=main fg=h1-main fgHwnd=0x6D1182 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:h1-main host=h1 fg=h1-main fgHwnd=0x6D1182 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] MERGE key=tab1 from=h1 to=main via=merge_action hwnd=0xE11F4 pid=31292 rebind=1
+[render] TOPMOST verdict=ours trigger=fg host=main fg=main fgHwnd=0xE11F4 state=away->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=chromeTopmost=1+chromeResync=1
+[render] TOPMOST verdict=ours trigger=focus:main host=main fg=main fgHwnd=0xE11F4 state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] QUALITY apply key=tab2 type=bps old=10000 new=100 source=sesshide priority=- via=bitrate_api result=ok kbps=100 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=32196 session_kept=1 elapsed_ms=83 note=会话内即时生效，未重连
+[render] SESSHIDE key=tab2 action=hide bps=100 prev=10000 hidden=1 clientname="SunMoonLink-FROSTIX" api=ok
+[render] displays source=/displays count=0 
+[render] DETACH key=tab1 from=main to=h2 hwnd=0xE40F28 pid=31292 rebind=1 wasHidden=0
+[render] MENUGATE key=tab1 host=h2 on=0
+[render] QUALITY apply key=tab2 type=bps old=100 new=10000 source=sesshide priority=- via=bitrate_api result=ok kbps=10000 clientname="SunMoonLink-FROSTIX" http=200 root.bitrate=1 old_pid=32196 session_kept=1 elapsed_ms=101 note=会话内即时生效，未重连（自动档恢复为进隐藏前自动选档值）
+[render] SESSHIDE key=tab2 action=show bps=10000 prev=100 hidden=0 api=ok
+[render] TOPMOST verdict=away trigger=fg host=main fg=h2-main fgHwnd=0xE40F28 state=ours->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=chromeTopmost=0
+[render] TOPMOST verdict=ours trigger=fg host=h2 fg=h2-main fgHwnd=0xE40F28 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST blur win=main host=main recheck=90ms
+[render] TOPMOST verdict=away trigger=blur:main host=main fg=h2-main fgHwnd=0xE40F28 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur:main host=h2 fg=h2-main fgHwnd=0xE40F28 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=focus:h2-main host=main fg=h2-main fgHwnd=0xE40F28 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:h2-main host=h2 fg=h2-main fgHwnd=0xE40F28 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=blur-recheck:main host=main fg=h2-main fgHwnd=0xE40F28 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:main host=h2 fg=h2-main fgHwnd=0xE40F28 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] displays source=/displays count=0 
+[render] MENUGATE key=tab2 host=main on=1
+[render] MENUOPEN ok=1 host=main type=anchor win=693,420,378,231 union=14,128,376,229 anchor=14,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=14,128,376,229 sub=none
+[render] TOPMOST verdict=away trigger=patrol host=main fg=h2-main fgHwnd=0xE40F28 state=away->away menuVis=0 chromeVis=0 chromeTop=0 mainTop=0 actions=menuHide=1+menuDetach=1+menuTopmost=0 patrolTicks=416
+[render] MENUGATE key=tab2 host=main on=0
+[render] TOPMOST verdict=ours trigger=fg host=main fg=main fgHwnd=0xE11F4 state=away->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=menuAttach=1+menuTopmost=1+chromeTopmost=1+chromeResync=1
+[render] TOPMOST verdict=away trigger=fg host=h2 fg=main fgHwnd=0xE11F4 state=ours->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=chromeTopmost=0
+[render] TOPMOST blur win=h2-main host=h2 recheck=90ms
+[render] TOPMOST verdict=ours trigger=blur:h2-main host=main fg=main fgHwnd=0xE11F4 state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=blur:h2-main host=h2 fg=main fgHwnd=0xE11F4 state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=focus:main host=main fg=main fgHwnd=0xE11F4 state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=focus:main host=h2 fg=main fgHwnd=0xE11F4 state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+[render] TOPMOST verdict=ours trigger=blur-recheck:h2-main host=main fg=main fgHwnd=0xE11F4 state=ours->ours menuVis=0 chromeVis=0 chromeTop=1 mainTop=0 actions=none
+[render] TOPMOST verdict=away trigger=blur-recheck:h2-main host=h2 fg=main fgHwnd=0xE11F4 state=away->away menuVis=0 chromeVis=1 chromeTop=0 mainTop=0 actions=none
+[render] MENUGATE key=tab2 host=main on=1
+[render] MENUOPEN ok=1 host=main type=anchor win=693,420,378,231 union=14,128,376,229 anchor=14,93,48,29 vp=-680,-293,2560,1440 vflip=below menu=14,128,376,229 sub=none
+[render] AUTOPICK history-saved key=10.126.126.21|2560x1440@60 asked=10000 recvEsKbps=243 reqCapKbps=6988 damage=0.000 lost=0 n=3
+[render] AUDIOCH dev=dev_1798704437590_1 action=close owner=tab2 spk=0 sessions=0
+[render] [CANCEL] armed host=10.126.126.21 key=tab2 why=stop:window closed count=0 delay=120ms
+[render] stop(tab2) (window closed) stopReason=user pid=32196
+[render] TOPMOST verdict=ours trigger=fg host=h2 fg=h2-main fgHwnd=0xE40F28 state=away->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=chromeTopmost=1+chromeResync=1
+[render] TOPMOST verdict=ours trigger=focus:h2-main host=h2 fg=h2-main fgHwnd=0xE40F28 state=ours->ours menuVis=0 chromeVis=1 chromeTop=1 mainTop=0 actions=none
+[render] PADS update count=0
+[render] release(10.126.126.21) why=stop:window closed |   热键键位: 释放鼠标=Ctrl + Alt + Enter | 停流=Ctrl + Alt + Shift + Q
+[render] exited(tab2) code=0 signal=null
+[render] release(10.126.126.21) why=stop:window closed | 释放前状态: SUNSHINE_SERVER_BUSY
+[render] release(10.126.126.21) why=stop:window closed |   /cancel 第 1 次 -> status=200 cancel=1
+[render] release(10.126.126.21) why=stop:window closed | 结果: 主机已释放应用（配对保留）
+[render] release(10.126.126.21) why=stop:window closed exit=0 tail=证书 CN : SunMoonLink-c7793d86f6c5fedd 证书指纹 : 48:65:07:31:83:19:58:CD:C9:6F:70:C3:AC:C5:3E:FF:ED:22:84:9D:28:0A:CF:47:B4:C3:09:7C:19:B9:A5:7F（DER SHA-256，726 B） 身份文件 : C:\Users\26736\AppData\Local\SunMoonLink\client.crt 释放前状态: SUNSHINE_SERVER_BUSY /cancel 第 1 次 -> status=200 cancel=1 结果: 主机已释放应用（配对保留）
+[render] [CANCEL] sent host=10.126.126.21 why=stop:window closed count=0 result=ok
+[render] release(10.126.126.21) why=stop:window closed timeout=10000ms
+[render] AUTOPICK history-saved key=192.168.31.178|2560x1440@60 asked=10000 recvEsKbps=4179 reqCapKbps=6988 damage=0.000 lost=0 n=3
+[render] AUDIOCH dev=dev_1798704562356_1 action=close owner=tab1 spk=0 sessions=0
+[render] [CANCEL] armed host=192.168.31.178 key=tab1 why=stop:window closed count=0 delay=120ms
+[render] stop(tab1) (window closed) stopReason=user pid=31292
+[2027-01-01T04:23:50.665Z] [WARN] SMLDevEvents: stream closed (aborted)
+[render] PADS update count=0
+[render] release(192.168.31.178) why=stop:window closed |   热键键位: 释放鼠标=Ctrl + Alt + Enter | 停流=Ctrl + Alt + Shift + Q
+[render] release(192.168.31.178) why=stop:window closed | 释放前状态: SUNSHINE_SERVER_BUSY
+[render] release(192.168.31.178) why=stop:window closed |   /cancel 第 1 次 -> status=200 cancel=1
+[render] release(192.168.31.178) why=stop:window closed | 结果: 主机已释放应用（配对保留）
+[render] release(192.168.31.178) why=stop:window closed exit=0 tail=证书 CN : SunMoonLink-c7793d86f6c5fedd 证书指纹 : 48:65:07:31:83:19:58:CD:C9:6F:70:C3:AC:C5:3E:FF:ED:22:84:9D:28:0A:CF:47:B4:C3:09:7C:19:B9:A5:7F（DER SHA-256，726 B） 身份文件 : C:\Users\26736\AppData\Local\SunMoonLink\client.crt 释放前状态: SUNSHINE_SERVER_BUSY /cancel 第 1 次 -> status=200 cancel=1 结果: 主机已释放应用（配对保留）
+[render] [CANCEL] sent host=192.168.31.178 why=stop:window closed count=0 result=ok
+[render] exited(tab1) code=0 signal=null

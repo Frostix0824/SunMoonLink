@@ -1782,6 +1782,7 @@ static LRESULT CALLBACK PictureWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 
 // stdin commands from the Electron main process, one per line (ASCII):
 //   rect <x> <y> <w> <h>   slot inside the host client area, physical pixels
+//   host <hex>             0.11-H 卡9：画面槽改挂新宿主窗口（标签拖出/合回，不重启会话）
 //   lock / unlock          enter / leave relative (captured) mode -- 任务 5 的"点卡片"会发这里
 //   watch 0 / watch 1      0.2-11 仅观看：1 = 一个输入包都不发（画面照收）
 //   audiosink 0 / 1        0.11-E 卡6：本机扬声器出声开关（0=仍解码但不输出，实时生效，不重连）
@@ -1809,6 +1810,21 @@ static void IpcReader(sml::EmbedHost* embed) {
                 } else {
                     ++repeat;
                 }
+            }
+        } else if (line.rfind("host ", 0) == 0) {
+            // 0.11-H 卡9：把画面槽/输入的宿主窗口换到另一个 Electron 窗口（标签拖出成独立窗口 / 合回主窗）。
+            // 只重绑 owner 与几何参照，解码会话、PID、音频通道都不动。
+            unsigned long long nh = 0;
+            if (sscanf_s(line.c_str(), "host %llx", &nh) == 1 && nh != 0) {
+                HWND nw = (HWND)(uintptr_t)nh;
+                const bool ok = embed->RebindHost(nw);
+                if (ok) {
+                    if (sml::InputPump* p = g_inputPump.load()) p->RebindHost(nw);
+                    std::printf("  ipc host -> 0x%llX（画面槽改挂新宿主窗口，解码会话不动）\n", nh);
+                } else {
+                    std::printf("  ipc host -> 0x%llX 失败（窗口不存在或未创建）\n", nh);
+                }
+                std::fflush(stdout);
             }
         } else if (line.rfind("lock", 0) == 0) {
             // 0.6.2-D3：保留兼容：页面已不再调用，捕获入口由 core 按档位与 raw 点击决定。

@@ -126,6 +126,8 @@ public:
     bool Start(HWND overlay, HWND hostRoot, Renderer* renderer,
                const std::atomic<bool>* connected, std::string* err);
     void Stop();
+    // 0.11-H 卡9：宿主窗口换了一个（画面槽重挂到独立窗口 / 合回主窗），输入线程下一次判定起用新宿主。
+    void RebindHost(HWND newHost) { host_.store(newHost); }
 
     Stats Snapshot() const;
     // One line every 5 s from the render loop (rates + worst gaps + current landing point).
@@ -231,7 +233,7 @@ private:
     void UpdateHostCursorState();
 
     HWND overlay_ = nullptr;
-    HWND host_ = nullptr;
+    std::atomic<HWND> host_{nullptr};   // 0.11-H 卡9：运行期可换宿主（RebindHost）
     HWND sink_ = nullptr;             // hidden raw-input target, created on the input thread
     Renderer* renderer_ = nullptr;
     const std::atomic<bool>* connected_ = nullptr;

@@ -187,6 +187,10 @@ function createHostCtx(win, opts = {}) {
   const ctx = {
     id,
     isMain,
+    // 0.11-H 卡9：拖出成真独立窗口（承载主宿主里既有的一路会话，不新建会话）
+    isDetached: !!opts.detached,
+    detachedKey: '',
+    detachedMeta: null,
     win,
     closing: false,
     /* 独立置顶菜单窗（0.2-18；0.11 卡2 每宿主一份） */
@@ -293,10 +297,22 @@ function wireKey(internalKey) {
   const m = /^(h\d+)\|(.*)$/.exec(String(internalKey || ''));
   return m ? m[2] : String(internalKey || '');
 }
+/* 0.11-H 卡9：标签拖出成真独立窗口时，会话在 sessions 里的内部 key 不改名（主宿主还是 tab5），
+   只把宿主 ctx 换成独立窗口 ctx（sess.ctx + transferredKeys）。这样 core 的 stdout 闭包、状态轮询、
+   自动重连任务里捕获的 key 全都不用动；独立窗口渲染层报上来的 rawKey 原样就是内部 key。 */
+const transferredKeys = new Map(); // internalKey -> ctx（拖出窗口期间有效；合回/关窗时清掉）
 function ctxOfKey(internalKey) {
-  const m = /^(h\d+)\|/.exec(String(internalKey || ''));
+  const k = String(internalKey || '');
+  if (transferredKeys.has(k)) return transferredKeys.get(k);
+  const m = /^(h\d+)\|/.exec(k);
   if (m && hosts.has(m[1])) return hosts.get(m[1]);
   return mainCtx;
+}
+/* 渲染层 rawKey → 内部 key：拖出窗口（isDetached）承载的是主宿主里已有的会话，内部 key 保持不变。 */
+function keyForCtx(ctx, rawKey) {
+  const rk = String(rawKey || 'default');
+  if (ctx && ctx.isDetached) return rk;
+  return skey(ctx, rk);
 }
 
 /* ---------- 0.10 卡9：置顶/浮层的统一判据——当前前台 HWND 是否属于本进程的自有窗口 ----------
@@ -3275,16 +3291,17 @@ function closeHostChildren(ctx) {
   ctx.chromeReady = false;
 }
 
-/* 0.11 卡2：宿主窗口通用创建入口（主窗与测试第二宿主走同一入口） */
+/* 0.11 卡2：宿主窗口通用创建入口（主窗、测试第二宿主与 0.11-H 拖出的独立窗口走同一入口） */
 function createHostWindow(opts = {}) {
   const isMain = !!opts.isMain;
-  const bootScale = isMain ? bootUiScale() : clampUiScale(opts.scale || UI_SCALE_MIN);
+  const isDetached = !!opts.detached;
+  const bootScale = isMain ? bootUiScale() : (isDetached ? 100 : clampUiScale(opts.scale || UI_SCALE_MIN));
   const bootSize = uiSizeFor(bootScale, screen.getPrimaryDisplay());
   const winOpts = {
-    width: isMain ? bootSize.width : (opts.width || 900),
-    height: isMain ? bootSize.height : (opts.height || 620),
+    width: isMain ? bootSize.width : (opts.width || (isDetached ? 960 : 900)),
+    height: isMain ? bootSize.height : (opts.height || (isDetached ? 600 : 620)),
     // 0.2-18：最小尺寸不再写死，统一由 applyUiScale() 按缩放档位给
-    title: isMain ? APP_TITLE : (APP_TITLE + ' · 测试宿主'),
+    title: isMain ? APP_TITLE : (isDetached ? (opts.title || (APP_TITLE + ' · 独立窗口')) : (APP_TITLE + ' · 测试宿主')),
     icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
     backgroundColor: '#0e1014',
     show: false,
@@ -3299,12 +3316,21 @@ function createHostWindow(opts = {}) {
       spellcheck: false
     }
   };
+  if (isDetached) {
+    // 0.11-H 卡9：真独立顶层窗口（不设 parent=主窗——主窗关闭/最小化都不许连坐它），任务栏单独占一格
+    winOpts.minWidth = 480;
+    winOpts.minHeight = 300;
+    winOpts.skipTaskbar = false;
+    winOpts.resizable = true;
+    winOpts.maximizable = true;
+    winOpts.minimizable = true;
+  }
   if (!isMain) {
     if (Number.isFinite(opts.x)) winOpts.x = opts.x;
     if (Number.isFinite(opts.y)) winOpts.y = opts.y;
   }
   const win = new BrowserWindow(winOpts);
-  const ctx = createHostCtx(win, { isMain });
+  const ctx = createHostCtx(win, { isMain, detached: isDetached });
   ctx.uiScale = bootScale;
   if (isMain) mainWindow = win;
 
@@ -3322,6 +3348,17 @@ function createHostWindow(opts = {}) {
     ctx.chromeReady = false;
     // 0.11 卡2：只停本宿主自己的会话与自动重连（关乙不影响甲）
     stopAllSessions('window closed', QUIT_GRACE_MS, ctx);
+    if (isDetached) {
+      // 0.11-H 卡9：用户直接关掉独立窗口 → 这一路已按卡7计数收尾（上面的 stopAllSessions）。
+      // 把本窗口承载的 key 归属清掉，并通知主窗渲染层把「拖出中」的记录摘掉（合回路径会先删 key，不进这里）。
+      const tornKeys = [];
+      for (const [k, c] of [...transferredKeys]) {
+        if (c === ctx) { transferredKeys.delete(k); tornKeys.push(k); }
+      }
+      for (const k of tornKeys) {
+        hostSend(mainCtx, 'detach:closed', { key: k, meta: ctx.detachedMeta || null });
+      }
+    }
     hosts.delete(ctx.id);
     ctx.topmostOwnedNow = true;
     ctx.mainTopmostBeforeYield = null;
@@ -3348,6 +3385,7 @@ function createHostWindow(opts = {}) {
   // 0.2-14：只在「窗口挪到另一块屏」时才重算一次工作区钳制；同一屏内拖动什么都不做
   win.on('move', () => {
     if (!hostAlive(ctx)) return;
+    if (ctx.isDetached) return; // 0.11-H 卡9：独立窗口不参与主窗那套界面缩放/客户区重排
     const d = screen.getDisplayMatching(win.getBounds());
     if (!d || d.id === ctx.uiScaleDisplayId) return;
     applyUiScale(ctx.uiScale, 'display-change', ctx);
@@ -3358,6 +3396,15 @@ function createHostWindow(opts = {}) {
   win.on('maximize', pushMaxState);
   win.on('unmaximize', pushMaxState);
   win.on('restore', pushMaxState);
+  // 0.11-H 卡9：最小化状态按窗口推给各自渲染层（可见性判定按窗口各算各的：最小化=隐藏，被盖住不算）
+  const pushMinState = () => { hostSend(ctx, 'win:minimized', win.isMinimized()); };
+  win.on('minimize', pushMinState);
+  win.on('restore', pushMinState);
+  if (isDetached) {
+    // 0.11-H 卡9：拖回主窗标签栏 → 合回（只认用户真的在拖这个窗，创建时的首次定位不算）
+    ctx.detachedInitBounds = win.getBounds();
+    win.on('move', () => { if (hostAlive(ctx)) maybeMergeDetachedByDrag(ctx); });
+  }
   // 0.2-18 第五轮：宿主移动/缩放/最小化时自己的菜单窗不再跟随，直接收起（菜单是瞬时浮层）
   win.on('move', () => hideMenuWindow(ctx));
   win.on('resize', () => hideMenuWindow(ctx));
@@ -3422,11 +3469,166 @@ function createHostWindow(opts = {}) {
         }, 1200);
       });
     }
+  } else if (isDetached) {
+    // 0.11-H 卡9：真独立串流窗口（自绘标题栏 + 画面槽 + 自己的置顶小窗通道）
+    win.webContents.setZoomFactor(1);
+    win.loadFile(path.join(__dirname, '..', 'app', 'detached.html'));
   } else {
     // 测试第二宿主：query 带 devHost=2 便于 CDP 区分两扇页；页面逻辑本身不看这个参数
     win.loadFile(path.join(__dirname, '..', 'app', 'index.html'), { query: { devHost: '2' } });
   }
   return ctx;
+}
+
+/* ---------- 0.11-H 卡9：标签拖出成真独立窗口 / 合回 / 关窗收尾 ----------
+   内部 key 不改名：会话还叫 tab5，只是 sess.ctx 换成独立窗口宿主 ctx，transferredKeys 记下归属；
+   core 那边只往 stdin 写一行 `host 0x<新宿主hwnd>` 把画面槽 owner 重挂过去（进程/PID/解码不动）。 */
+function hostHwndHex(ctx) {
+  return hostAlive(ctx) ? hwndToHex(ctx.win.getNativeWindowHandle()) : '';
+}
+function rebindCoreHost(sess, newCtx) {
+  if (!sess || !sess.proc || !sess.proc.stdin || !sess.proc.stdin.writable) return false;
+  if (!hostAlive(newCtx)) return false;
+  try {
+    sess.proc.stdin.write(`host ${hostHwndHex(newCtx)}\n`);
+    return true;
+  } catch { return false; }
+}
+function zeroSlotFor(sess) {
+  if (!sess || !sess.proc || !sess.proc.stdin || !sess.proc.stdin.writable) return;
+  try { sess.proc.stdin.write(renderRectLine({ x: 0, y: 0, w: 0, h: 0 })); } catch { /* 管道已关 */ }
+}
+function detachedCtxForKey(key) {
+  for (const c of hosts.values()) {
+    if (c.isDetached && hostAlive(c) && c.detachedKey === key) return c;
+  }
+  const c = transferredKeys.get(key);
+  return (c && c.isDetached && hostAlive(c)) ? c : null;
+}
+
+function detachOpenImpl(srcCtx, payload = {}) {
+  if (!hostAlive(srcCtx) || srcCtx.isDetached) return { ok: false, error: 'bad_host' };
+  const rawKey = String(payload.key || 'default');
+  const key = keyForCtx(srcCtx, rawKey);
+  const sess = sessions.get(key);
+  if (!sess) return { ok: false, error: 'no_session' };
+  if (detachedCtxForKey(key)) return { ok: false, error: 'already_detached' };
+  if (reconnectJobs.has(key)) return { ok: false, error: 'reconnecting' };
+  const meta = Object.assign({}, payload.meta || {});
+  // 拖出前这一路被主窗压着隐藏过（拖的是非当前标签）→ 独立窗口自己负责恢复原码率
+  meta.wasHidden = !!sess.hidden;
+  meta.lastVisibleBps = Math.round(Number(sess.hideLastVisibleBps) || Number((sess.opts && sess.opts.bitrate) || 0));
+  meta.autoBitrate = !!sess.bpsAuto;
+  meta.pid = (sess.proc && sess.proc.pid) || null;
+  meta.bitrate = Math.round(Number((sess.opts && sess.opts.bitrate) || meta.lastVisibleBps || 0));
+
+  // 窗口位置/尺寸：拖到哪就在哪开（960×600 起），无坐标时在主窗所在屏居中
+  const b = payload.bounds || {};
+  const srcDisp = screen.getDisplayMatching(srcCtx.win.getBounds());
+  const wa = (srcDisp || screen.getPrimaryDisplay()).workArea;
+  let w = Math.round(Math.min(Math.max(Number(b.w) || 960, 480), wa.width));
+  let h = Math.round(Math.min(Math.max(Number(b.h) || 600, 300), wa.height));
+  let x = Number.isFinite(Number(b.x)) ? Math.round(Number(b.x)) : Math.round(wa.x + (wa.width - w) / 2);
+  let y = Number.isFinite(Number(b.y)) ? Math.round(Number(b.y)) : Math.round(wa.y + (wa.height - h) / 2);
+  x = Math.max(wa.x, Math.min(x, wa.x + wa.width - w));
+  y = Math.max(wa.y, Math.min(y, wa.y + wa.height - h));
+
+  // 旧槽先收成 0x0（隐藏画面，不发 quit/unmount，会话不断），独立窗口首条 rect 到了再显示
+  zeroSlotFor(sess);
+  let dctx = null;
+  try {
+    dctx = createHostWindow({
+      isMain: false, detached: true, width: w, height: h, x, y,
+      title: APP_TITLE + ' · ' + String(meta.title || ('串流窗口 ' + key))
+    });
+  } catch (e) {
+    writeRenderLog(`DETACH fail key=${key} reason=create_window ${e && e.message}`);
+    return { ok: false, error: 'create_window_failed' };
+  }
+  const fromCtx = sess.ctx || srcCtx;
+  dctx.detachedKey = key;
+  dctx.detachedMeta = meta;
+  sess.ctx = dctx;
+  transferredKeys.set(key, dctx);
+  const rebind = rebindCoreHost(sess, dctx);
+  const hwnd = hostHwndHex(dctx);
+  writeRenderLog(`DETACH key=${key} from=${fromCtx.id} to=${dctx.id} hwnd=${hwnd} pid=${meta.pid || '-'} rebind=${rebind ? 1 : 0} wasHidden=${meta.wasHidden ? 1 : 0}`);
+  return { ok: true, key, rawKey: wireKey(key), ctxId: dctx.id, pid: meta.pid };
+}
+
+function detachInitImpl(dctx) {
+  if (!dctx || !dctx.isDetached || !hostAlive(dctx)) return { ok: false, error: 'bad_host' };
+  const key = dctx.detachedKey;
+  const sess = sessions.get(key);
+  if (!sess) return { ok: false, error: 'no_session' };
+  let status = null;
+  if (sess.lastStatusJSON) { try { status = JSON.parse(sess.lastStatusJSON); } catch { status = null; } }
+  return {
+    ok: true,
+    key,
+    rawKey: wireKey(key),
+    pid: (sess.proc && sess.proc.pid) || null,
+    meta: dctx.detachedMeta || {},
+    bitrate: Math.round(Number((sess.opts && sess.opts.bitrate) || (dctx.detachedMeta && dctx.detachedMeta.lastVisibleBps) || 0)),
+    lastVisibleBps: Math.round(Number(sess.hideLastVisibleBps) || Number((sess.opts && sess.opts.bitrate) || 0)),
+    hidden: !!sess.hidden,
+    status
+  };
+}
+
+function mergeDetachedToMainImpl(dctx, via = 'button') {
+  if (!dctx || !dctx.isDetached || !hostAlive(dctx)) return { ok: false, error: 'bad_window' };
+  const key = dctx.detachedKey;
+  const sess = key ? sessions.get(key) : null;
+  const target = hostAlive(mainCtx) ? mainCtx : null;
+  if (!sess || !target) {
+    // 会话已不在或主窗已关：只收掉独立窗口（显式判 isDestroyed，不用 try/catch 掩盖 destroyed）
+    dctx.detachedKey = '';
+    if (dctx.win && !dctx.win.isDestroyed()) dctx.win.close();
+    return { ok: false, error: sess ? 'main_gone' : 'no_session' };
+  }
+  const meta = dctx.detachedMeta || {};
+  zeroSlotFor(sess);
+  // 归属回主窗：内部 key 仍叫 tab5，transferredKeys 清掉后 ctxOfKey 回到主窗默认命名空间
+  transferredKeys.delete(key);
+  sess.ctx = target;
+  const rebind = rebindCoreHost(sess, target);
+  const pid = (sess.proc && sess.proc.pid) || null;
+  writeRenderLog(`MERGE key=${key} from=${dctx.id} to=${target.id} via=${via} hwnd=${hostHwndHex(target)} pid=${pid || '-'} rebind=${rebind ? 1 : 0}`);
+  let mergeStatus = null;
+  if (sess.lastStatusJSON) { try { mergeStatus = JSON.parse(sess.lastStatusJSON); } catch { mergeStatus = null; } }
+  // 通知主窗渲染层：标签回标签栏 + 接回这一路（不重新 mount、PID/会话/音频不断）
+  hostSend(target, 'detach:returned', {
+    ok: true, key, rawKey: wireKey(key), meta, pid, status: mergeStatus,
+    reqBitrate: Math.round(Number((sess.opts && sess.opts.bitrate) || 0)),
+    bitrate: Math.round(Number((sess.opts && sess.opts.bitrate) || meta.lastVisibleBps || 0)),
+    budget: Math.round(Number(meta.lastVisibleBps) || Number((sess.opts && sess.opts.bitrate) || 0)),
+    lastVisibleBps: Math.round(Number(sess.hideLastVisibleBps) || Number((sess.opts && sess.opts.bitrate) || 0)),
+    hidden: !!sess.hidden
+  });
+  dctx.detachedKey = '';
+  dctx.detachedMeta = null;
+  if (dctx.win && !dctx.win.isDestroyed()) dctx.win.close();
+  return { ok: true, key, pid };
+}
+
+/* 拖回主窗：用户拖着独立窗口，光标落进主窗内容区顶部那一条（标题栏+标签栏）时合回 */
+function maybeMergeDetachedByDrag(dctx) {
+  if (!dctx || !dctx.isDetached || !hostAlive(dctx) || dctx.closing || dctx._dragMergeBusy) return;
+  const win = dctx.win;
+  const b = win.getBounds();
+  const ib = dctx.detachedInitBounds;
+  if (ib && b.x === ib.x && b.y === ib.y && b.width === ib.width && b.height === ib.height) return;
+  if (!hostAlive(mainCtx)) return;
+  const mw = mainCtx.win;
+  if (mw.isMinimized()) return;
+  const mc = mw.getContentBounds();
+  const pt = screen.getCursorScreenPoint();
+  const stripH = 92; // 主窗自绘标题栏 + 标签栏所在高度
+  const inStrip = pt.x >= mc.x && pt.x <= mc.x + mc.width && pt.y >= mc.y && pt.y <= mc.y + stripH;
+  if (!inStrip) return;
+  dctx._dragMergeBusy = true;
+  mergeDetachedToMainImpl(dctx, 'dragback');
 }
 
 function createMainWindow() {
@@ -4155,7 +4357,7 @@ function registerIpc() {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
     const rawKey = opts.key || 'default';
-    const o = { ...opts, key: skey(ctx, rawKey), rawKey };
+    const o = { ...opts, key: keyForCtx(ctx, rawKey), rawKey };
     reconnectClosedKeys.delete(o.key); // 0.11-F 卡7：显式重新挂载这一路，解除关标签时的封锁
     return doMount(o);
   });
@@ -4166,7 +4368,7 @@ function registerIpc() {
     if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
     const p = payload || {};
     const rawKey = String(p.key || (p.opts && p.opts.key) || 'default');
-    return scheduleQualityApply({ ...p, key: skey(ctx, rawKey), rawKey });
+    return scheduleQualityApply({ ...p, key: keyForCtx(ctx, rawKey), rawKey });
   });
 
   /* 0.11-B 卡3 / 0.11-G 卡8：按会话隐藏/恢复的码率切换，只走既有 applyHostBitrate（主机 /bitrate 配对 mTLS）。
@@ -4181,7 +4383,7 @@ function registerIpc() {
     const rawKey = String(p.key || 'default');
     const action = p.action === 'show' ? 'show' : (p.action === 'rehide' ? 'rehide' : 'hide');
     if (!hostAlive(ctx)) return { ok: false, reason: 'host_gone' };
-    const key = skey(ctx, rawKey);
+    const key = keyForCtx(ctx, rawKey);
     const t0 = Date.now();
     const writeQ = (line) => { writeRenderLog(line); appLog('INFO', line); };
     const logHide = (fields) => writeQ(`SESSHIDE key=${key} ${fields}`);
@@ -4336,7 +4538,7 @@ function registerIpc() {
   ipcMain.handle('render:reconnect', async (event, payload = {}) => {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false, error: 'host window is gone' };
-    const key = skey(ctx, (payload && payload.key) || 'default');
+    const key = keyForCtx(ctx, (payload && payload.key) || 'default');
     reconnectClosedKeys.delete(key); // 0.11-F 卡7：用户手动重连=显式要重来，解除关标签时的封锁
     return reconnectSession(key, payload, { manual: true });
   });
@@ -4345,7 +4547,7 @@ function registerIpc() {
   ipcMain.handle('render:reconnect-cancel', (event, payload = {}) => {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false };
-    const key = skey(ctx, (payload && payload.key) || 'default');
+    const key = keyForCtx(ctx, (payload && payload.key) || 'default');
     const was = cancelAutoReconnect(key);
     if (was) reconnectClosedKeys.add(key); // 0.11-F 卡7：点了取消就封住这一路，别再被残留信号重新拉起
     return { ok: was };
@@ -5270,7 +5472,7 @@ function registerIpc() {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false };
     const rawKey = (payload && payload.key) || 'default';
-    const key = skey(ctx, rawKey);
+    const key = keyForCtx(ctx, rawKey);
     const sess = sessions.get(key);
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
     // 渲染层每 100ms 发一次心跳：要么是 {x,y,w,h}，要么带调试信息的 {rect, css, dpr, inner}
@@ -5323,7 +5525,7 @@ function registerIpc() {
   ipcMain.on('render:hint-fullscreen', (event, payload) => {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return;
-    const key = skey(ctx, (payload && payload.key) || '');
+    const key = keyForCtx(ctx, (payload && payload.key) || '');
     const sess = key ? sessions.get(key) : null;
     if (!sess) return;
     const full = !!payload.full;
@@ -5338,7 +5540,7 @@ function registerIpc() {
     // 悬停判定已改由 C++ 自己算（GetCursorPos + 镜头矩形），这个通道只为兼容旧页面保留。
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return;
-    const key = skey(ctx, (payload && payload.key) || 'default');
+    const key = keyForCtx(ctx, (payload && payload.key) || 'default');
     const sess = sessions.get(key);
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return;
     const on = typeof payload === 'object' ? !!payload.on : !!payload;
@@ -5349,7 +5551,7 @@ function registerIpc() {
   ipcMain.handle('render:lock', (event, payload) => {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false };
-    const key = skey(ctx, (payload && payload.key) || 'default');
+    const key = keyForCtx(ctx, (payload && payload.key) || 'default');
     return { ok: setLock(key, !!(payload && payload.on)) };
   });
 
@@ -5358,7 +5560,7 @@ function registerIpc() {
   ipcMain.handle('render:watch', (event, payload) => {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false };
-    const key = skey(ctx, (payload && payload.key) || 'default');
+    const key = keyForCtx(ctx, (payload && payload.key) || 'default');
     const sess = sessions.get(key);
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
     const on = !!(payload && payload.on);
@@ -5372,13 +5574,27 @@ function registerIpc() {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false };
     const rawKey = (payload && payload.key) || 'default';
-    const key = skey(ctx, rawKey);
+    const key = keyForCtx(ctx, rawKey);
     const sess = sessions.get(key);
     if (!sess || !sess.proc.stdin || !sess.proc.stdin.writable) return { ok: false };
     const on = !!(payload && payload.on);
     try { sess.proc.stdin.write(on ? 'menugate 1\n' : 'menugate 0\n'); } catch { /* 管道已关，忽略 */ }
     writeRenderLog(`MENUGATE key=${key} host=${ctx.id} on=${on ? 1 : 0}`);
     return { ok: true };
+  });
+
+  /* 0.11-H 卡9：标签拖出成真独立窗口 / 合回主窗标签栏 */
+  ipcMain.handle('detach:open', (event, payload) => {
+    const ctx = ctxOfEvent(event);
+    return detachOpenImpl(ctx, payload || {});
+  });
+  ipcMain.handle('detach:init', (event) => {
+    const ctx = ctxOfEvent(event);
+    return detachInitImpl(ctx);
+  });
+  ipcMain.handle('detach:merge', (event) => {
+    const ctx = ctxOfEvent(event);
+    return mergeDetachedToMainImpl(ctx, 'merge_action');
   });
 
   /* 0.6-B2：仅测试环境（SML_GP_TEST=1）使用的虚拟手柄取证通道。 */
@@ -5389,7 +5605,7 @@ function registerIpc() {
     if (!/^gpvirt /.test(line)) return { ok: false, error: 'bad command' };
     const ctx = ctxOfEvent(event);
     const rawKey = (payload && payload.key) || '';
-    let sess = (ctx && rawKey) ? sessions.get(skey(ctx, rawKey)) : null;
+    let sess = (ctx && rawKey) ? sessions.get(keyForCtx(ctx, rawKey)) : null;
     if (!sess && ctx) sess = [...sessions.values()].find((s) => s.ctx === ctx) || null;
     if (!sess) sess = sessions.values().next().value;
     if (!sess || !sess.proc || !sess.proc.stdin || !sess.proc.stdin.writable) {
@@ -5426,7 +5642,7 @@ function registerIpc() {
   ipcMain.handle('render:unmount', async (event, info) => {
     const ctx = ctxOfEvent(event);
     if (!hostAlive(ctx)) return { ok: false, remain: sessions.size };
-    const key = skey(ctx, (info && info.key) || 'default');
+    const key = keyForCtx(ctx, (info && info.key) || 'default');
     // T07: 卸载等于断流，把触发点和视图状态落到文件里（主进程 console 平时没人收）。
     try {
       fs.appendFileSync(

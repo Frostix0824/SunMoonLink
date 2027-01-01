@@ -1,0 +1,14 @@
+# 拖出时刻（2027-01-01 12:19 本地，独立窗口 0x6D1182 存活期间）winlist.ps1 输出：
+hwnd     title                                min rect
+----     -----                                --- ----
+0x840DE6 SunMoonLink 全屏浮层               False 1140,446,2100,1010
+0x8E11B8 SunMoonLink picture                False 1140,446,2100,1010
+0x6D1182 SunMoonLink · A·显示器1 · 独立窗口 False 1132,410,2108,1018
+0x6A11B6 SunMoonLink picture                False 680,427,1880,1099
+0xE11F4  SunMoonLink                        False 672,293,1888,1107
+
+说明：
+- 0x6D1182 = 独立顶层窗口（不设 owner=主窗），标题「SunMoonLink · A·显示器1 · 独立窗口」，矩形 1132,410–2108,1018。
+- 0x8E11B8 = 该独立窗口内这一路 smcore 的 owned overlay 弹窗（picture），矩形 1140,446–2100,1010，与独立窗口 #slot（CSS 0,36 960x564）对应。
+- 0x6A11B6 = 主窗（0xE11F4）里 tab2（I 机）那一路 smcore 的 overlay，位于主窗矩形内 680,427–1880,1099。
+- 两个 overlay（picture）分别挂在两个不同宿主窗口里，是两条独立进程的画面上屏（PID 31292=A / 32196=I）。
