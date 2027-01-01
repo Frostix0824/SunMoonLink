@@ -1461,7 +1461,7 @@ function standaloneMenuActive(){
   return !IS_MENU_WIN && !!S.remote && !!(window.sunmoon && window.sunmoon.menuWin);
 }
 function stampMenuInteractive(root){
-  root.querySelectorAll('[data-act],select[data-opt],select[data-qpref],input[data-rk]').forEach(el=>{
+  root.querySelectorAll('[data-act],select[data-opt],input[data-rk]').forEach(el=>{
     if(!el.dataset.mid){
       el.dataset.mid = 'm' + (menuMidMap.size + 1) + '_' + Math.random().toString(36).slice(2,7);
       menuMidMap.set(el.dataset.mid, el);
@@ -1615,7 +1615,14 @@ if(!IS_MENU_WIN && window.sunmoon && window.sunmoon.menuWin){
     }
   });
   window.sunmoon.menuWin.onControl((p)=>{
-    const el = p && menuMidMap.get(p.mid);
+    if(!p) return;
+    /* 0.12 卡7 F3：画质浮层（分辨率/帧率/码率）在菜单窗里改值，按「qpref 键 + 设备 id + 新值」直接回主窗落盘并生效；
+       不再绕 menuMidMap → 主窗隐藏副本节点 → 合成 change 冒泡那条链（节点游离/过期时会静默丢）。 */
+    if(p.type === 'qpref'){
+      if(p.key && p.dev) applyQPrefChange(String(p.dev), String(p.key), p.value, null);
+      return;
+    }
+    const el = menuMidMap.get(p.mid);
     if(!el) return;
     try{
       if(p.type === 'change'){ el.value = p.value; el.dispatchEvent(new Event('change',{bubbles:true})); }
@@ -1723,8 +1730,16 @@ function initMenuWin(){
     }, 160);
   });
   host.addEventListener('change', e=>{
-    const s = e.target.closest('select[data-opt],select[data-qpref]');
-    if(s && s.dataset.mid) mw.sendControl({ mid:s.dataset.mid, type:'change', value:s.value });
+    const s = e.target.closest('select[data-qpref],select[data-opt]');
+    if(!s) return;
+    /* 0.12 卡7 F3：画质三项（select[data-qpref]）直接回传语义身份（键+设备 id+新值），
+       由主窗 applyQPrefChange→setStreamPref 唯一入口落盘并生效；不再依赖主窗隐藏副本节点（旧链会静默丢）。 */
+    if(s.dataset.qpref){
+      if(!s.dataset.dev) return;
+      mw.sendControl({ type:'qpref', key:s.dataset.qpref, dev:s.dataset.dev, value:s.value });
+      return;
+    }
+    if(s.dataset.mid) mw.sendControl({ mid:s.dataset.mid, type:'change', value:s.value });
   });
   host.addEventListener('input', e=>{
     const r = e.target.closest('input[data-rk]');
@@ -4831,6 +4846,16 @@ async function applyQualityIfActive(devId, type, oldText, newText, source, befor
 }
 /* 改某一维：'inherit' / 'follow' / 具体预设名（码率还支持 '自动' / 固定档 / 自定义）
    source 只用于日志与验收台账：overlay（会话浮层）/ device（设备页）/ settings（设置页默认） */
+/* 0.12 卡7 F3：画质三项改值的唯一入口——页面内菜单的 change 委托与置顶菜单窗的 qpref 回传都走这里。 */
+function applyQPrefChange(devId, qkey, v, sourceEl){
+  if(!devId) return;
+  if(qkey === 'bps' && v === BPS_CUSTOM){
+    if(sourceEl) sourceEl.value = deviceBpsSelectValue(devId);
+    openBpsCustom({ scope:'device', id:devId, source:'overlay' });
+    return;
+  }
+  setStreamPref(devId, qkey, v, 'overlay');
+}
 function setStreamPref(id, key, val, source){
   if(!id) return;
   const devRef = { id };
@@ -7341,16 +7366,7 @@ document.addEventListener('change', e=>{
   }
   if(t.matches('select[data-qpref]')){
     /* 0.7-E：会话浮层画质三项 → 只写当前设备记录并真生效，绝不改设置页默认 S.opts */
-    const qkey = t.dataset.qpref;
-    const devId = t.dataset.dev;
-    const v = t.value;
-    if(!devId) return;
-    if(qkey === 'bps' && v === BPS_CUSTOM){
-      t.value = deviceBpsSelectValue(devId);
-      openBpsCustom({ scope:'device', id:devId, source:'overlay' });
-      return;
-    }
-    setStreamPref(devId, qkey, v, 'overlay');
+    applyQPrefChange(t.dataset.dev, t.dataset.qpref, t.value, t);
     return;
   }
   if(t.matches('select[data-opt]')){
