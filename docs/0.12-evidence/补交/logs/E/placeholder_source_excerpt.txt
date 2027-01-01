@@ -1,0 +1,73 @@
+=== app/chrome.html 157-160 ===
+    /* 0.12-4 卡4 尾巴2：独立窗无 fps 时带 fpsValid=false —— 整格隐藏、不写破折号占位；
+       主窗 payload 不带 fpsValid，仍沿用既有「— fps」口径不受影响。 */
+    const fpsValid = (s.fpsValid === undefined) ? true : !!s.fpsValid;
+    document.getElementById('cFps').textContent = s.fps || (s.fpsValid === false ? '' : '— fps');
+    /* 0.10 卡4：延迟是真读数（core 10 秒 VSTAT host=avg），无样本显示 — */
+=== app/detached.html 215-265 ===
+     标题副行不拼这一段；只有真拿到正帧数才显示 "N fps"。不再输出「— fps」占位。 */
+  function fpsText(st) {
+    if (!st) return '';
+    const f = Number(st.actualFps) || Number(st.fps) || 0;
+    return (Number.isFinite(f) && f > 0) ? (Math.round(f * 10) / 10) + ' fps' : '';
+  }
+  function clockText() {
+    const s = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+    const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+    return hh + ':' + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+  }
+  function updateTitle() {
+    $('tbName').textContent = deviceTitle() + (onlyView ? '（仅观看）' : '');
+    const parts = [];
+    if (info && info.pid) parts.push('PID ' + info.pid);
+    if (info && key) parts.push(key);
+    if (lastStatus) { const ft = fpsText(lastStatus); if (ft) parts.push(ft); }
+    if (hud && hud.keyboard) parts.push('键盘：远端');
+    $('tbSub').textContent = parts.join(' · ');
+    document.title = 'SunMoonLink · ' + deviceTitle() + ' · 独立窗口';
+  }
+
+  function syncChrome() {
+    if (!key || minimized || !sm.chrome) return;
+    if (transient && Date.now() > transient.until) transient = null;
+    let prompt = promptState;
+    if (!prompt && transient) prompt = { text: transient.text, kind: 'fade', btn: null };
+    if (!prompt && !ready && lastStatus) prompt = { text: '正在连接…', kind: 'conn', btn: null };
+    if (!prompt && !lastStatus) prompt = { text: '正在连接…', kind: 'conn', btn: null };
+    const g = slotGeom();
+    const st = lastStatus || {};
+    const fpsVal = fpsText(st);
+    const payload = {
+      on: true,
+      compact: false,
+      posMode: 'slot',
+      slotKey: key,
+      slotCss: g.css,
+      theme: 'dark',
+      statFull: true,
+      statFullOp: 72,
+      name: deviceTitle(),
+      mode: moText(st),
+      time: clockText(),
+      fps: fpsVal,
+      /* 0.12-4 卡4 尾巴2：chrome 状态栏据此在无 fps 时隐藏整个 fps 字段（主窗不带此字段，既有口径不受影响） */
+      fpsValid: fpsVal !== '',
+      lat: '—',
+      statFields: { device: true, mode: true, time: true, fps: true, merge: false, latency: false, priv: false },
+      /* 0.11-I 卡10：全屏态才显示悬浮球（点球 → 本窗口自己的置顶菜单窗，锚在球旁）；窗口态保持无球 */
+      sbtnShow: !!fullscreen,
+=== app/index.html 5104 / 5137 / 5145 主窗保留 — fps ===
+  const f1 = curFrames1s();
+  return (f1 && typeof f1.fps === 'number') ? `${f1.fps} fps` : '— fps';
+}
+  /* 0.10 卡3：状态栏「帧率」由 1 秒字段驱动；10 秒口径的帧数/帧合并仍走 f（frames）不动。 */
+  const fpsText = (f1 && typeof f1.fps === 'number') ? `${f1.fps} fps` : '— fps';
+  const fpsTitle = f1
+    ? (`解码帧率 ${f1.fps} fps（窗口 ${(f1.win / 1000).toFixed(0)} 秒，解码 ${f1.dec} 帧）· 口径：解码出帧数 ÷ 窗口秒数，静止桌面偏低属正常`
+       + (f ? ' · ' + framesSummary(f) : ''))
+    : '解码帧率（core 每 1 秒一行 VSTAT1，还没出样本）';
+  ['rFps','fFps'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.textContent = fpsText;
+    el.title = fpsTitle;

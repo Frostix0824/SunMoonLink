@@ -1,0 +1,14 @@
+[2027-01-01T11:41:17.814Z] [INFO] SMLProbe id=dev_1798704562356_1 host=192.168.31.178 status=ok changed=false code=http_200 xml=- body={"enabled":true,"name":"Frostix","status":true}
+[2027-01-01T11:41:17.881Z] [INFO] QUALITY apply key=tab1 type=res old=跟随被控端 new=1920×1080 source=overlay priority=res:device,fps:settings:60 帧,bps:settings:自动 via=remount start old_pid=26104 reason=画质改动触发重连
+[2027-01-01T11:41:17.883Z] [INFO] AUDIOCH dev=dev_1798704562356_1 action=close owner=tab1 spk=0 sessions=0
+[2027-01-01T11:41:17.884Z] [INFO] render:stop key=tab1 reason=remount stopReason=user pid=26104
+[2027-01-01T11:41:18.096Z] [INFO] [SMLCancel] sent host=192.168.31.178 why=stop:remount result=ok
+[2027-01-01T11:41:18.111Z] [INFO] render:mount 退出 key=tab1 code=0 signal=null
+[2027-01-01T11:41:18.182Z] [INFO] [SMLCancel] sent host=192.168.31.178 why=remount result=ok
+[2027-01-01T11:41:18.489Z] [INFO] QUALITY apply key=tab1 type=res old=跟随被控端 new=1920×1080 source=overlay priority=res:device,fps:settings:60 帧,bps:settings:自动 via=remount settle state=SUNSHINE_SERVER_FREE freed=true old_exited=1
+[2027-01-01T11:41:20.993Z] [INFO] QUALITY apply key=tab1 type=res old=跟随被控端 new=1920×1080 source=overlay priority=res:device,fps:settings:60 帧,bps:settings:自动 via=remount displays_ready waited_ms=2400 displays=1
+[2027-01-01T11:41:21.024Z] [INFO] AUDIOCH dev=dev_1798704562356_1 action=open owner=tab1 spk=1 sessions=1
+[2027-01-01T11:41:21.025Z] [INFO] render:mount 拉起 key=tab1 pid=15276 args=--host 192.168.31.178 --pin **** --child-of 0x8901A8 --slot-rect 0,0,2560,1440 --seconds 0 --width 1920 --height 1080 --fps 60 --display-id {5a4ae058-e393-5593-8f46-7d02e0010631} --bitrate 10000 --codec-order av1,hevc,h264 --codec-caps-cache 0x301 --codec-caps-fp 48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 --codec-caps-age 325 --decoder-priority d3d11va,software --mute-host off --volume 100 --audio-channels stereo --key-release Ctrl + Alt + Enter --key-stop Ctrl + Alt + Shift + Q --no-cancel-on-exit
+[2027-01-01T11:41:21.026Z] [INFO] QUALITY apply key=tab1 type=res old=跟随被控端 new=1920×1080 source=overlay priority=res:device,fps:settings:60 帧,bps:settings:自动 via=remount result=ok old_pid=26104 new_pid=15276 elapsed_ms=3146
+[2027-01-01T11:41:22.527Z] [INFO] CAPS refresh fp=48a1471ab4e0e865af373fa9a0cddc2766b052ae7976de395e5bd77a2ddf6ba1 codecModes=0x301 -> 0x301 key=tab1
+

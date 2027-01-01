@@ -1,0 +1,13 @@
+FROSTIX（控制端）收尾状态，2027-01-01 18:47~18:50
+
+1) DSR：NVIDIA App → 图形 → 全局设置 → 「DSR - 因数」行已由「因数 2.25x；平滑度 33%」变为「关」
+   （开启前 2.25 勾选项其实在弹窗的「旧版缩放」分区内，需向下滚动才看得到；取消勾选后点「应用」即生效）
+   证据：logs\dsr\30_before_off.png（开）、logs\dsr\36_scrolled.png/crop36.png（勾选态）、logs\dsr\crop37.png（取消勾选）、
+        logs\dsr\38_dsr_off_applied_small.jpg 与 40_final_desktop_small.jpg / 42_final_desktop_wp_small.jpg（行显示「关」）
+2) 显示模式：3840x2160@59 → 关 DSR 后 Windows 自动回到 2560x1440；再用 disp.ps1 设为 2560x1440@180
+   证据：logs\dsr\41_final_mode.txt 第一行 "CURRENT \\.\DISPLAY1: 2560x1440@180 bpp=32 ..."
+   模式表里已无 3840x2160（TOTAL 379，之前开着 DSR 时是 316 条且含 3840x2160）
+   备注：切分辨率后 Wallpaper Engine 的动态壁纸没有重绘（桌面空白处是黑的），属壁纸软件自身恢复问题，非系统显示故障
+3) 客户端：先关掉会话标签（tabs=[], remote=false, sessions=0）→ 关闭主窗后进程核对：
+   SunMoonLink.exe 0 个、smcore 0 个；只剩 FROSTIX 自己的 SunshineService（sunshine.exe，本机被控端服务，一直在跑）
+4) 分发用临时 HTTP 服务（node PID 24048，端口 8790）已停止
