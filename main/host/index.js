@@ -33,6 +33,52 @@ const ENC_AUTO_CHAIN = ['nvenc', 'amdvce', 'quicksync', 'software'];
 const encFamilyOf = (id) => ENC_FAMILIES.find((f) => f.id === id) || null;
 const ENC_PROBE_TTL_MS = 5 * 60 * 1000;
 
+/* 0.13.1：运行时接口失败时给一句中文人话，不把 HTTP 状态码和内部路径端到界面。 */
+function runtimeErrorText(e) {
+  const status = e && e.status;
+  let msg = '';
+  try {
+    const j = e && e.body ? JSON.parse(e.body) : null;
+    if (j) msg = j.status_message || j.error || j.message || '';
+  } catch { /* 非 JSON 响应 */ }
+  if (msg) return String(msg);
+  if (status === 401 || status === 403) return '本机被控端验证没通过，请重启服务后再试';
+  if (e && /timeout/i.test(String(e.message || ''))) return '本机被控端没响应，请稍后再试';
+  return '本机被控端服务没在运行，或接口连不上';
+}
+
+const KICK_MOD_NAMES = { ctrl: 'Ctrl', control: 'Ctrl', alt: 'Alt', shift: 'Shift', win: 'Win', windows: 'Win', meta: 'Win' };
+const KICK_KEY_NAMES = {
+  space: 'Space', '空格': 'Space', tab: 'Tab', insert: 'Insert', delete: 'Delete', del: 'Delete',
+  home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown', pause: 'Pause',
+  printscreen: 'PrintScreen', esc: 'Esc', escape: 'Esc', enter: 'Enter', return: 'Enter'
+};
+
+/** 把页面录制的「Ctrl + Alt + P」规范成 Core 认的「Ctrl+Alt+P」；不支持的键给出中文原因。 */
+function normalizeKickHotkey(raw) {
+  const spec = String(raw || '').trim();
+  if (!spec) return { ok: false, error: '先按一个键' };
+  const parts = spec.split('+').map((s) => s.trim()).filter(Boolean);
+  if (parts.length < 2) return { ok: false, error: '踢人键要带修饰键和一个普通按键，比如 Ctrl + Alt + P' };
+  const mods = [];
+  for (let i = 0; i < parts.length - 1; i++) {
+    const m = KICK_MOD_NAMES[parts[i].toLowerCase()];
+    if (!m) return { ok: false, error: '这个组合里有本机不支持的修饰键，请换一个' };
+    if (!mods.includes(m)) mods.push(m);
+  }
+  const keyPart = parts[parts.length - 1];
+  const lower = keyPart.toLowerCase();
+  let key = '';
+  if (/^[a-z]$/i.test(keyPart)) key = keyPart.toUpperCase();
+  else if (/^\d$/.test(keyPart)) key = keyPart;
+  else if (/^f([1-9]|1[0-9]|2[0-4])$/i.test(keyPart)) key = keyPart.toUpperCase();
+  else if (KICK_KEY_NAMES[lower]) key = KICK_KEY_NAMES[lower];
+  else return { ok: false, error: '这个键本机踢人用不了，请换成字母、数字、F1~F24、空格、回车这类按键' };
+  if (!mods.length) return { ok: false, error: '踢人键至少要带一个 Ctrl / Alt / Shift / Win 修饰键' };
+  const ordered = ['Ctrl', 'Alt', 'Shift', 'Win'].filter((m) => mods.includes(m));
+  return { ok: true, value: ordered.concat(key).join('+') };
+}
+
 
 /** 读安装器写的 HKCU\Software\SunMoonLink\InstallDir；要求该目录下 sunshine.exe 与 config\ 都存在才采用。 */
 function readInstallDirFromRegistry() {
@@ -234,6 +280,89 @@ class HostManager {
 
   /* 0.7-C C5：旧「本机选屏」旁路（syncConfOutputName / displayStatus / saveDisplaySelection，
      写 output_name + 三个 no_operation 强制项）已删除；串流时按 /displays 的 device_id 走官方 launch display_name。 */
+
+  /* ===================== 0.13.1：本机被控端运行控制（托盘 + 设置页） ===================== */
+
+  /** 读当前暂停状态；接口不可达时 ok=false（外壳托盘据此灰显三项）。 */
+  async admissionStatus() {
+    try {
+      const j = await this.api.runtimeAdmission();
+      const paused = !!(j && j.paused);
+      const remaining = Math.max(0, Math.round(Number(j && j.remaining_seconds) || 0));
+      return { ok: true, paused, remaining_seconds: paused ? remaining : 0 };
+    } catch (e) {
+      return { ok: false, paused: false, remaining_seconds: 0, error: runtimeErrorText(e) };
+    }
+  }
+
+  /** 暂停接受新连接；不传秒数时由 Core 按本机配置的暂停时长（默认 300 秒）处理。 */
+  async admissionPause(seconds) {
+    try {
+      const j = await this.api.runtimePause(seconds);
+      const remaining = Math.max(0, Math.round(Number(j && j.remaining_seconds) || 0));
+      return { ok: true, paused: !!(j && j.paused), remaining_seconds: remaining };
+    } catch (e) {
+      return { ok: false, paused: false, remaining_seconds: 0, error: runtimeErrorText(e) };
+    }
+  }
+
+  async admissionResume() {
+    try {
+      const j = await this.api.runtimeResume();
+      const remaining = Math.max(0, Math.round(Number(j && j.remaining_seconds) || 0));
+      return { ok: true, paused: !!(j && j.paused), remaining_seconds: remaining };
+    } catch (e) {
+      return { ok: false, paused: false, remaining_seconds: 0, error: runtimeErrorText(e) };
+    }
+  }
+
+  /** 断开当前全部会话；没有会话时明确返回 none，不假报断开成功。 */
+  async stopSessions() {
+    try {
+      const s = await this.api.runtimeSessions();
+      const list = (s && Array.isArray(s.sessions)) ? s.sessions : [];
+      const total = Number.isFinite(Number(s && s.total_sessions)) ? Number(s.total_sessions) : list.length;
+      if (!total) return { ok: true, stopped: 0, none: true };
+      await this.api.runtimeStopSessions();
+      return { ok: true, stopped: total, none: false };
+    } catch (e) {
+      return { ok: false, error: runtimeErrorText(e) };
+    }
+  }
+
+  /** 读本机主机配置里的踢人键（文件里没有这项时就是 Core 的默认键）。 */
+  kickHotkeyStatus() {
+    const map = displays.readConfMap(this.configDir);
+    const has = Object.prototype.hasOwnProperty.call(map, 'kick_all_hotkey');
+    const value = has ? String(map.kick_all_hotkey || '').trim() : 'Ctrl+Alt+Shift+P';
+    let pauseSeconds = 300;
+    if (map.kick_all_pause_seconds !== undefined) {
+      const n = parseInt(String(map.kick_all_pause_seconds), 10);
+      if (Number.isFinite(n) && n > 0) pauseSeconds = n;
+    }
+    return { ok: true, value, pauseSeconds, defaulted: !has };
+  }
+
+  /** 保存踢人键到本机主机配置（整表回提交，不抹别的键）；Core 收到后会让钩子即时按新键装。 */
+  async applyKickHotkey(rawValue) {
+    const norm = normalizeKickHotkey(rawValue);
+    if (!norm.ok) return { ok: false, error: norm.error };
+    const before = displays.readConfMap(this.configDir);
+    const has = Object.prototype.hasOwnProperty.call(before, 'kick_all_hotkey');
+    if (has && String(before.kick_all_hotkey || '').trim() === norm.value) {
+      return { ok: true, value: norm.value, changed: false };
+    }
+    try {
+      await this.api.setConfig({ ...before, kick_all_hotkey: norm.value });
+    } catch (e) {
+      return { ok: false, error: `保存失败：${runtimeErrorText(e)}` };
+    }
+    const after = displays.readConfMap(this.configDir);
+    if (String(after.kick_all_hotkey || '').trim() !== norm.value) {
+      return { ok: false, error: '保存后读回来的还是旧键位，没写进去' };
+    }
+    return { ok: true, value: norm.value, changed: true };
+  }
 
   /* ===================== 0.3-04 第二刀：编码加速 ===================== */
 

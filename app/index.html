@@ -2085,6 +2085,9 @@ const S = {
   encFamily:'auto',
   encNow:null,
   encApplying:false,   // 正在实测/切换编码器（界面等结果，别当已经生效）
+  /* 0.13.1：本机主机（被控端）踢人键，存在 sunshine.conf 的 kick_all_hotkey 里；null=还没读到 */
+  kickHostKey:null,
+  kickHostPause:300,
   hz:0,   // 0.3-13：本屏刷新率（主进程 sys:screenHz 回值）。0 = 没探测到，一律不置灰
   // 0.2-15：控制端按设备记住的串流画面偏好 [devId] = { resMode, res, fpsMode, fps }，只存本机
   streamPrefs:{},
@@ -3098,14 +3101,16 @@ const SET_DEFS = {
        0.13-2：四行均已实装真生效，去掉 0.2 完成度标注遗留的标题「（仅UI）」。 */
     const krow = (label, desc, key, defKey, canClear) => {
       const xtitle = canClear ? '清空快捷键'
-        : (key === 'kFull' ? '退出全屏只此一个入口，不可删除' : '用于退出串流，不可删除');
-      return row(label, desc, `<div class="kwrap"><button class="btn-mini" data-act="keyEdit" data-k="${key}">${opt(key,defKey) || '未绑定'}</button><button class="btn-mini kx" data-act="keyClear" data-k="${key}" title="${xtitle}"${canClear ? '' : ' disabled'}>×</button></div>`);
+        : (key === 'kFull' ? '退出全屏只此一个入口，不可删除'
+        : (key === 'kickAll' ? '踢人键不可删除' : '用于退出串流，不可删除'));
+      return row(label, desc, `<div class="kwrap"><button class="btn-mini" data-act="keyEdit" data-k="${key}">${hotkeyValue(key,defKey) || '未绑定'}</button><button class="btn-mini kx" data-act="keyClear" data-k="${key}" title="${xtitle}"${canClear ? '' : ' disabled'}>×</button></div>`);
     };
     return `
     ${krow('切换全屏','在窗口和全屏之间切换','kFull','Ctrl + Alt + F', false)}
     ${krow('观看模式','只看不控，画面照常显示','kWatch','Ctrl + Alt + V', true)}
     ${krow('释放鼠标','把鼠标从画面里放出来，串流继续','keyRelease','Ctrl + Alt + Enter', false)}
     ${krow('停流','结束当前串流','keyStop','Ctrl + Alt + Shift + Q', false)}
+    ${krow('踢人键（本机主机）',`只对这台电脑当被控端时生效：有连接时按下会断开当前连接，并暂停接受新连接 ${S.kickHostPause || 300} 秒，只影响本机`,'kickAll','Ctrl + Alt + Shift + P', false)}
     ${row('恢复默认','四项回到出厂键位，不影响其它设置', `<button class="btn-mini" data-act="keyDefaults">恢复默认快捷键</button>`)}
   `;
   }},
@@ -6788,8 +6793,29 @@ const HOTKEYS = {
   kFull:['切换全屏','Ctrl + Alt + F'],
   kWatch:['观看模式','Ctrl + Alt + V'],
   keyRelease:['释放鼠标','Ctrl + Alt + Enter'],
-  keyStop:['停流','Ctrl + Alt + Shift + Q']
+  keyStop:['停流','Ctrl + Alt + Shift + Q'],
+  kickAll:['踢人键','Ctrl + Alt + Shift + P']
 };
+/* 0.13.1：踢人键存在本机主机配置里（S.kickHostKey），其余键在 S.opts；冲突检测与显示都走这里 */
+function hotkeyValue(key, def){
+  if(key === 'kickAll'){
+    const v = S.kickHostKey === null ? def : (S.kickHostKey || def);
+    return String(v || '').split('+').map(s=>s.trim()).filter(Boolean).join(' + ');
+  }
+  return opt(key, def);
+}
+async function loadKickHotkey(){
+  try{
+    const h = window.sunmoon && window.sunmoon.host;
+    if(!h || !h.kickHotkeyStatus) return;
+    const r = await h.kickHotkeyStatus();
+    if(r && r.ok){
+      S.kickHostKey = r.value || '';
+      S.kickHostPause = Number(r.pauseSeconds) > 0 ? Number(r.pauseSeconds) : 300;
+      if(S.view === 'settings' && S.set === 'hotkey') render();
+    }
+  }catch(_){}
+}
 /* 0.6.3-A2：键位规范化（录制结果与老配置都可能空格不齐 / 大小写不一，比较前统一成「Ctrl + Alt + Shift + Win + 键」） */
 const HK_MOD_ORDER = ['Ctrl','Alt','Shift','Win'];
 const HK_MOD_ALIAS = { ctrl:'Ctrl', control:'Ctrl', alt:'Alt', shift:'Shift', win:'Win', meta:'Win', super:'Win' };
@@ -6878,7 +6904,7 @@ function askKey(key, title, def){
   document.addEventListener('keydown', keyCb, true);
 }
 /* 0.6.3-A2.5：点「保存」才写配置；校验沿用原顺序（系统保留键 → 与其它四项重复），拒绝时保持弹窗开着 */
-function saveKey(){
+async function saveKey(){
   const raw = keyPending;
   if(!raw){ toast('先按一个键'); return; }
   const key = keyKey || 'micKey';
@@ -6895,9 +6921,25 @@ function saveKey(){
   }
   for(const ok of Object.keys(HOTKEYS)){
     if(ok === key) continue;
-    const ov = normHotkey(opt(ok, HOTKEYS[ok][1]));
+    const ov = normHotkey(hotkeyValue(ok, HOTKEYS[ok][1]));
     if(!ov) continue;                        // 对方清空成空串：不参与比较
     if(ov === cand){ toast('这个键已经用于「' + HOTKEYS[ok][0] + '」'); return; }
+  }
+  /* 0.13.1：踢人键写本机主机配置（只碰本机 Core），保存后 Core 自己让钩子即时换键 */
+  if(key === 'kickAll'){
+    const toks = cand.split('+').map(s=>s.trim()).filter(Boolean);
+    if(toks.length < 2){ toast('踢人键要带修饰键和一个普通按键，比如 Ctrl + Alt + P'); return; }
+    const h = window.sunmoon && window.sunmoon.host;
+    if(!h || !h.applyKickHotkey){ toast('本机被控端接口不可用，改不了踢人键'); return; }
+    const res = await h.applyKickHotkey(cand);
+    if(!res || !res.ok){
+      toast('踢人键保存失败：' + ((res && res.error) || '未知原因'), 4000);
+      return;
+    }
+    S.kickHostKey = res.value || cand;
+    closeKey(); render();
+    toast('踢人键已设为 ' + (res.value || cand));
+    return;
   }
   S.opts[key] = cand;
   closeKey(); render();
@@ -7877,6 +7919,8 @@ document.addEventListener('click', async e=>{
     if(S.set === 'audio') refreshAudioCaps(false);
     // 0.6.3-C1.5：进「本机虚拟屏」节时读一次本机 VDD 记录（只读，不缓存）
     if(S.set === 'hostvdd'){ S.hostVdd = null; refreshHostVdd(); }
+    // 0.13.1：进快捷键节时回读一次本机主机当前的踢人键
+    if(S.set === 'hotkey') loadKickHotkey();
     render(); return;
   }
 
@@ -8541,6 +8585,7 @@ window.addEventListener('focus', ()=>{ refreshScaleAvail(); });
 refreshAudioCaps(false);
 render();
 loadSelfHardware();
+loadKickHotkey();
 
 /* 0.2-20 返工：设备列表只认「core 推送 + 四个时机」，没有任何定时器。
    四个读取时机 = 启动一次、配对请求返回后一次、收到 devices:changed 一次、窗口 focus 一次。

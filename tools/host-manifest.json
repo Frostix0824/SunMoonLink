@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "release-0.4-54",
-  "activeWhy": "0.13 收口出包用主机：先把 0.13-1（96856659 主机侧一键踢人）整条撤回、主机仓回到 dd7286028d2a0bc1597d23473824b825cfb8ddcf，再在同一提交重编（Ninja/UCRT64 Release，dirty=0，version 2027.0102.120646.dd728602）。源码与 0.12-5 的 release-0.4-53 一致（GET /display-modes 全量显示模式枚举 + 会话帧率四条规则①②③④），不含任何踢人/暂停接入代码（无 sml_hotkey、kick_all、kick_switch 串）；因内嵌构建标识/时间戳不同而哈希不同，字节数同为 311,932,678 B。release-0.4-53 及更早原样保留。",
+  "active": "release-0.4-55",
+  "activeWhy": "0.13.1 出包用主机：在 ff6811010a858399ce8ee5872ba1426c82acd385（0.13.1-1 主机侧踢人热键与暂停接入）干净树重编（Ninja/UCRT64 Release，dirty=0，version 2027.0102.150208.ff681101），Core 内置 WH_KEYBOARD_LL 踢人热键（按需装卸、注入键过滤、键内容 0 落盘）与 admission 暂停闸门 /api/runtime/admission*；无独立 exe（不含 sml-hotkey.exe / sunshine-gui.exe）。相对 release-0.4-54 只多 0.13.1-1 一笔，替换 0.13 收口时那份 dd728602 重编；0.4-54 与更早条目原样保留。",
   "updatedAt": "2027-01-02",
   "entries": [
+    {
+      "id": "release-0.4-55",
+      "applicableVersion": "0.4-55 0.13.1-1：admission gate + Core 内踢人热键（ff681101 干净重编，无独立 exe）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 312153197,
+      "sha256": "CF6FB8A652912C6A40443D4804961CF9216FB648392FB7E6E27709F7349C4348",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.4-55",
+        "versionStamp": "2027.0102.150208.ff681101（构建 configure 时 HEAD ff681101 工作区干净 dirty=0）",
+        "commit": "ff6811010a858399ce8ee5872ba1426c82acd385",
+        "commitRepo": "Sunshine-Foundation（sml-base：0.13.1-1 主机侧踢人热键与暂停接入，Ninja/UCRT64 Release）",
+        "builtAt": "2027-01-02 15:02:45",
+        "copiedIntoRepo": "2027-01-02 15:08"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；相对 release-0.4-54 多了 0.13.1-1 一笔：admission gate + Core 内踢人热键，无独立 exe。改动 11 文件 +870：src/sml/kick_hotkey.cpp/.h（Core 进程内 WH_KEYBOARD_LL 钩子，按会话 0→1 按需装、1→0 立即卸，注入位过滤，键内容 0 落盘）、src/sml/admission_gate.cpp/.h、src/confighttp/runtime.cpp（GET /api/runtime/admission、POST /pause /resume，/sessions/stop 原有）、src/nvhttp.cpp（/launch 与 /resume 503 闸门，带 root.remaining_seconds）、src/config.cpp/.h（kick_all_hotkey 默认 Ctrl+Alt+Shift+P、kick_all_pause_seconds 默认 300，保存后即时换键）、src/stream.cpp、src/main.cpp、cmake/sources/host.cmake。未动键盘四键、/displays 与帧率四条规则、配对、虚拟屏、面板仓。build_info_defs.h：COMMIT ff6811010a858399ce8ee5872ba1426c82acd385、DIRTY 0；version.h：PROJECT_VER 2027.0102.150208.ff681101。"
+      },
+      "evidence": "与 D:\\dev_fork\\Sunshine-Foundation 在 ff6811010a858399ce8ee5872ba1426c82acd385 的 build\\sunshine.exe 同 size 同 SHA256（312,153,197 / CF6FB8A652912C6A40443D4804961CF9216FB648392FB7E6E27709F7349C4348）；--version --json 输出 commit ff681101…、dirty=false、version 2027.0102.150208.ff681101；安装包内 host\\sunshine.exe 同 size 同 SHA256，见 docs/0.13-evidence/card12/。"
+    },
     {
       "id": "release-0.4-54",
       "applicableVersion": "0.4-54 0.13 收口：dd728602 重编（撤 0.13-1 踢人，源码同 0.4-53）",

@@ -301,6 +301,9 @@ contextBridge.exposeInMainWorld('sunmoon', {
     displayModes: (payload) => ipcRenderer.invoke('host:display-modes', payload || {}),
     encoderStatus: () => ipcRenderer.invoke('host:encoder-status'),
     applyEncoder: (family) => ipcRenderer.invoke('host:encoder-apply', family),
+    // 0.13.1：设置页「踢人键」读写本机主机配置（只碰本机 Core）
+    kickHotkeyStatus: () => ipcRenderer.invoke('host:kick-hotkey-status'),
+    applyKickHotkey: (value) => ipcRenderer.invoke('host:kick-hotkey-apply', value),
     openClient: () => ipcRenderer.invoke('host:open-client'),
     close: () => ipcRenderer.invoke('host:close'),
     openLogs: () => ipcRenderer.invoke('logs:open'),

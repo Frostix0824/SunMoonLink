@@ -40,9 +40,12 @@ function rawRequest({ port, method = 'GET', path: reqPath, token, body, timeout 
     if (payload) {
       headers['Content-Type'] = 'application/json';
       headers['Content-Length'] = payload.length;
+    } else if (method !== 'GET' && method !== 'HEAD') {
+      // 无请求体的 POST：显式 Content-Length: 0，否则 Core 的 HTTP 服务会直接断连（socket hang up）
+      headers['Content-Length'] = 0;
     }
     const req = https.request(
-      { host: '127.0.0.1', port, path: reqPath, method, headers, rejectUnauthorized: false, timeout },
+      { host: '127.0.0.1', port, path: reqPath, method, headers, rejectUnauthorized: false, timeout, agent: false },
       (res) => {
         const chunks = [];
         res.on('data', (c) => chunks.push(c));
@@ -148,6 +151,28 @@ class HostApi {
   async doctorEncoders(timeout = 90000) {
     const r = await this.call('GET', '/api/doctor?only=encoder', undefined, timeout);
     return r.json;
+  }
+
+  /* ---- 0.13.1：本机被控端运行控制（托盘与设置页共用，回环 + 本地 token） ---- */
+  async runtimeAdmission() {
+    return (await this.call('GET', '/api/runtime/admission', undefined, 4000)).json;
+  }
+
+  async runtimePause(seconds) {
+    const body = (seconds === undefined || seconds === null) ? undefined : { seconds: Number(seconds) };
+    return (await this.call('POST', '/api/runtime/admission/pause', body, 4000)).json;
+  }
+
+  async runtimeResume() {
+    return (await this.call('POST', '/api/runtime/admission/resume', undefined, 4000)).json;
+  }
+
+  async runtimeSessions() {
+    return (await this.call('GET', '/api/runtime/sessions', undefined, 4000)).json;
+  }
+
+  async runtimeStopSessions() {
+    return (await this.call('POST', '/api/runtime/sessions/stop', undefined, 4000)).json;
   }
 
   /* ---- 其它 ---- */

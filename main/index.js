@@ -794,11 +794,12 @@ function maybePromptDefaultPairingPassword() {
 }
 
 /* 托盘菜单项。onBeforeMenu 在右键弹出前调用：托盘状态靠事件刷新，不做周期轮询 */
-function trayOpts({ status, primaryIp }) {
+function trayOpts({ status, primaryIp, admission }) {
   return {
     icon: APP_ICON,
     status,
     primaryIp,
+    admission: admission || null,
     onBeforeMenu: () => refreshTray(),
     onOpenMain: () => {
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -818,12 +819,55 @@ function trayOpts({ status, primaryIp }) {
       await hostManager.stop();
       refreshTraySoon();
     },
+    /* 0.13.1：本机被控端三项（托盘菜单就地反馈，结果用托盘气泡报出来） */
+    onDisconnectSession: () => { void trayActionDisconnect(); },
+    onPauseAdmission: () => { void trayActionPause(); },
+    onResumeAdmission: () => { void trayActionResume(); },
     onQuit: () => {
       trayAlive = false;
+      stopAdmissionTimer();
       trayMod.destroyTray();
       app.quit();
     }
   };
+}
+
+/* 0.13.1：托盘三项的落地反馈与剩余秒数轮询 */
+let trayAdmission = { ok: false, paused: false, remaining_seconds: 0, pauseSeconds: 300 };
+let trayAdmissionTimer = null;
+let trayLastStatus = null;
+let trayLastIp = null;
+
+function trayNotify(msg) {
+  appLog('INFO', `TRAY: ${msg}`);
+  try { trayMod.notify('SunMoonLink', msg); } catch { /* 气泡失败不影响操作 */ }
+}
+
+function stopAdmissionTimer() {
+  if (trayAdmissionTimer) {
+    clearInterval(trayAdmissionTimer);
+    trayAdmissionTimer = null;
+  }
+}
+
+function startAdmissionTimer() {
+  if (trayAdmissionTimer) return;
+  trayAdmissionTimer = setInterval(async () => {
+    if (!hostManager) return;
+    const a0 = await hostManager.admissionStatus();
+    const pauseSeconds = (trayAdmission && trayAdmission.pauseSeconds) || 300;
+    if (!a0.ok) {
+      stopAdmissionTimer();
+      trayAdmission = { ok: false, paused: false, remaining_seconds: 0, pauseSeconds };
+    } else if (!a0.paused || a0.remaining_seconds <= 0) {
+      // 到点/解除后归零复位，不把旧秒数留在托盘上
+      trayAdmission = { ok: true, paused: false, remaining_seconds: 0, pauseSeconds };
+    } else {
+      trayAdmission = { ok: true, paused: true, remaining_seconds: a0.remaining_seconds, pauseSeconds };
+    }
+    trayMod.applyTray(trayOpts({ status: trayLastStatus, primaryIp: trayLastIp, admission: trayAdmission }));
+  }, 1000);
+  if (trayAdmissionTimer.unref) trayAdmissionTimer.unref();
 }
 
 /* 服务起停后 core 还要几百毫秒才就位，延后刷一次就够，不是轮询 */
@@ -841,7 +885,68 @@ async function refreshTray() {
   } catch (e) {
     status = { state: 'error', note: String(e && e.message) };
   }
-  trayMod.applyTray(trayOpts({ status, primaryIp }));
+  trayLastStatus = status;
+  trayLastIp = primaryIp;
+  let pauseSeconds = (trayAdmission && trayAdmission.pauseSeconds) || 300;
+  try {
+    const cfg = hostManager.kickHotkeyStatus();
+    if (cfg && Number(cfg.pauseSeconds) > 0) pauseSeconds = Number(cfg.pauseSeconds);
+  } catch { /* 读不到配置就按 300 秒显示 */ }
+  let a0 = { ok: false, paused: false, remaining_seconds: 0 };
+  if (status && status.state === 'running') {
+    a0 = await hostManager.admissionStatus();
+  }
+  trayAdmission = {
+    ok: !!(a0 && a0.ok),
+    paused: !!(a0 && a0.ok && a0.paused),
+    remaining_seconds: (a0 && a0.ok && a0.paused) ? Math.max(0, Number(a0.remaining_seconds) || 0) : 0,
+    pauseSeconds
+  };
+  if (trayAdmission.ok) startAdmissionTimer();
+  else stopAdmissionTimer();
+  trayMod.applyTray(trayOpts({ status, primaryIp, admission: trayAdmission }));
+}
+
+async function trayActionDisconnect() {
+  if (!hostManager) return;
+  const r = await hostManager.stopSessions();
+  if (!r.ok) {
+    trayNotify(`断开当前会话失败：${r.error || '未知原因'}`);
+  } else if (r.none) {
+    trayNotify('当前没有连接可断开');
+  } else {
+    trayNotify(`已断开当前会话（${r.stopped} 路）`);
+  }
+  await refreshTray();
+}
+
+async function trayActionPause() {
+  if (!hostManager) return;
+  const r = await hostManager.admissionPause();
+  if (!r.ok) {
+    trayNotify(`暂停接受新连接失败：${r.error || '未知原因'}`);
+  } else {
+    const secs = Math.max(0, Math.round(Number(r.remaining_seconds) || 0));
+    trayNotify(secs > 0 ? `已暂停接受新连接，剩余 ${secs} 秒` : '已暂停接受新连接');
+  }
+  await refreshTray();
+}
+
+async function trayActionResume() {
+  if (!hostManager) return;
+  const cur = await hostManager.admissionStatus();
+  if (cur.ok && !cur.paused) {
+    trayNotify('当前没有暂停，不用解除');
+    await refreshTray();
+    return;
+  }
+  const r = await hostManager.admissionResume();
+  if (!r.ok) {
+    trayNotify(`解除暂停失败：${r.error || '未知原因'}`);
+  } else {
+    trayNotify('已解除暂停，可以重新连接了');
+  }
+  await refreshTray();
 }
 
 /* ---------- 0.2-20：设备列表推送订阅（core → 主进程 → 渲染层） ----------
@@ -1089,6 +1194,23 @@ function registerHostIpc() {
       mainWindow.focus();
     }
     return true;
+  });
+  /* 0.13.1：设置页「踢人键」读写本机主机配置（只走本机回环，接远程主机时不会碰它） */
+  ipcMain.handle('host:kick-hotkey-status', () => {
+    try {
+      return hostManager.kickHotkeyStatus();
+    } catch (e) {
+      return { ok: false, value: '', pauseSeconds: 300, error: String((e && e.message) || e) };
+    }
+  });
+  ipcMain.handle('host:kick-hotkey-apply', async (_e, value) => {
+    try {
+      const r = await hostManager.applyKickHotkey(value);
+      appLog(r.ok ? 'INFO' : 'ERROR', `KICKHOTKEY apply ok=${r.ok} changed=${r.changed ? 1 : 0}${r.ok ? '' : ' error=' + r.error}`);
+      return r;
+    } catch (e) {
+      return { ok: false, error: String((e && e.message) || e) };
+    }
   });
   ipcMain.handle('host:close', () => {
     // 0.2-09：独立被控窗口已删；通道名保留，改为关主窗口（走现有收托盘逻辑）。
