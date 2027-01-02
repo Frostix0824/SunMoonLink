@@ -3,10 +3,32 @@
   "what": "SunMoonLink 被控端 host 二进制（sunshine.exe）清单",
   "rule": "二进制不入 Git，只入这份清单：host/ 整个目录被 .gitignore 的 /host/ 排除，任何一份 300MB 的 exe 都不许提交。",
   "binaryRelPath": "host/sunshine.exe",
-  "active": "release-0.4-53",
-  "activeWhy": "0.12-5 出包用主机：一条提交 0.12-1（dd7286028d2a0bc1597d23473824b825cfb8ddcf）——新增 GET /display-modes（按 device_id 枚举该屏全部显示模式，去重排序，结果 ok/display_not_found/display_unavailable/enumeration_failed；空列表不算成功）供客户端按真实模式列分辨率与帧率(最高x)；会话帧率规则③：请求帧率高于当前显示模式最高刷新率时按显示上限截断（[FPS-RULE] rule=3_above_display_max，不改显示模式），静态请求与动态改帧率两路同口径。未动 /displays 现有字段与路由、/api/config、配对、鉴权、VDD、音频、光标通道。上一份 release-0.4-52 及更早原样保留。",
-  "updatedAt": "2027-01-01",
+  "active": "release-0.4-54",
+  "activeWhy": "0.13 收口出包用主机：先把 0.13-1（96856659 主机侧一键踢人）整条撤回、主机仓回到 dd7286028d2a0bc1597d23473824b825cfb8ddcf，再在同一提交重编（Ninja/UCRT64 Release，dirty=0，version 2027.0102.120646.dd728602）。源码与 0.12-5 的 release-0.4-53 一致（GET /display-modes 全量显示模式枚举 + 会话帧率四条规则①②③④），不含任何踢人/暂停接入代码（无 sml_hotkey、kick_all、kick_switch 串）；因内嵌构建标识/时间戳不同而哈希不同，字节数同为 311,932,678 B。release-0.4-53 及更早原样保留。",
+  "updatedAt": "2027-01-02",
   "entries": [
+    {
+      "id": "release-0.4-54",
+      "applicableVersion": "0.4-54 0.13 收口：dd728602 重编（撤 0.13-1 踢人，源码同 0.4-53）",
+      "file": "sunshine.exe",
+      "relPath": "host/sunshine.exe",
+      "bytes": 311932678,
+      "sha256": "100245513910E734287C05F5FC5CFF1854CC0DEDB8D19DEFA30CAC5F2C0694FF",
+      "source": {
+        "kind": "patch-build",
+        "productVersion": "0.4-54",
+        "versionStamp": "2027.0102.120646.dd728602（构建 configure 时 HEAD dd728602 工作区干净 dirty=0）",
+        "commit": "dd7286028d2a0bc1597d23473824b825cfb8ddcf",
+        "commitRepo": "Sunshine-Foundation（sml-base：0.13 收口撤回 0.13-1 踢人提交后，在 dd728602 重编，Ninja/UCRT64 Release）",
+        "builtAt": "2027-01-02 12:10:16",
+        "copiedIntoRepo": "2027-01-02 12:20"
+      },
+      "customInterfaces": {
+        "peercheck": true,
+        "notes": "含 /sml/peercheck；与 release-0.4-53 同源码 dd7286028d2a0bc1597d23473824b825cfb8ddcf 重编：0.13-1（96856659）主机侧一键踢人热键与暂停接入整条撤回，不在本二进制内（无 sml_hotkey / sml-hotkey / kick_all / kick_switch 串）；功能同 0.4-53（GET /display-modes 全量显示模式枚举 + 会话帧率四条规则①②③④）。字节数与 release-0.4-53 相同（311,932,678 B），仅内嵌构建标识/版本戳不同（version 2027.0102.120646.dd728602、dirty=0、build UTC 2027-01-02T04:06:49Z）。"
+      },
+      "evidence": "与 D:\\dev_fork\\Sunshine-Foundation 在 dd7286028d2a0bc1597d23473824b825cfb8ddcf 的 build\\sunshine.exe 同 size 同 SHA256（311,932,678 / 100245513910E734287C05F5FC5CFF1854CC0DEDB8D19DEFA30CAC5F2C0694FF）；安装包内取出的 sunshine.exe 同 size 同 SHA256，见 docs/0.13-evidence/card7/。"
+    },
     {
       "id": "release-0.4-53",
       "applicableVersion": "0.4-53 0.12-1 GET /display-modes 全量显示模式枚举 + 会话帧率四条规则①②③④",
